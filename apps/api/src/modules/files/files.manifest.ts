@@ -45,6 +45,14 @@ const fileResource: ResourceDefinition = {
     { name: 'width', type: 'integer' },
     { name: 'height', type: 'integer' },
     {
+      name: 'contentVersion',
+      type: 'string',
+      visibility: 'internal',
+      description: 'Names the current bytes, so an address can be cached until they change.',
+    },
+    { name: 'focalX', type: 'integer', description: 'What a crop keeps in view, in percent from the left.' },
+    { name: 'focalY', type: 'integer', description: 'What a crop keeps in view, in percent from the top.' },
+    {
       name: 'status',
       type: 'enum',
       values: ['ready', 'archived'],
@@ -161,6 +169,13 @@ export const filesManifest: ModuleManifest = {
   ],
 
   events: [
+    {
+      type: 'files.file.replaced',
+      version: 1,
+      label: 'File replaced',
+      description: 'New bytes were stored under an existing file.',
+      direction: 'emits',
+    },
     {
       type: 'files.file.uploaded',
       version: 1,

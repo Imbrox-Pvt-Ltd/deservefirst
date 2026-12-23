@@ -7,3 +7,7 @@
  */
 
 export * from './file';
+export * from './file-type';
+export * from './image-variant';
+export * from './serving';
+export * from './svg';

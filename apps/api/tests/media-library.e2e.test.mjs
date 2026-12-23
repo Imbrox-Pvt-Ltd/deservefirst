@@ -1,0 +1,268 @@
+/**
+ * apps/api · tests/media-library.e2e.test.mjs
+ * A file's whole life over HTTP: uploaded, served, sized, replaced, renamed,
+ * found in a page, and deleted.
+ *
+ * Every file this suite uploads it deletes. SKIPPED unless `API_TEST_URL`
+ * names a stack (**B82-017**) holding the seeded owner and both seeded stores.
+ * Layer: tests.
+ */
+
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { after, before, describe, test } from 'node:test';
+import { deflateSync, crc32 } from 'node:zlib';
+
+import { apiBaseUrl, skipNote } from './stack.mjs';
+
+const BASE = apiBaseUrl();
+const V = '2026-01';
+const STORE_A = 'seed-store-us';
+const STORE_B = 'seed-store-in';
+
+/** A real, decodable PNG of one colour. */
+function png(width, height, rgb = [200, 40, 40]) {
+  const chunk = (type, body) => {
+    const named = Buffer.concat([Buffer.from(type), body]);
+    const out = Buffer.alloc(body.length + 12);
+    out.writeUInt32BE(body.length, 0);
+    named.copy(out, 4);
+    out.writeUInt32BE(crc32(named), body.length + 8);
+    return out;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  const row = Buffer.concat([Buffer.from([0]), Buffer.concat(Array(width).fill(Buffer.from(rgb)))]);
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', header), chunk('IDAT', deflateSync(Buffer.concat(Array(height).fill(row)))), chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+async function session(storeId) {
+  const login = await fetch(`${BASE}/${V}/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'dev@acme.test', password: 'a-perfectly-fine-passphrase' }),
+  });
+  const first = login.headers.get('set-cookie')?.split(';')[0];
+  const scoped = await fetch(`${BASE}/${V}/auth/switch-store`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie: first },
+    body: JSON.stringify({ storeId }),
+  });
+  return scoped.headers.get('set-cookie')?.split(';')[0] ?? first;
+}
+
+const created = new Set();
+let a;
+let b;
+
+async function call(cookie, method, path, body) {
+  const raw = Buffer.isBuffer(body);
+  const response = await fetch(`${BASE}/${V}/files${path}`, {
+    method,
+    headers: {
+      ...(cookie ? { cookie } : {}),
+      ...(body === undefined ? {} : { 'content-type': raw ? 'application/octet-stream' : 'application/json' }),
+    },
+    ...(body === undefined ? {} : { body: raw ? body : JSON.stringify(body) }),
+  });
+  const envelope = await response.json();
+  return { status: response.status, data: envelope.data, error: envelope.errors[0] };
+}
+
+async function upload(name, body, cookie = a) {
+  const answer = await call(cookie, 'POST', `/uploads?name=${encodeURIComponent(name)}`, body);
+  if (answer.data?.id) created.add(answer.data.id);
+  return answer;
+}
+
+/** Byte-exact path, because `fetch` tidies `..` away before it is sent. */
+const raw = (path) =>
+  new Promise((resolve, reject) => {
+    const { hostname, port } = new URL(BASE);
+    http.get({ hostname, port, path }, (response) => {
+      response.resume();
+      response.on('end', () => resolve(response.statusCode));
+    }).on('error', reject);
+  });
+
+describe('the media library over HTTP', { skip: BASE ? false : 'API_TEST_URL is not set' }, () => {
+  if (!BASE) console.log(skipNote('stack', 'API_TEST_URL'));
+
+  before(async () => {
+    a = await session(STORE_A);
+    b = await session(STORE_B);
+  });
+  after(async () => {
+    if (created.size > 0) await call(a, 'POST', '/bulk-delete', { ids: [...created] });
+  });
+
+  test('a file is stored, answers in public, and is gone when deleted', async () => {
+    const { status, data } = await upload('Été photo.png', png(40, 20));
+    assert.equal(status, 201);
+    assert.deepEqual([data.width, data.height, data.mimeType], [40, 20, 'image/png']);
+
+    const served = await fetch(data.url);
+    assert.equal(served.status, 200);
+    assert.equal(served.headers.get('content-type'), 'image/png');
+    assert.equal(served.headers.get('x-content-type-options'), 'nosniff');
+    assert.match(served.headers.get('cache-control'), /immutable/);
+    assert.deepEqual(Buffer.from(await served.arrayBuffer()), png(40, 20));
+
+    assert.equal((await call(a, 'DELETE', `/files/${data.id}`)).status, 200);
+    assert.equal((await fetch(data.url)).status, 404);
+    assert.equal((await call(a, 'GET', `/files/${data.id}`)).status, 404);
+  });
+
+  test('the contents decide: a page called .png is refused and leaves nothing', async () => {
+    const before = (await call(a, 'GET', '/library')).data.total;
+    const page = await upload('photo.png', Buffer.from('<html><script>alert(1)</script>'));
+    assert.deepEqual([page.status, page.error.reason], [422, 'files.error.type']);
+    assert.equal((await upload('photo.heic', Buffer.from('\0\0\0\x18ftypheic\0\0\0\0mif1heic', 'latin1'))).error.reason, 'files.error.heic');
+    assert.equal((await upload('empty.txt', Buffer.alloc(0))).status, 422);
+    assert.equal((await call(a, 'GET', '/library')).data.total, before);
+  });
+
+  test('a body over the limit is refused while it is still arriving', async () => {
+    const megabyte = Buffer.alloc(1024 * 1024, 0x61);
+    let sent = 0;
+    const status = await new Promise((resolve, reject) => {
+      const { hostname, port } = new URL(BASE);
+      // No content-length: the server has only the bytes to go by.
+      const request = http.request(
+        { hostname, port, method: 'POST', path: `/${V}/files/uploads?name=big.txt`,
+          headers: { cookie: a, 'content-type': 'application/octet-stream', 'transfer-encoding': 'chunked' } },
+        (response) => { response.resume(); request.destroy(); resolve(response.statusCode); },
+      );
+      request.on('error', reject);
+      const pump = () => {
+        if (request.destroyed || sent >= 60) return;
+        sent += 1;
+        request.write(megabyte, () => setImmediate(pump));
+      };
+      pump();
+    });
+    assert.equal(status, 422);
+    assert.ok(sent < 60, `stopped after ${sent} MB`);
+  });
+
+  test('an SVG is served without its script, under a policy that forbids one', async () => {
+    const { data } = await upload('logo.svg', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9" onload="x()"><script>x()</script><path d="M0 0"/></svg>'));
+    const served = await fetch(data.url);
+    assert.match(served.headers.get('content-security-policy'), /default-src 'none'.*sandbox/);
+    const text = await served.text();
+    assert.match(text, /<path d="M0 0"\/>/);
+    assert.doesNotMatch(text, /script|onload/);
+  });
+
+  test('no path reaches outside the store it names', async () => {
+    for (const path of ['/files/%2e%2e%2f%2e%2e/package.json', '/files/..%2f../package.json', `/files/${STORE_A}/%2e%2e/%2e%2e/x`]) {
+      assert.equal(await raw(path), 400, path);
+    }
+  });
+
+  test('replacing keeps the address, versions it, and refuses another type', async () => {
+    const { data } = await upload('swap.png', png(10, 10));
+    const swapped = await call(a, 'PUT', `/files/${data.id}/content?version=${data.version}`, png(30, 15, [0, 0, 255]));
+    assert.equal(swapped.status, 200);
+    assert.equal(swapped.data.url.split('?')[0], data.url.split('?')[0]);
+    assert.notEqual(swapped.data.url, data.url);
+    // The address a post already holds answers with the new picture.
+    const old = await fetch(data.url);
+    assert.deepEqual(Buffer.from(await old.arrayBuffer()), png(30, 15, [0, 0, 255]));
+    assert.doesNotMatch(old.headers.get('cache-control'), /immutable/);
+
+    const other = await call(a, 'PUT', `/files/${data.id}/content`, Buffer.from('plain'));
+    assert.notEqual(other.status, 200);
+    const stale = await call(a, 'PUT', `/files/${data.id}/content?version=${data.version}`, png(9, 9));
+    assert.equal(stale.status, 409);
+  });
+
+  test('a rename moves the address, and a stale save is a conflict', async () => {
+    const { data } = await upload('before.png', png(8, 8));
+    const renamed = await call(a, 'PATCH', `/files/${data.id}`, { name: 'After', alt: 'A square', version: data.version });
+    assert.deepEqual([renamed.data.name, renamed.data.alt], ['After.png', 'A square']);
+    assert.equal((await fetch(data.url)).status, 404);
+    assert.equal((await fetch(renamed.data.url)).status, 200);
+    const stale = await call(a, 'PATCH', `/files/${data.id}`, { alt: 'lost', version: data.version });
+    assert.deepEqual([stale.status, stale.error.reason], [409, 'files.error.conflict']);
+    assert.equal((await call(a, 'GET', `/files/${data.id}`)).data.alt, 'A square');
+  });
+
+  test('the library narrows, orders and counts', async () => {
+    const mark = `m${Date.now()}`;
+    const small = (await upload(`${mark}-b.png`, png(4, 4))).data;
+    const large = (await upload(`${mark}-a.txt`, Buffer.alloc(5000, 0x61))).data;
+    await call(a, 'PATCH', `/files/${small.id}`, { alt: 'described' });
+    const ids = async (query) =>
+      (await call(a, 'GET', `/library?query=${mark}&${query}`)).data.items.map((file) => file.id);
+    assert.deepEqual(await ids('sort=name'), [large.id, small.id]);
+    assert.deepEqual(await ids('sort=name-desc'), [small.id, large.id]);
+    assert.deepEqual(await ids('sort=smallest'), [small.id, large.id]);
+    assert.deepEqual(await ids('sort=largest'), [large.id, small.id]);
+    assert.deepEqual(await ids('kind=image'), [small.id]);
+    assert.deepEqual(await ids('kind=document'), [large.id]);
+    assert.deepEqual(await ids('minBytes=4000'), [large.id]);
+    assert.deepEqual(await ids('maxBytes=4000'), [small.id]);
+    assert.deepEqual(await ids('alt=missing'), [large.id]);
+    assert.deepEqual(await ids('usedIn=any'), []);
+    assert.equal((await ids('usedIn=none')).length, 2);
+    const page = (await call(a, 'GET', `/library?query=${mark}&pageSize=1&page=9&sort=name`)).data;
+    assert.deepEqual([page.total, page.page, page.items[0].id], [2, 2, small.id]);
+  });
+
+  test('a file on a page says so, until the page lets go of it', async () => {
+    const { data } = await upload('used.png', png(4, 4));
+    const page = async (method, path, body) => {
+      const response = await fetch(`${BASE}/${V}/content/pages${path}`, {
+        method, headers: { cookie: a, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      return (await response.json()).data;
+    };
+    const made = await page('POST', '', { title: 'Media usage probe', body: `<p><img src="${data.url}" alt=""></p>` });
+    try {
+      const [usage] = (await call(a, 'POST', '/usage', { ids: [data.id] })).data;
+      assert.deepEqual(usage.usedIn.map((entry) => [entry.kind, entry.id, entry.title]), [['page', made.id, 'Media usage probe']]);
+      const listed = (await call(a, 'GET', '/library?usedIn=page')).data.items;
+      assert.ok(listed.some((file) => file.id === data.id));
+      assert.ok(!(await call(a, 'GET', '/library?usedIn=post')).data.items.some((file) => file.id === data.id));
+    } finally {
+      await page('DELETE', `/${made.id}`);
+    }
+  });
+
+  test('another store sees none of it and can change none of it', async () => {
+    const { data } = await upload('private.png', png(6, 6));
+    assert.equal((await call(b, 'GET', `/files/${data.id}`)).status, 404);
+    assert.equal((await call(b, 'PATCH', `/files/${data.id}`, { alt: 'x' })).status, 404);
+    assert.equal((await call(b, 'PUT', `/files/${data.id}/content`, png(1, 1))).status, 404);
+    assert.equal((await call(b, 'DELETE', `/files/${data.id}`)).status, 404);
+    assert.deepEqual((await call(b, 'POST', '/usage', { ids: [data.id] })).data, []);
+    assert.deepEqual((await call(b, 'POST', '/bulk-delete', { ids: [data.id] })).data, { deleted: [], failed: [data.id] });
+    assert.ok(!(await call(b, 'GET', '/library')).data.items.some((file) => file.id === data.id));
+    assert.equal((await fetch(data.url.replace(STORE_A, STORE_B))).status, 404);
+    assert.equal((await fetch(data.url)).status, 200);
+  });
+
+  test('nobody signed out can read the library or add to it', async () => {
+    assert.notEqual((await call(null, 'GET', '/library')).status, 200);
+    assert.notEqual((await call(null, 'POST', '/uploads?name=a.png', png(1, 1))).status, 201);
+  });
+
+  test('a sized address is a smaller image, where this install can make one', async (t) => {
+    if (!(await call(a, 'GET', '/limits')).data.resizesImages) return t.skip('no image engine here');
+    const { data } = await upload('wide.png', png(400, 200));
+    const webp = await fetch(`${data.url}&width=100`, { headers: { accept: 'image/webp' } });
+    assert.equal(webp.headers.get('content-type'), 'image/webp');
+    assert.match(webp.headers.get('vary') ?? '', /accept/i);
+    assert.match(webp.headers.get('cache-control'), /immutable/);
+    const plain = Buffer.from(await (await fetch(`${data.url}&width=100`, { headers: { accept: 'image/png' } })).arrayBuffer());
+    assert.deepEqual([plain.readUInt32BE(16), plain.readUInt32BE(20)], [100, 50]);
+    const crop = Buffer.from(await (await fetch(`${data.url}&width=50&height=50&crop=center&format=png`)).arrayBuffer());
+    assert.deepEqual([crop.readUInt32BE(16), crop.readUInt32BE(20)], [50, 50]);
+  });
+});

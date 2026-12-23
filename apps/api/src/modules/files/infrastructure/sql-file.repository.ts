@@ -13,10 +13,10 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { Query, col, contains, like, not, now, or } from '../../../core/query';
+import { Query, as, col, compare, contains, inList, isNull, like, never, not, now, or, sum } from '../../../core/query';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
-import type { FileKind, FileSort, FileStatus, StoredFile } from '../domain';
+import type { FileFilter, FileStatus, FocalPoint, StoredFile } from '../domain';
 
 interface Row extends Record<string, unknown> {}
 
@@ -28,6 +28,24 @@ export interface NewFileRow {
   readonly storageKey: string;
   readonly width: number | null;
   readonly height: number | null;
+  readonly contentVersion: string;
+}
+
+/** What an edit may change. A new key means the bytes have already moved. */
+export interface FileChanges {
+  readonly name?: string;
+  readonly alt?: string;
+  readonly focalPoint?: FocalPoint | null;
+  readonly storageKey?: string;
+  readonly contents?: Pick<NewFileRow, 'sizeBytes' | 'width' | 'height' | 'contentVersion'>;
+}
+
+/** The library's filter, plus what the usage question narrowed it to. */
+export interface FileQuery extends FileFilter {
+  /** Keys to keep, or to leave out — the answer to "used in". */
+  readonly keys?: { readonly in: readonly string[] } | { readonly notIn: readonly string[] };
+  readonly limit?: number;
+  readonly offset?: number;
 }
 
 export class SqlFileRepository {
@@ -61,6 +79,12 @@ export class SqlFileRepository {
       height: row.height === null || row.height === undefined ? null : Number(row.height),
       status: (String(row.status ?? 'ready') as FileStatus),
       createdAt: new Date(String(row.created_at ?? new Date().toISOString())).toISOString(),
+      version: Number(row.version ?? 1),
+      contentVersion: row.content_version ? String(row.content_version) : null,
+      focalPoint:
+        row.focal_x === null || row.focal_x === undefined || row.focal_y === null || row.focal_y === undefined
+          ? null
+          : { x: Number(row.focal_x), y: Number(row.focal_y) },
     };
   }
 
@@ -71,36 +95,7 @@ export class SqlFileRepository {
    * view exists precisely so archived files are somewhere, and mixing them into
    * the main grid would make archiving look like it did nothing.
    */
-  async list(
-    options: {
-      status?: FileStatus;
-      search?: string;
-      kind?: FileKind;
-      sort?: FileSort;
-    } = {},
-  ): Promise<readonly StoredFile[]> {
-    const query = this.files().whereNull('deleted_at');
-
-    if (options.status) query.where('status', options.status);
-
-    /**
-     * Images or everything else.
-     *
-     * By mime prefix rather than by extension: a `.jpg` renamed to `.txt` is
-     * still an image and still draws a thumbnail, and the prefix is what the
-     * screen already branches on when it decides between a picture and a badge.
-     */
-    const images = like(col('mime_type'), 'image/%');
-    if (options.kind === 'image') query.whereCondition(images);
-    if (options.kind === 'document') query.whereCondition(not(images));
-
-    if (options.search && options.search.trim() !== '') {
-      // Name and alt together: somebody searching "logo" means the picture,
-      // and half the time the word they remember is in the description.
-      const term = options.search.trim();
-      query.whereCondition(or(contains('name', term), contains('alt', term)));
-    }
-
+  async list(options: FileQuery = {}): Promise<readonly StoredFile[]> {
     /**
      * A closed set mapped here, never a column name from the caller.
      *
@@ -112,11 +107,69 @@ export class SqlFileRepository {
       newest: ['created_at', 'DESC'],
       oldest: ['created_at', 'ASC'],
       name: ['name', 'ASC'],
+      'name-desc': ['name', 'DESC'],
       largest: ['size_bytes', 'DESC'],
+      smallest: ['size_bytes', 'ASC'],
     }[options.sort ?? 'newest'] as [string, 'ASC' | 'DESC'];
 
-    const rows = await query.orderBy(order[0], order[1]).get();
-    return rows.map((row) => this.toFile(row));
+    // The id settles ties, or a page boundary inside one repeats a file.
+    const query = this.matching(options).orderBy(order[0], order[1]).orderBy('id', order[1]);
+    if (options.limit !== undefined) query.limit(options.limit).offset(options.offset ?? 0);
+    return (await query.get()).map((row) => this.toFile(row));
+  }
+
+  async count(options: FileQuery = {}): Promise<number> {
+    return this.matching(options).count();
+  }
+
+  private matching(options: FileQuery) {
+    const query = this.files().whereNull('deleted_at');
+    if (options.status) query.where('status', options.status);
+
+    /**
+     * By mime prefix rather than by extension: the prefix is what the screen
+     * already branches on when it decides between a picture and a badge.
+     */
+    const images = like(col('mime_type'), 'image/%');
+    const videos = like(col('mime_type'), 'video/%');
+    if (options.kind === 'image') query.whereCondition(images);
+    if (options.kind === 'video') query.whereCondition(videos);
+    if (options.kind === 'document') query.whereCondition(not(or(images, videos)));
+
+    if (options.minBytes !== undefined) query.whereCondition(compare(col('size_bytes'), '>=', options.minBytes));
+    if (options.maxBytes !== undefined) query.whereCondition(compare(col('size_bytes'), '<=', options.maxBytes));
+    if (options.alt === 'missing') query.whereCondition(or(isNull(col('alt')), compare(col('alt'), '=', '')));
+    if (options.alt === 'present') query.where('alt', '<>', '');
+
+    if (options.search && options.search.trim() !== '') {
+      // Name and alt together: somebody searching "logo" means the picture,
+      // and half the time the word they remember is in the description.
+      const term = options.search.trim();
+      query.whereCondition(or(contains('name', term), contains('alt', term)));
+    }
+
+    if (options.keys) {
+      const wanted = 'in' in options.keys;
+      const keys = 'in' in options.keys ? options.keys.in : options.keys.notIn;
+      if (keys.length > 0) {
+        const listed = inList(col('storage_key'), keys);
+        query.whereCondition(wanted ? listed : not(listed));
+      } else if (wanted) {
+        query.whereCondition(never());
+      }
+    }
+    return query;
+  }
+
+  /** What the store's live files weigh, for the quota. */
+  async totalBytes(): Promise<number> {
+    const [row] = await this.files().select(as(sum('size_bytes'), 'total')).whereNull('deleted_at').get();
+    return Number(row?.total ?? 0);
+  }
+
+  async getByKey(key: string): Promise<StoredFile | null> {
+    const row = await this.files().where('storage_key', key).whereNull('deleted_at').first();
+    return row ? this.toFile(row) : null;
   }
 
   async get(id: string): Promise<StoredFile | null> {
@@ -139,6 +192,7 @@ export class SqlFileRepository {
         storage_key: file.storageKey,
         width: file.width,
         height: file.height,
+        content_version: file.contentVersion,
         status: 'ready',
       },
     ]);
@@ -148,9 +202,38 @@ export class SqlFileRepository {
     return created;
   }
 
-  /** Alt text, and nothing else — the bytes are immutable once uploaded. */
-  async setAlt(id: string, alt: string): Promise<void> {
-    await this.files().where('id', id).update({ alt, updated_at: new Date() });
+  /**
+   * One edit, if nobody else made one first.
+   *
+   * The version is in the WHERE, so two people saving at once cannot both win.
+   * False means the row moved on and nothing was written.
+   */
+  async change(id: string, expectedVersion: number, changes: FileChanges): Promise<boolean> {
+    const affected = await this.files()
+      .where('id', id)
+      .where('version', expectedVersion)
+      .whereNull('deleted_at')
+      .update({
+        ...(changes.name === undefined ? {} : { name: changes.name }),
+        ...(changes.alt === undefined ? {} : { alt: changes.alt }),
+        ...(changes.focalPoint === undefined
+          ? {}
+          : { focal_x: changes.focalPoint?.x ?? null, focal_y: changes.focalPoint?.y ?? null }),
+        ...(changes.storageKey === undefined
+          ? {}
+          : { storage_key: changes.storageKey, handle: changes.storageKey }),
+        ...(changes.contents === undefined
+          ? {}
+          : {
+              size_bytes: changes.contents.sizeBytes,
+              width: changes.contents.width,
+              height: changes.contents.height,
+              content_version: changes.contents.contentVersion,
+            }),
+        version: expectedVersion + 1,
+        updated_at: new Date(),
+      });
+    return affected > 0;
   }
 
   /** Archive and restore are the same write in two directions, so one method. */

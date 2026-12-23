@@ -4,8 +4,13 @@ The media library: what a merchant has uploaded, and where it is stored.
 
 ## Ubiquitous language
 
-- **File** — one uploaded object. Its bytes are immutable; only its description
-  and its status ever change.
+- **File** — one uploaded object: a row, and bytes under a key.
+- **Version** — a short hash of the current bytes, carried in the address as
+  `?v=`. An address with the current version is cached for a year; any other
+  address of the same file still answers, and is revalidated.
+- **Replace** — new bytes of the same type under the same key. Everything that
+  shows the file shows the new one.
+- **Rename** — the name is part of the key, so the old address stops answering.
 - **Storage key** — where the bytes live *inside a store*. Always store-prefixed
   by the provider, never by the caller.
 - **Address** — the public URL the bytes answer on. Built by the storage
@@ -24,32 +29,55 @@ row fails. Two systems, no shared transaction, so the undo is the transaction.
 
 ## Storage is a provider, not a bucket
 
-`StorageProvider` (in `core/adapters`) is the port. `LocalStorageProvider` is the
-only implementation this install ships; an S3 one registers beside it under a
-different name and nothing else changes:
+`StorageProvider` (in `core/adapters`) is the port. `STORAGE_PROVIDER` picks one,
+and an unregistered name or an incomplete configuration fails at boot rather than
+on a merchant's first upload.
 
-```ts
-registerStorageProvider('s3', (config) => new S3StorageProvider(config));
-// STORAGE_PROVIDER=s3 STORAGE_BUCKET=… STORAGE_REGION=…
-```
+| Variable | For |
+|---|---|
+| `STORAGE_PROVIDER` | `local` (default) or `s3`, any S3-compatible service |
+| `STORAGE_ROOT` | `local`: the directory |
+| `STORAGE_BUCKET`, `STORAGE_REGION` | `s3` |
+| `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_SESSION_TOKEN` | `s3`; the token only for temporary credentials |
+| `STORAGE_ENDPOINT` | `s3`: a compatible service's own address, used path-style |
+| `STORAGE_PREFIX` | Shares one directory or bucket between installs |
+| `STORAGE_PUBLIC_URL` | A CDN in front of this API's `/files` route |
+| `STORAGE_QUOTA_BYTES` | The most one store may keep; unset is no limit |
 
-`STORAGE_PROVIDER` names one. An unregistered name fails at boot rather than on
-a merchant's first upload.
+The `s3` provider is tested against a local server that verifies its signatures.
+It has not been run against a real bucket.
+
+## What makes an upload safe
+
+1. The type comes from the bytes (`domain/file-type.ts`), and the stored
+   extension from the type. The sender's name and type decide nothing.
+2. An SVG is rebuilt from an allowlist (`domain/svg.ts`); the original is not kept.
+3. Every response forbids script and sniffing (`domain/serving.ts`).
+4. Both halves of an address are checked before a path or a key is built
+   (`infrastructure/object-path.ts`).
+
+## Sized copies
+
+`image_url` and `image_tag` write `width`, `height`, `crop`, `format` and
+`pad_color`; the `/files` route answers them, in WebP when the browser accepts it.
+The image library comes with the admin's framework and is looked for, not
+required: without it the original is served. `crop: 'center'` centres on the
+file's focal point when it has one.
+
+## Used in
+
+Read from the content each time, never from a table of links. Columns come from
+the declared resources, so a new image field is covered once it is declared with
+a text, JSON or file type. Metafields are not searched.
 
 ## What is deliberately absent
 
-- **SVG uploads.** An image everywhere else, a script host when served from our
-  own origin. Supporting it means sanitising or serving from a separate domain,
-  and neither is a quiet addition to an upload button.
-- **The generic read surface.** Every REST-exposed resource gets list and get for
-  free, and a file row without its address is useless. This module answers for
-  its own reads so the address comes with them.
-- **Image transforms.** No resizing, no format conversion, no CDN variants. The
-  grid uses the original and the browser scales it, which is honest at this size
-  and wrong at a hundred thousand files. That is a CDN's job and a later batch's.
+- **HEIC.** Most browsers cannot draw one; the refusal says to save a JPEG.
+- **Folders and saved views.**
+- **The generic read surface.** A file row without its address is useless, so this
+  module answers for its own reads.
 
 ## Extending it
 
 - A new backend: implement `StorageProvider`, register it, name it in config.
-- A file picker on another screen: import `FileView` from `contracts` and read
-  `GET /files/files`. Nothing about storage leaks through that type.
+- A file picker on another screen: `apps/web/components/FilePicker.tsx`.

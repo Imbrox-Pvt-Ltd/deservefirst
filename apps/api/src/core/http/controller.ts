@@ -29,6 +29,13 @@ export interface RouteRequest {
   readonly context: RequestContext;
   /** Guaranteed present: a store-scoped route never runs without one. */
   readonly storeId: StoreId;
+  /**
+   * The unread request body, on a route that declared `streams`.
+   *
+   * Handed over untouched, so the handler decides how much of it to accept
+   * while it arrives instead of after it has all been held.
+   */
+  readonly stream?: AsyncIterable<Buffer>;
 }
 
 export interface RouteDefinition {
@@ -48,6 +55,8 @@ export interface RouteDefinition {
    * declares what it needs and the rest stay small.
    */
   readonly bodyLimit?: number;
+  /** Takes `application/octet-stream` unparsed, as `request.stream`. */
+  readonly streams?: boolean;
   /**
    * Returns the payload, not a response. Throwing is how a handler fails —
    * the transport's single error mapper turns a domain error into its status,

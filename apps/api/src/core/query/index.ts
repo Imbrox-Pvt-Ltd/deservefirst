@@ -22,6 +22,7 @@ export {
   always,
   and,
   as,
+  asText,
   caseWhen,
   ciEquals,
   coalesce,

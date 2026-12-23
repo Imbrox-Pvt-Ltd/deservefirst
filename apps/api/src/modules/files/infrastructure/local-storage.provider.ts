@@ -15,14 +15,14 @@
  * Layer: infrastructure.
  */
 
-import { createHmac } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createHmac, randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 
 import type { StoreId } from '@deservefirst/contracts';
 
 import type { StorageProvider, StoredObject } from '../../../core/adapters';
-import type { StorageConfig } from '../config';
+import { publicFileUrl, type StorageConfig } from '../config';
 import { ObjectPathError, objectPathFor } from './object-path';
 
 export class LocalStorageProvider implements StorageProvider {
@@ -62,7 +62,16 @@ export class LocalStorageProvider implements StorageProvider {
   ): Promise<StoredObject> {
     const full = this.pathFor(storeId, path);
     await mkdir(dirname(full), { recursive: true });
-    await writeFile(full, body);
+    // Beside, then renamed over: a reader during a replacement gets the old
+    // picture or the new one, never the first half of either.
+    const partial = `${full}.${randomUUID()}.partial`;
+    try {
+      await writeFile(partial, body);
+      await rename(partial, full);
+    } catch (error) {
+      await rm(partial, { force: true });
+      throw error;
+    }
 
     return {
       key: path,
@@ -108,7 +117,6 @@ export class LocalStorageProvider implements StorageProvider {
 
   /** Where the bytes answer publicly. Built from config, never from a screen. */
   publicUrl(storeId: StoreId, path: string): string {
-    const prefix = this.config.prefix ? `${this.config.prefix}/` : '';
-    return `${this.config.publicBaseUrl.replace(/\/+$/, '')}/files/${prefix}${storeId}/${path}`;
+    return publicFileUrl(this.config, storeId, path);
   }
 }

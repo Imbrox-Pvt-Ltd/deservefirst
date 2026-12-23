@@ -46,6 +46,7 @@ import {
   SqlStoreResolver,
   SqlThemeRepository,
   SqlUrlRedirects,
+  ThemeFileUsageSource,
 } from './storefront/infrastructure';
 import {
   DomainService,
@@ -237,13 +238,17 @@ import { SqlSeoRepository } from './modules/content/infrastructure';
 import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
-import { FileService } from './modules/files/application';
-import { storageConfigFromEnv, type StorageConfig } from './modules/files/config';
+import { FileDelivery, FileService, type UsageSource } from './modules/files/application';
+import { publicFileUrl, storageConfigFromEnv, type StorageConfig } from './modules/files/config';
 import {
   LocalStorageProvider,
+  S3StorageProvider,
+  SqlFileUsageSource,
   SqlFileRepository,
+  createImageEngine,
   createStorageProvider,
   registerStorageProvider,
+  usageSpecsFrom,
 } from './modules/files/infrastructure';
 import { checkoutManifest } from './modules/checkout/checkout.manifest';
 import { RequestService } from './modules/orders/application';
@@ -321,6 +326,8 @@ export interface Platform {
    */
   readonly storage: {
     readonly provider: StorageProvider;
+    /** Answers the public file route. */
+    readonly delivery: FileDelivery;
     readonly config: StorageConfig;
   };
   /** The catalogs one organisation offers. */
@@ -529,18 +536,38 @@ export async function bootstrap(): Promise<Platform> {
   /**
    * Object storage, chosen by configuration rather than by code.
    *
-   * The local provider is registered here because this install ships it; an S3
-   * one registers beside it and `STORAGE_PROVIDER` picks. Nothing downstream —
+   * Both providers this install ships are registered here and
+   * `STORAGE_PROVIDER` picks. Nothing downstream —
    * not the service, not a controller, and certainly not a screen — learns
    * which one answered (§4.6). An unknown name fails HERE, at boot, rather than
    * on the first merchant upload.
    */
   const storageConfig = storageConfigFromEnv();
-  const localStorage = new LocalStorageProvider(storageConfig);
   registerStorageProvider('local', (config) => new LocalStorageProvider(config));
+  registerStorageProvider('s3', (config) => new S3StorageProvider(config));
   const storageProvider = createStorageProvider(storageConfig);
-  const storageUrlFor = (storeId: StoreId, key: string): string =>
-    localStorage.publicUrl(storeId, key);
+  const fileDelivery = new FileDelivery(
+    storageProvider,
+    createImageEngine(),
+    async (storeId, key) =>
+      (await new SqlFileRepository(executor, storeId, dialect).getByKey(key))?.focalPoint ?? null,
+  );
+  /** Filled once the modules and the theme store exist; read per request. */
+  const fileUsageSources: UsageSource[] = [];
+  const makeFileService = (storeId: string): FileService =>
+    new FileService(
+      storeId as StoreId,
+      new SqlFileRepository(executor, storeId, dialect),
+      storageProvider,
+      (store, key, version) => publicFileUrl(storageConfig, store, key, version),
+      {
+        usage: fileUsageSources,
+        quota: async () => storageConfig.quotaBytes ?? null,
+        emit: async (type, payload) => {
+          await events.emit(type, payload as never);
+        },
+      },
+    );
 
   /**
    * Every platform-managed role gains whatever the installed modules declare.
@@ -1473,6 +1500,28 @@ export async function bootstrap(): Promise<Platform> {
       : new FilesystemThemeSource(`${themeRoot}/${theme.versionRef}`);
 
   /**
+   * Who shows a file, for the media library's "used in" and its delete warning.
+   *
+   * Content answers from the declared resources; themes from their own JSON,
+   * which is where an image setting is kept.
+   */
+  fileUsageSources.push(
+    ...usageSpecsFrom(
+      registry.enabled().flatMap((entry) => entry.manifest.entities ?? []),
+      registry.resources().map((entry) => entry.item),
+    ).map((spec) => new SqlFileUsageSource(executor, dialect, spec)),
+    new ThemeFileUsageSource(
+      executor,
+      dialect,
+      (storeId) =>
+        withRequestContext(storefrontContext(storeId), () =>
+          new SqlThemeRepository(executor, dialect, () => randomUUID()).all(),
+        ),
+      themeSourceFor,
+    ),
+  );
+
+  /**
    * The names another platform uses, and ours.
    *
    * Read once at boot from the config that ships with the platform. Re-reading
@@ -2113,7 +2162,7 @@ export async function bootstrap(): Promise<Platform> {
     hooks,
     adCampaigns,
     ads: adService,
-    storage: { provider: storageProvider, config: storageConfig },
+    storage: { provider: storageProvider, config: storageConfig, delivery: fileDelivery },
     /**
      * Built per organisation, like every other scoped service here: a catalog
      * belongs to one partner, and a repository constructed outside that scope
@@ -2572,13 +2621,7 @@ export async function bootstrap(): Promise<Platform> {
              * the store being left.
              */
             new ProductImageWriter(executor, dialect, {
-              upload: (command) =>
-                new FileService(
-                  storeId as StoreId,
-                  new SqlFileRepository(executor, storeId, dialect),
-                  storageProvider,
-                  (store, key) => storageUrlFor(store, key),
-                ).upload(command),
+              upload: (command) => makeFileService(storeId).upload(command),
             }),
             /**
              * The store's own custom fields (**B44-001**).
@@ -2618,13 +2661,8 @@ export async function bootstrap(): Promise<Platform> {
        * bucket, which is the whole of §4.6 for storage.
        */
       filesController({
-        fileServiceFor: (storeId) =>
-          new FileService(
-            storeId as StoreId,
-            new SqlFileRepository(executor, storeId, dialect),
-            storageProvider,
-            (store, key) => storageUrlFor(store, key),
-          ),
+        fileServiceFor: makeFileService,
+        resizesImages: fileDelivery.resizes,
       }),
       paymentsController({
         offlineMethodServiceFor: (storeId) =>
