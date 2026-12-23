@@ -28,7 +28,11 @@ import {
 
 export class MfaError extends Error {
   readonly status = 400;
-  constructor(detail: string) {
+  constructor(
+    detail: string,
+    /** The catalogue key the same sentence has. */
+    readonly reason: string,
+  ) {
     super(detail);
     this.name = 'MfaError';
   }
@@ -79,8 +83,8 @@ export class MfaService {
   /** Step 1: a secret and the URI a QR code encodes. Nothing is enabled yet. */
   async beginEnrolment(userId: UserId): Promise<{ secret: string; otpauthUrl: string }> {
     const user = await this.identity.findUserById(userId);
-    if (!user) throw new MfaError('No such account.');
-    if (user.mfaEnabled) throw new MfaError('Two-step authentication is already on.');
+    if (!user) throw new MfaError('No such account.', 'error.code.unauthenticated');
+    if (user.mfaEnabled) throw new MfaError('Two-step authentication is already on.', 'security.error.alreadyOn');
 
     const secret = generateTotpSecret();
     this.pending.set(userId, {
@@ -108,13 +112,13 @@ export class MfaService {
     const enrolment = this.pending.get(userId);
     if (!enrolment || enrolment.expiresAt.getTime() <= this.ports.now().getTime()) {
       this.pending.delete(userId);
-      throw new MfaError('That setup expired. Start again.');
+      throw new MfaError('That setup expired. Start again.', 'security.error.setupExpired');
     }
 
     if (!verifyTotp(enrolment.secret, code, this.ports.now().getTime())) {
       // The secret stays pending: a mistyped code should not restart setup and
       // make somebody rescan the QR.
-      throw new MfaError('That code is not right. Check your authenticator and try again.');
+      throw new MfaError('That code is not right. Check your authenticator and try again.', 'security.error.code');
     }
 
     const codes = generateRecoveryCodes();
@@ -142,12 +146,12 @@ export class MfaService {
    */
   async disable(userId: UserId, password: string): Promise<void> {
     const user = await this.identity.findUserById(userId);
-    if (!user) throw new MfaError('No such account.');
-    if (!user.mfaEnabled) throw new MfaError('Two-step authentication is not on.');
+    if (!user) throw new MfaError('No such account.', 'error.code.unauthenticated');
+    if (!user.mfaEnabled) throw new MfaError('Two-step authentication is not on.', 'security.error.notOn');
 
     const hash = await this.identity.passwordHashFor(userId);
     if (!hash || !(await verifyPassword(password, hash))) {
-      throw new MfaError('That password is not right.');
+      throw new MfaError('That password is not right.', 'security.error.password');
     }
 
     await this.identity.setMfa(userId, { enabled: false, secret: null });
@@ -169,7 +173,7 @@ export class MfaService {
   ): Promise<{ recoveryCodes: readonly string[] }> {
     const hash = await this.identity.passwordHashFor(userId);
     if (!hash || !(await verifyPassword(password, hash))) {
-      throw new MfaError('That password is not right.');
+      throw new MfaError('That password is not right.', 'security.error.password');
     }
 
     const codes = generateRecoveryCodes();

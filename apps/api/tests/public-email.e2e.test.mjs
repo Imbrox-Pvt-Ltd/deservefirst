@@ -139,6 +139,9 @@ describe('no public page carries a staff email', { concurrency: 1 }, () => {
       `/pages/${shown.handle}`, '/policies/privacy-policy',
       '/search', '/search?q=Written', '/search?q=Stored&type=article',
       `/search?q=${encodeURIComponent(EMAIL)}`, '/search/suggest?q=Stored',
+      // Found by their text and by their tag, not by their title.
+      '/search?q=body', '/search?q=edited', '/search?q=leak-check',
+      '/search/suggest?q=body', '/search/suggest.json?q=leak-check&resources[type]=article',
       '/search/suggest.json?q=Stored&resources[type]=article,page',
       '/collections', '/collections/all', '/collections/all.atom', '/products/linen-shirt', '/cart',
       '/sitemap.xml', '/sitemap_article_1.xml', '/sitemap_blog_1.xml', '/sitemap_page_1.xml',
@@ -159,7 +162,13 @@ describe('no public page carries a staff email', { concurrency: 1 }, () => {
     let kept = 0;
     // Each as it is made, as it is kept, and in both compressed forms.
     for (const path of asked) for (const accept of [undefined, undefined, 'gzip', 'br']) {
-      const { status, text, how, kept: hit } = await read(path, { accept });
+      let answer = await read(path, { accept });
+      // Searching has a budget of its own. A refusal has nothing in it to find.
+      while (answer.status === 429) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        answer = await read(path, { accept });
+      }
+      const { status, text, how, kept: hit } = answer;
       answered[path] = status;
       if (how) squeezed += 1;
       if (hit) kept += 1;
@@ -176,6 +185,7 @@ describe('no public page carries a staff email', { concurrency: 1 }, () => {
       assert.equal(answered[path], 200, path);
     }
     assert.ok((await read(article)).text.includes(storeName));
+    assert.match((await read('/search?q=leak-check')).text, /Stored long ago/, 'the search pages above list posts');
     assert.match((await read(`/blogs/${blog.handle}.atom`)).text, new RegExp(`<name>${storeName}</name>`));
   });
 

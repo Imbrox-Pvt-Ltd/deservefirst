@@ -87,6 +87,9 @@ export class StoreProfileInvalid extends Error {
     /** The field the message is about, so the form can point at it. */
     readonly field: keyof StoreProfile | keyof StoreAddress,
     message: string,
+    /** The catalogue key the same sentence has, and its values. */
+    readonly reason: string,
+    readonly params: Readonly<Record<string, string>> = {},
   ) {
     super(message);
     this.name = 'StoreProfileInvalid';
@@ -137,24 +140,26 @@ export function assertStoreProfileValid(profile: StoreProfile, previous?: StoreP
 
   const name = profile.name.trim();
   if (name === '') {
-    throw new StoreProfileInvalid('name', 'A store needs a name — it is what staff and customers see.');
+    throw new StoreProfileInvalid('name', 'A store needs a name — it is what staff and customers see.', 'store.error.nameRequired');
   }
   if (name.length > 255) {
-    throw new StoreProfileInvalid('name', 'That name is too long for the field it is stored in.');
+    throw new StoreProfileInvalid('name', 'That name is too long for the field it is stored in.', 'store.error.nameTooLong');
   }
 
   if (profile.contactEmail !== null && !looksLikeEmail(profile.contactEmail)) {
     throw new StoreProfileInvalid(
       'contactEmail',
       `"${profile.contactEmail}" is not an email address. Customers reply to this one.`,
+      'store.error.email',
+      { value: profile.contactEmail },
     );
   }
 
   if (!unchanged('timeZone') && !has(TIME_ZONES, profile.timeZone)) {
-    throw new StoreProfileInvalid('timeZone', `"${profile.timeZone}" is not a time zone this install offers.`);
+    throw new StoreProfileInvalid('timeZone', `"${profile.timeZone}" is not a time zone this install offers.`, 'store.error.timeZone');
   }
   if (!unchanged('defaultLocale') && !has(LOCALES, profile.defaultLocale)) {
-    throw new StoreProfileInvalid('defaultLocale', `"${profile.defaultLocale}" is not a language this install offers.`);
+    throw new StoreProfileInvalid('defaultLocale', `"${profile.defaultLocale}" is not a language this install offers.`, 'store.error.language');
   }
   /**
    * Every published language must be one this install can serve (**B51-004**).
@@ -171,12 +176,12 @@ export function assertStoreProfileValid(profile: StoreProfile, previous?: StoreP
     // including the default that was folded in from a legacy row. Adding one
     // means choosing from the list.
     if (!kept.has(locale) && !has(LOCALES, locale)) {
-      throw new StoreProfileInvalid('locales', `"${locale}" is not a language this install offers.`);
+      throw new StoreProfileInvalid('locales', `"${locale}" is not a language this install offers.`, 'store.error.language');
     }
   }
 
   if (!unchanged('baseCurrency') && !has(CURRENCIES, profile.baseCurrency)) {
-    throw new StoreProfileInvalid('baseCurrency', `"${profile.baseCurrency}" is not a currency this install offers.`);
+    throw new StoreProfileInvalid('baseCurrency', `"${profile.baseCurrency}" is not a currency this install offers.`, 'store.error.currency');
   }
 
   assertStoreAddressValid(profile.address);
@@ -187,6 +192,7 @@ export function assertStoreAddressValid(address: StoreAddress): void {
     throw new StoreProfileInvalid(
       'countryCode',
       `"${address.countryCode}" is not a country this install offers.`,
+      'store.error.country',
     );
   }
 
@@ -202,7 +208,7 @@ export function assertStoreAddressValid(address: StoreAddress): void {
     (part) => part !== null && part.trim() !== '',
   );
   if (located && address.countryCode === null) {
-    throw new StoreProfileInvalid('countryCode', 'Choose the country this address is in.');
+    throw new StoreProfileInvalid('countryCode', 'Choose the country this address is in.', 'store.error.country');
   }
 }
 

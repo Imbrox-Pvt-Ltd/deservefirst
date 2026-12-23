@@ -1,0 +1,245 @@
+/**
+ * Web · tests/forms-keep-typing.test.mjs
+ * Settings and content forms keep what was typed: when a save fails, when a
+ * neighbouring card saves, and until somebody agrees to leave it behind.
+ *
+ * `lost` below is the failure that used to hurt most: the action itself never
+ * comes back, which rejects inside the form and took the whole screen away.
+ * Layer: web/tests.
+ */
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { afterEach, test } from 'node:test';
+
+import { act, all, api, element, mount, navigations, one, source } from './mount.mjs';
+
+const { UnsavedGuardProvider } = source('components/platform/UnsavedGuard.tsx');
+
+const fields = [{ key: 'title', name: 'Title', type: 'single_line_text', required: true, description: null }];
+const definition = { id: 'd1', type: 'author', name: 'Before', version: 1, displayNameKey: 'title', fields };
+const entry = { id: 'e1', version: 1, handle: 'before', displayName: 'Before', status: 'draft', values: { title: 'Before' } };
+const profile = {
+  name: 'Before', contactEmail: 'a@b.test', contactPhone: '', timeZone: 'UTC', defaultLocale: 'en',
+  baseCurrency: 'USD', locales: ['en'],
+  address: { line1: 'Old street', line2: null, city: null, province: null, postalCode: null, countryCode: null },
+  choices: { timeZones: [], locales: [], currencies: [], countries: [] },
+};
+const policy = (policyType) => ({
+  id: policyType, policyType, title: policyType, handle: policyType, body: 'Before', published: false, purpose: '', version: 1,
+});
+const place = (id) => ({
+  id, name: 'Before', address: 'Before', countryCode: 'US', fulfilsOrders: true, archivedAt: null, version: 1,
+});
+
+/** Each form: how to open it, the field typed in, its Save, and the actions it saves with. */
+const forms = {
+  preferences: {
+    file: 'OnlineStorePreferences', props: { preferences: { homeTitle: 'Before', homeDescription: '', socialImage: null, version: 1 }, images: [] },
+    field: 'preferences.home.title', save: 'preferences.save', actions: 'online-store-preferences',
+  },
+  'store access message': {
+    file: 'StoreAccess', props: { access: { state: 'open', hasPassword: false, message: null, version: 1 } },
+    field: 'access.message.label', save: 'submit', actions: 'store-access',
+  },
+  'store access password': {
+    file: 'StoreAccess', props: { access: { state: 'private', hasPassword: true, message: 'Soon', version: 1 } },
+    field: 'access.password.change', save: 'submit', actions: 'store-access',
+  },
+  'general settings': {
+    file: 'StoreProfileSettings', props: { profile, canManage: true },
+    field: 'settings.general.name', save: 'settings.general.save', actions: 'store-profile',
+  },
+  policies: {
+    file: 'PolicySettings', props: { policies: [policy('refund')], canManage: true },
+    before: () => press('settings.policies.write'),
+    field: 'settings.policies.bodyLabel {"policy":"refund"}', save: 'settings.policies.save', actions: 'policies',
+  },
+  'metaobject definition': {
+    file: 'MetaobjectDefinitionDetail', props: { definition, entries: [] },
+    field: 'metaobjects.column.name', save: 'kit.save', actions: 'content',
+  },
+  'metaobject entry': {
+    file: 'MetaobjectEntryForm', props: { definition, entry },
+    field: /^(Title|.*"Title".*)/, save: /^(Save|kit.save)$/, actions: 'content',
+  },
+  'new metaobject definition': {
+    file: 'CreateForm', props: { kind: 'metaobject-definition' },
+    field: (props) => props === all('TextField')[0], save: 'form', actions: 'create',
+  },
+  locations: {
+    file: 'LocationSettings', props: { locations: [place('l1')], countries: [], canManage: true },
+    before: () => press('locations.edit'),
+    field: 'locations.field.name', save: 'locations.save', actions: 'locations',
+  },
+  domains: {
+    file: 'DomainSettings', props: { domains: [], platformHost: 'shop.test' },
+    field: 'domains.field.domain', save: 'domains.connect', actions: 'domains',
+  },
+  webhooks: {
+    file: 'WebhookSettings', props: { subscriptions: [], deliveries: [], eventTypes: ['a.b'], canManage: true },
+    field: 'webhooks.field.url', save: 'webhooks.add.action', actions: 'webhook-registration',
+  },
+  redirects: {
+    file: 'RedirectList', props: { redirects: [] },
+    before: () => press('redirect.form.submit'),
+    field: 'redirect.form.from', also: 'redirect.form.to', save: 'redirect.form.submit', actions: 'redirects',
+  },
+};
+
+const named = (want) => (label) => (want instanceof RegExp ? want.test(label) : want === label);
+const field = (want) =>
+  one('TextField', (props) => (typeof want === 'function' ? want(props) : named(want)(props.label)));
+/** Every button on the screen, wherever the kit draws it. */
+const buttons = () => [
+  ...all('Modal').flatMap((props) => (props.open ? [props.primaryAction] : [])),
+  ...all('Page').map((props) => props.primaryAction),
+  ...all('Button').map((props) => ({ content: props.children, onAction: props.onClick, disabled: props.disabled })),
+].filter(Boolean);
+const press = (want) =>
+  act(() => {
+    const found = buttons().filter((button) => button.content && named(want)(button.content) && !button.disabled);
+    assert.ok(found.length > 0, `no ${want} among ${buttons().map((button) => button.content)}`);
+    return found[0].onAction();
+  });
+/** A `<form>` is a real element here, so its handler is read where React keeps it. */
+const submit = () => {
+  const below = (node) => node.childNodes.flatMap((child) => [child, ...below(child)]);
+  const form = below(document.body).find((node) => node.nodeName === 'FORM');
+  const kept = Object.keys(form).find((key) => key.startsWith('__reactProps'));
+  return act(() => form[kept].onSubmit({ preventDefault() {} }));
+};
+const said = () => all('Banner').flatMap((props) => [props.title, props.children, ...all('Text').map((text) => text.children)]).join(' | ');
+const question = () => all('Modal', (props) => props.open && props.title === 'platform.leave.title');
+
+let unmount = async () => {};
+let mend = () => {};
+afterEach(async () => {
+  await unmount();
+  mend();
+});
+
+const open = async (form) => {
+  api(({ path }) => (path.includes('translations') ? null : profile));
+  const Screen = source(`components/${form.file}.tsx`)[form.file];
+  unmount = await mount(element(UnsavedGuardProvider, null, element(Screen, { handle: 'shop', ...form.props })));
+  await form.before?.();
+};
+
+/** Every action of a file stops coming back, as when the connection drops. */
+const lost = (file) => {
+  const actions = source(`app/actions/${file}.ts`);
+  const kept = { ...actions };
+  for (const name of Object.keys(kept)) {
+    if (typeof kept[name] === 'function') actions[name] = async () => { throw new TypeError('Failed to fetch'); };
+  }
+  mend = () => Object.assign(actions, kept);
+};
+
+for (const [name, form] of Object.entries(forms)) {
+  test(`${name}: a save that never comes back keeps the typing and says so`, async () => {
+    await open(form);
+    await act(() => field(form.field).onChange('Typed'));
+    if (form.also) await act(() => field(form.also).onChange('Typed'));
+    lost(form.actions);
+    if (form.save === 'submit') await submit();
+    else if (form.save === 'form') await act(() => one('Page').primaryAction.onAction());
+    else await press(form.save);
+    assert.equal(field(form.field).value, 'Typed');
+    assert.ok(said().includes('cms.save.unreachable'), said());
+  });
+
+  test(`${name}: leaving asks while something is unsaved, and only then`, async () => {
+    await open(form);
+    const warned = () => window.emit('beforeunload').event.defaultPrevented;
+    assert.equal(warned(), false);
+    await act(() => field(form.field).onChange('Typed'));
+    assert.equal(warned(), true);
+  });
+}
+
+test('store access: a failed opening closes its question, says why and stays private', async () => {
+  await open(forms['store access password']);
+  await act(() => field('access.password.change').onChange('Typed'));
+  await press('access.open');
+  lost('store-access');
+  await act(() => all('Modal', (props) => props.title === 'access.confirm.open.title')[0].primaryAction.onAction());
+  assert.equal(all('Modal', (props) => props.open && props.title.startsWith('access.')).length, 0);
+  assert.ok(said().includes('cms.save.unreachable'), said());
+  assert.equal(field('access.password.change').value, 'Typed');
+});
+
+test('store access: a password is never there again on a later visit, nor offered to be filled in', async () => {
+  await open(forms['store access password']);
+  await act(() => field('access.password.change').onChange('Typed'));
+  await unmount();
+  await open(forms['store access password']);
+  const shown = field('access.password.change');
+  assert.deepEqual([shown.value, shown.type, shown.autoComplete], ['', 'password', 'new-password']);
+  for (const file of ['components/StoreAccess.tsx', 'components/platform/use-form-work.ts', 'components/platform/UnsavedGuard.tsx']) {
+    assert.doesNotMatch(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), /(local|session)Storage|indexedDB/);
+  }
+});
+
+test('saving one card of General keeps what is typed in the others', async () => {
+  await open(forms['general settings']);
+  await act(() => field('settings.general.address.line1').onChange('New street'));
+  await act(() => field('settings.general.phone').onChange('123'));
+  api(({ body }) => ({ ...profile, ...body }));
+  const address = all('Button', (props) => props.children === 'settings.general.save').at(-1);
+  await act(() => address.onClick());
+  assert.equal(field('settings.general.phone').value, '123');
+});
+
+test('closing a policy and opening another keeps both texts, and leaving still asks', async () => {
+  await open({ ...forms.policies, props: { policies: [policy('refund'), policy('privacy')], canManage: true } });
+  const refund = 'settings.policies.bodyLabel {"policy":"refund"}';
+  await act(() => field(refund).onChange('Typed'));
+  await press('settings.policies.write');
+  assert.equal(field(refund).value, 'Typed');
+  assert.equal(window.emit('beforeunload').event.defaultPrevented, true);
+});
+
+test('translations: another language can be read without losing the first', async () => {
+  const { TranslationsEditorPanel } = source('components/TranslationsEditorPanel.tsx');
+  const words = (locale) => ({
+    locale, locales: ['en', 'fr', 'de'], translatable: ['fr', 'de'],
+    entries: [{ field: 'title', source: 'Before', value: '', outdated: false }],
+  });
+  api(() => null);
+  unmount = await mount(element(UnsavedGuardProvider, null, element(TranslationsEditorPanel, {
+    translations: words('fr'), labelFor: (name) => name,
+    read: async (locale) => ({ ok: true, data: words(locale) }), save: async () => ({ ok: false }),
+  })));
+  const panel = () => one('TranslationsPanel');
+  await act(() => panel().onChange('title', 'Avant'));
+  await act(() => panel().onLocaleChange('de'));
+  assert.equal(panel().entries[0].value, '');
+  assert.equal(window.emit('beforeunload').event.defaultPrevented, true);
+  await act(() => panel().onLocaleChange('fr'));
+  assert.equal(panel().entries[0].value, 'Avant');
+});
+
+test('translations: a language is named in the words of the reader', () => {
+  const { localeName } = source('components/TranslationsEditorPanel.tsx');
+  assert.equal(localeName('en-US', 'fr-CA'), 'anglais (États-Unis)');
+  assert.equal(localeName('en-US', 'en'), 'English (United States)');
+});
+
+test('a form that goes clean does not speak for the one beside it', async () => {
+  const { useUnsavedChanges } = source('components/platform/UnsavedGuard.tsx');
+  const Form = ({ dirty }) => { useUnsavedChanges(dirty); return null; };
+  api(() => null);
+  unmount = await mount(element(UnsavedGuardProvider, null, element(Form, { dirty: true }), element(Form, { dirty: false })));
+  assert.equal(window.emit('beforeunload').event.defaultPrevented, true);
+});
+
+test('a refused leave asks first and does not move', async () => {
+  await open(forms['metaobject definition']);
+  await act(() => field('metaobjects.column.name').onChange('Typed'));
+  await act(() => one('Page').backAction.onAction());
+  assert.equal(question().length, 1);
+  assert.deepEqual(navigations, []);
+  await act(() => question()[0].primaryAction.onAction());
+  assert.deepEqual(navigations, ['push /store/shop/content/metaobjects']);
+});

@@ -10,7 +10,7 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 
 import type {
@@ -57,6 +57,9 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 import type { Translator } from '@deservefirst/ui';
+import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
+import { settingGroup, settingWords } from '../lib/declared-words';
 
 export interface StoreSettingsProps {
   readonly handle: string;
@@ -97,6 +100,8 @@ export interface StoreSettingsProps {
   /** Shown under the store name in the rail, as the reference does. */
   readonly storeDomain?: string;
   readonly hiddenSections: readonly string[];
+  /** False when the store has no catalog, so nothing in it has a price. */
+  readonly sells: boolean;
   /** The store record's own fields. Null when the read failed. */
   readonly profile: StoreProfileDto | null;
   readonly canManageSettings: boolean;
@@ -121,34 +126,6 @@ export interface StoreSettingsProps {
  */
 
 /**
- * Sections that render their own component rather than generated fields.
- *
- * Listed once instead of repeated as a chain of `!==` comparisons, which is how
- * the previous version worked and how a new section quietly ends up showing an
- * empty-state card underneath a screen that is already there.
- */
-const SECTIONS_WITH_THEIR_OWN_SCREEN = new Set([
-  'general',
-  'locations',
-  'custom_data',
-  'shipping',
-  'payments',
-  'notifications',
-  'organization-account',
-  'apps',
-  'billing',
-  'domains',
-  'policies',
-]);
-
-/**
- * What each unbuilt section is for.
- *
- * Written for a merchant, not a developer: somebody who opens "Taxes and
- * duties" wants to know whether this platform can charge tax, and the answer is
- * "not yet" — which is worth saying plainly rather than describing manifests.
- */
-/**
  * The one card heading the store's own fields and a module's share.
  *
  * Matched by title because that is what a module declares — there is no id for
@@ -157,19 +134,7 @@ const SECTIONS_WITH_THEIR_OWN_SCREEN = new Set([
  */
 const SHARED_DEFAULTS_GROUP = 'Store defaults';
 
-const SECTION_PURPOSE: Record<string, string> = {
-  'organization-details':
-    'Your organisation\u2019s name, business entities and the stores under it.',
-  plan: 'Which plan this store is on, and what it includes.',
-  checkout: 'How the checkout behaves \u2014 what a customer is asked for, and when.',
-  taxes: 'Where you are registered to collect tax, and the rates that apply.',
-  markets: 'The countries you sell to, and the currency and language each one sees.',
-  sales_channels: 'The places your products are listed beyond your own storefront.',
-  customer_events: 'Tracking and analytics that run on your storefront.',
-  privacy: 'Cookie consent and how customer data is handled.',
-  languages:
-    'Publishing your storefront in more than one language. The language it uses today is set under General \u2014 Store defaults.',
-};
+const SELLING_POLICIES = new Set(['refund', 'shipping', 'subscription']);
 
 export function StoreSettings({
   handle,
@@ -205,6 +170,7 @@ export function StoreSettings({
   platformHost,
   storeDomain,
   hiddenSections,
+  sells,
   profile,
   canManageSettings,
   canManageContent,
@@ -212,9 +178,12 @@ export function StoreSettings({
 }: StoreSettingsProps) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
   const t = useTranslate();
   const [values, setValues] = useState<Record<string, string | boolean>>({});
+  // Leaving the field is what saves it, so a save on its way is not a loss.
+  useUnsavedChanges(Object.keys(values).length > 0 && !pending);
+  const go = useGuardedPush();
 
   // Core fields first, then whatever modules contributed into the same group —
   // a module extends an existing group rather than adding a page of its own.
@@ -288,8 +257,9 @@ export function StoreSettings({
       storeDomain={storeDomain}
       hiddenSections={hiddenSections}
       // Closing returns to the admin behind the overlay, not to a blank page.
-      onClose={() => router.push(`/store/${handle}`)}
-      onNavigate={(next) => router.push(`/store/${handle}/settings/${next}`)}
+      onClose={() => go(`/store/${handle}`)}
+      sectionHref={(next) => `/store/${handle}/settings/${next}`}
+      onNavigate={(next) => go(`/store/${handle}/settings/${next}`)}
     >
       {error ? (
         <Banner tone="critical" title={t('settings.saveFailed.title')}>
@@ -302,6 +272,7 @@ export function StoreSettings({
           handle={handle}
           profile={profile}
           canManage={canManageSettings}
+          sells={sells}
           defaultsExtra={(bySection.get(SHARED_DEFAULTS_GROUP) ?? []).map((field) => (
             <SettingField
               key={`${field.moduleId}.${field.key}`}
@@ -315,6 +286,10 @@ export function StoreSettings({
             />
           ))}
         />
+      ) : null}
+
+      {section === 'languages' && profile ? (
+        <StoreProfileSettings part="languages" handle={handle} profile={profile} canManage={canManageSettings} />
       ) : null}
 
       {section === 'locations' ? (
@@ -331,30 +306,18 @@ export function StoreSettings({
       ) : null}
 
       {section === 'policies' ? (
-        <PolicySettings handle={handle} policies={policies} canManage={canManageContent} />
+        <PolicySettings
+          handle={handle}
+          // A policy about orders is only for a store that takes them, or one that wrote it.
+          policies={policies.filter(
+            (policy) => sells || policy.published || !SELLING_POLICIES.has(policy.policyType),
+          )}
+          canManage={canManageContent}
+        />
       ) : null}
 
       {section === 'domains' ? (
         <DomainSettings handle={handle} domains={domains} platformHost={platformHost} />
-      ) : null}
-
-      {section === 'notifications' ? (
-        <SettingsCard title={t('settings.section.notifications')}>
-          {/**
-            * What a merchant came here for, and what is actually here.
-            *
-            * The reference's Notifications is customer email — order
-            * confirmations, shipping updates. This install has none of that and
-            * has webhooks instead, which is a developer's surface wearing a
-            * merchant's label. Saying so costs a sentence; not saying so costs
-            * somebody twenty minutes looking for a template that is not there.
-            */}
-          <Text as="p" tone="subdued">
-            Customer emails — order confirmations, shipping updates — are not part of this
-            install yet. What is here is webhooks: the platform telling another system when
-            something happens in this store.
-          </Text>
-        </SettingsCard>
       ) : null}
 
       {section === 'notifications' ? (
@@ -384,7 +347,7 @@ export function StoreSettings({
       ) : null}
 
       {section === 'organization-account' ? (
-        <StaffSettings staff={staff} overview={staffOverview} viewerId={viewerId} locale={locale} storeId={storeId} />
+        <StaffSettings staff={staff} overview={staffOverview} viewerId={viewerId} storeId={storeId} />
       ) : null}
 
       {section === 'organization-account' ? (
@@ -396,32 +359,11 @@ export function StoreSettings({
         />
       ) : null}
 
-      {bySection.size === 0 && !SECTIONS_WITH_THEIR_OWN_SCREEN.has(section) ? (
-        <SettingsCard title={sectionTitle(t, section)}>
-          <BlockStack gap="200">
-            {/**
-              * What this section is FOR, and that it is not built.
-              *
-              * Ten sections used to share one sentence about modules declaring
-              * schemas — a developer's explanation of the architecture, shown to
-              * a merchant who wanted to know whether they could charge tax. The
-              * information architecture is the reference product's on purpose
-              * (§8.2), so the honest thing is to say what will live here and
-              * that it does not yet, per section.
-              */}
-            <Text as="p">{SECTION_PURPOSE[section] ?? 'This section is not part of this install yet.'}</Text>
-            <Text as="p" tone="subdued" variant="bodySm">
-              Not part of this install yet. Nothing on this screen is switched off — there is
-              nothing behind it to switch.
-            </Text>
-          </BlockStack>
-        </SettingsCard>
-      ) : (
-        [...bySection.entries()]
+      {[...bySection.entries()]
           // Already rendered inside the store's own defaults card above.
           .filter(([group]) => !(section === 'general' && profile && group === SHARED_DEFAULTS_GROUP))
           .map(([group, groupFields]) => (
-          <SettingsCard key={group} title={group}>
+          <SettingsCard key={group} title={settingGroup(t, group)}>
             <BlockStack gap="300">
               {groupFields.map((field) => (
                 <SettingField
@@ -437,8 +379,7 @@ export function StoreSettings({
               ))}
             </BlockStack>
           </SettingsCard>
-        ))
-      )}
+        ))}
     </SettingsScreen>
   );
 }
@@ -476,8 +417,7 @@ function SettingField({
   onReset(): void;
 }) {
   const t = useTranslate();
-  const contributedBy =
-    field.moduleId === 'core' ? undefined : `Contributed by the ${field.moduleId} module`;
+  const words = settingWords(t, field);
   const source = resolved?.source ?? 'default';
 
   // A field with no resolved entry is not backed by the settings chain at all —
@@ -500,14 +440,12 @@ function SettingField({
     </Text>
   );
 
-  const help = field.description ?? contributedBy;
-
   if (field.kind === 'boolean') {
     return (
       <BlockStack gap="150">
         <Checkbox
-          label={field.label}
-          helpText={help}
+          label={words.label}
+          helpText={words.help}
           checked={Boolean(value)}
           disabled={pending || !managed}
           // A checkbox has no blur, so the change IS the commit.
@@ -521,13 +459,13 @@ function SettingField({
     );
   }
 
-  if (field.kind === 'select' && field.options) {
+  if (field.kind === 'select' && words.options) {
     return (
       <BlockStack gap="150">
         <Select
-          label={field.label}
-          helpText={help}
-          options={[...field.options]}
+          label={words.label}
+          helpText={words.help}
+          options={words.options}
           value={String(value)}
           disabled={pending || !managed}
           onChange={(next) => {
@@ -543,8 +481,8 @@ function SettingField({
   return (
     <BlockStack gap="150">
       <TextField
-        label={field.label}
-        helpText={help}
+        label={words.label}
+        helpText={words.help}
         autoComplete="off"
         type={field.kind === 'number' ? 'number' : 'text'}
         value={String(value)}

@@ -13,7 +13,7 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 
 import {
   Badge,
@@ -31,6 +31,8 @@ import {
 
 import { saveVariants, setProductOptions } from '../app/actions/products';
 import type { ProductDto, ProductVariantDto } from '../lib/types';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 interface OptionDraft {
   readonly name: string;
@@ -44,10 +46,11 @@ export function ProductVariants({ handle, product }: { handle: string; product: 
   const [options, setOptions] = useState<OptionDraft[]>(() => optionsFrom(product));
   const [rows, setRows] = useState<ProductVariantDto[]>(() => [...product.variants]);
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
 
   const optionsDirty = JSON.stringify(options) !== JSON.stringify(optionsFrom(product));
   const rowsDirty = JSON.stringify(rows) !== JSON.stringify(product.variants);
+  useUnsavedChanges(optionsDirty || rowsDirty);
 
   /** Combinations that would disappear if the options were saved as drafted. */
   const losing = product.variants.filter(

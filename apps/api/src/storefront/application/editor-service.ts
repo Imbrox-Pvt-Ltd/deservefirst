@@ -228,7 +228,7 @@ export class EditorService {
     // A path from a request. Anything but a file the editor edits is refused
     // before it is looked for.
     if (documentKindOf(templatePath) === null) {
-      throw new EditorError('invalid', `${templatePath} is code, and is edited as a file`);
+      throw new EditorError('invalid', `${templatePath} is code, and is edited as a file`, 'themes.error.templateIsCode');
     }
 
     const draft = await this.drafts.read(session.themeId, templatePath);
@@ -254,7 +254,7 @@ export class EditorService {
   ): Promise<TemplateDocument> {
     const suffix = templateSuffixFrom(input.name);
     if (suffix === null) {
-      throw new EditorError('invalid', 'Give the template a name with letters or numbers.');
+      throw new EditorError('invalid', 'Give the template a name with letters or numbers.', 'themes.error.templateName');
     }
 
     const templatePath = `templates/${input.type}.${suffix}.json`;
@@ -268,7 +268,7 @@ export class EditorService {
 
     const base = input.basedOn ?? `templates/${input.type}.json`;
     if (documentKindOf(base) !== 'template' || !base.startsWith(`templates/${input.type}.`)) {
-      throw new EditorError('invalid', 'A template can only be based on one of the same kind.');
+      throw new EditorError('invalid', 'A template can only be based on one of the same kind.', 'themes.error.templateBase');
     }
     const document = { ...(await this.open(session, base)), templatePath, version: session.baseVersion ?? 1 };
     await this.drafts.write(session.themeId, document);

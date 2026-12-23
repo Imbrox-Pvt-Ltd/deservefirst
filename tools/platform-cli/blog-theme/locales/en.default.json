@@ -116,12 +116,12 @@
     }
   },
   "newsletter": {
-    "heading": "Get new posts by email",
-    "text": "Leave your address and we will write when there is something new.",
+    "heading": "Join our contact list",
+    "text": "Leave your email address if you are happy to hear from us.",
     "placeholder": "you@example.com",
-    "submit": "Subscribe",
-    "success": "Thank you, your address was received.",
-    "message": "Newsletter sign-up"
+    "submit": "Join",
+    "success": "Thank you, you are on our contact list.",
+    "message": "Joined the contact list"
   },
   "not_found": {
     "title": "This page does not exist",

@@ -46,26 +46,6 @@ export async function connectDomain(handle: string, host: string): Promise<Domai
   }
 }
 
-/**
- * Reads DNS and records what it found.
- *
- * The message comes back rather than being invented here: whether ownership is
- * proved, whether traffic arrives, and which record is still missing are all
- * decided by the platform, and a second copy of that wording in the UI would
- * drift from the one that is actually true.
- */
-export async function verifyDomain(handle: string, id: string): Promise<DomainResult> {
-  try {
-    const response = await apiFetch<{ message: string }>(`/storefront/domains/${id}/verify`, {
-      method: 'POST',
-    });
-    refresh(handle);
-    return { ok: true, message: response.data.message };
-  } catch (error) {
-    return failed(error);
-  }
-}
-
 export async function makeDomainPrimary(handle: string, id: string): Promise<DomainResult> {
   try {
     await apiFetch(`/storefront/domains/${id}/primary`, { method: 'POST' });

@@ -9,11 +9,13 @@
 import { branding } from '@deservefirst/config';
 import { redirect } from 'next/navigation';
 
-import { SETTINGS_NAV, availableModuleIds } from '@deservefirst/contracts';
+import { availableModuleIds, organizationPaths, settingsPaths } from '@deservefirst/contracts';
 
 import { signInUrl } from '../../../../../lib/auth-entry';
 
 import { ApiError, apiFetch } from '../../../../../lib/api';
+import { localChoices } from '../../../../../lib/local-choices';
+import { availableSettings, hiddenSettingsSections, isSettingsSection } from '../../../../../lib/settings-sections';
 import { moduleAccess } from '../../../../../lib/module-access';
 import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
 import { readSession } from '../../../../../lib/stores';
@@ -72,10 +74,6 @@ export default async function SettingsPage({
   }
 
   const available = availableModuleIds(await moduleAccess());
-  const hiddenSections = SETTINGS_NAV.filter(
-    (row) => row.modules && !row.modules.some((id) => available.has(id)),
-  ).map((row) => row.id);
-
   let contributed: SettingDto[] = [];
   let effective: ResolvedSettingDto[] = [];
   try {
@@ -86,7 +84,7 @@ export default async function SettingsPage({
       apiFetch<SettingDto[]>('/platform/settings'),
       apiFetch<ResolvedSettingDto[]>('/platform/effective-settings'),
     ]);
-    contributed = declared.data;
+    contributed = availableSettings(declared.data, available);
     effective = resolved.data;
   } catch {
     // The settings screen must still open when the API is down; an empty form
@@ -94,6 +92,20 @@ export default async function SettingsPage({
     contributed = [];
     effective = [];
   }
+
+  // Asked rather than inferred: a seat that may not see the organization is
+  // refused here, and then its row is not offered either.
+  const organizationId = await apiFetch<{ id: string }>('/auth/organization').then(
+    ({ data }) => data.id,
+    () => null,
+  );
+  // It has a screen of its own, beside every store rather than inside one.
+  if (active === 'organization-details' && organizationId) {
+    redirect(organizationPaths.details(organizationId));
+  }
+  const hiddenSections = hiddenSettingsSections(contributed, available, organizationId);
+  if (!isSettingsSection(active, hiddenSections)) redirect(settingsPaths.general(handle));
+  if (profile) profile = { ...profile, choices: localChoices(profile, session.locale ?? 'en') };
 
   // Fetched only for the section that shows them. Every section paying for the
   // delivery log is three wasted round trips on the eighteen that never use it.
@@ -250,6 +262,7 @@ export default async function SettingsPage({
       handle={handle}
       storeName={profile?.name ?? store.name}
       hiddenSections={hiddenSections}
+      sells={available.has('catalog')}
       // From the organisation record, not a literal. The hardcoded value
       // happened to match the seed data, which is exactly why it survived.
       organizationName={profile?.organizationName ?? ''}

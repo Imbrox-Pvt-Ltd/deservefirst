@@ -27,6 +27,7 @@ import {
   Link,
   Text,
   TranslationsPanel,
+  useLocale,
   useTranslate,
 } from '@deservefirst/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -91,6 +92,8 @@ export function TranslationsEditorPanel({
   children,
 }: TranslationsEditorPanelProps) {
   const t = useTranslate();
+  const ownLocale = useLocale();
+  const reader = readerLocale ?? ownLocale;
   const [languages, setLanguages] = useState(translations);
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(translations.entries.map((entry) => [entry.field, entry.value])),
@@ -231,7 +234,7 @@ export function TranslationsEditorPanel({
             {t('product.translations.title')}
           </Text>
           <Text as="p" tone="subdued" variant="bodySm">
-            {t(emptyKey, { language: localeName(languages.locales[0] ?? '', readerLocale) })}
+            {t(emptyKey, { language: localeName(languages.locales[0] ?? '', reader) })}
           </Text>
           {languagesUrl ? (
             <Text as="p" variant="bodySm">
@@ -246,7 +249,7 @@ export function TranslationsEditorPanel({
   return (
     <BlockStack gap="300">
       <TranslationsPanel
-        locales={languages.translatable.map((value) => ({ value, label: localeName(value, readerLocale) }))}
+        locales={languages.translatable.map((value) => ({ value, label: localeName(value, reader) }))}
         activeLocale={languages.locale}
         entries={languages.entries.map((entry) => ({
           field: entry.field,
@@ -302,7 +305,7 @@ export function TranslationsEditorPanel({
 export function localeName(locale: string, reader?: string): string {
   if (locale === '') return '';
   try {
-    return new Intl.DisplayNames(reader, { type: 'language' }).of(locale) ?? locale;
+    return new Intl.DisplayNames(reader, { type: 'language', languageDisplay: 'standard' }).of(locale) ?? locale;
   } catch {
     return locale;
   }

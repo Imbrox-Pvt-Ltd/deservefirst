@@ -48,6 +48,9 @@ export class EditorError extends Error {
       | 'exists'
       | 'not_allowed_here',
     message: string,
+    /** The catalogue key and its values, where the code alone says too little. */
+    readonly reason?: string,
+    readonly params?: Readonly<Record<string, string | number>>,
   ) {
     super(message);
     this.name = 'EditorError';
@@ -373,10 +376,16 @@ function assertValueAllowed(setting: SettingDefinition, value: unknown, where: s
   // The declaration itself is checked at upload; this is only about the value.
   assertSettingValid(`${where}.${setting.id}`, setting);
 
+  const refuse = (rule: string, detail: string, params: Readonly<Record<string, number>> = {}) =>
+    new EditorError('invalid', `"${setting.id}" ${detail}`, `themes.error.setting.${rule}`, {
+      setting: nameOf(setting),
+      ...params,
+    });
+
   switch (setting.type) {
     case 'checkbox':
       if (typeof value !== 'boolean') {
-        throw new EditorError('invalid', `"${setting.id}" is a checkbox and takes true or false`);
+        throw refuse('yesNo', 'is a checkbox and takes true or false');
       }
       return;
 
@@ -384,12 +393,12 @@ function assertValueAllowed(setting: SettingDefinition, value: unknown, where: s
     case 'number': {
       const numeric = typeof value === 'number' ? value : Number(value);
       if (!Number.isFinite(numeric)) {
-        throw new EditorError('invalid', `"${setting.id}" takes a number`);
+        throw refuse('number', 'takes a number');
       }
       if (setting.type === 'range') {
         const { min = 0, max = 100, step = 1 } = setting;
         if (numeric < min || numeric > max) {
-          throw new EditorError('invalid', `"${setting.id}" must be between ${min} and ${max}`);
+          throw refuse('range', `must be between ${min} and ${max}`, { min, max });
         }
         /**
          * On a step, not merely within range.
@@ -400,7 +409,7 @@ function assertValueAllowed(setting: SettingDefinition, value: unknown, where: s
          */
         const offset = (numeric - min) / step;
         if (Math.abs(offset - Math.round(offset)) > 1e-9) {
-          throw new EditorError('invalid', `"${setting.id}" moves in steps of ${step}`);
+          throw refuse('step', `moves in steps of ${step}`, { step });
         }
       }
       return;
@@ -410,10 +419,7 @@ function assertValueAllowed(setting: SettingDefinition, value: unknown, where: s
     case 'radio': {
       const allowed = (setting.options ?? []).map((option) => option.value);
       if (!allowed.includes(String(value))) {
-        throw new EditorError(
-          'invalid',
-          `"${setting.id}" must be one of: ${allowed.join(', ')}`,
-        );
+        throw refuse('option', `must be one of: ${allowed.join(', ')}`);
       }
       return;
     }
@@ -421,14 +427,14 @@ function assertValueAllowed(setting: SettingDefinition, value: unknown, where: s
     case 'url':
       // An address that runs code would run it for every visitor who follows it.
       if (typeof value === 'string' && value !== '' && safeUrl(value) === '') {
-        throw new EditorError('invalid', `"${setting.id}" takes a web address, an email or a phone link`);
+        throw refuse('url', 'takes a web address, an email or a phone link');
       }
       return;
 
     case 'color':
       // Printed inside a stylesheet, where a bracket ends the rule.
       if (typeof value === 'string' && /[<>{};"'\\]/.test(value)) {
-        throw new EditorError('invalid', `"${setting.id}" takes a color`);
+        throw refuse('color', 'takes a color');
       }
       return;
 
@@ -436,10 +442,10 @@ function assertValueAllowed(setting: SettingDefinition, value: unknown, where: s
     case 'collection_list':
     case 'metaobject_list':
       if (!Array.isArray(value)) {
-        throw new EditorError('invalid', `"${setting.id}" takes a list`);
+        throw refuse('list', 'takes a list');
       }
       if (setting.limit !== undefined && value.length > setting.limit) {
-        throw new EditorError('invalid', `"${setting.id}" takes at most ${setting.limit}`);
+        throw refuse('listMax', `takes at most ${setting.limit}`, { max: setting.limit });
       }
       return;
 
@@ -449,6 +455,10 @@ function assertValueAllowed(setting: SettingDefinition, value: unknown, where: s
       return;
   }
 }
+
+/** What the panel calls a setting. A theme may give a translation key instead. */
+const nameOf = (setting: SettingDefinition): string =>
+  setting.label && !setting.label.startsWith('t:') ? setting.label : String(setting.id);
 
 /** A section's settings with every declared default present. */
 function withDefaults(
@@ -547,7 +557,7 @@ function restored(
   schemas: SchemaLookup,
 ): readonly TemplateSection[] {
   const refuse = (reason: string): never => {
-    throw new EditorError('invalid', `That earlier version cannot be restored: ${reason}`);
+    throw new EditorError('invalid', `That earlier version cannot be restored: ${reason}`, 'themes.error.restore');
   };
   if (!Array.isArray(sections)) return refuse('it is not a list of sections');
 

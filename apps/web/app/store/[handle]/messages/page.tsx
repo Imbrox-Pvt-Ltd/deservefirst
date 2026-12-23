@@ -129,6 +129,7 @@ export default async function MessagesPage({
         title="messages.title"
         handle={handle}
         urlSegment="messages"
+        rowsOpen={false}
         resourceName={{ singular: 'messages.singular', plural: 'messages.plural' }}
         columns={COLUMNS}
         filters={FILTERS}

@@ -78,3 +78,28 @@ export function sentenceFor(field: string, detail: string): string {
 
   return 'That value is not accepted. Check it and try again.';
 }
+
+/** The same sentences in the admin's catalogue, by the rule they answer. */
+const REASONS: Readonly<Record<string, string>> = {
+  'email:is not a valid address': 'identity.error.email',
+  'email:is already registered': 'identity.error.emailTaken',
+  'storeHandle:no store answers to that address': 'identity.error.noSuchStore',
+  'storeHandle:a store handle or id is required': 'identity.error.storeAddress',
+  'name:is required': 'content.error.nameRequired',
+  'name:is required — it is the company that invoices customers': 'identity.error.companyName',
+  'name:is too long for the field it is stored in': 'identity.error.companyNameTooLong',
+  'countryCode:is not a country this install offers': 'identity.error.companyCountry',
+};
+
+/** The catalogue key for a rule violation. Always one, like the sentence. */
+export function reasonFor(field: string, detail: string): string {
+  const exact = REASONS[`${field}:${detail}`];
+  if (exact) return exact;
+  if (field === 'password') return 'identity.error.password';
+  if (field === 'handle') {
+    return /is already taken$|is reserved/.test(detail)
+      ? 'identity.error.handleTaken'
+      : 'identity.error.handle';
+  }
+  return 'identity.error.value';
+}

@@ -3,14 +3,9 @@
     "posts": {
       "type": "featured-posts",
       "settings": {}
-    },
-    "newsletter": {
-      "type": "newsletter",
-      "settings": {}
     }
   },
   "order": [
-    "posts",
-    "newsletter"
+    "posts"
   ]
 }

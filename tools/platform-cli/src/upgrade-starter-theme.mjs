@@ -56,9 +56,15 @@ export const SHIPPED = {
   'locales/en.default.json': [
     'dee134e0abc332f84d971fec4064725596a2d365',
     'c7d17e3ec5636980561131c141c42bccc098dbcc',
+    'b400bce510d5c25eeaff44cf1840c4372f3969fc',
   ],
-  'locales/fr.json': ['674776f5b9733fc18790a363dc6eddbe57a92c29'],
+  'locales/fr.json': [
+    '674776f5b9733fc18790a363dc6eddbe57a92c29',
+    '303c73ffff9aa676db2586a797bb00455326ebe7',
+  ],
   'snippets/comments.liquid': ['136bdf327e8a70319e8925cb49ad1bd1b9e09470'],
+  'snippets/form-messages.liquid': ['cf88edb105f13b42c9580ddf13d74f4754382be8'],
+  'snippets/post-card.liquid': ['e58a83d805bad51052e919e35f55621fc55a39aa'],
   'templates/404.liquid': [
     'e4c174ce947da3084b79d5d6f6d0c26e28e8d439',
     '5eef0b199d6c6f06d8afb10e913cce6edec36161',
@@ -91,9 +97,11 @@ export const SHIPPED = {
     'd95963d79dc228451012481740bd2154f777905f',
     '1fa25870238dec88f12711a2f479a6e92c42266f',
   ],
+  'templates/page.contact.liquid': ['23430669f8fabb80cc281b3ffe1efb1e73a3d3fb'],
   'templates/page.liquid': [
     'dbd27e3716a05c2f20b1fe384c5a7c3e35062ebf',
     '4d8494bc01023a40e06cb7d48527790342aa000e',
+    '2b986a3990117cb4e426b309b25a58ffb605dd2f',
   ],
   'templates/password.liquid': [
     'dae76ea992d177fba18f95b3eaa41dc9f7fef2e4',

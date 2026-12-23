@@ -18,6 +18,7 @@ export interface InvitationMember {
   readonly status: 'pending' | 'revoked';
   readonly roleName: string | null;
   readonly rolePreset: string | null;
+  readonly roleSystem: boolean;
   readonly storeIds: readonly string[];
   readonly wholeOrganization: boolean;
   readonly invitedByName: string | null;
@@ -29,7 +30,7 @@ export interface OpenInvitation {
   readonly organizationId: OrganizationId;
   readonly status: string;
   readonly storeNames: readonly string[];
-  readonly role: { readonly name: string; readonly preset: string | null } | null;
+  readonly role: { readonly name: string; readonly preset: string | null; readonly system: boolean } | null;
   readonly wholeOrganization: boolean;
 }
 

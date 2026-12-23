@@ -14,6 +14,7 @@
 
 import type { ReactNode } from 'react';
 
+import { useTranslate } from '../i18n/provider';
 import { color } from '../system/colors';
 
 export interface LinkProps {
@@ -31,6 +32,7 @@ export interface LinkProps {
 }
 
 export function Link({ url, onClick, external, removeUnderline, children }: LinkProps) {
+  const t = useTranslate();
   const style = {
     color: color('link'),
     // Underlined by default. Colour alone is not a reliable signal that
@@ -58,7 +60,7 @@ export function Link({ url, onClick, external, removeUnderline, children }: Link
           : {})}
       >
         {children}
-        {external ? <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}> (opens in a new tab)</span> : null}
+        {external ? <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}> {t('kit.link.newTab')}</span> : null}
       </a>
     );
   }

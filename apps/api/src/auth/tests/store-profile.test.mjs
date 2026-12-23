@@ -71,6 +71,12 @@ test('the zone, language and currency come from the closed lists', () => {
   for (const zone of TIME_ZONES) {
     assert.doesNotThrow(() => assertStoreProfileValid({ ...PROFILE, timeZone: zone.value }));
   }
+  const offered = new Set(TIME_ZONES.map((zone) => zone.value));
+  assert.ok(offered.size > 400, `${offered.size} zones`);
+  for (const zone of ['UTC', 'Europe/Paris', 'Asia/Kolkata', 'Europe/Kyiv', 'America/Los_Angeles']) {
+    assert.ok(offered.has(zone), zone);
+  }
+  assert.ok(LOCALES.some((locale) => locale.value === 'fr-FR'));
   for (const locale of LOCALES) {
     assert.doesNotThrow(() => assertStoreProfileValid({ ...PROFILE, defaultLocale: locale.value }));
   }

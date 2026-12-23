@@ -15,9 +15,11 @@
  * Layer: web.
  */
 
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { Banner, BlockStack, Box, Button, Card, InlineStack, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 export interface DraftLine {
   readonly productId: string;
@@ -46,9 +48,10 @@ export function DraftLines({
   const [draft, setDraft] = useState<DraftLine[]>(() => [...lines]);
   const [error, setError] = useState<string | null>(null);
   const t = useTranslate();
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(lines);
+  useUnsavedChanges(dirty);
   const options = products.map((product) => ({ label: product.title, value: product.id }));
 
   const add = () => {

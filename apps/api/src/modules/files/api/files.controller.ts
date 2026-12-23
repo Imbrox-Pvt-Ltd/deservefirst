@@ -50,8 +50,9 @@ export interface FilesServices {
   readonly spool: UploadSpool;
 }
 
-function badRequest(message: string): Error {
-  return Object.assign(new Error(message), { status: 422, code: 'validation_failed' });
+/** With the catalogue key, for the refusals a person can cause from a screen. */
+function badRequest(message: string, reason?: string): Error {
+  return Object.assign(new Error(message), { status: 422, code: 'validation_failed', reason });
 }
 
 const isStatus = (value: unknown): value is FileStatus =>
@@ -102,7 +103,7 @@ function pageFrom(query: URLSearchParams): FilePageQuery {
 
 function idsFrom(value: unknown): readonly string[] {
   if (!Array.isArray(value) || value.length === 0 || !value.every((id) => typeof id === 'string')) {
-    throw badRequest('Choose at least one file.');
+    throw badRequest('Choose at least one file.', 'files.error.none');
   }
   return value as string[];
 }
@@ -229,12 +230,12 @@ export function filesController(services: FilesServices): ModuleController {
         const mimeType = String(request.body.mimeType ?? '').trim();
         const encoded = String(request.body.contentBase64 ?? '');
 
-        if (encoded === '') throw badRequest('Attach a file to upload.');
+        if (encoded === '') throw badRequest('Attach a file to upload.', 'files.error.none');
 
         const body = Buffer.from(encoded, 'base64');
         // `Buffer.from` never throws on bad base64, it truncates — so an empty
         // result from a non-empty string is corruption, not an empty file.
-        if (body.byteLength === 0) throw badRequest('That file could not be read.');
+        if (body.byteLength === 0) throw badRequest('That file could not be read.', 'files.error.unreadable');
 
         return services.fileServiceFor(request.storeId).upload({
           name,
