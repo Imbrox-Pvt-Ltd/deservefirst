@@ -103,7 +103,7 @@ export class ThemeInstallService {
      * publishing — a merchant installing a theme to look at it must not find
      * they have replaced the storefront their customers are on.
      */
-    const themeName = name?.trim() || themeNameFrom(strippedRoot);
+    const themeName = name?.trim() || themeNameFrom(strippedRoot, files);
     await this.themes.create({ id: themeId, name: themeName, versionRef });
 
     return { themeId, name: themeName, versionRef, fileCount: files.length, warnings };
