@@ -110,3 +110,19 @@ test('a heading, an email and a web address are links; a script is not', async (
     title: 'M', handle: 'bad', items: [link('a', { target: 'http', url: 'javascript:alert(1)', subjectId: null })],
   }));
 });
+
+test('a menu nested too deep, or with a bad link, is refused by key', async () => {
+  const { service } = world();
+  const free = (id, children = [], url = '#') => link(id, { target: 'http', url, subjectId: null, children });
+  const four = free('a', [free('b', [free('c', [free('d')])])]);
+  await assert.rejects(
+    service.create({ title: 'M', handle: 'deep', items: [four] }),
+    (error) => error.reason === 'menu.error.tooDeep' && error.params.levels === 3,
+  );
+  for (const url of ['javascript:alert(1)', 'not a link']) {
+    await assert.rejects(
+      service.create({ title: 'M', handle: 'bad', items: [free('a', [], url)] }),
+      (error) => error.reason === 'menu.error.badLink' && error.params.url === url,
+    );
+  }
+});

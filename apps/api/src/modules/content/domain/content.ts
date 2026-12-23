@@ -40,6 +40,12 @@ export type ContentRefusal =
   | 'blog.title.tooLong'
   | 'blog.handle.taken'
   | 'menu.error.targetMissing'
+  | 'menu.error.titleRequired'
+  | 'menu.error.handleInvalid'
+  | 'menu.error.tooDeep'
+  | 'menu.error.labelRequired'
+  | 'menu.error.repeated'
+  | 'menu.error.badLink'
   | 'menu.error.handleProtected'
   | 'menu.error.deleteProtected'
   | 'menu.error.handleTaken';

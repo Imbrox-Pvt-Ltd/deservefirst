@@ -55,10 +55,14 @@ export const MAX_MENU_DEPTH = 3;
 
 export function assertMenuValid(menu: Menu): void {
   if (menu.title.trim().length === 0) {
-    throw new ContentInvariantError('title', 'is required');
+    throw new ContentInvariantError('title', 'is required', 'menu.error.titleRequired');
   }
   if (!/^[a-z0-9][a-z0-9-]*$/.test(menu.handle)) {
-    throw new ContentInvariantError('handle', 'must be lowercase letters, digits and hyphens');
+    throw new ContentInvariantError(
+      'handle',
+      'must be lowercase letters, digits and hyphens',
+      'menu.error.handleInvalid',
+    );
   }
 
   const seen = new Set<string>();
@@ -75,18 +79,25 @@ function assertItemsValid(items: readonly MenuItem[], depth: number, seen: Set<s
     throw new ContentInvariantError(
       'items',
       `a menu can nest ${MAX_MENU_DEPTH} levels deep; this one goes further`,
+      'menu.error.tooDeep',
+      { levels: MAX_MENU_DEPTH },
     );
   }
 
   for (const item of items) {
     if (item.title.trim().length === 0) {
-      throw new ContentInvariantError('items', 'every menu item needs a title');
+      throw new ContentInvariantError('items', 'every menu item needs a title', 'menu.error.labelRequired');
     }
 
     // A repeated id means the same item appears twice in the tree, which is
     // how a cycle is represented once the tree has been flattened and rebuilt.
     if (seen.has(item.id)) {
-      throw new ContentInvariantError('items', `"${item.title}" appears more than once in this menu`);
+      throw new ContentInvariantError(
+        'items',
+        `"${item.title}" appears more than once in this menu`,
+        'menu.error.repeated',
+        { title: item.title },
+      );
     }
     seen.add(item.id);
 
@@ -96,6 +107,8 @@ function assertItemsValid(items: readonly MenuItem[], depth: number, seen: Set<s
       throw new ContentInvariantError(
         'items',
         `"${item.title}" links inside the store, so its URL must start with "/"`,
+        'menu.error.badLink',
+        { url: item.url },
       );
     }
 
@@ -105,11 +118,22 @@ function assertItemsValid(items: readonly MenuItem[], depth: number, seen: Set<s
       throw new ContentInvariantError(
         'items',
         `"${item.title}" points at a ${item.target} but does not say which one`,
+        'menu.error.targetMissing',
+        { title: item.title },
       );
     }
 
     assertItemsValid(item.children, depth + 1, seen);
   }
+}
+
+function badLink(url: string): ContentInvariantError {
+  return new ContentInvariantError(
+    'items',
+    `"${url}" is not a valid link; an external link must be http or https`,
+    'menu.error.badLink',
+    { url },
+  );
 }
 
 function assertExternalUrl(url: string): void {
@@ -120,13 +144,13 @@ function assertExternalUrl(url: string): void {
   try {
     parsed = new URL(url);
   } catch {
-    throw new ContentInvariantError('items', `"${url}" is not a valid link`);
+    throw badLink(url);
   }
   // An email link is the one address here that is not a web page.
   if (parsed.protocol === 'mailto:') return;
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     // `javascript:` in a menu item is stored XSS on the storefront.
-    throw new ContentInvariantError('items', 'an external link must be http or https');
+    throw badLink(url);
   }
 }
 
