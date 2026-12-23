@@ -166,7 +166,7 @@ export function Page({
             </div>
 
             {primaryAction || secondaryActions ? (
-              <InlineStack gap="200" wrap={false}>
+              <InlineStack gap="200">
                 {Array.isArray(secondaryActions)
                   ? (secondaryActions as readonly PageAction[]).map((action, position) =>
                       renderAction(action, 'secondary', position),
