@@ -9,7 +9,7 @@ import test from 'node:test';
 
 import { HandleTakenError, MenuService } from '../../../../dist/modules/content/application/index.js';
 
-function world({ offered = ['page', 'blog', 'article', 'policy'] } = {}) {
+function world({ offered = ['page', 'blog', 'article', 'policy'], ...ports } = {}) {
   const rows = new Map();
   const records = new Map([
     ['page:p1', { type: 'page', id: 'p1', title: 'About', url: '/pages/about', visible: true }],
@@ -31,6 +31,7 @@ function world({ offered = ['page', 'blog', 'article', 'policy'] } = {}) {
       },
       changed: async () => { changes += 1; },
       remove: async (menu) => { rows.delete(menu.id); },
+      ...ports,
     },
   );
   return { service, rows, records, changes: () => changes };
@@ -88,6 +89,39 @@ test('the default menus keep their handle and cannot be deleted', async () => {
   await assert.rejects(service.remove(main.id), reason('menu.error.deleteProtected'));
   await assert.rejects(service.save(main.id, 1, { handle: 'other' }), reason('menu.error.handleProtected'));
   assert.equal((await service.save(main.id, 1, { title: 'Top' })).title, 'Top');
+});
+
+test('labels are translated by item, and a rename marks only its own for review', async () => {
+  const held = new Map();
+  const key = (owner, locale, field) => `${owner}|${locale}|${field}`;
+  const { service } = world({
+    storeLocales: async () => ['en', 'fr'],
+    translations: {
+      forOwner: async (owner, locale) =>
+        Object.fromEntries([...held].filter(([k]) => k.startsWith(`${owner}|${locale}|`)).map(([k, v]) => [k.split('|')[2], v])),
+      save: async (owner, locale, field, value) => { held.set(key(owner, locale, field), { value, outdated: false }); },
+      clear: async (owner, locale, field) => { held.delete(key(owner, locale, field)); },
+      markOutdated: async (owner, fields) => {
+        for (const field of fields) {
+          const found = held.get(key(owner, 'fr', field));
+          if (found) held.set(key(owner, 'fr', field), { ...found, outdated: true });
+        }
+      },
+    },
+  });
+  const child = link('b', { title: 'Team' });
+  const menu = await service.create({ title: 'Main', handle: 'm', items: [link('a', { title: 'About', children: [child] })] });
+  const empty = await service.translationsFor(menu.id);
+  assert.deepEqual(empty.entries.map((entry) => [entry.field, entry.source]), [['title', 'Main'], ['item:a', 'About'], ['item:b', 'Team']]);
+
+  await service.saveTranslations(menu.id, 'fr', { 'item:a': 'À propos', 'item:b': 'Équipe' });
+  await service.save(menu.id, 1, { items: [link('b', { title: 'People' }), link('a', { title: 'About' })] });
+  const after = await service.translationsFor(menu.id, 'fr');
+  assert.deepEqual(after.entries.map((entry) => [entry.field, entry.value, entry.outdated]), [
+    ['title', '', false], ['item:b', 'Équipe', true], ['item:a', 'À propos', false],
+  ]);
+  await assert.rejects(service.saveTranslations(menu.id, 'fr', { 'item:gone': 'x' }), reason('translation.field.notTranslatable'));
+  await assert.rejects(service.saveTranslations(menu.id, 'de', {}), reason('translation.locale.notPublished'));
 });
 
 test('another menu may change its handle, but not to one in use', async () => {

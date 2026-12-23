@@ -1070,6 +1070,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     // The write itself clears the store's pages.
     changed: async () => {},
     remove: (menu) => menuRecords.remove(menu),
+    translations: new SqlTranslationRepository(executor, 'menus_translations', dialect),
+    storeLocales: localesHere,
   });
   // A new store starts with the two menus every theme names.
   events.subscribe('content', 'auth.tenant.created', async (envelope) => {
@@ -2414,7 +2416,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // where it is exactly what a theme developer needs and exactly what a
       // customer must never see.
       explainFailures: config.env !== 'production',
-      linklists: (path) => loadLinklists(menuTargets, path),
+      linklists: (path, language) => loadLinklists(menuTargets, path, language),
       openContentPreview: (storeId, token) => openContentPreview(sessionSecret, storeId, token),
 
       /**

@@ -1,7 +1,13 @@
 # Upgrading to the CMS release
 
 Back up the database first: MySQL does not roll schema changes back. Set
-`DATABASE_URL`, build the API, and run every command from the repository root.
+`DATABASE_URL`, build the API with the packages it uses, and run every command
+from the repository root:
+
+```
+pnpm --filter "@deservefirst/api..." build
+```
+
 `P` stands for `node tools/platform-cli/bin/platform.mjs`.
 
 ## A database made by `db:sync`
@@ -11,8 +17,8 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0011
-P migrate:status     # ten applied, none changed or missing
+P migrate            # applies 0003 to 0012
+P migrate:status     # twelve applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
@@ -49,7 +55,7 @@ commands above.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0011 on an empty database
+P migrate            # applies 0001 to 0012 on an empty database
 ```
 
 No marks and no `db:sync`. Pages, blogs, files and the online store are on.

@@ -504,6 +504,18 @@ export class SqlStorefrontData implements StorefrontData {
     return row ? toPage(row) : null;
   }
 
+  async contactPageHandle(): Promise<string | null> {
+    const row = await this.query
+      .table<Row>('pages')
+      .select('handle')
+      .where('template_suffix', 'contact')
+      .where('status', 'published')
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'ASC')
+      .first();
+    return row ? String(row.handle) : null;
+  }
+
   /**
    * A page addressed by its handle IN ANOTHER LANGUAGE (**B59-004**).
    *

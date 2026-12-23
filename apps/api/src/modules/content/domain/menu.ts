@@ -160,6 +160,20 @@ export function flatten(items: readonly MenuItem[]): readonly MenuItem[] {
 }
 
 /**
+ * Everything a visitor reads in a menu, by the name its translation is kept
+ * under: `title`, and `item:<id>` for each item. An item keeps its id when it
+ * is renamed or moved, so its translation goes with it.
+ */
+export function menuLabels(menu: Pick<Menu, 'title' | 'items'>): ReadonlyMap<string, string> {
+  return new Map([
+    ['title', menu.title],
+    ...flatten(menu.items).map((item) => [menuItemField(item.id), item.title] as const),
+  ]);
+}
+
+export const menuItemField = (itemId: string): string => `item:${itemId}`;
+
+/**
  * Menu items whose subject no longer exists.
  *
  * Returned rather than removed. A merchant who deleted a page probably wants to

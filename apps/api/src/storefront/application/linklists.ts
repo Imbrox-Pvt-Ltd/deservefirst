@@ -9,14 +9,24 @@
  * Layer: application.
  */
 
+import { resolveLocaleChain, resolveTranslation } from '../../core/entity-toolkit/translations';
+import type { ProductTranslationRow } from '../api/storefront-ports';
 import { linklistDrop, type DropContext, type LinkRow, type LinklistRow } from '../domain';
+import { asRecord } from './translated-data';
 
 export interface MenuItemRecord {
+  readonly id?: string;
   readonly title: string;
   readonly target: string;
   readonly url: string;
   readonly subjectId: string | null;
   readonly children?: readonly MenuItemRecord[];
+}
+
+/** The language a page is read in, and the one the store is written in. */
+export interface ReadingLanguage {
+  readonly locale: string;
+  readonly defaultLocale: string;
 }
 
 interface ResolvedTarget {
@@ -27,8 +37,15 @@ interface ResolvedTarget {
 /** What the storefront needs from wherever menus are kept. */
 export interface MenuReader<Type extends string = string> {
   menus(): Promise<
-    readonly { readonly handle: string; readonly title: string; readonly items: unknown }[]
+    readonly {
+      readonly id?: string;
+      readonly handle: string;
+      readonly title: string;
+      readonly items: unknown;
+    }[]
   >;
+  /** What the menus say in these languages, each record naming its menu. */
+  translations?(locales: readonly string[]): Promise<readonly ProductTranslationRow[]>;
   offered(): Promise<readonly Type[]>;
   resolve(
     refs: readonly { readonly type: Type; readonly id: string }[],
@@ -53,6 +70,7 @@ const FREE = new Set(['home', 'search', 'http']);
 export async function loadLinklists<Type extends string>(
   reader: MenuReader<Type>,
   path: string,
+  language?: ReadingLanguage,
 ): Promise<readonly LinklistRow[]> {
   const menus = await reader.menus();
   if (menus.length === 0) return [];
@@ -75,18 +93,21 @@ export async function loadLinklists<Type extends string>(
     }
   };
   for (const tree of trees) collect(tree.items);
-  const targets = await reader.resolve([...refs.values()]);
+  const [targets, say] = await Promise.all([
+    reader.resolve([...refs.values()]),
+    labelsIn(reader, language),
+  ]);
 
-  const toLinks = (items: readonly MenuItemRecord[]): LinkRow[] =>
+  const toLinks = (menuId: string | undefined, items: readonly MenuItemRecord[]): LinkRow[] =>
     items.flatMap((item) => {
-      const children = toLinks(item.children ?? []);
+      const children = toLinks(menuId, item.children ?? []);
       const target = targets.get(`${item.target}:${item.subjectId}`);
       const url = FREE.has(item.target) ? item.url : target?.visible ? target.url : null;
       if (url === null && children.length === 0) return [];
       const current = url !== null && url === path;
       return [
         {
-          title: item.title,
+          title: say(menuId, `item:${item.id}`, item.title),
           url: url ?? '#',
           type: LINK_TYPES[item.target] ?? 'http_link',
           current,
@@ -99,9 +120,31 @@ export async function loadLinklists<Type extends string>(
 
   return trees.map((tree) => ({
     handle: tree.handle,
-    title: tree.title,
-    links: toLinks(tree.items),
+    title: say(tree.id, 'title', tree.title),
+    links: toLinks(tree.id, tree.items),
   }));
+}
+
+/** What to print for a label: its translation, or the merchant's own words. */
+async function labelsIn(
+  reader: Pick<MenuReader, 'translations'>,
+  language: ReadingLanguage | undefined,
+): Promise<(menuId: string | undefined, field: string, source: string) => string> {
+  if (!language || language.locale === language.defaultLocale || !reader.translations) {
+    return (_menuId, _field, source) => source;
+  }
+  const { fallbackChain } = resolveLocaleChain({
+    userLocale: language.locale,
+    storeDefaultLocale: language.defaultLocale,
+  });
+  const held = await reader.translations(fallbackChain);
+  return (menuId, field, source) =>
+    resolveTranslation(
+      held.filter((record) => record.ownerId === menuId).map(asRecord),
+      field,
+      fallbackChain,
+      source,
+    ).value;
 }
 
 /** Keyed by handle, which is how every theme reaches one. */
