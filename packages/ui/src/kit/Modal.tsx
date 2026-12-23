@@ -46,6 +46,8 @@ export interface ModalProps {
    * One flag, because the two always belong together.
    */
   readonly destructive?: boolean;
+  /** Room for pictures side by side. The default suits a question. */
+  readonly size?: 'default' | 'large';
   readonly children?: ReactNode;
 }
 
@@ -56,6 +58,7 @@ export function Modal({
   primaryAction,
   secondaryAction,
   destructive,
+  size = 'default',
   children,
 }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -102,8 +105,11 @@ export function Modal({
         borderRadius: RADIUS['300'],
         background: color('surface'),
         color: color('text'),
-        maxWidth: 'min(520px, calc(100vw - 32px))',
+        maxWidth: `min(${size === 'large' ? 960 : 520}px, calc(100vw - 32px))`,
         width: '100%',
+        // The admin frame stretches its last child to the window; a dialog rendered
+        // there is not the page and keeps its own height.
+        minHeight: 0,
         boxShadow: '0 12px 40px rgba(0,0,0,0.24)',
       }}
     >

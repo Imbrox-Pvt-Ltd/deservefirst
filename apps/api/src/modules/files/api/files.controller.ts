@@ -2,11 +2,10 @@
  * Files · api/files.controller.ts
  * The media library's endpoints.
  *
- * Base64 inside JSON rather than multipart, which is what the platform already
- * does for the one other route that receives a file (the theme installer). The
- * third that base64 adds is not what makes an upload slow, and a second body
- * parser for one endpoint is a second thing to get wrong. `bodyLimit` is what
- * actually bounds it, declared per route because the default is a defence.
+ * Two ways in for bytes. The library's own screen streams a file as the
+ * request body, which is what gives it progress and lets an oversized one be
+ * refused while it is still arriving. Base64 inside JSON stays for callers that
+ * already speak it.
  *
  * Nothing here checks a permission or resolves a store: the transport did both
  * before this ran, and `request.storeId` is guaranteed. That is the whole point
@@ -16,12 +15,22 @@
  */
 
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
-import type { FileService } from '../application';
-import { MAX_FILE_BYTES, type FileSort, type FileStatus } from '../domain';
+import type { FilePageQuery, FileService, UsageKind } from '../application';
+import {
+  ALLOWED_MIME_TYPES,
+  MAX_FILE_BYTES,
+  type FileFilter,
+  type FileSort,
+  type FileStatus,
+  type FocalPoint,
+} from '../domain';
+import { readUpload } from './read-upload';
 
 export interface FilesServices {
   /** Per store, like every service here — one built outside a scope edits whichever store made it. */
   fileServiceFor(storeId: string): FileService;
+  /** Whether this install can make sized copies, so a screen offers only what works. */
+  readonly resizesImages?: boolean;
 }
 
 function badRequest(message: string): Error {
@@ -32,7 +41,63 @@ const isStatus = (value: unknown): value is FileStatus =>
   value === 'ready' || value === 'archived';
 
 /** The orders the library may be read in, as the domain declares them. */
-const SORTS: readonly FileSort[] = ['newest', 'oldest', 'name', 'largest'];
+const SORTS: readonly string[] = ['newest', 'oldest', 'name', 'name-desc', 'largest', 'smallest'] satisfies FileSort[];
+const KINDS: readonly string[] = ['image', 'video', 'document'];
+const USED_IN: readonly string[] = [
+  'any', 'none', 'post', 'page', 'policy', 'product', 'collection', 'theme', 'other',
+] satisfies (UsageKind | 'any' | 'none')[];
+
+/**
+ * The narrowing an address asks for.
+ *
+ * An unrecognised value narrows nothing and sorts the default way, rather than
+ * returning an empty library because somebody edited the URL: an empty screen
+ * reads as loss.
+ */
+function filterFrom(query: URLSearchParams): FileFilter {
+  const one = (name: string, allowed: readonly string[]) => {
+    const value = query.get(name);
+    return value !== null && allowed.includes(value) ? value : undefined;
+  };
+  return {
+    status: one('status', ['ready', 'archived']) as FileStatus | undefined,
+    search: query.get('query')?.slice(0, 200) ?? undefined,
+    kind: one('kind', KINDS) as FileFilter['kind'],
+    sort: one('sort', SORTS) as FileSort | undefined,
+    alt: one('alt', ['present', 'missing']) as FileFilter['alt'],
+    minBytes: whole(query, 'minBytes'),
+    maxBytes: whole(query, 'maxBytes'),
+  };
+}
+
+function whole(query: URLSearchParams, name: string): number | undefined {
+  const value = query.get(name) ?? '';
+  return /^\d{1,9}$/.test(value) ? Number(value) : undefined;
+}
+
+function pageFrom(query: URLSearchParams): FilePageQuery {
+  const usedIn = query.get('usedIn');
+  return {
+    ...filterFrom(query),
+    usedIn: usedIn !== null && USED_IN.includes(usedIn) ? (usedIn as UsageKind | 'any' | 'none') : undefined,
+    page: whole(query, 'page'),
+    pageSize: whole(query, 'pageSize'),
+  };
+}
+
+function idsFrom(value: unknown): readonly string[] {
+  if (!Array.isArray(value) || value.length === 0 || !value.every((id) => typeof id === 'string')) {
+    throw badRequest('Choose at least one file.');
+  }
+  return value as string[];
+}
+
+function focalPointFrom(value: unknown): FocalPoint | null {
+  if (value === null) return null;
+  const point = value as { x?: unknown; y?: unknown } | undefined;
+  // Out-of-range and fractional values are the domain's to refuse.
+  return { x: Number(point?.x), y: Number(point?.y) };
+}
 
 export function filesController(services: FilesServices): ModuleController {
   return controller('files', [
@@ -40,23 +105,86 @@ export function filesController(services: FilesServices): ModuleController {
       method: 'GET',
       path: '/files',
       permission: 'files.read',
-      handle: async (request: RouteRequest) => {
-        const requested = request.query.get('status');
-        const kind = request.query.get('kind');
-        const sort = request.query.get('sort');
+      handle: async (request: RouteRequest) =>
+        services.fileServiceFor(request.storeId).list(filterFrom(request.query)),
+    },
 
-        return services.fileServiceFor(request.storeId).list({
-          // An unknown status lists everything rather than nothing: a stale
-          // link should show a library, not an empty screen that reads as loss.
-          status: isStatus(requested) ? requested : undefined,
-          search: request.query.get('query') ?? undefined,
-          // Same rule for both: an unrecognised value narrows nothing and
-          // sorts the default way, rather than returning an empty library
-          // because somebody edited the URL.
-          kind: kind === 'image' || kind === 'document' ? kind : undefined,
-          sort: SORTS.includes(sort as FileSort) ? (sort as FileSort) : undefined,
-        });
-      },
+    {
+      /** One page, with the total. `/files` stays the plain list others read. */
+      method: 'GET',
+      path: '/library',
+      permission: 'files.read',
+      handle: async (request: RouteRequest) =>
+        services.fileServiceFor(request.storeId).page(pageFrom(request.query)),
+    },
+
+    {
+      method: 'GET',
+      path: '/limits',
+      permission: 'files.read',
+      handle: async (request: RouteRequest) => ({
+        maxBytes: MAX_FILE_BYTES,
+        types: ALLOWED_MIME_TYPES,
+        resizesImages: services.resizesImages === true,
+        ...(await services.fileServiceFor(request.storeId).storageUsed()),
+      }),
+    },
+
+    {
+      method: 'GET',
+      path: '/files/:id',
+      permission: 'files.read',
+      handle: async (request: RouteRequest) =>
+        services.fileServiceFor(request.storeId).detail(String(request.params.id)),
+    },
+
+    {
+      /** The file is the body; what to call it travels in the address. */
+      method: 'POST',
+      path: '/uploads',
+      permission: 'files.write',
+      status: 201,
+      streams: true,
+      bodyLimit: MAX_FILE_BYTES,
+      handle: async (request: RouteRequest) =>
+        services.fileServiceFor(request.storeId).upload({
+          name: request.query.get('name') ?? '',
+          alt: request.query.get('alt') ?? undefined,
+          body: await readUpload(request.stream),
+        }),
+    },
+
+    {
+      method: 'PUT',
+      path: '/files/:id/content',
+      permission: 'files.write',
+      streams: true,
+      bodyLimit: MAX_FILE_BYTES,
+      handle: async (request: RouteRequest) =>
+        services
+          .fileServiceFor(request.storeId)
+          .replace(
+            String(request.params.id),
+            await readUpload(request.stream),
+            whole(request.query, 'version'),
+          ),
+    },
+
+    {
+      /** A question with a body, because a page of ids does not fit an address. */
+      method: 'POST',
+      path: '/usage',
+      permission: 'files.read',
+      handle: async (request: RouteRequest) =>
+        services.fileServiceFor(request.storeId).usage(idsFrom(request.body.ids)),
+    },
+
+    {
+      method: 'POST',
+      path: '/bulk-delete',
+      permission: 'files.write',
+      handle: async (request: RouteRequest) =>
+        services.fileServiceFor(request.storeId).removeMany(idsFrom(request.body.ids)),
     },
 
     {
@@ -109,8 +237,17 @@ export function filesController(services: FilesServices): ModuleController {
           return service.setStatus(id, request.body.status);
         }
 
-        if (request.body.alt !== undefined) {
-          return service.setAlt(id, String(request.body.alt));
+        const { name, alt, focalPoint, version } = request.body;
+        if (name !== undefined || alt !== undefined || focalPoint !== undefined) {
+          return service.describe(
+            id,
+            {
+              ...(name === undefined ? {} : { name: String(name) }),
+              ...(alt === undefined ? {} : { alt: String(alt) }),
+              ...(focalPoint === undefined ? {} : { focalPoint: focalPointFrom(focalPoint) }),
+            },
+            version === undefined ? undefined : Number(version),
+          );
         }
 
         throw badRequest('Nothing to change.');

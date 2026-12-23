@@ -15,14 +15,15 @@
  * Layer: infrastructure.
  */
 
-import { createHmac } from 'node:crypto';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve, sep } from 'node:path';
+import { createHmac, randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { dirname, resolve, sep } from 'node:path';
 
 import type { StoreId } from '@deservefirst/contracts';
 
 import type { StorageProvider, StoredObject } from '../../../core/adapters';
-import type { StorageConfig } from '../config';
+import { publicFileUrl, type StorageConfig } from '../config';
+import { ObjectPathError, objectPathFor } from '../domain';
 
 export class LocalStorageProvider implements StorageProvider {
   private readonly root: string;
@@ -42,19 +43,14 @@ export class LocalStorageProvider implements StorageProvider {
   /**
    * The absolute path a key maps to, refusing anything that climbs out.
    *
-   * The check is on the RESOLVED path rather than on the key's text: blocking
-   * the string `..` misses `%2e%2e`, a symlinked directory, and every encoding
-   * anybody thinks of next. Comparing where it actually landed does not.
+   * Two checks, on purpose. `objectPathFor` settles what may be ASKED for; the
+   * comparison below settles where it LANDED — against the storage root itself,
+   * never against a directory the caller's own store id helped to build, which
+   * is the mistake that made an earlier version of this check pass.
    */
   private pathFor(storeId: StoreId, path: string): string {
-    const base = join(this.root, this.config.prefix, String(storeId));
-    const full = resolve(join(base, path));
-    if (full !== resolve(base) && !full.startsWith(resolve(base) + sep)) {
-      throw Object.assign(new Error('That file path is not allowed.'), {
-        status: 400,
-        code: 'validation_failed',
-      });
-    }
+    const full = resolve(this.root, objectPathFor(this.config.prefix, String(storeId), path));
+    if (!full.startsWith(this.root + sep)) throw new ObjectPathError();
     return full;
   }
 
@@ -66,7 +62,16 @@ export class LocalStorageProvider implements StorageProvider {
   ): Promise<StoredObject> {
     const full = this.pathFor(storeId, path);
     await mkdir(dirname(full), { recursive: true });
-    await writeFile(full, body);
+    // Beside, then renamed over: a reader during a replacement gets the old
+    // picture or the new one, never the first half of either.
+    const partial = `${full}.${randomUUID()}.partial`;
+    try {
+      await writeFile(partial, body);
+      await rename(partial, full);
+    } catch (error) {
+      await rm(partial, { force: true });
+      throw error;
+    }
 
     return {
       key: path,
@@ -82,7 +87,9 @@ export class LocalStorageProvider implements StorageProvider {
     } catch (error) {
       // Absent is an answer, not a failure — a deleted file being read by a
       // stale page should 404, not 500.
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      if (['ENOENT', 'ENOTDIR', 'EISDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) {
+        return null;
+      }
       throw error;
     }
   }
@@ -110,7 +117,6 @@ export class LocalStorageProvider implements StorageProvider {
 
   /** Where the bytes answer publicly. Built from config, never from a screen. */
   publicUrl(storeId: StoreId, path: string): string {
-    const prefix = this.config.prefix ? `${this.config.prefix}/` : '';
-    return `${this.config.publicBaseUrl.replace(/\/+$/, '')}/files/${prefix}${storeId}/${path}`;
+    return publicFileUrl(this.config, storeId, path);
   }
 }

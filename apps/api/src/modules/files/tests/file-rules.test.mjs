@@ -15,8 +15,8 @@ import { deflateSync } from 'node:zlib';
 import test from 'node:test';
 
 import {
-  ALLOWED_MIME_TYPES,
   MAX_FILE_BYTES,
+  assertImageAllowed,
   assertUploadAllowed,
   contentTypeOf,
   imageSizeOf,
@@ -31,23 +31,28 @@ test('an ordinary image is accepted', () => {
   assert.doesNotThrow(() => assertUploadAllowed(ok));
 });
 
-test('an SVG is refused, and the message says what is accepted', () => {
-  /**
-   * The one refusal worth naming: an SVG is an image everywhere else and a
-   * script host when served from our own origin. Nothing else in the product
-   * would stop it, so this is the whole defence.
-   */
-  assert.throws(
-    () => assertUploadAllowed({ ...ok, name: 'logo.svg', mimeType: 'image/svg+xml' }),
-    /cannot be uploaded/,
-  );
-  assert.ok(!ALLOWED_MIME_TYPES.includes('image/svg+xml'));
+test('a type the library cannot recognise is refused', () => {
+  for (const mimeType of [null, 'text/html', 'application/javascript', 'application/x-sh']) {
+    assert.throws(() => assertUploadAllowed({ ...ok, mimeType }), /cannot be uploaded/, String(mimeType));
+  }
 });
 
-test('an executable type is refused', () => {
-  for (const mimeType of ['text/html', 'application/javascript', 'application/x-sh']) {
-    assert.throws(() => assertUploadAllowed({ ...ok, mimeType }), /cannot be uploaded/, mimeType);
-  }
+test('a phone photo browsers cannot draw is refused with what to do about it', () => {
+  assert.throws(() => assertUploadAllowed({ ...ok, mimeType: null, unreadablePhoto: true }), /JPEG/);
+});
+
+test('a refusal carries the key a French screen translates', () => {
+  assert.throws(() => assertUploadAllowed({ ...ok, bytes: MAX_FILE_BYTES + 1 }), (error) => {
+    assert.equal(error.reason, 'files.error.tooLarge');
+    assert.deepEqual(error.params, { megabytes: 20 });
+    return true;
+  });
+});
+
+test('an image past 25 megapixels, or absurdly thin, is refused', () => {
+  assert.doesNotThrow(() => assertImageAllowed({ width: 5000, height: 5000 }));
+  assert.throws(() => assertImageAllowed({ width: 5001, height: 5000 }), /25 megapixels/);
+  assert.throws(() => assertImageAllowed({ width: 1, height: 101 }), /thin/);
 });
 
 test('an empty file is refused rather than stored as a zero-byte object', () => {
@@ -65,6 +70,7 @@ test('a nameless file is refused', () => {
 
 test('a filename becomes URL-safe without losing what it was', () => {
   assert.equal(safeFileName('Spring Banner FINAL (2).PNG'), 'spring-banner-final-2.png');
+  assert.equal(safeFileName('Été à la plage.png'), 'ete-a-la-plage.png');
   assert.equal(safeFileName('  photo.JPEG '), 'photo.jpeg');
   // A path is never a name: a browser on Windows sends one, and joining it
   // into a key would write outside the directory the key belongs in.
@@ -83,6 +89,11 @@ test('the storage key leads with the id, so two files of one name never collide'
   const b = storageKeyFor('22222222-2222-4222-8222-222222222222', 'logo.png');
   assert.notEqual(a, b);
   assert.match(a, /^files\/11111111-1111-4111-8111-111111111111-logo\.png$/);
+});
+
+test('the stored extension is the detected type, whatever the name claimed', () => {
+  assert.match(storageKeyFor('i', 'photo.png', 'image/jpeg'), /photo\.jpg$/);
+  assert.match(storageKeyFor('i', 'page.html', 'text/plain'), /page\.txt$/);
 });
 
 /** A real PNG: signature, IHDR for the given size, one IDAT, IEND. */
@@ -144,6 +155,24 @@ test('JPEG dimensions are found past the metadata segments', () => {
 
   const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), app0, sof0]);
   assert.deepEqual(imageSizeOf('image/jpeg', jpeg), { width: 1024, height: 768 });
+});
+
+test('a photograph taken sideways reports the size it is seen at', () => {
+  // Orientation 6, little-endian, in the smallest EXIF block that can say so.
+  const tiff = Buffer.alloc(26);
+  tiff.write('II', 0, 'latin1');
+  tiff.writeUInt16LE(42, 2);
+  tiff.writeUInt32LE(8, 4);
+  tiff.writeUInt16LE(1, 8);
+  tiff.writeUInt16LE(0x0112, 10);
+  tiff.writeUInt16LE(3, 12);
+  tiff.writeUInt32LE(1, 14);
+  tiff.writeUInt16LE(6, 18);
+  const exif = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), tiff]);
+  const app1 = Buffer.concat([Buffer.from([0xff, 0xe1, 0, exif.length + 2]), exif]);
+  const sof = Buffer.from([0xff, 0xc0, 0, 9, 8, 0x03, 0x00, 0x04, 0x00, 0, 0]);
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8]), app1, sof]);
+  assert.deepEqual(imageSizeOf('image/jpeg', jpeg), { width: 768, height: 1024 });
 });
 
 test('an unreadable or non-image file claims no size at all', () => {

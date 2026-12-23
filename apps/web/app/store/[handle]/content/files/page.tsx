@@ -1,23 +1,17 @@
 /**
  * Web · app/store/[handle]/content/files/page.tsx
- * The media library (gap B02-003).
+ * The media library.
  *
- * This path resolved to "Files is not part of this install" until the files
- * module landed. It is a real screen now, and the honest placeholder it
- * replaced is the reason the nav entry was always reachable: the information
- * architecture was right long before the product was.
- *
- * The tab is `status` in the URL rather than component state, so the archived
- * view is a destination — linkable, reloadable, and where the back button
- * returns you.
+ * What is shown is read from the URL, so a filtered or archived view can be
+ * linked to, reloaded, and returned to with the back button.
  * Layer: web.
  */
 
 import { apiFetch, refusal } from '../../../../../lib/api';
+import { apiSearchOf, viewFrom, type FileLimitsDto, type FilePageDto } from '../../../../../lib/media';
 import { currentSession } from '../../../../../lib/stores';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { FilesLibrary } from '../../../../../components/FilesLibrary';
-import type { FileDto } from '../../../../../lib/types';
 
 export default async function FilesPage({
   params,
@@ -27,35 +21,26 @@ export default async function FilesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle } = await params;
-  const requested = (await searchParams).status;
-  // An unknown value falls back rather than rendering nothing: a stale link
-  // should land on the library, not on an empty screen that reads as loss.
-  const status = requested === 'archived' ? 'archived' : 'ready';
-  const raw = (await searchParams).query;
-  const query = typeof raw === 'string' ? raw : '';
-
-  // Every narrowing lives in the URL, so a filtered library is a destination
-  // somebody can link to — the same rule the tab and the search already follow.
-  const rawKind = (await searchParams).kind;
-  const kind = rawKind === 'image' || rawKind === 'document' ? rawKind : 'all';
-  const rawSort = (await searchParams).sort;
-  const sort =
-    rawSort === 'oldest' || rawSort === 'name' || rawSort === 'largest'
-      ? rawSort
-      : 'newest';
-
-  let files: FileDto[] = [];
-  let canManage = false;
+  const view = viewFrom(await searchParams);
 
   try {
-    const search = new URLSearchParams({ status, sort });
-    if (query.trim() !== '') search.set('query', query.trim());
-    if (kind !== 'all') search.set('kind', kind);
-    files = (await apiFetch<FileDto[]>(`/files/files?${search.toString()}`)).data;
-    // What this seat may do, from the session the server issued — never
-    // guessed from a role in the browser (§authority-from-session).
-    const session = await currentSession();
-    canManage = (session?.permissions ?? []).includes('files.write');
+    const [files, limits, session] = await Promise.all([
+      apiFetch<FilePageDto>(`/files/library?${apiSearchOf(view)}`),
+      apiFetch<FileLimitsDto>('/files/limits'),
+      currentSession(),
+    ]);
+
+    return (
+      <FilesLibrary
+        handle={handle}
+        locale={session?.locale ?? 'en'}
+        view={view}
+        files={files.data}
+        limits={limits.data}
+        // From the session the server issued, never guessed in the browser.
+        canManage={(session?.permissions ?? []).includes('files.write')}
+      />
+    );
   } catch (error) {
     return (
       <ErrorState
@@ -66,16 +51,4 @@ export default async function FilesPage({
       />
     );
   }
-
-  return (
-    <FilesLibrary
-      handle={handle}
-      files={files}
-      status={status}
-      query={query}
-      kind={kind}
-      sort={sort}
-      canManage={canManage}
-    />
-  );
 }

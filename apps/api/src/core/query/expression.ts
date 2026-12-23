@@ -360,6 +360,21 @@ export function like(column: Valued, pattern: string, negated = false): Conditio
   };
 }
 
+/**
+ * A column read as text, whatever it stores.
+ *
+ * Postgres has no `LIKE` over a JSON column and MySQL's text type for a cast
+ * has a different name, so searching a document needs the cast spelled once.
+ */
+export function asText(column: string): Expression {
+  const inner = col(column);
+  return {
+    reads: inner.reads,
+    compile: (context) =>
+      `CAST(${inner.compile(context)} AS ${context.dialect.name === 'mysql' ? 'CHAR' : 'TEXT'})`,
+  };
+}
+
 /** Escapes the wildcards a user's own text may contain. */
 export function escapeLikeTerm(term: string): string {
   return term.replace(/[\\%_]/g, (character) => `\\${character}`);

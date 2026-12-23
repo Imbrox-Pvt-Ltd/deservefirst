@@ -27,6 +27,12 @@ export interface StorageConfig {
   readonly endpoint: string | null;
   /** Prefix inside the bucket, so one bucket can host more than one install. */
   readonly prefix: string;
+  /** For a provider that signs its requests. Never logged, never in a message. */
+  readonly accessKeyId?: string | null;
+  readonly secretAccessKey?: string | null;
+  readonly sessionToken?: string | null;
+  /** The most one store may keep, in bytes. Null is no limit. */
+  readonly quotaBytes?: number | null;
   /** Origin that serves the bytes; the API itself in development. */
   readonly publicBaseUrl: string;
 }
@@ -38,17 +44,44 @@ export interface StorageConfig {
  */
 export function storageConfigFromEnv(env: NodeJS.ProcessEnv = process.env): StorageConfig {
   const configuredRoot = env.STORAGE_ROOT ?? '.data/files';
+  const quota = env.STORAGE_QUOTA_BYTES?.trim() ?? '';
+  // Refused at boot: a limit that silently parsed to nothing is no limit.
+  if (quota !== '' && !/^\d+$/.test(quota)) {
+    throw new Error('STORAGE_QUOTA_BYTES must be a whole number of bytes.');
+  }
 
   return {
     provider: env.STORAGE_PROVIDER ?? 'local',
     // An absolute root is taken as given: somebody who wrote one meant it.
     root: resolveFromInstall(configuredRoot),
-    bucket: env.STORAGE_BUCKET ?? null,
-    region: env.STORAGE_REGION ?? null,
-    endpoint: env.STORAGE_ENDPOINT ?? null,
+    bucket: env.STORAGE_BUCKET || null,
+    region: env.STORAGE_REGION || null,
+    endpoint: env.STORAGE_ENDPOINT || null,
     prefix: env.STORAGE_PREFIX ?? '',
+    accessKeyId: env.STORAGE_ACCESS_KEY_ID || null,
+    secretAccessKey: env.STORAGE_SECRET_ACCESS_KEY || null,
+    sessionToken: env.STORAGE_SESSION_TOKEN || null,
+    quotaBytes: quota === '' ? null : Number(quota),
     // Defaults to the API's own origin, which is what serves files in
     // development. Production points this at whatever fronts the bucket.
     publicBaseUrl: env.STORAGE_PUBLIC_URL ?? env.API_URL ?? 'http://127.0.0.1:5100',
   };
+}
+
+/**
+ * Where a stored object answers publicly, whichever provider holds it.
+ *
+ * Without the storage prefix: that is where the bytes are kept, the address is
+ * the platform's own route (or a CDN in front of it), and including it built
+ * addresses the route could not answer. The version makes the address name
+ * exact bytes, which is what lets it be cached for a year.
+ */
+export function publicFileUrl(
+  config: Pick<StorageConfig, 'publicBaseUrl'>,
+  storeId: string,
+  key: string,
+  version?: string | null,
+): string {
+  const address = `${config.publicBaseUrl.replace(/\/+$/, '')}/files/${storeId}/${key}`;
+  return version ? `${address}?v=${version}` : address;
 }

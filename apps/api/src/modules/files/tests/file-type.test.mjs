@@ -1,0 +1,74 @@
+/**
+ * Files · tests/file-type.test.mjs
+ * The bytes decide what a file is; the name only gets a say about text.
+ * Layer: tests.
+ */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { detectType, isHeic, nameForType } from '../../../../dist/modules/files/domain/index.js';
+
+const box = (brand, rest = '') => Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from(`ftyp${brand}\0\0\0\0${rest}`, 'latin1')]);
+
+test('each accepted kind is known by its signature, under any name', () => {
+  const samples = {
+    'image/jpeg': Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+    'image/png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    'image/gif': Buffer.from('GIF89a'),
+    'image/webp': Buffer.from('RIFF\x01\x02\x03\x04WEBPVP8 ', 'latin1'),
+    'image/avif': box('avif'),
+    'application/pdf': Buffer.from('%PDF-1.7'),
+    'video/mp4': box('isom'),
+    'video/quicktime': box('qt  '),
+    'video/webm': Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.from('....webm')]),
+    'audio/mpeg': Buffer.from('ID3\x04', 'latin1'),
+  };
+  for (const [type, body] of Object.entries(samples)) assert.equal(detectType(body, 'lie.html'), type, type);
+});
+
+test('a page or a script called .png is nothing', () => {
+  assert.equal(detectType(Buffer.from('<!doctype html><script>alert(1)</script>'), 'photo.png'), null);
+  assert.equal(detectType(Buffer.from('alert(document.cookie)'), 'photo.png'), null);
+});
+
+test('a page is refused as text too, however it is introduced', () => {
+  for (const page of [
+    '<html>', '  <!DOCTYPE HTML>', '\uFEFF<script>1</script>', '<!-- a --><!-- b --><body onload=x>',
+    '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"/>',
+  ]) assert.equal(detectType(Buffer.from(page), 'notes.txt'), null, page);
+});
+
+test('plain text needs a plain-text name', () => {
+  assert.equal(detectType(Buffer.from('a,b\n1,2'), 'x.csv'), 'text/csv');
+  assert.equal(detectType(Buffer.from('hello é'), 'x.txt'), 'text/plain');
+  assert.equal(detectType(Buffer.from('alert(1)'), 'x.js'), null);
+  assert.equal(detectType(Buffer.from([0x68, 0x00, 0x69]), 'x.txt'), null);
+  assert.equal(detectType(Buffer.from([0xc3, 0x28]), 'x.txt'), null);
+});
+
+test('an SVG is recognised past its prologue', () => {
+  const doctype = '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "x.dtd" [ <!ENTITY a "b"> ]>';
+  assert.equal(detectType(Buffer.from(`<?xml version="1.0"?><!-- x -->${doctype}<svg/>`), 'a.txt'), 'image/svg+xml');
+});
+
+test('a file of unfinished comments is read once, not exponentially', () => {
+  const started = Date.now();
+  detectType(Buffer.from('<!-- -->'.repeat(50_000) + '<x'), 'a.txt');
+  assert.ok(Date.now() - started < 1500);
+});
+
+test('a phone photo is told apart from an AVIF in the same container', () => {
+  assert.equal(isHeic(box('heic')), true);
+  assert.equal(isHeic(box('mif1', 'mif1heic')), true);
+  assert.equal(isHeic(box('mif1', 'avifmif1')), false);
+  assert.equal(detectType(box('mif1', 'avifmif1'), 'a'), 'image/avif');
+  assert.equal(detectType(box('heic'), 'a.heic'), null);
+});
+
+test('a name is given the extension its bytes earn, and keeps one it has', () => {
+  assert.equal(nameForType('photo.png', 'image/jpeg'), 'photo.jpg');
+  assert.equal(nameForType('photo.JPEG', 'image/jpeg'), 'photo.JPEG');
+  assert.equal(nameForType('report.v2', 'application/pdf'), 'report.v2.pdf');
+  assert.equal(nameForType('../../x/logo', 'image/png'), 'logo.png');
+});

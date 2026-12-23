@@ -17,4 +17,4 @@ export {
   type FileStatus,
   type StoredFile,
 } from '../domain';
-export type { FileView } from '../application';
+export { filesNamedIn, type FileView, type FoundUsage, type UsageSource } from '../application';

@@ -5,4 +5,7 @@
  * Layer: application.
  */
 
+export * from './file-delivery';
 export * from './file-service';
+export * from './ports';
+export * from './serving-gate';
