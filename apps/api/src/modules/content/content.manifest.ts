@@ -244,7 +244,8 @@ export const contentManifest: ModuleManifest = {
         { name: 'text', fields: ['fieldKey', 'textValue', 'ownerId'] },
         { name: 'number', fields: ['fieldKey', 'numberValue', 'ownerId'] },
         { name: 'date', fields: ['fieldKey', 'dateValue', 'ownerId'] },
-        { name: 'owner', fields: ['ownerId'] },
+        /** Holds all a filter asks of one record, so the table itself is not read. */
+        { name: 'owner_values', fields: ['ownerId', 'fieldKey', 'numberValue', 'dateValue'] },
         { name: 'once', fields: ['fieldKey', 'uniqueValue'], unique: true },
       ],
     },
