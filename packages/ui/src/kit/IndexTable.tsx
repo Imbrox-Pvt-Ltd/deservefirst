@@ -34,6 +34,15 @@ export interface IndexTableHeading {
   readonly title: string;
   /** Right-aligns the column. For money and counts, which read from the right. */
   readonly alignment?: 'start' | 'end';
+  /**
+   * Makes the heading a sort control. Drawn only when `onSort` is also given —
+   * a heading that looks sortable and does nothing is the dead-control shape
+   * this kit already refuses on search boxes and bulk checkboxes.
+   */
+  readonly sortable?: boolean;
+  /** The direction this column is sorted, when it is the active one. */
+  readonly sorted?: 'asc' | 'desc' | null;
+  readonly onSort?: () => void;
 }
 
 export interface IndexTableBulkAction {
@@ -204,22 +213,66 @@ export function IndexTable({
                 </th>
               ) : null}
 
-              {headings.map((heading) => (
-                <th
-                  key={heading.title}
-                  scope="col"
-                  style={{
-                    ...cellStyle,
-                    textAlign: heading.alignment === 'end' ? 'end' : 'start',
-                    fontSize: TYPE.bodySm.fontSize,
-                    fontWeight: 600,
-                    color: color('textSecondary'),
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {heading.title}
-                </th>
-              ))}
+              {headings.map((heading) => {
+                const sortable = Boolean(heading.sortable && heading.onSort);
+                const sorted = heading.sorted ?? null;
+                /**
+                 * `aria-sort` belongs on the header cell, not the button: a
+                 * screen reader reads the column header as it moves across,
+                 * and that is the moment the direction has to be audible.
+                 * The arrows are decoration for the same reason the bulk
+                 * bar's count is a word — colour and a glyph are not a state.
+                 */
+                const ariaSort = sortable
+                  ? sorted === 'asc'
+                    ? 'ascending'
+                    : sorted === 'desc'
+                      ? 'descending'
+                      : 'none'
+                  : undefined;
+
+                return (
+                  <th
+                    key={heading.title}
+                    scope="col"
+                    aria-sort={ariaSort}
+                    style={{
+                      ...cellStyle,
+                      textAlign: heading.alignment === 'end' ? 'end' : 'start',
+                      fontSize: TYPE.bodySm.fontSize,
+                      fontWeight: 600,
+                      color: color('textSecondary'),
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {sortable ? (
+                      <button
+                        type="button"
+                        onClick={heading.onSort}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: SPACE['100'],
+                          border: 0,
+                          padding: 0,
+                          background: 'transparent',
+                          color: 'inherit',
+                          font: 'inherit',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {heading.title}
+                        {sorted ? (
+                          <span aria-hidden="true">{sorted === 'desc' ? '↓' : '↑'}</span>
+                        ) : null}
+                      </button>
+                    ) : (
+                      heading.title
+                    )}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
 
