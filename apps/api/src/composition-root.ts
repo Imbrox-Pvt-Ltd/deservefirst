@@ -27,6 +27,7 @@ import {
   openContentPreview,
   signContentPreview,
   previewTargetFor,
+  CLEARED_BY_EVENT,
   previewUrlFor,
   resolveCompatMap,
   storefrontOriginFor,
@@ -129,6 +130,7 @@ import {
   ModuleRegistry,
   ModuleStateService,
   MysqlExecutor,
+  watchWrites,
   QueryGuard,
   RateLimiter,
   rateLimitBuckets,
@@ -545,7 +547,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       console.error('[isolation]', error.message);
     },
   });
-  const executor = guardExecutor(new MysqlExecutor({ pool }), guard);
+  /**
+   * Every write is also told to the public site, which forgets what it kept of
+   * the store that changed. Here and nowhere else: a page can show a product
+   * through a menu, a setting or a list, so the question is never which event
+   * to subscribe to. What is exempt, and why, is `domain/public-writes.ts`.
+   */
+  let publicSite: StorefrontHandler | null = null;
+  const executor = watchWrites(guardExecutor(new MysqlExecutor({ pool }), guard), (write) =>
+    publicSite?.wrote(write, getRequestContext()?.storeId ?? null),
+  );
 
   /**
    * The Query Adapter (ADR 0007 / §4.10).
@@ -1035,7 +1046,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   );
   const menuService = new MenuService(menuRecords, {
     targets: menuTargets,
-    changed: () => pageCache.invalidateStore(String(requireStoreContext('content.menus').storeId)),
+    // The write itself clears the store's pages.
+    changed: async () => {},
     remove: (menu) => menuRecords.remove(menu),
   });
   // A new store starts with the two menus every theme names.
@@ -2100,46 +2112,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   });
 
   /**
-   * What retires a store's cached pages.
-   *
-   * Coarse on purpose: any of these clears everything that store has cached,
-   * rather than working out which pages mentioned the product that changed. A
-   * page can name a product through a section setting, a related-products
-   * block or a menu link, so precise invalidation means tracking every read of
-   * every render — and the failure mode of getting it slightly wrong is a
-   * merchant looking at a price they have already changed twice.
-   *
-   * Re-rendering a store's pages costs us. Showing a stale price costs them.
-   */
-  /**
-   * The constants each module exports, never the strings.
-   *
-   * A renamed event that still type-checks here would leave every storefront
-   * serving a theme its merchant had already replaced, and nothing anywhere
-   * would fail. This is the one list where a silent miss is invisible.
-   */
-  const INVALIDATES_A_STOREFRONT = [
-    STOREFRONT_EVENTS.themePublished,
-    CATALOG_EVENTS.productCreated,
-    CATALOG_EVENTS.productUpdated,
-    CATALOG_EVENTS.productPublished,
-    CATALOG_EVENTS.productArchived,
-    CATALOG_EVENTS.collectionUpdated,
-    CONTENT_EVENTS.pagePublished,
-    CONTENT_EVENTS.pageUnpublished,
-    CONTENT_EVENTS.pageUpdated,
-    // A new blog or draft changes no page, so `created` is not here.
-    CONTENT_EVENTS.blogUpdated,
-    CONTENT_EVENTS.blogDeleted,
-    CONTENT_EVENTS.blogPostUpdated,
-    CONTENT_EVENTS.blogPostPublished,
-    CONTENT_EVENTS.blogPostDeleted,
-    STOREFRONT_EVENTS.preferencesUpdated,
-    CONTENT_EVENTS.commentPublished,
-    CONTENT_EVENTS.commentHidden,
-  ] as const;
-
-  /**
    * Comments follow their post: gone with it, and refiled when it moves.
    */
   for (const [eventType, follow] of [
@@ -2152,10 +2124,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     });
   }
 
-  for (const eventType of INVALIDATES_A_STOREFRONT) {
+  /**
+   * Comments are the one thing cleared by announcement: a stranger writes them,
+   * and most change no page (`CLEARED_BY_EVENT`).
+   */
+  for (const eventType of Object.values(CLEARED_BY_EVENT).flat()) {
     events.subscribe('storefront', eventType, async (envelope) => {
-      // A platform-scoped event has no store to clear, and clearing every
-      // store because one lacked an id would be a self-inflicted stampede.
       if (envelope.storeId) await pageCache.invalidateStore(envelope.storeId);
     });
   }
@@ -2454,6 +2428,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       propertyAliases: compatMap.properties,
     },
   );
+  publicSite = storefront;
 
   /**
    * Built at boot so the "SMTP is not configured" warning lands once, with

@@ -92,6 +92,8 @@ import {
   articleDrop,
   blogDrop,
   handleize,
+  type PublicWrite,
+  storesChangedBy,
   searchDrop,
   readableParams,
   redirectFor,
@@ -663,6 +665,8 @@ export class StorefrontHandler {
   private readonly translations = new Map<string, Record<string, string>>();
   /** Theme settings, by version, for the same reason. */
   private readonly settings = new Map<string, Record<string, unknown>>();
+  /** Every store this process has answered for, so a write can be matched to one. */
+  private readonly served = new Set<string>();
 
   constructor(
     private readonly resolver: StoreResolver,
@@ -673,11 +677,23 @@ export class StorefrontHandler {
    * Forgets one store: which status it had, and every page rendered for it.
    *
    * Immediate in this process. Another one keeps its own resolution for up to
-   * five seconds, the window the resolver already accepts for a publish.
+   * five seconds (the theme, the status, whether the site is private) and its
+   * own pages for as long as `pageCacheTtlSeconds`.
    */
   async forgetStore(storeId: string): Promise<void> {
     this.resolver.forgetStore?.(storeId);
     await this.options.pageCache?.invalidateStore(storeId);
+  }
+
+  /** Something was written: whoever's pages it may have changed are cleared. */
+  async wrote(write: PublicWrite, current: string | null): Promise<void> {
+    const changed = storesChangedBy(write, current, (storeId) => this.served.has(storeId));
+    if (changed === 'all') {
+      this.resolver.forgetAll?.();
+      await this.options.pageCache?.invalidateAll();
+      return;
+    }
+    for (const storeId of changed) await this.forgetStore(storeId);
   }
 
   async handle(input: StorefrontRequestInput): Promise<StorefrontResponse> {
@@ -754,6 +770,8 @@ export class StorefrontHandler {
         cacheKey: null,
       };
     }
+
+    this.served.add(store.storeId);
 
     /**
      * Before the canonical redirect, the cache and the POST branch, so every

@@ -322,6 +322,11 @@ export class SqlStoreResolver implements StoreResolver {
     }
   }
 
+  forgetAll(): void {
+    this.generation += 1;
+    this.cache.clear();
+  }
+
   /** Drops a cached resolution, for when a theme is published. */
   forget(host: string): void {
     this.cache.delete(host);

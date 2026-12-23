@@ -512,6 +512,8 @@ export interface StoreResolver {
   resolve(host: string): Promise<ResolvedStore | null>;
   /** Drops what is remembered about a store, whichever hostname found it. */
   forgetStore?(storeId: string): void;
+  /** Drops everything remembered about every store. */
+  forgetAll?(): void;
   /**
    * Why `resolve` answered nothing, when that can be told apart cheaply.
    *
@@ -686,6 +688,8 @@ export interface PageCache {
   set(key: string, page: CachedPage): Promise<void>;
   /** Retires everything for one store. */
   invalidateStore(storeId: string): Promise<void>;
+  /** Retires everything for every store. */
+  invalidateAll(): Promise<void>;
   /** The store's current generation, which is part of every key. */
   epochFor(storeId: string): number;
   stats(): { entries: number; bytes: number; hits: number; misses: number };

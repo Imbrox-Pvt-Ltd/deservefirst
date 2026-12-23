@@ -31,6 +31,8 @@ export class MemoryPageCache implements PageCache {
    */
   private readonly entries = new Map<string, CachedPage>();
   private readonly epochs = new Map<string, number>();
+  /** Added to every store's epoch, so clearing them all is one step. */
+  private sharedEpoch = 0;
   private bytes = 0;
   private hits = 0;
   private misses = 0;
@@ -98,11 +100,15 @@ export class MemoryPageCache implements PageCache {
    * a merchant is waiting to see their change.
    */
   async invalidateStore(storeId: string): Promise<void> {
-    this.epochs.set(storeId, this.epochFor(storeId) + 1);
+    this.epochs.set(storeId, (this.epochs.get(storeId) ?? 0) + 1);
+  }
+
+  async invalidateAll(): Promise<void> {
+    this.sharedEpoch += 1;
   }
 
   epochFor(storeId: string): number {
-    return this.epochs.get(storeId) ?? 0;
+    return this.sharedEpoch + (this.epochs.get(storeId) ?? 0);
   }
 
   stats(): { entries: number; bytes: number; hits: number; misses: number } {
