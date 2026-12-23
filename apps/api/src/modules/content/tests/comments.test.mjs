@@ -149,3 +149,11 @@ test('the sender hash is keyed, stable, and different in every store', () => {
   assert.notEqual(hash('s1', '203.0.113.7'), commentIpHasher('secret-b')('s1', '203.0.113.7'));
   assert.ok(!hash('s1', '203.0.113.7').includes('203'));
 });
+
+test('a decision taken on a stale screen is a conflict, not an overwrite', async () => {
+  const { service, rows } = setup();
+  const { id, version } = await service.submit(INPUT);
+  await service.moderate(id, 'approve', version);
+  await assert.rejects(service.moderate(id, 'spam', version), { name: 'StaleWriteError' });
+  assert.equal(rows.get(id).status, 'published');
+});

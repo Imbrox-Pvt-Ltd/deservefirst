@@ -40,13 +40,30 @@ const toDto = (comment: BlogComment) => ({
   version: comment.version,
 });
 
+/** Optional: a script approving by id has no screen to be stale. */
+function expectedVersion(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  const version = Number(raw);
+  if (!Number.isInteger(version)) throw new ContentInvariantError('version', 'must be a whole number');
+  return version;
+}
+
 export function commentController(services: CommentServices): ModuleController {
   const act = (path: string, action: CommentAction) => ({
     method: 'POST' as const,
     path: `/comments/:id/${path}`,
     permission: 'content.manage',
-    handle: async (request: { params: Readonly<Record<string, string>> }) =>
-      toDto(await services.comments.moderate(request.params.id!, action)),
+    handle: async (request: {
+      params: Readonly<Record<string, string>>;
+      body: Readonly<Record<string, unknown>>;
+    }) =>
+      toDto(
+        await services.comments.moderate(
+          request.params.id!,
+          action,
+          expectedVersion(request.body?.version),
+        ),
+      ),
   });
 
   return controller('content', [
@@ -106,7 +123,11 @@ export function commentController(services: CommentServices): ModuleController {
       path: '/comments/:id',
       permission: 'content.manage',
       handle: async (request) => {
-        const removed = await services.comments.moderate(request.params.id!, 'delete');
+        const removed = await services.comments.moderate(
+          request.params.id!,
+          'delete',
+          expectedVersion(request.query.get('version')),
+        );
         return { id: removed.id, status: removed.status };
       },
     },

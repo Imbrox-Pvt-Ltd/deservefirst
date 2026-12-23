@@ -9,6 +9,7 @@
  * Layer: application.
  */
 
+import { StaleWriteError } from '../../../core/entity-toolkit/base-entity';
 import type { ToolkitPorts } from '../../../core/entity-toolkit';
 import {
   assertCommentValid,
@@ -149,8 +150,15 @@ export class CommentService {
     return comment;
   }
 
-  async moderate(id: string, action: CommentAction): Promise<BlogComment> {
+  /**
+   * `expected` is the version the moderator was looking at. With it, a decision
+   * taken on a stale screen is a conflict rather than an overwrite.
+   */
+  async moderate(id: string, action: CommentAction, expected?: number): Promise<BlogComment> {
     const current = await this.get(id);
+    if (expected !== undefined && expected !== current.version) {
+      throw new StaleWriteError('BlogComment', id, expected, current.version);
+    }
     const policy =
       action === 'not_spam' ? await this.policies.policyForPost(current.postId) : 'moderated';
     const next = moderated(current, action, policy, this.toolkit.now());
