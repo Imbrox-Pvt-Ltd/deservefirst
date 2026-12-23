@@ -116,3 +116,40 @@ export function storePickerUrl(returnPath: string | null | undefined): string {
   const safe = safeReturnPath(returnPath);
   return safe ? `/?returnPath=${encodeURIComponent(safe)}` : '/';
 }
+
+/** The screens in front of the sign-in, and the one that ends it. */
+const IN_FRONT = /^\/+(lookup|login|signup|logout)(\/|$)/i;
+
+/**
+ * Where somebody goes once they are signed in.
+ *
+ * One answer, because three things give it at the same moment: the form that
+ * was just accepted, the page behind that form as the browser draws it again,
+ * and an old sign-in address opened later. When they differed, the browser went
+ * back and forth between them until it was refused for asking too often.
+ *
+ * Never a sign-in screen, whatever the address asked for: those send a
+ * signed-in person here. A store goes through the picker, which knows the
+ * memberships and scopes the session on the way in.
+ */
+export function afterSignInUrl(returnPath: string | null | undefined): string {
+  const safe = safeReturnPath(returnPath);
+  if (!safe) return '/';
+
+  let path: string;
+  try {
+    path = decodeURIComponent(new URL(safe, 'http://admin.invalid').pathname);
+  } catch {
+    return '/';
+  }
+  if (path === '/' || IN_FRONT.test(path)) return '/';
+  return storeHandleOf(safe) ? storePickerUrl(safe) : safe;
+}
+
+/** A new sign-in in place of one that is over, saying so. */
+export function startAgainUrl(returnPath: string | null | undefined): string {
+  const params = new URLSearchParams({ again: '1' });
+  const onward = safeReturnPath(returnPath);
+  if (onward && onward !== '/') params.set('returnPath', onward);
+  return `${SIGN_IN_PATH}?${params.toString()}`;
+}

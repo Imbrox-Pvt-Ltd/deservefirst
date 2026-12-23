@@ -50,6 +50,12 @@ test('every setting the guide names is one the programs read', () => {
   }
 });
 
+test('a site or support address nobody set, or nobody can use, is warned about', () => {
+  assert.deepEqual(levels({ ...good, DF_PUBLIC_SITE_URL: '', DF_SUPPORT_EMAIL: '' }, 'warning'), ['DF_PUBLIC_SITE_URL', 'DF_SUPPORT_EMAIL']);
+  assert.deepEqual(levels({ ...good, DF_PUBLIC_SITE_URL: 'notes.test' }, 'warning'), ['DF_PUBLIC_SITE_URL']);
+  assert.deepEqual(levels({ ...good, DF_SUPPORT_EMAIL: 'help@deservefirst.example' }, 'warning'), ['DF_SUPPORT_EMAIL']);
+});
+
 for (const [subject, change] of [
   ['NODE_ENV', { NODE_ENV: 'development' }],
   ['NODE_ENV', { NODE_ENV: 'prod' }],

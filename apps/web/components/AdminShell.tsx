@@ -25,9 +25,9 @@ import {
   type StoreModuleAccess,
 } from '@deservefirst/contracts';
 
-import { signOut } from '../app/actions/auth';
 import { AdminFrame, composeNavigation, type ContributedNavItem } from '@deservefirst/ui';
 
+import { leaveAccount } from '../lib/leave-account';
 import { CREATE_FORMS } from '../lib/create-forms';
 
 import type { NavigationDto } from '../lib/types';
@@ -183,7 +183,7 @@ function Shell({
         // Revoked server-side, not merely forgotten locally: a cookie the
         // client drops is a session that still works for anyone holding it.
         leave(() => {
-          void signOut().then(() => {
+          void leaveAccount().then(() => {
             router.push('/login');
             router.refresh();
           });

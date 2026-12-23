@@ -33,6 +33,7 @@ import {
   type EntryNames, type FieldValues,
 } from '../lib/custom-field-form';
 import type { FileUsageDto } from '../lib/media';
+import { entryParts, valuePart, withEntryParts } from '../lib/entry-draft';
 import { saveLongText } from '../lib/save-long-text';
 import type { BlogPostSeoDto, MetaobjectDefinitionDto, MetaobjectEntryDto, ProductTranslationsDto } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
@@ -45,7 +46,8 @@ import { VersionsCard } from './content/VersionsCard';
 import { VisibilityCard } from './content/VisibilityCard';
 import { FieldInput } from './custom-fields/FieldInput';
 import { UsageList } from './FileParts';
-import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useDeviceDraft } from './platform/DeviceDraft';
+import { useLeave } from './platform/UnsavedGuard';
 import { useStoreTime } from './StoreTime';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
@@ -125,7 +127,19 @@ export function MetaobjectEntryForm({
   const may = rightsOver(rights, reach);
   const locked = pending || !may.manage;
   const dirty = useMemo(() => differs(form, base), [form, base]);
-  useUnsavedChanges(dirty);
+  const parts = useMemo(() => {
+    const keys = definition.fields.map(({ key }) => key);
+    return { base: entryParts(base, keys), form: entryParts(form, keys) };
+  }, [definition.fields, base, form]);
+  const { offer } = useDeviceDraft<Record<string, unknown>>({
+    kind: 'entry',
+    // A new entry has no id, and its text is only right for its own type.
+    record: record?.id ?? `new ${definition.id}`,
+    ...parts,
+    rich: definition.fields.filter(({ type }) => type === 'rich_text').map(({ key }) => valuePart(key)),
+    locked: !may.manage,
+    onRestore: (typed) => setForm((current) => withEntryParts(current, typed)),
+  });
   const leave = useLeave();
   const set = (patch: Partial<EntryForm>) => setForm((current) => ({ ...current, ...patch }));
 
@@ -298,6 +312,7 @@ export function MetaobjectEntryForm({
           setTimeout(() => window.location.reload());
         }}
       >
+        {offer}
         <Layout>
           <Layout.Section>
             <BlockStack gap="400">

@@ -8,18 +8,28 @@
  *
  * That is what makes a reload mid-flow work. It is also what stops the URL
  * lying: if the flow has moved on to signup, this redirects there rather than
- * rendering a password box that would be refused.
+ * rendering a password box that would be refused, and somebody who is already
+ * signed in is sent on, so Back never shows a form with nothing left to do.
  * Layer: web.
  */
 
-import { redirect } from 'next/navigation';
+import { RedirectType, redirect } from 'next/navigation';
 
 import { AuthNoAnswer } from '../../components/auth/AuthNoAnswer';
 import { EmailStep } from '../../components/auth/EmailStep';
 import { MfaStep } from '../../components/auth/MfaStep';
 import { PasswordStep } from '../../components/auth/PasswordStep';
-import { readFlow, urlForStep, type FlowIntent } from '../../lib/auth-flow';
+import { apiFetch } from '../../lib/api';
+import { afterSignInUrl, safeReturnPath } from '../../lib/auth-entry';
+import { resumeFlow, type FlowIntent } from '../../lib/auth-flow';
 import { signInOffer } from '../../lib/sign-in-methods';
+import { readSession } from '../../lib/stores';
+
+/** Whether the address somebody is asked to sign in with is the one signed in. */
+async function isSignedInAs(email: string): Promise<boolean> {
+  const me = await apiFetch<{ email: string }>('/auth/me').catch(() => null);
+  return me?.data.email.toLowerCase() === email.toLowerCase();
+}
 
 export default async function LookupPage({
   searchParams,
@@ -29,17 +39,17 @@ export default async function LookupPage({
   const params = await searchParams;
   const one = (key: string) => (typeof params[key] === 'string' ? (params[key] as string) : undefined);
 
-  const raw = one('returnPath');
-  const returnPath = raw && raw.startsWith('/') ? raw : '/';
+  const returnPath = safeReturnPath(one('returnPath')) ?? '/';
+  /** Set by an invitation just accepted, which may not be for whoever is signed in. */
+  const email = one('email');
   const intent: FlowIntent = one('intent') === 'partner' ? 'partner' : 'store';
   const rid = one('rid');
 
   if (rid) {
-    const flow = await readFlow(rid);
-
-    // An expired or unknown rid: start again rather than show a dead form.
-    if (!flow) redirect('/lookup');
-    if ('ok' in flow) return <AuthNoAnswer refusal={flow} />;
+    const resumed = await resumeFlow(rid, '/lookup', returnPath);
+    if (resumed.kind === 'noAnswer') return <AuthNoAnswer refusal={resumed.refusal} />;
+    if (resumed.kind === 'elsewhere') redirect(resumed.url, RedirectType.replace);
+    const { flow } = resumed;
 
     /**
      * The two-step challenge lives here too. It is still "identify yourself",
@@ -50,14 +60,11 @@ export default async function LookupPage({
       return <MfaStep rid={flow.rid} returnPath={returnPath} />;
     }
 
-    // The flow has moved past this page — send the browser where it belongs.
-    if (flow.step !== 'lookup' && flow.step !== 'password') {
-      redirect(urlForStep(flow, returnPath));
-    }
-
     if (flow.step === 'password' && flow.email) {
       return <PasswordStep rid={flow.rid} email={flow.email} returnPath={returnPath} />;
     }
+  } else if ((await readSession()).kind === 'session' && (!email || (await isSignedInAs(email)))) {
+    redirect(afterSignInUrl(returnPath), RedirectType.replace);
   }
 
   const { methods, accounts } = await signInOffer('login', intent);
@@ -68,7 +75,8 @@ export default async function LookupPage({
       intent={intent}
       methods={methods}
       invitedOnly={accounts === 'invited'}
-      initialEmail=""
+      initialEmail={email ?? ''}
+      startedAgain={one('again') !== undefined}
     />
   );
 }

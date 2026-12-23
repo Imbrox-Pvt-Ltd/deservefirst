@@ -36,6 +36,7 @@ import {
   withdrawInvitation,
   type StaffResult,
 } from '../../app/actions/staff';
+import { resendInvitation } from '../../app/actions/staff-resend';
 import {
   peopleOf,
   roleLabel,
@@ -279,6 +280,15 @@ export function StaffAccess({
                         )
                     : undefined
                 }
+                onResend={
+                  canGive
+                    ? (address) =>
+                        run(
+                          () => resendInvitation(invitation.membershipId, address),
+                          t('organization.invitations.sent.body', { email: address }),
+                        )
+                    : undefined
+                }
               />
             ))
           )}
@@ -364,14 +374,18 @@ function InvitationRow({
   date,
   disabled,
   onWithdraw,
+  onResend,
 }: {
   readonly invitation: StaffInvitationDto;
   readonly date: string;
   readonly disabled: boolean;
   readonly onWithdraw?: () => void;
+  readonly onResend?: (email: string) => void;
 }) {
   const t = useTranslate();
+  const [email, setEmail] = useState(invitation.email);
   const waiting = invitation.status === 'pending';
+  const undelivered = invitation.status === 'undelivered';
   const facts = [
     invitation.roleName
       ? roleLabel(t, { name: invitation.roleName, preset: invitation.rolePreset, system: invitation.roleSystem })
@@ -385,22 +399,53 @@ function InvitationRow({
     date,
   ].filter(Boolean);
 
-  return (
+  const row = (
     <InlineStack gap="200" blockAlign="center">
       <Text as="span" fontWeight="medium">
         {invitation.email}
       </Text>
-      <Badge tone={waiting ? 'attention' : undefined}>
-        {t(waiting ? 'organization.invitations.invited' : 'organization.invitations.withdrawn')}
+      <Badge tone={undelivered ? 'critical' : waiting ? 'attention' : undefined}>
+        {t(
+          undelivered
+            ? 'organization.invitations.undelivered'
+            : waiting
+              ? 'organization.invitations.invited'
+              : 'organization.invitations.withdrawn',
+        )}
       </Badge>
       <Text as="span" tone="subdued" variant="bodySm">
         {facts.join(' · ')}
       </Text>
-      {waiting && onWithdraw ? (
+      {(waiting || undelivered) && onWithdraw ? (
         <Button size="slim" disabled={disabled} onClick={onWithdraw}>
           {t('organization.invitations.withdraw')}
         </Button>
       ) : null}
     </InlineStack>
+  );
+  if (!undelivered) return row;
+
+  return (
+    <BlockStack gap="200">
+      {row}
+      <Text as="p" variant="bodySm">
+        {t('organization.invitations.undelivered.body', { email: invitation.email })}
+      </Text>
+      {onResend ? (
+        <InlineStack gap="200" blockAlign="end">
+          <TextField
+            label={t('organization.invitations.email')}
+            type="email"
+            value={email}
+            autoComplete="off"
+            disabled={disabled}
+            onChange={setEmail}
+          />
+          <Button size="slim" disabled={disabled || email.trim() === ''} onClick={() => onResend(email.trim())}>
+            {t('organization.invitations.correct')}
+          </Button>
+        </InlineStack>
+      ) : null}
+    </BlockStack>
   );
 }

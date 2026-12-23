@@ -30,7 +30,7 @@ import {
 } from '../app/actions/content-admin';
 import { readArticleTranslations } from '../app/actions/content-editing';
 import {
-  contentToShow, listingForm, plainText, postVisibility, postVisibilityPatch, REDIRECT_CHOICE_READY,
+  contentToShow, listingForm, plainText, postVisibility, postVisibilityPatch, REDIRECT_CHOICE_READY, rightsOver,
   type BlogRecord, type ContentRights, type ListingForm, type PostAuthor, type PostImage, type PostRecord,
   type SavedRevision,
   type StoreClock, type VisibilityValue,
@@ -50,12 +50,14 @@ import { useAfterSave } from './content/use-after-save';
 import { contentWasEdited } from './content/use-fresh-list';
 import { VisibilityCard } from './content/VisibilityCard';
 import { FieldsCard, useFieldData, type FieldData } from './custom-fields/FieldsCard';
-import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useDeviceDraft } from './platform/DeviceDraft';
+import { useLeave } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
 const TITLE_MAX = 255;
 const DESCRIPTION_ADVICE = 320;
 const NEW_BLOG = '+new';
+const RICH = ['body', 'excerpt'];
 
 interface PostForm {
   readonly title: string;
@@ -108,7 +110,7 @@ export function BlogPostEditor({
   tags,
   templates,
   clock,
-  rights,
+  rights: given,
   revisions,
   viewerId,
   fields,
@@ -155,12 +157,24 @@ export function BlogPostEditor({
   const [blogProblem, setBlogProblem] = useState<string | undefined>();
 
   const own = useFieldData('article', fields);
-
+  const live = record?.status === 'published' && base.visibility.state === 'visible';
+  const rights = rightsOver(given, live ? 'live' : record?.status === 'published' ? 'scheduled' : 'draft');
   const locked = pending || !rights.manage;
   const dirty = useMemo(() => differs(form, base), [form, base]);
-  useUnsavedChanges(dirty);
   const leave = useLeave();
   const set = (patch: Partial<PostForm>) => setForm((current) => ({ ...current, ...patch }));
+  const { offer } = useDeviceDraft({
+    kind: 'post',
+    record: record?.id ?? null,
+    base,
+    form,
+    rich: RICH,
+    locked: !rights.manage,
+    onRestore: (fields) => {
+      set(fields);
+      if (fields.excerpt) setExcerptOpen(true);
+    },
+  });
 
   const errorFor = (field: string): string | undefined => {
     if (!refusal?.field || refusal.conflict) return undefined;
@@ -170,7 +184,6 @@ export function BlogPostEditor({
   };
 
   const blogHandle = blogs.find((blog) => blog.id === form.blogId)?.handle ?? '';
-  const live = record?.status === 'published' && base.visibility.state === 'visible';
 
   const save = () => {
     // Said here in the reader's language, before a round trip that would say it in English.
@@ -338,9 +351,11 @@ export function BlogPostEditor({
                 content: t('comments.manage'),
                 url: `/store/${handle}/content/comments?query=${encodeURIComponent(`postId:${record.id}`)}`,
               },
+              ...(given.manage
+                ? [{ content: t('page.duplicate'), onAction: duplicate, disabled: pending }]
+                : []),
               ...(rights.manage
                 ? [
-                    { content: t('page.duplicate'), onAction: duplicate, disabled: pending },
                     { content: t('cms.post.delete'), destructive: true, onAction: () => setDeleting(true), disabled: pending },
                   ]
                 : []),
@@ -355,6 +370,7 @@ export function BlogPostEditor({
         outOfDate={after.outOfDate}
         removed={removed}
         readOnly={!rights.manage}
+        locked={rights.locked}
         onSave={save}
         onDiscard={discard}
         onReload={() => {
@@ -363,6 +379,7 @@ export function BlogPostEditor({
           setTimeout(() => window.location.reload());
         }}
       >
+        {offer}
         <Layout>
           <Layout.Section>
             <BlockStack gap="400">

@@ -1,0 +1,146 @@
+/**
+ * Web · lib/device-drafts.ts
+ * Text that was typed and not saved, kept in this browser.
+ *
+ * One entry for each form that was open, under the person, the store and the
+ * record, so nobody is shown another person's. It holds only the fields that
+ * were changed, each with a mark of what the field said before: that is how a
+ * field somebody has saved since is told from one that is still as it was.
+ *
+ * It is deleted when the form is saved or discarded, when the person signs out,
+ * and after a week. Only forms that hand their fields over are kept, and none of
+ * those has a password or a token in it.
+ *
+ * Storage can be full, or refused by the browser. Then nothing is kept, and the
+ * form works as it would without this.
+ * Layer: web/lib.
+ */
+
+const PREFIX = 'df.unsaved.v1';
+export const DRAFT_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+
+export interface DraftOwner {
+  readonly person: string;
+  readonly store: string;
+}
+
+export interface DeviceDraft {
+  /** When it was last typed in. */
+  readonly at: string;
+  readonly fields: Readonly<Record<string, { readonly was: string; readonly now: unknown }>>;
+}
+
+export interface FoundDraft extends DeviceDraft {
+  readonly key: string;
+}
+
+/** A short mark of a value, only ever compared with another. */
+export function markOf(value: unknown): string {
+  const text = JSON.stringify(value) ?? '';
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let i = 0; i < text.length; i += 1) {
+    a = Math.imul(a ^ text.charCodeAt(i), 2654435761);
+    b = Math.imul(b ^ text.charCodeAt(i), 1597334677);
+  }
+  return `${text.length}.${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}`;
+}
+
+const part = encodeURIComponent;
+
+/** Where a record's drafts are. `record` is `new` for one that was never saved. */
+export const draftPlace = ({ person, store }: DraftOwner, kind: string, record: string): string =>
+  `${[PREFIX, part(person), part(store), part(kind), part(record)].join('|')}|`;
+
+function storage(): Storage | null {
+  try {
+    return window.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function keysUnder(prefix: string): string[] {
+  const kept = storage();
+  if (!kept) return [];
+  const keys: string[] = [];
+  for (let i = 0; i < kept.length; i += 1) {
+    const key = kept.key(i);
+    if (key?.startsWith(prefix)) keys.push(key);
+  }
+  return keys;
+}
+
+function read(key: string): FoundDraft | null {
+  try {
+    const draft = JSON.parse(storage()?.getItem(key) ?? '') as DeviceDraft;
+    const age = Date.now() - Date.parse(draft.at);
+    return age < DRAFT_KEEP_MS && draft.fields ? { key, at: draft.at, fields: draft.fields } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function removeDraft(key: string): void {
+  storage()?.removeItem(key);
+}
+
+export const draftExists = (key: string): boolean => storage()?.getItem(key) != null;
+
+/** The changed fields of a form, or nothing when it says what was saved. */
+export function changedFields(base: object, form: object): DeviceDraft['fields'] {
+  const before = base as Record<string, unknown>;
+  return Object.fromEntries(
+    Object.entries(form)
+      .filter(([name, now]) => JSON.stringify(now) !== JSON.stringify(before[name]))
+      .map(([name, now]) => [name, { was: markOf(before[name]), now }]),
+  );
+}
+
+export function writeDraft(key: string, fields: DeviceDraft['fields']): void {
+  if (Object.keys(fields).length === 0) return removeDraft(key);
+  try {
+    storage()?.setItem(key, JSON.stringify({ at: new Date().toISOString(), fields }));
+  } catch {
+    // Full. What was kept a moment ago is better than nothing, so it stays.
+  }
+}
+
+/** Newest first. Whatever is too old or cannot be read is deleted on the way. */
+export function draftsIn(place: string): FoundDraft[] {
+  const found: FoundDraft[] = [];
+  for (const key of keysUnder(`${PREFIX}|`)) {
+    const draft = read(key);
+    if (!draft) removeDraft(key);
+    else if (key.startsWith(place)) found.push(draft);
+  }
+  return found.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** For signing out: the next person at this computer finds nothing. */
+export function forgetDrafts(): void {
+  for (const key of keysUnder(`${PREFIX}|`)) removeDraft(key);
+}
+
+export interface SortedDraft {
+  /** Fields that can go back without covering anything newer. */
+  readonly safe: Readonly<Record<string, unknown>>;
+  /** Fields saved or typed in since. */
+  readonly behind: Readonly<Record<string, unknown>>;
+}
+
+/** `locked`: the reader may not change the form, so nothing goes back into it. */
+export function sortDraft({ fields }: DeviceDraft, base: object, form: object, locked = false): SortedDraft {
+  const saved = base as Record<string, unknown>;
+  const typed = form as Record<string, unknown>;
+  const safe: Record<string, unknown> = {};
+  const behind: Record<string, unknown> = {};
+  for (const [name, { was, now }] of Object.entries(fields)) {
+    const mark = markOf(now);
+    // It got there after all, or was typed again.
+    if (mark === markOf(typed[name])) continue;
+    const untouched = !locked && was === markOf(saved[name]) && was === markOf(typed[name]);
+    (untouched ? safe : behind)[name] = now;
+  }
+  return { safe, behind };
+}

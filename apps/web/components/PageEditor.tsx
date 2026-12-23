@@ -25,7 +25,7 @@ import {
   deletePage, duplicatePage, restorePage, type PageVisibilityChange,
 } from '../app/actions/content-admin';
 import {
-  contentToShow, listingForm, pageVisibility, plainText, REDIRECT_CHOICE_READY,
+  contentToShow, listingForm, pageVisibility, plainText, REDIRECT_CHOICE_READY, rightsOver,
   type ContentRights, type ListingForm, type PageHistoryEntry, type SavedRevision, type StoreClock, type VisibilityValue,
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
@@ -42,7 +42,8 @@ import { useAfterSave } from './content/use-after-save';
 import { contentWasEdited } from './content/use-fresh-list';
 import { VisibilityCard } from './content/VisibilityCard';
 import { FieldsCard, useFieldData, type FieldData } from './custom-fields/FieldsCard';
-import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useDeviceDraft } from './platform/DeviceDraft';
+import { useLeave } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
 interface PageForm {
@@ -65,6 +66,8 @@ const formOf = (page: PageDto | null, listing: ListingForm, timeZone: string): P
   fields: fieldForm(page?.fields),
 });
 
+const RICH = ['body'];
+
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
 
 function visibilityChange(
@@ -85,7 +88,7 @@ export function PageEditor({
   translations,
   templates,
   clock,
-  rights,
+  rights: given,
   history,
   revisions,
   fields,
@@ -117,12 +120,17 @@ export function PageEditor({
   const [deleting, setDeleting] = useState(false);
 
   const own = useFieldData('page', fields);
-
+  const rights = rightsOver(
+    given,
+    record?.status === 'published' ? 'live' : record?.scheduledAt ? 'scheduled' : 'draft',
+  );
   const locked = pending || !rights.manage;
   const dirty = differs(form, base);
-  useUnsavedChanges(dirty);
   const leave = useLeave();
   const set = (patch: Partial<PageForm>) => setForm((current) => ({ ...current, ...patch }));
+  const { offer } = useDeviceDraft({
+    kind: 'page', record: record?.id ?? null, base, form, rich: RICH, locked: !rights.manage, onRestore: set,
+  });
   const live = record?.status === 'published';
 
   const errorFor = (field: string): string | undefined => {
@@ -229,9 +237,11 @@ export function PageEditor({
                     url: `${storePaths.page(handle, record.id)}/preview`,
                     external: true,
                   }]),
+              ...(given.manage
+                ? [{ content: t('page.duplicate'), onAction: duplicate, disabled: pending }]
+                : []),
               ...(rights.manage
                 ? [
-                    { content: t('page.duplicate'), onAction: duplicate, disabled: pending },
                     { content: t('cms.page.delete'), destructive: true, onAction: () => setDeleting(true), disabled: pending },
                   ]
                 : []),
@@ -246,6 +256,7 @@ export function PageEditor({
         outOfDate={after.outOfDate}
         removed={removed}
         readOnly={!rights.manage}
+        locked={rights.locked}
         onSave={save}
         onDiscard={() => {
           setForm(base);
@@ -258,6 +269,7 @@ export function PageEditor({
           setTimeout(() => window.location.reload());
         }}
       >
+        {offer}
         <Layout>
           <Layout.Section>
             <BlockStack gap="400">

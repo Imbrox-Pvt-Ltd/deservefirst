@@ -18,6 +18,9 @@ import { test } from 'node:test';
 
 import { MenuService } from '../../../../dist/modules/content/application/menu-blog-service.js';
 
+/** Everybody who writes says whether they may publish. */
+const PUBLISHER = { userId: null, canPublish: true };
+
 function fakeStore(initial) {
   let row = initial;
   return {
@@ -56,7 +59,7 @@ test('saving writes the NEXT version and matches on the current one', async () =
   const store = fakeStore({ ...menu });
   const service = new MenuService(store);
 
-  const saved = await service.save('m-1', 1, { title: 'Renamed' });
+  const saved = await service.save('m-1', 1, { title: 'Renamed' }, PUBLISHER);
 
   // Both halves matter. Writing the caller's version leaves the row where it
   // was; matching on the next one never matches anything.
@@ -68,10 +71,10 @@ test('a second editor at the same version is refused', async () => {
   const store = fakeStore({ ...menu });
   const service = new MenuService(store);
 
-  await service.save('m-1', 1, { title: 'First editor' });
+  await service.save('m-1', 1, { title: 'First editor' }, PUBLISHER);
 
   await assert.rejects(
-    () => service.save('m-1', 1, { title: 'Second editor' }),
+    () => service.save('m-1', 1, { title: 'Second editor' }, PUBLISHER),
     /Modified by someone else/,
   );
 });
@@ -85,7 +88,7 @@ test('an omitted field is left alone rather than erased', async () => {
 
   // A controller produces `undefined` for a field the caller omitted, and
   // `{...current, ...patch}` would overwrite the real value with it.
-  const saved = await service.save('m-1', 1, { title: undefined, items: undefined });
+  const saved = await service.save('m-1', 1, { title: undefined, items: undefined }, PUBLISHER);
 
   assert.equal(saved.title, 'Keep me');
   assert.deepEqual(saved.items, [item]);

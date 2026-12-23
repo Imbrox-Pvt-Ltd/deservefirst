@@ -31,6 +31,8 @@ export interface FileUsageDto {
 
 export interface FileDetailDto extends FileDto {
   readonly usedIn: readonly FileUsageDto[];
+  /** Shown on the site, and this person may not publish. */
+  readonly locked: boolean;
 }
 
 export interface FilePageDto {

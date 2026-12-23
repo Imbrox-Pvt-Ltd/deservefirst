@@ -124,7 +124,7 @@ test('a failed send invites nobody — no pending row is left looking successful
   const { invite, state } = build({ sendFails: true });
   await assert.rejects(invite(), refusedWith('staff.error.notSent'));
   assert.equal(pending(state).length, 0, 'a Pending badge with no email sent is the half-invite R5 forbids');
-  assert.equal(state.assignments.length, 3, 'nor a role waiting for a seat');
+  assert.equal(state.memberships.at(-1).status, 'undelivered', 'and the list says why');
   assert.equal(state.tokens[0].status, 'revoked');
 });
 
@@ -143,13 +143,21 @@ test('a form opened before a ready-made role was first used still means that rol
   await assert.rejects(invite({ email: 'b@acme.test' }, { roleId: 'ready-made:content-editor' }), refusedWith('staff.error.role'));
 });
 
-test('an address refused later withdraws the invitation, unless it was answered', async () => {
+test('an address refused later closes the invitation as undelivered, unless it was answered', async () => {
   const { invite, service, state, seatsOf } = build();
   const refused = await invite();
   assert.equal(state.sent[0].metadata.membershipId, refused.membershipId, 'the queue must be able to say which');
   await service.emailFailed('org', refused.membershipId);
   assert.equal(pending(state).length, 0);
   await assert.rejects(service.accept({ token: emailedToken(state), password: PASSWORD }), refusedWith('invitation.error.withdrawn'));
+
+  // The same access, at the address as it should have been written.
+  const again = (membershipId, email) =>
+    service.resend({ organizationId: 'org', invitedBy: 'ada', membershipId, email });
+  const sent = await again(refused.membershipId, 'right@acme.test');
+  assert.deepEqual([sent.roleName, sent.storeIds], [refused.roleName, refused.storeIds]);
+  assert.equal(state.memberships.some((seat) => seat.status === 'undelivered'), false, 'the old one is not left asking');
+  await assert.rejects(again(refused.membershipId, 'x@acme.test'), refusedWith('staff.error.notWaiting'));
 
   const answered = await invite({ email: 'two@acme.test' });
   await service.accept({ token: emailedToken(state), password: PASSWORD });
