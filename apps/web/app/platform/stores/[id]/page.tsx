@@ -25,6 +25,7 @@ export default async function PlatformStorePage({ params }: { params: Promise<{ 
     return (
       <PlatformStoreDetail
         canManage={session?.permissions.includes('platform.stores.manage') ?? false}
+        canRelease={session?.permissions.includes('platform.modules.manage') ?? false}
         store={{
           ...data,
           modules: inOperatorsWords(data.modules, translatorFor(locale)),
