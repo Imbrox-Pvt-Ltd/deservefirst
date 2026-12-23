@@ -115,6 +115,8 @@ export function Page({
      */
     <div
       className={`df-page${fullWidth ? ' df-page--full' : ''}${narrowWidth ? ' df-page--narrow' : ''}`}
+      // What a merchant calls something may have no space to break at.
+      style={{ overflowWrap: 'break-word' }}
     >
       {title || backAction || primaryAction ? (
         <div style={{ marginBottom: SPACE['500'] }}>
@@ -146,7 +148,7 @@ export function Page({
                   large for the reference's partner pages, which sit at 20px. */}
               {title ? (
                 <InlineStack gap="200">
-                  <span className="df-page__title">
+                  <span className="df-page__title" style={{ overflowWrap: 'anywhere' }}>
                     <Text as="h1" variant="headingXl">
                       {title}
                     </Text>

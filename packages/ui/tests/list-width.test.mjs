@@ -27,8 +27,8 @@ const script = driver && bundle(`
         resourceName: { singular: 'post', plural: 'posts' }, itemCount: 1, selectable: true,
         headings: ['Title', 'Visibility', 'Author', 'Blog', 'Updated'].map(function (title) { return { title: title }; }),
       }, h(Table.Row, { id: '1', position: 0 },
-        [name, 'Visible', 'Maya Rao', 'News', 'Dec 23, 2026'].map(function (value) {
-          return h(Table.Cell, { key: value }, value);
+        [name, 'Visible', 'Maya Rao', name, 'Dec 23, 2026'].map(function (value, index) {
+          return h(Table.Cell, { key: index }, value);
         })))));
   };
 `);

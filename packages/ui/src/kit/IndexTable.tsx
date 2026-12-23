@@ -111,7 +111,7 @@ const cellStyle = {
  * The widest one value may be, so a long title or an address with no spaces
  * wraps instead of pushing the columns after it off the card.
  */
-const VALUE_WIDTH = 300;
+const VALUE_WIDTH = 240;
 
 export function IndexTable({
   resourceName,
