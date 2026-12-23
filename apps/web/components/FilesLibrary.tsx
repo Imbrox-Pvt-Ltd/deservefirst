@@ -74,11 +74,13 @@ export interface FilesLibraryProps {
   readonly view: LibraryView;
   readonly files: FilePageDto;
   readonly limits: FileLimitsDto;
+  /** The places this store has, for the "used in" filter. */
+  readonly usedInChoices: readonly LibraryView['usedIn'][];
   /** True when this seat may upload, describe, archive and delete. */
   readonly canManage: boolean;
 }
 
-export function FilesLibrary({ handle, locale, view, files, limits, canManage }: FilesLibraryProps) {
+export function FilesLibrary({ handle, locale, view, files, limits, usedInChoices, canManage }: FilesLibraryProps) {
   const t = useTranslate();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -91,7 +93,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
   const { selectedResources: selected, clearSelection } = selection;
 
   const refresh = () => startTransition(() => router.refresh());
-  const queue = useUploads({ handle, maxBytes: limits.maxBytes, onUploaded: refresh });
+  const queue = useUploads({ handle, limits, onUploaded: refresh });
 
   const latest = useRef(view);
   latest.current = view;
@@ -181,7 +183,10 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
               filterChoices={FILTERS.map(({ field, values }) => ({
                 key: field,
                 label: t(`files.filter.${field}`),
-                options: values.map((value) => ({ value, label: t(`files.${field}.${value}`) })),
+                options: (field === 'usedIn' ? usedInChoices : values).map((value) => ({
+                  value,
+                  label: t(`files.${field}.${value}`),
+                })),
                 onSelect: (value: string) => go({ [field]: value }),
               }))}
               appliedFilters={applied.map(({ field }) => ({
@@ -350,7 +355,10 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
                   quota: sizeText(limits.quotaBytes, locale),
                 })
               : t('files.storage.used', { used: sizeText(limits.usedBytes, locale) })}
-            {` · ${t('files.upload.limit', { megabytes: Math.floor(limits.maxBytes / 1024 / 1024) })}`}
+            {` · ${t('files.upload.limit', {
+              size: sizeText(limits.maxBytes, locale),
+              video: sizeText(limits.maxVideoBytes, locale),
+            })}`}
           </Text>
         </BlockStack>
       </DropArea>
@@ -362,7 +370,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
           id={open}
           locale={locale}
           canManage={canManage}
-          canSetFocalPoint={limits.resizesImages}
+          limits={limits}
           onClose={() => setOpen(null)}
           onChanged={refresh}
           onDelete={(id) => {
