@@ -7,8 +7,8 @@
 {%- assign newer = blog.next_article -%}
 {%- if older or newer %}
 <nav class="wrap wrap--text article-nav" aria-label="{{ 'article.more' | t }}">
-  {%- if older %}<a class="article-nav__older" rel="prev" href="{{ older.url }}"><span>{{ 'article.previous' | t }}</span> {{ older.title | escape }}</a>{% endif %}
-  {%- if newer %}<a class="article-nav__newer" rel="next" href="{{ newer.url }}"><span>{{ 'article.next' | t }}</span> {{ newer.title | escape }}</a>{% endif %}
+  {%- if older %}<a class="article-nav__older" rel="prev" href="{{ older.url | escape }}"><span>{{ 'article.previous' | t }}</span> {{ older.title | escape }}</a>{% endif %}
+  {%- if newer %}<a class="article-nav__newer" rel="next" href="{{ newer.url | escape }}"><span>{{ 'article.next' | t }}</span> {{ newer.title | escape }}</a>{% endif %}
 </nav>
 {%- endif %}
 {% schema %}

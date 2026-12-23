@@ -5,12 +5,12 @@
 {% endcomment %}
 {%- if paginate.pages > 1 %}
 <nav class="pagination" aria-label="{{ 'general.pagination.label' | t }}">
-  {%- if paginate.previous %}<a rel="prev" href="{{ paginate.previous.url }}">{{ 'general.pagination.previous' | t }}</a>{% endif %}
+  {%- if paginate.previous %}<a rel="prev" href="{{ paginate.previous.url | escape }}">{{ 'general.pagination.previous' | t }}</a>{% endif %}
   <ol>
     {%- for part in paginate.parts %}
     <li>
       {%- if part.is_link -%}
-        <a href="{{ part.url }}" aria-label="{{ 'general.pagination.page' | t: page: part.title }}">{{ part.title }}</a>
+        <a href="{{ part.url | escape }}" aria-label="{{ 'general.pagination.page' | t: page: part.title }}">{{ part.title }}</a>
       {%- elsif part.title == '…' -%}
         <span>…</span>
       {%- else -%}
@@ -19,6 +19,6 @@
     </li>
     {%- endfor %}
   </ol>
-  {%- if paginate.next %}<a rel="next" href="{{ paginate.next.url }}">{{ 'general.pagination.next' | t }}</a>{% endif %}
+  {%- if paginate.next %}<a rel="next" href="{{ paginate.next.url | escape }}">{{ 'general.pagination.next' | t }}</a>{% endif %}
 </nav>
 {%- endif %}

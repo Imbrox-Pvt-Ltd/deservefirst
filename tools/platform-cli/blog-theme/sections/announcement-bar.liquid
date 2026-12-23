@@ -5,7 +5,7 @@
 {% endcomment %}
 {%- if section.settings.text != blank %}
 <div class="announcement">
-  {%- if section.settings.link != blank %}<a href="{{ section.settings.link }}">{{ section.settings.text | escape }}</a>
+  {%- if section.settings.link != blank %}<a href="{{ section.settings.link | escape }}">{{ section.settings.text | escape }}</a>
   {%- else %}<p>{{ section.settings.text | escape }}</p>{% endif %}
 </div>
 {%- endif %}

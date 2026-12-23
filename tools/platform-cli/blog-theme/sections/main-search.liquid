@@ -19,7 +19,7 @@
     {%- for item in results %}
     {%- if item.object_type == 'product' and routes.collections_url == nil %}{% continue %}{% endif %}
     <li>
-      <h2><a href="{{ item.url }}">{{ item.title | escape }}</a></h2>
+      <h2><a href="{{ item.url | escape }}">{{ item.title | escape }}</a></h2>
       <p class="search__kind">
         {%- case item.object_type -%}
           {%- when 'article' -%}{{ 'general.search.kinds.article' | t }} · {% render 'date', date: item.published_at %}

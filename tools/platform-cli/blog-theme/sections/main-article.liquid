@@ -8,7 +8,7 @@
   {%- case block.type %}
   {%- when 'title' %}
     <header class="article__header" {{ block.editor_attributes }}>
-      {%- if block.settings.show_blog and blog %}<p class="article__blog"><a href="{{ blog.url }}">{{ blog.title | escape }}</a></p>{% endif %}
+      {%- if block.settings.show_blog and blog %}<p class="article__blog"><a href="{{ blog.url | escape }}">{{ blog.title | escape }}</a></p>{% endif %}
       <h1>{{ article.title | escape }}</h1>
       {%- if block.settings.show_date or block.settings.show_author %}
       <p class="article__meta">
@@ -31,7 +31,7 @@
       <h2 class="visually-hidden">{{ 'article.tags' | t }}</h2>
       <ul>
         {%- for tag in article.tags %}
-        <li><a rel="tag" href="{{ blog.url }}/tagged/{{ tag | handle }}">{{ tag | escape }}</a></li>
+        <li><a rel="tag" href="{{ blog.url | escape }}/tagged/{{ tag | handle }}">{{ tag | escape }}</a></li>
         {%- endfor %}
       </ul>
     </div>

@@ -16,13 +16,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ page_title | default: shop.name }}</title>
+  <title>{{ page_title | default: shop.name | escape }}</title>
   <link rel="stylesheet" href="{{ 'theme.css' | asset_url }}">
   {{ content_for_header }}
 </head>
 <body data-template="{{ template.name }}">
   <header class="site-header">
-    <a class="site-name" href="{{ routes.root_url }}">{{ shop.name }}</a>
+    <a class="site-name" href="{{ routes.root_url }}">{{ shop.name | escape }}</a>
     <nav class="site-nav">
       {% if routes.collections_url %}<a href="{{ routes.collections_url }}">Collections</a>{% endif %}
       <a href="{{ routes.search_url }}">Search</a>
@@ -35,7 +35,7 @@
   </main>
 
   <footer class="site-footer">
-    <p>{{ shop.name }} — {{ shop.currency }}</p>
+    <p>{{ shop.name | escape }} — {{ shop.currency }}</p>
   </footer>
 </body>
 </html>

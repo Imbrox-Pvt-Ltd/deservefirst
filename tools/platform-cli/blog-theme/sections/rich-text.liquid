@@ -3,18 +3,19 @@
   Words on their own: heading, text and a button, in blocks.
   Layer: theme (first-party blog theme).
 {% endcomment %}
-<div class="wrap rich-text rich-text--{{ section.settings.alignment }}">
+<div class="wrap rich-text rich-text--{{ section.settings.alignment | escape }}">
   {%- for block in section.blocks %}
   {%- case block.type %}
   {%- when 'heading' %}
     {%- assign heading = block.settings.heading | default: shop.name %}
     <{{ block.settings.level }} class="rich-text__heading" {{ block.editor_attributes }}>{{ heading | escape }}</{{ block.settings.level }}>
   {%- when 'text' %}
-    {%- assign words = block.settings.text | default: shop.description %}
+    {%- assign about = shop.description | escape %}
+    {%- assign words = block.settings.text | default: about %}
     {%- if words != blank %}<div class="rte rich-text__text" {{ block.editor_attributes }}>{{ words }}</div>{% endif %}
   {%- when 'button' %}
     {%- if block.settings.label != blank and block.settings.link != blank %}
-    <p {{ block.editor_attributes }}><a class="button" href="{{ block.settings.link }}">{{ block.settings.label | escape }}</a></p>
+    <p {{ block.editor_attributes }}><a class="button" href="{{ block.settings.link | escape }}">{{ block.settings.label | escape }}</a></p>
     {%- endif %}
   {%- endcase %}
   {%- endfor %}

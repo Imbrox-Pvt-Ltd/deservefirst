@@ -35,6 +35,7 @@ import {
   type SettingDefinition,
 } from './settings-schema';
 import { allowedInGroup, allowedOnTemplate, blockCapacity, type SectionSchema } from './section-schema';
+import { safeUrl } from './safe-url';
 import type { TemplateSection } from './template-resolution';
 
 export class EditorError extends Error {
@@ -416,6 +417,20 @@ function assertValueAllowed(setting: SettingDefinition, value: unknown, where: s
       }
       return;
     }
+
+    case 'url':
+      // An address that runs code would run it for every visitor who follows it.
+      if (typeof value === 'string' && value !== '' && safeUrl(value) === '') {
+        throw new EditorError('invalid', `"${setting.id}" takes a web address, an email or a phone link`);
+      }
+      return;
+
+    case 'color':
+      // Printed inside a stylesheet, where a bracket ends the rule.
+      if (typeof value === 'string' && /[<>{};"'\\]/.test(value)) {
+        throw new EditorError('invalid', `"${setting.id}" takes a color`);
+      }
+      return;
 
     case 'product_list':
     case 'collection_list':

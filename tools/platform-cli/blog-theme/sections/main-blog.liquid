@@ -10,9 +10,9 @@
   {%- if section.settings.show_tags and tags.size > 0 %}
   <nav class="tags" aria-label="{{ 'blog.filter' | t }}">
     <ul>
-      <li><a href="{{ blog.url }}"{% unless current_tags %} aria-current="page"{% endunless %}>{{ 'blog.all_posts' | t }}</a></li>
+      <li><a href="{{ blog.url | escape }}"{% unless current_tags %} aria-current="page"{% endunless %}>{{ 'blog.all_posts' | t }}</a></li>
       {%- for tag in tags %}
-      <li><a href="{{ blog.url }}/tagged/{{ tag | handle }}"{% if current_tags contains tag %} aria-current="page"{% endif %}>{{ tag | escape }}</a></li>
+      <li><a href="{{ blog.url | escape }}/tagged/{{ tag | handle }}"{% if current_tags contains tag %} aria-current="page"{% endif %}>{{ tag | escape }}</a></li>
       {%- endfor %}
     </ul>
   </nav>
@@ -27,7 +27,7 @@
     {% render 'pagination', paginate: paginate %}
   {% endpaginate %}
   {%- if section.settings.show_feed %}
-  <p class="blog__feed"><a href="{{ blog.url }}.atom" type="application/atom+xml">{{ 'blog.feed' | t }}</a></p>
+  <p class="blog__feed"><a href="{{ blog.url | escape }}.atom" type="application/atom+xml">{{ 'blog.feed' | t }}</a></p>
   {%- endif %}
 </div>
 {% schema %}

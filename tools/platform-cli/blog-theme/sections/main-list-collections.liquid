@@ -7,7 +7,7 @@
   <h1>{{ 'products.collections' | t }}</h1>
   <ul class="product-list">
     {%- for collection in collections %}
-    <li><a href="{{ collection.url }}">{{ collection.title | escape }}</a></li>
+    <li><a href="{{ collection.url | escape }}">{{ collection.title | escape }}</a></li>
     {%- else %}
     <li class="empty">{{ 'products.empty' | t }}</li>
     {%- endfor %}

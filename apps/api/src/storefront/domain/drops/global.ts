@@ -17,6 +17,7 @@
 
 import { defineDrop, dropList, type DropFactory, pending, type DropContext } from './define';
 import { policyDrop, type PolicyRow } from './content';
+import { safeUrl } from '../safe-url';
 
 export interface ShopRow {
   readonly id: string;
@@ -278,7 +279,8 @@ export const templateDrop = defineDrop<TemplateState>('template', {
 
 export const linkDrop: DropFactory<LinkRow> = defineDrop<LinkRow>('link', {
   title: (link) => link.title,
-  url: (link) => link.url,
+  // A theme prints this into an href, and a merchant can type anything into a menu.
+  url: (link) => safeUrl(link.url ?? ''),
   type: (link) => link.type ?? 'http_link',
   active: (link) => link.active ?? false,
   /**

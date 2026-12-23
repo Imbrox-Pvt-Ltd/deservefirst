@@ -11,7 +11,7 @@
   <li><a href="{{ routes.root_url }}"{% if request.page_type == 'index' %} aria-current="page"{% endif %}>{{ 'general.menu.home' | t }}</a></li>
   {%- assign default_blog = blogs[blog] -%}
   {%- if default_blog %}
-  <li><a href="{{ default_blog.url }}"{% if request.page_type == 'blog' %} aria-current="page"{% endif %}>{{ default_blog.title | escape }}</a></li>
+  <li><a href="{{ default_blog.url | escape }}"{% if request.page_type == 'blog' %} aria-current="page"{% endif %}>{{ default_blog.title | escape }}</a></li>
   {%- endif %}
 </ul>
 {%- endif -%}

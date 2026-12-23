@@ -15,7 +15,7 @@
   <ol class="comments__list">
     {%- for comment in comments %}
     <li id="comment-{{ comment.id }}">
-      <p class="comments__meta"><strong>{{ comment.author | escape }}</strong> {% render 'date', date: comment.created_at %}</p>
+      <p class="comments__meta"><strong>{{ comment.author | escape_once }}</strong> {% render 'date', date: comment.created_at %}</p>
       <div class="rte">{{ comment.content }}</div>
     </li>
     {%- endfor %}
@@ -32,11 +32,11 @@
     {%- endif %}
     {%- if blog.moderated %}<p class="field__hint">{{ 'comments.moderated' | t }}</p>{% endif %}
     <p class="field"><label for="comment-author">{{ 'forms.name' | t }}</label>
-      <input id="comment-author" type="text" name="author" autocomplete="name" required value="{% if form.errors %}{{ form.author | escape }}{% endif %}"></p>
+      <input id="comment-author" type="text" name="author" autocomplete="name" required value="{% if form.errors %}{{ form.author | escape_once }}{% endif %}"></p>
     <p class="field"><label for="comment-email">{{ 'forms.email' | t }} <span class="field__hint">{{ 'comments.email_private' | t }}</span></label>
-      <input id="comment-email" type="email" name="email" autocomplete="email" required value="{% if form.errors %}{{ form.email | escape }}{% endif %}"></p>
+      <input id="comment-email" type="email" name="email" autocomplete="email" required value="{% if form.errors %}{{ form.email | escape_once }}{% endif %}"></p>
     <p class="field"><label for="comment-body">{{ 'comments.body' | t }}</label>
-      <textarea id="comment-body" name="body" rows="5" required>{% if form.errors %}{{ form.body | escape }}{% endif %}</textarea></p>
+      <textarea id="comment-body" name="body" rows="5" required>{% if form.errors %}{{ form.body | escape_once }}{% endif %}</textarea></p>
     <p><button type="submit">{{ 'comments.submit' | t }}</button></p>
   {%- endform %}
   {%- endif %}

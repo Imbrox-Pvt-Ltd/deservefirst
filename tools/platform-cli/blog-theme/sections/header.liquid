@@ -33,7 +33,7 @@
       <label class="visually-hidden" for="header-language-code">{{ 'general.language.label' | t }}</label>
       <select id="header-language-code" name="locale_code" data-submit-on-change>
         {%- for language in localization.available_languages %}
-        <option value="{{ language.iso_code }}" lang="{{ language.iso_code }}"{% if language.iso_code == localization.language.iso_code %} selected{% endif %}>{{ language.endonym_name }}</option>
+        <option value="{{ language.iso_code }}" lang="{{ language.iso_code }}"{% if language.iso_code == localization.language.iso_code %} selected{% endif %}>{{ language.endonym_name | escape }}</option>
         {%- endfor %}
       </select>
       <button type="submit">{{ 'general.language.submit' | t }}</button>

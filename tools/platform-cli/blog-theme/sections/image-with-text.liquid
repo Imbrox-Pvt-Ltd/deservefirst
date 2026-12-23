@@ -15,7 +15,7 @@
     {%- if section.settings.heading != blank %}<h2>{{ section.settings.heading | escape }}</h2>{% endif %}
     {%- if section.settings.text != blank %}<div class="rte">{{ section.settings.text }}</div>{% endif %}
     {%- if section.settings.button_label != blank and section.settings.link != blank %}
-    <p><a class="button" href="{{ section.settings.link }}">{{ section.settings.button_label | escape }}</a></p>
+    <p><a class="button" href="{{ section.settings.link | escape }}">{{ section.settings.button_label | escape }}</a></p>
     {%- endif %}
   </div>
 </div>

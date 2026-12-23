@@ -36,18 +36,18 @@
   <meta name="description" content="{{ description | escape }}">
   <meta property="og:description" content="{{ description | escape }}">
   {%- endif %}
-  <link rel="canonical" href="{{ canonical_url }}">
+  <link rel="canonical" href="{{ canonical_url | escape }}">
   {%- if page_noindex or page_nofollow %}
   <meta name="robots" content="{% if page_noindex %}noindex{% else %}index{% endif %}, {% if page_nofollow %}nofollow{% else %}follow{% endif %}">
   {%- endif %}
   <meta property="og:site_name" content="{{ shop.name | escape }}">
   <meta property="og:title" content="{{ heading | default: shop.name | escape }}">
   <meta property="og:type" content="{% if request.page_type == 'article' %}article{% else %}website{% endif %}">
-  <meta property="og:url" content="{{ canonical_url }}">
+  <meta property="og:url" content="{{ canonical_url | escape }}">
   {%- if request.page_type == 'article' and article.image %}
-  <meta property="og:image" content="{{ article.image | image_url: width: 1200 }}">
+  <meta property="og:image" content="{{ article.image | image_url: width: 1200 | escape }}">
   {%- endif %}
-  <meta name="theme-color" content="{{ settings.color_background | default: '#ffffff' }}">
+  <meta name="theme-color" content="{{ settings.color_background | default: '#ffffff' | escape }}">
   {% render 'theme-styles' %}
   <link rel="stylesheet" href="{{ 'theme.css' | asset_url }}">
   <script src="{{ 'theme.js' | asset_url }}" defer></script>

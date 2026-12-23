@@ -18,7 +18,7 @@
   <div class="section-heading">
     <h2>{{ section.settings.heading | default: heading | escape }}</h2>
     {%- if section.settings.show_all and source and posts.size > 0 %}
-    <a href="{{ source.url }}">{{ 'sections.featured_posts.view_all' | t }}</a>
+    <a href="{{ source.url | escape }}">{{ 'sections.featured_posts.view_all' | t }}</a>
     {%- endif %}
   </div>
   {%- if picked %}

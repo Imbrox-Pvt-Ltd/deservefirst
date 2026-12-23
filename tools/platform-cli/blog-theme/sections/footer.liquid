@@ -15,11 +15,11 @@
         <h2>{{ block.settings.heading | default: list.title | escape }}</h2>
         <ul>
           {%- for link in list.links %}
-          <li><a href="{{ link.url }}"{% if link.active %} aria-current="page"{% endif %}>{{ link.title | escape }}</a>
+          <li><a href="{{ link.url | escape }}"{% if link.active %} aria-current="page"{% endif %}>{{ link.title | escape }}</a>
             {%- if link.links.size > 0 %}
             <ul>
               {%- for child in link.links %}
-              <li><a href="{{ child.url }}"{% if child.active %} aria-current="page"{% endif %}>{{ child.title | escape }}</a></li>
+              <li><a href="{{ child.url | escape }}"{% if child.active %} aria-current="page"{% endif %}>{{ child.title | escape }}</a></li>
               {%- endfor %}
             </ul>
             {%- endif %}
@@ -29,7 +29,8 @@
       </nav>
       {%- endif %}
     {%- when 'text' %}
-      {%- assign words = block.settings.text | default: shop.description %}
+      {%- assign about = shop.description | escape %}
+    {%- assign words = block.settings.text | default: about %}
       {%- if words != blank %}
       <div {{ block.editor_attributes }}>
         <h2>{{ block.settings.heading | default: shop.name | escape }}</h2>
@@ -50,8 +51,8 @@
     <p>&copy; {{ 'now' | date: '%Y' }} {{ shop.name | escape }}</p>
     {%- if section.settings.show_policies %}
     <ul>
-      {%- if shop.privacy_policy.body != blank %}<li><a href="{{ shop.privacy_policy.url }}">{{ shop.privacy_policy.title | escape }}</a></li>{% endif %}
-      {%- if shop.terms_of_service.body != blank %}<li><a href="{{ shop.terms_of_service.url }}">{{ shop.terms_of_service.title | escape }}</a></li>{% endif %}
+      {%- if shop.privacy_policy.body != blank %}<li><a href="{{ shop.privacy_policy.url | escape }}">{{ shop.privacy_policy.title | escape }}</a></li>{% endif %}
+      {%- if shop.terms_of_service.body != blank %}<li><a href="{{ shop.terms_of_service.url | escape }}">{{ shop.terms_of_service.title | escape }}</a></li>{% endif %}
     </ul>
     {%- endif %}
   </div>

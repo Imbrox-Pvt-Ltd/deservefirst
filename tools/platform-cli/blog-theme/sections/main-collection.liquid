@@ -10,7 +10,7 @@
   {% paginate products by 24 %}
   <ul class="product-list">
     {%- for product in products %}
-    <li><a href="{{ product.url }}">{{ product.title | escape }}</a> <span>{{ product.price | money }}</span></li>
+    <li><a href="{{ product.url | escape }}">{{ product.title | escape }}</a> <span>{{ product.price | money }}</span></li>
     {%- else %}
     <li class="empty">{{ 'products.empty' | t }}</li>
     {%- endfor %}

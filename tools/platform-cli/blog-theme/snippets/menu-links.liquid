@@ -13,13 +13,13 @@
       {%- capture next_id %}{{ id }}-{{ forloop.index }}{% endcapture -%}
       <div class="submenu__panel">
         {%- if link.url != blank and link.url != '#' %}
-        <a class="submenu__all" href="{{ link.url }}"{% if link.active %} aria-current="page"{% endif %}>{{ 'general.menu.overview' | t: title: link.title }}</a>
+        <a class="submenu__all" href="{{ link.url | escape }}"{% if link.active %} aria-current="page"{% endif %}>{{ 'general.menu.overview' | t: title: link.title | escape }}</a>
         {%- endif %}
         {% render 'menu-links', links: link.links, level: next_level, id: next_id %}
       </div>
     </details>
     {%- else %}
-    <a href="{{ link.url }}"{% if link.active %} aria-current="page"{% endif %}>{{ link.title | escape }}</a>
+    <a href="{{ link.url | escape }}"{% if link.active %} aria-current="page"{% endif %}>{{ link.title | escape }}</a>
     {%- endif %}
   </li>
   {%- endfor %}

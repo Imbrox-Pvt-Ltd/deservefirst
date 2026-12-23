@@ -124,6 +124,40 @@ const RULES: readonly Rule[] = [
 ];
 
 /**
+ * Text somebody typed, printed as if it were markup.
+ *
+ * Nothing in Liquid escapes an output on its own, so a post titled
+ * `<script>…` runs for every visitor. Only names that always hold plain text
+ * are reported: a body or a description is markup on purpose.
+ */
+const PLAIN_TEXT = /(?:^|\.)(?:\w*title|name|author|vendor|terms|excerpt|alt|tag|path)$/;
+const ESCAPES = /\|\s*(?:escape|escape_once|h|url_encode|url_escape|url_param_escape|cgi_escape|handle|handleize|json|link_to|img_tag|image_tag)\b/;
+/** Objects whose fields the platform or the theme itself writes. */
+const OURS = /^(?:template|request\.page|routes|paginate|part|forloop|section|block)\b(?!\.settings)/;
+
+function unescapedText(source: string): readonly Omit<TemplateFinding, 'file'>[] {
+  const findings: Omit<TemplateFinding, 'file'>[] = [];
+  // Inside a capture the text is still being built; what prints it is what must escape.
+  const printed = source.replace(/\{%-?\s*capture\b[\s\S]*?endcapture\s*-?%\}/g, (block) =>
+    block.replace(/[^\n]/g, ' '),
+  );
+  for (const match of printed.matchAll(/\{\{-?([\s\S]*?)-?\}\}/g)) {
+    const output = (match[1] as string).trim();
+    const value = output.split('|')[0]!.trim();
+    if (!PLAIN_TEXT.test(value) || !value.includes('.') || OURS.test(value)) continue;
+    if (ESCAPES.test(withoutStrings(output))) continue;
+    findings.push({
+      line: lineAt(source, match.index),
+      rule: 'unescaped-text',
+      severity: 'warning',
+      message: `"${value}" holds text somebody typed, and it is printed as markup: a script in it would run.`,
+      suggestion: `Write {{ ${output} | escape }}.`,
+    });
+  }
+  return findings;
+}
+
+/**
  * Inline script a Content-Security-Policy would block.
  *
  * Not a Liquid mistake — it is valid and works today — but it stops working the
@@ -299,6 +333,8 @@ export function lintTemplate(file: string, source: string): readonly TemplateFin
       findings.push({ file, ...found });
     }
   }
+
+  findings.push(...unescapedText(source).map((found) => ({ file, ...found })));
 
   // Markup rules, which look at the file rather than at its Liquid.
   for (const rule of CSP_RULES) {

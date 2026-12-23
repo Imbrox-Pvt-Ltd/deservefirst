@@ -73,22 +73,5 @@ export function attributes(pairs: Readonly<Record<string, AttributeValue>>): str
   return parts.length === 0 ? '' : ` ${parts.join(' ')}`;
 }
 
-/**
- * A URL a theme supplied, if it is one we will put in an attribute.
- *
- * `javascript:` and `data:` are the two that turn an `href` into code. Relative
- * and protocol-relative URLs are fine and extremely common in themes, so the
- * check is on the scheme rather than on the shape.
- */
-export function safeUrl(value: string): string {
-  const trimmed = value.trim();
-  // Control characters are stripped first: `java\nscript:` is a real bypass.
-  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(trimmed.replace(/[\u0000-\u0020]/g, ''));
-  if (scheme) {
-    const protocol = (scheme[1] as string).toLowerCase();
-    if (protocol !== 'http' && protocol !== 'https' && protocol !== 'mailto' && protocol !== 'tel') {
-      return '';
-    }
-  }
-  return trimmed;
-}
+/** A domain rule, offered here because every filter that builds a tag needs it. */
+export { safeUrl } from '../domain/safe-url';
