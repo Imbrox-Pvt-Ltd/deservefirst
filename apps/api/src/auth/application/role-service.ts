@@ -41,6 +41,9 @@ export class RoleRuleError extends Error {
   constructor(
     readonly field: string,
     detail: string,
+    /** The catalogue key the same sentence has, and its values. */
+    readonly reason?: string,
+    readonly params?: Readonly<Record<string, string | number>>,
   ) {
     super(detail);
     this.name = 'RoleRuleError';
@@ -63,6 +66,8 @@ export interface GrantablePermission {
   readonly label: string;
   readonly description: string;
   readonly category: string;
+  /** The module that declared it. Left out, it is offered whatever is switched off. */
+  readonly moduleId?: string;
 }
 
 export interface RolePorts {
@@ -83,6 +88,8 @@ export interface RolePorts {
   remove(organizationId: OrganizationId, roleId: string): Promise<void>;
   /** Every permission any enabled module declares, with its category. */
   grantable(): readonly GrantablePermission[];
+  /** The modules at least one of the organisation's stores can use. */
+  availableModules?(organizationId: OrganizationId): Promise<ReadonlySet<string>>;
 }
 
 export class RoleService {
@@ -95,10 +102,14 @@ export class RoleService {
    * operator's, and partner permissions belong to a partner organisation —
    * neither is something a merchant's role should be able to hand out.
    */
-  grantable(): readonly GrantablePermission[] {
+  async grantable(organizationId: OrganizationId): Promise<readonly GrantablePermission[]> {
+    const available = await this.ports.availableModules?.(organizationId);
     const offered = this.ports
       .grantable()
-      .filter((entry) => entry.category === 'organization' || entry.category === 'store');
+      .filter((entry) => entry.category === 'organization' || entry.category === 'store')
+      // Asked per declaration: two modules may declare one permission, and
+      // either being on is enough to give it.
+      .filter((entry) => !available || !entry.moduleId || available.has(entry.moduleId));
 
     /**
      * One entry per permission, not one per category.
@@ -126,15 +137,19 @@ export class RoleService {
     actingPermissions: readonly string[];
   }): Promise<RoleSummary> {
     const name = input.name.trim();
-    if (name === '') throw new RoleRuleError('name', 'Give the role a name people will recognise.');
-    if (name.length > 255) throw new RoleRuleError('name', 'That name is too long for the field it is stored in.');
+    if (name === '') throw new RoleRuleError('name', 'Give the role a name people will recognise.', 'organization.roles.error.nameRequired');
+    if (name.length > 255) throw new RoleRuleError('name', 'That name is too long for the field it is stored in.', 'organization.roles.error.nameTooLong');
 
     const existing = await this.ports.list(input.organizationId);
     if (existing.some((role) => role.name.toLowerCase() === name.toLowerCase())) {
-      throw new RoleRuleError('name', 'A role with that name already exists in this organization.');
+      throw new RoleRuleError('name', 'A role with that name already exists in this organization.', 'organization.roles.error.nameTaken');
     }
 
-    const permissions = this.assertGrantable(input.permissions, input.actingPermissions);
+    const permissions = this.assertGrantable(
+      input.permissions,
+      input.actingPermissions,
+      await this.grantable(input.organizationId),
+    );
 
     const id = this.ports.newId();
     await this.ports.insert({
@@ -165,25 +180,41 @@ export class RoleService {
   }): Promise<void> {
     const roles = await this.ports.list(input.organizationId);
     const role = roles.find((entry) => entry.id === input.roleId);
-    if (!role) throw new RoleRuleError('roleId', 'That is not a role in this organization.');
+    if (!role) throw new RoleRuleError('roleId', 'That is not a role in this organization.', 'organization.roles.error.gone');
     if (role.system) {
       throw new RoleRuleError(
         'roleId',
         'That is a built-in role. Those cannot be edited, because the platform refers to them by name.',
+        'organization.roles.error.builtIn',
       );
     }
 
     const name = input.name.trim();
-    if (name === '') throw new RoleRuleError('name', 'Give the role a name people will recognise.');
+    if (name === '') throw new RoleRuleError('name', 'Give the role a name people will recognise.', 'organization.roles.error.nameRequired');
     if (
       roles.some(
         (entry) => entry.id !== input.roleId && entry.name.toLowerCase() === name.toLowerCase(),
       )
     ) {
-      throw new RoleRuleError('name', 'A role with that name already exists in this organization.');
+      throw new RoleRuleError('name', 'A role with that name already exists in this organization.', 'organization.roles.error.nameTaken');
     }
 
-    const permissions = this.assertGrantable(input.permissions, input.actingPermissions);
+    /**
+     * What this role holds and nobody can be shown stays in it.
+     *
+     * Its module is switched off, so the screen has no checkbox for it, and a
+     * save that did not mention it would quietly take it away. It would be
+     * missing on the day the module comes back. Nothing is gained either: only
+     * what the role already had is kept.
+     */
+    const offered = await this.grantable(input.organizationId);
+    const hidden = role.permissions.filter((key) => !offered.some((entry) => entry.key === key));
+    const permissions = this.assertGrantable(
+      input.permissions,
+      input.actingPermissions,
+      offered,
+      hidden,
+    );
     await this.ports.update(input.organizationId, input.roleId, {
       name,
       description: input.description?.trim() || null,
@@ -202,14 +233,16 @@ export class RoleService {
   async remove(organizationId: OrganizationId, roleId: string): Promise<void> {
     const roles = await this.ports.list(organizationId);
     const role = roles.find((entry) => entry.id === roleId);
-    if (!role) throw new RoleRuleError('roleId', 'That is not a role in this organization.');
+    if (!role) throw new RoleRuleError('roleId', 'That is not a role in this organization.', 'organization.roles.error.gone');
     if (role.system) {
-      throw new RoleRuleError('roleId', 'That is a built-in role and cannot be deleted.');
+      throw new RoleRuleError('roleId', 'That is a built-in role and cannot be deleted.', 'organization.roles.error.builtIn');
     }
     if (role.memberCount > 0) {
       throw new RoleRuleError(
         'roleId',
         `${role.memberCount} ${role.memberCount === 1 ? 'person holds' : 'people hold'} that role. Move them to another one first.`,
+        'organization.roles.error.inUse',
+        { count: role.memberCount },
       );
     }
     await this.ports.remove(organizationId, roleId);
@@ -218,13 +251,17 @@ export class RoleService {
   private assertGrantable(
     wanted: readonly string[],
     actingPermissions: readonly string[],
+    offered: readonly GrantablePermission[],
+    kept: readonly string[] = [],
   ): readonly string[] {
-    const chosen = [...new Set(wanted.map((key) => key.trim()).filter(Boolean))];
-    if (chosen.length === 0) {
-      throw new RoleRuleError('permissions', 'Choose at least one thing this role can do.');
+    const chosen = [...new Set(wanted.map((key) => key.trim()).filter(Boolean))].filter(
+      (key) => !kept.includes(key),
+    );
+    if (chosen.length + kept.length === 0) {
+      throw new RoleRuleError('permissions', 'Choose at least one thing this role can do.', 'organization.roles.error.empty');
     }
 
-    const allowed = new Map(this.grantable().map((entry) => [entry.key, entry]));
+    const allowed = new Map(offered.map((entry) => [entry.key, entry]));
     const holding = new Set(actingPermissions);
 
     for (const key of chosen) {
@@ -235,16 +272,18 @@ export class RoleService {
        * this endpoint a catalogue of what to go looking for.
        */
       if (!permission) {
-        throw new RoleRuleError('permissions', 'That includes something this organization cannot grant.');
+        throw new RoleRuleError('permissions', 'That includes something this organization cannot grant.', 'organization.roles.error.cannotGrant');
       }
       if (!holding.has(key)) {
         throw new RoleRuleError(
           'permissions',
           `You do not have "${permission.label}" yourself, so you cannot give it to somebody else.`,
+          'organization.roles.error.notYours',
+          { permission: key },
         );
       }
     }
 
-    return chosen;
+    return [...chosen, ...kept];
   }
 }

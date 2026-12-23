@@ -35,12 +35,8 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 
-import {
-  connectDomain,
-  disconnectDomain,
-  makeDomainPrimary,
-  verifyDomain,
-} from '../app/actions/domains';
+import { checkDomain, type DomainFinding } from '../app/actions/domain-check';
+import { connectDomain, disconnectDomain, makeDomainPrimary } from '../app/actions/domains';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
 
@@ -70,12 +66,12 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
   const [host, setHost] = useState('');
   const [error, setError] = useState<string | null>(null);
   /** Keyed by domain, because two checks can be in flight at once. */
-  const [notices, setNotices] = useState<Record<string, string>>({});
+  const [findings, setFindings] = useState<Record<string, DomainFinding>>({});
   const [pending, startTransition] = useFormWork(setError);
   useUnsavedChanges(host.trim() !== '');
   const t = useTranslate();
 
-  const run = (work: () => Promise<{ ok: boolean; error?: string; message?: string }>, id?: string) =>
+  const run = (work: () => Promise<{ ok: boolean; error?: string; finding?: DomainFinding }>, id?: string) =>
     startTransition(async () => {
       setError(null);
       const result = await work();
@@ -84,9 +80,10 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
         setError(result.error ?? t('state.actionFailed'));
         return;
       }
-      // The platform decides the wording of a check's outcome; repeating that
-      // logic here would give the merchant a second answer that could disagree.
-      if (id && result.message) setNotices((current) => ({ ...current, [id]: result.message! }));
+      // The platform decides what a check found; deciding it again here would
+      // give the merchant a second answer that could disagree.
+      const { finding } = result;
+      if (id && finding) setFindings((current) => ({ ...current, [id]: finding }));
     });
 
   const primary = domains.find((domain) => domain.role === 'primary' && domain.status === 'verified');
@@ -160,9 +157,9 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
         <DomainCard
           key={domain.id}
           domain={domain}
-          notice={notices[domain.id]}
+          finding={findings[domain.id]}
           pending={pending}
-          onVerify={() => run(() => verifyDomain(handle, domain.id), domain.id)}
+          onVerify={() => run(() => checkDomain(handle, domain.id), domain.id)}
           onPrimary={() => run(() => makeDomainPrimary(handle, domain.id))}
           onDisconnect={() => run(() => disconnectDomain(handle, domain.id))}
         />
@@ -173,14 +170,14 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
 
 function DomainCard({
   domain,
-  notice,
+  finding,
   pending,
   onVerify,
   onPrimary,
   onDisconnect,
 }: {
   domain: DomainDto;
-  notice?: string;
+  finding?: DomainFinding;
   pending: boolean;
   onVerify: () => void;
   onPrimary: () => void;
@@ -223,7 +220,9 @@ function DomainCard({
           </ButtonGroup>
         </InlineStack>
 
-        {notice && <Banner tone={verified ? 'success' : 'info'}>{notice}</Banner>}
+        {finding && (
+          <Banner tone={verified ? 'success' : 'info'}>{t(finding.reason, finding.params)}</Banner>
+        )}
 
         {/**
          * The records stay visible after verification rather than disappearing.

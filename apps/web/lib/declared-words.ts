@@ -45,3 +45,15 @@ export const policyWords = (
 /** What a create form says about one of its fields, or nothing it never said. */
 export const createWords = (t: Translate, kind: string, part: string, declared?: string) =>
   declared === undefined ? undefined : wordsFor(t, `createForm.${kind}.${part}`, declared);
+
+/** A permission by its key. A module nobody translated keeps its own label. */
+export const permissionLabel = (
+  t: Translate,
+  permission: { readonly key: string; readonly label: string },
+): string => wordsFor(t, `permission.${permission.key}`, permission.label);
+
+/** Built-in roles are ours to name. One an organisation wrote keeps its name. */
+export const roleName = (
+  t: Translate,
+  role: { readonly name: string; readonly system: boolean },
+): string => (role.system ? wordsFor(t, `role.system.${slug(role.name)}`, role.name) : role.name);

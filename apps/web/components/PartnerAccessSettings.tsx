@@ -26,10 +26,12 @@ import {
   SettingsCard,
   Text,
   TextField,
+  enumLabel,
   useTranslate,
 } from '@deservefirst/ui';
 
 import { decidePartnerAccess } from '../app/actions/partners';
+import { permissionLabel } from '../lib/declared-words';
 import type { PartnerAccessDto } from '../lib/types';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
@@ -124,7 +126,7 @@ export function PartnerAccessSettings({
                       <Badge tone={STATUS_TONE[entry.status]}>
                         {entry.status === 'pending'
                           ? t('partnerAccess.status.requested')
-                          : entry.status}
+                          : enumLabel(t, 'partnerAccess.status', entry.status)}
                       </Badge>
                       {entry.createdByPartner ? (
                         <Badge>{t('partnerAccess.builtThisStore')}</Badge>
@@ -187,7 +189,7 @@ export function PartnerAccessSettings({
                     {grantable.map((permission) => (
                       <Checkbox
                         key={permission.key}
-                        label={permission.label}
+                        label={permissionLabel(t, permission)}
                         checked={chosen.includes(permission.key)}
                         onChange={() => toggle(permission.key)}
                       />

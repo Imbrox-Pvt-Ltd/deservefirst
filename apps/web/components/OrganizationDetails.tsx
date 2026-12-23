@@ -29,6 +29,7 @@ import {
   Select,
   Text,
   TextField,
+  useLocale,
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
@@ -45,6 +46,7 @@ import {
   revokeInvitation,
   setBusinessEntityArchived,
 } from '../app/actions/organization';
+import { permissionLabel, roleName as shownRole } from '../lib/declared-words';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
 
@@ -144,6 +146,7 @@ export function OrganizationDetails({
   readonly backTo?: string;
 }) {
   const t = useTranslate();
+  const readerLocale = useLocale();
   const router = useRouter();
   const [name, setName] = useState(profile.name);
   const [adding, setAdding] = useState(false);
@@ -170,6 +173,18 @@ export function OrganizationDetails({
       inviteEmail !== '' ||
       roleName !== (edited?.name ?? '') ||
       [...rolePermissions].sort().join() !== [...(edited?.permissions ?? [])].sort().join(),
+  );
+
+  /**
+   * Permissions of the role being edited that have no checkbox, because their
+   * module is switched off. The server keeps them; the person is told.
+   */
+  const hidden = (edited?.permissions ?? []).filter(
+    (key) => !grantable.some((permission) => permission.key === key),
+  ).length;
+  // In the order of the words being read, not of the English ones.
+  const offered = [...grantable].sort((a, b) =>
+    permissionLabel(t, a).localeCompare(permissionLabel(t, b), readerLocale),
   );
 
   const startEdit = (role: RoleDto) => {
@@ -667,7 +682,7 @@ export function OrganizationDetails({
             <BlockStack gap="200">
               {orgRoles.map((role) => (
                 <InlineStack key={role.id} gap="200" blockAlign="center">
-                  <Text as="span" fontWeight="medium">{role.name}</Text>
+                  <Text as="span" fontWeight="medium">{shownRole(t, role)}</Text>
                   {role.system ? <Badge>{t('organization.roles.builtIn')}</Badge> : null}
                   <Text as="span" tone="subdued" variant="bodySm">
                     {t('organization.roles.summary', {
@@ -718,7 +733,7 @@ export function OrganizationDetails({
                   {t('organization.roles.choose')}
                 </Text>
                 <BlockStack gap="50">
-                  {grantable.map((permission) => (
+                  {offered.map((permission) => (
                     <label key={permission.key} style={{ display: 'flex', gap: 8 }}>
                       <input
                         type="checkbox"
@@ -733,7 +748,7 @@ export function OrganizationDetails({
                         }
                       />
                       <Text as="span" variant="bodySm">
-                        {permission.label}
+                        {permissionLabel(t, permission)}
                         {holding.includes(permission.key)
                           ? ''
                           : ` — ${t('organization.roles.notYours')}`}
@@ -741,6 +756,13 @@ export function OrganizationDetails({
                     </label>
                   ))}
                 </BlockStack>
+                {hidden > 0 ? (
+                  <Text as="p" tone="subdued" variant="bodySm">
+                    {hidden === 1
+                      ? t('organization.roles.hidden.one')
+                      : t('organization.roles.hidden.many', { count: hidden })}
+                  </Text>
+                ) : null}
                 <div>
                   <Button
                     loading={pending}

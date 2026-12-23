@@ -67,7 +67,7 @@ import { generateOpenApi } from './describe';
 import { openSessionCookie } from './auth/infrastructure';
 import { AuthController, deviceLabelFor, platformTenancyRoutes } from './auth/api';
 import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
-import { partnerPermissionsFor, sentenceFor } from './auth/domain';
+import { partnerPermissionsFor, reasonFor, sentenceFor } from './auth/domain';
 import { rateLimitBuckets } from './core/rate-limit/rate-limiter';
 import { queryCost } from './core/rate-limit/query-cost';
 
@@ -2192,7 +2192,7 @@ async function start(): Promise<void> {
     return success(
       {
         roles: await platform.roles.list(context.organizationId),
-        grantable: platform.roles.grantable(),
+        grantable: await platform.roles.grantable(context.organizationId),
         /**
          * What the CALLER holds. The screen disables what they cannot grant
          * rather than letting them tick it and be refused — the server refuses
@@ -4310,11 +4310,13 @@ async function start(): Promise<void> {
     // Same treatment as InvitationError, and for the same reason: the message
     // was written for the reader, not looked up from a rule table.
     if (name === 'InvitationError' || name === 'RoleRuleError') {
-      const rule = error as { field?: string; reason?: string };
+      const rule = error as { field?: string; reason?: string; params?: Record<string, string | number> };
       return reply
         .status(422)
         .send(
-          failure([apiError('validation_failed', 'Refused', message, rule.field, rule.reason)], { requestId }),
+          failure([apiError('validation_failed', 'Refused', message, rule.field, rule.reason, rule.params)], {
+            requestId,
+          }),
         );
     }
 
@@ -4330,6 +4332,7 @@ async function start(): Promise<void> {
                 'Refused',
                 sentenceFor(rule.field, rule.detail),
                 rule.field,
+                reasonFor(rule.field, rule.detail),
               ),
             ],
             { requestId },
@@ -4369,7 +4372,7 @@ async function start(): Promise<void> {
     if (name === 'StaleWriteError') {
       return reply
         .status(409)
-        .send(failure([apiError('conflict', 'Modified by someone else', message)], { requestId }));
+        .send(failure([apiError('conflict', 'Modified by someone else', message, undefined, 'state.staleWrite')], { requestId }));
     }
 
     if (error instanceof ProductInvariantError) {

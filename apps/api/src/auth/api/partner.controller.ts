@@ -19,8 +19,8 @@ import type { PartnerService } from '../application/partner-service';
 
 export interface PartnerControllerDeps {
   readonly partners: PartnerService;
-  /** Store permissions a merchant may hand to a partner, from the manifests. */
-  readonly grantablePermissions: () => readonly { key: string; label: string }[];
+  /** Store permissions a merchant may hand to a partner, of the modules this store can use. */
+  readonly grantablePermissions: () => Promise<readonly { key: string; label: string }[]>;
 }
 
 export function partnerController(deps: PartnerControllerDeps): ModuleController {

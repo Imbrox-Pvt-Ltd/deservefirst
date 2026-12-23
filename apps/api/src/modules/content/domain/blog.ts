@@ -70,9 +70,9 @@ export interface BlogPost {
 }
 
 export function assertBlogValid(blog: Blog): void {
-  if (blog.title.trim().length === 0) throw new ContentInvariantError('title', 'is required');
+  if (blog.title.trim().length === 0) throw new ContentInvariantError('title', 'is required', 'content.error.titleRequired');
   if (!/^[a-z0-9][a-z0-9-]*$/.test(blog.handle)) {
-    throw new ContentInvariantError('handle', 'must be lowercase letters, digits and hyphens');
+    throw new ContentInvariantError('handle', 'must be lowercase letters, digits and hyphens', 'menu.error.handleInvalid');
   }
 }
 
@@ -80,7 +80,7 @@ export function assertBlogValid(blog: Blog): void {
 export const POST_TEXT_MAX = 255;
 
 export function assertPostValid(post: BlogPost): void {
-  if (post.title.trim().length === 0) throw new ContentInvariantError('title', 'is required');
+  if (post.title.trim().length === 0) throw new ContentInvariantError('title', 'is required', 'content.error.titleRequired');
   for (const field of ['title', 'author'] as const) {
     if ((post[field] ?? '').length > POST_TEXT_MAX) {
       throw new ContentInvariantError(
@@ -92,7 +92,7 @@ export function assertPostValid(post: BlogPost): void {
     }
   }
   if (!/^[a-z0-9][a-z0-9-]*$/.test(post.handle)) {
-    throw new ContentInvariantError('handle', 'must be lowercase letters, digits and hyphens');
+    throw new ContentInvariantError('handle', 'must be lowercase letters, digits and hyphens', 'menu.error.handleInvalid');
   }
   if (post.blogId.trim().length === 0) {
     throw new ContentInvariantError('blogId', 'a post must belong to a blog');

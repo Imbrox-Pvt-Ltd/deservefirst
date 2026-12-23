@@ -9,6 +9,7 @@
 import { cookies, headers } from 'next/headers';
 
 import { withReadRetry } from './read-retry';
+import { inReadersWords } from './refusal-words';
 import { translatorFor } from './server-translate';
 import type { ApiResponse } from './types';
 import { UnreachableError, answerOf, browserLocale } from './unreachable';
@@ -95,7 +96,9 @@ export async function apiFetch<T>(
   })), unreachableText);
 
   if (!response.ok || body.errors.length > 0) {
-    const error = body.errors[0];
+    const first = body.errors[0];
+    const locale = first ? await readersLocale() : 'en';
+    const error = first && inReadersWords(translatorFor(locale), locale, first);
     throw new ApiError(
       response.status,
       error?.code ?? 'internal_error',
@@ -114,8 +117,33 @@ export async function apiFetch<T>(
 
 /** In the browser's language: whose session this is, is what could not be asked. */
 async function unreachableText(): Promise<string> {
+  return translatorFor(await browsersLocale())('error.unreachable');
+}
+
+async function browsersLocale(): Promise<string> {
   const accepted = await headers().then((entries) => entries.get('accept-language'), () => null);
-  return translatorFor(browserLocale(accepted))('error.unreachable');
+  return browserLocale(accepted);
+}
+
+/**
+ * The language the admin is drawn in for this person, asked only once
+ * something was refused. Asked with `fetch` itself: a refusal here must not
+ * lead to another question about it.
+ */
+async function readersLocale(): Promise<string> {
+  const session = await sessionHeader();
+  if (!session.cookie) return browsersLocale();
+  try {
+    const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/session`, {
+      headers: session,
+      cache: 'no-store',
+    });
+    if (!response.ok) return browsersLocale();
+    const { data } = (await response.json()) as ApiResponse<{ locale?: string } | null>;
+    return data ? (data.locale ?? 'en') : browsersLocale();
+  } catch {
+    return browsersLocale();
+  }
 }
 
 /** Passes the caller's URL search params straight through — list state is the URL. */
