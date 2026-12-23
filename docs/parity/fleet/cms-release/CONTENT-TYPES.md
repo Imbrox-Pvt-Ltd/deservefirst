@@ -48,9 +48,9 @@ appears only inside source URLs. The reference was read on its public pages on t
 |---|---|---|---|
 | Entry by type and handle | Yes; 20 handles a page | None | R |
 | Loop over a type | 50 without paging, 250 with; 1,000 different entries per type on a page | None | R: 50, and 100 with paging |
-| Connect a setting to a field | 100 per template, 50 per setting | None | R, last: text, rich text, image, URL, colour, page, post, entry and their lists |
-| Entry and entry-list settings | One type per setting, up to 50 entries | Accepted, but a typed handle and a text box | R: real pickers |
-| Post-list setting | Yes | None | R |
+| Connect a setting to a field | 100 per template, 50 per setting | Text, rich text, image, URL, colour, page, post, blog, entry, and lists of posts and entries | Done; a blog is ours. Not done: a field of each entry in a list, a setting of a setting, video |
+| Entry and entry-list settings | One type per setting, up to 50 entries | The same, chosen in a picker | Done |
+| Post-list setting | Yes, up to 50 posts | The same | Done |
 | Template per type | `templates/metaobject/{type}.json`, plus alternates | None | R |
 | List page template | NC, believed absent | None | R, ours |
 
@@ -95,6 +95,11 @@ appears only inside source URLs. The reference was read on its public pages on t
   separate action somebody confirms. The screen first says how many entries hold a value. A field
   may become required while entries exist; each is checked at its next save. A field changes type only
   where every stored value still fits.
+- **A connected setting** is stored as the words a theme would write, `{{ metaobject.title.value }}`,
+  with its fixed value beside it under `<setting>:fixed`. The kind of the setting decides how the value
+  is printed, never what the field holds. A field that is empty, gone, private or of another kind
+  leaves the fixed value. A setting that names a page, a post or a blog follows a rename; one that
+  names an entry does not yet, and the editor says that the entry is missing.
 - **Import** always shows a preview, and writes nothing until it is confirmed. One import can be undone
   as a whole while its entries are unchanged.
 - **Address clashes** are checked both ways: page handles, their translations and type addresses. A
@@ -170,6 +175,8 @@ number of entries it has.
    95th percentile.
 2. **Pages with many references.** At most 256 different records on a page, 4 levels deep, loaded in
    batches. Proof: a page at the limit; proposed ceiling of 20 queries.
+   Measured: a page at every limit takes 17. The first request to an idle site takes 26: 9 of them
+   find the store, its theme, its domain and its modules, and none of those 9 grows with entries.
 3. **Merchant patterns.** Linear-time engine, patterns up to 200 characters, imports off the main thread.
    Proof: known slow patterns against 65,536 characters while another request is timed.
 4. **Renaming a type with thousands of entries.** Proof at 10,000.
