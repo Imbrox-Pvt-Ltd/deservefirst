@@ -233,7 +233,7 @@ export function BlogDetail({
         body={t('cms.blogs.delete.body')}
         run={() => deleteBlog(record!.id, moveTo || undefined)}
         remedy={(refused) =>
-          refused.reason === 'blog.delete.hasPosts' && others.length > 0 ? (
+          refused.reason?.startsWith('blog.delete.hasPost') && others.length > 0 ? (
             <Select
               label={t('cms.blogs.move')}
               value={moveTo}

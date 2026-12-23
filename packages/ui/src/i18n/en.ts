@@ -1852,6 +1852,7 @@ export const EN: Catalogue = {
   'blog.handle.taken': 'Another blog already lives at {handle}.',
   'blog.commentPolicy.unknown': 'Choose whether comments are disabled, moderated or open.',
   'blog.move.sameBlog': 'Choose a different blog to move the posts to.',
+  'blog.delete.hasPost': 'This blog still has 1 post. Move it to another blog or delete it first.',
   'blog.delete.hasPosts': 'This blog still has {count} posts. Move them to another blog or delete them first.',
   'blog.conflict': 'Someone else changed this blog. Reload it before saving again.',
   'blogPost.conflict': 'Someone else changed this post. Reload it before saving again.',

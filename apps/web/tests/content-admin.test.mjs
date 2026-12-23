@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  handleFrom, isBlank, pageVisibility, plainText, postVisibility, postVisibilityPatch,
+  handleFrom, pageVisibility, plainText, postVisibility, postVisibilityPatch,
 } from '../lib/content-admin.ts';
 
 const ZONE = 'Asia/Kolkata';
@@ -49,7 +49,5 @@ test('Visible over a schedule asks for now, and over a plain draft keeps the dat
 
 test('a preview reads as words, and an image alone is content', () => {
   assert.equal(plainText('<p>Fish &amp; chips</p><p>&lt;b&gt;</p>'), 'Fish & chips <b>');
-  assert.equal(isBlank('<p><br></p>'), true);
-  assert.equal(isBlank('<p><img src="/a.png" alt=""></p>'), false);
   assert.equal(handleFrom('Été à Paris!'), 'ete-a-paris');
 });

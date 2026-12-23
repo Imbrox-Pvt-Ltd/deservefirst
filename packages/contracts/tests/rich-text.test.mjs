@@ -19,7 +19,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { sanitiseRichText, isRichTextClean } from '../dist/rich-text.js';
+import { sanitiseRichText, isRichTextBlank, isRichTextClean } from '../dist/rich-text.js';
 
 const clean = (input) => sanitiseRichText(input).html;
 
@@ -210,4 +210,9 @@ test('a reference inside a real tag cannot finish, open or escape one', () => {
     // A reference that could spell a host is text in an address, not decoded.
     assert.match(run('<a href="&sol;&sol;evil.test">x</a>'), /href="&amp;sol;&amp;sol;evil\.test"/);
   }
+});
+
+test('blank is what a reader would see nothing of', () => {
+  for (const html of ['', ' ', '<p><br></p>', '<h2>&nbsp;</h2><p>\u00a0\u200b</p>']) assert.ok(isRichTextBlank(html), html);
+  for (const html of ['<p>a</p>', '<p>&amp;</p>', '<img src="/a.png" alt="">', '<hr>']) assert.ok(!isRichTextBlank(html), html);
 });

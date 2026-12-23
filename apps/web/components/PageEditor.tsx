@@ -15,7 +15,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import { instantFromStoreTime, storefrontPaths, storePaths } from '@deservefirst/contracts';
+import { isRichTextBlank, instantFromStoreTime, storefrontPaths, storePaths } from '@deservefirst/contracts';
 import {
   Badge, BlockStack, Card, Layout, Page, RichTextEditor, TextField, useTranslate,
 } from '@deservefirst/ui';
@@ -25,7 +25,7 @@ import {
   deletePage, duplicatePage, restorePage, savePageRecord, saveTranslations, type PageVisibilityChange,
 } from '../app/actions/content-admin';
 import {
-  isBlank, listingForm, pageVisibility, plainText, REDIRECT_CHOICE_READY,
+  listingForm, pageVisibility, plainText, REDIRECT_CHOICE_READY,
   type ContentRights, type ListingForm, type PageHistoryEntry, type SavedRevision, type StoreClock, type VisibilityValue,
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
@@ -134,7 +134,7 @@ export function PageEditor({
     if (form.title.trim() === '') {
       return setRefusal({ field: 'title', reason: 'cms.title.required' });
     }
-    if ((form.visibility.state === 'visible' || form.visibility.at !== '') && isBlank(form.body)) {
+    if ((form.visibility.state === 'visible' || form.visibility.at !== '') && isRichTextBlank(form.body)) {
       return setRefusal({ field: 'body', reason: 'cms.body.required' });
     }
 

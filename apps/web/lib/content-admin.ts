@@ -226,6 +226,3 @@ export function handleFrom(text: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 }
-
-export const isBlank = (html: string): boolean =>
-  plainText(html) === '' && !/<(img|iframe|hr|table|video)\b/i.test(html);

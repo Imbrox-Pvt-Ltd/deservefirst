@@ -406,3 +406,8 @@ function staffEmbed(inside: string): string | null {
 /** Whether sanitising would change the input — for tests and for messages. */
 export const isRichTextClean = (input: string, profile: RichTextProfile = 'default'): boolean =>
   sanitiseRichText(input, profile).html === input;
+
+/** Nothing in it a reader would see: no words, and nothing that shows without words. */
+export const isRichTextBlank = (html: string): boolean =>
+  !/<(img|iframe|hr|table|video)\b/i.test(html) &&
+  html.replace(/<[^>]*>/g, '').replace(/&nbsp;|&#160;|&#xa0;|\u200b/gi, ' ').trim() === '';

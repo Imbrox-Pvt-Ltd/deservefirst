@@ -116,7 +116,7 @@ test('a blog with posts is refused with their count, and goes once they have mov
   const { blogService, blogs, posts } = build();
   await assert.rejects(
     () => blogService.delete('b1'),
-    (error) => error.status === 409 && error.reason === 'blog.delete.hasPosts' && error.params.count === 1,
+    (error) => error.status === 409 && error.reason === 'blog.delete.hasPost' && error.params.count === 1,
   );
   assert.ok(blogs.held.has('b1'));
   await blogService.delete('b1', { moveTo: 'b2' });
@@ -286,4 +286,44 @@ test('an excerpt keeps what the editor offers it, and still nothing that runs', 
     posts.held.get('p1').excerpt,
     '<p style="text-align: center"><span style="color: #ff0000">a</span></p>',
   );
+});
+
+/** The editor's own refusal, whichever way the request came. */
+const empty = (error) => error.field === 'body' && error.status === 422 && error.reason === 'cms.body.required';
+
+test('a post with nothing in it is not made visible: create, save, schedule, bulk or restore', async () => {
+  const { service } = build([
+    row({ body: '<p><br></p>' }),
+    row({ id: 'p2', handle: 'two', body: '<p><img src="/a.png" alt=""></p>' }),
+    row({ id: 'p3', handle: 'three', body: '', status: 'published', publishedAt: NOW }),
+    row({ id: 'p4', handle: 'four', status: 'published', publishedAt: NOW }),
+  ]);
+  await assert.rejects(service.create({ title: 'New', body: '<p>&nbsp;</p>', status: 'published' }), empty);
+  await assert.rejects(service.save('p1', 1, { status: 'published' }), empty);
+  await assert.rejects(
+    service.save('p1', 1, { status: 'published', publishedAt: new Date('2026-04-01T00:00:00Z') }),
+    empty,
+  );
+  await assert.rejects(service.save('p4', 1, { body: '' }), empty);
+
+  const { succeeded, failed } = await service.bulk('publish', ['p1', 'p2']);
+  assert.deepEqual(succeeded, ['p2'], 'a picture is something to see');
+  assert.deepEqual(failed.map(({ id, reason }) => [id, reason]), [['p1', 'cms.body.required']]);
+
+  // One that was already out there empty can still be renamed, and hidden.
+  await service.save('p3', 1, { title: 'Renamed' });
+  await service.save('p3', 2, { status: 'draft' });
+});
+
+test('a page follows the same rule', async () => {
+  const pages = table([{
+    id: 'g1', title: 'About', handle: 'about', body: '<p></p>', status: 'draft',
+    templateSuffix: null, publishedAt: null, scheduledAt: null, version: 1,
+  }]);
+  const service = new PageService(pages, {
+    now: () => NOW, emit: async () => {}, recordTimeline: async () => {},
+  });
+  await assert.rejects(service.setStatus('g1', 1, 'published'), empty);
+  await assert.rejects(service.schedule('g1', 1, new Date('2030-01-01T00:00:00Z')), empty);
+  assert.equal((await service.bulk('publish', ['g1'])).failed[0].reason, 'cms.body.required');
 });

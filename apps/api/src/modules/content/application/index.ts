@@ -38,6 +38,7 @@ import {
   type PolicyKind,
   assertDefinitionValid,
   assertEntryValid,
+  assertHasContentToShow,
   assertPageHandleAvailable,
   assertPageValid,
   ContentInvariantError,
@@ -53,6 +54,12 @@ import { cleanTranslatedBody } from './body';
 import { eachOf, type BulkResult } from './bulk';
 
 export { type BulkResult } from './bulk';
+
+/** Readers see it, or will without anybody deciding again. */
+const shown = (page: Page) => ({
+  body: page.body,
+  shown: page.status === 'published' || page.scheduledAt !== null,
+});
 
 export const PAGE_BULK_ACTIONS = ['publish', 'unpublish', 'delete'] as const;
 export type PageBulkAction = (typeof PAGE_BULK_ACTIONS)[number];
@@ -461,6 +468,7 @@ export class PageService {
     };
 
     assertPageValid(next);
+    assertHasContentToShow(shown(next), shown(current));
     const saved = await this.repository.update(next, expectedVersion);
 
     /**
@@ -591,6 +599,7 @@ export class PageService {
     };
 
     assertPageValid(next);
+    assertHasContentToShow(shown(next), shown(page));
     const saved = await this.repository.update(next, page.version);
     await this.snapshot(saved, 'restored', revision.pageVersion, author);
     await this.toolkit.recordTimeline({
@@ -636,6 +645,7 @@ export class PageService {
     };
 
     assertPageValid(next);
+    assertHasContentToShow(shown(next), shown(current));
     const saved = await this.repository.update(next, expectedVersion);
 
     await this.toolkit.recordTimeline({
@@ -682,6 +692,7 @@ export class PageService {
 
     const next: Page = { ...current, scheduledAt: at, version: current.version + 1 };
     assertPageValid(next);
+    assertHasContentToShow(shown(next), shown(current));
     const saved = await this.repository.update(next, expectedVersion);
 
     await this.toolkit.recordTimeline({

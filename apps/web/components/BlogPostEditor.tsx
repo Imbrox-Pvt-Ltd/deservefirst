@@ -19,7 +19,7 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 
-import { storefrontPaths, storePaths } from '@deservefirst/contracts';
+import { isRichTextBlank, storefrontPaths, storePaths } from '@deservefirst/contracts';
 import {
   Badge, BlockStack, Box, Button, Card, InlineStack, Layout, Modal, Page, RichTextEditor, Select,
   Text, TextField, useTranslate,
@@ -30,7 +30,7 @@ import {
 } from '../app/actions/content-admin';
 import { readArticleTranslations } from '../app/actions/content-editing';
 import {
-  isBlank, listingForm, plainText, postVisibility, postVisibilityPatch, REDIRECT_CHOICE_READY,
+  listingForm, plainText, postVisibility, postVisibilityPatch, REDIRECT_CHOICE_READY,
   type BlogRecord, type ContentRights, type ListingForm, type PostAuthor, type PostImage, type PostRecord,
   type SavedRevision,
   type StoreClock, type VisibilityValue,
@@ -168,7 +168,7 @@ export function BlogPostEditor({
       return setRefusal({ field: 'title', reason: 'cms.title.required' });
     }
     const goesLive = form.visibility.state === 'visible' || form.visibility.at !== '';
-    if (goesLive && isBlank(form.body)) {
+    if (goesLive && isRichTextBlank(form.body)) {
       return setRefusal({ field: 'body', reason: 'cms.body.required' });
     }
 
@@ -183,7 +183,7 @@ export function BlogPostEditor({
     const patch: Record<string, unknown> = {
       ...(changed('title') ? { title: form.title.trim() } : {}),
       ...(changed('body') ? { body: form.body } : {}),
-      ...(changed('excerpt') ? { excerpt: isBlank(form.excerpt) ? null : form.excerpt } : {}),
+      ...(changed('excerpt') ? { excerpt: isRichTextBlank(form.excerpt) ? null : form.excerpt } : {}),
       ...(record ? (moved ? { handle: form.handle.trim() } : {}) : form.handle.trim() ? { handle: form.handle.trim() } : {}),
       ...(form.blogId && changed('blogId') ? { blogId: form.blogId } : {}),
       ...(record

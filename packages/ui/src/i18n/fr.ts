@@ -1658,6 +1658,7 @@ export const FR: Catalogue = {
   'blog.handle.taken': 'Un autre blog occupe déjà {handle}.',
   'blog.commentPolicy.unknown': 'Indiquez si les commentaires sont désactivés, modérés ou ouverts.',
   'blog.move.sameBlog': 'Choisissez un autre blog vers lequel déplacer les articles.',
+  'blog.delete.hasPost': 'Ce blog contient encore 1 article. Déplacez-le vers un autre blog ou supprimez-le d’abord.',
   'blog.delete.hasPosts': 'Ce blog contient encore {count} articles. Déplacez-les vers un autre blog ou supprimez-les d’abord.',
   'blog.conflict': 'Une autre personne a modifié ce blog. Rechargez-le avant d’enregistrer à nouveau.',
   'blogPost.conflict': 'Une autre personne a modifié cet article. Rechargez-le avant d’enregistrer à nouveau.',

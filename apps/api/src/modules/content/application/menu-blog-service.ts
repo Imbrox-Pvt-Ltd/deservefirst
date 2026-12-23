@@ -315,11 +315,16 @@ export interface BlogExtras {
 export class BlogNotEmptyError extends Error {
   readonly status = 409;
   readonly code = 'conflict';
-  readonly reason = 'blog.delete.hasPosts';
+  readonly reason: string;
   readonly params: Readonly<Record<string, string | number>>;
   constructor(count: number) {
-    super(`This blog still has ${count} post(s). Move them to another blog or delete them first.`);
+    super(
+      count === 1
+        ? 'This blog still has 1 post. Move it to another blog or delete it first.'
+        : `This blog still has ${count} posts. Move them to another blog or delete them first.`,
+    );
     this.name = 'BlogNotEmptyError';
+    this.reason = count === 1 ? 'blog.delete.hasPost' : 'blog.delete.hasPosts';
     this.params = { count };
   }
 }
