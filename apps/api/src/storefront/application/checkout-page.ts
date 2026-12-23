@@ -71,6 +71,8 @@ export interface CheckoutPageView {
    */
   readonly payableMinor: number | null;
   readonly missing: readonly string[];
+  /** False when this store does not take gift cards, so no field is offered. */
+  readonly giftCardsOffered?: boolean;
   /** Shown above the form when a step was refused. */
   readonly error: string | null;
   /**
@@ -341,7 +343,11 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
     </section>
   </form>
 
-  <form method="post" action="${action}">
+  ${
+    // An applied card keeps the box, because the box is how it is taken off.
+    view.giftCardsOffered === false && !view.giftCardLastFour
+      ? ''
+      : `<form method="post" action="${action}">
     <section>
       <h2 style="margin-top:0">${escapeHtml(t('checkout.section.giftCard'))}</h2>
       ${
@@ -368,7 +374,8 @@ export function renderCheckoutPage(view: CheckoutPageView): string {
           : t('checkout.action.applyGiftCard'),
       )}</button>
     </section>
-  </form>
+  </form>`
+  }
 
   ${
     view.rates.length > 0

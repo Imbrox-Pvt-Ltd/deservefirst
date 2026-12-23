@@ -85,15 +85,19 @@ function urlWithDatabase(serverUrl, database) {
  * single `SHOW TABLES`. `DF_TEST_DATABASE_URL` is honoured verbatim for the
  * developer who wants to name the schema themselves — including pointing two
  * suites at one database deliberately.
+ *
+ * `suffix` gives a suite a schema to itself. A suite that BOOTS the platform
+ * needs one: booting re-syncs every system role, which rewrites the roles
+ * another suite is asserting on in the same moment.
  */
-export async function worktreeDatabase() {
+export async function worktreeDatabase(suffix = '') {
   const explicit = trimmed(process.env.DF_TEST_DATABASE_URL);
-  if (explicit) return explicit;
+  if (explicit && suffix === '') return explicit;
 
   const server = trimmed(process.env.DATABASE_URL);
   if (!server) return null;
 
-  const schema = schemaNameFor(server);
+  const schema = `${schemaNameFor(server)}${suffix}`;
   const target = urlWithDatabase(server, schema);
 
   const { createMysqlPool } = require(join(ROOT, 'apps/api/dist/core/database/mysql-executor.js'));

@@ -41,9 +41,22 @@ export interface RoutesRow {
    * built its own URLs would send a French customer to the English page.
    */
   readonly root?: string;
+  /**
+   * Areas this store does not have (§36.2).
+   *
+   * Their routes answer null, so `{% if routes.cart_url %}` is how a theme asks
+   * whether there is a cart. An empty string would be truthy in Liquid.
+   */
+  readonly missing?: { readonly catalog?: boolean; readonly cart?: boolean; readonly accounts?: boolean };
 }
 
 const path = (root: string | undefined, rest: string): string => `${root ?? ''}${rest}`;
+
+/** A route in an area a store may not have. */
+const inArea =
+  (area: 'catalog' | 'cart' | 'accounts', rest: string) =>
+  (routes: RoutesRow): string | null =>
+    routes.missing?.[area] ? null : path(routes.root, rest);
 
 export const routesDrop = defineDrop<RoutesRow>('routes', {
   /**
@@ -54,14 +67,14 @@ export const routesDrop = defineDrop<RoutesRow>('routes', {
    */
   root_url: (routes) => path(routes.root, '/') || '/',
 
-  all_products_collection_url: (routes) => path(routes.root, '/collections/all'),
-  collections_url: (routes) => path(routes.root, '/collections'),
+  all_products_collection_url: inArea('catalog', '/collections/all'),
+  collections_url: inArea('catalog', '/collections'),
 
   search_url: (routes) => path(routes.root, '/search'),
   /** Where a type-ahead asks for suggestions. */
   predictive_search_url: (routes) => path(routes.root, '/search/suggest'),
 
-  cart_url: (routes) => path(routes.root, '/cart'),
+  cart_url: inArea('cart', '/cart'),
   /**
    * The `.js` endpoints, spelled as themes expect.
    *
@@ -69,18 +82,18 @@ export const routesDrop = defineDrop<RoutesRow>('routes', {
    * contract rather than a file type. Naming them anything else would mean
    * every theme needed editing to add a product to a cart.
    */
-  cart_add_url: (routes) => path(routes.root, '/cart/add'),
-  cart_change_url: (routes) => path(routes.root, '/cart/change'),
-  cart_update_url: (routes) => path(routes.root, '/cart/update'),
-  cart_clear_url: (routes) => path(routes.root, '/cart/clear'),
+  cart_add_url: inArea('cart', '/cart/add'),
+  cart_change_url: inArea('cart', '/cart/change'),
+  cart_update_url: inArea('cart', '/cart/update'),
+  cart_clear_url: inArea('cart', '/cart/clear'),
 
   /** The section-rendering endpoint the related-products script fetches. */
-  product_recommendations_url: (routes) => path(routes.root, '/recommendations/products'),
+  product_recommendations_url: inArea('catalog', '/recommendations/products'),
 
-  account_url: (routes) => path(routes.root, '/account'),
-  account_login_url: (routes) => path(routes.root, '/account/login'),
-  account_logout_url: (routes) => path(routes.root, '/account/logout'),
-  account_register_url: (routes) => path(routes.root, '/account/register'),
-  account_addresses_url: (routes) => path(routes.root, '/account/addresses'),
-  account_recover_url: (routes) => path(routes.root, '/account/recover'),
+  account_url: inArea('accounts', '/account'),
+  account_login_url: inArea('accounts', '/account/login'),
+  account_logout_url: inArea('accounts', '/account/logout'),
+  account_register_url: inArea('accounts', '/account/register'),
+  account_addresses_url: inArea('accounts', '/account/addresses'),
+  account_recover_url: inArea('accounts', '/account/recover'),
 });

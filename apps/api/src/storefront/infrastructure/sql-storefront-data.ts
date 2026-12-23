@@ -58,6 +58,7 @@ import {
   type Condition as SqlCondition,
   type Expression,
 } from '../../core/query';
+import type { SearchKind } from '../api/storefront-ports';
 import {
   DEFAULT_SORT,
   FILTER_PARAMS,
@@ -1062,7 +1063,11 @@ export class SqlStorefrontData implements StorefrontData {
    * handle oracle otherwise: a shopper could discover a draft product by
    * guessing at its name.
    */
-  async search(terms: string, limit: number): Promise<SearchResults> {
+  async search(
+    terms: string,
+    limit: number,
+    kinds?: readonly SearchKind[],
+  ): Promise<SearchResults> {
     /**
      * The term's own wildcards are escaped.
      *
@@ -1083,11 +1088,16 @@ export class SqlStorefrontData implements StorefrontData {
      * where the answer is a real index rather than a cleverer query.
      */
     const find = <T>(
+      kind: SearchKind,
       table: string,
       columns: readonly string[],
       published: readonly SqlCondition[],
       map: (row: Row) => T,
     ): Promise<T[]> => {
+      // A kind the store does not have is not queried, because on an install
+      // without that module its table does not exist.
+      if (kinds && !kinds.includes(kind)) return Promise.resolve([]);
+
       const search = this.query
         .table<Row>(table)
         .whereNull('deleted_at')
@@ -1101,12 +1111,13 @@ export class SqlStorefrontData implements StorefrontData {
 
     const products = find(
       'products',
+      'products',
       ['title', 'handle', 'vendor'],
       [compare(col('status'), '=', 'active')],
       toProduct,
     );
 
-    const collections = find('collections', ['title', 'handle'], [], (row) => ({
+    const collections = find('collections', 'collections', ['title', 'handle'], [], (row) => ({
       id: String(row.id),
       handle: String(row.handle),
       title: String(row.title),
@@ -1115,6 +1126,7 @@ export class SqlStorefrontData implements StorefrontData {
     }));
 
     const pages = find(
+      'pages',
       'pages',
       ['title', 'handle'],
       [compare(col('status'), '=', 'published')],
@@ -1129,6 +1141,7 @@ export class SqlStorefrontData implements StorefrontData {
     // A search result is a public page, so the same visibility rule applies:
     // a scheduled post must not be findable before it is readable.
     const articles = find(
+      'articles',
       'blog_posts',
       ['title', 'handle'],
       [compare(col('status'), '=', 'published'), LIVE_ARTICLE()],

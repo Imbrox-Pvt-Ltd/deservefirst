@@ -41,6 +41,23 @@ on the store answers the platform's branded **"Store not available"** — the
 storefront is absent rather than degraded, which is why it is worth knowing that
 the seed is what puts it there.
 
+### A blog-only store
+
+A store with every commerce module off is a website: blogs, pages, policies,
+search and the contact form. To make one, or to reset it:
+
+```bash
+set -a; . ./.env; set +a
+node tools/platform-cli/src/seed-blog-store.mjs     # http://journal.localhost:<API_PORT>/
+```
+
+It lives in its own organisation, so it and `platform seed` do not touch each
+other. It has products that are hidden; `platform module:enable catalog
+--store=journal` shows them, and running the script again hides them.
+
+A theme asks whether an area exists by testing its route:
+`{% if routes.cart_url %}`. The routes of a missing area are null.
+
 ### The theme
 
 `theme/` is **gitignored**, so a fresh checkout contains no theme files at all.
@@ -83,7 +100,7 @@ pnpm platform doctor <name>      # validate one module
 
 ### The end-to-end suites
 
-Six suites in `apps/api/tests/` drive a running stack. Most of them **write** —
+Eight suites in `apps/api/tests/` drive a running stack. Most of them **write** —
 they sign up users, create stores, fill carts and delete rows. They are told
 which stack to use and **never guess**; unset means skipped, not localhost.
 
@@ -91,8 +108,9 @@ which stack to use and **never guess**; unset means skipped, not localhost.
 |---|---|---|
 | `API_TEST_URL` | `auth-journey` | `http://127.0.0.1:4000` |
 | `DF_STORE_ORIGIN` | `storefront-purchase`, `seed-cart`, `seed-collections` | `http://acme-us.localhost:4000` |
+| `DF_BLOG_STORE_ORIGIN` | `blog-only-storefront` | `http://journal.localhost:4000`, with `API_TEST_URL`; seed the blog-only store first |
 | `DF_STORE_PRODUCT` | `storefront-purchase`, `seed-cart` | optional — a handle to drive; otherwise taken from the product sitemap |
-| `DATABASE_URL` | `mysql-integration`, `identity-isolation` | the **server**; each worktree gets its own schema under it, provisioned on first run |
+| `DATABASE_URL` | `mysql-integration`, `identity-isolation`, `blog-only-composition` | the **server**; each worktree gets its own schema under it, provisioned on first run |
 | `DF_TEST_DATABASE_URL` | both of the above | names the schema yourself, verbatim, instead of deriving one |
 
 Running `pnpm test` with none of them set is correct and green: the suites report

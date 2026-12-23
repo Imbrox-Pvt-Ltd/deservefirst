@@ -41,6 +41,15 @@ export interface ModuleDependency {
   readonly type: 'required' | 'optional';
   readonly version?: string;
   readonly capability?: CapabilityKey;
+  /**
+   * What an unmet OPTIONAL dependency costs this module.
+   *
+   * `disable` (the default) turns the whole module off and the platform still
+   * boots. `degrade` keeps it running without the features that needed the
+   * other one, which the module has to handle itself: a website is still a
+   * website with no catalogue behind it.
+   */
+  readonly whenMissing?: 'disable' | 'degrade';
 }
 
 export interface PermissionDeclaration {

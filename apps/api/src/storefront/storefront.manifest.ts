@@ -31,8 +31,18 @@ export const storefrontManifest: ModuleManifest = {
   entitlementKey: 'core',
   dependsOn: [
     { module: 'core', type: 'required' },
-    { module: 'catalog', type: 'required' },
     { module: 'content', type: 'required' },
+    /**
+     * Commerce is optional (§36.2). Without these the storefront is a website:
+     * their pages are the theme's 404 and everything else is unaffected.
+     * `domain/storefront-surface.ts` decides which area needs which module, for
+     * a module that is missing here and for one that is off for a store.
+     */
+    { module: 'catalog', type: 'optional', whenMissing: 'degrade' },
+    { module: 'orders', type: 'optional', whenMissing: 'degrade' },
+    { module: 'checkout', type: 'optional', whenMissing: 'degrade' },
+    { module: 'gift-cards', type: 'optional', whenMissing: 'degrade' },
+    { module: 'customers', type: 'optional', whenMissing: 'degrade' },
   ],
 
   /**

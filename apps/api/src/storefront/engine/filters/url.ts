@@ -16,6 +16,7 @@
 
 import { branding } from '@deservefirst/config';
 
+import type { RenderContext } from '../context';
 import { escapeHtml, safeUrl } from '../markup';
 import { arg, numberArg, stringify, type FilterGroup } from '../types';
 import { handleize } from './string';
@@ -201,9 +202,9 @@ export const urlFilters: FilterGroup = {
       },
     },
 
-    { name: 'url_for_tag', apply: (_context, value) => `/collections/all/${handleize(stringify(value))}` },
-    { name: 'url_for_vendor', apply: (_context, value) => `/collections/vendors?q=${encodeURIComponent(stringify(value))}` },
-    { name: 'url_for_type', apply: (_context, value) => `/collections/types?q=${encodeURIComponent(stringify(value))}` },
+    { name: 'url_for_tag', apply: (context, value) => (context.missing?.catalog ? '' : `/collections/all/${handleize(stringify(value))}`) },
+    { name: 'url_for_vendor', apply: (context, value) => (context.missing?.catalog ? '' : `/collections/vendors?q=${encodeURIComponent(stringify(value))}`) },
+    { name: 'url_for_type', apply: (context, value) => (context.missing?.catalog ? '' : `/collections/types?q=${encodeURIComponent(stringify(value))}`) },
 
     linkToCollection('link_to_tag', (value) => `/collections/all/${handleize(value)}`),
     linkToCollection('link_to_vendor', (value) => `/collections/vendors?q=${encodeURIComponent(value)}`),
@@ -219,20 +220,20 @@ export const urlFilters: FilterGroup = {
     {
       name: 'link_to_add_tag',
       returnsHtml: true,
-      apply: (_context, value, args) => {
+      apply: (context, value, args) => {
         const tag = stringify(value);
         const current = toTagList(arg(args, 0));
         const next = current.includes(tag) ? current : [...current, tag];
-        return tagAnchor(next, stringify(args.positional[1] ?? value));
+        return tagAnchor(next, stringify(args.positional[1] ?? value), context.missing?.catalog);
       },
     },
     {
       name: 'link_to_remove_tag',
       returnsHtml: true,
-      apply: (_context, value, args) => {
+      apply: (context, value, args) => {
         const tag = stringify(value);
         const next = toTagList(arg(args, 0)).filter((entry) => entry !== tag);
-        return tagAnchor(next, stringify(args.positional[1] ?? value));
+        return tagAnchor(next, stringify(args.positional[1] ?? value), context.missing?.catalog);
       },
     },
 
@@ -377,8 +378,13 @@ function linkToCollection(name: string, url: (value: string) => string) {
   return {
     name,
     returnsHtml: true,
-    apply: (_context: unknown, value: unknown, args: { positional: readonly unknown[] }) => {
+    apply: (
+      context: Pick<RenderContext, 'missing'>,
+      value: unknown,
+      args: { positional: readonly unknown[] },
+    ) => {
       const label = stringify(args.positional[0] ?? value);
+      if (context.missing?.catalog) return escapeHtml(label);
       return `<a href="${escapeHtml(url(stringify(value)))}" title="${escapeHtml(label)}">${escapeHtml(label)}</a>`;
     },
   };
@@ -392,7 +398,8 @@ function toTagList(value: unknown): string[] {
 }
 
 /** A link to the collection filtered by exactly these tags. */
-function tagAnchor(tags: readonly string[], label: string): string {
+function tagAnchor(tags: readonly string[], label: string, noCatalog = false): string {
+  if (noCatalog) return escapeHtml(label);
   const path = tags.length === 0
     ? '/collections/all'
     : `/collections/all/${tags.map(handleize).join('+')}`;
@@ -402,7 +409,8 @@ function tagAnchor(tags: readonly string[], label: string): string {
 function customerLink(route: string) {
   return {
     returnsHtml: true,
-    apply: (context: { routes: Readonly<Record<string, string>> }, value: unknown) => {
+    apply: (context: Pick<RenderContext, 'routes' | 'missing'>, value: unknown) => {
+      if (context.missing?.accounts) return stringify(value);
       const href = context.routes[route] ?? '/';
       return `<a href="${escapeHtml(href)}">${stringify(value)}</a>`;
     },

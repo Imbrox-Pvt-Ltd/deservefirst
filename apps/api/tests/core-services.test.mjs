@@ -80,6 +80,24 @@ test('a missing optional dependency degrades that module instead', () => {
   assert.equal(registry.all().length, 1);
 });
 
+test('a module that says it can degrade stays on without its optional dependency', () => {
+  const registry = new ModuleRegistry(['search']);
+  registry.register(manifest({ id: 'search' }));
+  registry.register(
+    manifest({
+      id: 'site',
+      dependsOn: [
+        { module: 'search', type: 'optional', whenMissing: 'degrade' },
+        { module: 'ghost', type: 'optional', whenMissing: 'degrade' },
+      ],
+    }),
+  );
+  registry.seal();
+  assert.equal(registry.has('search'), false, 'a module left out is not registered');
+  assert.equal(registry.get('site').enabled, true);
+  assert.match(registry.get('site').degradedReason, /"search".*"ghost"/);
+});
+
 test('a dependency on a capability the target does not declare is caught', () => {
   const registry = new ModuleRegistry();
   registry.register(manifest());

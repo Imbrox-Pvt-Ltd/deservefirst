@@ -27,7 +27,10 @@ import { toolkitTablesFor } from '../entity-toolkit/toolkit';
 
 export interface RegisteredModule {
   readonly manifest: ModuleManifest;
-  /** Set false when an optional dependency is unmet — the module degrades (§36.2). */
+  /**
+   * Set false when an optional dependency is unmet, unless the declaration says
+   * `whenMissing: 'degrade'` — then the module runs and only the reason is kept.
+   */
   readonly enabled: boolean;
   readonly degradedReason: string | null;
 }
@@ -49,12 +52,19 @@ export class ModuleRegistry {
   private readonly modules = new Map<string, RegisteredModule>();
   private sealed = false;
 
+  /**
+   * `without` names modules this install does not ship. Registering one is
+   * ignored, so what remains is validated exactly as if it had never existed.
+   */
+  constructor(private readonly without: readonly string[] = []) {}
+
   register(manifest: ModuleManifest): void {
     if (this.sealed) {
       throw new ModuleRegistryError(
         `Cannot register "${manifest.id}" after the registry is sealed — modules are discovered at boot, not at runtime.`,
       );
     }
+    if (this.without.includes(manifest.id)) return;
     if (this.modules.has(manifest.id)) {
       throw new ModuleRegistryError(`Module "${manifest.id}" is already registered.`);
     }
@@ -80,14 +90,14 @@ export class ModuleRegistry {
           if (dependency.capability && !target.manifest.capabilities.includes(dependency.capability)) {
             const message = `module "${id}" needs capability "${dependency.capability}" from "${dependency.module}", which does not declare it`;
             if (dependency.type === 'required') problems.push(message);
-            else this.degrade(id, message);
+            else this.degrade(id, message, dependency.whenMissing);
           }
           continue;
         }
 
         const message = `module "${id}" depends on "${dependency.module}", which is not registered`;
         if (dependency.type === 'required') problems.push(message);
-        else this.degrade(id, message);
+        else this.degrade(id, message, dependency.whenMissing);
       }
     }
 
@@ -103,10 +113,19 @@ export class ModuleRegistry {
     return [...this.modules.values()];
   }
 
-  private degrade(moduleId: string, reason: string): void {
+  private degrade(
+    moduleId: string,
+    reason: string,
+    whenMissing: 'disable' | 'degrade' = 'disable',
+  ): void {
     const entry = this.modules.get(moduleId);
     if (!entry) return;
-    this.modules.set(moduleId, { manifest: entry.manifest, enabled: false, degradedReason: reason });
+    this.modules.set(moduleId, {
+      manifest: entry.manifest,
+      // A module disabled by one dependency is not revived by the next.
+      enabled: entry.enabled && whenMissing === 'degrade',
+      degradedReason: entry.degradedReason ? `${entry.degradedReason}; ${reason}` : reason,
+    });
   }
 
   /**
