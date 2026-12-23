@@ -27,11 +27,14 @@ import type {
 import type { ThemeSource } from '../domain';
 import { FilesystemThemeSource } from './filesystem-theme-source';
 import { Query, as, col, compare } from '../../core/query';
+import type { FileUrl } from './sql-custom-data';
 import { SqlStorefrontData } from './sql-storefront-data';
 
 export interface StoreResolverOptions {
   /** The suffix storefronts live under, e.g. `stores.deservefirst.example`. */
   readonly storefrontHost: string;
+  /** The public address of a library file, for a field that holds one. */
+  readonly fileUrl?: FileUrl;
   /** Where filesystem-backed themes are rooted, in development. */
   readonly themeRoot: string;
   /**
@@ -146,7 +149,7 @@ export class SqlStoreResolver implements StoreResolver {
       primaryHost: await this.primaryHostFor(storeId),
       themeVersion: theme.versionRef,
       suspended: status === 'paused',
-      data: new SqlStorefrontData(this.executor, this.options.storefrontHost, this.dialect),
+      data: new SqlStorefrontData(this.executor, this.options.storefrontHost, this.dialect, undefined, this.options.fileUrl),
       /**
        * Absent when the platform cannot yet take submissions.
        *

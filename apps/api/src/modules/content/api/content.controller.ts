@@ -36,6 +36,13 @@ import {
 } from '../domain';
 import { type FieldOwner, parseListQuery, storefrontPaths } from '@deservefirst/contracts';
 
+export interface EntryUse {
+  readonly kind: string;
+  readonly id: string;
+  readonly parentId: string | null;
+  readonly title: string;
+}
+
 export interface ContentServices extends BlogServices {
   readonly pages: PageService;
   readonly policies: PolicyService;
@@ -43,6 +50,8 @@ export interface ContentServices extends BlogServices {
   readonly menus: MenuService;
   readonly customFields: CustomFieldService;
   readonly recordFields: Readonly<Record<FieldOwner, RecordFields>>;
+  /** Which posts, pages, blogs and entries point at this entry. */
+  readonly entryUsage: (entryId: string) => Promise<readonly EntryUse[]>;
   /** A page's recorded edits. Optional so existing constructions kept working. */
   readonly pageHistory?: (
     pageId: string,
@@ -92,7 +101,7 @@ const MENU_FIELDS = ['title', 'handle', 'items'];
 const expectedVersion = (request: RouteRequest): number => Number(request.body.version ?? -1);
 
 export function contentController(services: ContentServices): ModuleController {
-  const { pages, metaobjects } = services;
+  const { pages, metaobjects, entryUsage } = services;
   /** One page read by itself, with what it holds in the store's own fields. */
   const onePage = async (page: Page) => ({ ...toPageDto(page), fields: await pages.fieldsOf(page.id) });
 
@@ -562,6 +571,16 @@ export function contentController(services: ContentServices): ModuleController {
           values: (body.values ?? {}) as Record<string, unknown>,
         });
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
+      },
+    },
+    {
+      /** Asked before an entry is taken down, because everything here loses it. */
+      method: 'GET',
+      path: '/metaobjects/:id/usage',
+      permission: 'content.read',
+      handle: async (request) => {
+        const { entry } = await metaobjects.getEntry(request.params.id!);
+        return (await entryUsage(entry.id)).filter((use) => use.id !== entry.id);
       },
     },
     {

@@ -388,7 +388,7 @@ export function createDropContext(context: DropContext): DropContext {
  * `size` and indexing — but each element is only constructed when read.
  */
 export function dropList<Source>(
-  factory: DropFactory<Source>,
+  factory: (source: Source, context: DropContext) => Record<string, unknown>,
   sources: readonly Source[],
   context: DropContext,
 ): readonly Record<string, unknown>[] {
@@ -429,7 +429,7 @@ export function dropList<Source>(
        * materialised array — which is exactly why this survived: the two forms
        * are interchangeable to a theme author and only one of them worked.
        */
-      if (key === 'size') return sources.length;
+      if (key === 'size' || key === 'count') return sources.length;
 
       if (typeof key === 'string' && /^\d+$/.test(key)) return at(Number(key));
 
@@ -452,7 +452,7 @@ export function dropList<Source>(
     },
 
     has(_target, key) {
-      if (key === 'length' || key === 'size') return true;
+      if (key === 'length' || key === 'size' || key === 'count') return true;
       return typeof key === 'string' && /^\d+$/.test(key) && Number(key) < sources.length;
     },
 

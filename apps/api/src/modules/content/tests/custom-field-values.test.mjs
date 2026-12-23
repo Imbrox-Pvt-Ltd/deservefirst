@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { fieldsMove, PageService, RecordFields } from '../../../../dist/modules/content/application/index.js';
+import { assertEntryValid, cleanedEntryValues } from '../../../../dist/modules/content/domain/index.js';
 
 const definition = (key, type, more = {}) => ({
   id: `d-${key}`, owner: 'page', namespace: 'custom', key, name: `The ${key}`, description: null, type,
@@ -217,4 +218,21 @@ test('a page: a field alone makes a version, a stale save stores nothing, a rest
   const restored = await service.restoreRevision('p1', 'v1');
   assert.deepEqual(restored.fieldsKept, []);
   assert.deepEqual(await service.fieldsOf('p1'), { 'custom.line': 'first' });
+});
+
+test('an entry’s rich text is cleaned, and its address must be one a reader can follow', () => {
+  const type = {
+    id: 't', type: 'person', name: 'Person', description: null, displayNameKey: null, version: 1,
+    fields: [
+      { key: 'bio', name: 'Bio', type: 'rich_text', required: false, description: null },
+      { key: 'site', name: 'Site', type: 'url', required: false, description: null },
+    ],
+  };
+  const clean = cleanedEntryValues(type, { bio: '<p>Hi<script>x()</script></p>', site: 'https://a.test' });
+  assert.equal(clean.bio.includes('script'), false);
+  assert.equal(clean.site, 'https://a.test');
+
+  const entry = (site) => ({ id: 'e', definitionId: 't', handle: 'e', status: 'draft', version: 1, values: { site } });
+  assert.doesNotThrow(() => assertEntryValid(type, entry('mailto:a@b.test')));
+  assert.throws(() => assertEntryValid(type, entry('javascript:alert(1)')), { reason: 'content.error.url' });
 });

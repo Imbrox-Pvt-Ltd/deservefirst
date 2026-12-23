@@ -103,7 +103,8 @@ test('values are grouped the way a theme addresses them', async () => {
   assert.deepEqual(Object.keys(value).sort(), ['information', 'specs']);
   assert.equal(value.information.directions.value, 'Wash cool.');
   assert.equal(value.information.directions.type, 'single_line_text_field');
-  assert.equal(value.specs.weight.value, '250');
+  // A field declared a number is one, so a theme can compare and add it.
+  assert.equal(value.specs.weight.value, 250);
 });
 
 test('a json value is parsed so a theme can walk into it', async () => {

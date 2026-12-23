@@ -3881,6 +3881,12 @@ export const FR: Catalogue = {
   'metaobject.entry.create': 'Créer l’entrée',
   'metaobject.entry.publish': 'Publier',
   'metaobject.entry.unpublish': 'Dépublier',
+  'metaobject.used.unread': 'L’utilisation de cette entrée n’a pas pu être lue.',
+  'metaobject.takeDown.title': 'Dépublier cette entrée ?',
+  'metaobject.takeDown.body':
+    'Les visiteurs ne la verront plus dans les contenus ci-dessous. La publier à nouveau la fera réapparaître.',
+  'metaobject.takeDown.unknown':
+    'Son utilisation n’a pas pu être lue. Les visiteurs ne la verront plus nulle part. La publier à nouveau la fera réapparaître.',
   'page.seo.count': '{used} caractères sur {max} environ',
   'page.seo.noDescription': 'Aucune description. Les moteurs de recherche en choisiront une.',
   'settings.customData.lead': 'Les métaobjets sont des types de contenu que vous définissez vous-même : un auteur, une recette, un événement.',

@@ -18,7 +18,8 @@ import {
   type CustomFieldType,
 } from '@deservefirst/contracts';
 
-import { ContentInvariantError, type ContentRefusal } from './content';
+import { ContentInvariantError, type ContentRefusal, type MetaobjectDefinition } from './content';
+import { isFollowable } from './followable-url';
 
 /** `namespace.key`, the name a value travels under. */
 export const fieldNameOf = (field: Pick<CustomFieldDefinition, 'namespace' | 'key'>): string =>
@@ -27,23 +28,11 @@ export const fieldNameOf = (field: Pick<CustomFieldDefinition, 'namespace' | 'ke
 const WHOLE = /^-?\d{1,15}$/;
 const DECIMAL = /^-?\d{1,20}(\.\d{1,20})?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const FOLLOWABLE = new Set(['http:', 'https:', 'mailto:', 'tel:']);
 
 function isCalendarDate(text: string): boolean {
   if (!DATE.test(text)) return false;
   const date = new Date(`${text}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text);
-}
-
-/** Web, email and phone. Anything else is either a mistake or a script. */
-function isFollowable(text: string): boolean {
-  // The URL parser drops these silently, so the stored text would not be what was checked.
-  if (/[\s\u0000-\u001f"<>]/.test(text)) return false;
-  try {
-    return FOLLOWABLE.has(new URL(text).protocol);
-  } catch {
-    return false;
-  }
 }
 
 const isBlank = (value: unknown): boolean =>
@@ -145,4 +134,18 @@ export function idsIn(type: CustomFieldType, stored: string | null): readonly st
   } catch {
     return [];
   }
+}
+
+/** An entry's values with its rich text cleaned, since a theme prints that as it stands. */
+export function cleanedEntryValues(
+  definition: MetaobjectDefinition,
+  values: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const rich = new Set(definition.fields.filter(({ type }) => type === 'rich_text').map(({ key }) => key));
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [
+      key,
+      rich.has(key) && typeof value === 'string' ? sanitiseRichText(value, 'staffContent').html : value,
+    ]),
+  );
 }

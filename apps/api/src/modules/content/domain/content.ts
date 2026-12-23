@@ -9,6 +9,8 @@
 
 import { wouldShowNothing, type ContentToShow } from '@deservefirst/contracts';
 
+import { isFollowable } from './followable-url';
+
 export type PageStatus = 'draft' | 'published';
 
 export interface Page {
@@ -278,9 +280,7 @@ export function assertEntryValid(
         }
         break;
       case 'url':
-        try {
-          new URL(String(value));
-        } catch {
+        if (!isFollowable(String(value))) {
           throw new ContentInvariantError('values', `"${field.name}" must be a valid URL`, 'content.error.url', { field: field.name });
         }
         break;

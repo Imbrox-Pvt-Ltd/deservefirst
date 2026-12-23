@@ -48,6 +48,7 @@ import {
   type PolicyKind,
   assertDefinitionValid,
   assertEntryValid,
+  cleanedEntryValues,
   assertHasContentToShow,
   assertPageHandleAvailable,
   assertPageValid,
@@ -1199,7 +1200,7 @@ export class MetaobjectService {
       id: this.toolkit.newId(),
       definitionId: definition.id,
       handle: 'pending',
-      values: input.values,
+      values: cleanedEntryValues(definition, input.values),
       status: 'draft',
       version: 1,
     };
@@ -1230,7 +1231,7 @@ export class MetaobjectService {
       // Values are replaced wholesale rather than merged: a merged patch cannot
       // express clearing a field, and a form that cannot clear a field is a form
       // people work around.
-      values: patch.values ?? entry.values,
+      values: patch.values ? cleanedEntryValues(definition, patch.values) : entry.values,
       status: patch.status ?? entry.status,
       version: entry.version + 1,
     };

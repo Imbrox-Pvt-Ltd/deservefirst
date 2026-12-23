@@ -395,3 +395,5 @@ export const blogPostRevisionResource: ResourceDefinition = {
 };
 
 export * from './comments';
+/** How a field's kind is stored, for whoever reads the values themselves. */
+export { valueTypeOf, type MetaobjectFieldDefinition } from '../domain';

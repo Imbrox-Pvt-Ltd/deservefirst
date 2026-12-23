@@ -9,6 +9,7 @@ import { notFound } from 'next/navigation';
 import { ErrorState } from '../../../../../../../../components/ErrorState';
 import { MetaobjectEntryForm } from '../../../../../../../../components/MetaobjectEntryForm';
 import { apiFetch, isNotFound, refusal } from '../../../../../../../../lib/api';
+import type { FileUsageDto } from '../../../../../../../../lib/media';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../../../../../../../lib/types';
 
 export default async function EntryDetail({
@@ -19,16 +20,24 @@ export default async function EntryDetail({
   const { handle, entryId } = await params;
 
   try {
-    const response = await apiFetch<{
-      definition: MetaobjectDefinitionDto;
-      entry: MetaobjectEntryDto;
-    }>(`/content/metaobjects/${entryId}/detail`);
+    const [response, usedIn] = await Promise.all([
+      apiFetch<{
+        definition: MetaobjectDefinitionDto;
+        entry: MetaobjectEntryDto;
+      }>(`/content/metaobjects/${entryId}/detail`),
+      // Not knowing where it is used must not keep anybody from editing it.
+      apiFetch<readonly FileUsageDto[]>(`/content/metaobjects/${entryId}/usage`).then(
+        ({ data }) => data,
+        () => null,
+      ),
+    ]);
 
     return (
       <MetaobjectEntryForm
         handle={handle}
         definition={response.data.definition}
         entry={response.data.entry}
+        usedIn={usedIn}
       />
     );
   } catch (error) {

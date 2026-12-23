@@ -17,9 +17,9 @@ the only place that difference is visible.
 
 ## `article`
 
-22 implemented, 0 pending.
+23 implemented, 0 pending.
 
-`object_type`, `user`, `id`, `handle`, `title`, `content`, `excerpt`, `excerpt_or_content`, `author`, `tags`, `template_suffix`, `image`, `comments`, `comments_count`, `comments_enabled`, `moderated`, `comment_post_url`, `url`, `created_at`, `published_at`, `updated_at`, `summary`
+`object_type`, `user`, `id`, `metafields`, `handle`, `title`, `content`, `excerpt`, `excerpt_or_content`, `author`, `tags`, `template_suffix`, `image`, `comments`, `comments_count`, `comments_enabled`, `moderated`, `comment_post_url`, `url`, `created_at`, `published_at`, `updated_at`, `summary`
 
 ## `block`
 
@@ -33,9 +33,9 @@ Also answers to, for themes written elsewhere:
 
 ## `blog`
 
-12 implemented, 0 pending.
+13 implemented, 0 pending.
 
-`id`, `handle`, `title`, `url`, `comments_enabled`, `template_suffix`, `moderated`, `articles`, `articles_count`, `previous_article`, `next_article`, `all_tags`
+`id`, `metafields`, `handle`, `title`, `url`, `comments_enabled`, `template_suffix`, `moderated`, `articles`, `articles_count`, `previous_article`, `next_article`, `all_tags`
 
 ## `cart`
 
@@ -114,6 +114,12 @@ Also answers to, for themes written elsewhere:
 
 `id`, `errors`, `type`, `posted_successfully`, `email`, `name`, `first_name`, `last_name`, `body`, `author`, `company`, `address1`, `address2`, `city`, `province`, `zip`, `country`, `phone`
 
+## `generic_file`
+
+6 implemented, 0 pending.
+
+`id`, `media_type`, `url`, `alt`, `name`, `mime_type`
+
 ## `image`
 
 8 implemented, 1 pending.
@@ -179,9 +185,15 @@ Also answers to, for themes written elsewhere:
 
 ## `metafield`
 
-5 implemented, 0 pending.
+6 implemented, 0 pending.
 
-`namespace`, `key`, `type`, `value`, `empty`
+`namespace`, `key`, `type`, `value`, `list`, `empty`
+
+## `metaobject_system`
+
+3 implemented, 0 pending.
+
+`id`, `handle`, `type`
 
 ## `order`
 
@@ -191,9 +203,9 @@ Also answers to, for themes written elsewhere:
 
 ## `page`
 
-11 implemented, 0 pending.
+12 implemented, 0 pending.
 
-`object_type`, `id`, `handle`, `title`, `content`, `author`, `url`, `template_suffix`, `published_at`, `created_at`, `updated_at`
+`object_type`, `id`, `handle`, `title`, `content`, `author`, `url`, `template_suffix`, `published_at`, `created_at`, `updated_at`, `metafields`
 
 ## `paginate`
 

@@ -23,6 +23,8 @@ import type {
   FilterCriteria,
   FilterRow,
   MetafieldTree,
+  EntryRow,
+  LibraryFileRow,
   ImageRow,
   PageRow,
   PolicyRow,
@@ -303,6 +305,11 @@ export interface StorefrontData {
    * page because nobody remembered to hide it.
    */
   metafieldsOf(ownerEntity: string, ownerId: string): Promise<MetafieldTree>;
+
+  /** Those of these entries a visitor may see. A draft is left out, not marked. */
+  publishedEntries(ids: readonly string[]): Promise<readonly EntryRow[]>;
+  /** Those of these files that are in this store's library. */
+  libraryFiles(ids: readonly string[]): Promise<readonly LibraryFileRow[]>;
 
   /**
    * A store's published policies, by kind.

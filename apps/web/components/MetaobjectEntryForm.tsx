@@ -14,10 +14,12 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, Modal, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { createEntry, saveEntry } from '../app/actions/content';
+import type { FileUsageDto } from '../lib/media';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto, MetaobjectFieldDto } from '../lib/types';
+import { UsageList } from './FileParts';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
 
@@ -26,9 +28,11 @@ export interface MetaobjectEntryFormProps {
   readonly definition: MetaobjectDefinitionDto;
   /** Absent when creating. */
   readonly entry?: MetaobjectEntryDto;
+  /** What points at this entry. Null when it could not be read. */
+  readonly usedIn?: readonly FileUsageDto[] | null;
 }
 
-export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEntryFormProps) {
+export function MetaobjectEntryForm({ handle, definition, entry, usedIn = null }: MetaobjectEntryFormProps) {
   const router = useRouter();
   const go = useGuardedPush();
   const stored = Object.fromEntries(
@@ -42,6 +46,7 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
   const t = useTranslate();
   const [conflict, setConflict] = useState(false);
   const [pending, startTransition] = useFormWork(setError);
+  const [takingDown, setTakingDown] = useState(false);
 
   const backPath = `/store/${handle}/content/metaobjects/${definition.id}`;
 
@@ -86,7 +91,7 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
       primaryAction={{ content: t(entry ? 'kit.save' : 'metaobject.entry.create'), loading: pending, onAction: submit }}
       secondaryActions={
         entry
-          ? [{ content: t(entry.status === 'published' ? 'metaobject.entry.unpublish' : 'metaobject.entry.publish'), onAction: toggleStatus }]
+          ? [{ content: t(entry.status === 'published' ? 'metaobject.entry.unpublish' : 'metaobject.entry.publish'), onAction: entry.status === 'published' && usedIn?.length !== 0 ? () => setTakingDown(true) : toggleStatus }]
           : []
       }
     >
@@ -122,7 +127,43 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
             </BlockStack>
           </Box>
         </Card>
+
+        {entry ? (
+          <Card>
+            <Box padding="400">
+              <BlockStack gap="200">
+                <Text as="h2" variant="headingSm">{t('files.used.title')}</Text>
+                {usedIn === null ? (
+                  <Text as="p">{t('metaobject.used.unread')}</Text>
+                ) : usedIn.length === 0 ? (
+                  <Text as="p">{t('files.used.nowhere')}</Text>
+                ) : (
+                  <UsageList handle={handle} usedIn={usedIn} />
+                )}
+              </BlockStack>
+            </Box>
+          </Card>
+        ) : null}
       </BlockStack>
+
+      <Modal
+        open={takingDown}
+        title={t('metaobject.takeDown.title')}
+        onClose={() => setTakingDown(false)}
+        primaryAction={{
+          content: t('metaobject.entry.unpublish'),
+          onAction: () => {
+            setTakingDown(false);
+            toggleStatus();
+          },
+        }}
+        secondaryAction={{ content: t('cms.cancel'), onAction: () => setTakingDown(false) }}
+      >
+        <BlockStack gap="200">
+          <Text as="p">{t(usedIn === null ? 'metaobject.takeDown.unknown' : 'metaobject.takeDown.body')}</Text>
+          {usedIn ? <UsageList handle={handle} usedIn={usedIn} /> : null}
+        </BlockStack>
+      </Modal>
     </Page>
   );
 }

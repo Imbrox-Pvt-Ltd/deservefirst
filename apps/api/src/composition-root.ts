@@ -1901,13 +1901,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * Content answers from the declared resources; themes from their own JSON,
    * which is where an image setting is kept.
    */
+  const contentUsage = usageSpecsFrom(
+    registry.enabled().flatMap((entry) => entry.manifest.entities ?? []),
+    registry.resources().map((entry) => entry.item),
+  );
+  /** What may point at an entry through a field, and show it. */
+  const entryUsers = contentUsage
+    .filter(({ kind }) => ['post', 'page', 'blog', 'metaobject'].includes(kind))
+    .map((spec) => new SqlFileUsageSource(executor, dialect, spec));
   fileUsageSources.push(
-    ...usageSpecsFrom(
-      registry.enabled().flatMap((entry) => entry.manifest.entities ?? []),
-      registry.resources().map((entry) => entry.item),
-    )
-      .concat(PREFERENCES_USAGE)
-      .map((spec) => new SqlFileUsageSource(executor, dialect, spec)),
+    ...[...contentUsage, PREFERENCES_USAGE].map((spec) => new SqlFileUsageSource(executor, dialect, spec)),
     new ThemeFileUsageSource(
       executor,
       dialect,
@@ -2550,6 +2553,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         // The same function the editor uses. Two copies of this disagreed the
         // moment versions existed, and a successful publish 500'd the store.
         themeSourceFor,
+        fileUrl: storageUrlFor,
         storefrontHost: storefrontHostSuffix,
         // Filesystem themes are the development path; object storage is the
         // production one and is not built yet, so a store configured for it
@@ -3452,6 +3456,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         metaobjects: metaobjectService,
         customFields: customFieldService,
         recordFields,
+        // An entry is named by its id in a field, exactly as a file is.
+        entryUsage: async (entryId) => {
+          const storeId = requireStoreContext('content.entry.usage').storeId as string;
+          const found = await Promise.all(entryUsers.map((source) => source.find(storeId, [entryId])));
+          return found.flat().map(({ kind, id, parentId, title }) => ({ kind, id, parentId, title }));
+        },
         /**
          * The legal pages. The table, the resource and the storefront's reader
          * have existed since this module was written and nothing ever wrote a

@@ -172,7 +172,7 @@ import {
   type RenderContext,
   imageUrl,
 } from '../engine';
-import { resolveLinkSettings } from '../domain';
+import { followReferences, referenceBudget, resolveLinkSettings } from '../domain';
 import { randomUUID } from 'node:crypto';
 
 import { EMPTY_SEO } from '../../core/entity-toolkit';
@@ -4896,6 +4896,9 @@ function loadersFor(
   view?: CollectionView,
   comments?: StorefrontComments,
 ): Record<string, (...args: never[]) => unknown> {
+  /** Entries and files that fields point at share one allowance per render. */
+  const references = referenceBudget();
+
   /** One grouped count per blog and per render, however many cards ask. */
   const counts = new Map<string, Promise<ReadonlyMap<string, number>>>();
 
@@ -4931,6 +4934,8 @@ function loadersFor(
     policies: (() => data.policies()) as never,
     metafieldsOf: ((ownerEntity: string, ownerId: string) =>
       data.metafieldsOf(ownerEntity, ownerId)) as never,
+    publishedEntries: followReferences((ids) => data.publishedEntries(ids), references) as never,
+    libraryFiles: followReferences((ids) => data.libraryFiles(ids), references) as never,
     productTypesOfCollection: ((id: string) => data.productTypesOfCollection(id)) as never,
     productVendorsOfCollection: ((id: string) => data.productVendorsOfCollection(id)) as never,
     currentUrl: (() => view?.currentUrl ?? '/') as never,

@@ -4073,6 +4073,12 @@ export const EN: Catalogue = {
   'metaobject.entry.create': 'Create entry',
   'metaobject.entry.publish': 'Publish',
   'metaobject.entry.unpublish': 'Unpublish',
+  'metaobject.used.unread': 'Where this entry is used could not be read.',
+  'metaobject.takeDown.title': 'Unpublish this entry?',
+  'metaobject.takeDown.body':
+    'Visitors will no longer see it in the content below. Publishing it again brings it back.',
+  'metaobject.takeDown.unknown':
+    'Where it is used could not be read. Visitors will no longer see it anywhere. Publishing it again brings it back.',
   'page.seo.count': '{used} of about {max} characters',
   'page.seo.noDescription': 'No description. Search engines will pick one.',
   'settings.customData.lead': 'Metaobjects are content types you define yourself, such as an author, a recipe or an event.',

@@ -62,6 +62,7 @@ import {
 } from '../../core/query';
 import type { SearchKind } from '../api/storefront-ports';
 import { changedSince } from './content-changes';
+import { libraryFiles, publishedEntries, type FileUrl } from './sql-custom-data';
 import {
   DEFAULT_SORT,
   FILTER_PARAMS,
@@ -214,6 +215,8 @@ export class SqlStorefrontData implements StorefrontData {
         'url_redirects',
       ],
     }),
+    /** Where a library file is served from. Without it a file has no address. */
+    private readonly fileUrl: FileUrl = () => '',
   ) {}
 
   /**
@@ -1634,6 +1637,9 @@ export class SqlStorefrontData implements StorefrontData {
           compare(col('d.owner_entity'), '=', ownerEntity),
           compare(col('d.namespace'), '=', col('m.namespace')),
           compare(col('d.metafield_key'), '=', col('m.metafield_key')),
+          // A value belongs to the definition it was written for. One left by an
+          // earlier definition of the same name may be of another kind.
+          or(isNull(col('m.definition_id')), compare(col('m.definition_id'), '=', col('d.id'))),
           compare(col('d.storefront_access'), '=', 'public_read'),
           isNull(col('d.deleted_at')),
         ),
@@ -1656,6 +1662,14 @@ export class SqlStorefrontData implements StorefrontData {
       };
     }
     return tree;
+  }
+
+  publishedEntries(ids: readonly string[]) {
+    return publishedEntries(this.query, this.storeId(), ids);
+  }
+
+  libraryFiles(ids: readonly string[]) {
+    return libraryFiles(this.query, this.storeId(), ids, this.fileUrl);
   }
 
   /**
@@ -3307,6 +3321,9 @@ const METAFIELD_TABLES: Record<string, string | undefined> = {
  */
 function metafieldValue(raw: unknown, valueType: string): unknown {
   if (raw === null || raw === undefined) return null;
+  if (valueType === 'boolean') return raw === true || raw === 1 || String(raw) === 'true';
+  // One too long to be exact as a number stays as it was written.
+  if (valueType.startsWith('number_') && String(Number(raw)) === String(raw)) return Number(raw);
   if (!valueType.startsWith('json') && !valueType.startsWith('list.')) return String(raw);
   const parsed = parseJson<unknown>(raw);
   return parsed ?? String(raw);

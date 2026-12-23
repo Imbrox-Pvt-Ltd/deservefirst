@@ -13,7 +13,7 @@ import type { QueryExecutor } from '../../core/list-engine';
 import type { SqlDialect } from '../../core/list-engine/dialect';
 import type { StorefrontSurface } from '../domain';
 
-const CONTENT = ['blog_posts', 'pages', 'blogs', 'menus', 'policies'] as const;
+const CONTENT = ['blog_posts', 'pages', 'blogs', 'menus', 'policies', 'metafield_definitions', 'metaobject_definitions', 'metaobject_entries'] as const;
 const CATALOG = ['products', 'collections'] as const;
 
 /** The rows carry the database's clock and the question carries this machine's. */
