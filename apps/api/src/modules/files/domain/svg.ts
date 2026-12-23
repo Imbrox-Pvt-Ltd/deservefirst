@@ -63,7 +63,7 @@ function safeCss(css: string): boolean {
   if (/[\\<]|@import|expression\s*\(|javascript:|-moz-binding|behavior\s*:/i.test(css)) return false;
   // Everything after a `url(` must point into this document. Split rather than
   // matched as a pair, so an unclosed one is judged like any other.
-  return css.split(/url\s*\(/i).slice(1).every((rest) => /^\s*['"]?\s*#/.test(rest));
+  return css.split(/url\s*\(/i).slice(1).every((rest) => /^\s*(?:['"]\s*)?#/.test(rest));
 }
 
 function safeAttribute(element: string, name: string, value: string): boolean {
@@ -134,7 +134,7 @@ function* cleaning(source: string): Generator<void, CleanSvg | null> {
       const kept = live && ELEMENTS.has(name);
       if (kept) {
         const attributes: Record<string, string> = {};
-        for (const [, key, double, single] of rawAttributes.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+        for (const [, key, double, single] of rawAttributes.matchAll(/(?<![\w:.-])([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
           const value = decode(double ?? single ?? '');
           if (safeAttribute(name, key!, value)) attributes[key!] = value;
         }

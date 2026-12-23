@@ -20,7 +20,7 @@ const UNSEEN = /&(?:nbsp|ensp|emsp|thinsp|zwnj|zwj|ZeroWidthSpace|#160|#xa0|#820
 
 /** The library's own address, or any address that ends in a file's name. */
 const isFile = (href: string): boolean => {
-  const path = href.replace(/^(?:[a-z]+:)?\/\/[^/?#]*/i, '').replace(/[?#].*$/, '');
+  const path = href.replace(/^(?:[a-z]+:)?\/\/[^/?#]*/i, '').split(/[?#]/, 1)[0]!;
   return /^\/files\/./.test(path) || (/\/[^/]+\.[a-z0-9]{2,5}$/i.test(path) && !/\.(?:html?|php|aspx?)$/i.test(path));
 };
 

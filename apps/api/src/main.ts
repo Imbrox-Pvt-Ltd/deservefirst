@@ -10,7 +10,7 @@
 import { adminOrigins, isOwnWrite, listenHost, platformEnv } from '@deservefirst/config';
 import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
-import { OPENED_STORE_HEADER, OtherStoreError, discardRest, errorStatusOf, streamedBody } from './core/http';
+import { OPENED_STORE_HEADER, OtherStoreError, assertTextFits, discardRest, errorStatusOf, isTooLongToStore, streamedBody } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
 import { Readable } from 'node:stream';
 import { createHash, randomUUID } from 'node:crypto';
@@ -37,7 +37,7 @@ import {
   success,
   withRequestContext,
 } from './core';
-import { boundaryOf, parseMultipartAll, requestTokenFrom } from './storefront/domain';
+import { boundaryOf, cookieValue, parseMultipartAll, requestTokenFrom } from './storefront/domain';
 import { preferredLocale, ResponseEncoder } from './storefront/api';
 import { shopperMessage } from './storefront/application';
 import { AccessDeniedError, denialDetail } from './auth/application';
@@ -87,6 +87,8 @@ import {
   type UserId,
   describeNavigation,
   availableModuleIds,
+  addressFits,
+  FORM_TEXT_MAX,
 } from '@deservefirst/contracts';
 
 /**
@@ -159,15 +161,11 @@ const SESSION_COOKIE = 'df_session';
  */
 
 
-/** Reads one cookie out of the header, without a parser dependency. */
-function cookieFrom(header: string | null): string | null {
-  if (!header) return null;
-  for (const part of header.split(';')) {
-    const [name, ...rest] = part.trim().split('=');
-    if (name === SESSION_COOKIE) return decodeURIComponent(rest.join('='));
-  }
-  return null;
-}
+/** Two slashes would be read as a host, and nothing after them as no address at all. */
+const addressOf = (asked: string): URL =>
+  new URL(asked.startsWith('//') ? `http://internal${asked}` : asked, 'http://internal');
+
+const cookieFrom = (header: string | null): string | null => cookieValue(header, SESSION_COOKIE);
 
 /**
  * Reads and parses a storefront POST body from the raw stream.
@@ -229,8 +227,7 @@ async function storefrontFormBody(request: {
   if (text === '') return { fields: {}, lists: {} };
 
   if (multipartBoundary !== null) {
-    const lists = parseMultipartAll(text, multipartBoundary);
-    return { fields: firstOf(lists), lists };
+    return withinLimits(parseMultipartAll(text, multipartBoundary));
   }
 
   if (isJson) {
@@ -243,7 +240,7 @@ async function storefrontFormBody(request: {
           String(value ?? ''),
         ]),
       );
-      return { fields, lists: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, [v]])) };
+      return withinLimits(Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, [v]])));
     } catch {
       return { fields: {}, lists: {} };
     }
@@ -255,7 +252,14 @@ async function storefrontFormBody(request: {
     // the meaning. `fields` still answers with the first, as it always has.
     (lists[key] ??= []).push(value);
   }
-  return { fields: firstOf(lists), lists };
+  return withinLimits(lists);
+}
+
+/** The fields of a form, unless one is longer than anybody types into it. */
+function withinLimits(lists: Record<string, string[]>) {
+  const long = Object.entries(lists).some(([name, values]) =>
+    name.length > FORM_TEXT_MAX || values.some((value) => value.length > FORM_TEXT_MAX));
+  return long ? ('too-long' as const) : { fields: firstOf(lists), lists };
 }
 
 /** The first value of each field, which is what most reads want. */
@@ -288,8 +292,9 @@ async function start(): Promise<void> {
       if (text.length === 0) return done(null, {});
       try {
         done(null, JSON.parse(text));
-      } catch (error) {
-        done(error as Error, undefined);
+      } catch {
+        // The caller's mistake, which was answered as a failure of ours.
+        done(Object.assign(new Error('The body is not valid JSON.'), { status: 400, code: 'validation_failed' }));
       }
     },
   );
@@ -336,6 +341,20 @@ async function start(): Promise<void> {
       discardRest(request.raw);
     }
   });
+
+  // Before anything else reads them: see `entry-limits.ts`.
+  app.addHook('onRequest', async (request, reply) => {
+    // Split by hand: `//` is an address somebody can ask for and `URL` throws on it.
+    const [path = '', ...query] = request.url.split('?');
+    if (addressFits(path, new URLSearchParams(query.join('?')))) return;
+    if (isStorefrontHost(String(request.headers.host ?? ''))) {
+      return reply.status(414).type('text/plain; charset=utf-8').send('That address is too long.\n');
+    }
+    throw Object.assign(new Error('That address is longer than any of ours.'), {
+      status: 414, code: 'validation_failed', reason: 'error.requestTooLarge',
+    });
+  });
+  app.addHook('preValidation', async (request) => assertTextFits(request.body));
 
   /**
    * Establishes the request context (§5.6) from the SESSION, and only from the
@@ -572,7 +591,7 @@ async function start(): Promise<void> {
     const context = (request as { deserveContext?: RequestContext }).deserveContext;
     if (!context || context.actorType !== 'app' || !context.appId || !context.storeId) return;
 
-    const url = new URL(request.url, 'http://internal');
+    const url = addressOf(request.url);
     platform.appRequestLogger.record({
       appId: context.appId,
       storeId: context.storeId,
@@ -675,7 +694,7 @@ async function start(): Promise<void> {
      * those are one POST by one person, not a flood.
      */
     const address = request.ip ?? 'unknown';
-    const url = new URL(request.url, 'http://internal');
+    const url = addressOf(request.url);
     let budget = await platform.rateLimiter.check(
       `storefront:ip:${address}`,
       rateLimitBuckets.storefrontApi,
@@ -4268,6 +4287,12 @@ async function start(): Promise<void> {
     const name = (error as { name?: string }).name ?? 'Error';
     const message = (error as { message?: string }).message ?? 'Unknown error';
 
+    if (isTooLongToStore(error)) {
+      return reply.status(422).send(
+        failure([apiError('validation_failed', 'Too long', 'One of those texts is too long to save.', undefined, 'error.tooLongToStore')], { requestId }),
+      );
+    }
+
     /**
      * Rate limiting, with the one header that makes it actionable.
      *
@@ -4663,7 +4688,8 @@ async function start(): Promise<void> {
      * field along, and it is fixed the same way rather than by giving every
      * refusal a class.
      */
-    const reason = (error as { reason?: unknown }).reason;
+    const reason =
+      named === 'FST_ERR_CTP_BODY_TOO_LARGE' ? 'error.requestTooLarge' : (error as { reason?: unknown }).reason;
     const params = (error as { params?: unknown }).params;
 
     return reply.status(status).send(

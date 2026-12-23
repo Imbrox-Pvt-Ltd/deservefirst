@@ -14,3 +14,10 @@ export function errorStatusOf(error: unknown): number {
   const theirs = typeof code === 'string' && code.startsWith('FST_') && typeof statusCode === 'number';
   return theirs && statusCode >= 400 && statusCode < 500 ? statusCode : 500;
 }
+
+/**
+ * Longer than its column. Each field ought to say its own limit first, and this
+ * is for the one that did not: it is the caller's text, and not a fault of ours.
+ */
+export const isTooLongToStore = (error: unknown): boolean =>
+  ['ER_DATA_TOO_LONG', '22001'].includes(String((error as { code?: unknown } | null)?.code));

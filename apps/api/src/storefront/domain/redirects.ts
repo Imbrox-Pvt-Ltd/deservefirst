@@ -205,7 +205,10 @@ export function isReservedPath(path: string): boolean {
 export function normaliseRedirectPath(path: string): string {
   const withoutQuery = String(path ?? '').split('?')[0]!.split('#')[0]!.trim();
   const lowered = decodedPath(withoutQuery).normalize('NFC').toLowerCase();
-  const trimmed = lowered.length > 1 ? lowered.replace(/\/+$/, '') : lowered;
+  // Counted from the end: a pattern tries again at every slash there is.
+  let end = lowered.length;
+  while (end > 0 && lowered[end - 1] === '/') end -= 1;
+  const trimmed = lowered.slice(0, end);
   return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
 }
 
