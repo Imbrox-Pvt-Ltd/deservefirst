@@ -19,6 +19,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
@@ -238,6 +239,19 @@ suite('a module release over HTTP', () => {
     const refused = await toggle(false);
     assert.equal(refused.status, 422);
     assert.deepEqual(refused.body.errors[0].params, { module: 'apps', dependents: 'functions' });
+  });
+
+  test('the terminal list says when a module is for selected stores only', async () => {
+    const line = () => {
+      const out = execFileSync(process.execPath, [join(ROOT, 'tools/platform-cli/bin/platform.mjs'), 'module:states', `--url=${DATABASE}`], { encoding: 'utf8' });
+      const lines = out.split('\n');
+      return lines.slice(lines.findIndex((text) => / ads\b/.test(text))).slice(0, 2).join(' ');
+    };
+    assert.doesNotMatch(line(), /selected/);
+    await releaseTo('ads', US);
+    assert.match(line(), /For 1 selected store only; off for every other\./);
+    ok(await edit('ads', [], [US]));
+    assert.match(line(), /none is selected/);
   });
 
   test('a store never reads why the operator turned a module off', async () => {
