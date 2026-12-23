@@ -1410,7 +1410,7 @@ export class MetaobjectService {
       id: this.toolkit.newId(),
       definitionId: definition.id,
       handle: 'pending',
-      values: checkedEntryValues(definition, input.values),
+      values: await checkedEntryValues(definition, input.values),
       status: 'draft',
       publishedAt: null,
       announcedAt: null,
@@ -1459,7 +1459,7 @@ export class MetaobjectService {
       // express clearing a field, and a form that cannot clear a field is a form
       // people work around.
       values: patch.values
-        ? { ...hiddenValues(definition, entry.values), ...checkedEntryValues(definition, patch.values) }
+        ? { ...hiddenValues(definition, entry.values), ...(await checkedEntryValues(definition, patch.values)) }
         : entry.values,
       templateSuffix: patch.templateSuffix === undefined ? entry.templateSuffix : patch.templateSuffix,
       handle:
