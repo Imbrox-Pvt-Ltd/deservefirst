@@ -192,10 +192,13 @@ export function contentController(services: ContentServices): ModuleController {
        * Its own route rather than a field on PATCH: scheduling is a decision
        * about visibility, like publishing, and folding it into the save that
        * carries the body would let a typo in an editor move a launch.
+       *
+       * And the same permission as publishing: a page promised for one minute
+       * from now is a page published by whoever made the promise.
        */
       method: 'POST',
       path: '/pages/:id/schedule',
-      permission: 'content.manage',
+      permission: 'content.publish',
       handle: async (request) => {
         const { body } = request;
         // A date with no offset is the shop's own clock, as it is for a post.
