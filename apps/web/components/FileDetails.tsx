@@ -243,7 +243,7 @@ export function FileDetails({
                   value={name}
                   onChange={setName}
                   maxLength={255}
-                  readOnly={!canManage}
+                  disabled={!canManage}
                   helpText={t('files.name.help')}
                 />
                 {isPicture(file.mimeType) ? (
@@ -253,7 +253,7 @@ export function FileDetails({
                     onChange={setAlt}
                     multiline={3}
                     maxLength={512}
-                    readOnly={!canManage}
+                    disabled={!canManage}
                     helpText={t('files.alt.help')}
                   />
                 ) : null}
