@@ -23,8 +23,8 @@ let unmount;
 
 const BASE = { title: 'Saved', body: '<p>Saved</p>' };
 
-function Form({ record = 'r1', base = BASE, now = base }) {
-  form = useDeviceDraft({ kind: 'post', record, base, form: now, rich: ['body'], onRestore: (fields) => { restored = fields; } });
+function Form({ record = 'r1', base = BASE, now = base, locked }) {
+  form = useDeviceDraft({ kind: 'post', record, base, form: now, rich: ['body'], locked, onRestore: (fields) => { restored = fields; } });
   leave = useLeave();
   return form.offer;
 }
@@ -192,4 +192,13 @@ test('a full or missing store costs the safety net, never the form', async () =>
   delete window.localStorage;
   await open({ now: { ...BASE, body: '<p>Typed</p>' } });
   window.emit('pagehide');
+});
+
+test('a post published meanwhile gives its writer the words to copy, not to put back', async () => {
+  await write('<p>Typed</p>');
+  await open({ locked: true });
+  assert.equal(offers().length, 1);
+  assert.equal(all('Button', (props) => props.children === 'unsaved.device.restore').length, 0);
+  assert.ok(button('unsaved.device.copy'));
+  assert.equal(all('Text', (props) => props.children === 'unsaved.device.locked').length, 1);
 });

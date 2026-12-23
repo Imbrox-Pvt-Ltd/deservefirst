@@ -3738,6 +3738,7 @@ export const EN: Catalogue = {
   'unsaved.device.title': 'Unsaved text from {when}',
   'unsaved.device.body': 'It was kept on this device when this form was closed without saving. Put it back to go on from there. Nothing is saved until you save.',
   'unsaved.device.behind': 'This has been saved or changed since, so the text is not put back over it. Copy it if you still need it.',
+  'unsaved.device.locked': 'You may not change this any more, so the text is not put back. Copy it if you still need it.',
   'unsaved.device.partly': 'Part of it has been saved or changed since. That part is not put back, but you can copy it.',
   'unsaved.device.restore': 'Put it back',
   'unsaved.device.copy': 'Copy the text',

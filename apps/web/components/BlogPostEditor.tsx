@@ -161,6 +161,7 @@ export function BlogPostEditor({
     base,
     form,
     rich: RICH,
+    locked: !rights.manage,
     onRestore: (fields) => {
       set(fields);
       if (fields.excerpt) setExcerptOpen(true);

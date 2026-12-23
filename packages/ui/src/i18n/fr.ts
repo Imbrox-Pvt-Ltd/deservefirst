@@ -3527,6 +3527,7 @@ export const FR: Catalogue = {
   'unsaved.device.title': 'Texte non enregistré du {when}',
   'unsaved.device.body': 'Il a été conservé sur cet appareil quand ce formulaire a été fermé sans enregistrer. Rétablissez-le pour reprendre où vous en étiez. Rien n’est enregistré tant que vous n’enregistrez pas.',
   'unsaved.device.behind': 'Ce contenu a été enregistré ou modifié depuis : le texte ne le remplacera pas. Copiez-le si vous en avez encore besoin.',
+  'unsaved.device.locked': 'Vous ne pouvez plus modifier ce contenu : le texte n’est donc pas rétabli. Copiez-le si vous en avez encore besoin.',
   'unsaved.device.partly': 'Une partie a été enregistrée ou modifiée depuis. Elle n’est pas rétablie, mais vous pouvez la copier.',
   'unsaved.device.restore': 'Rétablir',
   'unsaved.device.copy': 'Copier le texte',

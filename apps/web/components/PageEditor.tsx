@@ -120,7 +120,9 @@ export function PageEditor({
   const dirty = differs(form, base);
   const leave = useLeave();
   const set = (patch: Partial<PageForm>) => setForm((current) => ({ ...current, ...patch }));
-  const { offer } = useDeviceDraft({ kind: 'page', record: record?.id ?? null, base, form, rich: RICH, onRestore: set });
+  const { offer } = useDeviceDraft({
+    kind: 'page', record: record?.id ?? null, base, form, rich: RICH, locked: !rights.manage, onRestore: set,
+  });
   const live = record?.status === 'published';
 
   const errorFor = (field: string): string | undefined => {

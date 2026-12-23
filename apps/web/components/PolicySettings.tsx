@@ -77,6 +77,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
     record: 'all',
     base,
     form,
+    locked: !canManage,
     onRestore: (fields) => {
       setBodies((current) => ({ ...current, ...(fields as Record<string, string>) }));
       const first = policies.find((policy) => policy.policyType in fields);
