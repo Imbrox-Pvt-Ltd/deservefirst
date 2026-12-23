@@ -49,6 +49,7 @@ export type ContentRefusal =
   | 'content.templateSuffix.invalid'
   | 'content.publishDate.invalid'
   | 'blogPost.blog.missing'
+  | 'blogPost.author.email'
   | 'blogPost.author.unknown'
   | 'blogPost.image.unknown'
   | 'blogPost.tag.tooLong'

@@ -25,6 +25,8 @@
  * Layer: domain (pure).
  */
 
+import { publicName } from '@deservefirst/contracts';
+
 import { escapeVisitorText } from './comment-form';
 
 /** Forms a storefront may post, and what each one is for. */
@@ -254,7 +256,7 @@ export function validateSubmission(
 
     case 'new_comment':
       requireEmail();
-      if (value('author') === '') {
+      if (publicName(value('author')) === null) {
         errors.push({ field: 'author', message: 'Add your name.' });
       }
       if (value('body') === '') {

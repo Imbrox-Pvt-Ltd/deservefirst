@@ -19,6 +19,8 @@
  * Layer: domain (pure).
  */
 
+import { publicName } from '@deservefirst/contracts';
+
 export interface ProductSeoInput {
   readonly title: string;
   readonly description?: string | null;
@@ -157,7 +159,9 @@ export function articleJsonLd(article: ArticleSeoInput): Record<string, unknown>
   if (article.publisher) data.publisher = { '@type': 'Organization', name: article.publisher };
   if (article.locale) data.inLanguage = article.locale;
   if (article.excerpt) data.description = plainText(article.excerpt);
-  if (article.author) data.author = { '@type': 'Person', name: article.author };
+  const author = publicName(article.author);
+  if (author) data.author = { '@type': 'Person', name: author };
+  else if (article.publisher) data.author = { '@type': 'Organization', name: article.publisher };
   if (article.image) data.image = article.image;
   if (article.publishedAt) data.datePublished = article.publishedAt;
   if (article.updatedAt) data.dateModified = article.updatedAt;
