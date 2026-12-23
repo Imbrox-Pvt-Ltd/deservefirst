@@ -758,6 +758,8 @@ export class PageService {
       const page = await this.get(id);
       const status = action === 'publish' ? 'published' : 'draft';
       if (page.status !== status) await this.setStatus(id, page.version, status);
+      // A scheduled page is a draft already. Hiding it means it stays hidden.
+      else if (status === 'draft' && page.scheduledAt) await this.schedule(id, page.version, null);
     });
   }
 }
