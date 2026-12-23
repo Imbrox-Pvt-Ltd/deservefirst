@@ -155,6 +155,25 @@ export async function worktreeDatabase(suffix = '') {
   return target;
 }
 
+/**
+ * Drops the schema `worktreeDatabase(suffix)` made, for a suite that fills it.
+ *
+ * The name is worked out here and never taken from a caller, so it can only be
+ * one this worktree made; without a suffix it would be the one suites share.
+ */
+export async function dropWorktreeDatabase(suffix) {
+  if (!/^\w+$/.test(suffix ?? '')) throw new Error('Name the suite whose database this is.');
+  const server = trimmed(process.env.DATABASE_URL);
+  if (!server) return;
+  const { createMysqlPool } = require(join(ROOT, 'apps/api/dist/core/database/mysql-executor.js'));
+  const admin = await createMysqlPool(urlWithDatabase(server, 'mysql'));
+  try {
+    await admin.query(`DROP DATABASE IF EXISTS \`${schemaNameFor(server)}${suffix}\``);
+  } finally {
+    await admin.end();
+  }
+}
+
 /** The line a suite prints when it has nothing to run against. */
 export function skipNote(what, variable) {
   return `      (skipped — set ${variable} to name a ${what}; these suites WRITE, so they will not guess)`;

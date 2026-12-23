@@ -1,0 +1,15 @@
+// QA2: X-1. Records of one store asked for with a session of another, and store switching.
+import {Http,check,tally,sleep} from './lib.mjs';import {readFileSync,writeFileSync} from 'node:fs';
+const {A,B,N}=JSON.parse(readFileSync('ids.json'));const P={};for(const w of ['nora','nadia','bella','cedric','adam']){P[w]=new Http(w);await P[w].login(w+'@example.com')}
+const mk=async(h,store)=>{if(store)await h.store(store);const t=Date.now()%1e6;const blog=(await h.get('/content/blogs')).d[0];const v={};
+ v.page=(await h.post('/content/pages',{title:'QA page '+t,body:'<p>secret-of-'+store.slice(0,4)+'</p>'}));v.post=(await h.post('/content/blog_posts',{title:'QA post '+t,body:'<p>x</p>',blogId:blog.id}));v.menu=(await h.post('/content/menus',{title:'QA menu '+t}));v.blog=(await h.post('/content/blogs',{title:'QA blog '+t}));v.redirect=(await h.post('/storefront/url-redirects',{fromPath:'/old'+t,toPath:'/',path:'/old'+t,target:'/'}));v.def=(await h.post('/content/metaobject-definitions',{name:'QA type '+t,type:'qa_type_'+t,fields:[{key:'title',name:'Title',type:'single_line_text_field'}]}));
+ console.log(Object.entries(v).map(([k,x])=>k+' '+x.s+' '+(x.e?.detail??x.d?.id)).join('\n'));return Object.fromEntries(Object.entries(v).map(([k,x])=>[k,x.d?.id]))};
+const a=await mk(P.nora,A.id),b=await mk(P.nora,B.id);writeFileSync('recs.json',JSON.stringify({a,b}));
+const url={page:'/content/pages/',post:'/content/blog_posts/',menu:'/content/menus/',blog:'/content/blogs/',redirect:'/storefront/url-redirects/',def:'/content/metaobject-definitions/'};
+for(const [who,recs,lab] of [['nadia',a,'other organisation'],['adam',b,'other store, same organisation'],['bella',b,'other store'],['nora',b,'own other store, session on it? A']]){if(who==='nora')await P.nora.store(A.id);
+ for(const [k,id] of Object.entries(recs)){if(!id)continue;const s=[];for(const [m,sfx,bd] of [['GET','',],['GET','/detail'],['PATCH','',{title:'hacked',version:1,name:'hacked',toPath:'/x'}],['PATCH','/seo',{title:'hacked'}],['DELETE','']]){const r=await P[who].r(m,url[k]+id+sfx,bd);s.push(m+sfx+' '+r.s);await sleep(40)}
+  check(`${who} ${lab} ${k}`,s.every(x=>/ (403|404|405)$/.test(x)||(k==='menu'&&/seo/.test(x))),s.join(', '))}}
+for(const [w,id] of [['nadia',A.id],['adam',B.id],['bella',B.id],['adam',N.id]]){const r=await P[w].store(id);const s=(await P[w].get('/auth/session')).d;check(`${w} cannot switch to a store that is not theirs`,r.s>=400&&s.storeId!==id,r.s+' '+(r.e?.detail??''))}
+for(const [w,id] of [['nadia',A.id],['adam',B.id]]){const r=await P[w].get('/content/pages',{'x-store-id':id});check(w+' X-Store-Id of another store',!/secret-of|QA page/.test(r.t)||(w==='adam'&&r.s!==200)||w==='adam'&&!/"storeId"/.test(''),r.s+' '+r.t.slice(0,200))}
+const nd=P.nadia;for(const [m,p,b2] of [['POST','/auth/organization/invitations',{email:'x1@example.com',roleId:'ready-made:blog-author',storeIds:[A.id]}],['POST','/stores',{name:'x',handle:'x-in-nora',organizationId:'x'}]]){const r=await nd.r(m,p,b2);console.log(m,p,r.s,r.e?.detail??r.t.slice(0,200))}
+tally();

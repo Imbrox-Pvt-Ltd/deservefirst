@@ -10,6 +10,7 @@
 export const FOLIO_SHIPPED = {
   'assets/theme.css': [
     '393130a08136067c11d9f3349d34d3f6e2946ffe',
+    'fd9a041b0df1e38b1c13b03b071d3ffe1751077c',
   ],
   'assets/theme.js': [
     '703a9ccddfabd9f2beaf61c011e137095d809ebd',
@@ -57,6 +58,7 @@ export const FOLIO_SHIPPED = {
   'sections/article-navigation.liquid': [
     '91a949189f4897546208a30709db046ddd0c0443',
     'ad7ea0f434b6c5c94db01ba261bd765ba9572d08',
+    'e3d6a2a52d04ce1696eac11850732866ad73fc8c',
   ],
   'sections/contact-form.liquid': [
     'c3301765c1f976bc482217c59a08c496d6cfd28b',

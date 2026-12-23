@@ -19,3 +19,4 @@ export * from './discard-rest';
 export * from './error-status';
 export * from './streamed-body';
 export * from './entry-limits';
+export * from './broken-request';

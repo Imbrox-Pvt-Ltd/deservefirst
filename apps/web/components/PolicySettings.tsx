@@ -29,14 +29,14 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { readPolicyTranslations } from '../app/actions/policies';
 import { ImageChooser } from './content/ImageChooser';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 import { saveLongText } from '../lib/save-long-text';
 import type { ProductTranslationsDto } from '../lib/types';
-import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useDeviceDraft } from './platform/DeviceDraft';
 import { useFormWork } from './platform/use-form-work';
 import { policyWords } from '../lib/declared-words';
 
@@ -68,7 +68,22 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
   const [pending, startTransition] = useFormWork(setError);
 
   const bodyOf = (policy: PolicyDto) => bodies[policy.policyType] ?? policy.body;
-  useUnsavedChanges(policies.some((policy) => bodyOf(policy) !== policy.body));
+  const base = useMemo(
+    () => Object.fromEntries(policies.map((policy) => [policy.policyType, policy.body])),
+    [policies],
+  );
+  const form = useMemo(() => ({ ...base, ...bodies }), [base, bodies]);
+  const { offer } = useDeviceDraft<Record<string, string>>({
+    kind: 'policies',
+    record: 'all',
+    base,
+    form,
+    onRestore: (fields) => {
+      setBodies((current) => ({ ...current, ...(fields as Record<string, string>) }));
+      const first = policies.find((policy) => policy.policyType in fields);
+      if (first) open_(first);
+    },
+  });
 
   /**
    * The store's languages and this policy's text in the first of them
@@ -117,6 +132,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
 
   return (
     <>
+      {offer}
       {error ? (
         <Banner tone="critical" title={t('settings.policies.saveFailed')}>
           <Text as="p">{error}</Text>

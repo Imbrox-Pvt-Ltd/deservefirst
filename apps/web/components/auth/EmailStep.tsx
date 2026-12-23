@@ -14,7 +14,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { isValidEmail } from '@deservefirst/contracts';
-import { AuthShell, BlockStack, Button, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
+import { AuthShell, Banner, BlockStack, Button, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { lookupEmail } from '../../app/actions/auth';
 import type { FlowIntent } from '../../lib/auth-flow';
@@ -32,6 +32,7 @@ export function EmailStep({
   initialEmail,
   invitedOnly = false,
   signingUp = false,
+  startedAgain = false,
 }: {
   returnPath: string;
   intent: FlowIntent;
@@ -41,6 +42,8 @@ export function EmailStep({
   invitedOnly?: boolean;
   /** They asked for an account, so the screen does not say "Log in". */
   signingUp?: boolean;
+  /** They came from a sign-in that is over. */
+  startedAgain?: boolean;
 }) {
   const router = useRouter();
   const t = useTranslate();
@@ -79,7 +82,8 @@ export function EmailStep({
         }}
       >
         <BlockStack gap="400">
-          {form.banner}
+          {form.banner ??
+            (startedAgain ? <Banner tone="info">{t('auth.error.startAgain')}</Banner> : null)}
 
           {invitedOnly ? (
             <Text as="p" tone="subdued">

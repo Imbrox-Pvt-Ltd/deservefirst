@@ -11,7 +11,7 @@ import { adminOrigins, isOwnWrite, listenHost, platformEnv } from '@deservefirst
 import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
 import { isDatabaseUnavailable } from './core/database';
-import { OPENED_STORE_HEADER, OtherStoreError, assertTextFits, discardRest, errorStatusOf, isTooLongToStore, streamedBody } from './core/http';
+import { OPENED_STORE_HEADER, OtherStoreError, answerBrokenRequest, plainPage, assertTextFits, discardRest, errorStatusOf, isTooLongToStore, streamedBody } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
 import { Readable } from 'node:stream';
 import { createHash, randomUUID } from 'node:crypto';
@@ -279,7 +279,33 @@ async function start(): Promise<void> {
         'sign-in limit. Set it to the addresses of both.',
     );
   }
-  const app = Fastify({ logger: false, trustProxy: (address: string) => trusts(address) });
+  /** What a browser is shown before any store or theme is known. */
+  const brokenPage = (status: number, acceptLanguage: string | null): string => {
+    const locale = preferredLocale(acceptLanguage);
+    const key = { 400: 'storefront.address.broken', 414: 'storefront.address.tooLong' }[status] ?? 'storefront.request.broken';
+    return plainPage(locale, shopperMessage(locale, key), shopperMessage(locale, 'storefront.home'));
+  };
+  const app = Fastify({
+    logger: false,
+    trustProxy: (address: string) => trusts(address),
+    clientErrorHandler: answerBrokenRequest({
+      // Not known to be the address: anything in the request may be what could not be read.
+      page: (_status, acceptLanguage) => brokenPage(0, acceptLanguage),
+    }),
+    // An address that cannot be decoded, which no route or hook is ever given.
+    frameworkErrors: (_error, request, reply: FastifyReply) => {
+      if (isStorefrontHost(String(request.headers.host ?? ''))) {
+        return void reply
+          .status(400)
+          .headers({ 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+          .type('text/html; charset=utf-8')
+          .send(brokenPage(400, request.headers['accept-language'] ?? null));
+      }
+      return void reply.status(400).send(
+        failure([apiError('validation_failed', 'Bad address', 'That address could not be read.')], { requestId: request.id }),
+      );
+    },
+  });
   const openRequests = new OpenRequests();
   openRequests.watch(app.server);
   // Before the first route, so that every one of them is followed.
@@ -360,8 +386,8 @@ async function start(): Promise<void> {
       return reply
         .status(414)
         .header('cache-control', 'no-store')
-        .type('text/plain; charset=utf-8')
-        .send(`${shopperMessage(preferredLocale(request.headers['accept-language'] ?? null), 'storefront.address.tooLong')}\n`);
+        .type('text/html; charset=utf-8')
+        .send(brokenPage(414, request.headers['accept-language'] ?? null));
     }
     throw Object.assign(new Error('That address is longer than any of ours.'), {
       status: 414, code: 'validation_failed', reason: 'error.requestTooLarge',
@@ -1654,8 +1680,8 @@ async function start(): Promise<void> {
    * flow could never be finished.
    *
    * A partner passes their id and gets a development store that is theirs to
-   * work in without asking anybody; the seat is checked first, so naming
-   * somebody else's partner does not make it theirs.
+   * work in without asking anybody, in an organisation of the partner's own. The
+   * seat decides: naming somebody else's partner does not make it theirs.
    */
   app.post(`/${API_VERSION}/stores`, async (request, reply) => {
     const context = await requireUser(request, reply);
@@ -1682,15 +1708,22 @@ async function start(): Promise<void> {
     const memberships = await platform.identity.membershipsFor(context.userId as UserId);
     const isFirstStore = memberships.length === 0;
 
+    let organizationId: OrganizationId | null = null;
+    let ownerUserId: UserId | undefined;
     if (partnerId) {
-      // Proves the caller works at this partner before the store is theirs.
-      await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+      // The partner's organisation, whoever's the session is in: a partner seat
+      // is no permission there. Without a seat that may create, this refuses.
+      ({ organizationId, ownerUserId } = await platform.partners.homeForNewStore(
+        partnerId as PartnerId,
+        context.userId as UserId,
+      ));
     } else if (!isFirstStore) {
       await platform.access.assert({
         context,
         permission: 'stores.create',
         moduleId: 'auth',
       });
+      organizationId = context.organizationId;
     }
 
     /**
@@ -1699,13 +1732,9 @@ async function start(): Promise<void> {
      * up could name somebody else's organisation, get a store inside it, and
      * read that company's profile from there.
      *
-     * And not from the session either when they belong to no store: the check
-     * above was skipped for them, and a session can outlive the seat it was
-     * opened for.
-     */
-    let organizationId = isFirstStore ? null : context.organizationId;
-
-    /**
+     * And from the session only once `stores.create` was asked for there. A
+     * partner's store and a first store skip that check, so neither may use it.
+     *
      * A first store brings its own organisation.
      *
      * Every store belongs to one, and somebody signing up has none — so the
@@ -1734,7 +1763,8 @@ async function start(): Promise<void> {
     const store = await withRequestContext(context, () =>
       platform.storeProvisioning.create({
         organizationId,
-        foundsOrganization: isFirstStore,
+        foundsOrganization: isFirstStore && !partnerId,
+        ownerUserId,
         createdByUserId: context.userId as UserId,
         handle: String(body.handle ?? ''),
         name: String(body.name ?? ''),

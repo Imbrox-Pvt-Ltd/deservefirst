@@ -184,7 +184,7 @@ import { StaffAccessService } from './auth/application/staff-access-service';
 import { SqlStaffAccessRepository } from './auth/infrastructure/staff-access.repository';
 import { PartnerService } from './auth/application/partner-service';
 import { nameAuthor } from './modules/content/infrastructure/sql-author-names';
-import { StoreProvisioningService } from './auth/application/store-provisioning';
+import { StoreProvisioningService, makeOwner } from './auth/application/store-provisioning';
 import { AUTH_EVENTS } from './auth/contracts';
 import { SqlPartnerRepository } from './auth/infrastructure/partner.repository';
 import { partnerController } from './auth/api/partner.controller';
@@ -998,6 +998,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     },
   });
 
+  const ownerPermissions = () =>
+    registry
+      .permissions()
+      .filter(({ item }) => item.categories.includes('organization') || isStoreGrantable(item))
+      .map((entry) => entry.item.key);
   const partnerRecords = new SqlPartnerRepository(query);
   const partnerService = new PartnerService({
     partners: partnerRecords,
@@ -1014,6 +1019,19 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         .permissions()
         .filter((entry) => isStoreGrantable(entry.item))
         .map((entry) => entry.item.key),
+    foundOrganization: async (tx, { name, ownerUserId }) => {
+      const id = randomUUID() as OrganizationId;
+      const records = new SqlIdentityRepository(executor, dialect, tx);
+      await records.createOrganization({ id, name, requireSecureSignIn: false, createdAt: new Date() });
+      await makeOwner({ identity: records, ownerPermissions }, id, ownerUserId);
+      return id;
+    },
+    leaveOrganization: async (input) => {
+      await staffAccess.remove(input).catch((error: { reason?: string }) => {
+        // Never given a store there, or gone from it already.
+        if (error.reason !== 'staff.error.notHere') throw error;
+      });
+    },
   });
   const sessions = new SqlSessionRepository(query);
   const loginFlows = new SqlLoginFlowRepository(query);
@@ -2793,6 +2811,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     const declared = registry.permissions().filter((entry) => entry.item.key === key);
     return declared.length > 0 && !declared.some((entry) => isStoreGrantable(entry.item));
   };
+  const staffAccess = new StaffAccessService({
+    records: (id) => staffRecords.records(id),
+    exclusively: (id, body) => staffRecords.exclusively(id, body),
+    invitationOf: (link) => staffRecords.invitationOf(link),
+    isOrganizationOnly,
+    // The same revocation a password reset uses: one way to end a session.
+    endSessions: (userId) => sessions.revokeAllForUser(userId as never, new Date()),
+    endStoreSessions: (userId, storeIds) =>
+      sessions.revokeForStores(userId as never, storeIds, new Date()),
+  });
 
   return {
     jobs,
@@ -2900,16 +2928,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       );
       return invitationService;
     })(),
-    staffAccess: new StaffAccessService({
-      records: (id) => staffRecords.records(id),
-      exclusively: (id, body) => staffRecords.exclusively(id, body),
-      invitationOf: (link) => staffRecords.invitationOf(link),
-      isOrganizationOnly,
-      // The same revocation a password reset uses: one way to end a session.
-      endSessions: (userId) => sessions.revokeAllForUser(userId as never, new Date()),
-      endStoreSessions: (userId, storeIds) =>
-        sessions.revokeForStores(userId as never, storeIds, new Date()),
-    }),
+    staffAccess,
     partnerSearch: new PartnerSearchService({
       stores: async (partnerId) =>
         (await partnerRecords.linksFor(partnerId as never)).map((entry) => ({
@@ -3059,11 +3078,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           .permissions()
           .filter((entry) => isStoreGrantable(entry.item))
           .map((entry) => entry.item.key),
-      ownerPermissions: () =>
-        registry
-          .permissions()
-          .filter(({ item }) => item.categories.includes('organization') || isStoreGrantable(item))
-          .map((entry) => entry.item.key),
+      ownerPermissions,
       recordPartnerStore: async (partnerId, storeId) => {
         await partnerService.recordCreatedStore(partnerId as never, storeId);
       },

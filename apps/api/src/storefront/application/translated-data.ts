@@ -296,8 +296,8 @@ export function translatedData(
         translate,
       ) as unknown as readonly ProductRow[],
 
-    search: async (terms, limit): Promise<SearchResults> => {
-      const results = await data.search(terms, limit);
+    search: async (terms, limit, kinds): Promise<SearchResults> => {
+      const results = await data.search(terms, limit, kinds, chain);
       return {
         ...results,
         products: await translate(results.products),

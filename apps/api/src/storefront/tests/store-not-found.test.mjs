@@ -96,3 +96,23 @@ test('a visitor at an unknown address is SERVED the page, not a 500', async () =
   assert.match(response.body, /no store at this address/i);
   assert.equal(response.headers['x-robots-tag'], 'noindex, nofollow');
 });
+
+test('the operator’s own addresses are shown, and an example is never one of them', () => {
+  const names = ['DF_PUBLIC_SITE_URL', 'DF_SUPPORT_EMAIL'];
+  const before = names.map((name) => process.env[name]);
+  try {
+    for (const name of names) delete process.env[name];
+    for (const reason of ['unknown', 'no-theme', 'suspended', 'unavailable']) {
+      const html = renderStoreNotFoundPage({ reason });
+      assert.doesNotMatch(html, /href=|mailto:|\.example/, reason);
+    }
+    process.env.DF_PUBLIC_SITE_URL = 'https://notes.test';
+    process.env.DF_SUPPORT_EMAIL = 'help@notes.test';
+    const html = renderStoreNotFoundPage({ reason: 'unknown', locale: 'fr' });
+    assert.match(html, /href="https:\/\/notes\.test"/);
+    assert.match(html, /mailto:help@notes\.test/);
+    assert.doesNotMatch(html, /\/start/, 'no page is promised that nobody made');
+  } finally {
+    names.forEach((name, at) => (before[at] === undefined ? delete process.env[name] : (process.env[name] = before[at])));
+  }
+});

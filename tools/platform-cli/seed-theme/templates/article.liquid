@@ -31,8 +31,8 @@
 {%- assign newer = blog.previous_article -%}
 {%- if older or newer %}
 <nav class="article-nav" aria-label="{{ 'blogs.more' | t }}">
-  {%- if older %}<a class="article-older" rel="next" href="{{ older.url | escape }}"><span>{{ 'blogs.older' | t }}</span> {{ older.title | escape }}</a>{% endif %}
-  {%- if newer %}<a class="article-newer" rel="prev" href="{{ newer.url | escape }}"><span>{{ 'blogs.newer' | t }}</span> {{ newer.title | escape }}</a>{% endif %}
+  {%- if older %}<a class="article-older" rel="next" href="{{ older.url | escape }}"><span>{{ 'blogs.older' | t }}</span> <bdi>{{ older.title | escape }}</bdi></a>{% endif %}
+  {%- if newer %}<a class="article-newer" rel="prev" href="{{ newer.url | escape }}"><span>{{ 'blogs.newer' | t }}</span> <bdi>{{ newer.title | escape }}</bdi></a>{% endif %}
 </nav>
 {%- endif %}
 

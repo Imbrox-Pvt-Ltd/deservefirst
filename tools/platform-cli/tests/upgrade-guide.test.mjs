@@ -34,3 +34,9 @@ test('nothing is turned off while something after it still needs it', () => {
     assert.deepEqual(waiting, [], `${id} is needed by ${waiting}`);
   }
 });
+
+test('it names every address the doctor asks for', () => {
+  for (const name of ['DF_STOREFRONT_HOST', 'DF_PUBLIC_SITE_URL', 'DF_SUPPORT_EMAIL', 'DF_DOMAIN_CNAME', 'DF_DOMAIN_IPV4']) {
+    assert.ok(guide.includes(`\`${name}`), name);
+  }
+});

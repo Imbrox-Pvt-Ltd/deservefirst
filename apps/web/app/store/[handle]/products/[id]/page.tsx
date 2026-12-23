@@ -6,6 +6,7 @@
  * Layer: web.
  */
 
+import { storeAddress } from '@deservefirst/config';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { ProductDetail } from '../../../../../components/ProductDetail';
 import { apiFetch, isNotFound } from '../../../../../lib/api';
@@ -77,6 +78,7 @@ export default async function ProductDetailPage({
 
     return (
       <ProductDetail
+        storeAddress={storeAddress(handle, process.env)}
         handle={handle}
         product={response.data}
         seo={seo}
