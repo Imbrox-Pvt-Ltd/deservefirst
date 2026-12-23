@@ -139,6 +139,33 @@ test('a moved address leads on, a listing is printed, and both languages have th
   assert.deepEqual((await ok('GET', at(entry, '/translations?locale=fr-FR'))).entries.map(({ outdated }) => outdated), [false, true, false]);
 });
 
+test('a list of texts is translated as a whole, one item a line, whatever their number', { skip }, async () => {
+  const list = await ok('POST', '/content/metaobject-definitions', {
+    type: `steps_${run}`, name: 'Steps', settings: { hasPages: true, address: `steps-${run}` },
+    fields: [
+      { key: 'name', name: 'Name', type: 'single_line_text' },
+      { key: 'steps', name: 'Steps', type: 'list.single_line_text', rules: { maxLength: 20 } },
+      { key: 'counts', name: 'Counts', type: 'list.integer' },
+    ],
+  });
+  const entry = await ok('POST', '/content/metaobjects', { definitionId: list.id, status: 'published', handle: 'pie', values: { name: 'Pie', steps: ['Slice', 'Bake'], counts: [1, 2] } });
+  const read = async () => (await ok('GET', at(entry, '/translations?locale=fr-FR'))).entries;
+  assert.deepEqual((await read()).map(({ field, source }) => [field, source]), [['handle', 'pie'], ['values.name', 'Pie'], ['values.steps', 'Slice\nBake']]);
+  const say = (steps) => owner('PATCH', at(entry, '/translations'), { locale: 'fr-FR', values: { 'values.steps': steps } });
+  const long = await say(`Couper\n${'x'.repeat(21)}`);
+  assert.equal(long.status, 422, 'each item keeps to the field’s length');
+  assert.ok((await say(' Couper \n\nCuire\r\nServir')).status < 300);
+  assert.equal((await read()).at(-1).value, 'Couper\nCuire\nServir');
+  const [english, french] = [await visit(`/pages/steps-${run}/pie`), await visit(`/fr-fr/pages/steps-${run}/pie`)];
+  assert.match(english.body, /Slice[^]*Bake/);
+  assert.match(french.body, /Couper[^]*Cuire[^]*Servir/);
+  assert.doesNotMatch(french.body, /Slice|Bake/);
+  await ok('PATCH', at(entry), { version: 1, values: { name: 'Pie', steps: ['Slice', 'Bake'], counts: [3] } });
+  assert.equal((await read()).at(-1).outdated, false, 'the same items sent again change nothing');
+  await ok('PATCH', at(entry), { version: 2, values: { name: 'Pie', steps: ['Slice', 'Fry'], counts: [3] } });
+  assert.equal((await read()).at(-1).outdated, true);
+});
+
 test('a fixed choice is translated in words of its own, and is still what lists filter by', { skip }, async () => {
   const level = await ok('POST', '/content/metaobject-definitions', {
     type: `level_${run}`, name: 'Level',

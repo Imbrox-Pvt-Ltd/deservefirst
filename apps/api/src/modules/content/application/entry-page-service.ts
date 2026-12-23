@@ -12,7 +12,10 @@ import {
   contentTypePath,
   entryPath,
   entryTranslationKey,
+  isTranslatedKind,
   publishesPages,
+  translatedValue,
+  translationSource,
 } from '@deservefirst/contracts';
 
 import {
@@ -32,7 +35,7 @@ import {
   checkedValue,
   ContentInvariantError,
   entryDisplayName,
-  holdsWords,
+  readFieldValue,
   translationTarget,
   valueCheck,
   type MetaobjectDefinition,
@@ -125,8 +128,9 @@ export class EntryPageService {
     const values = Object.fromEntries(
       Object.entries(sent).map(([field, value]) => {
         const target = targets.get(field);
-        const clean = target && holdsWords(target.type) ? (checkedValue(target, value, check) ?? '') : value;
-        return [field, field === 'handle' ? this.slugify(value) : clean];
+        if (!target || !isTranslatedKind(target.type)) return [field, field === 'handle' ? this.slugify(value) : value];
+        const stored = checkedValue(target, translatedValue(target.type, value), check);
+        return [field, stored === null ? '' : translationSource(readFieldValue(target.type, stored))];
       }),
     );
     const before = await this.parts.entries.translations.forOwner(id, locale);
@@ -161,8 +165,8 @@ export class EntryPageService {
     const sources = new Map([
       ['handle', entry.handle],
       ...definition.fields
-        .filter(({ type }) => holdsWords(type))
-        .map(({ key }): [string, string] => [entryTranslationKey(key), typeof entry.values[key] === 'string' ? String(entry.values[key]) : '']),
+        .filter(({ type }) => isTranslatedKind(type))
+        .map(({ key }): [string, string] => [entryTranslationKey(key), translationSource(entry.values[key])]),
     ]);
     return {
       port: this.parts.entries.translations,

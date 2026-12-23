@@ -17,6 +17,8 @@ import { mysqlStores, newStore, postgresStores, shopOn, within } from './content
 import { OWN_API_WANTED } from './own-api.mjs';
 import { skipNote } from './stack.mjs';
 
+const OWNER = { userId: 'u1', canPublish: true };
+
 const pg = String(process.env.DF_TEST_PG_DATABASE ?? '').trim();
 const ENGINES = [
   { name: 'MySQL', skip: !OWN_API_WANTED && skipNote('stack', 'API_TEST_URL and DATABASE_URL'), open: () => mysqlStores('_fields') },
@@ -44,7 +46,7 @@ for (const engine of ENGINES) {
 
     const type = (fields = FIELDS, from = shop) =>
       from.service.createDefinition({ type: `type_${++types}`, name: 'Type', fields, displayNameKey: fields[0].key });
-    const entry = (definitionId, values, from = shop) => from.service.createEntry({ definitionId, values });
+    const entry = (definitionId, values, from = shop) => from.service.createEntry({ definitionId, values }, OWNER);
     const namesFrom = async (typeId, address, from = shop) => {
       const { query, ...narrowed } = await from.lists.refine({ kind: 'entry', typeId }, listOf(address));
       const { entries } = await from.service.listEntries(typeId, query, narrowed);
@@ -159,9 +161,9 @@ for (const engine of ENGINES) {
 
         const held = await entry(id, { name: 'Held', sku: 'once' });
         await entry(id, { name: 'Capital', sku: 'ONCE' });
-        const again = await shop.service.updateEntry(held.id, 1, { values: { name: 'Held still', sku: 'once' } });
+        const again = await shop.service.updateEntry(held.id, 1, { values: { name: 'Held still', sku: 'once' } }, OWNER);
         assert.equal(again.version, 2);
-        await shop.service.deleteEntry(held.id);
+        await shop.service.deleteEntry(held.id, OWNER);
         await entry(id, { name: 'Next', sku: 'once' });
         const known = (source, values) => shop.index.taken({ kind: 'entry', typeId: id }, source, values);
         const [next] = (await names(id, 'query=values.name:Next')).ids;
@@ -183,7 +185,7 @@ for (const engine of ENGINES) {
         for (let at = 1; ; at += 1) {
           let left = at;
           const broken = shopOn(stores, { spoil: () => { if (--left === 0) throw new Error('lost connection'); } });
-          const saved = await broken.service.updateEntry(two.id, 1, { values: { name: 'Changed', stars: 9, sku: 'c', kin: [] } }).then(() => true, (error) => {
+          const saved = await broken.service.updateEntry(two.id, 1, { values: { name: 'Changed', stars: 9, sku: 'c', kin: [] } }, OWNER).then(() => true, (error) => {
             assert.match(error.message, /lost connection/);
             return false;
           });
@@ -217,7 +219,7 @@ for (const engine of ENGINES) {
         await Promise.all([
           finish(scope, another),
           finish(scope),
-          ...[1, 250, 420].map((at) => shop.service.updateEntry(made[at].id, 1, { values: { name: `N${at}`, stars: 100, sku: `S${at}` } })),
+          ...[1, 250, 420].map((at) => shop.service.updateEntry(made[at].id, 1, { values: { name: `N${at}`, stars: 100, sku: `S${at}` } }, OWNER)),
           entry(id, { name: 'New', stars: 100, sku: 'new' }),
         ]);
         const state = await shop.index.state(scope);
@@ -226,10 +228,10 @@ for (const engine of ENGINES) {
 
         // Two had one value before it had to be different: the later can be saved, not copied.
         const later = made[429];
-        const shown = await shop.service.updateEntry(later.id, 1, { status: 'published' });
+        const shown = await shop.service.updateEntry(later.id, 1, { status: 'published' }, OWNER);
         assert.equal(shown.status, 'published');
-        await assert.rejects(shop.service.updateEntry(made[5].id, 1, { values: { name: 'N5', sku: 'S0' } }), { reason: 'content.error.valueTaken' });
-        await shop.service.updateEntry(later.id, 2, { values: { name: 'N429', sku: 'own' } });
+        await assert.rejects(shop.service.updateEntry(made[5].id, 1, { values: { name: 'N5', sku: 'S0' } }, OWNER), { reason: 'content.error.valueTaken' });
+        await shop.service.updateEntry(later.id, 2, { values: { name: 'N429', sku: 'own' } }, OWNER);
         await agrees(id);
       }));
 

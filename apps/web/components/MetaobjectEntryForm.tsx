@@ -50,6 +50,10 @@ import { useStoreTime } from './StoreTime';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
 const DESCRIPTION_ADVICE = 320;
+/** How a field's words are typed in another language. A list has one item a line. */
+const KIND_OF_INPUT: Readonly<Record<string, 'lines' | 'rich'>> = {
+  rich_text: 'rich', multi_line_text: 'lines', 'list.single_line_text': 'lines',
+};
 
 export interface MetaobjectEntryFormProps {
   readonly handle: string;
@@ -376,9 +380,7 @@ export function MetaobjectEntryForm({
                   changedOnly
                   revision={record.version}
                   labelFor={(name) => translated(name)?.name ?? t('article.field.handle')}
-                  kindOf={(name) =>
-                    translated(name)?.type === 'rich_text' ? 'rich' : translated(name)?.type === 'multi_line_text' ? 'lines' : 'line'
-                  }
+                  kindOf={(name) => KIND_OF_INPUT[translated(name)?.type ?? ''] ?? 'line'}
                   read={(locale) => attempt(() => readTranslations('metaobjects', record.id, locale))}
                   save={(locale, values) =>
                     attempt(() => saveLongText(handle, 'translations', 'metaobjects', record.id, locale, values))
