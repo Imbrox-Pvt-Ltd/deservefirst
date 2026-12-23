@@ -59,7 +59,11 @@ async function firstEntries(type: ContentTypeRow, context: DropContext): Promise
 export const contentTypeFieldDrop = defineDrop<ContentTypeRow['fields'][number]>('content_type_field', {
   key: (field) => field.key,
   name: (field) => field.name,
-  type: (field) => field.type,
+  /** The word a theme meets as the type of an entry's own field. */
+  type: (field) =>
+    field.type
+      .replace(/^(list\.)?((?:single_line|multi_line|rich)_text)$/, '$1$2_field')
+      .replace(/^(list\.)?(integer|decimal)$/, '$1number_$2'),
 });
 
 /** Ours: what a theme needs to show entries of a type it was not written for. */
@@ -68,7 +72,6 @@ const typeDrop = defineDrop<ContentTypeRow>('content_type', {
   name: (type) => type.name,
   /** What its list is headed with. */
   title: (type) => type.settings.listTitle ?? type.name,
-  description: (type) => type.description ?? '',
   /** Its list page, or null when it has none. */
   url: (type, context) =>
     publishesPages(type.settings) ? `${context.rootPath ?? ''}${contentTypePath(type.settings.address)}` : null,

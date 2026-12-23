@@ -58,7 +58,8 @@
       "m10": "octobre",
       "m11": "novembre",
       "m12": "décembre"
-    }
+    },
+    "time": "{{ hour24 }} h {{ minute }}"
   },
   "sections": {
     "featured_posts": {
@@ -153,5 +154,11 @@
     "yes": "Oui",
     "no": "Non",
     "empty": "Ce champ personnalisé est vide ici, ou les visiteurs ne peuvent pas le voir. Rien ne s’affiche sur votre site."
+  },
+  "entries": {
+    "empty": "Rien n’a encore été publié ici.",
+    "all": "Tout voir",
+    "rating": "{{ rating }} sur {{ most }}",
+    "choose": "Indiquez un type de contenu qui a des entrées visibles. D’ici là, rien ne s’affiche sur votre site."
   }
 }

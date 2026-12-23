@@ -10,9 +10,10 @@
 
 import { ColorValue } from '../color-value';
 import { safeUrl } from '../safe-url';
+import { storeMoment } from '../store-moment';
 import { defineDrop, dropList, type DropContext } from './define';
 
-const partsOf = (value: unknown): Readonly<Record<string, unknown>> | null => {
+export const partsOf = (value: unknown): Readonly<Record<string, unknown>> | null => {
   let held = value;
   if (typeof held === 'string') {
     try {
@@ -43,6 +44,12 @@ export const ratingDrop = defineDrop<RatingRow>('rating', {
   scale_max: (row) => row.max,
 });
 
+/** The same rule as when it was saved, for what was saved before the rule: `//host` leaves the store. */
+const addressOf = (value: unknown): string => {
+  const url = typeof value === 'string' ? safeUrl(value) : '';
+  return /^\/[/\\]/.test(url) ? '' : url;
+};
+
 interface LinkRow {
   readonly text: string;
   readonly url: string;
@@ -66,7 +73,7 @@ function ratingOf(value: unknown, context: DropContext): unknown {
 
 function linkOf(value: unknown, context: DropContext): unknown {
   const parts = partsOf(value);
-  const url = safeUrl(typeof parts?.url === 'string' ? parts.url : '');
+  const url = addressOf(parts?.url);
   if (url === '') return null;
   const text = typeof parts?.text === 'string' && parts.text.trim() !== '' ? parts.text : url;
   return printsAs(fieldLinkDrop({ text, url }, context), url);
@@ -76,7 +83,10 @@ const READERS: Readonly<Record<string, (value: unknown, context: DropContext) =>
   color: (value) => ColorValue.from(value),
   rating: ratingOf,
   link: linkOf,
-  url: (value) => (typeof value === 'string' ? safeUrl(value) : null),
+  url: addressOf,
+  // One stored without a zone is UTC, not whatever the server is set to.
+  date_time: (value, { timeZone }) =>
+    storeMoment(/(?:z|[+-]\d{2}:?\d{2})$/i.test(String(value)) ? value : `${String(value)}Z`, timeZone),
 };
 
 /** What `field.value` is. */

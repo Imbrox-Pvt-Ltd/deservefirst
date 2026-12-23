@@ -50,6 +50,8 @@ export interface RenderContext {
   readonly moneyFormats: MoneyFormats;
 
   readonly locale: string;
+  /** The store's zone, which `date` shows the present and timestamps in. UTC when absent. */
+  readonly timeZone?: string | null;
   /**
    * The prefix every path on this page hangs off — `/fr-ca`, or `''`
    * (**B53-005**).

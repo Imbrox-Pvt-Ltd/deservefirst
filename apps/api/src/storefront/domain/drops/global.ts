@@ -26,7 +26,7 @@ export interface ShopRow {
   readonly handle: string;
   readonly domain: string;
   readonly currency: string;
-  /** The zone its clock is in. */
+  /** The store's own zone, as its settings name it. */
   readonly timeZone?: string;
   readonly description?: string | null;
   readonly email?: string | null;

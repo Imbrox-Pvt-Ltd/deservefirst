@@ -26,6 +26,7 @@
 import { defineDrop, dropList, pending } from './define';
 import { currencyDrop } from './localization';
 import { unitPriceOf, type UnitPricing } from '../unit-pricing';
+import { storeMoment } from '../store-moment';
 
 export interface LineItemRow {
   readonly id: string;
@@ -120,12 +121,6 @@ function minorUnits(value: unknown): number {
   if (value === null || value === undefined || value === '') return 0;
   const numeric = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(numeric) ? numeric : 0;
-}
-
-function isoOrNull(value: unknown): string | null {
-  if (!value) return null;
-  const date = value instanceof Date ? value : new Date(String(value));
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 /**
@@ -428,7 +423,7 @@ export const orderDrop = defineDrop<OrderRow>('order', {
   // The customer's own message. See `customerNote` on the row for why the
   // projection is named differently from the column.
   note: (order) => order.customerNote ?? '',
-  created_at: (order) => isoOrNull(order.createdAt),
-  quote_expires_at: (order) => isoOrNull(order.quoteExpiresAt),
+  created_at: (order, context) => storeMoment(order.createdAt, context.timeZone),
+  quote_expires_at: (order, context) => storeMoment(order.quoteExpiresAt, context.timeZone),
   url: (order) => `/account/orders/${order.id}`,
 });

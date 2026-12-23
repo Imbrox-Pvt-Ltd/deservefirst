@@ -47,10 +47,17 @@ export function toDate(value: unknown): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** The offset a written moment names, in minutes ahead of UTC. */
+export function offsetIn(written: unknown): number {
+  const found = typeof written === 'string' ? /([+-])(\d{2}):?(\d{2})$/.exec(written) : null;
+  return found ? (found[1] === '-' ? -1 : 1) * (Number(found[2]) * 60 + Number(found[3])) : 0;
+}
+
 const pad = (value: number, width = 2): string => String(value).padStart(width, '0');
 
-/** Formats a date with the strftime directives themes use. */
-export function strftime(date: Date, format: string): string {
+/** Formats an instant with the strftime directives themes use, on a clock so many minutes ahead of UTC. */
+export function strftime(instant: Date, format: string, ahead = 0): string {
+  const date = new Date(instant.getTime() + ahead * 60_000);
   const hours = date.getUTCHours();
 
   const directives: Readonly<Record<string, () => string>> = {
@@ -72,9 +79,9 @@ export function strftime(date: Date, format: string): string {
     h: () => (MONTHS[date.getUTCMonth()] as string).slice(0, 3),
     A: () => DAYS[date.getUTCDay()] as string,
     a: () => (DAYS[date.getUTCDay()] as string).slice(0, 3),
-    s: () => String(Math.floor(date.getTime() / 1000)),
-    Z: () => 'UTC',
-    z: () => '+0000',
+    s: () => String(Math.floor(instant.getTime() / 1000)),
+    Z: () => (ahead === 0 ? 'UTC' : offsetOf(ahead)),
+    z: () => offsetOf(ahead),
     F: () => `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`,
     T: () => `${pad(hours)}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())}`,
     '%': () => '%',
@@ -89,6 +96,9 @@ export function strftime(date: Date, format: string): string {
     return dash === '-' ? out.replace(/^0+(?=\d)/, '') : out;
   });
 }
+
+const offsetOf = (ahead: number): string =>
+  `${ahead < 0 ? '-' : '+'}${pad(Math.trunc(Math.abs(ahead) / 60))}${pad(Math.abs(ahead) % 60)}`;
 
 function dayOfYear(date: Date): number {
   const start = Date.UTC(date.getUTCFullYear(), 0, 0);
