@@ -26,6 +26,7 @@ import {
   portTheme,
 } from '../src/theme.mjs';
 import { createMigration, generateMigration, markApplied, migrate, migrateStatus } from '../src/migrate.mjs';
+import { createOperator, promptPassword } from '../src/create-operator.mjs';
 import { composeRoutes, formatRoutes } from '../src/routes.mjs';
 import { seed } from '../src/seed.mjs';
 import { printUpgradeReport, upgradeStarterTheme } from '../src/upgrade-starter-theme.mjs';
@@ -112,6 +113,7 @@ ${cyan('platform')} — DeserveFirst module tooling
   ${cyan('module:enable')} <mod>    Make a module available again  [--store=handle]
   ${cyan('module:disable')} <mod>   Take a module away             [--store=handle] --reason=".."
   ${cyan('module:states')}          Show what is enabled, and where the decision was made
+  ${cyan('operator:create')} <email> The first platform operator, by a one-time link  [--prompt] [--add]
   ${cyan('theme:check')} <dir>   What in this theme will not run here, and why
   ${cyan('theme:properties')} <dir>  Which properties it reads that no drop declares
   ${cyan('storefront:objects')}      The object reference, generated from the drops
@@ -583,6 +585,40 @@ switch (command) {
         console.error(red(`\n${command} failed: ${error.message}`));
         process.exit(1);
       });
+    break;
+  }
+  case 'operator:create': {
+    const known = /^--(add|prompt|web=.+|url=.+)$/;
+    const flag = (name) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
+    const names = args.filter((arg) => !arg.startsWith('--'));
+    const webUrl = flag('web') ?? process.env.WEB_PUBLIC_URL;
+    try {
+      // Not repeated back: what was typed here may be a password.
+      if (names.length !== 1 || args.some((arg) => arg.startsWith('--') && !known.test(arg))) {
+        throw new Error(
+          'Usage: operator:create <email> [--prompt] [--add] [--web=https://admin.example.com] [--url=]. ' +
+            'A password is never an argument: use the link, or --prompt.',
+        );
+      }
+      const result = await createOperator(ROOT, {
+        email: names[0],
+        add: args.includes('--add'),
+        password: args.includes('--prompt') ? promptPassword : undefined,
+        webUrl: webUrl ?? 'http://localhost:5200',
+        url: flag('url'),
+      });
+      console.log(green(`\n${result.email} is ${result.renewed ? 'still' : 'now'} a platform operator.`));
+      if (result.link) {
+        console.log(`\n  Open this once, within ${result.expiresInMinutes} minutes, to set the password:\n\n  ${result.link}\n`);
+        console.log(dim('  Too late? Run the same command again for a new link.'));
+        if (!webUrl) console.log(yellow('  WEB_PUBLIC_URL is not set, so the link names localhost. Pass --web= for another address.'));
+      } else if (!result.created && !result.renewed) {
+        console.log(dim('  They already had an account, and sign in with its password.'));
+      }
+    } catch (error) {
+      console.error(red(`\noperator:create failed: ${error.message}`));
+      process.exit(1);
+    }
     break;
   }
   case 'module:states': {

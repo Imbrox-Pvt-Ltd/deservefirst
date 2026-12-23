@@ -58,6 +58,26 @@ A store created through the normal screens opens with the Folio theme and both
 menus. Folio is read from `tools/platform-cli/blog-theme`, so deploy that folder
 or point `DF_DEFAULT_THEME` at a copy.
 
+### The first operator
+
+Nobody can open the operator screens until one exists:
+
+```
+P operator:create owner@example.com
+```
+
+It prints a link that works once, for 30 minutes, to set the password. The link
+starts with `WEB_PUBLIC_URL`; pass `--web=https://admin.example.com` to name
+another address. If it expires, run the same command again for a new one.
+
+- `--prompt` asks for the password on the terminal, without showing it, instead
+  of printing a link. A password is never an argument.
+- `--add` is needed for every operator after the first.
+- A person who already has a confirmed account becomes an operator and keeps
+  their password.
+
+Each run is recorded in `operator_actions`, with the system account that ran it.
+
 `P seed` is for development only.
 
 ## Release setup: publishing only
