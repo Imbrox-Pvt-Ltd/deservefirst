@@ -166,6 +166,7 @@ import {
   SettingsService,
   SqlWebhookDeliveryRepository,
   SqlWebhookSubscriptionRepository,
+  AppNotices,
   WebhookDeliveryService,
   buildRouteRegistry,
   assertWebhookUrlValid,
@@ -494,6 +495,9 @@ export interface Platform {
   /** Home and the other slots, composed from what the modules contribute. */
   readonly dashboard: DashboardService;
   readonly webhooks: WebhookDeliveryService;
+  readonly appNotices: AppNotices;
+  /** What somebody holds, with the narrower permissions their broad ones include. */
+  withImplied(held: readonly string[]): readonly string[];
   /**
    * Sends what is due, across every store.
    *
@@ -1777,7 +1781,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    */
   const webhookSubscriptions = new SqlWebhookSubscriptionRepository(executor, dialect);
   const webhookDeliveries = new SqlWebhookDeliveryRepository(executor, dialect);
+  const appNotices = new AppNotices({
+    events: () => registry.events(),
+    app: async (appId, storeId) => {
+      const app = await appService.hearingOn(appId, storeId);
+      return app && { ...app, permissions: registry.withImplied(app.permissions) };
+    },
+    subscriptions: webhookSubscriptions,
+  });
   const webhooks = new WebhookDeliveryService({
+    appNotices,
     subscriptions: webhookSubscriptions,
     deliveries: webhookDeliveries,
     transport: httpTransport({ allowLoopback: webhookLoopback }),
@@ -3182,6 +3195,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     settings,
     dashboard,
     webhooks,
+    appNotices,
+    withImplied: (held) => registry.withImplied(held),
     drainWebhooks,
     webhookSubscriptions,
     webhookDeliveries,

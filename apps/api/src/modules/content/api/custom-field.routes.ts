@@ -21,7 +21,7 @@ import {
 import type { RouteDefinition, RouteRequest } from '../../../core/http/controller';
 import type { CustomFieldService, MetaobjectService, RecordFields, RecordKind, RecordLabel } from '../application';
 import { ContentInvariantError } from '../domain';
-import { acceptOnly, fieldReader, listOf } from './accept';
+import { acceptOnly, assertAppMay, fieldReader, listOf } from './accept';
 import { yesNo } from './blog.routes';
 
 function ownerFrom(value: unknown): FieldOwner {
@@ -82,7 +82,7 @@ export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefi
       /** Entries of one content type to choose from. `?search=` narrows by name. */
       method: 'GET',
       path: '/metaobject-definitions/:id/choices',
-      permission: 'content.read',
+      permission: 'content.entries.read',
       handle: async (request) =>
         metaobjects.choices(request.params.id!, request.query.get('search') ?? ''),
     },
@@ -153,14 +153,15 @@ export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefi
       /** Fields taken off a content type whose values are still stored. */
       method: 'GET',
       path: '/metaobject-definitions/:id/hidden-fields',
-      permission: 'content.definitions.manage',
+      permission: 'content.types.manage',
       handle: async (request) => metaobjects.hiddenFields(request.params.id!),
     },
     {
       method: 'DELETE',
       path: '/metaobject-definitions/:id/hidden-fields/:key',
-      permission: 'content.definitions.manage',
+      permission: 'content.types.manage',
       handle: async (request) => {
+        assertAppMay(request, 'content.entries.manage');
         await metaobjects.eraseHiddenField(request.params.id!, request.params.key!, seenCount(request, 'records'));
         return { deleted: true };
       },

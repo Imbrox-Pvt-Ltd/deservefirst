@@ -1080,10 +1080,12 @@ const updated = (
 });
 
 /** The refusal the platform's own permission check gives, for a check made here. */
-export const publishNotAllowed = (): Error =>
-  Object.assign(new Error('This action needs "content.publish".'), {
+export const permissionMissing = (permission: string): Error =>
+  Object.assign(new Error(`This action needs "${permission}".`), {
     status: 403,
     code: 'forbidden',
     reason: 'access.denied.permissionMissing',
-    params: { permission: 'content.publish' },
+    params: { permission },
   });
+
+export const publishNotAllowed = (): Error => permissionMissing('content.publish');

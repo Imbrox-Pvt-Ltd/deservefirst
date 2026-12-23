@@ -58,6 +58,12 @@ export interface PermissionDeclaration {
   readonly description: string;
   /** Which role categories may be granted this permission (see roles.ts). */
   readonly categories: readonly string[];
+  /**
+   * Broader permissions that already hold this one. A narrow permission made
+   * for apps names them, and everybody who had the broad one keeps what they
+   * could do.
+   */
+  readonly impliedBy?: readonly string[];
 }
 
 /**
@@ -288,6 +294,8 @@ export interface EventDeclaration {
   readonly label: string;
   readonly description: string;
   readonly direction: 'emits' | 'consumes';
+  /** What an app must be allowed to read to be told of this. Without one, no app is. */
+  readonly permission?: string;
 }
 
 export interface WebhookDeclaration {

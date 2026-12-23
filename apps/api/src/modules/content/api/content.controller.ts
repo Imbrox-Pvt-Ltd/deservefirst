@@ -22,8 +22,8 @@ import type {
   FileLabel,
 } from '../application';
 import { entryReferences, referenceLabels } from '../application';
-import { acceptOnly, fieldReader, fieldValuesFrom, listOf, refusePageStatus } from './accept';
-import { actorOf, blogRoutes, previewLink, yesNo, type BlogServices } from './blog.routes';
+import { acceptOnly, assertAppMay, fieldReader, fieldValuesFrom, listOf, mayAlso, refusePageStatus } from './accept';
+import { actorOf, blogRoutes, entryActorOf, previewLink, yesNo, type BlogServices } from './blog.routes';
 import { customFieldRoutes, type RecordLookup } from './custom-field.routes';
 import { entryHistoryRoutes } from './entry-history.routes';
 import { entryImportRoutes } from './entry-import.routes';
@@ -528,14 +528,14 @@ export function contentController(services: ContentServices): ModuleController {
     {
       method: 'GET',
       path: '/metaobject-definitions/:id/detail',
-      permission: 'content.read',
+      permission: 'content.types.read',
       handle: async (request) =>
         toDefinitionDto(await metaobjects.getDefinition(request.params.id!)),
     },
     {
       method: 'POST',
       path: '/metaobject-definitions',
-      permission: 'content.definitions.manage',
+      permission: 'content.types.manage',
       status: 201,
       handle: async (request) => {
         const { body } = request;
@@ -554,7 +554,7 @@ export function contentController(services: ContentServices): ModuleController {
     {
       method: 'PATCH',
       path: '/metaobject-definitions/:id',
-      permission: 'content.definitions.manage',
+      permission: 'content.types.manage',
       handle: async (request) => {
         const { body } = request;
         return toDefinitionDto(
@@ -573,10 +573,13 @@ export function contentController(services: ContentServices): ModuleController {
       /** `entries` is how many the person was told would go with it. */
       method: 'DELETE',
       path: '/metaobject-definitions/:id',
-      permission: 'content.definitions.manage',
+      permission: 'content.types.manage',
       handle: async (request) => {
         const seen = request.query.get('entries');
-        await metaobjects.deleteDefinition(request.params.id!, seen !== null && /^\d+$/.test(seen) ? Number(seen) : -1);
+        const count = seen !== null && /^\d+$/.test(seen) ? Number(seen) : -1;
+        // The entries go with it, and an app may have been given the types alone.
+        if (count !== 0) assertAppMay(request, 'content.entries.manage');
+        await metaobjects.deleteDefinition(request.params.id!, count);
         return { deleted: true };
       },
     },
@@ -585,14 +588,14 @@ export function contentController(services: ContentServices): ModuleController {
       // would mean guessing which field names each row.
       method: 'GET',
       path: '/metaobject-definitions/:id/entries',
-      permission: 'content.read',
+      permission: 'content.entries.read',
       handle: async (request) => {
         const { definition, entries, total } = await metaobjects.listEntries(
           request.params.id!,
           parseListQuery(request.query),
         );
         return {
-          definition: toDefinitionDto(definition),
+          definition: typeFor(request, definition),
           entries: entries.nodes.map((entry) => toEntryDto(definition, entry)),
           pageInfo: entries.pageInfo,
           /** Of the whole type, whatever the list was narrowed to. */
@@ -605,7 +608,7 @@ export function contentController(services: ContentServices): ModuleController {
     {
       method: 'GET',
       path: '/metaobjects/:id/detail',
-      permission: 'content.read',
+      permission: 'content.entries.read',
       handle: async (request) => {
         const { definition, entry } = await metaobjects.getEntry(request.params.id!);
         const named = await referenceLabels(entryReferences(definition, entry.values), {
@@ -614,7 +617,7 @@ export function contentController(services: ContentServices): ModuleController {
           records: (kind, ids) => services.recordLabels.named(kind, ids),
         }, fieldReader(request));
         return {
-          definition: toDefinitionDto(definition),
+          definition: typeFor(request, definition),
           entry: toEntryDto(definition, entry),
           ...named,
         };
@@ -624,7 +627,7 @@ export function contentController(services: ContentServices): ModuleController {
       method: 'POST',
       path: '/metaobjects',
       bodyLimit: RICH_TEXT_REQUEST_BYTES,
-      permission: 'content.manage',
+      permission: 'content.entries.manage',
       status: 201,
       handle: async (request) => {
         const { body } = request;
@@ -633,7 +636,7 @@ export function contentController(services: ContentServices): ModuleController {
           handle: body.handle === undefined ? undefined : String(body.handle),
           values: fieldValuesFrom(body.values, 'values') ?? {},
           ...(await visibilityOf(request)),
-        }, actorOf(request));
+        }, entryActorOf(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
       },
     },
@@ -651,7 +654,7 @@ export function contentController(services: ContentServices): ModuleController {
       method: 'PATCH',
       path: '/metaobjects/:id',
       bodyLimit: RICH_TEXT_REQUEST_BYTES,
-      permission: 'content.manage',
+      permission: 'content.entries.manage',
       handle: async (request) => {
         const { body } = request;
         const entry = await metaobjects.updateEntry(request.params.id!, expectedVersion(request), {
@@ -659,14 +662,14 @@ export function contentController(services: ContentServices): ModuleController {
           handle: body.handle === undefined ? undefined : String(body.handle),
           createRedirect: yesNo(body, 'createRedirect'),
           ...(await visibilityOf(request)),
-        }, actorOf(request));
+        }, entryActorOf(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
       },
     },
     {
       method: 'DELETE',
       path: '/metaobjects/:id',
-      permission: 'content.manage',
+      permission: 'content.entries.manage',
       handle: async (request) => {
         await metaobjects.deleteEntry(request.params.id!);
         return { deleted: true };
@@ -678,6 +681,10 @@ export function contentController(services: ContentServices): ModuleController {
     ...entryPageRoutes(services),
   ]);
 }
+
+/** The type an entry is of, for a caller who may see types. An app may have been given the entries alone. */
+const typeFor = (request: RouteRequest, definition: MetaobjectDefinition) =>
+  mayAlso(request, 'content.types.read') ? toDefinitionDto(definition) : null;
 
 function menuItems(value: unknown) {
   const items = listOf(value, 'items');

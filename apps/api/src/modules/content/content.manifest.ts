@@ -476,6 +476,12 @@ export const contentManifest: ModuleManifest = {
     { key: 'content.manage', label: 'Manage content', description: 'Create and edit pages and entries.', categories: ['organization', 'store'] },
     { key: 'content.publish', label: 'Publish content', description: 'Make pages publicly visible.', categories: ['organization', 'store'] },
     { key: 'content.definitions.manage', label: 'Manage content types', description: 'Define new content types and their fields.', categories: ['organization'] },
+    // Narrower than a role needs: these are what an app is given, and whoever holds the broad one holds them.
+    { key: 'content.entries.read', label: 'View entries', description: 'Read the entries of content types.', categories: [], impliedBy: ['content.read'] },
+    { key: 'content.entries.manage', label: 'Manage entries', description: 'Create, edit and delete entries.', categories: [], impliedBy: ['content.manage'] },
+    { key: 'content.entries.publish', label: 'Publish entries', description: 'Show entries to visitors, or hide them.', categories: [], impliedBy: ['content.publish'] },
+    { key: 'content.types.read', label: 'View content types', description: 'See content types and their fields.', categories: [], impliedBy: ['content.read'] },
+    { key: 'content.types.manage', label: 'Change content types', description: 'Create, change and delete content types.', categories: [], impliedBy: ['content.definitions.manage'] },
   ],
 
   apiScopes: [
@@ -488,6 +494,31 @@ export const contentManifest: ModuleManifest = {
       key: 'write_content', label: 'Manage content', family: 'Admin API', feature: 'Content',
       access: 'write', description: 'Create and change pages and metaobject entries.',
       grants: ['content.read', 'content.manage', 'content.publish'],
+    },
+    {
+      key: 'read_metaobjects', label: 'View entries', family: 'Admin API', feature: 'Entries of content types',
+      access: 'read', description: 'Read entries, drafts included.',
+      grants: ['content.entries.read'],
+    },
+    {
+      key: 'write_metaobjects', label: 'Manage entries', family: 'Admin API', feature: 'Entries of content types',
+      access: 'write', description: 'Create, change and delete entries. New ones stay drafts.',
+      grants: ['content.entries.read', 'content.entries.manage'],
+    },
+    {
+      key: 'publish_metaobjects', label: 'Publish entries', family: 'Admin API', feature: 'Entries of content types',
+      access: 'write', description: 'Show entries to visitors, or hide them. Needs managing entries as well.',
+      grants: ['content.entries.publish'],
+    },
+    {
+      key: 'read_metaobject_definitions', label: 'View content types', family: 'Admin API', feature: 'Content types',
+      access: 'read', description: 'See content types and their fields.',
+      grants: ['content.types.read'],
+    },
+    {
+      key: 'write_metaobject_definitions', label: 'Manage content types', family: 'Admin API', feature: 'Content types',
+      access: 'write', description: 'Create and change content types, and delete ones without entries.',
+      grants: ['content.types.read', 'content.types.manage'],
     },
   ],
 
@@ -507,14 +538,14 @@ export const contentManifest: ModuleManifest = {
     { type: 'content.comment.submitted', version: 1, label: 'Comment submitted', description: 'A visitor commented on a blog post.', direction: 'emits' },
     { type: 'content.comment.published', version: 1, label: 'Comment published', description: 'A comment became visible on the storefront.', direction: 'emits' },
     { type: 'content.comment.hidden', version: 1, label: 'Comment hidden', description: 'A visible comment was marked as spam or deleted.', direction: 'emits' },
-    { type: 'content.definition.created', version: 1, label: 'Content type created', description: 'A merchant defined a new content type — no migration involved.', direction: 'emits' },
-    { type: 'content.definition.updated', version: 1, label: 'Content type changed', description: 'The fields or settings of a content type changed; carries the address before and after.', direction: 'emits' },
-    { type: 'content.definition.deleted', version: 1, label: 'Content type deleted', description: 'A content type and its entries were removed.', direction: 'emits' },
-    { type: 'content.entry.created', version: 1, label: 'Entry created', description: 'An entry of a content type was started.', direction: 'emits' },
-    { type: 'content.entry.updated', version: 1, label: 'Entry updated', description: 'An entry changed.', direction: 'emits' },
-    { type: 'content.entry.published', version: 1, label: 'Entry published', description: 'An entry became visible to readers.', direction: 'emits' },
-    { type: 'content.entry.unpublished', version: 1, label: 'Entry hidden', description: 'A visible entry was hidden.', direction: 'emits' },
-    { type: 'content.entry.deleted', version: 1, label: 'Entry deleted', description: 'An entry was removed.', direction: 'emits' },
+    { type: 'content.definition.created', version: 1, label: 'Content type created', description: 'A merchant defined a new content type — no migration involved.', direction: 'emits', permission: 'content.types.read' },
+    { type: 'content.definition.updated', version: 1, label: 'Content type changed', description: 'The fields or settings of a content type changed; carries the address before and after.', direction: 'emits', permission: 'content.types.read' },
+    { type: 'content.definition.deleted', version: 1, label: 'Content type deleted', description: 'A content type and its entries were removed.', direction: 'emits', permission: 'content.types.read' },
+    { type: 'content.entry.created', version: 1, label: 'Entry created', description: 'An entry of a content type was started.', direction: 'emits', permission: 'content.entries.read' },
+    { type: 'content.entry.updated', version: 1, label: 'Entry updated', description: 'An entry changed.', direction: 'emits', permission: 'content.entries.read' },
+    { type: 'content.entry.published', version: 1, label: 'Entry published', description: 'An entry became visible to readers.', direction: 'emits', permission: 'content.entries.read' },
+    { type: 'content.entry.unpublished', version: 1, label: 'Entry hidden', description: 'A visible entry was hidden.', direction: 'emits', permission: 'content.entries.read' },
+    { type: 'content.entry.deleted', version: 1, label: 'Entry deleted', description: 'An entry was removed.', direction: 'emits', permission: 'content.entries.read' },
     { type: 'content.field_definition.changed', version: 1, label: 'Custom field changed', description: 'A custom field of posts, pages or blogs was added, changed or removed.', direction: 'emits' },
   ],
 

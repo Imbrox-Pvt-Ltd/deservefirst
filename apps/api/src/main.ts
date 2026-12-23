@@ -510,7 +510,7 @@ async function start(): Promise<void> {
         userId: caller.userId as UserId | null,
         organizationId: null,
         roleKeys: [],
-        permissions: [...caller.permissions],
+        permissions: [...platform.withImplied(caller.permissions)],
       };
 
       // Stashed for the onResponse hook, which runs after the handler and would
@@ -537,7 +537,7 @@ async function start(): Promise<void> {
       organizationId: identity.organizationId as OrganizationId | null,
       storeId: identity.storeId,
       roleKeys: [...identity.roleKeys],
-      permissions: [...identity.permissions],
+      permissions: [...platform.withImplied(identity.permissions)],
       // Carried from the session rather than assumed: `base` defaults to
       // `member`, and an operator that silently stayed a member would be
       // refused by its own guard.
@@ -3532,6 +3532,52 @@ async function start(): Promise<void> {
         balanceUsed: toDecimalString(charge.balanceUsed),
         currency: charge.balanceUsed.currency,
       };
+    }),
+  );
+
+  /**
+   * What an app is told about on the store it is calling for.
+   *
+   * Authorised by the token, as billing is: it names one app and one store.
+   * What may be asked for follows from the scopes the merchant agreed to.
+   */
+  const appOwnNotices = async (
+    request: FastifyRequest,
+    reply: FastifyReply,
+    run: (appId: string, storeId: StoreId) => Promise<unknown>,
+  ) => {
+    const context = await contextFor(request as never);
+    if (context.actorType !== 'app' || !context.appId || context.storeId === null) {
+      return reply.status(403).send(
+        failure(
+          [apiError('forbidden', 'For apps only', 'Only an installed app can choose what it is told about.')],
+          { requestId: context.requestId },
+        ),
+      );
+    }
+    await platform.access.assertModule('apps', context.storeId);
+    await enforceAppBudget(context, 'platform');
+    const payload = await withRequestContext(context, () =>
+      run(context.appId as string, context.storeId as StoreId),
+    );
+    return success(payload, { requestId: context.requestId });
+  };
+
+  const OWN_WEBHOOKS = `/${API_VERSION}/apps/installations/self/webhooks`;
+  app.get(OWN_WEBHOOKS, async (request, reply) =>
+    appOwnNotices(request, reply, (appId, storeId) => platform.appNotices.offered(storeId, appId)),
+  );
+  app.post(OWN_WEBHOOKS, async (request, reply) =>
+    appOwnNotices(request, reply, async (appId, storeId) => {
+      const { eventType } = (request.body ?? {}) as { eventType?: unknown };
+      await platform.appNotices.subscribe(storeId, appId, String(eventType ?? ''));
+      return platform.appNotices.offered(storeId, appId);
+    }),
+  );
+  app.delete(`${OWN_WEBHOOKS}/:eventType`, async (request, reply) =>
+    appOwnNotices(request, reply, async (appId, storeId) => {
+      await platform.appNotices.unsubscribe(storeId, appId, (request.params as { eventType: string }).eventType);
+      return platform.appNotices.offered(storeId, appId);
     }),
   );
 

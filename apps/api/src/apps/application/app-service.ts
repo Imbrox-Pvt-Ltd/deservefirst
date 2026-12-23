@@ -489,6 +489,20 @@ export class AppService {
       .map((entry) => entry.installation.appId);
   }
 
+  /** Where an app is told of things on a store, and what it may read there. Null once it is gone or stopped. */
+  async hearingOn(appId: string, storeId: StoreId) {
+    const [app, installation] = await Promise.all([
+      this.ports.apps.findApp(appId),
+      this.ports.apps.findInstallation(appId, storeId),
+    ]);
+    if (!app || !installation || !appCodeMayRun(app.status, installation.status)) return null;
+    return {
+      url: app.webhookUrl,
+      secret: app.webhookSecret,
+      permissions: permissionsForScopes(installation.grantedScopes, (key) => this.scope(key)?.grants ?? []),
+    };
+  }
+
   /**
    * Removes an app. Revokes its tokens in the same call.
    *

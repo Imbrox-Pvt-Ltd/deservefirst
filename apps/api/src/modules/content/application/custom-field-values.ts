@@ -72,6 +72,8 @@ export interface FieldReferencePorts {
 /** Whether this caller may look in the file library. Absent means yes. */
 export interface FieldReader {
   readonly canSeeFiles?: boolean;
+  /** Pages, posts and blogs, drafts among them. */
+  readonly canSeeContent?: boolean;
 }
 
 /** Checked and ready to store. */
@@ -273,7 +275,7 @@ export async function referenceLabels(
   const ids = (kind: FieldReference['kind']) => [...new Set(references.filter((one) => one.kind === kind).map(({ id }) => id))];
   const entryIds = ids('entry');
   const records = async (kind: RecordKind) => {
-    const named = ids(kind);
+    const named = reader.canSeeContent === false ? [] : ids(kind);
     return named.length === 0 ? [] : ((await look.records?.(kind, named)) ?? []);
   };
   const files = reader.canSeeFiles === false ? [] : await Promise.all(ids('file').map(look.file));

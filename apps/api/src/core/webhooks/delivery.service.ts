@@ -68,6 +68,11 @@ export interface DeliveryOptions {
   readonly isModuleAvailable?: (storeId: StoreId, moduleId: string) => Promise<boolean>;
   /** A suspended store sends nothing. Absent means no store ever is. */
   readonly isStoreSuspended?: (storeId: StoreId) => Promise<boolean>;
+  /** Which of the store's own events its apps may be told of. Absent means none. */
+  readonly appNotices?: {
+    isGuarded(eventType: string): boolean;
+    mayHear(storeId: StoreId, appId: string, eventType: string): Promise<boolean>;
+  };
 }
 
 export class WebhookDeliveryService {
@@ -102,10 +107,19 @@ export class WebhookDeliveryService {
     // An app-scoped endpoint hears only about its own app. A store's own
     // endpoint hears everything — see `deliversTo`.
     const subject = (input.payload ?? {}) as { appId?: string | null };
-    const listening = (await this.options.subscriptions.listening(input.storeId, input.eventType))
+    const active = (await this.options.subscriptions.listening(input.storeId, input.eventType))
       .filter(isListening)
-      .filter((subscription) => subscription.appId === null || appsAvailable)
-      .filter((subscription) => deliversTo(subscription, subject));
+      .filter((subscription) => subscription.appId === null || appsAvailable);
+    const listening: WebhookSubscription[] = [];
+    for (const subscription of active) {
+      const { appId } = subscription;
+      const notices = this.options.appNotices;
+      const heard =
+        appId !== null && notices?.isGuarded(input.eventType)
+          ? await notices.mayHear(input.storeId, appId, input.eventType)
+          : deliversTo(subscription, subject);
+      if (heard) listening.push(subscription);
+    }
 
     const body = webhookBody({
       eventId: input.eventId,
@@ -158,7 +172,7 @@ export class WebhookDeliveryService {
         held += 1;
         continue;
       }
-      const result = await this.attempt(entry.delivery);
+      const result = await this.attempt(entry.delivery, entry.storeId);
       if (result.status === 'delivered') delivered += 1;
       if (result.status === 'dead') dead += 1;
     }
@@ -191,11 +205,17 @@ export class WebhookDeliveryService {
    * it may have been paused, re-pointed or disabled since — and sending to a URL
    * the merchant has just removed is exactly the surprise this avoids.
    */
-  async attempt(delivery: WebhookDelivery): Promise<WebhookDelivery> {
+  async attempt(delivery: WebhookDelivery, storeId?: StoreId): Promise<WebhookDelivery> {
     const subscription = await this.options.subscriptions.findById(delivery.subscriptionId);
     // An empty key signs without complaint, and anybody could forge the result.
     const unsigned = subscription !== null && subscription.secret.length < MIN_SECRET_LENGTH;
-    if (!subscription || !isListening(subscription) || unsigned) {
+    const notices = this.options.appNotices;
+    // The merchant may have taken the app's access back while this was waiting.
+    const unheard =
+      subscription !== null && subscription.appId !== null && storeId !== undefined &&
+      notices !== undefined && notices.isGuarded(delivery.eventType) &&
+      !(await notices.mayHear(storeId, subscription.appId, delivery.eventType));
+    if (!subscription || !isListening(subscription) || unsigned || unheard) {
       const stopped: WebhookDelivery = {
         ...delivery,
         status: 'dead',
@@ -203,7 +223,9 @@ export class WebhookDeliveryService {
           ? 'the subscription was removed'
           : unsigned
             ? 'the subscription has no signing secret — remove it and add it again'
-            : `the subscription is ${subscription.status}`,
+            : unheard
+              ? 'the app may no longer read this'
+              : `the subscription is ${subscription.status}`,
         nextAttemptAt: null,
       };
       await this.options.deliveries.save(stopped);
@@ -262,7 +284,7 @@ export class WebhookDeliveryService {
     };
 
     await this.options.deliveries.create(found.storeId, copy);
-    return this.attempt(copy);
+    return this.attempt(copy, found.storeId);
   }
 }
 

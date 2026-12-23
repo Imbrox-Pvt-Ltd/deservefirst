@@ -10,7 +10,7 @@
  */
 
 import type { RouteRequest } from '../../../core/http/controller';
-import type { FieldReader, FieldValues } from '../application';
+import { permissionMissing, type FieldReader, type FieldValues } from '../application';
 import { ContentInvariantError } from '../domain';
 
 type Body = Readonly<Record<string, unknown>>;
@@ -50,4 +50,18 @@ export function fieldValuesFrom(value: unknown, within = 'fields'): FieldValues 
 /** What this caller may be shown of a field that points somewhere else. */
 export const fieldReader = (request: RouteRequest): FieldReader => ({
   canSeeFiles: request.context.permissions.includes('files.read'),
+  canSeeContent: mayAlso(request, 'content.read'),
 });
+
+/**
+ * Whether this caller may do something beyond what the route itself asked for.
+ *
+ * Asked of apps only: a person's role was made from the broad permissions, and
+ * an app has exactly the scopes the merchant agreed to.
+ */
+export const mayAlso = (request: RouteRequest, permission: string): boolean =>
+  request.context.actorType !== 'app' || request.context.permissions.includes(permission);
+
+export function assertAppMay(request: RouteRequest, permission: string): void {
+  if (!mayAlso(request, permission)) throw permissionMissing(permission);
+}

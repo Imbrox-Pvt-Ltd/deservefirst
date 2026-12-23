@@ -207,6 +207,15 @@ export class ModuleRegistry {
     return this.collect((manifest) => manifest.permissions);
   }
 
+  /** What somebody holds, with the narrower permissions their broad ones include. */
+  withImplied(held: readonly string[]): readonly string[] {
+    const all = new Set(held);
+    for (const { item } of this.permissions()) {
+      if (item.impliedBy?.some((broad) => all.has(broad))) all.add(item.key);
+    }
+    return [...all];
+  }
+
   settings(): readonly { moduleId: string; item: SettingDeclaration }[] {
     return this.collect((manifest) => manifest.settings);
   }

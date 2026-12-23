@@ -13,8 +13,8 @@ import type { ContentServices } from './content.controller';
 
 export function entryPageRoutes(services: ContentServices): readonly RouteDefinition[] {
   const { entryPages } = services;
-  const typePermissions = { readPermission: 'content.read', writePermission: 'content.definitions.manage' };
-  const entryPermissions = { readPermission: 'content.read', writePermission: 'content.manage' };
+  const typePermissions = { readPermission: 'content.types.read', writePermission: 'content.types.manage' };
+  const entryPermissions = { readPermission: 'content.entries.read', writePermission: 'content.entries.manage' };
   return [
     {
       method: 'POST',
