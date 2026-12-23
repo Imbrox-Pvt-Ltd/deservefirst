@@ -13,10 +13,12 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { signInUrl } from '../../../lib/auth-entry';
+import { languageNames } from '../../../lib/local-choices';
 import { storeEntryDecision } from '../../../lib/store-entry';
 import type { ReactNode } from 'react';
 
 import { AdminShell } from '../../../components/AdminShell';
+import { LanguageNames } from '../../../components/LanguageNames';
 import { StoreTime } from '../../../components/StoreTime';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { StoreSuspended } from '../../../components/platform/StoreSuspended';
@@ -145,7 +147,9 @@ export default async function StoreLayout({
           <VerifyEmailNotice email={unverifiedEmail} />
         </div>
       ) : null}
-      <StoreTime clock={{ timeZone: usableTimeZone(store.timeZone), locale: session.locale ?? 'en' }}>{children}</StoreTime>
+      <StoreTime clock={{ timeZone: usableTimeZone(store.timeZone), locale: session.locale ?? 'en' }}>
+        <LanguageNames names={languageNames(session.locale ?? 'en')}>{children}</LanguageNames>
+      </StoreTime>
     </AdminShell>
   );
 }

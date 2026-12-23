@@ -11,6 +11,8 @@ export * from './navigation';
 export * from './components/icons';
 export * from './components/AdminFrame';
 export * from './components/PartnerFrame';
+export * from './components/StreamedContent';
+export { EarlyInput } from './early-input/EarlyInput';
 export * from './components/AuthShell';
 export * from './components/UnavailableSection';
 export * from './theme/tokens';

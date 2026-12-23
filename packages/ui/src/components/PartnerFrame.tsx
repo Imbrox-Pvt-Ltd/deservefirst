@@ -29,6 +29,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Icon, isIconName } from './icons';
 import { navSectionTitleId } from './rail-sections';
+import { StreamedContent } from './StreamedContent';
 import { useTranslate } from '../i18n/provider';
 import type { NavSection } from '../navigation';
 import {
@@ -343,7 +344,9 @@ export function PartnerFrame({
           ))}
         </nav>
 
-        <main className="dfp-main">{children}</main>
+        <main className="dfp-main">
+          <StreamedContent>{children}</StreamedContent>
+        </main>
       </div>
     </div>
   );

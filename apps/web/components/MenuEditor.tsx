@@ -58,7 +58,6 @@ export interface MenuEditorProps {
   readonly translations?: ProductTranslationsDto | null;
   /** Where languages are added, for somebody who may open it. */
   readonly languagesUrl?: string;
-  readonly readerLocale?: string;
 }
 
 interface Draft {
@@ -103,7 +102,6 @@ export function MenuEditor({
   canManage,
   translations = null,
   languagesUrl,
-  readerLocale,
 }: MenuEditorProps) {
   const router = useRouter();
   const leave = useLeave();
@@ -393,7 +391,6 @@ export function MenuEditor({
               translations={translations}
               canManage={canManage}
               languagesUrl={languagesUrl}
-              readerLocale={readerLocale}
             />
           ) : null}
         </BlockStack>
