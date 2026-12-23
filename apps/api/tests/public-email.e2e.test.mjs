@@ -12,9 +12,10 @@
 
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { get as httpGet } from 'node:http';
+import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 
 import { createMysqlPool } from '../dist/core/database/mysql-executor.js';
 import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
@@ -43,17 +44,34 @@ const call = async (method, path, body) => {
 };
 
 /** As a reader's browser asks: the store is the host, which `fetch` will not set. */
-const read = (path) =>
+const read = (path, { accept, form } = {}) =>
   new Promise((resolve, reject) => {
-    httpGet(
-      { host: '127.0.0.1', port: api.port, path, headers: { host: `acme-us.localhost:${api.port}` } },
+    const host = `acme-us.localhost:${api.port}`;
+    const body = form ? new URLSearchParams(form).toString() : null;
+    const asked = httpRequest(
+      {
+        host: '127.0.0.1', port: api.port, path, method: form ? 'POST' : 'GET',
+        headers: {
+          host,
+          ...(accept ? { 'accept-encoding': accept } : {}),
+          ...(form ? { origin: `http://${host}`, 'content-type': 'application/x-www-form-urlencoded', 'content-length': Buffer.byteLength(body) } : {}),
+        },
+      },
       (response) => {
-        let body = '';
-        response.on('data', (chunk) => { body += chunk; });
-        response.on('end', () =>
-          resolve({ status: response.statusCode, text: `${JSON.stringify(response.headers)}\n${body}` }));
+        const parts = [];
+        response.on('data', (chunk) => parts.push(chunk));
+        response.on('end', () => {
+          const how = response.headers['content-encoding'];
+          const bytes = Buffer.concat(parts);
+          const text = how === 'br' ? brotliDecompressSync(bytes) : how === 'gzip' ? gunzipSync(bytes) : bytes;
+          resolve({
+            status: response.statusCode, how, kept: response.headers['x-cache'] === 'hit',
+            text: `${JSON.stringify(response.headers)}\n${text}`,
+          });
+        });
       },
     ).on('error', reject);
+    asked.end(body ?? undefined);
   });
 
 const post = async (title, over = {}) => {
@@ -109,6 +127,12 @@ describe('no public page carries a staff email', { concurrency: 1 }, () => {
       [`c-${LOCAL}`, STORE, `c-${LOCAL}`, blog.id, old.id, EMAIL, EMAIL],
     );
     const article = `/blogs/${blog.handle}/${old.handle}`;
+    // The same site in its other language, with a menu translated into it.
+    await call('PATCH', '/auth/store-profile', { locales: ['en-US', 'fr-CA'] });
+    const { data: menus } = await call('GET', '/content/menus?limit=9');
+    const menu = menus[0] ?? (await call('POST', '/content/menus', { title: 'Main menu', handle: 'main-menu', items: [] })).data;
+    await call('PATCH', `/content/menus/${menu.id}/translations`, { locale: 'fr-CA', values: { title: 'Menu traduit' } });
+    const french = new URL(/hreflang="fr[^"]*" href="([^"]*)"/.exec((await read('/')).text)[1]).pathname.replace(/\/$/, '');
     const paths = [
       '/', `/blogs/${blog.handle}`, `/blogs/${blog.handle}/tagged/leak-check`,
       `/blogs/${blog.handle}/${mine.handle}`, article, `/blogs/${blog.handle}.atom`,
@@ -120,6 +144,7 @@ describe('no public page carries a staff email', { concurrency: 1 }, () => {
       '/sitemap.xml', '/sitemap_article_1.xml', '/sitemap_blog_1.xml', '/sitemap_page_1.xml',
       '/sitemap_product_1.xml', '/sitemap_collection_1.xml', '/robots.txt', '/password', '/account/login',
       '/no-such-page', '/blogs/no-such-blog',
+      `${french}/`, `${french}/blogs/${blog.handle}`, `${french}${article}`, `${french}/search?q=Stored`,
     ];
     // And whatever the site itself links to, so a new route type is read too.
     const linked = new Set(paths);
@@ -130,9 +155,14 @@ describe('no public page carries a staff email', { concurrency: 1 }, () => {
 
     const asked = [...linked].filter((path) => !/^\/(assets|files|cdn)\//.test(path)).slice(0, 120);
     const answered = {};
-    for (const path of asked) {
-      const { status, text } = await read(path);
+    let squeezed = 0;
+    let kept = 0;
+    // Each as it is made, as it is kept, and in both compressed forms.
+    for (const path of asked) for (const accept of [undefined, undefined, 'gzip', 'br']) {
+      const { status, text, how, kept: hit } = await read(path, { accept });
       answered[path] = status;
+      if (how) squeezed += 1;
+      if (hit) kept += 1;
       assert.ok(status < 500, `${path} answered ${status}`);
       const seen = text
         // A search page repeats what was searched for. That is the reader's own word.
@@ -140,6 +170,7 @@ describe('no public page carries a staff email', { concurrency: 1 }, () => {
       assert.ok(!seen.includes(LOCAL), `${path} shows the owner's address`);
       assert.ok(!seen.includes('staff-secret'), `${path} shows the owner's domain`);
     }
+    assert.ok(squeezed > 20 && kept > 20, `${squeezed} compressed and ${kept} kept answers read`);
     // The pages that would carry a byline were really there, and carry the store.
     for (const path of [article, `/blogs/${blog.handle}`, `/blogs/${blog.handle}.atom`, `/pages/${shown.handle}`, '/sitemap.xml']) {
       assert.equal(answered[path], 200, path);
@@ -157,6 +188,23 @@ describe('no public page carries a staff email', { concurrency: 1 }, () => {
     });
     assert.equal(response.status, 422);
     assert.equal((await response.json()).errors[0].reason, 'blogPost.author.email');
+  });
+
+  test('a visitor cannot sign a comment with an address, in any form that is shown', async (t) => {
+    if (!api) return t.skip();
+    const { data: blog } = await call('POST', '/content/blogs', { title: `Signed ${LOCAL.slice(-4)}`, commentPolicy: 'open' });
+    const article = await post(`Signed ${LOCAL.slice(-4)}`, { blogId: blog.id });
+    const path = `/blogs/${blog.handle}/${article.handle}`;
+    const say = (name, body) => read(`${path}/comments`, {
+      form: { form_type: 'new_comment', 'comment[author]': name, 'comment[email]': 'reader@example.test', 'comment[body]': body },
+    });
+    for (const name of ['reader@example.test', ` ${EMAIL} `, `Ann <${EMAIL}>`, `Ann ${EMAIL} Smith`]) await say(name, `As ${name}`);
+    const [[row]] = await pool.query('SELECT COUNT(*) AS n FROM blog_comments WHERE post_id = ?', [article.id]);
+    assert.equal(Number(row.n), 0, 'nothing was kept under an address');
+    await say('Ann Smith', 'As herself');
+    const [[own]] = await pool.query('SELECT COUNT(*) AS n FROM blog_comments WHERE post_id = ?', [article.id]);
+    assert.equal(Number(own.n), 1, 'an ordinary name is taken');
+    assert.ok(!(await read(path)).text.includes('reader@example.test'));
   });
 
   test('the migration clears every address already stored as an author', async (t) => {
