@@ -43,7 +43,7 @@ export function archive(changes) {
 }
 
 /** Any host of an API, timed. */
-export const askerOf = (api) => (host, path, { method = 'GET', body, form, cookie } = {}) =>
+export const askerOf = (api) => (host, path, { method = 'GET', body, form, cookie, language } = {}) =>
   new Promise((resolve, reject) => {
     const from = performance.now();
     const sent = Buffer.isBuffer(body) ? body : body ? JSON.stringify(body) : form ? new URLSearchParams(form).toString() : undefined;
@@ -53,6 +53,7 @@ export const askerOf = (api) => (host, path, { method = 'GET', body, form, cooki
         headers: {
           host: `${host}:${api.port}`,
           ...(cookie ? { cookie } : {}),
+          ...(language ? { 'accept-language': language } : {}),
           ...(body ? { 'content-type': Buffer.isBuffer(body) ? 'application/octet-stream' : 'application/json' } : {}),
           ...(form
             ? { origin: `http://${host}:${api.port}`, 'content-type': 'application/x-www-form-urlencoded', 'content-length': Buffer.byteLength(sent) }

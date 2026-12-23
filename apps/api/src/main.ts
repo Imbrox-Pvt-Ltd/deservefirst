@@ -10,6 +10,7 @@
 import { adminOrigins, isOwnWrite, listenHost, platformEnv } from '@deservefirst/config';
 import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
+import { isDatabaseUnavailable } from './core/database';
 import { OPENED_STORE_HEADER, OtherStoreError, discardRest, errorStatusOf, streamedBody } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
 import { Readable } from 'node:stream';
@@ -39,7 +40,7 @@ import {
 } from './core';
 import { boundaryOf, parseMultipartAll, requestTokenFrom } from './storefront/domain';
 import { preferredLocale, ResponseEncoder } from './storefront/api';
-import { shopperMessage } from './storefront/application';
+import { renderLimitPage, shopperMessage } from './storefront/application';
 import { AccessDeniedError, denialDetail } from './auth/application';
 import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
@@ -705,7 +706,7 @@ async function start(): Promise<void> {
         .send(`${shopperMessage(preferredLocale(request.headers['accept-language'] ?? null), 'storefront.form.tooLong')}\n`);
     }
 
-    const response = await platform.storefront.handle({
+    const answering = platform.storefront.handle({
       host,
       path: url.pathname,
       query: url.search.replace(/^\?/, ''),
@@ -763,6 +764,22 @@ async function start(): Promise<void> {
       ifNoneMatch: (request.headers['if-none-match'] as string | undefined) ?? null,
       ifModifiedSince: (request.headers['if-modified-since'] as string | undefined) ?? null,
     });
+    const response = await answering.catch((error: unknown) => {
+      if (!isDatabaseUnavailable(error)) throw error;
+      console.error('[error]', (error as Error).message);
+      return null;
+    });
+    // Not the shape the admin API fails in: a person or a search engine reads
+    // this, and neither may keep it.
+    if (response === null) {
+      return reply
+        .status(503)
+        .header('retry-after', '5')
+        .header('cache-control', 'no-store')
+        .header('x-robots-tag', 'noindex')
+        .type('text/html; charset=utf-8')
+        .send(renderLimitPage({ locale: preferredLocale(request.headers['accept-language'] ?? null) }));
+    }
 
     const sent = await encoder.encode(response, {
       acceptEncoding: (request.headers['accept-encoding'] as string | undefined) ?? null,
@@ -4588,6 +4605,20 @@ async function start(): Promise<void> {
       return reply
         .status(404)
         .send(failure([apiError('not_found', 'Not found', message)], { requestId }));
+    }
+
+    if (isDatabaseUnavailable(error)) {
+      console.error('[error]', message);
+      return reply
+        .status(503)
+        // Short enough for the admin to repeat a read by itself.
+        .header('retry-after', '2')
+        .send(
+          failure(
+            [apiError('internal_error', 'Unavailable', 'Try again in a moment.', undefined, 'error.serverFailed')],
+            { requestId },
+          ),
+        );
     }
 
     // Internal detail never reaches the client; the log keeps it.

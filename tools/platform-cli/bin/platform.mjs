@@ -237,6 +237,8 @@ function run(command, args, label) {
 function testSuite() {
   const built = run('pnpm', ['-r', 'run', 'build'], 'build');
   if (!built) process.exit(1);
+  // Suites that start an API of their own run side by side on one server.
+  process.env.DF_TEST_DB_CONNECTIONS ??= '4';
   const ok = run('node', [...NODE_TEST_ARGS, ...TEST_GLOBS], 'test');
   process.exit(ok ? 0 : 1);
 }
