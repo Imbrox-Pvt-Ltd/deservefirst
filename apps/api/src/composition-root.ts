@@ -427,6 +427,8 @@ export interface Platform {
   readonly webhookDeliveries: SqlWebhookDeliveryRepository;
   readonly identity: SqlIdentityRepository;
   readonly mailer: Mailer;
+  /** What became of each email, for operators. */
+  readonly mailMessages: SqlMailMessageRepository;
   readonly verification: VerificationService;
   readonly mfa: MfaService;
   /** Making a store — the thing `stores.create` has always described. */
@@ -2484,10 +2486,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   /** Set below, once the service exists. The queue only needs it later. */
   let invitationService: InvitationService | null = null;
   const mailTransport = createMailTransport(mailConfigFromEnv(process.env, config.env));
+  const mailMessages = new SqlMailMessageRepository(query);
   const outgoing =
     mailTransport.mode === 'smtp'
       ? new MailQueue(
-          new SqlMailMessageRepository(query),
+          mailMessages,
           mailTransport,
           new MailSealer(sessionSecret),
           {
@@ -2635,6 +2638,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
 
   return {
     jobs,
+    mailMessages,
     hooks,
     adCampaigns,
     ads: adService,

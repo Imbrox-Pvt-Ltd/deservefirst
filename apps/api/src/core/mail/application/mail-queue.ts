@@ -44,6 +44,27 @@ export interface QueuedMail {
   readonly expiresAt: Date | null;
 }
 
+export const MAIL_STATUSES = ['pending', 'sending', 'sent', 'failed'] as const;
+export type MailStatus = (typeof MAIL_STATUSES)[number];
+
+/** One message as an operator sees it: what became of it, and not what it said. */
+export interface MailMessageSummary {
+  readonly id: string;
+  readonly kind: string;
+  readonly status: MailStatus;
+  /** `a***@example.com`. */
+  readonly recipient: string;
+  readonly attempts: number;
+  readonly createdAt: string;
+  readonly nextAttemptAt: string | null;
+  readonly finishedAt: string | null;
+  readonly failure: {
+    readonly code: string;
+    readonly detail: string;
+    readonly responseCode: number | null;
+  } | null;
+}
+
 export interface MailMessageRepository {
   add(messages: readonly NewMailMessage[]): Promise<void>;
   claim(token: string, at: Date, until: Date): Promise<QueuedMail | null>;

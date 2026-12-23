@@ -234,6 +234,8 @@ test('it does not start half-configured', { skip: SKIP }, async () => {
     [{ NODE_ENV: '', MAIL_TRANSPORT: '' }, /Email is not configured/],
     [{ MAIL_TRANSPORT: '', SMTP_HOST: 'mail.example.test', MAIL_FROM_EMAIL: '' }, /MAIL_FROM_EMAIL/],
     [{ MAIL_TRANSPORT: '', SMTP_HOST: 'mail.example.test', MAIL_FROM_EMAIL: 'a@example.test', WEB_PUBLIC_URL: '' }, /WEB_PUBLIC_URL/],
+    [{ SMTP_SECURE: 'true' }, /SMTP_SECURE is no longer used[\s\S]*SMTP_TLS/],
+    [{ MAIL_TRANSPORT: '', SMTP_HOST: 'mail.example.test', SMTP_TLS: 'none', MAIL_FROM_EMAIL: 'a@example.test' }, /SMTP_TLS=none/],
     [{ NODE_ENV: 'prod' }, /NODE_ENV is "prod"/],
     [{ NODE_ENV: 'development', HOST: '0.0.0.0', MAIL_TRANSPORT: 'memory' }, /HOST is 0\.0\.0\.0/],
   ]) {

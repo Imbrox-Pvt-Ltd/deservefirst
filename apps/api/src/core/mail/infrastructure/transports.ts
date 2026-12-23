@@ -10,7 +10,7 @@
 
 import type { MailTransport } from '../application/mailer';
 import { MailConfigError, MailDisabledError } from '../domain/mail';
-import { smtpSettings, type MailConfig } from './smtp-settings';
+import { assertNoReplacedSetting, smtpSettings, type MailConfig } from './smtp-settings';
 import { SmtpTransport } from './smtp-transport';
 
 /** Captures. The developer reads what would have been sent. */
@@ -46,6 +46,7 @@ export class DisabledTransport implements MailTransport {
 export function createMailTransport(
   config: MailConfig,
 ): SmtpTransport | MemoryTransport | DisabledTransport {
+  assertNoReplacedSetting(config);
   const asked = config.transport?.trim().toLowerCase() ?? '';
   if (asked === 'disabled') return new DisabledTransport();
 

@@ -1,10 +1,12 @@
 /**
  * Platform CLI · mail-test.mjs
- * `pnpm mail:test <address>` — sends one email now and says how far it got.
+ * `platform mail:test <address>` — sends one email now and says how far it got.
  *
  * It goes straight to the mail server, past the queue, so the answer is on the
  * screen and not in a table an hour later. It uses the same settings and the
  * same code as real mail. The password is never printed.
+ *
+ * `pnpm mail:test` is the same thing with `.env` read first.
  * Layer: tooling.
  */
 
@@ -41,7 +43,7 @@ export async function sendTestEmail(args, env = process.env, print = console.log
   const known = /^--lang=(en|fr)$/;
   const names = args.filter((arg) => !arg.startsWith('--'));
   if (names.length !== 1 || args.some((arg) => arg.startsWith('--') && !known.test(arg))) {
-    throw new Error('Usage: pnpm mail:test <address> [--lang=en|fr]');
+    throw new Error('Usage: mail:test <address> [--lang=en|fr]');
   }
   const dist = join(ROOT, 'apps/api/dist');
   if (!existsSync(dist)) throw new Error('Build first: pnpm -r run build');
@@ -80,9 +82,16 @@ export async function sendTestEmail(args, env = process.env, print = console.log
   print('\nSent. Accepted is not the same as delivered: check the mailbox, and its spam folder.');
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  sendTestEmail(process.argv.slice(2)).catch((error) => {
+/** The command: prints, and sets the exit code. */
+export async function runMailTest(args) {
+  try {
+    await sendTestEmail(args);
+  } catch (error) {
     console.error(`\nNOT SENT. ${error.message}`);
     process.exitCode = 1;
-  });
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await runMailTest(process.argv.slice(2));
 }

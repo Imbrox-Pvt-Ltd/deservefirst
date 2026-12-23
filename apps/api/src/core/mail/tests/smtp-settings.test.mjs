@@ -20,7 +20,7 @@ test('the port and the encryption follow from each other', () => {
   assert.deepEqual(pair({}), [587, 'starttls']);
   assert.deepEqual(pair({ smtpPort: '465' }), [465, 'implicit']);
   assert.deepEqual(pair({ smtpTls: 'IMPLICIT' }), [465, 'implicit']);
-  assert.deepEqual(pair({ smtpTls: 'none' }), [25, 'none']);
+  assert.deepEqual(pair({ smtpTls: 'none', smtpHost: '127.0.0.1' }), [25, 'none']);
   assert.deepEqual(pair({ smtpPort: '2525' }), [2525, 'starttls']);
 });
 
@@ -56,10 +56,33 @@ test('a password is sent unencrypted only to this machine, in development', () =
       assert.throws(() => read({ ...plain, env, smtpHost: host }), /unencrypted/, `${env} ${host}`);
     }
   }
-  for (const host of ['mail.example.test', '10.0.0.4', '127.evil.test', 'localhost.evil.test']) {
-    assert.throws(() => read({ ...plain, env: 'development', smtpHost: host }), /unencrypted/, host);
+});
+
+test('nothing goes unencrypted to another machine, with a password or without, anywhere', () => {
+  for (const env of ['development', 'test', 'production', undefined]) {
+    for (const host of ['mail.example.test', 'postfix', '10.0.0.4', '127.evil.test', 'localhost.evil.test', '::2']) {
+      for (const login of [{}, { smtpUsername: 'me', smtpPassword: 'p' }]) {
+        assert.throws(
+          () => createMailTransport({ ...good, ...login, env, smtpTls: 'none', smtpHost: host }),
+          (error) => error instanceof MailConfigError && /SMTP_TLS=none.*reset links/.test(error.message),
+          `${env} ${host}`,
+        );
+      }
+    }
+    // A relay on this machine that encrypts onwards needs no password.
+    assert.equal(read({ env, smtpTls: 'none', smtpHost: 'localhost' }).auth, null);
   }
-  assert.equal(read({ smtpTls: 'none' }).auth, null);
+});
+
+test('the setting SMTP_TLS replaced stops the start, whatever it said', () => {
+  const old = (value, config) => createMailTransport({ ...config, ...mailConfigFromEnv({ SMTP_SECURE: value }) });
+  for (const value of ['true', 'false', '0', 'starttls']) {
+    for (const config of [good, { env: 'development' }, { transport: 'disabled' }]) {
+      assert.throws(() => old(value, config), (error) =>
+        error instanceof MailConfigError && /SMTP_SECURE.*SMTP_TLS/.test(error.message), value);
+    }
+  }
+  assert.equal(createMailTransport({ smtpSecure: '' }).mode, 'memory');
 });
 
 test('the choice between sending and capturing is never a guess', () => {

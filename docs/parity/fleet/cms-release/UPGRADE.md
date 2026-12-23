@@ -98,11 +98,15 @@ the API. A machine used for development now has to say so: `run dev` does.
 - **Email.** `SMTP_HOST` also needs `MAIL_FROM_EMAIL` and `WEB_PUBLIC_URL`, and
   usually `SMTP_USERNAME` and `SMTP_PASSWORD`; `.env.example` explains each one.
   Check them with `pnpm mail:test you@example.com` before opening to anybody.
-  Messages wait in `mail_messages`, encrypted with `SESSION_SECRET`: changing
-  the secret loses the ones still waiting. The table keeps who was written to
-  and what became of it for 30 days, and never the message.
+  An operator reads what became of each message at
+  `GET /2026-01/platform/mail-messages?status=failed`. It is kept for 30 days.
+  `SMTP_TLS=none` works only to a relay on the same machine, and the old
+  `SMTP_SECURE` stops the API: remove it and set `SMTP_TLS`.
   With `MAIL_TRANSPORT=disabled`, resets and invitations are refused, and
   operators get their password link from `operator:create`.
+- **Known limits of email.** Messages wait encrypted with `SESSION_SECRET`, so
+  changing the secret loses the ones still waiting. Adding somebody to a
+  partner's staff sends no email: tell them yourself.
 - **Webhooks** go to public addresses only. One that points at this server or a
   private network, by number or by name, is marked "Given up" after one attempt.
 

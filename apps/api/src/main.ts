@@ -10,7 +10,7 @@
 import { listenHost, platformEnv } from '@deservefirst/config';
 
 import { discardRest } from './core/http';
-import { isLocalCaller, mailboxExists } from './core/mail';
+import { MAIL_STATUSES, isLocalCaller, mailboxExists, type MailStatus } from './core/mail';
 import { createHash, randomUUID } from 'node:crypto';
 
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
@@ -3603,6 +3603,35 @@ async function start(): Promise<void> {
     const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
     if (!context) return reply;
     return success(platform.jobs.states, { requestId: context.requestId });
+  });
+
+  /**
+   * What became of the emails this platform sent, newest first.
+   *
+   * `?status=failed` answers "why did nobody get their link?". Addresses are
+   * masked and the message is not here at all: it holds a working link, and an
+   * operator who could read it could become whoever it was sent to.
+   */
+  app.get(`/${API_VERSION}/platform/mail-messages`, async (request, reply) => {
+    const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
+    if (!context) return reply;
+
+    const query = request.query as Record<string, string | undefined>;
+    const status = query.status || undefined;
+    if (status !== undefined && !MAIL_STATUSES.includes(status as MailStatus)) {
+      return reply.status(422).send(
+        failure(
+          [apiError('validation_failed', 'Unknown status', `Use one of: ${MAIL_STATUSES.join(', ')}.`, 'status')],
+          { requestId: context.requestId },
+        ),
+      );
+    }
+    const asked = Math.trunc(Number(query.limit));
+    const limit = asked >= 1 ? Math.min(asked, 100) : 50;
+    return success(
+      await platform.mailMessages.recent({ status: status as MailStatus | undefined, limit }),
+      { requestId: context.requestId },
+    );
   });
 
   /**

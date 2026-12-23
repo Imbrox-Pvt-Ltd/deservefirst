@@ -160,10 +160,50 @@ describe('email, end to end', { skip: OWN_API_WANTED ? false : skipNote('mail de
     assert.equal((await call('/auth/organization/invitations', { email: refused, roleId }, cookie)).status, 201, 'and it can be tried again');
   });
 
+  test('an operator, and nobody else, reads what became of each email, without what it said', async () => {
+    const seat = async (address) => {
+      const { body } = await call('/auth/login', { email: address });
+      return (await call('/auth/login', { rid: body.data.rid, email: address, password: PASSWORD })).cookie;
+    };
+    const path = '/platform/mail-messages';
+    const merchant = await seat('dev@acme.test');
+    assert.equal((await call('/auth/switch-store', { storeId: 'seed-store-us' }, merchant)).status, 200);
+    for (const cookie of [undefined, merchant]) {
+      const refused = await call(path, undefined, cookie);
+      assert.equal(refused.status, 403);
+      assert.equal(refused.body.data, null);
+    }
+
+    const email = mine('lost');
+    smtp.on = { rcpt: `550 5.1.1 no ${email} https://x.test/r?token=abc` };
+    await signUp(email);
+    await until('given up', async () => (await statusOf(email)).status === 'failed');
+
+    const operator = await seat('operator@deservefirst.test');
+    const failed = await call(`${path}?status=failed`, undefined, operator);
+    assert.equal(failed.status, 200, JSON.stringify(failed.body));
+    assert.ok(failed.body.data.every((one) => one.status === 'failed'));
+    const [newest] = failed.body.data;
+    const { id, createdAt, finishedAt, ...rest } = newest;
+    assert.ok(id && Math.abs(Date.now() - Date.parse(createdAt)) < 60_000 && Date.parse(finishedAt));
+    assert.deepEqual(rest, {
+      kind: 'email-verification', status: 'failed', recipient: 'l***@example.test', attempts: 1, nextAttemptAt: null,
+      failure: { code: 'rejected', detail: '550 5.1.1 no [address] [link]', responseCode: 550 },
+    });
+
+    const all = await call(`${path}?limit=100`, undefined, operator);
+    assert.ok(all.body.data.some((one) => one.status === 'sent' && one.failure === null));
+    const said = JSON.stringify(all.body);
+    for (const secret of [email, 'token', 'sealed', 'claim', 'http', 'Confirm']) assert.ok(!said.includes(secret), secret);
+
+    assert.equal((await call(`${path}?limit=1`, undefined, operator)).body.data.length, 1);
+    assert.equal((await call(`${path}?status=lost`, undefined, operator)).status, 422);
+  });
+
   test('the command says how far a test email got, and never the password', async () => {
     const run = (args, over = {}) =>
       new Promise((resolve) => {
-        execFile(process.execPath, [join(ROOT, 'tools/platform-cli/src/mail-test.mjs'), ...args],
+        execFile(process.execPath, [join(ROOT, 'tools/platform-cli/bin/platform.mjs'), 'mail:test', ...args],
           { env: { ...process.env, ...env, ...over } },
           (error, stdout, stderr) => resolve({ code: error?.code ?? 0, said: stdout + stderr }));
       });

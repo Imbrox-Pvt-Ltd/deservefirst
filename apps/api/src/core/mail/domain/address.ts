@@ -42,6 +42,13 @@ export function assertMailbox(candidate: string): string {
   return address;
 }
 
+/** Enough to recognise somebody by, and to see which mail provider refuses. */
+export function maskedAddress(address: string): string {
+  const at = address.lastIndexOf('@');
+  const [first = ''] = address;
+  return at < 1 ? '***' : `${at > 1 ? first : ''}***${address.slice(at)}`;
+}
+
 /** Control characters, line separators, and marks that reverse how text reads. */
 const UNSAFE = /[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]+/g;
 

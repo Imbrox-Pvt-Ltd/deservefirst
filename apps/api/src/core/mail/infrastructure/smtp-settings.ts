@@ -19,6 +19,8 @@ export interface MailConfig {
   readonly smtpHost?: string;
   readonly smtpPort?: string;
   readonly smtpTls?: string;
+  /** The setting `SMTP_TLS` replaced. Read only to be refused. */
+  readonly smtpSecure?: string;
   readonly smtpUsername?: string;
   readonly smtpPassword?: string;
   readonly smtpConnectTimeoutSeconds?: string;
@@ -49,6 +51,7 @@ export const mailConfigFromEnv = (env: NodeJS.ProcessEnv, platformEnv?: string):
   smtpHost: env.SMTP_HOST,
   smtpPort: env.SMTP_PORT,
   smtpTls: env.SMTP_TLS,
+  smtpSecure: env.SMTP_SECURE,
   smtpUsername: env.SMTP_USERNAME,
   smtpPassword: env.SMTP_PASSWORD,
   smtpConnectTimeoutSeconds: env.SMTP_CONNECT_TIMEOUT_SECONDS,
@@ -74,6 +77,15 @@ function wholeNumber(name: string, value: string | undefined, fallback: number, 
   return parsed;
 }
 
+/** Ignoring it would leave somebody believing a choice they made still holds. */
+export function assertNoReplacedSetting(config: MailConfig): void {
+  if (!config.smtpSecure?.trim()) return;
+  throw new MailConfigError(
+    'SMTP_SECURE is no longer used. Remove it and set SMTP_TLS: implicit where it was true (port 465), ' +
+      'or starttls where it was false (port 587).',
+  );
+}
+
 function assertLinkBase(value: string | undefined, development: boolean): void {
   const given = value?.trim();
   if (!given) {
@@ -87,6 +99,7 @@ function assertLinkBase(value: string | undefined, development: boolean): void {
 }
 
 export function smtpSettings(config: MailConfig): SmtpSettings {
+  assertNoReplacedSetting(config);
   const development = config.env === 'development' || config.env === 'test';
 
   const host = config.smtpHost?.trim() ?? '';
@@ -111,9 +124,15 @@ export function smtpSettings(config: MailConfig): SmtpSettings {
   if (Boolean(user) !== Boolean(pass)) {
     throw new MailConfigError('Set both SMTP_USERNAME and SMTP_PASSWORD, or neither.');
   }
-  if (user && tls === 'none' && !(development && isLoopback(host))) {
+  if (tls === 'none' && !isLoopback(host)) {
     throw new MailConfigError(
-      'SMTP_TLS=none would send the password unencrypted. That is allowed only to this machine, in development.',
+      'SMTP_TLS=none would send password-reset links unencrypted. It is allowed only when SMTP_HOST is this ' +
+        'machine. Use starttls or implicit, or run a relay here that encrypts what it passes on.',
+    );
+  }
+  if (tls === 'none' && user && !development) {
+    throw new MailConfigError(
+      'SMTP_TLS=none would send the password unencrypted. That is allowed only in development.',
     );
   }
 

@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
-import { MailSendError, SmtpTransport, headerText, mailbox, redactReply } from '../../../../dist/core/mail/index.js';
+import { MailSendError, SmtpTransport, headerText, mailbox, maskedAddress, redactReply } from '../../../../dist/core/mail/index.js';
 import { certificateFor, partOf, startFakeSmtp } from './fake-smtp.mjs';
 
 const LOGIN = { user: 'platform', pass: 'a password with spaces' };
@@ -186,4 +186,8 @@ test('what a server says is stored without links, addresses or secrets', () => {
     redactReply(`554 spam: https://x.test/r?token=${TOKEN}\r\nfor ada@example.test id ${TOKEN}`),
     '554 spam: [link] for [address] id [removed]',
   );
+});
+
+test('an address is shown to an operator without saying whose it is', () => {
+  assert.deepEqual(['ada@example.test', 'a@b.com', 'nonsense'].map(maskedAddress), ['a***@example.test', '***@b.com', '***']);
 });

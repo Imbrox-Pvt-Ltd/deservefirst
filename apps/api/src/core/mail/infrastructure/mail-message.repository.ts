@@ -10,7 +10,14 @@
  * Layer: infrastructure.
  */
 
-import type { MailMessageRepository, NewMailMessage, QueuedMail } from '../application/mail-queue';
+import type {
+  MailMessageRepository,
+  MailMessageSummary,
+  MailStatus,
+  NewMailMessage,
+  QueuedMail,
+} from '../application/mail-queue';
+import { maskedAddress } from '../domain/address';
 import type { MailSendError } from '../domain/delivery';
 import { add, and, col, compare, now, type Query } from '../../query';
 
@@ -22,6 +29,20 @@ interface MailRow extends Record<string, unknown> {
   metadata: unknown;
   attempts: number | string;
   expires_at: unknown;
+}
+
+interface SummaryRow extends Record<string, unknown> {
+  id: string;
+  kind: string | null;
+  status: MailStatus;
+  recipient: string;
+  attempts: number | string;
+  created_at: unknown;
+  next_attempt_at: unknown;
+  finished_at: unknown;
+  error_code: string | null;
+  error: string | null;
+  response_status: number | string | null;
 }
 
 const metadataOf = (value: unknown): Record<string, string> =>
@@ -168,6 +189,44 @@ export class SqlMailMessageRepository implements MailMessageRepository {
       }
     }
     return found;
+  }
+
+  /**
+   * The newest messages, for an operator.
+   *
+   * Columns are named one by one, so the content and the claim are never read
+   * here, and the address leaves this method already masked.
+   */
+  async recent(filter: { status?: MailStatus; limit: number }): Promise<readonly MailMessageSummary[]> {
+    const rows = this.query
+      .table<SummaryRow>('mail_messages', { scope: 'none' })
+      .select(
+        'id', 'kind', 'status', 'recipient', 'attempts', 'created_at', 'next_attempt_at', 'finished_at',
+        'error_code', 'error', 'response_status',
+      )
+      .orderBy('created_at', 'DESC')
+      .orderBy('id', 'DESC')
+      .limit(filter.limit);
+    if (filter.status) rows.where('status', filter.status);
+
+    const time = (value: unknown) => (value ? new Date(value as string).toISOString() : null);
+    return (await rows.get()).map((row) => ({
+      id: row.id,
+      kind: row.kind ?? 'email',
+      status: row.status,
+      recipient: maskedAddress(row.recipient),
+      attempts: Number(row.attempts),
+      createdAt: time(row.created_at)!,
+      nextAttemptAt: time(row.next_attempt_at),
+      finishedAt: time(row.finished_at),
+      failure: row.error_code
+        ? {
+            code: row.error_code,
+            detail: row.error ?? '',
+            responseCode: row.response_status === null ? null : Number(row.response_status),
+          }
+        : null,
+    }));
   }
 
   /** Recipients are personal data, so a finished message is not kept for ever. */
