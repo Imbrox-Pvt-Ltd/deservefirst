@@ -44,6 +44,7 @@ import {
 } from '../app/actions/organization';
 import type { StaffOverviewDto } from '../lib/staff-access';
 import { StaffAccess } from './staff/StaffAccess';
+import { StoreTime } from './StoreTime';
 
 /** A role this organisation can hand out. */
 export interface RoleDto {
@@ -400,7 +401,10 @@ export function OrganizationDetails({
         </Card>
 
         {staff ? (
-          <StaffAccess overview={staff} viewerId={currentUserId} locale={locale} />
+          // No store is open here, so there is no store's clock to take.
+          <StoreTime clock={{ timeZone: 'UTC', locale }}>
+            <StaffAccess overview={staff} viewerId={currentUserId} />
+          </StoreTime>
         ) : (
           <Card>
             <BlockStack gap="100">
