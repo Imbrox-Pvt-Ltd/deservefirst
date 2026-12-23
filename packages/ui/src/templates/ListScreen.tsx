@@ -18,7 +18,18 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import type { ListState } from './use-list-state';
 import { nameOfRow } from './row-name';
+import { columnIsVisible, toggleColumn, visibleColumns as columnsForToken } from './column-visibility';
 import { useTranslate } from '../i18n/provider';
+
+export {
+  NO_LIST_COLUMNS,
+  columnIsVisible,
+  columnSelectionToken,
+  isDefaultColumnSelection,
+  isNoColumnSelection,
+  toggleColumn,
+  visibleColumns,
+} from './column-visibility';
 
 export interface ListColumn<T> {
   readonly id: string;
@@ -83,10 +94,12 @@ export function ListScreen<T extends { id: string }>({
     views.findIndex((view) => view.id === activeView),
   );
 
-  const visibleColumns =
-    state.query.columns.length > 0
-      ? columns.filter((column) => state.query.columns.includes(column.id))
-      : columns;
+  /**
+   * Empty `selectedColumns` is the default — every column, clean URL.
+   * The none-token is the other empty: no columns, and it stays that way
+   * across a reload (**B82-035**).
+   */
+  const visibleColumns = columnsForToken(columns, state.query.columns);
 
   const appliedFilters = state.query.filters.map((filter) => ({
     key: filter.field,
@@ -255,20 +268,14 @@ export function ColumnPicker({
   // The group's own word. Plain JSX text rather than an attribute, which is why
   // the sweep that keyed this file's row labels walked past it (**B73-004**).
   const t = useTranslate();
-  const isVisible = (id: string) => selected.length === 0 || selected.includes(id);
+  const allIds = columns.map((column) => column.id);
   return (
     <ButtonGroup>
       {columns.map((column) => (
         <Button
           key={column.id}
-          pressed={isVisible(column.id)}
-          onClick={() =>
-            onChange(
-              isVisible(column.id)
-                ? (selected.length === 0 ? columns.map((c) => c.id) : selected).filter((id) => id !== column.id)
-                : [...selected, column.id],
-            )
-          }
+          pressed={columnIsVisible(column.id, selected)}
+          onClick={() => onChange(toggleColumn(column.id, selected, allIds))}
         >
           {column.title}
         </Button>
