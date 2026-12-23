@@ -348,7 +348,9 @@ export class BlogPostService {
       savedViewId: null,
       text: '',
       filters: [],
-      sort: null,
+      // The first blog the store had, so adding another does not quietly move
+      // where new posts go.
+      sort: { field: 'createdAt', direction: 'asc' },
       columns: [],
       cursor: null,
       before: null,
