@@ -23,7 +23,7 @@ import { redirect } from 'next/navigation';
 
 import { safeReturnPath, signInUrl, storeHandleOf } from '../../../lib/auth-entry';
 
-import { currentSession } from '../../../lib/stores';
+import { readSession } from '../../../lib/stores';
 import { scopeSessionToStore } from '../../actions/auth';
 
 export async function GET(
@@ -31,7 +31,10 @@ export async function GET(
   { params }: { params: Promise<{ handle: string }> },
 ) {
   const { handle } = await params;
-  const session = await currentSession();
+  const read = await readSession();
+  // No answer is not "signed out"; the store's own frame offers Try again.
+  if (read.kind === 'failed') redirect(`/store/${handle}`);
+  const session = read.kind === 'session' ? read.session : null;
 
   if (!session) redirect(signInUrl(`/store/${handle}`));
 

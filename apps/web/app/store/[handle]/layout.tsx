@@ -16,11 +16,12 @@ import { storeEntryDecision } from '../../../lib/store-entry';
 import type { ReactNode } from 'react';
 
 import { AdminShell } from '../../../components/AdminShell';
+import { PlatformLoadError } from '../../../components/platform/PlatformLoadError';
 import { StoreSuspended } from '../../../components/platform/StoreSuspended';
 import { VerifyEmailNotice } from '../../../components/account/VerifyEmailNotice';
-import { apiFetch } from '../../../lib/api';
+import { apiFetch, refusal } from '../../../lib/api';
 import { moduleAccess } from '../../../lib/module-access';
-import { currentSession } from '../../../lib/stores';
+import { readSession } from '../../../lib/stores';
 import type { NavigationDto } from '../../../lib/types';
 
 export default async function StoreLayout({
@@ -31,7 +32,16 @@ export default async function StoreLayout({
   params: Promise<{ handle: string }>;
 }) {
   const { handle } = await params;
-  const session = await currentSession();
+  const read = await readSession();
+  if (read.kind === 'failed') {
+    return (
+      <PlatformLoadError
+        titleKey="session.unreadable"
+        resourceKey="error.resource.session"
+        error={refusal(read.error)}
+      />
+    );
+  }
 
   /**
    * The middleware owns the return path, because it is the only layer that can
@@ -42,7 +52,8 @@ export default async function StoreLayout({
    * Still checked, and deliberately: middleware sees a cookie, not a session.
    * This is where an expired or forged one is actually caught.
    */
-  if (!session) redirect(signInUrl());
+  if (read.kind === 'signedOut') redirect(signInUrl());
+  const { session } = read;
 
   const store = session.stores.find((entry) => entry.handle === handle);
   if (!store) {

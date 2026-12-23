@@ -36,14 +36,35 @@ export interface SessionSummary {
 }
 
 export async function currentSession(): Promise<SessionSummary | null> {
-  const { apiFetch } = await import('./api');
+  const read = await readSession();
+  return read.kind === 'session' ? read.session : null;
+}
+
+export type SessionRead =
+  | { readonly kind: 'session'; readonly session: SessionSummary }
+  | { readonly kind: 'signedOut' }
+  /** Nobody could say. The person may well be signed in. */
+  | { readonly kind: 'failed'; readonly error: unknown };
+
+/**
+ * The same question, with "no" told apart from "no answer".
+ *
+ * Only a 401 means signed out. A busy or broken API used to send people to the
+ * sign-in screen too, where a password would not have helped them.
+ */
+export async function readSession(
+  ask: () => Promise<SessionSummary | null> = async () => {
+    const { apiFetch } = await import('./api');
+    return (await apiFetch<SessionSummary | null>('/auth/session')).data;
+  },
+): Promise<SessionRead> {
   try {
-    const response = await apiFetch<SessionSummary | null>('/auth/session');
-    return response.data;
-  } catch {
-    // Not signed in, or the API is down. Callers redirect to sign in either
-    // way — an admin that renders half a screen is worse than one that asks.
-    return null;
+    const session = await ask();
+    return session ? { kind: 'session', session } : { kind: 'signedOut' };
+  } catch (error) {
+    return (error as { status?: number } | null)?.status === 401
+      ? { kind: 'signedOut' }
+      : { kind: 'failed', error };
   }
 }
 

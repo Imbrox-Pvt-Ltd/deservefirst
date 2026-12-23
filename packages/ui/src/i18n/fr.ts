@@ -365,6 +365,8 @@ export const FR: Catalogue = {
   'error.notFound': 'Impossible de trouver {resource}.',
   'error.notFound.body':
     'Rien n’existe à cette adresse dans cette boutique. Cela appartient peut-être à une autre boutique de votre organisation.',
+  'session.unreadable': 'Cette page n’a pas pu s’ouvrir',
+  'error.resource.session': 'votre compte',
   'error.unknown': 'Quelque chose a échoué sans dire quoi.',
   'error.hint.temporary': 'C’est généralement temporaire. Réessayez dans un instant.',
   'error.hint.noPublishedTheme': 'Cette boutique a-t-elle un thème publié ?',

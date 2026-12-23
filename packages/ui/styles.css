@@ -1565,8 +1565,7 @@ html.df-scheme-dark .dfp-main .df-card {
   letter-spacing: 0;
 }
 
-/* === operator console ================================================}
-
+/* === operator console =======================================================
    The rail is hidden below 900px, which left an operator on a phone with no way
    between screens. This strip is the same destinations, shown only there. */
 .df-opnav {
@@ -1642,7 +1641,8 @@ html.df-scheme-dark .dfp-main .df-card {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-=======
+}
+
 /* ---------------------------------------------------------------------------
    Rich text editor (kit/RichTextEditor)
 
