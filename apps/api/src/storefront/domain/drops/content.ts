@@ -42,6 +42,9 @@ export interface BlogRow {
    * know which post the page is about.
    */
   readonly currentArticleId?: string | null;
+  readonly templateSuffix?: string | null;
+  /** The tags this page is narrowed to, as the merchant spells them. */
+  readonly currentTags?: readonly string[] | null;
 }
 
 export interface ArticleRow {
@@ -53,6 +56,9 @@ export interface ArticleRow {
   readonly excerpt?: string | null;
   readonly author?: string | null;
   readonly imageId?: string | null;
+  /** The post's own image, carried on its row. */
+  readonly image?: ImageRow | null;
+  readonly templateSuffix?: string | null;
   readonly tags?: readonly string[] | null;
   readonly createdAt?: string | Date | null;
   readonly publishedAt?: string | Date | null;
@@ -142,7 +148,18 @@ export const articleDrop = defineDrop<ArticleRow>('article', {
   excerpt_or_content: (article) =>
     article.excerpt && article.excerpt.trim() !== '' ? article.excerpt : (article.body ?? ''),
   author: (article) => article.author ?? '',
-  tags: (article) => article.tags ?? [],
+  /**
+   * Read when a theme asks. A blog page that prints no tags should not pay a
+   * query per post to find them.
+   */
+  tags: async (article, context) => {
+    if (article.tags) return article.tags;
+    const load = context.load.tagsOfArticle as
+      | ((id: string) => readonly string[] | Promise<readonly string[]>)
+      | undefined;
+    return (await load?.(article.id)) ?? [];
+  },
+  template_suffix: (article) => article.templateSuffix ?? null,
 
   /**
    * The post's own image.
@@ -153,11 +170,11 @@ export const articleDrop = defineDrop<ArticleRow>('article', {
    * image — and because the loader is a promise, the `if (!image)` guard above
    * it could never be false either.
    *
-   * Always null in practice today: `blog_posts` has no image column, so
-   * nothing sets `imageId`. Correct rather than dormant, so that whichever
-   * change adds the column does not also have to find this.
+   * The post carries its image on its own row, address included. `imageId` is
+   * the older shape, for a source that only knows which image it is.
    */
   image: async (article, context) => {
+    if (article.image) return imageDrop(article.image, context);
     if (!article.imageId) return null;
     const load = context.load.image as
       | ((id: string) => ImageRow | null | Promise<ImageRow | null>)
@@ -250,6 +267,7 @@ export const blogDrop = defineDrop<BlogRow>('blog', {
   title: (blog) => blog.title,
   url: (blog, context) => `${context.rootPath ?? ''}/blogs/${blog.handle}`,
   comments_enabled: (blog) => (blog.commentPolicy ?? 'closed') !== 'closed',
+  template_suffix: (blog) => blog.templateSuffix ?? null,
   moderated: (blog) => blog.commentPolicy === 'moderated',
 
   /**
@@ -259,9 +277,14 @@ export const blogDrop = defineDrop<BlogRow>('blog', {
    */
   articles: async (blog, context) => {
     const load = context.load.articlesOfBlog as
-      | ((id: string) => readonly ArticleRow[] | Promise<readonly ArticleRow[]>)
+      | ((
+          id: string,
+          tags?: readonly string[],
+        ) => readonly ArticleRow[] | Promise<readonly ArticleRow[]>)
       | undefined;
-    return dropList(articleDrop, (await load?.(blog.id)) ?? [], context);
+    const tags = blog.currentTags ?? [];
+    const rows = tags.length > 0 ? await load?.(blog.id, tags) : await load?.(blog.id);
+    return dropList(articleDrop, rows ?? [], context);
   },
   articles_count: async (blog, context) => {
     const load = context.load.articleCountOfBlog as

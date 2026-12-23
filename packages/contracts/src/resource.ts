@@ -46,6 +46,16 @@ export interface FieldDefinition {
    */
   readonly facetable?: boolean;
   readonly sortable?: boolean;
+  /**
+   * For a sortable field that may be empty: rows without a value come last, in
+   * both directions.
+   *
+   * Declared rather than assumed. Left to the database, MySQL puts an empty
+   * value first where Postgres puts it last, and a page boundary among empty
+   * rows loses or repeats them. It costs the sort its index, so only a field
+   * that is really empty on real rows should say so.
+   */
+  readonly emptyLast?: boolean;
   readonly searchable?: boolean;
   readonly translatable?: boolean;
   readonly visibility?: Visibility;

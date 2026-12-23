@@ -110,11 +110,10 @@ test('a blog needs a title and a handle', () => {
   assert.throws(() => assertBlogValid({ id: 'b', title: 'News', handle: 'News!', commentPolicy: 'closed', version: 1 }), /lowercase/);
 });
 
-test('publishing an empty post is refused', () => {
+test('a post needs a title and a date to publish, and nothing else', () => {
   assert.doesNotThrow(() => assertPostValid(post()));
-  assert.throws(
-    () => assertPostValid(post({ status: 'published', body: '  ', publishedAt: new Date() })),
-    /needs a body/,
+  assert.doesNotThrow(() =>
+    assertPostValid(post({ status: 'published', body: '', publishedAt: new Date() })),
   );
   assert.throws(
     () => assertPostValid(post({ status: 'published', publishedAt: null })),

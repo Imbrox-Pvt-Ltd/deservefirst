@@ -9,8 +9,13 @@
 
 import type { OrganizationId, StoreId, UserId } from './scope';
 
-/** Name shape: `{context}.{aggregate}.{pastTenseVerb}` — catalog.product.published. */
-export const EVENT_TYPE_PATTERN = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/;
+/**
+ * Name shape: `{context}.{aggregate}.{pastTenseVerb}` — catalog.product.published.
+ *
+ * A two-word aggregate may join its words with an underscore, matching its
+ * resource segment: `content.blog_post.updated` for `/content/blog_posts`.
+ */
+export const EVENT_TYPE_PATTERN = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9_-]*\.[a-z][a-z0-9-]*$/;
 
 export function isValidEventType(type: string): boolean {
   return EVENT_TYPE_PATTERN.test(type);

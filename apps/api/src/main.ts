@@ -18,6 +18,7 @@ import {
   bindResources,
   failure,
   GenericReader,
+  PagedResult,
   paginated,
   serializeRow,
   storeHeaderRefusal,
@@ -3975,7 +3976,10 @@ async function start(): Promise<void> {
             storeId: context.storeId as StoreId,
           });
 
-          const body = success(payload, { requestId: context.requestId });
+          const body =
+            payload instanceof PagedResult
+              ? paginated(payload.connection, { requestId: context.requestId })
+              : success(payload, { requestId: context.requestId });
           return route.status && route.status !== 200
             ? reply.status(route.status).send(body)
             : body;

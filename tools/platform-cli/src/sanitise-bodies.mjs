@@ -24,11 +24,26 @@ import { join } from 'node:path';
 
 const require = createRequire(import.meta.url);
 
-/** Every table whose body the theme renders unescaped. */
-const TABLES = [
-  { table: 'pages', column: 'body', label: 'pages' },
-  { table: 'blog_posts', column: 'body', label: 'blog posts' },
-  { table: 'policies', column: 'body', label: 'policies' },
+/**
+ * Every stored text the theme renders unescaped, and the profile its own write
+ * path cleans it with.
+ *
+ * Named per field because they differ. A post's body keeps the colour, the
+ * alignment and the video its editor offers; run through the default profile,
+ * all three would be deleted from every post on the platform. A field added
+ * here takes the profile its service passes to `sanitiseRichText`, and no other.
+ *
+ * `field` narrows a translations table to the rows that hold rich text. Those
+ * rows have no version or deletion date of their own.
+ */
+export const RICH_TEXT_FIELDS = [
+  { table: 'pages', column: 'body', label: 'pages', profile: 'staffContent' },
+  { table: 'blog_posts', column: 'body', label: 'blog posts', profile: 'staffContent' },
+  { table: 'blog_posts', column: 'excerpt', label: 'blog post excerpts', profile: 'default' },
+  { table: 'policies', column: 'body', label: 'policies', profile: 'default' },
+  { table: 'pages_translations', column: 'value', field: 'body', label: 'page translations', profile: 'staffContent' },
+  { table: 'blog_posts_translations', column: 'value', field: 'body', label: 'blog post translations', profile: 'staffContent' },
+  { table: 'blog_posts_translations', column: 'value', field: 'excerpt', label: 'blog post excerpt translations', profile: 'default' },
 ];
 
 export async function sanitiseBodies(root, options = {}) {
@@ -64,10 +79,12 @@ export async function sanitiseBodies(root, options = {}) {
   let scanned = 0;
 
   try {
-    for (const { table, column, label } of TABLES) {
+    for (const { table, column, field, label, profile } of RICH_TEXT_FIELDS) {
       const rows = await executor.query(
-        `SELECT \`id\`, \`store_id\`, \`${column}\` AS body FROM \`${table}\` WHERE \`deleted_at\` IS NULL`,
-        [],
+        `SELECT \`id\`, \`store_id\`, \`${column}\` AS body FROM \`${table}\` WHERE ${
+          field ? '\`field\` = ?' : '\`deleted_at\` IS NULL'
+        }`,
+        field ? [field] : [],
       );
 
       for (const row of rows) {
@@ -75,7 +92,7 @@ export async function sanitiseBodies(root, options = {}) {
         const body = row.body === null || row.body === undefined ? '' : String(row.body);
         if (body === '') continue;
 
-        const result = sanitiseRichText(body);
+        const result = sanitiseRichText(body, profile);
         if (result.html === body) continue;
 
         changed.push({
@@ -94,7 +111,11 @@ export async function sanitiseBodies(root, options = {}) {
            */
           await executor.execute(
             `UPDATE \`${table}\`
-                SET \`${column}\` = ?, \`updated_at\` = CURRENT_TIMESTAMP(3), \`version\` = \`version\` + 1
+                SET \`${column}\` = ?${
+                  field
+                    ? ''
+                    : ', \`updated_at\` = CURRENT_TIMESTAMP(3), \`version\` = \`version\` + 1'
+                }
               WHERE \`id\` = ?`,
             [result.html, row.id],
           );

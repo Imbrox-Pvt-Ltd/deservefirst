@@ -250,3 +250,33 @@ test('the sort column is one of the columns actually selected', () => {
     );
   }
 });
+
+// --- a sortable field that may be empty ---------------------------------------
+
+test('a field that says its empty rows come last orders and pages by that', () => {
+  const dated = {
+    ...resource,
+    fields: [...resource.fields, { name: 'publishedAt', type: 'datetime', sortable: true, emptyLast: true }],
+  };
+  const page = (search) => compile(search, { resource: dated }).sql;
+
+  // The same words on both engines, whichever way the dates run.
+  for (const direction of ['ASC', 'DESC']) {
+    assert.match(
+      page(`order=publishedAt ${direction.toLowerCase()}`),
+      new RegExp(`ORDER BY "published_at" IS NULL ASC, "published_at" ${direction}, "id" ${direction}`),
+    );
+  }
+
+  const withDate = encodeCursor({ sortValue: '2026-01-01T00:00:00.000Z', id: 'p-1' });
+  assert.match(page(`after=${withDate}&order=publishedAt desc`), /OR \("published_at" IS NULL\)/);
+
+  const without = encodeCursor({ sortValue: null, id: 'p-1' });
+  const tail = page(`after=${without}&order=publishedAt desc`);
+  assert.match(tail, /\("published_at" IS NULL\) AND \("id" < \$\d+\)/);
+  assert.doesNotMatch(tail, /"published_at" [<=>]/);
+});
+
+test('a field that does not say so keeps the order, and the index, it had', () => {
+  assert.doesNotMatch(compile('order=vendor asc').sql, /IS NULL ASC/);
+});

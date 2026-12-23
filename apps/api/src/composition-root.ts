@@ -183,6 +183,8 @@ import {
   SqlBlogPostRepository,
   SqlBlogRepository,
   SqlBlogPostAddresses,
+  SqlBlogPostRevisions,
+  SqlBlogPostTags,
   SqlDefinitionRepository,
   SqlEntryRepository,
   SqlMenuRepository,
@@ -227,7 +229,7 @@ import { AdCampaignService } from './modules/ads/application';
 import { SqlAdCampaignRepository } from './modules/ads/infrastructure';
 import { catalogAdoptionController, catalogsController } from './modules/catalogs/api';
 import { CatalogAdoptionService, CatalogService } from './modules/catalogs/application';
-import { Query } from './core/query';
+import { col, compare, Query } from './core/query';
 import {
   SqlCatalogAdoptionRepository,
   SqlCatalogItemRepository,
@@ -276,6 +278,7 @@ const JOB_WORK: Readonly<
       /** The adapter, so a job does not hand-build one and pick a dialect. */
       query: Query;
       pageService: PageService;
+      blogPostService: BlogPostService;
     }) => Promise<void>
   >
 > = {
@@ -309,6 +312,26 @@ const JOB_WORK: Readonly<
       // Each store's publishing happens in that store's own context, so the
       // tenant guard is satisfied by the same rule as a request.
       await withRequestContext(jobContext(String(row.store_id)), () => pageService.publishDue());
+    }
+  },
+  /** The same two steps for posts whose own date has arrived. */
+  'content.announce-scheduled-posts': async ({ query, blogPostService }) => {
+    const due = await withRequestContext(platformContext(), () =>
+      query
+        .table<{ store_id: string }>('blog_posts', { scope: 'none' })
+        .distinct()
+        .select('store_id')
+        .whereNull('deleted_at')
+        .where('status', 'published')
+        .whereNull('announced_at')
+        .whereNotNull('published_at')
+        .where('published_at', '<=', new Date())
+        .get(),
+    );
+    for (const row of due) {
+      await withRequestContext(jobContext(String(row.store_id)), () =>
+        blogPostService.announceDue(),
+      );
     }
   },
 };
@@ -1085,6 +1108,74 @@ export async function bootstrap(): Promise<Platform> {
      */
     recordSystemRedirect,
   );
+
+  /**
+   * Blog posts, built once and shared by the controller and the scheduler —
+   * for the reason `pageService` above is (**B42-002**).
+   */
+  const blogToolkit = createToolkitPorts({ executor, events, dialect, ownerEntity: 'Blog' });
+  const blogPostToolkit = createToolkitPorts({ executor, events, dialect, ownerEntity: 'BlogPost' });
+  const storeTimeZone = async (storeId: string): Promise<string> =>
+    (await storeRow<{ time_zone: string | null }>(storeId, 'time_zone'))?.time_zone ?? 'UTC';
+  const personName = (row: { first_name: unknown; last_name: unknown; email: unknown }): string =>
+    [row.first_name, row.last_name].filter(Boolean).join(' ').trim() || String(row.email);
+  /**
+   * People who may be named as an author HERE: an active membership of the
+   * store in context. Accounts are above any store, so without the join an id
+   * from another shop would be answered with that person's name.
+   */
+  const staffHere = () =>
+    query
+      .table<{ id: string; first_name: string | null; last_name: string | null; email: string }>(
+        'users',
+        { scope: 'none', alias: 'u' },
+      )
+      .distinct()
+      .select('u.id', 'u.first_name', 'u.last_name', 'u.email')
+      .join('memberships', compare(col('m.user_id'), '=', col('u.id')), 'm')
+      .where('m.store_id', requireStoreContext('content.staff').storeId as string)
+      .where('m.status', 'active')
+      .whereNull('m.deleted_at')
+      .whereNull('u.deleted_at');
+
+  const blogPostService = new BlogPostService(
+    blogPostRecords,
+    blogRecords,
+    new SqlSeoRepository(executor, 'blog_posts_seo', dialect),
+    new SqlTranslationRepository(executor, 'blog_posts_translations', dialect),
+    localesHere,
+    // A translated address moves like any other (**B61-004**).
+    recordSystemRedirect,
+    {
+      tags: new SqlBlogPostTags(executor, dialect),
+      revisions: new SqlBlogPostRevisions(executor, dialect),
+      toolkit: blogPostToolkit,
+      staff: {
+        nameOf: async (userId) => {
+          const row = await staffHere().where('u.id', userId).first();
+          return row ? personName(row) : null;
+        },
+        list: async () =>
+          (await staffHere().orderBy('u.first_name', 'ASC').limit(250).get()).map((row) => ({
+            authorName: personName(row),
+            authorUserId: String(row.id),
+          })),
+      },
+      /** An image in this store's own library, and only an image. */
+      imageOf: async (fileId) => {
+        const storeId = requireStoreContext('content.images').storeId as string;
+        const file = await new SqlFileRepository(executor, storeId, dialect).get(fileId);
+        if (!file || !file.mimeType.startsWith('image/')) return null;
+        return {
+          url: storageUrlFor(storeId as StoreId, file.storageKey),
+          alt: file.alt,
+          width: file.width,
+          height: file.height,
+        };
+      },
+    },
+  );
+
   const metaobjectToolkit = createToolkitPorts({
     executor,
     events,
@@ -1751,6 +1842,13 @@ export async function bootstrap(): Promise<Platform> {
     CATALOG_EVENTS.collectionUpdated,
     CONTENT_EVENTS.pagePublished,
     CONTENT_EVENTS.pageUnpublished,
+    CONTENT_EVENTS.pageUpdated,
+    // A new blog or draft changes no page, so `created` is not here.
+    CONTENT_EVENTS.blogUpdated,
+    CONTENT_EVENTS.blogDeleted,
+    CONTENT_EVENTS.blogPostUpdated,
+    CONTENT_EVENTS.blogPostPublished,
+    CONTENT_EVENTS.blogPostDeleted,
   ] as const;
 
   for (const eventType of INVALIDATES_A_STOREFRONT) {
@@ -2105,7 +2203,7 @@ export async function bootstrap(): Promise<Platform> {
           'manifest contract exists to prevent.',
       );
     }
-    jobs.register({ ...item, run: () => work({ executor, query, pageService }) });
+    jobs.register({ ...item, run: () => work({ executor, query, pageService, blogPostService }) });
   }
 
   return {
@@ -2727,26 +2825,15 @@ export async function bootstrap(): Promise<Platform> {
            * repository, so no module reaches into another's (§14.1).
            */
           (blogId, locale) => blogPostAddresses.addressesIn(blogId, locale),
+          {
+            seo: new SqlSeoRepository(executor, 'blogs_seo', dialect),
+            toolkit: blogToolkit,
+            remove: (id) => blogRecords.softDelete(id),
+            posts: blogPostService,
+          },
         ),
-        blogPosts: new BlogPostService(
-          blogPostRecords,
-          blogRecords,
-          /**
-           * `blog_posts_seo` — provisioned, read by the storefront since Batch
-           * 41, and never written until now (**B42-003**).
-           */
-          new SqlSeoRepository(executor, 'blog_posts_seo', dialect),
-          new SqlTranslationRepository(executor, 'blog_posts_translations', dialect),
-          localesHere,
-          /**
-           * A translated post address moves like any other (**B61-004**).
-           *
-           * The same writer products, collections and pages use, so every
-           * `/fr-ca/…` rule this platform records is written by one thing and
-           * labelled the same way.
-           */
-          recordSystemRedirect,
-        ),
+        blogPosts: blogPostService,
+        timeZoneFor: storeTimeZone,
       }),
       // The merchant's half of the partner gate: store-scoped, so it mounts with
       // the modules. The partner's own half is not store-scoped and does not.

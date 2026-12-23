@@ -155,3 +155,59 @@ test('what was removed is reported, not silently dropped', () => {
   assert.ok(result.removed.includes('script'));
   assert.ok(result.removed.includes('onclick'));
 });
+
+test('a character reference is kept as it is, however many times it is saved', () => {
+  /**
+   * What reaches this function is HTML, so `A & B` arrives as `A &amp; B`. This
+   * used to escape that `&` again on every save: `&amp;amp;`, then
+   * `&amp;amp;amp;`, printed on the storefront character for character.
+   */
+  const input = '<p>Fish &amp; chips&nbsp;&lt;3 &#8212; &#x2014;</p><a href="/s?a=1&amp;b=2" title="A &amp; B">x</a>';
+  let html = input;
+  for (let save = 0; save < 3; save += 1) html = clean(html);
+  assert.equal(html, input);
+  assert.equal(clean('<p>A & B</p>'), '<p>A &amp; B</p>');
+  assert.equal(clean('<a href="/s?a=1&b=2">x</a>'), '<a href="/s?a=1&amp;b=2">x</a>');
+});
+
+test('an encoded tag stays text in both profiles, in every spelling', () => {
+  const kept = [
+    '&lt;script&gt;alert(1)&lt;/script&gt;',
+    '&#60;script&#62;alert(1)&#60;/script&#62;',
+    '&#060;script&#0062;',
+    '&#x3c;script&#x3E;',
+    '&#X3C;img src=x onerror=alert(1)&#X3E;',
+    '&amp;lt;script&amp;gt;',
+  ];
+  // With no semicolon the `&` is escaped, so nobody has to guess where it ends.
+  const spelled = [
+    ['&ltscript&gtalert(1)', '&amp;ltscript&amp;gtalert(1)'],
+    ['&#60script&#62', '&amp;#60script&amp;#62'],
+    ['&#x3cscript&#x3e', '&amp;#x3cscript&amp;#x3e'],
+    ['&#99999999999;', '&amp;#99999999999;'],
+    ['&#;&#x;&;&', '&amp;#;&amp;#x;&amp;;&amp;'],
+  ];
+  for (const profile of ['default', 'staffContent']) {
+    for (const [input, expected] of [...kept.map((text) => [text, text]), ...spelled]) {
+      for (const [before, after] of [['', ''], ['<p>', '</p>'], ['<p title="', '"></p>']]) {
+        const once = sanitiseRichText(before + input + after, profile).html;
+        assert.equal(once, before + expected + after, `${profile}: ${input}`);
+        assert.equal(sanitiseRichText(once, profile).html, once, `${profile} twice: ${input}`);
+      }
+    }
+  }
+});
+
+test('a reference inside a real tag cannot finish, open or escape one', () => {
+  for (const profile of ['default', 'staffContent']) {
+    const run = (input) => sanitiseRichText(input, profile).html;
+    assert.equal(run('<p title="a&quot; onclick=&quot;x()">b</p>'), '<p title="a&quot; onclick=&quot;x()">b</p>');
+    assert.equal(run('<&#115;cript>x'), '&lt;&#115;cript&gt;x');
+    assert.equal(run('&lt;<b>script</b>&gt;'), '&lt;<b>script</b>&gt;');
+    for (const href of ['&#106;avascript:x', '&#106avascript:x', '&#x6a;avascript:x', 'java&Tab;script:x', '&#99999999999;']) {
+      assert.ok(!run(`<a href="${href}">x</a>`).includes('href='), `${profile}: ${href}`);
+    }
+    // A reference that could spell a host is text in an address, not decoded.
+    assert.match(run('<a href="&sol;&sol;evil.test">x</a>'), /href="&amp;sol;&amp;sol;evil\.test"/);
+  }
+});
