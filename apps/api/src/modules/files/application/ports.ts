@@ -54,6 +54,13 @@ export interface UsageSource {
   find(storeId: string, files: readonly string[] | null): Promise<readonly FoundUsage[]>;
 }
 
+/** What the service tells the outside when bytes may outlive their file. */
+export interface LeftBehind {
+  /** The public route must look again at which files it may not serve. */
+  forgetServed(storeId: string): Promise<void>;
+  warn(message: string, error: unknown): void;
+}
+
 /** A large upload on disk, not yet part of any library. */
 export interface SpooledFile {
   readonly path: string;

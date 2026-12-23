@@ -11,6 +11,8 @@
  * Nothing goes back by itself. The form opens as it was saved, the text is
  * offered above it, and putting it back still leaves it to be saved. A field
  * that was saved or typed in since is never covered: that text can be copied.
+ * HTML is cleaned again on its way out of storage, because anything on this
+ * computer could have written there. The editor cleans what it is given as well.
  *
  * Text another open tab is still writing is not offered here; a lock held for as
  * long as the form is open says so, and the browser drops it if the tab dies.
@@ -21,11 +23,12 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react';
 
+import { sanitiseRichText } from '@deservefirst/contracts';
 import { Banner, BlockStack, Button, InlineStack, Text, useTranslate } from '@deservefirst/ui';
 
 import { plainText } from '../../lib/content-admin';
 import {
-  changedFields, draftExists, draftPlace, draftsIn, removeDraft, sortDraft, writeDraft,
+  changedFields, draftPlace, draftsIn, forgottenSince, removeDraft, sortDraft, writeDraft,
   type DraftOwner, type FoundDraft,
 } from '../../lib/device-drafts';
 import { useStoreTime } from '../StoreTime';
@@ -54,6 +57,16 @@ async function heldLocks(): Promise<ReadonlySet<string | undefined>> {
   return new Set((state?.held ?? []).map((lock) => lock.name));
 }
 
+const NONE: readonly string[] = [];
+
+const cleaned = (draft: FoundDraft, rich: readonly string[]): FoundDraft => ({
+  ...draft,
+  fields: Object.fromEntries(Object.entries(draft.fields).map(([name, field]) => [
+    name,
+    rich.includes(name) ? { ...field, now: sanitiseRichText(String(field.now), 'staffContent').html } : field,
+  ])),
+});
+
 export interface DeviceDraftForm<T extends object> {
   readonly kind: 'post' | 'page' | 'entry' | 'policies';
   /** Null for a record nobody has saved yet. */
@@ -62,7 +75,7 @@ export interface DeviceDraftForm<T extends object> {
   readonly base: T;
   readonly form: T;
   readonly onRestore: (fields: Partial<T>) => void;
-  /** Fields holding HTML, which is copied as formatted text. */
+  /** Fields holding HTML. The same list on every render. */
   readonly rich?: readonly string[];
   /** A form its reader may not change: the text can be copied, not put back. */
   readonly locked?: boolean;
@@ -74,7 +87,7 @@ export interface DeviceDraftForm<T extends object> {
  * screen with the form still filled in.
  */
 export function useDeviceDraft<T extends object>({
-  kind, record, base, form, onRestore, rich = [], locked = false,
+  kind, record, base, form, onRestore, rich = NONE, locked = false,
 }: DeviceDraftForm<T>): { readonly offer: ReactNode; readonly forget: () => void } {
   const t = useTranslate();
   const when = useStoreTime();
@@ -86,7 +99,7 @@ export function useDeviceDraft<T extends object>({
 
   const now = useRef({ base, form });
   now.current = { base, form };
-  const mine = useRef<{ key: string; written: boolean; release: () => void } | null>(null);
+  const mine = useRef<{ key: string; since: number; release: () => void } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** The form as it was when its text stopped mattering. */
   const settled = useRef<T | null>(null);
@@ -95,7 +108,7 @@ export function useDeviceDraft<T extends object>({
     clearTimeout(timer.current);
     timer.current = undefined;
     if (!mine.current) return;
-    if (mine.current.written) removeDraft(mine.current.key);
+    removeDraft(mine.current.key);
     mine.current.release();
     mine.current = null;
   }, []);
@@ -110,14 +123,13 @@ export function useDeviceDraft<T extends object>({
     timer.current = undefined;
     const draft = mine.current;
     if (!draft || settled.current === now.current.form) return;
-    // Deleted from elsewhere: somebody signed out in another tab.
-    if (draft.written && !draftExists(draft.key)) return;
+    // In another tab. What was typed before that is not to be left here.
+    if (forgottenSince(draft.since)) return;
     writeDraft(draft.key, changedFields(now.current.base, now.current.form));
-    draft.written = draftExists(draft.key);
   }, []);
 
   const dirty = useMemo(() => Object.keys(changedFields(base, form)).length > 0, [base, form]);
-  useUnsavedChanges(dirty, forget);
+  useUnsavedChanges(dirty, { onLost: forget });
 
   useEffect(() => {
     if (!place) return;
@@ -125,7 +137,7 @@ export function useDeviceDraft<T extends object>({
     if (settled.current === form) return;
     if (!mine.current) {
       const key = `${place}${crypto.randomUUID?.() ?? `${Date.now()}${Math.random()}`}`;
-      mine.current = { key, written: false, release: holdLock(key) };
+      mine.current = { key, since: Date.now(), release: holdLock(key) };
     }
     timer.current ??= setTimeout(write, WRITE_EVERY_MS);
   }, [dirty, form, letGo, place, write]);
@@ -149,12 +161,14 @@ export function useDeviceDraft<T extends object>({
     if (!place) return;
     let gone = false;
     void heldLocks().then((held) => {
-      if (!gone) setFound(draftsIn(place).filter(({ key }) => !held.has(key)));
+      if (!gone) {
+        setFound(draftsIn(place).filter(({ key }) => !held.has(key)).map((draft) => cleaned(draft, rich)));
+      }
     });
     return () => {
       gone = true;
     };
-  }, [place]);
+  }, [place, rich]);
 
   const drop = (draft: FoundDraft) => {
     setFound((all) => all.filter((other) => other !== draft));

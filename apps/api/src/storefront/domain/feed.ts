@@ -89,10 +89,28 @@ export function feedUpdatedAt(input: Pick<FeedInput, 'entries' | 'updatedAt'>): 
 
 /** Relative addresses in a post mean nothing inside a feed reader. */
 function absoluteUrls(html: string, origin: string): string {
-  return html.replace(
+  // Two passes: a video has both, and one pass changes only the first in a tag.
+  return [
     // slow-pattern: sanitised HTML, in which every `<` has its `>`.
     /(<[^>]*?\s(?:href|src)\s*=\s*)(["'])\/(?!\/)/gi,
-    (_match, before: string, quote: string) => `${before}${quote}${origin}/`,
+    // slow-pattern: the same.
+    /(<video [^>]*?\sposter\s*=\s*)(["'])\/(?!\/)/gi,
+  ].reduce(
+    (text, pattern) =>
+      text.replace(pattern, (_match, before: string, quote: string) => `${before}${quote}${origin}/`),
+    html,
+  );
+}
+
+/**
+ * A link inside each video. Many readers take the player out and show what was
+ * in it, which is nothing: the post would talk about a video that is not there.
+ */
+function linkedVideos(html: string): string {
+  return html.replace(
+    // slow-pattern: sanitised HTML, in which every `<` has its `>`.
+    /(<video src="([^"]*)"[^>]*? title="([^"]*)"[^>]*>)<\/video>/g,
+    (_match, player: string, src: string, title: string) => `${player}<a href="${src}">${title}</a></video>`,
   );
 }
 
@@ -123,7 +141,7 @@ export function renderAtomFeed(input: FeedInput): string {
       ...(entry.summary?.trim()
         ? [`    <summary type="html">${xmlText(absoluteUrls(entry.summary, origin))}</summary>`]
         : []),
-      `    <content type="html">${xmlText(absoluteUrls(entry.content ?? '', origin))}</content>`,
+      `    <content type="html">${xmlText(linkedVideos(absoluteUrls(entry.content ?? '', origin)))}</content>`,
       '  </entry>',
     );
   }

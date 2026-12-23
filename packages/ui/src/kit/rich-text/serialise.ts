@@ -2,7 +2,7 @@
  * UI · kit/rich-text/serialise.ts
  * Between what is stored and what is edited.
  *
- * Three things differ. A video is an `<iframe>` in the store and a labelled block
+ * Three things differ. A video is a player in the store and a labelled block
  * here, because a live player swallows the clicks that would select it and
  * reloads on every undo. And the surface may hold an empty last paragraph to
  * type into, which is not content. And the surface shows every space there is,
@@ -47,7 +47,7 @@ function tidySpaces(root: Node): void {
     if (element.tagName === 'PRE') return edge();
     const breaks = isBlockLike(node) || element.tagName === 'BR';
     if (breaks) edge();
-    if (element.tagName === 'IMG' || element.tagName === 'IFRAME') {
+    if (['IMG', 'IFRAME', 'VIDEO'].includes(element.tagName)) {
       trailing = null;
       swallow = false;
       return;
@@ -87,7 +87,7 @@ export function toEditable(html: string, embedLabel: (title: string) => string):
   const template = document.createElement('template');
   template.innerHTML = cleanBody(html);
   tidySpaces(template.content);
-  for (const frame of Array.from(template.content.querySelectorAll('iframe'))) {
+  for (const frame of Array.from(template.content.querySelectorAll('iframe, video'))) {
     const block = document.createElement('span');
     block.setAttribute(EMBED_ATTRIBUTE, frame.outerHTML);
     block.setAttribute('contenteditable', 'false');
@@ -110,7 +110,7 @@ export function fromEditable(root: HTMLElement): string {
     embed.replaceWith(template.content);
   }
   // An editor nobody has typed in holds one empty paragraph. That is "no body".
-  if (copy.children.length <= 1 && isEmptyBlock(copy) && !copy.querySelector('iframe')) return '';
+  if (copy.children.length <= 1 && isEmptyBlock(copy) && !copy.querySelector('iframe, video')) return '';
   keepSpaces(copy);
   return cleanBody(copy.innerHTML);
 }
