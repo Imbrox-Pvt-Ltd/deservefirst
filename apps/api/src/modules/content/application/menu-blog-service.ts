@@ -27,6 +27,7 @@ import {
   slugifyHandle,
   writeTranslations,
   type EntityTranslations,
+  type TranslationRevisions,
   type StoreLocalesPort,
   type ToolkitPorts,
   type TranslationPort,
@@ -55,6 +56,7 @@ import {
 // The module's existing not-found error, so both halves of content answer the
 // same way and the transport keeps one mapping.
 import { CONTENT_EVENTS } from '../events';
+import { rememberHandle, type EarlierHandlesPort } from './earlier-handles';
 import { ContentNotFoundError } from './index';
 
 /**
@@ -88,6 +90,7 @@ export interface MenuPorts {
   readonly remove: (menu: Menu) => Promise<void>;
   readonly translations?: TranslationPort;
   readonly storeLocales?: StoreLocalesPort;
+  readonly earlier?: EarlierHandlesPort;
 }
 
 /** A menu for the editor: what each item leads to now, and what may change. */
@@ -176,8 +179,9 @@ export class MenuService {
     id: string,
     locale: string,
     values: Readonly<Record<string, string>>,
+    revisions?: TranslationRevisions,
   ): Promise<EntityTranslations> {
-    const saved = await writeTranslations(this.translationSubject(await this.get(id)), id, locale, values);
+    const saved = await writeTranslations(this.translationSubject(await this.get(id)), id, locale, values, revisions);
     await this.ports?.changed();
     return saved;
   }
@@ -249,6 +253,9 @@ export class MenuService {
     // The repository decides the outcome from affected rows and throws its own
     // stale-write error, which the transport already maps to a 409.
     const saved = await this.menus.update(next, version);
+    if (saved.handle !== current.handle) {
+      await rememberHandle(this.ports?.earlier, { kind: 'menu', was: current.handle, subjectId: id });
+    }
     const before = menuLabels(current);
     const changed = [...menuLabels(saved)].filter(([field, label]) => before.has(field) && before.get(field) !== label);
     await markTranslationsOutdated(
@@ -348,6 +355,7 @@ export interface BlogExtras {
   readonly toolkit?: Pick<ToolkitPorts, 'emit'>;
   readonly remove?: (blogId: string) => Promise<void>;
   readonly posts?: BlogPostsPort;
+  readonly earlier?: EarlierHandlesPort;
 }
 
 /**
@@ -526,6 +534,9 @@ export class BlogService {
     };
     assertBlogValid(next);
     const saved = await this.write(next, version);
+    if (saved.handle !== current.handle) {
+      await rememberHandle(this.extras.earlier, { kind: 'blog', was: current.handle, subjectId: id });
+    }
     if (listing) await writeSeo(this.extras.seo, id, listing, 'blogs');
 
     /** A translation is only as current as its source (**B53-005**). */
@@ -575,6 +586,8 @@ export class BlogService {
     if (count > 0) throw new BlogNotEmptyError(count);
 
     await this.extras.remove(id);
+    // Its posts moved, and a theme still names them by this blog.
+    await rememberHandle(this.extras.earlier, { kind: 'blog', was: blog.handle, subjectId: id });
     await this.extras.toolkit?.emit(CONTENT_EVENTS.blogDeleted, {
       blogId: id,
       handle: blog.handle,
@@ -632,12 +645,13 @@ export class BlogService {
     id: string,
     locale: string,
     values: Readonly<Record<string, string>>,
+    revisions?: TranslationRevisions,
   ): Promise<BlogTranslations> {
     const blog = await this.get(id);
 
     const before = this.translations ? await this.translations.forOwner(id, locale) : {};
 
-    const saved = await writeTranslations(this.translationSubject(blog), id, locale, values);
+    const saved = await writeTranslations(this.translationSubject(blog), id, locale, values, revisions);
     await this.changed(blog, blog);
 
     const was = before.handle?.value?.trim() ?? '';

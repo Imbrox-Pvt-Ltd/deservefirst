@@ -9,13 +9,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { parseListQuery } from '@deservefirst/contracts';
+import { EMPTY_LIST_QUERY, parseListQuery } from '@deservefirst/contracts';
 
 import {
   compileCountQuery,
   compileListQuery,
   decodeCursor,
   encodeCursor,
+  ListEngine,
   UnknownFilterFieldError,
   UnknownSortFieldError,
 } from '../dist/core/list-engine/index.js';
@@ -279,4 +280,25 @@ test('a field that says its empty rows come last orders and pages by that', () =
 
 test('a field that does not say so keeps the order, and the index, it had', () => {
   assert.doesNotMatch(compile('order=vendor asc').sql, /IS NULL ASC/);
+});
+
+test('the total is of the whole list, on whichever page it is asked', async () => {
+  const counted = [];
+  const engine = new ListEngine({
+    query: async (sql, parameters) => {
+      if (!/COUNT\(/.test(sql)) return Array.from({ length: 3 }, (_, at) => ({ id: `r${at}`, created_at: new Date(0) }));
+      counted.push([sql, parameters]);
+      return [{ total: 9 }];
+    },
+  });
+  const cursor = encodeCursor({ sortValue: '2026-01-01T00:00:00.000Z', id: 'r1' });
+  for (const paging of [{}, { cursor }, { before: cursor }]) {
+    const page = await engine.listForStore('s1', {
+      resource, tableName: 'products', withTotalCount: true, query: { ...EMPTY_LIST_QUERY, limit: 2, ...paging },
+    });
+    assert.equal(page.totalCount, 9);
+  }
+  assert.equal(counted.length, 3);
+  assert.deepEqual(counted[1], counted[0]);
+  assert.deepEqual(counted[2], counted[0]);
 });

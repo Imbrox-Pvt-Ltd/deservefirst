@@ -33,7 +33,8 @@ import {
 
 import { addWebhook } from '../app/actions/webhook-registration';
 import { removeWebhook, replayDelivery } from '../app/actions/webhooks';
-import type { WebhookDeliveryDto, WebhookSubscriptionDto } from '../lib/types';
+import { wordsFor } from '../lib/declared-words';
+import type { WebhookDeliveryDto, WebhookEventDto, WebhookSubscriptionDto } from '../lib/types';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
 
@@ -42,7 +43,7 @@ export interface WebhookSettingsProps {
   readonly subscriptions: readonly WebhookSubscriptionDto[];
   readonly deliveries: readonly WebhookDeliveryDto[];
   /** Event types modules have declared, so the field is a real list. */
-  readonly eventTypes: readonly string[];
+  readonly eventTypes: readonly WebhookEventDto[];
   readonly canManage: boolean;
 }
 
@@ -68,7 +69,7 @@ export function WebhookSettings({
 }: WebhookSettingsProps) {
   const router = useRouter();
   const t = useTranslate();
-  const [eventType, setEventType] = useState(eventTypes[0] ?? '');
+  const [eventType, setEventType] = useState(eventTypes[0]?.type ?? '');
   const [url, setUrl] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useFormWork(setError);
@@ -81,6 +82,22 @@ export function WebhookSettings({
    * which is why the banner says so rather than quietly disappearing.
    */
   const [issuedSecret, setIssuedSecret] = useState<string | null>(null);
+
+  /** What happened, in words. Its code is what the request carries, so it is shown too. */
+  const nameOf = (type: string) =>
+    wordsFor(t, `webhooks.event.${type}`, eventTypes.find((event) => event.type === type)?.label ?? type);
+  const eventCell = (type: string, more?: string) => (
+    <BlockStack gap="50">
+      <Text as="span" fontWeight="medium">
+        {nameOf(type)}
+      </Text>
+      {[type, more].filter(Boolean).map((code) => (
+        <Text key={code} as="span" tone="subdued" variant="bodySm" breakWord>
+          {code}
+        </Text>
+      ))}
+    </BlockStack>
+  );
 
   const submit = () =>
     startTransition(async () => {
@@ -153,9 +170,7 @@ export function WebhookSettings({
               {subscriptions.map((subscription, index) => (
                 <IndexTable.Row id={subscription.id} key={subscription.id} position={index}>
                   <IndexTable.Cell>
-                    <Text as="span" fontWeight="medium">
-                      {subscription.eventType}
-                    </Text>
+                    {eventCell(subscription.eventType)}
                   </IndexTable.Cell>
                   <IndexTable.Cell>
                     <Text as="span" breakWord>
@@ -207,8 +222,8 @@ export function WebhookSettings({
                 label={t('webhooks.field.event')}
                 value={eventType}
                 onChange={setEventType}
-                options={eventTypes.map((type) => ({ value: type, label: type }))}
-                helpText={t('webhooks.field.event.help')}
+                options={eventTypes.map(({ type }) => ({ value: type, label: nameOf(type) }))}
+                helpText={t('webhooks.field.event.help', { code: eventType })}
               />
               <TextField
                 label={t('webhooks.field.url')}
@@ -257,14 +272,7 @@ export function WebhookSettings({
             {deliveries.map((delivery, index) => (
               <IndexTable.Row id={delivery.id} key={delivery.id} position={index}>
                 <IndexTable.Cell>
-                  <BlockStack gap="100">
-                    <Text as="span" fontWeight="medium">
-                      {delivery.eventType}
-                    </Text>
-                    <Text as="span" tone="subdued" variant="bodySm">
-                      {delivery.eventId}
-                    </Text>
-                  </BlockStack>
+                  {eventCell(delivery.eventType, delivery.eventId)}
                 </IndexTable.Cell>
                 <IndexTable.Cell>
                   <Badge tone={DELIVERY_TONE[delivery.status]}>

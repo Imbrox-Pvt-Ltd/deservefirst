@@ -43,6 +43,12 @@ test("the guide's settings have nothing to fix and nothing to warn about", () =>
   assert.deepEqual(checkSettings(ROOT, good).filter((entry) => entry.level !== 'ok'), []);
 });
 
+test('a server that does not say where domains point is warned, by the name that is missing', () => {
+  assert.deepEqual(levels({ ...good, DF_DOMAIN_IPV4: '' }, 'warning'), ['DF_DOMAIN_IPV4']);
+  assert.deepEqual(levels({ ...good, DF_DOMAIN_IPV4: ' ', DF_DOMAIN_CNAME: undefined }, 'warning'), ['DF_DOMAIN_CNAME, DF_DOMAIN_IPV4']);
+  assert.deepEqual(levels({ ...good, DF_DOMAIN_IPV4: 'example-shops.com' }, 'problem'), ['DF_DOMAIN_IPV4']);
+});
+
 test('every setting the guide names is one the programs read', () => {
   for (const name of Object.keys(settings)) {
     const used = execFileSync('git', ['grep', '-l', name, '--', 'apps/*.ts', 'apps/*.mjs', 'packages/*.ts'], { cwd: ROOT, encoding: 'utf8' });
@@ -217,6 +223,14 @@ test('the database is read and left as it was', { skip: process.env.DATABASE_URL
   await pool.query('INSERT INTO `platform_settings` (`id`, `handle`, `setting_key`, `value`) VALUES (?, ?, ?, ?)', ['set_1', 'auth.signup', 'auth.signup', '{"v":"invited"}']);
   assert.match(await says('New accounts'), /^ok Invited people only/);
   assert.equal(await says('Accounts'), '');
+  assert.match(await says('Stores kept apart'), /^ok No query/);
+  for (const [id, found] of [
+    ['new', { table: 'orders', place: 'Orders.find (orders.js:7)', refused: false, at: new Date().toISOString() }],
+    ['old', { table: 'pages', place: 'Pages.find (pages.js:7)', refused: true, at: '2020-01-01T00:00:00.000Z' }],
+  ]) {
+    await pool.query('INSERT INTO `platform_settings` (`id`, `handle`, `setting_key`, `value`) VALUES (?, ?, ?, ?)', [id, `isolation.${id}`, `isolation.${id}`, JSON.stringify({ v: found })]);
+  }
+  assert.match(await says('Stores kept apart'), /^warning Orders\.find \(orders\.js:7\) asked for "orders" .*It ran[^\n]*$/);
   await pool.query("INSERT INTO `users` (`id`, `email`) VALUES ('u1', 'dev@acme.test')");
   assert.match(await says('Accounts'), /^problem /);
 

@@ -212,6 +212,16 @@ export interface StorefrontData {
   contactPageHandle?(): Promise<string | null>;
   blogByHandle(handle: string): Promise<BlogRow | null>;
   articleByHandle(blogHandle: string, handle: string): Promise<ArticleRow | null>;
+  /**
+   * What the record a theme names by an older handle is called now, or null.
+   * For settings only: whether an old ADDRESS still leads anywhere is the
+   * merchant's choice, made with a redirect.
+   */
+  currentHandle?(kind: 'blog' | 'article' | 'page', handle: string): Promise<string | null>;
+  /** The newest live posts of the whole store, for a theme nobody has given a blog. */
+  newestArticles?(): Promise<readonly ArticleRow[]>;
+  /** The store's blogs, the first made first. */
+  allBlogs?(): Promise<readonly BlogRow[]>;
 
   /**
    * When the next thing nobody can see yet shows itself without anybody saving

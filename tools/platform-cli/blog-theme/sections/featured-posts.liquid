@@ -1,12 +1,22 @@
 {% comment %}
   Folio · sections/featured-posts.liquid
-  The newest posts of one blog, or a single post the merchant picked to lead.
+  The newest posts, of one blog when the merchant picks one, and the post they picked to lead.
   Layer: theme (first-party blog theme).
 {% endcomment %}
 {%- liquid
-  assign blog_handle = section.settings.blog | default: 'news'
-  assign source = blogs[blog_handle]
-  assign posts = source.articles
+  assign source = nil
+  if section.settings.blog != blank
+    assign source = blogs[section.settings.blog]
+  endif
+  if source
+    assign posts = source.articles
+  else
+    assign posts = shop.newest_articles
+    assign all_blogs = shop.blogs
+    if all_blogs.size == 1
+      assign source = all_blogs | first
+    endif
+  endif
   assign picked = nil
   if section.settings.article != blank
     assign picked = articles[section.settings.article]

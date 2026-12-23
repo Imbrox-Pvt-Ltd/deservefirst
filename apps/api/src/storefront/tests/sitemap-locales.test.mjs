@@ -332,6 +332,7 @@ test('a collection addressed by its translated handle is read published-only', a
   // assumed, because a value bound out of placeholder order is the failure
   // that produces a plausible empty result and throws nothing.
   assert.deepEqual(seen[0].parameters, [
+    STORE,
     'handle',
     'published',
     'vetements-en-lin',
@@ -458,6 +459,7 @@ test('a page addressed by its translated handle is read published-only', async (
   assert.match(seen[0].sql, /`p`\.\*/, 'the alias, not a second copy of the schema');
   assert.match(seen[0].sql, /`p`\.`deleted_at` IS NULL/);
   assert.deepEqual(seen[0].parameters, [
+    STORE,
     'handle',
     'published',
     'a-propos',
@@ -714,7 +716,7 @@ test('a blog addressed by its translated handle is read like the source one', as
   assert.match(seen[0].sql, /`blogs_translations`/);
   assert.match(seen[0].sql, /`b`\.\*/, 'the alias, not a second copy of the schema');
   assert.match(seen[0].sql, /`b`\.`deleted_at` IS NULL/);
-  assert.deepEqual(seen[0].parameters, ['handle', 'published', 'nouvelles', STORE, 'fr-CA', 1]);
+  assert.deepEqual(seen[0].parameters, [STORE, 'handle', 'published', 'nouvelles', STORE, 'fr-CA', 1]);
 });
 
 test('an article’s BLOG segment moves per language too', async () => {

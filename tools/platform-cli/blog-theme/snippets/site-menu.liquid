@@ -9,7 +9,9 @@
 {%- else -%}
 <ul class="menu menu--level-1">
   <li><a href="{{ routes.root_url }}"{% if request.page_type == 'index' %} aria-current="page"{% endif %}>{{ 'general.menu.home' | t }}</a></li>
-  {%- assign default_blog = blogs[blog] -%}
+  {%- assign default_blog = nil -%}
+  {%- if blog != blank %}{% assign default_blog = blogs[blog] %}{% endif -%}
+  {%- unless default_blog %}{% assign default_blog = shop.blogs | first %}{% endunless -%}
   {%- if default_blog %}
   <li><a href="{{ default_blog.url | escape }}"{% if request.page_type == 'blog' %} aria-current="page"{% endif %}>{{ default_blog.title | escape }}</a></li>
   {%- endif %}

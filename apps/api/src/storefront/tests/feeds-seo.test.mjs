@@ -243,3 +243,11 @@ test('a video in a feed has whole addresses and a link for readers without a pla
   assert.ok(xml.includes(`src=&quot;${origin}/files/s1/files/a.mp4&quot; poster=&quot;${origin}/files/s1/files/c.jpg&quot;`), xml);
   assert.ok(xml.includes(`&lt;a href=&quot;${origin}/files/s1/files/a.mp4&quot;&gt;Tour&lt;/a&gt;&lt;/video&gt;`), xml);
 });
+
+test('a blog’s tags are the store’s own, on the tag rows as well as on the posts', async () => {
+  const { executor, seen } = guardedRecorder([{ tag: 'summer' }]);
+  const data = new SqlStorefrontData(executor, 'stores.example', mysqlDialect);
+  assert.deepEqual(await withRequestContext(storefrontContext('store_1'), () => data.tagsOfBlog('b')), ['summer']);
+  assert.match(seen[0].sql, /`t`\.`store_id` = \?/);
+  assert.match(seen[0].sql, /`a`\.`store_id` = \?/);
+});
