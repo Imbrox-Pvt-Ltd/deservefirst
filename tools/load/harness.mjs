@@ -19,8 +19,11 @@
  * cost the project more than it measured.
  *
  * Usage:
- *   node tools/load/harness.mjs --scenario storefront-product --concurrency 1,8,32
- *   node tools/load/harness.mjs --all --concurrency 1,4,16,64 --duration 10000 --json
+ *   node tools/load/harness.mjs --url http://127.0.0.1:5718 --scenario storefront-product --concurrency 1,8,32
+ *   node tools/load/harness.mjs --url http://127.0.0.1:5718 --all --concurrency 1,4,16,64 --duration 10000 --json
+ *
+ * `--url` (or `DF_LOAD_URL`) is required. A default port would measure whichever
+ * API happened to be listening there.
  *
  * Layer: tools.
  */
@@ -39,7 +42,16 @@ function flag(name, fallback) {
   return index >= 0 ? process.argv[index + 1] : fallback;
 }
 
-const TARGET_URL = new URL(flag('url', process.env.DF_LOAD_URL ?? 'http://127.0.0.1:5300'));
+function requiredUrl() {
+  const value = flag('url', process.env.DF_LOAD_URL);
+  if (!value) {
+    console.error('harness: pass --url or set DF_LOAD_URL. This harness does not guess a port.');
+    process.exit(2);
+  }
+  return value;
+}
+
+const TARGET_URL = new URL(requiredUrl());
 const TARGET = { host: TARGET_URL.hostname, port: Number(TARGET_URL.port || 80) };
 
 const CONCURRENCY = String(flag('concurrency', '1,8,32'))

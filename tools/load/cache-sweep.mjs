@@ -18,7 +18,10 @@
  * for the same URL, so the second answer is the one that matters.
  *
  * Usage:
- *   node tools/load/cache-sweep.mjs [--url http://127.0.0.1:5300] [--host acme-us.localhost]
+ *   node tools/load/cache-sweep.mjs --url http://127.0.0.1:5718 [--host acme-us.localhost]
+ *
+ * `--url` (or `DF_LOAD_URL`) is required. A default port would measure whichever
+ * API happened to be listening there.
  *
  * Layer: tools.
  */
@@ -30,7 +33,16 @@ function flag(name, fallback) {
   return index >= 0 ? process.argv[index + 1] : fallback;
 }
 
-const TARGET = new URL(flag('url', process.env.DF_LOAD_URL ?? 'http://127.0.0.1:5300'));
+function requiredUrl() {
+  const value = flag('url', process.env.DF_LOAD_URL);
+  if (!value) {
+    console.error('cache-sweep: pass --url or set DF_LOAD_URL. This harness does not guess a port.');
+    process.exit(2);
+  }
+  return value;
+}
+
+const TARGET = new URL(requiredUrl());
 const HOST = flag('host', process.env.DF_LOAD_STORE_HOST ?? 'acme-us.localhost');
 
 /**
