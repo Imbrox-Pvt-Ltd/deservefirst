@@ -62,10 +62,10 @@ const TABS = [
 
 /** Each filter's values and the start of their catalogue keys. */
 const FILTERS = [
-  { name: 'kind', values: KINDS },
-  { name: 'size', values: Object.keys(SIZES) },
-  { name: 'usedIn', values: USED_IN },
-  { name: 'alt', values: ALTS },
+  { field: 'kind', values: KINDS },
+  { field: 'size', values: Object.keys(SIZES) },
+  { field: 'usedIn', values: USED_IN },
+  { field: 'alt', values: ALTS },
 ] as const;
 
 export interface FilesLibraryProps {
@@ -120,7 +120,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
     refresh();
   };
 
-  const applied = FILTERS.filter(({ name }) => view[name] !== '');
+  const applied = FILTERS.filter(({ field }) => view[field] !== '');
   const narrowed = view.query !== '' || applied.length > 0;
   const lastPage = Math.max(1, Math.ceil(files.total / files.pageSize));
   const bulkActions = [
@@ -178,16 +178,16 @@ export function FilesLibrary({ handle, locale, view, files, limits, canManage }:
               queryValue={search}
               queryPlaceholder={t('files.search')}
               onQueryChange={onSearch}
-              filterChoices={FILTERS.map(({ name, values }) => ({
-                key: name,
-                label: t(`files.filter.${name}`),
-                options: values.map((value) => ({ value, label: t(`files.${name}.${value}`) })),
-                onSelect: (value: string) => go({ [name]: value }),
+              filterChoices={FILTERS.map(({ field, values }) => ({
+                key: field,
+                label: t(`files.filter.${field}`),
+                options: values.map((value) => ({ value, label: t(`files.${field}.${value}`) })),
+                onSelect: (value: string) => go({ [field]: value }),
               }))}
-              appliedFilters={applied.map(({ name }) => ({
-                key: name,
-                label: `${t(`files.filter.${name}`)}: ${t(`files.${name}.${view[name]}`)}`,
-                onRemove: () => go({ [name]: '' }),
+              appliedFilters={applied.map(({ field }) => ({
+                key: field,
+                label: `${t(`files.filter.${field}`)}: ${t(`files.${field}.${view[field]}`)}`,
+                onRemove: () => go({ [field]: '' }),
               }))}
               onClearAll={() => go({ query: '', kind: '', size: '', usedIn: '', alt: '' })}
               loading={pending}
