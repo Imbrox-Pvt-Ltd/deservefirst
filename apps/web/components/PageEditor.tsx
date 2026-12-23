@@ -22,13 +22,14 @@ import {
 
 import { readPageTranslations } from '../app/actions/content';
 import {
-  deletePage, duplicatePage, restorePage, savePageRecord, saveTranslations, type PageVisibilityChange,
+  deletePage, duplicatePage, restorePage, type PageVisibilityChange,
 } from '../app/actions/content-admin';
 import {
   contentToShow, listingForm, pageVisibility, plainText, REDIRECT_CHOICE_READY,
   type ContentRights, type ListingForm, type PageHistoryEntry, type SavedRevision, type StoreClock, type VisibilityValue,
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
+import { saveLongText } from '../lib/save-long-text';
 import type { PageDto, PageSeoDto, ProductTranslationsDto } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { ImageChooser } from './content/ImageChooser';
@@ -148,8 +149,9 @@ export function PageEditor({
     };
 
     startTransition(async () => {
-      const result = await attempt(() => savePageRecord(
+      const result = await attempt(() => saveLongText(
         handle,
+        'page',
         record ? { id: record.id, version: record.version } : null,
         patch,
         differs(form.listing, base.listing) ? form.listing : null,
@@ -295,7 +297,7 @@ export function PageEditor({
                   readOnly={!rights.manage}
                   labelFor={(field) => t(`page.field.${field}`)}
                   read={(locale) => attempt(() => readPageTranslations(record!.id, locale))}
-                  save={(locale, values) => attempt(() => saveTranslations('pages', record!.id, locale, values))}
+                  save={(locale, values) => attempt(() => saveLongText(handle, 'translations', 'pages', record!.id, locale, values))}
                 />
               ) : null}
             </BlockStack>

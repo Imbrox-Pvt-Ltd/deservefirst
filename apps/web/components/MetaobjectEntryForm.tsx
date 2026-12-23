@@ -16,7 +16,8 @@ import { useState } from 'react';
 
 import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
-import { createEntry, saveEntry } from '../app/actions/content';
+import { saveEntry, type ActionResult } from '../app/actions/content';
+import { saveLongText } from '../lib/save-long-text';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto, MetaobjectFieldDto } from '../lib/types';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
@@ -47,9 +48,9 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
 
   const submit = () =>
     startTransition(async () => {
-      const result = entry
-        ? await saveEntry(handle, definition.id, entry.id, entry.version, { values })
-        : await createEntry(handle, definition.id, values);
+      const result: ActionResult<MetaobjectEntryDto> = entry
+        ? await saveLongText(handle, 'entry', definition.id, entry.id, entry.version, { values })
+        : await saveLongText(handle, 'createEntry', definition.id, values);
 
       if (result.ok) {
         setError(null);
@@ -58,7 +59,7 @@ export function MetaobjectEntryForm({ handle, definition, entry }: MetaobjectEnt
         router.refresh();
         return;
       }
-      setError(result.error ?? t('state.saveFailed'));
+      setError(result.reason ? t(result.reason, result.params) : (result.error ?? t('state.saveFailed')));
       setConflict(Boolean(result.conflict));
     });
 

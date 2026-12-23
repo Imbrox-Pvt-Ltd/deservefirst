@@ -7,7 +7,7 @@
  * Layer: web/lib.
  */
 
-import { instantFromStoreTime, storeTimeFrom, type ContentToShow } from '@deservefirst/contracts';
+import { instantFromStoreTime, storeTimeFrom, type ContentToShow, stripTags } from '@deservefirst/contracts';
 
 export interface PostImage {
   readonly fileId: string;
@@ -204,8 +204,7 @@ export function listingForm(
 
 /** The words a reader would see, without the markup, for a preview. */
 export function plainText(html: string, limit = 320): string {
-  const text = html
-    .replace(/<[^>]*>/g, ' ')
+  const text = stripTags(html, ' ')
     .replace(/&nbsp;/g, ' ')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
