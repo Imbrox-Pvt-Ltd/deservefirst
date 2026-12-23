@@ -44,7 +44,10 @@ export type ContentRefusal =
   | 'blog.commentPolicy.unknown'
   | 'blog.move.sameBlog'
   | 'content.choice.invalid'
+  | 'content.error.entryHandle'
   | 'content.error.fieldContentType'
+  | 'content.error.noEntryPages'
+  | 'content.error.pageAddressTaken'
   | 'content.error.setting'
   | 'content.error.settingField'
   | 'content.error.typeAddress'
@@ -148,8 +151,10 @@ const RESERVED_PAGE_HANDLES = new Set([
   'cart', 'checkout', 'products', 'collections', 'account', 'search', 'blogs', 'pages',
 ]);
 
+export const isReservedPageHandle = (handle: string): boolean => RESERVED_PAGE_HANDLES.has(handle);
+
 export function assertPageHandleAvailable(handle: string): void {
-  if (RESERVED_PAGE_HANDLES.has(handle)) {
+  if (isReservedPageHandle(handle)) {
     throw new ContentInvariantError('handle', `"${handle}" is reserved by the storefront`, 'content.error.handleReserved', { handle });
   }
 }

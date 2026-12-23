@@ -13,6 +13,7 @@ import { seoRoutes } from '../../../core/http/seo-routes';
 import { translationRoutes } from '../../../core/http/translation-routes';
 import type {
   CustomFieldService,
+  EntryPageService,
   MenuService,
   MetaobjectService,
   PageService,
@@ -27,6 +28,7 @@ import { customFieldRoutes, type RecordLookup } from './custom-field.routes';
 import { entryHistoryRoutes } from './entry-history.routes';
 import { entryImportRoutes } from './entry-import.routes';
 import { entryIndexRoutes } from './entry-index.routes';
+import { entryPageRoutes } from './entry-pages.routes';
 import { PAGE_BULK_ACTIONS, publishNotAllowed, type PageBulkAction } from '../application';
 import {
   cleanTemplateSuffix,
@@ -56,6 +58,7 @@ export interface ContentServices extends BlogServices {
   readonly pages: PageService;
   readonly policies: PolicyService;
   readonly metaobjects: MetaobjectService;
+  readonly entryPages: EntryPageService;
   readonly menus: MenuService;
   readonly customFields: CustomFieldService;
   readonly recordFields: Readonly<Record<FieldOwner, RecordFields>>;
@@ -561,6 +564,7 @@ export function contentController(services: ContentServices): ModuleController {
             fields: body.fields === undefined ? undefined : entryFieldsFrom(body.fields),
             displayNameKey: body.displayNameKey as string | null | undefined,
             settings: settingsFrom(body.settings),
+            createRedirects: yesNo(body, 'createRedirects'),
           }),
         );
       },
@@ -652,6 +656,8 @@ export function contentController(services: ContentServices): ModuleController {
         const { body } = request;
         const entry = await metaobjects.updateEntry(request.params.id!, expectedVersion(request), {
           values: fieldValuesFrom(body.values, 'values'),
+          handle: body.handle === undefined ? undefined : String(body.handle),
+          createRedirect: yesNo(body, 'createRedirect'),
           ...(await visibilityOf(request)),
         }, actorOf(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
@@ -669,6 +675,7 @@ export function contentController(services: ContentServices): ModuleController {
     ...entryIndexRoutes(services),
     ...entryHistoryRoutes(services),
     ...entryImportRoutes(services),
+    ...entryPageRoutes(services),
   ]);
 }
 

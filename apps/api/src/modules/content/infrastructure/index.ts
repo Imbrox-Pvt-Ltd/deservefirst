@@ -622,6 +622,30 @@ export class SqlEntryRepository
       .update({ deleted_at: now(), handle: null });
   }
 
+  /** One row at a time, and only while nobody else has, as posts are claimed. */
+  async claimNewlyVisible(at: Date, limit = 200): Promise<readonly MetaobjectEntry[]> {
+    const rows = await this.adapter
+      .table<EntryRow>(this.tableName)
+      .where('status', 'published')
+      .whereNull('announced_at')
+      .whereNotNull('published_at')
+      .where('published_at', '<=', at)
+      .whereNull('deleted_at')
+      .orderBy('published_at', 'ASC')
+      .limit(limit)
+      .get();
+    const claimed: MetaobjectEntry[] = [];
+    for (const row of rows) {
+      const affected = await this.adapter
+        .table(this.tableName)
+        .where('id', row.id)
+        .whereNull('announced_at')
+        .update({ announced_at: at });
+      if (affected > 0) claimed.push(this.toDomain(row));
+    }
+    return claimed;
+  }
+
   async softDeleteAllOf(definitionId: string): Promise<void> {
     await this.adapter
       .table(this.tableName)
@@ -637,4 +661,5 @@ export * from './sql-blog-post-parts.repository';
 export * from './sql-blog-addresses.repository';
 export * from './sql-comment.repository';
 export * from './comment-ip-hash';
+export * from './sql-page-addresses';
 export * from './sql-record-labels';

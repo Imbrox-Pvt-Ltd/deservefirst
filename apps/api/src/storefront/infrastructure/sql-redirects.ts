@@ -289,3 +289,41 @@ export class SqlUrlRedirects {
     return rows.map((row) => this.toRecord(row));
   }
 }
+
+/**
+ * What `recordFor` does, for many moves at once.
+ *
+ * The same three steps in the same order, in a few statements rather than four
+ * for each move. Takes the query, already scoped to a store, so the caller can
+ * keep its own progress in the same transaction. Doing it twice changes
+ * nothing.
+ */
+export async function recordMoves(
+  query: Query,
+  moves: readonly { readonly from: string; readonly to: string }[],
+): Promise<void> {
+  if (moves.length === 0) return;
+  const rules = () => query.table<Row>('url_redirects');
+  const leadsTo = new Map(moves.map(({ from, to }) => [normaliseRedirectPath(from), to]));
+  const found = async (column: 'path' | 'target', addresses: readonly string[]) =>
+    rules()
+      .select('id', column)
+      .whereIn(column, [...new Set(addresses.flatMap((address) => redirectPathSpellings(address)))])
+      .whereNull('deleted_at')
+      .get();
+
+  const inUse = new Set([...leadsTo.keys(), ...moves.map(({ to }) => normaliseRedirectPath(to))]);
+  const retired = (await found('path', [...inUse])).filter((row) => inUse.has(normaliseRedirectPath(String(row.path))));
+  if (retired.length > 0) await rules().whereIn('id', retired.map(({ id }) => String(id))).update({ deleted_at: now() });
+
+  for (const row of await found('target', [...leadsTo.keys()])) {
+    const target = leadsTo.get(normaliseRedirectPath(String(row.target)));
+    if (target !== undefined) await rules().where('id', String(row.id)).update({ target, updated_at: now() });
+  }
+
+  await rules().insert(
+    [...leadsTo].map(([path, target]) => ({
+      id: randomUUID(), handle: null, created_at: now(), updated_at: now(), version: 1, path, target, created_by_system: 1,
+    })),
+  );
+}
