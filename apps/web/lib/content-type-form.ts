@@ -4,7 +4,9 @@
  * Layer: web/lib (pure).
  */
 
-import { CONTENT_TYPE_LIMITS, type ContentTypeSettings } from '@deservefirst/contracts';
+import { CONTENT_TYPE_LIMITS, type ContentTypeSettings, type FieldRuleName } from '@deservefirst/contracts';
+
+import type { MetaobjectFieldDto } from './types';
 
 /** `Recettes d’été` becomes `recettes-d-ete`, so nobody has to invent an address. */
 export const addressFrom = (name: string): string =>
@@ -24,3 +26,21 @@ export function settingsPatch(
   const changed = Object.entries(form).filter(([name, value]) => saved[name as keyof ContentTypeSettings] !== value);
   return changed.length === 0 ? {} : { settings: Object.fromEntries(changed) };
 }
+
+/**
+ * A field on the type's screen. `row` stays the same while its key is typed;
+ * one that is stored is known by its key, which cannot change.
+ */
+export interface FieldRow {
+  readonly row: string;
+  readonly saved: boolean;
+  readonly field: MetaobjectFieldDto;
+}
+
+export const savedRow = (field: MetaobjectFieldDto): FieldRow => ({ row: `saved:${field.key}`, saved: true, field });
+export const newRow = (at: number): Omit<FieldRow, 'field'> => ({ row: `new:${at}`, saved: false });
+export const isSavedRow = ({ saved, field }: FieldRow, key: string): boolean => saved && field.key === key;
+
+/** Where the API says a refusal belongs. */
+export const settingPlace = (setting: keyof ContentTypeSettings): string => `settings.${setting}`;
+export const rulePlace = (key: string, rule: FieldRuleName): string => `fields.${key}.rules.${rule}`;

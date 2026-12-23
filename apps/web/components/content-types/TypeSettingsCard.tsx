@@ -12,7 +12,7 @@
  */
 
 import {
-  CONTENT_TYPE_LIMITS, ENTRY_ORDERS, contentTypePath, type ContentTypeSettings, type EntryOrder,
+  CONTENT_TYPE_LIMITS, ENTRY_ORDERS, contentTypePath, publishesPages, type ContentTypeSettings, type EntryOrder,
 } from '@deservefirst/contracts';
 import { BlockStack, Card, Checkbox, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
@@ -27,7 +27,9 @@ export function TypeSettingsCard({
   saved,
   value,
   disabled,
+  redirects,
   onChange,
+  onRedirects,
   errorFor,
 }: {
   readonly typeName: string;
@@ -35,28 +37,34 @@ export function TypeSettingsCard({
   readonly saved: ContentTypeSettings;
   readonly value: ContentTypeSettings;
   readonly disabled: boolean;
+  /** Whether old addresses keep leading to the pages when the address moves. */
+  readonly redirects: boolean;
   onChange(value: ContentTypeSettings): void;
+  onRedirects(value: boolean): void;
   errorFor(setting: keyof ContentTypeSettings): string | undefined;
 }) {
   const t = useTranslate();
   const set = (patch: Partial<ContentTypeSettings>) => onChange({ ...value, ...patch });
   const pages = value.hasPages && value.onStorefront;
-  const moved = saved.hasPages && saved.address !== null && value.address !== saved.address;
+  const moved = pages && publishesPages(saved) && value.address !== null && value.address !== saved.address;
+
+  /** What each setting is called, and what it does. */
+  const say = (setting: string, more = '') => t(`contentType.${setting}${more}`);
 
   /** One of this type's own fields, or none. */
   const field = (
-    name: 'seoTitleKey' | 'seoDescriptionKey' | 'thumbnailKey',
+    setting: 'seoTitleKey' | 'seoDescriptionKey' | 'thumbnailKey',
     fits: (field: MetaobjectFieldDto) => boolean,
   ) => (
     <Select
-      label={t(`contentType.${name}`)}
-      helpText={t(`contentType.${name}.help`)}
-      value={value[name] ?? ''}
+      label={say(setting)}
+      helpText={say(setting, '.help')}
+      value={value[setting] ?? ''}
       disabled={disabled}
-      error={errorFor(name)}
-      onChange={(key) => set({ [name]: key || null })}
+      error={errorFor(setting)}
+      onChange={(key) => set({ [setting]: key || null })}
       options={[
-        { value: '', label: t(`contentType.${name}.none`) },
+        { value: '', label: say(setting, '.none') },
         ...fields.filter(fits).map((one) => ({ value: one.key, label: one.name })),
       ]}
     />
@@ -99,6 +107,18 @@ export function TypeSettingsCard({
               ].filter(Boolean).join(' ') || undefined}
               onChange={(address) => set({ address: address || null })}
             />
+            {moved ? (
+              <Checkbox
+                label={t('contentType.address.redirect')}
+                helpText={t(redirects ? 'contentType.address.redirect.help' : 'contentType.address.redirect.off', {
+                  from: contentTypePath(saved.address),
+                  to: contentTypePath(value.address),
+                })}
+                checked={redirects}
+                disabled={disabled}
+                onChange={onRedirects}
+              />
+            ) : null}
             <TextField
               label={t('contentType.listTitle')}
               value={value.listTitle ?? ''}

@@ -53,9 +53,29 @@ export interface FieldDefinitionStore {
   ): Promise<boolean>;
   remove(id: string): Promise<void>;
   arrange(ownerEntity: string, ids: readonly string[]): Promise<void>;
+  deleted(ownerEntity: string): Promise<readonly StoredFieldDefinition[]>;
+}
+
+/** What records of one kind hold in fields that were deleted. */
+export interface HeldFieldValues {
+  /** How many existing records hold a value, by definition id. */
+  held(): Promise<ReadonlyMap<string, number>>;
+  /** For good, in the records and in their saved versions. */
+  erase(definitionId: string): Promise<void>;
+}
+
+/** A deleted field with values left under it. */
+export interface HiddenField {
+  readonly id: string;
+  readonly namespace: string;
+  readonly key: string;
+  readonly name: string;
+  readonly type: CustomFieldType;
+  readonly records: number;
 }
 
 export interface CustomFieldPorts {
+  readonly values?: (owner: FieldOwner) => HeldFieldValues;
   /** Whether this store has that content type. */
   readonly contentTypeHere: (id: string) => Promise<boolean>;
   readonly emit?: (type: string, payload: Record<string, unknown>) => Promise<void>;
@@ -236,6 +256,25 @@ export class CustomFieldService {
     return this.list(owner);
   }
 
+  /** The fields that were deleted and still have values, the last deleted first. */
+  async hidden(owner: FieldOwner): Promise<readonly HiddenField[]> {
+    const held = (await this.ports.values?.(owner).held()) ?? new Map<string, number>();
+    return known(await this.definitions.deleted(ownerEntityOf(owner))).flatMap(({ id, namespace, key, name, type }) =>
+      held.has(id) ? [{ id, namespace, key, name, type, records: held.get(id)! }] : [],
+    );
+  }
+
+  /**
+   * Destroys what a deleted field still holds. Whoever asks says how many
+   * records they were shown; another number is refused with the right one.
+   */
+  async eraseHidden(owner: FieldOwner, id: string, recordsSeen: number): Promise<void> {
+    const field = (await this.hidden(owner)).find((one) => one.id === id);
+    if (!field) throw new CustomFieldNotFoundError(id);
+    if (field.records !== recordsSeen) throw heldByOthers(field.records);
+    await this.ports.values!(owner).erase(id);
+  }
+
   private async rulesOf(sent: unknown, field: { readonly name: string; readonly type: CustomFieldType }): Promise<FieldRules> {
     const rules = fieldRulesFrom(sent, field, 'rules');
     if (rules.contentTypeIds) await this.assertTypesHere(rules.contentTypeIds, 'rules.contentTypeIds');
@@ -292,6 +331,9 @@ const wording = (text: { readonly name: string; readonly description: string | n
   name: text.name.trim(),
   description: text.description?.trim() || null,
 });
+
+export const heldByOthers = (count: number) =>
+  new ContentInvariantError('records', `${count} records hold a value`, 'customField.error.held', { count });
 
 const taken = (field: { readonly namespace: string; readonly key: string }) =>
   new ContentInvariantError('key', 'another field already has this name', 'customField.error.taken', {

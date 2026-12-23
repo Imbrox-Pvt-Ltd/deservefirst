@@ -47,7 +47,7 @@ export interface BlogServices {
   /** A signed, short-lived link to one record as it was last saved. */
   readonly previewLinkFor?: (
     storeId: string,
-    record: { readonly kind: 'page' | 'article'; readonly id: string; readonly path: string },
+    record: { readonly kind: 'page' | 'article' | 'entry'; readonly id: string; readonly path: string },
   ) => Promise<{ readonly url: string; readonly expiresAt: string } | null>;
   /** The store's own zone, which a date sent without an offset is read in. */
   readonly timeZoneFor?: (storeId: string) => Promise<string>;
@@ -57,7 +57,7 @@ export interface BlogServices {
 export async function previewLink(
   services: BlogServices,
   request: RouteRequest,
-  record: { readonly kind: 'page' | 'article'; readonly id: string; readonly path: string },
+  record: { readonly kind: 'page' | 'article' | 'entry'; readonly id: string; readonly path: string },
 ) {
   const link = await services.previewLinkFor?.(request.storeId as string, record);
   if (!link) throw new ContentInvariantError('preview', 'this store has no storefront address yet', 'content.error.noAddress');

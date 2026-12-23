@@ -194,3 +194,90 @@ test('a private store shows none of it', { skip }, async () => {
   }
   assert.match((await visit(paths[1])).body, /Between us/);
 });
+
+test('every kind of value is drawn, and nothing hidden is named', { skip }, async () => {
+  const other = await typeOf(`near_${run}`, 'Near', { name: 'single_line_text' });
+  const seen = await entryOf(other, { name: 'Seen neighbour' });
+  const unseen = await entryOf(other, { name: 'Unseen neighbour' }, { status: 'draft' });
+  const page = await ok('POST', '/content/pages', { title: 'Linked page', body: '<p>x</p>' });
+  await ok('POST', `/content/pages/${page.id}/status`, { version: page.version, status: 'published' });
+  const hidden = await ok('POST', '/content/pages', { title: 'Hidden page', body: '<p>x</p>' });
+  const type = await ok('POST', '/content/metaobject-definitions', {
+    type: `all_${run}`, name: 'All',
+    fields: [
+      { key: 'name', name: 'Name', type: 'single_line_text' }, { key: 'when', name: 'When', type: 'date_time' },
+      { key: 'link', name: 'Link', type: 'link' }, { key: 'marks', name: 'Marks', type: 'list.single_line_text' },
+      { key: 'near', name: 'Near', type: 'list.metaobject_reference', contentTypeId: other.id },
+      { key: 'pages', name: 'Pages', type: 'list.page_reference' },
+      { key: 'day', name: 'Day', type: 'date' }, { key: 'vegan', name: 'Vegan', type: 'boolean' }, { key: 'tint', name: 'Tint', type: 'color' },
+    ],
+    settings: { hasPages: true, address: `all-${run}` },
+  });
+  const one = await entryOf(type, {
+    name: 'Whole', when: '2026-07-01T23:00:00Z', link: { text: 'More <i>', url: '/pages/linked-page' }, marks: ['a & b', 'c'],
+    day: '2026-12-05', vegan: true, tint: '#aabbcc', near: [seen.id, unseen.id], pages: [page.id, hidden.id],
+  });
+  for (const path of [`/pages/all-${run}/${one.handle}`, `/pages/all-${run}.atom`]) {
+    const { status, body } = await visit(path);
+    assert.equal(status, 200);
+    const text = body.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&amp;', '&');
+    assert.match(text, /Jul 1, 2026/, path);
+    assert.match(text, /7:00/);
+    assert.match(text, /href="[^"]*\/pages\/linked-page">More/);
+    assert.match(text, /a &(amp;)? b/);
+    assert.match(text, /Dec 5, 2026[^]*Yes[^]*#aabbcc/);
+    assert.match(text, /Seen neighbour/);
+    assert.match(text, /Linked page/);
+    assert.doesNotMatch(text, /Unseen neighbour|Hidden page|\[object/);
+  }
+});
+
+test('an event is told in the store’s own time', { skip }, async () => {
+  const type = await typeOf(`event_${7000 + Math.floor(Math.random() * 1000)}`, 'Event', {
+    name: 'single_line_text', starts_at: 'date_time', ends_at: 'date_time', location: 'single_line_text',
+  });
+  const one = await entryOf(type, { name: 'Dinner', starts_at: '2026-07-01T23:00:00Z', location: 'The hall' });
+  const told = said((await visit(`/pages/${type.settings.address}/${one.handle}`)).body, 'Event');
+  assert.deepEqual([told.startDate, told.location.name, 'endDate' in told], ['2026-07-01T19:00:00-04:00', 'The hall', false]);
+});
+
+test('menus lead to a list and to an entry, for as long as a visitor could', { skip }, async () => {
+  const type = await typeOf(`menu_${run}`, `Menued ${run}`, RECIPE);
+  const one = await entryOf(type, { name: `Dish ${run}` });
+  const found = await ok('GET', `/content/menu_link_targets?q=${run}`);
+  const target = (kind, id) => found.find((one_) => one_.type === kind && one_.id === id);
+  assert.equal(target('content_type', type.id).url, `/pages/${type.settings.address}`);
+  assert.equal(target('entry', one.id).url, `/pages/${type.settings.address}/${one.handle}`);
+
+  const menus = await ok('GET', '/content/menus?limit=250');
+  const main = menus.find(({ handle }) => handle === 'main-menu');
+  const item = (id, title, kind, subjectId) => ({ id, title, target: kind, subjectId, children: [] });
+  await ok('PATCH', `/content/menus/${main.id}`, {
+    version: main.version, items: [item('m1', 'To the list', 'content_type', type.id), item('m2', 'To the dish', 'entry', one.id)],
+  });
+  const home = async () => (await visit('/')).body;
+  // The seeded theme prints links of its own; the one new stores get prints the menu.
+  await owner.wear({});
+  assert.match(await home(), new RegExp(`/pages/${type.settings.address}"[^>]*>\\s*(<[^>]*>\\s*)*To the list`));
+  assert.match(await home(), /To the dish/);
+  await patchEntry(one.id, { handle: `moved-${run}` });
+  assert.ok((await home()).includes(`/pages/${type.settings.address}/moved-${run}"`));
+  await patchEntry(one.id, { status: 'draft' });
+  assert.doesNotMatch(await home(), /To the dish/);
+  const { version } = await ok('GET', `/content/metaobject-definitions/${type.id}/detail`);
+  await ok('PATCH', `/content/metaobject-definitions/${type.id}`, { version, settings: { onStorefront: false } });
+  assert.doesNotMatch(await home(), /To the list/);
+});
+
+test('the admin names ten types with pages, and then all of them', { skip }, async () => {
+  const rows = async () => (await ok('GET', '/platform/navigation?shell=store')).filter(({ parentId, position }) => parentId === 'content' && position < 0);
+  for (let n = 0; n < 11; n += 1) await typeOf(`aa_${n}_${run}`, `Aa ${String(n).padStart(2, '0')}`, RECIPE);
+  assert.deepEqual((await rows()).map(({ label }) => label).slice(0, 2), ['Aa 00', 'Aa 01']);
+  assert.equal((await rows()).length, 10);
+  await ok('POST', '/auth/switch-store', { storeId: THERE });
+  try {
+    assert.equal((await rows()).length, 0);
+  } finally {
+    await ok('POST', '/auth/switch-store', { storeId: HERE });
+  }
+});

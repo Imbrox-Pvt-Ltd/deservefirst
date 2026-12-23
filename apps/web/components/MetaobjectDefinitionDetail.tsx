@@ -11,15 +11,15 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useRef, useState, useTransition } from 'react';
 
-import { CUSTOM_FIELD_TYPES, holdsEntries, type Connection, type CustomFieldType } from '@deservefirst/contracts';
-import { Badge, Banner, BlockStack, Box, Button, Card, Checkbox, InlineStack, Page, Pagination, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { isListKind, pointsAt, type Connection } from '@deservefirst/contracts';
+import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Pagination, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { deleteContentType } from '../app/actions/content-types';
 import { saveContentType } from '../app/actions/custom-fields';
 import { attempt } from '../lib/content-attempt';
-import { settingsPatch } from '../lib/content-type-form';
+import { isSavedRow, newRow, rulePlace, savedRow, settingPlace, settingsPatch, type FieldRow } from '../lib/content-type-form';
 import type {
   MetaobjectDefinitionDto,
   MetaobjectEntryDto,
@@ -27,7 +27,9 @@ import type {
 } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { ReadOnlyNote, useRefusalText, type Refusal } from './content/SaveFrame';
+import { TypeFieldRow } from './content-types/TypeFieldRow';
 import { TypeSettingsCard } from './content-types/TypeSettingsCard';
+import { HiddenFields, type HiddenFieldDto } from './custom-fields/HiddenFields';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
 
 /**
@@ -61,6 +63,8 @@ export interface MetaobjectDefinitionDetailProps {
   readonly canAdd: boolean;
   /** Every content type here, for a field that points at an entry. */
   readonly contentTypes: readonly { readonly id: string; readonly name: string }[];
+  /** Fields that were taken away and still hold values. */
+  readonly hidden?: readonly HiddenFieldDto[];
 }
 
 export function MetaobjectDefinitionDetail({
@@ -70,16 +74,21 @@ export function MetaobjectDefinitionDetail({
   pageInfo,
   total,
   contentTypes,
+  hidden = [],
   canDefine,
   canAdd,
 }: MetaobjectDefinitionDetailProps) {
   const router = useRouter();
   const go = useGuardedPush();
-  const [fields, setFields] = useState<MetaobjectFieldDto[]>([...definition.fields]);
+  const [rows, setRows] = useState<readonly FieldRow[]>(() => definition.fields.map(savedRow));
+  const fields = rows.map(({ field }) => field);
+  /** How many fields were added here, so that each row keeps its identity while its key is typed. */
+  const made = useRef(0);
   const t = useTranslate();
   const [name, setName] = useState(definition.name);
   const [displayKey, setDisplayKey] = useState(definition.displayNameKey ?? '');
   const [settings, setSettings] = useState(definition.settings);
+  const [redirects, setRedirects] = useState(true);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -94,37 +103,56 @@ export function MetaobjectDefinitionDetail({
     JSON.stringify(fields) !== JSON.stringify(definition.fields) ||
     JSON.stringify(settings) !== JSON.stringify(definition.settings);
   useUnsavedChanges(dirty);
-  /** Said beside the setting it is about, as well as at the top. */
-  const settingError = (name: string) =>
-    refusal?.field === `settings.${name}` && !refusal.conflict ? refusalText(refusal) : undefined;
+  /** Said beside what it is about, as well as at the top. */
+  const errorAt = (place: string) => (refusal?.field === place && !refusal.conflict ? refusalText(refusal) : undefined);
+  /** Saved fields that will be gone from the form once this is saved. */
+  const removed = definition.fields.filter(({ key }) => !rows.some((one) => isSavedRow(one, key)));
 
   const save = () =>
     startTransition(async () => {
       const result = await attempt(() =>
-        saveContentType(definition, { name, fields, displayNameKey: displayKey || null, ...settingsPatch(definition.settings, settings) }),
+        saveContentType(definition, { name, fields, displayNameKey: displayKey || null, ...settingsPatch(definition.settings, settings), createRedirects: redirects }),
       );
       setRefusal(result.ok ? null : result);
-      if (result.ok) router.refresh();
+      if (!result.ok || !result.data) return;
+      // Rules come back as they were read, so what is on the screen is what is stored.
+      setRows(result.data.fields.map(savedRow));
+      setSettings(result.data.settings);
+      setRedirects(true);
+      setDisplayKey(result.data.displayNameKey ?? '');
+      router.refresh();
     });
 
-  const addField = () =>
-    setFields((current) => [
+  const addField = () => {
+    // Counting is not enough once fields can be taken away: `field_3` may still be there.
+    const taken = new Set([...fields, ...definition.fields, ...definition.hiddenFields].map(({ key }) => key));
+    let at = fields.length + 1;
+    while (taken.has(`field_${at}`)) at += 1;
+    setRows((current) => [
       ...current,
       {
-        key: `field_${current.length + 1}`,
-        name: seedFieldName(current.length + 1),
-        type: 'single_line_text',
-        // New fields start optional. The API refuses a required one while
-        // entries exist, and offering it here would be offering a rejection.
-        required: false,
-        description: null,
+        ...newRow((made.current += 1)),
+        field: {
+          key: `field_${at}`,
+          name: seedFieldName(at),
+          type: 'single_line_text',
+          // New fields start optional. The API refuses a required one while
+          // entries exist, and offering it here would be offering a rejection.
+          required: false,
+          description: null,
+        },
       },
     ]);
-
-  const patchField = (index: number, patch: Partial<MetaobjectFieldDto>) =>
-    setFields((current) =>
-      current.map((field, at) => (at === index ? { ...field, ...patch } : field)),
-    );
+  };
+  const putBack = (field: MetaobjectFieldDto) => setRows((current) => [...current, savedRow(field)]);
+  const patchField = (row: string, patch: Partial<MetaobjectFieldDto>) =>
+    setRows((current) => current.map((one) => (one.row === row ? { ...one, field: { ...one.field, ...patch } } : one)));
+  const move = (from: number, to: number) =>
+    setRows((current) => {
+      const next = [...current];
+      next.splice(to, 0, ...next.splice(from, 1));
+      return next;
+    });
 
   return (
     <Page
@@ -182,7 +210,7 @@ export function MetaobjectDefinitionDetail({
                  * (**B67-003**).
                  */
                 options={fields
-                  .filter(({ key, type }) => key === displayKey || !(type === 'file_reference' || holdsEntries(type)))
+                  .filter(({ key, type }) => key === displayKey || !(pointsAt(type) !== null || isListKind(type)))
                   .map((field) => ({ label: field.name, value: field.key }))}
                 value={displayKey}
                 onChange={setDisplayKey}
@@ -199,8 +227,10 @@ export function MetaobjectDefinitionDetail({
           saved={definition.settings}
           value={settings}
           disabled={fixed}
+          redirects={redirects}
           onChange={setSettings}
-          errorFor={settingError}
+          onRedirects={setRedirects}
+          errorFor={(setting) => errorAt(settingPlace(setting))}
         />
 
         <Card padding="0">
@@ -213,80 +243,45 @@ export function MetaobjectDefinitionDetail({
             </InlineStack>
           </Box>
 
-          {fields.map((field, index) => {
-            const existing = definition.fields.some((entry) => entry.key === field.key);
-            return (
-              <Box key={field.key} padding="400" borderBlockEndWidth="025" borderColor="border">
-                <BlockStack gap="300">
-                  <InlineStack gap="300" blockAlign="start">
-                    <Box minWidth="240px">
-                      <TextField
-                        label={t('metaobject.field.name')}
-                        value={field.name}
-                        autoComplete="off"
-                        disabled={fixed}
-                        onChange={(value) => patchField(index, { name: value })}
-                      />
-                    </Box>
-                    <Box minWidth="200px">
-                      <TextField
-                        label={t('metaobject.field.key')}
-                        value={field.key}
-                        autoComplete="off"
-                        // Renaming a key on a saved field orphans every stored
-                        // value under the old name.
-                        disabled={fixed || existing}
-                        onChange={(value) => patchField(index, { key: value })}
-                        /**
-                         * `lower_snake_case` is the SHAPE the key must take, not
-                         * a sentence — it stays exactly as it is in French,
-                         * because the rule it states is about the characters
-                         * allowed and does not change with the reader.
-                         */
-                        helpText={existing ? t('metaobject.field.key.fixed') : 'lower_snake_case'}
-                      />
-                    </Box>
-                    <Box minWidth="220px">
-                      <Select
-                        label={t('metaobjects.column.type')}
-                        options={CUSTOM_FIELD_TYPES.map((value) => ({
-                          label: t(`metaobject.fieldType.${value}`),
-                          value,
-                        }))}
-                        value={field.type}
-                        disabled={fixed || (locked && existing)}
-                        onChange={(value) =>
-                          patchField(index, { type: value as CustomFieldType })
-                        }
-                      />
-                    </Box>
-                    {holdsEntries(field.type) ? (
-                      <Box minWidth="220px">
-                        <Select
-                          label={t('customField.contentType')}
-                          options={[
-                            ...(field.contentTypeId ? [] : [{ value: '', label: t('customField.contentType.choose') }]),
-                            ...contentTypes.map(({ id, name: label }) => ({ value: id, label })),
-                          ]}
-                          value={field.contentTypeId ?? ''}
-                          disabled={fixed || (locked && existing && Boolean(field.contentTypeId))}
-                          onChange={(contentTypeId) => patchField(index, { contentTypeId })}
-                        />
-                      </Box>
-                    ) : null}
-                  </InlineStack>
-
-                  <Checkbox
-                    label={t('metaobject.field.required')}
-                    checked={field.required}
-                    disabled={fixed || (locked && !existing)}
-                    onChange={(value) => patchField(index, { required: value })}
-                  />
-                </BlockStack>
-              </Box>
-            );
-          })}
+          {removed.map((field) => (
+            <Box key={field.key} padding="300" borderBlockEndWidth="025" borderColor="border">
+              <InlineStack align="space-between" blockAlign="center" gap="200">
+                <Text as="span">{t('contentType.field.removed', { name: field.name })}</Text>
+                <Button size="slim" disabled={fixed} accessibilityLabel={t('hiddenField.back.named', { name: field.name })} onClick={() => putBack(field)}>
+                  {t('hiddenField.back')}
+                </Button>
+              </InlineStack>
+            </Box>
+          ))}
+          {rows.map(({ row, saved, field }, index) => (
+            <TypeFieldRow
+              key={row}
+              field={field}
+              saved={saved}
+              locked={locked}
+              disabled={fixed}
+              first={index === 0}
+              last={index === rows.length - 1}
+              contentTypes={contentTypes}
+              onChange={(patch) => patchField(row, patch)}
+              onMove={(by) => move(index, index + by)}
+              onRemove={() => setRows((current) => current.filter((one) => one.row !== row))}
+              errorFor={(rule) => errorAt(rulePlace(field.key, rule))}
+            />
+          ))}
         </Card>
+
+        {canDefine ? (
+          <HiddenFields
+            from={{ contentTypeId: definition.id }}
+            fields={hidden.filter(({ key }) => !fields.some((field) => field.key === key))}
+            disabled={pending}
+            onBringBack={(key) => {
+              const field = definition.hiddenFields.find((one) => one.key === key);
+              if (field) putBack(field);
+            }}
+          />
+        ) : null}
 
         <Card padding="0">
           <Box padding="400" borderBlockEndWidth="025" borderColor="border">

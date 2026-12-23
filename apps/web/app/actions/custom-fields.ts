@@ -14,7 +14,7 @@ import type { CustomFieldDefinition, FieldOwner } from '@deservefirst/contracts'
 import { refusedWrite } from '../../lib/action-refusal';
 import { apiFetch } from '../../lib/api';
 import type { ContentResult } from '../../lib/content-admin';
-import type { EntryChoice, FieldFormData } from '../../lib/custom-field-form';
+import type { EntryChoice, FieldFormData, RecordChoiceKind } from '../../lib/custom-field-form';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../lib/types';
 
 const PATH = '/content/field-definitions';
@@ -68,17 +68,53 @@ export async function readFieldForm(owner: FieldOwner, id: string): Promise<Cont
   }
 }
 
-/** Entries of one content type to choose from. */
-export async function findEntries(
-  contentTypeId: string,
-  search: string,
-): Promise<ContentResult<readonly EntryChoice[]>> {
+async function read<T>(path: string): Promise<ContentResult<T>> {
   try {
-    const { data } = await apiFetch<readonly EntryChoice[]>(
-      `/content/metaobject-definitions/${encodeURIComponent(contentTypeId)}/choices?search=${encodeURIComponent(search)}`,
-    );
+    const { data } = await apiFetch<T>(path);
     return { ok: true, data };
   } catch (error) {
     return refusedWrite(error);
   }
+}
+
+/** Entries of one content type to choose from. */
+export async function findEntries(contentTypeId: string, search: string): Promise<ContentResult<readonly EntryChoice[]>> {
+  return read(`/content/metaobject-definitions/${encodeURIComponent(contentTypeId)}/choices?search=${encodeURIComponent(search)}`);
+}
+
+/** Pages, posts or blogs to choose from. */
+export async function findRecords(kind: RecordChoiceKind, search: string): Promise<ContentResult<readonly EntryChoice[]>> {
+  return read(`/content/field-choices/${encodeURIComponent(kind)}?search=${encodeURIComponent(search)}`);
+}
+
+/** The content types there are, for a field that may point into any of them. */
+export async function findContentTypes(): Promise<ContentResult<readonly { readonly id: string; readonly name: string }[]>> {
+  return read('/content/metaobject-definitions?limit=250');
+}
+
+export async function createContentType(type: Readonly<Record<string, unknown>>): Promise<ContentResult<MetaobjectDefinitionDto>> {
+  return write('/content/metaobject-definitions', 'POST', type);
+}
+
+/** Every field of one kind of record, in the order its form shows them. */
+export async function arrangeFields(
+  owner: FieldOwner,
+  ids: readonly string[],
+): Promise<ContentResult<readonly CustomFieldDefinition[]>> {
+  return write(`/content/custom-fields/${owner}/order`, 'PUT', { ids });
+}
+
+/**
+ * What a removed field still holds, destroyed. `records` is how many the
+ * question named; the API refuses when there are others by now.
+ */
+export async function eraseHiddenValues(
+  from: { readonly owner: FieldOwner } | { readonly contentTypeId: string },
+  field: string,
+  records: number,
+): Promise<ContentResult<{ deleted: true }>> {
+  const place = 'owner' in from
+    ? `/content/hidden-fields/${from.owner}`
+    : `/content/metaobject-definitions/${encodeURIComponent(from.contentTypeId)}/hidden-fields`;
+  return write(`${place}/${encodeURIComponent(field)}?records=${records}`, 'DELETE', {});
 }
