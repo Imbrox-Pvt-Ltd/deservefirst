@@ -166,7 +166,7 @@ test('what no longer exists, no longer fits or may no longer be empty leaves its
   files.delete('pic');
   await service.updateDefinition(type.id, 1, {
     fields: [field('title'), field('photo', 'file_reference'), field('size', 'single_line_text', { rules: { maxLength: 3 } }), field('note', 'single_line_text', { required: true })],
-  });
+  }, EDITOR);
   const { entry, fieldsKept } = await service.restoreRevision(id, versions.at(-1).id, EDITOR);
   assert.deepEqual(entry.values, { title: 'One', photo: 'new', size: 'big', note: 'N' });
   assert.deepEqual(fieldsKept, ['PHOTO', 'SIZE', 'NOTE']);
@@ -177,7 +177,7 @@ test('markup a version holds is cleaned again, and fields the type hid or gained
   const { id } = await write({ title: 'One', body: '<p>One</p>', old: 'then' });
   await service.updateEntry(id, 1, { values: { title: 'Two', old: 'now' } }, EDITOR);
   versions.at(-1).values.body = '<p onclick="x()">One</p><script>x()</script>';
-  await service.updateDefinition(type.id, 1, { fields: [field('title'), field('body', 'rich_text'), field('fresh')] });
+  await service.updateDefinition(type.id, 1, { fields: [field('title'), field('body', 'rich_text'), field('fresh')] }, EDITOR);
   await service.updateEntry(id, 2, { values: { title: 'Two', fresh: 'F' } }, EDITOR);
 
   assert.ok(!('old' in (await service.revisionsFor(id)).at(-1).values));
@@ -260,7 +260,7 @@ test('words are translated by the rules of their field, and marked when the orig
   await service.updateEntry(id, 1, { values: { title: 'Cake', body: '<p>Pie</p>', count: 2 } }, EDITOR);
   assert.deepEqual((await languages.read(id, 'fr')).entries.map((one) => one.outdated), [false, true, false]);
 
-  await service.updateDefinition(type.id, 1, { settings: { translatable: false } });
+  await service.updateDefinition(type.id, 1, { settings: { translatable: false } }, EDITOR);
   assert.deepEqual((await languages.read(id, 'fr')).entries, []);
 });
 

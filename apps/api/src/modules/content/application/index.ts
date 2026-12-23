@@ -37,6 +37,7 @@ import {
 import { pageResource, policyResource } from '../contracts';
 
 import {
+  assertMayChangeLive,
   assertSeoValid,
   EMPTY_SEO,
   markTranslationsOutdated,
@@ -97,7 +98,8 @@ import { publishNotAllowed } from './blog-post-service';
 import {
   entryIdentity, NO_EXTRAS, typeIdentity, type EntryExtras, type EntryRevision, type PageAddresses,
 } from './content-type-ports';
-import { assertMayChangeEntry, type EntryActor } from './entry-live';
+import { assertMayChangeEntry, type EntryActor, type entryReach } from './entry-live';
+import { changesWhatReadersSee, typeReach } from './type-live';
 import { movedKeys, restoredValues, sameValue, valuesMoved, versionValues } from './entry-versions';
 import { cleanTranslatedBody } from './body';
 import { mergeListing } from './menu-blog-service';
@@ -144,6 +146,8 @@ export interface EntryRepository {
   listFor(definitionId: string, query: ListQuery): Promise<Connection<MetaobjectEntry>>;
   countFor(definitionId: string): Promise<number>;
   softDeleteAllOf(definitionId: string): Promise<void>;
+  /** How far the entries of a type reach: `live` if any is, else `scheduled` if any will be. */
+  reachOf(definitionId: string, now: Date): Promise<ReturnType<typeof entryReach>>;
   /** How many entries of a type hold something under this key. */
   countHolding(definitionId: string, key: string): Promise<number>;
   /** Takes the key out of every entry of the type, and out of their saved versions. */
@@ -1191,6 +1195,7 @@ export class MetaobjectService {
       /** `false` leaves nothing behind at a moved address. Absent leaves redirects. */
       createRedirects?: boolean;
     },
+    actor: PublishRight,
   ): Promise<MetaobjectDefinition> {
     const current = await this.getDefinition(id);
 
@@ -1217,6 +1222,7 @@ export class MetaobjectService {
       version: current.version + 1,
     };
 
+    if (changesWhatReadersSee(current, next)) await this.assertMayChangeType(id, actor);
     assertDefinitionValid(next);
     await this.assertSettings(next, current);
     await this.assertTargetsHere(next.fields, current.fields);
@@ -1233,6 +1239,16 @@ export class MetaobjectService {
     return saved;
   }
 
+  /** What readers have, or will have, of a type through its entries. */
+  async reachOfType(id: string): Promise<ReturnType<typeof entryReach>> {
+    return this.entries.reachOf(id, this.extras.now());
+  }
+
+  /** Asked before anything readers would see of a type is changed or destroyed. */
+  async assertMayChangeType(id: string, actor: PublishRight): Promise<void> {
+    if (!mayPublish(actor)) assertMayChangeLive(actor, typeReach(await this.reachOfType(id)));
+  }
+
   /** Fields taken off a type, and how many entries still hold a value in each. */
   async hiddenFields(id: string) {
     const { hiddenFields } = await this.getDefinition(id);
@@ -1245,9 +1261,10 @@ export class MetaobjectService {
    * Destroys what a removed field still holds. Asked with the number of entries
    * somebody was shown. No theme and no index sees a hidden field, so neither is told.
    */
-  async eraseHiddenField(id: string, key: string, recordsSeen: number): Promise<void> {
+  async eraseHiddenField(id: string, key: string, recordsSeen: number, actor: PublishRight): Promise<void> {
     const definition = await this.getDefinition(id);
     if (!definition.hiddenFields.some((field) => field.key === key)) throw new ContentNotFoundError('removed field', key);
+    await this.assertMayChangeType(id, actor);
     const count = await this.entries.countHolding(id, key);
     if (count !== recordsSeen) throw heldByOthers(count);
 
@@ -1268,8 +1285,9 @@ export class MetaobjectService {
    * longer right is refused with the right one, so nobody deletes entries they
    * did not know about.
    */
-  async deleteDefinition(id: string, entriesSeen: number): Promise<void> {
+  async deleteDefinition(id: string, entriesSeen: number, actor: PublishRight): Promise<void> {
     const definition = await this.getDefinition(id);
+    await this.assertMayChangeType(id, actor);
     const count = await this.entries.countFor(id);
     if (count !== entriesSeen) {
       throw new ContentInvariantError('entries', `this type has ${count} entries`, 'content.error.typeInUse', { count });

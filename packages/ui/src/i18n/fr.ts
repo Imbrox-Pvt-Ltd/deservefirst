@@ -3929,6 +3929,9 @@ export const FR: Catalogue = {
   'metaobject.fieldType.file_reference': 'Fichier',
   'metaobject.fieldType.metaobject_reference': 'Entrée',
   'metaobject.fieldType.list.metaobject_reference': 'Liste d’entrées',
+  'contentType.held.title': 'Certaines modifications demandent le droit de publier',
+  'contentType.held.still':
+    'Vous pouvez toujours ajouter des champs, les réordonner et modifier leurs descriptions et leurs règles. Le reste, comme la suppression du type ou d’un champ, revient à une personne autorisée à publier.',
   'contentType.settings': 'Paramètres',
   'contentType.onStorefront': 'Afficher sur la boutique en ligne',
   'contentType.onStorefront.help': 'Les thèmes peuvent lire les entrées publiées, donc les visiteurs peuvent les voir. Désactivé, toutes les entrées restent privées.',

@@ -565,7 +565,7 @@ export function contentController(services: ContentServices): ModuleController {
             displayNameKey: body.displayNameKey as string | null | undefined,
             settings: settingsFrom(body.settings),
             createRedirects: yesNo(body, 'createRedirects'),
-          }),
+          }, actorOf(request)),
         );
       },
     },
@@ -576,7 +576,7 @@ export function contentController(services: ContentServices): ModuleController {
       permission: 'content.definitions.manage',
       handle: async (request) => {
         const seen = request.query.get('entries');
-        await metaobjects.deleteDefinition(request.params.id!, seen !== null && /^\d+$/.test(seen) ? Number(seen) : -1);
+        await metaobjects.deleteDefinition(request.params.id!, seen !== null && /^\d+$/.test(seen) ? Number(seen) : -1, actorOf(request));
         return { deleted: true };
       },
     },
@@ -587,16 +587,18 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/metaobject-definitions/:id/entries',
       permission: 'content.read',
       handle: async (request) => {
-        const { definition, entries, total } = await metaobjects.listEntries(
-          request.params.id!,
-          parseListQuery(request.query),
-        );
+        const [{ definition, entries, total }, reach] = await Promise.all([
+          metaobjects.listEntries(request.params.id!, parseListQuery(request.query)),
+          metaobjects.reachOfType(request.params.id!),
+        ]);
         return {
           definition: toDefinitionDto(definition),
           entries: entries.nodes.map((entry) => toEntryDto(definition, entry)),
           pageInfo: entries.pageInfo,
           /** Of the whole type, whatever the list was narrowed to. */
           total,
+          /** `live` or `scheduled` when readers have entries of it, or will: some changes then take the right to publish. */
+          reach,
         };
       },
     },

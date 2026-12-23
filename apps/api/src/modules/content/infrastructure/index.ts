@@ -571,6 +571,13 @@ export class SqlEntryRepository
       .count();
   }
 
+  async reachOf(definitionId: string, at: Date): Promise<'live' | 'scheduled' | 'draft'> {
+    const published = () =>
+      this.adapter.table(this.tableName).where('definition_id', definitionId).where('status', 'published').whereNull('deleted_at');
+    const [all, toCome] = await Promise.all([published().count(), published().where('published_at', '>', at).count()]);
+    return all > toCome ? 'live' : toCome > 0 ? 'scheduled' : 'draft';
+  }
+
   /** This store's entries among these ids. A deleted one is not among them. */
   async withIds(ids: readonly string[]): Promise<readonly MetaobjectEntry[]> {
     if (ids.length === 0) return [];
