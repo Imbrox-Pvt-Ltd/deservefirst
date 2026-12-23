@@ -139,12 +139,23 @@ export class MysqlExecutor implements GuardableExecutor {
   }
 }
 
+/** The most the thread that answers requests keeps open. */
+export const API_CONNECTIONS = 10;
+/** And each thread that makes pages: it makes one at a time. */
+export const RENDER_THREAD_CONNECTIONS = 3;
+/** Every thread also looks up where a store's data is, one short read at a time. */
+export const DIRECTORY_CONNECTIONS = 1;
+
+/** The most one API opens. What the database allows has to be more. */
+export const mostConnections = (renderThreads: number): number =>
+  API_CONNECTIONS + DIRECTORY_CONNECTIONS + renderThreads * (RENDER_THREAD_CONNECTIONS + DIRECTORY_CONNECTIONS);
+
 /**
  * Builds a pool from a connection URL. `namedPlaceholders` stays off: the
  * compiler emits positional `?` and mixing the two silently changes how
  * parameters bind.
  */
-export async function createMysqlPool(url: string): Promise<MysqlPool> {
+export async function createMysqlPool(url: string, connections = API_CONNECTIONS): Promise<MysqlPool> {
   // Imported lazily so the Postgres path never pays for the MySQL driver.
   const mysql = (await import('mysql2/promise')) as unknown as {
     createPool(config: Record<string, unknown>): MysqlPool;
@@ -160,7 +171,7 @@ export async function createMysqlPool(url: string): Promise<MysqlPool> {
     waitForConnections: true,
     // Smaller for a test run only: many suites start an API of their own, and
     // together they would ask one server for more than it has.
-    connectionLimit: Number(process.env.DF_TEST_DB_CONNECTIONS) || 10,
+    connectionLimit: Math.min(Number(process.env.DF_TEST_DB_CONNECTIONS) || connections, connections),
     // Money is stored as an exact integer string; letting the driver coerce
     // BIGINT to a JS number would silently lose precision above 2^53.
     supportBigNumbers: true,

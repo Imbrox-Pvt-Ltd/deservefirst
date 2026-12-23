@@ -12,7 +12,14 @@
 
 import { AuthShell, BlockStack, Button, InlineStack, Link, Text, themeMeta, useTranslate } from '@deservefirst/ui';
 
+import { forgetDrafts } from '../../lib/device-drafts';
+
 const BRAND = themeMeta.platformName;
+
+function signOutHere() {
+  forgetDrafts();
+  window.location.assign('/logout');
+}
 
 export function PartnerStart() {
   const t = useTranslate();
@@ -23,7 +30,7 @@ export function PartnerStart() {
       title={t('auth.partnerStart')}
       pageNote={
         <>
-          {t('auth.signedIn')} <Link url="/logout">{t('auth.logOut')}</Link>
+          {t('auth.signedIn')} <Link onClick={signOutHere}>{t('auth.logOut')}</Link>
         </>
       }
     >

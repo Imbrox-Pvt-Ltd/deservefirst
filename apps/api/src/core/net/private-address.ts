@@ -121,7 +121,9 @@ export function blockedAddressReason(address: string, family: 4 | 6): BlockedAdd
 function ipv6Groups(value: string): number[] | null {
   if (isIP(value) !== 6) return null;
   // The zone names an interface on this machine and is not part of the address.
+  // slow-pattern: `isIP` accepted it, so it is an address and short.
   let text = value.replace(/%.*$/, '');
+  // slow-pattern: the same address, still short.
   const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(text);
   if (dotted) {
     const [w = 0, x = 0, y = 0, z = 0] = dotted.slice(1).map(Number);

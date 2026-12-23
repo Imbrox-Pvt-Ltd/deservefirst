@@ -8,6 +8,8 @@
 
 import { Banner, BlockStack, Text, useTranslate } from '@deservefirst/ui';
 
+import { themeMessage } from '../../lib/theme-messages';
+import { samePlace, type Held } from './held-settings';
 import { SettingRow } from './SettingRow';
 import type { OpenDocument, Selection, ThemeAbout } from './types';
 
@@ -15,14 +17,15 @@ export function SettingsPanel({
   document,
   selection,
   about = null,
-  disabled,
+  held = [],
   onChange,
 }: {
   readonly document: OpenDocument | undefined;
   readonly selection: Selection | null;
   /** What the template's pages are about, for fields to connect to. */
   readonly about?: ThemeAbout | null;
-  readonly disabled: boolean;
+  /** What was typed here and not taken. */
+  readonly held?: Held;
   readonly onChange: (settingId: string, value: unknown) => void;
 }) {
   const t = useTranslate();
@@ -42,6 +45,7 @@ export function SettingsPanel({
   const part = block ? schema?.blocks?.find((entry) => entry.type === block.type) : schema;
   const values = (block ?? section).settings;
   const settings = part?.settings ?? [];
+  const place = { path: document.path, sectionId: section.id, blockId: block?.id ?? null };
 
   return (
     <BlockStack gap="300">
@@ -62,18 +66,31 @@ export function SettingsPanel({
           {t(forTheme ? 'themes.editor.noThemeSettings' : 'themes.editor.noSettings')}
         </Text>
       ) : (
-        settings.map((setting, index) => (
-          <SettingRow
-            key={`${section.id}:${block?.id ?? ''}:${setting.id ?? index}`}
-            setting={setting}
-            values={values}
-            // A header and a footer are on every page, and so about none of them.
-            about={document.kind === 'template' ? about : null}
-            connectable={!forTheme}
-            disabled={disabled}
-            onChange={onChange}
-          />
-        ))
+        settings.map((setting, index) => {
+          const problem = held.find((entry) => entry.settingId === setting.id && samePlace(entry, place))?.refusal;
+          return (
+            <BlockStack gap="100" key={`${section.id}:${block?.id ?? ''}:${setting.id ?? index}`}>
+              <SettingRow
+                setting={setting}
+                values={values}
+                // A header and a footer are on every page, and so about none of them.
+                about={document.kind === 'template' ? about : null}
+                connectable={!forTheme}
+                onChange={onChange}
+              />
+              <div role="alert">
+                {problem ? (
+                  <Text as="p" tone="critical" variant="bodySm">
+                    {[
+                      problem.reason ? t(problem.reason, problem.params) : themeMessage(t, problem),
+                      ...(problem.problems ?? []).map(({ detail }) => detail),
+                    ].join(' ')}
+                  </Text>
+                ) : null}
+              </div>
+            </BlockStack>
+          );
+        })
       )}
     </BlockStack>
   );

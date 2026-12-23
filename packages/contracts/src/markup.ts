@@ -15,4 +15,5 @@ export function replaceTags(html: string, pattern: RegExp, by: string): string {
 }
 
 /** The text without its tags, each one leaving `by` where it was. */
+// slow-pattern: `replaceTags` gives it no text after the last `>`.
 export const stripTags = (html: string, by = ''): string => replaceTags(html, /<[^>]*>/g, by);

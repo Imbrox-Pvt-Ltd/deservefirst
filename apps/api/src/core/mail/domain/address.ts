@@ -59,6 +59,9 @@ export function headerText(value: string, limit = 200): string {
   return characters.length > limit ? `${characters.slice(0, limit - 1).join('')}…` : line;
 }
 
+/** 200 characters are kept, so nothing further on is worth reading. */
+const REPLY_READ = 4_000;
+
 /**
  * A mail server's answer, fit to store and log.
  *
@@ -66,8 +69,11 @@ export function headerText(value: string, limit = 200): string {
  * links, addresses and anything long enough to be a token are taken out.
  */
 export function redactReply(reply: string): string {
+  // Read to the end of a word, so half a token is never what is left.
+  const read = reply.length > REPLY_READ ? reply.slice(0, reply.lastIndexOf(' ', REPLY_READ) + 1) : reply;
   return headerText(
-    reply
+    // slow-pattern: REPLY_READ, cut above.
+    read
       .replace(/\S*:\/\/\S*/g, '[link]')
       .replace(/\S*token=\S*/gi, '[link]')
       .replace(/\S+@\S+/g, '[address]')

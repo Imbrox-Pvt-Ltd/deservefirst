@@ -53,3 +53,38 @@ test('moving to another screen at once sends the change', async () => {
   await new Promise((done) => setTimeout(done, 20));
   assert.match(sent().join(), /On my way out/);
 });
+
+test('until a change is on the server the editor says so', async () => {
+  api(() => ({ sections: [section], version: 'v2' }));
+  const leave = await mount(element(Screen, {}));
+  assert.equal(editor.unsent, false);
+  await type('Typed');
+  assert.equal(editor.unsent, true, 'waiting for the pause');
+  let safe;
+  await act(async () => { safe = await editor.settle(); });
+  assert.equal(safe, true);
+  assert.equal(editor.unsent, false);
+  assert.match(sent().join(), /Typed/);
+  await leave();
+});
+
+test('the editor asks the shell to wait for it', async () => {
+  const { readFileSync } = await import('node:fs');
+  const screen = readFileSync(new URL('../components/theme-editor/ThemeEditor.tsx', import.meta.url), 'utf8');
+  assert.match(screen, /useUnsavedChanges\([^;]*editor\.unsent[^;]*settle: editor\.settle/);
+});
+
+test('a field connected, or a record picked, a moment before leaving is sent whole', async () => {
+  api(() => ({ sections: [section], version: 'v2' }));
+  const leave = await mount(element(Screen, {}));
+  await act(() => {
+    editor.setSetting('templates/index.json', 's1', null, 'heading:fixed', 'Before');
+    editor.setSetting('templates/index.json', 's1', null, 'heading', '{{ metaobject.title.value }}');
+    editor.setSetting('templates/index.json', 's1', null, 'dish', 'apple-pie');
+  });
+  await leave();
+  await new Promise((done) => setTimeout(done, 20));
+  assert.deepEqual(asked.filter(({ method }) => method !== 'GET').map(({ body }) => body.action.settings), [
+    { 'heading:fixed': 'Before', heading: '{{ metaobject.title.value }}', dish: 'apple-pie' },
+  ]);
+});

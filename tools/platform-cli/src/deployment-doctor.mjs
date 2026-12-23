@@ -17,7 +17,7 @@ import { access, stat, statfs } from 'node:fs/promises';
 import { lookup } from 'node:dns/promises';
 import { createRequire } from 'node:module';
 import { connect as connectPlain, isIP } from 'node:net';
-import { userInfo } from 'node:os';
+import { availableParallelism, userInfo } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { connect as connectTls } from 'node:tls';
 
@@ -26,6 +26,8 @@ import { readMigrations } from './migrate.mjs';
 
 const require = createRequire(import.meta.url);
 const PATIENCE_MS = 5000;
+/** For a backup, somebody at the database's prompt and these checks. */
+const CONNECTIONS_TO_SPARE = 10;
 
 const given = (env, name) => env[name]?.trim() || '';
 const finding = (level) => (subject, detail) => ({ level, subject, detail });
@@ -238,10 +240,21 @@ function reach({ host, port, tls = false, send }) {
   });
 }
 
+/** `one` is what a single database user may open; 0 says no limit of its own. */
+export function connectionsAllowed(most, everybody, one) {
+  const allowed = one > 0 ? Math.min(one, everybody) : everybody;
+  const said = `The API opens up to ${most}, and the database allows ${allowed}`;
+  if (most + CONNECTIONS_TO_SPARE <= allowed) return ok('Database connections', said);
+  return warning(
+    'Database connections',
+    `${said}. Visitors get an error when they run out. Raise ${one > 0 && one <= everybody ? 'max_user_connections' : 'max_connections'} to ${most + CONNECTIONS_TO_SPARE} or more, or set DF_RENDER_THREADS=2.`,
+  );
+}
+
 async function checkDatabase(root, env) {
   const url = addressOf(env.DATABASE_URL);
   if (!url || !/^(mysql|mariadb):$/.test(url.protocol)) return [];
-  const { createMysqlPool } = require(join(root, 'apps/api/dist/core/database/mysql-executor.js'));
+  const { createMysqlPool, mostConnections } = require(join(root, 'apps/api/dist/core/database/mysql-executor.js'));
   const pool = await createMysqlPool(env.DATABASE_URL.trim());
   const rows = async (sql, values) => (await pool.query(sql, values))[0];
   const found = [];
@@ -255,6 +268,10 @@ async function checkDatabase(root, env) {
         ? problem('Clock', `This machine and the database are ${Math.round(apart / 1000)} s apart. Turn on time synchronisation on both.`)
         : ok('Clock', `${new Date().toISOString()}, the same as the database's`),
     );
+
+    const { renderThreadsFrom } = require(join(root, 'apps/api/dist/storefront/infrastructure/render-pool.js'));
+    const [{ everybody, one }] = await rows('SELECT @@max_connections AS everybody, @@max_user_connections AS one');
+    found.push(connectionsAllowed(mostConnections(renderThreadsFrom(env, availableParallelism(), true)), Number(everybody), Number(one)));
 
     // Not `migrate:status`, which makes its own table when there is none.
     const tables = new Set((await rows('SHOW TABLES')).map((row) => String(Object.values(row)[0])));

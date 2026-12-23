@@ -2,8 +2,8 @@
 
 /**
  * UI · kit/rich-text/dialogs.tsx
- * What the editor asks for before it inserts: a link, a video, a table, an
- * image's description.
+ * What the editor asks for before it inserts: a link, a table, an image's
+ * description. A video has its own file.
  *
  * Each one checks the answer with the rule the save will use. An address the
  * sanitiser would drop is refused here, beside the field, rather than accepted
@@ -14,7 +14,7 @@
 import { useState, type ReactNode } from 'react';
 
 import {
-  IMAGE_SPACING_MAX, sanitiseRichText, videoEmbedFrom, type ImageLayout,
+  EMAIL_MAX, IMAGE_SPACING_MAX, sanitiseRichText, type ImageLayout,
 } from '@deservefirst/contracts';
 
 import { useTranslate } from '../../i18n/provider';
@@ -38,7 +38,8 @@ export const markup = (tag: string, attributes: Readonly<Record<string, string>>
 export function linkAddress(input: string): string | null {
   const typed = input.trim();
   if (typed === '') return null;
-  const isEmail = /^[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+$/.test(typed);
+  // slow-pattern: EMAIL_MAX, checked in the same line.
+  const isEmail = typed.length <= EMAIL_MAX && /^[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+$/.test(typed);
   const isAddressed = /^(?:[a-z][a-z0-9+.-]*:(?!\d)|[/#?])/i.test(typed);
   const address = isEmail ? `mailto:${typed}` : isAddressed ? typed : `https://${typed}`;
   const kept = sanitiseRichText(`<a href="${escapeAttribute(address)}">x</a>`, 'staffContent').html;
@@ -46,7 +47,7 @@ export function linkAddress(input: string): string | null {
 }
 
 /** Enter submits from any field, which a Modal's own buttons do not provide. */
-function Ask({
+export function Ask({
   title, onClose, primary, secondary, children,
 }: {
   readonly title: string;
@@ -114,39 +115,6 @@ export function LinkDialog({
         <TextField label={t('richtext.link.text')} value={text} onChange={setText} autoComplete="off" />
       ) : null}
       <Checkbox label={t('richtext.link.newTab')} checked={newTab} onChange={setNewTab} />
-    </Ask>
-  );
-}
-
-export function VideoDialog({
-  onSubmit, onClose,
-}: {
-  readonly onSubmit: (html: string) => void;
-  readonly onClose: () => void;
-}) {
-  const t = useTranslate();
-  const [address, setAddress] = useState('');
-  const [title, setTitle] = useState('');
-  const [error, setError] = useState<string | undefined>();
-  const submit = () => {
-    const src = videoEmbedFrom(address);
-    if (!src) return setError(t('richtext.video.invalid'));
-    const name = title.trim() || t('richtext.video');
-    onSubmit(`${markup('iframe', { src, title: name })}</iframe>`);
-  };
-  return (
-    <Ask
-      title={t('richtext.video.add')} onClose={onClose}
-      primary={{ content: t('richtext.insert'), onAction: submit }}
-    >
-      <TextField
-        label={t('richtext.video.address')} value={address} onChange={setAddress} error={error}
-        autoFocus autoComplete="off" helpText={t('richtext.video.help')}
-      />
-      <TextField
-        label={t('richtext.video.title')} value={title} onChange={setTitle} autoComplete="off"
-        helpText={t('richtext.video.title.help')}
-      />
     </Ask>
   );
 }

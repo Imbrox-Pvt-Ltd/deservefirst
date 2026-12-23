@@ -48,6 +48,7 @@ function escapeAttribute(value: string): string {
 
 /** The value of one attribute on one tag, however it was quoted. */
 function attribute(tag: string, name: string): string | null {
+  // pattern-from: an attribute name written in this file.
   const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag);
   return match ? (match[1] ?? match[2] ?? match[3] ?? '') : null;
 }
@@ -55,10 +56,12 @@ function attribute(tag: string, name: string): string | null {
 function described(html: string): ReadonlySet<string> {
   const types = new Set<string>();
   for (const script of html.matchAll(
+    // slow-pattern: a page we rendered, at most LARGEST_PAGE, on a render thread that is stopped when it takes too long.
     /<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi,
   )) {
     // Read as text, not parsed: a theme's block with a trailing comma is still
     // the theme describing this page, and adding ours would still be a second.
+    // slow-pattern: a page we rendered, at most LARGEST_PAGE, on a render thread that is stopped when it takes too long.
     for (const type of (script[1] ?? '').matchAll(/"@type"\s*:\s*\[?\s*"([^"]+)"/g)) {
       types.add(type[1] as string);
     }
@@ -74,11 +77,13 @@ export function withHeadFallbacks(html: string, facts: HeadFacts): string {
   // No head to add to. Inventing one would be repairing the theme's markup.
   if (!close) return html;
 
+  // slow-pattern: a page we rendered, at most LARGEST_PAGE, on a render thread that is stopped when it takes too long.
   const visible = html.replace(/<!--[\s\S]*?-->/g, '');
   const head = visible.slice(0, visible.search(/<\/head\s*>/i));
 
   const metas = new Set<string>();
   const links = new Set<string>();
+  // slow-pattern: a page we rendered, at most LARGEST_PAGE, on a render thread that is stopped when it takes too long.
   for (const [tag] of head.matchAll(/<(?:meta|link)\b[^>]*>/gi)) {
     if (/^<meta/i.test(tag)) {
       const name = attribute(tag, 'property') ?? attribute(tag, 'name');

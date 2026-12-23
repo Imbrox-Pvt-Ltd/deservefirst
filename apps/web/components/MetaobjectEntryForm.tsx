@@ -28,7 +28,8 @@ import { ConfirmDelete } from './content/ConfirmDelete';
 import { ReadOnlyNote, useRefusalText, type Refusal } from './content/SaveFrame';
 import { FieldInput } from './custom-fields/FieldInput';
 import { UsageList } from './FileParts';
-import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useDeviceDraft } from './platform/DeviceDraft';
+import { useGuardedPush } from './platform/UnsavedGuard';
 
 export interface MetaobjectEntryFormProps {
   readonly handle: string;
@@ -55,7 +56,22 @@ export function MetaobjectEntryForm({ handle, definition, entry, rights, usedIn 
   const [picked, setPicked] = useState<{ entries: readonly EntryChoice[]; files: readonly FileChoice[] }>({ entries: [], files: [] });
   const entryNames = useMemo(() => byId([...entries, ...picked.entries]), [entries, picked]);
   const fileNames = useMemo(() => byId([...files, ...picked.files]), [files, picked]);
-  useUnsavedChanges(JSON.stringify(values) !== JSON.stringify(stored));
+  // Every field has its place, so that emptying one is a change like any other.
+  const [base, form] = useMemo(
+    () => [stored, values].map((from) => Object.fromEntries(definition.fields.map(({ key, type }) => [key, from[key] ?? (type === 'rich_text' ? '' : null)]))) as [FieldValues, FieldValues],
+    [definition.fields, stored, values],
+  );
+  const rich = useMemo(() => definition.fields.filter(({ type }) => type === 'rich_text').map(({ key }) => key), [definition.fields]);
+  const { offer, forget } = useDeviceDraft<FieldValues>({
+    kind: 'entry',
+    // A new entry has no id, and its text is only right for its own type.
+    record: entry?.id ?? `new ${definition.id}`,
+    base,
+    form,
+    rich,
+    onRestore: (fields) =>
+      setValues((current) => Object.entries(fields).reduce((kept, [key, value]) => withField(kept, key, value), current)),
+  });
   const t = useTranslate();
   const refusalText = useRefusalText();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -73,6 +89,7 @@ export function MetaobjectEntryForm({ handle, definition, entry, rights, usedIn 
       );
       setRefusal(result.ok ? null : result);
       if (!result.ok) return;
+      forget();
       router.push(entry ? backPath : `${backPath}/entries/${result.data?.id}`);
       router.refresh();
     });
@@ -109,6 +126,7 @@ export function MetaobjectEntryForm({ handle, definition, entry, rights, usedIn 
     >
       <BlockStack gap="400">
         {rights.manage ? null : <ReadOnlyNote />}
+        {offer}
         {refusal ? (
           <Banner
             tone={refusal.conflict ? 'warning' : 'critical'}

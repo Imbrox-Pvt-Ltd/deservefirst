@@ -4274,6 +4274,7 @@ export class StorefrontHandler {
      * spent, so a shopper who mistypes their address does not also lose their
      * budget for the retry.
      */
+    // slow-pattern: the request is refused above FORM_TEXT_MAX characters, or EMAIL_MAX for an email.
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
       return this.said(store, locale, 422, 'storefront.error.emailRequired');
     }

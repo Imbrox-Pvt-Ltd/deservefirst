@@ -24,7 +24,7 @@ export function SettingRow({
   values,
   about,
   connectable,
-  disabled,
+  disabled = false,
   onChange,
 }: {
   readonly setting: SettingDefinition;
@@ -33,7 +33,7 @@ export function SettingRow({
   /** What the page is about. Null for a header, a footer and the theme's own settings. */
   readonly about: ThemeAbout | null;
   readonly connectable: boolean;
-  readonly disabled: boolean;
+  readonly disabled?: boolean;
   onChange(settingId: string, value: unknown): void;
 }) {
   const t = useTranslate();

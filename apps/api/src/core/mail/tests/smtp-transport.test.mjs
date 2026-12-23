@@ -188,6 +188,13 @@ test('what a server says is stored without links, addresses or secrets', () => {
   );
 });
 
+test('an endless answer is read only as far as it is kept, and no token is cut in two', () => {
+  const long = redactReply(`554 no: ${`${TOKEN} `.repeat(40_000)}`);
+  assert.match(long, /^554 no: \[removed\] /);
+  assert.doesNotMatch(long, /Zm9v/);
+  assert.equal(redactReply('x'.repeat(1_000_000)), '');
+});
+
 test('an address is shown to an operator without saying whose it is', () => {
   assert.deepEqual(['ada@example.test', 'a@b.com', 'nonsense'].map(maskedAddress), ['a***@example.test', '***@b.com', '***']);
 });

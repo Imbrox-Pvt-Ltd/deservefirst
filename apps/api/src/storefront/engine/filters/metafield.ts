@@ -86,7 +86,10 @@ function textOfOne(type: string, value: unknown): string {
     const file = value as { alt?: unknown; name?: unknown };
     return stringify(file.name ?? file.alt);
   }
-  if (type === 'rich_text_field' || type === 'multi_line_text_field') return stringify(value).replace(/<[^>]*>/g, '');
+  if (type === 'rich_text_field' || type === 'multi_line_text_field') {
+    // slow-pattern: on a render thread, which is stopped when a page takes too long.
+    return stringify(value).replace(/<[^>]*>/g, '');
+  }
   if (type === 'money' && typeof value === 'object') {
     const money = value as { amount?: unknown; currency_code?: unknown };
     return `${stringify(money.amount)} ${stringify(money.currency_code)}`.trim();
