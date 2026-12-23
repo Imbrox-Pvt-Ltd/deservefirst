@@ -83,7 +83,7 @@ export function PreviewPane({
       <EmptyState
         heading={t('themes.editor.needs.title')}
         description={t(`themes.editor.needs.${preview.needs}`)}
-        action={createUrl ? { content: t('themes.editor.needs.create'), url: createUrl } : undefined}
+        action={createUrl ? { label: t('themes.editor.needs.create'), url: createUrl } : undefined}
       />
     ) : (
       <EmptyState
