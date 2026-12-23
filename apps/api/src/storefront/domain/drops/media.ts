@@ -15,6 +15,7 @@
  */
 
 import { defineDrop, dropList } from './define';
+import { fieldValue } from './field-values';
 
 export interface MediaSourceRow {
   readonly url: string;
@@ -123,7 +124,7 @@ export const metafieldDrop = defineDrop<MetafieldRow>('metafield', {
   key: (field) => field.key,
   /** The declared type, which is what `metafield_tag` dispatches on. */
   type: (field) => field.type,
-  value: (field) => (field.read ? field.read() : field.value),
+  value: (field, context) => (field.read ? field.read() : fieldValue(field.type, field.value, context)),
   /** Read as `list?`. */
   list: (field) => field.type.startsWith('list.'),
   /**
@@ -133,5 +134,6 @@ export const metafieldDrop = defineDrop<MetafieldRow>('metafield', {
    * and an empty string, an empty array and a missing value all have to answer
    * the same way or the check is unreliable.
    */
-  empty: async (field) => isNothing(field.read ? await field.read() : field.value),
+  empty: async (field, context) =>
+    isNothing(field.read ? await field.read() : fieldValue(field.type, field.value, context)),
 });

@@ -1,0 +1,23 @@
+{% comment %}
+  Starter theme · templates/metaobject-list/testimonial.liquid
+  What people say, each under their name.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+<h1 dir="auto">{{ content_type.title | escape }}</h1>
+{% paginate content_type.entries by 12 %}
+{%- if content_type.entries.size > 0 %}
+<div class="quotes">
+  {%- for entry in content_type.entries %}
+  <figure class="quote">
+    {%- if entry.rating and entry.rating.empty == false %}{% render 'entry-value', field: entry.rating %}{% endif %}
+    {%- if entry.quote and entry.quote.empty == false %}<blockquote dir="auto">{{ entry.quote.value | escape | newline_to_br }}</blockquote>{% endif %}
+    <figcaption dir="auto"><b>{{ entry.system.name | escape }}</b>{% if entry.role and entry.role.empty == false %} <span>{{ entry.role.value | escape }}</span>{% endif %}</figcaption>
+  </figure>
+  {%- endfor %}
+</div>
+{%- else %}
+<p class="article-list-empty">{{ 'entries.empty' | t }}</p>
+{%- endif %}
+{% render 'pagination', paginate: paginate %}
+{% endpaginate %}

@@ -1,0 +1,15 @@
+{% comment %}
+  Starter theme · snippets/entry-value.liquid
+  What one field of an entry holds, one value or a list of them. Parameters: field.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+{%- assign kind = field.type | remove_first: 'list.' -%}
+{%- if field.list? -%}
+<ul class="values values--{{ kind | handle }}">
+  {%- for one in field.value -%}<li>{% render 'entry-one', kind: kind, value: one %}</li>{%- endfor -%}
+</ul>
+{%- else -%}
+{%- assign one = field.value -%}
+{%- render 'entry-one', kind: kind, value: one -%}
+{%- endif -%}

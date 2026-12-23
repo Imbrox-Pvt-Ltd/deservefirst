@@ -1,0 +1,8 @@
+{% comment %}
+  Starter theme · templates/metaobject.liquid
+  The page of one entry, whatever its content type.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+{%- assign same_type = metaobjects[metaobject.system.type] -%}
+{% render 'entry', entry: metaobject, type: same_type.content_type %}

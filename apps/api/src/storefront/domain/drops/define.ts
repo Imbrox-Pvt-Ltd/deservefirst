@@ -49,6 +49,10 @@ export interface DropContext {
    * the language a property of the URL they typed rather than of the visit.
    */
   readonly rootPath?: string;
+  /** How many entries deep in entries this record was reached. */
+  readonly referenceDepth?: number;
+  /** The store's own zone, which its times are shown in. UTC when it has none. */
+  readonly timeZone?: string | null;
   /** Named as the author of a post whose own author has no name. */
   readonly shopName?: string;
   /**

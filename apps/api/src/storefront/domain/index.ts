@@ -27,6 +27,7 @@ export * from './blog-moves';
 export * from './preferences';
 export * from './storefront-access';
 export * from './structured-data';
+export * from './entry-structured-data';
 export * from './editor';
 export * from './publishing';
 export * from './form-submission';
@@ -55,6 +56,7 @@ export { previewTargetFor, previewUrlFor, storefrontOriginFor } from './preview'
 export {
   CONTENT_PREVIEW_LIFETIME_MS,
   CONTENT_PREVIEW_PARAM,
+  type PreviewableContent,
   openContentPreview,
   signContentPreview,
 } from './content-preview';
@@ -68,5 +70,6 @@ export { openPreview, signPreview } from './preview-token';
 export * from './editor-documents';
 export * from './render-guard';
 export { FOLLOWED_REFERENCES, followReferences, referenceBudget } from './followed-references';
+export { entryLoaders, type EntryReader } from './entry-loaders';
 export { safeUrl } from './safe-url';
 export * from './content-types';

@@ -1,0 +1,68 @@
+{% comment %}
+  Folio · snippets/entry-item.liquid
+  One entry in a list. Parameters: entry, look (rows, cards, people, questions or quotes),
+  heading (tag name), image_key, text_key, detail_keys.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- assign name = entry.system.name -%}
+{%- assign address = entry.system.url -%}
+{%- assign image = entry[image_key].value -%}
+{%- assign text = entry[text_key] -%}
+{%- capture facts -%}
+  {%- for key in detail_keys -%}
+    {%- assign field = entry[key] -%}
+    {%- if field and field.empty == false %}<span>{% render 'entry-value', field: field %}</span>{% endif -%}
+  {%- endfor -%}
+{%- endcapture -%}
+{%- capture title -%}
+  {%- if address != blank -%}<a href="{{ address | escape }}">{{ name | escape }}</a>{%- else -%}{{ name | escape }}{%- endif -%}
+{%- endcapture -%}
+{%- if text.type == 'rich_text_field' -%}
+  {%- assign excerpt = text.value | replace: '</p>', ' </p>' | replace: '</li>', ' </li>' | replace: '<br', ' <br' | strip_html | strip -%}
+{%- else -%}
+  {%- assign excerpt = text.value | escape | strip -%}
+{%- endif -%}
+{%- case look -%}
+{%- when 'questions' %}
+<details class="question" id="{{ entry.system.handle | escape }}">
+  <summary dir="auto">{{ name | escape }}</summary>
+  <div class="question__answer">
+    {%- if text and text.empty == false %}{% render 'entry-value', field: text %}{% endif %}
+    {%- if facts != blank %}<div class="post-row__meta">{{ facts }}</div>{% endif %}
+  </div>
+</details>
+{%- when 'quotes' %}
+<figure class="quote">
+  {%- if excerpt != blank %}<blockquote dir="auto">{{ excerpt | escape_once }}</blockquote>{% endif %}
+  <figcaption>
+    {%- if image.src %}
+    {{ image | image_url: width: 200 | image_tag: widths: '100, 200', sizes: '48px', loading: 'lazy', width: image.width, height: image.height, alt: '' }}
+    {%- endif %}
+    <div><cite dir="auto">{{ title }}</cite>{% if facts != blank %}<div class="quote__facts">{{ facts }}</div>{% endif %}</div>
+  </figcaption>
+</figure>
+{%- when 'cards', 'people' %}
+<article class="entry-card">
+  {%- if image.src %}
+  <a class="entry-card__image"{% if address != blank %} href="{{ address | escape }}"{% endif %} tabindex="-1" aria-hidden="true">
+    {{ image | image_url: width: 800 | image_tag: widths: '320, 480, 800', sizes: '(min-width: 750px) 330px, 100vw', loading: 'lazy', width: image.width, height: image.height, alt: '' }}
+  </a>
+  {%- endif %}
+  <{{ heading | default: 'h3' }} class="entry-card__title" dir="auto">{{ title }}</{{ heading | default: 'h3' }}>
+  {%- if facts != blank %}<div class="post-row__meta">{{ facts }}</div>{% endif %}
+  {%- if excerpt != blank %}<p class="entry-card__text" dir="auto">{{ excerpt | truncatewords: 24, '…' | escape_once }}</p>{% endif %}
+</article>
+{%- else %}
+<article class="post-row">
+  <div class="post-row__meta">{{ facts }}</div>
+  <div class="post-row__body">
+    <{{ heading | default: 'h3' }} class="post-row__title" dir="auto">{{ title }}</{{ heading | default: 'h3' }}>
+    {%- if excerpt != blank %}<p class="post-row__excerpt" dir="auto">{{ excerpt | truncatewords: 34, '…' | escape_once }}</p>{% endif %}
+  </div>
+  {%- if image.src %}
+  <a class="post-row__image"{% if address != blank %} href="{{ address | escape }}"{% endif %} tabindex="-1" aria-hidden="true">
+    {{ image | image_url: width: 800 | image_tag: widths: '320, 480, 800', sizes: '(min-width: 750px) 220px, 34vw', loading: 'lazy', width: image.width, height: image.height, alt: '' }}
+  </a>
+  {%- endif %}
+</article>
+{%- endcase -%}

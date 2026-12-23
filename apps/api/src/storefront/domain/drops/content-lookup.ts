@@ -13,6 +13,7 @@
  */
 
 import { handleize } from '../handles';
+import { answersByName } from '../paged-lists';
 import type { DropContext, DropFactory } from './define';
 import type { LookupBudget } from './lookup';
 
@@ -56,7 +57,7 @@ export function contentLookup<Row>(
     return loading;
   };
 
-  return new Proxy({} as Record<string, unknown>, {
+  return answersByName(new Proxy({} as Record<string, unknown>, {
     get: (_target, key) => resolve(key),
     has: (_target, key) => resolve(key) !== undefined,
     ownKeys: () => [],
@@ -67,5 +68,5 @@ export function contentLookup<Row>(
         : { configurable: true, enumerable: false, writable: false, value };
     },
     set: () => false,
-  });
+  }));
 }

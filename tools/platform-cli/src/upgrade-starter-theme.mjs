@@ -44,7 +44,10 @@ const require = createRequire(import.meta.url);
  * The current file needs no entry.
  */
 export const SHIPPED = {
-  'assets/theme.css': ['c2c114ce91b74589daf2a0d9c312113c69824052'],
+  'assets/theme.css': [
+    'c2c114ce91b74589daf2a0d9c312113c69824052',
+    'f704da26060859342a72718a2cfe5a4d8083c221',
+  ],
   'config/settings_data.json': ['d13ef875eb86707c05efc97ee96b070d5032f7f8'],
   'config/settings_schema.json': ['7a706c47a3c2545f03c3a82485b2af5fbd19d769'],
   'layout/theme.liquid': [
@@ -57,10 +60,12 @@ export const SHIPPED = {
     'dee134e0abc332f84d971fec4064725596a2d365',
     'c7d17e3ec5636980561131c141c42bccc098dbcc',
     'b400bce510d5c25eeaff44cf1840c4372f3969fc',
+    '695fd7071179cfca9d964443f3fbb919cea9f938',
   ],
   'locales/fr.json': [
     '674776f5b9733fc18790a363dc6eddbe57a92c29',
     '303c73ffff9aa676db2586a797bb00455326ebe7',
+    '6035369cb44743f93da07971bcefb3ab8621c0eb',
   ],
   'snippets/comments.liquid': ['136bdf327e8a70319e8925cb49ad1bd1b9e09470'],
   'snippets/form-messages.liquid': ['cf88edb105f13b42c9580ddf13d74f4754382be8'],

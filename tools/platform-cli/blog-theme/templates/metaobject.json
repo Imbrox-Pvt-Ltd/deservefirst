@@ -1,0 +1,40 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-entry",
+      "settings": {},
+      "blocks": {
+        "title": {
+          "type": "title",
+          "settings": {}
+        },
+        "image": {
+          "type": "image",
+          "settings": {}
+        },
+        "facts": {
+          "type": "facts",
+          "settings": {}
+        },
+        "others": {
+          "type": "others",
+          "settings": {}
+        },
+        "share": {
+          "type": "share",
+          "settings": {}
+        }
+      },
+      "block_order": [
+        "title",
+        "image",
+        "facts",
+        "others",
+        "share"
+      ]
+    }
+  },
+  "order": [
+    "main"
+  ]
+}

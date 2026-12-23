@@ -20,6 +20,7 @@
 
 import { defineDrop, dropList, type DropContext } from './define';
 import { collectionDrop, productDrop, type CollectionRow, type ProductRow } from './catalog';
+import type { PublicEntry } from '../content-types';
 import { articleDrop, pageDrop, type ArticleRow, type PageRow } from './content';
 
 export interface SearchResults {
@@ -27,6 +28,8 @@ export interface SearchResults {
   readonly collections: readonly CollectionRow[];
   readonly pages: readonly PageRow[];
   readonly articles: readonly ArticleRow[];
+  /** Entries of content types that have pages. A theme meets them as pages. */
+  readonly entries?: readonly PublicEntry[];
   /**
    * Suggested completions of what they are typing.
    *
@@ -44,6 +47,27 @@ export interface PredictiveSearchRow {
   readonly results: SearchResults;
 }
 
+/**
+ * Every page found, the store's own and those of its entries.
+ *
+ * Together, because a theme knows how to list a page and has never heard of an
+ * entry: under a kind of its own it would be found and then not shown.
+ */
+export const pagesFound = (results: SearchResults): readonly PageRow[] => [
+  ...results.pages,
+  ...(results.entries ?? []).flatMap((entry) => (entry.url === null ? [] : [entryAsPage(entry)])),
+];
+
+export const entryAsPage = (entry: PublicEntry): PageRow => ({
+  id: entry.id,
+  handle: entry.handle,
+  title: entry.name,
+  url: entry.url,
+  templateSuffix: entry.templateSuffix,
+  publishedAt: entry.publishedAt,
+  updatedAt: entry.updatedAt,
+});
+
 const queryDrop = defineDrop<{ text: string; url: string }>('search_query', {
   text: (query) => query.text,
   /** What the theme highlights — the part the shopper has not typed yet. */
@@ -55,7 +79,7 @@ const resourcesDrop = defineDrop<SearchResults>('predictive_search_resources', {
   products: (results, context: DropContext) => dropList(productDrop, results.products, context),
   collections: (results, context: DropContext) =>
     dropList(collectionDrop, results.collections, context),
-  pages: (results, context: DropContext) => dropList(pageDrop, results.pages, context),
+  pages: (results, context: DropContext) => dropList(pageDrop, pagesFound(results), context),
   articles: (results, context: DropContext) => dropList(articleDrop, results.articles, context),
   queries: (results, context: DropContext) => dropList(queryDrop, results.queries, context),
 });

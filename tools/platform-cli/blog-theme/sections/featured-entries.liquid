@@ -1,0 +1,45 @@
+{% comment %}
+  Folio · sections/featured-entries.liquid
+  A few entries of one content type, on any page.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- assign named = section.settings.content_type | strip -%}
+{%- if named != blank -%}
+  {%- assign chosen = metaobjects[named] -%}
+  {%- assign type = chosen.content_type -%}
+{%- endif -%}
+{%- if type and chosen.values.size > 0 %}
+<div class="wrap">
+  <div class="section-heading">
+    <h2 dir="auto">{{ section.settings.heading | default: type.title | escape }}</h2>
+    {%- if section.settings.show_all and type.url %}<a href="{{ type.url | escape }}">{{ 'entries.all' | t }}</a>{% endif %}
+  </div>
+  {% render 'entry-list', entries: chosen.values, type: type, look: section.settings.look, heading: 'h3', image_field: section.settings.image_field, text_field: section.settings.text_field, detail_fields: section.settings.detail_fields, count: section.settings.count %}
+</div>
+{%- elsif request.design_mode %}
+<div class="wrap"><p class="empty">{{ 'entries.choose' | t }}</p></div>
+{%- endif %}
+{% schema %}
+{
+  "name": "t:sections.featured_entries",
+  "tag": "section",
+  "class": "section section--rule",
+  "settings": [
+    { "type": "text", "id": "content_type", "label": "t:settings.content_type", "info": "t:settings.content_type_info" },
+    { "type": "text", "id": "heading", "label": "t:settings.heading", "info": "t:settings.list_heading_info" },
+    { "type": "range", "id": "count", "label": "t:settings.entry_count", "min": 1, "max": 12, "step": 1, "default": 3 },
+    { "type": "checkbox", "id": "show_all", "label": "t:settings.show_all_entries", "default": true },
+    { "type": "select", "id": "look", "label": "t:settings.look", "default": "rows", "options": [
+      { "value": "rows", "label": "t:options.rows" },
+      { "value": "cards", "label": "t:options.cards" },
+      { "value": "people", "label": "t:options.people" },
+      { "value": "questions", "label": "t:options.questions" },
+      { "value": "quotes", "label": "t:options.quotes" }
+    ] },
+    { "type": "text", "id": "image_field", "label": "t:settings.image_field", "info": "t:settings.found_info" },
+    { "type": "text", "id": "text_field", "label": "t:settings.text_field", "info": "t:settings.found_info" },
+    { "type": "text", "id": "detail_fields", "label": "t:settings.detail_fields", "info": "t:settings.detail_fields_info" }
+  ],
+  "presets": [{ "name": "t:sections.featured_entries" }]
+}
+{% endschema %}

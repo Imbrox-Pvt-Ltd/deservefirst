@@ -20,6 +20,7 @@ export * from './checkout-page';
 export * from './shopper-messages';
 export * from './redirect-service';
 export * from './translated-data';
+export * from './entry-pages';
 export * from './surface-data';
 export * from './preferences-service';
 export * from './access-service';

@@ -1,0 +1,26 @@
+{% comment %}
+  Folio · snippets/entry-field.liquid
+  A field on the page of its entry: its name in the margin, what it holds on the line.
+  Parameters: field, name, look (plain, lead, quote, checklist, steps or button), block.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- assign kind = field.type | remove_first: 'list.' -%}
+{%- if look == 'lead' %}
+<p class="entry-lead" dir="auto" {{ block.editor_attributes }}>{{ field | metafield_text | escape_once }}</p>
+{%- elsif look == 'quote' %}
+<blockquote class="entry-quote" dir="auto" {{ block.editor_attributes }}>{{ field | metafield_text | escape_once }}</blockquote>
+{%- elsif look == 'button' and field.value.url != blank %}
+<p class="entry-button" {{ block.editor_attributes }}><a class="button" href="{{ field.value.url | escape }}" dir="auto">{{ field.value.text | escape }}</a></p>
+{%- else %}
+<section class="entry-field{% if look == 'steps' %} entry-field--steps{% endif %}{% if look == 'checklist' %} entry-field--checklist{% endif %}" {{ block.editor_attributes }}>
+  {%- if name != blank %}<h2 class="entry-field__name" dir="auto">{{ name | escape }}</h2>{% endif %}
+  <div class="entry-field__value">
+    {%- if look == 'checklist' and field.type == 'multi_line_text_field' -%}
+      {%- assign lines = field.value | escape | newline_to_br | strip_newlines | split: '<br />' -%}
+      <ul class="values">{%- for line in lines -%}{%- if line != blank -%}<li dir="auto">{{ line | strip | escape_once }}</li>{%- endif -%}{%- endfor -%}</ul>
+    {%- else -%}
+      {%- render 'entry-value', field: field -%}
+    {%- endif -%}
+  </div>
+</section>
+{%- endif -%}

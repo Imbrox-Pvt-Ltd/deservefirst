@@ -1,0 +1,71 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-entry",
+      "settings": {},
+      "blocks": {
+        "title": {
+          "type": "title",
+          "settings": {}
+        },
+        "summary": {
+          "type": "field",
+          "settings": {
+            "field": "summary",
+            "look": "lead",
+            "show_name": false
+          }
+        },
+        "image": {
+          "type": "image",
+          "settings": {
+            "field": "photo"
+          }
+        },
+        "facts": {
+          "type": "facts",
+          "settings": {
+            "fields": "prep_minutes, cook_minutes, servings"
+          }
+        },
+        "ingredients": {
+          "type": "field",
+          "settings": {
+            "field": "ingredients",
+            "look": "checklist",
+            "show_name": true
+          }
+        },
+        "steps": {
+          "type": "field",
+          "settings": {
+            "field": "steps",
+            "look": "steps",
+            "show_name": true
+          }
+        },
+        "others": {
+          "type": "others",
+          "settings": {}
+        },
+        "share": {
+          "type": "share",
+          "settings": {}
+        }
+      },
+      "block_order": [
+        "title",
+        "summary",
+        "image",
+        "facts",
+        "ingredients",
+        "steps",
+        "others",
+        "share"
+      ]
+    }
+  },
+  "order": [
+    "main"
+  ]
+}

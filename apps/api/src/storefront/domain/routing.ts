@@ -14,13 +14,15 @@
  * Layer: domain (pure).
  */
 
+import { contentTypePath, entryPath } from '@deservefirst/contracts';
+
 import type { PageType } from './template-resolution';
 
 export interface RouteMatch {
   readonly pageType: PageType;
   /** The record this page is about, where there is one. */
   readonly handle?: string;
-  /** For an article: the blog it belongs to. */
+  /** For an article: the blog it belongs to. For an entry: its type's address. */
   readonly parentHandle?: string;
   /**
    * A collection filtered to a tag, `/collections/shirts/blue+cotton`, or a
@@ -114,6 +116,20 @@ export function matchRoute(path: string): RouteMatch {
 
     case 'pages': {
       if (!second) return { pageType: '404' };
+      if (third) {
+        // An entry of a content type, and nothing below it. `/pages/a/b` was
+        // once answered with page `a`, so any word after it was a page too.
+        if (segments.length > 3) return { pageType: '404' };
+        const entry = splitFormat(third);
+        return {
+          pageType: 'metaobject',
+          handle: entry.name,
+          parentHandle: second,
+          ...(entry.format ? { format: entry.format } : {}),
+        };
+      }
+      // A page, or the list of a content type: only the store knows which.
+      // `placed` asks it.
       const { name, format } = splitFormat(second);
       return { pageType: 'page', handle: name, ...(format ? { format } : {}) };
     }
@@ -202,6 +218,10 @@ export function canonicalPath(match: RouteMatch): string {
       return match.parentHandle === 'policies'
         ? `/policies/${match.handle}`
         : `/pages/${match.handle}`;
+    case 'metaobject':
+      return entryPath(match.parentHandle ?? '', match.handle ?? '');
+    case 'metaobject-list':
+      return contentTypePath(match.handle ?? '');
     case 'blog':
       return `/blogs/${match.handle}`;
     case 'article':

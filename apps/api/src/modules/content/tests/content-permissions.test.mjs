@@ -35,7 +35,8 @@ test('a page is published and scheduled by whoever may publish', () => {
 });
 
 test('an entry is written by an author, and its type by whoever may define types', () => {
-  const writes = types.filter(({ method }) => method !== 'GET');
+  // A preview link writes nothing: it shows an entry to who can read it already.
+  const writes = types.filter(({ method, path }) => method !== 'GET' && !path.endsWith('/preview-link'));
   assert.ok(writes.length >= 6, `found only ${writes.length} writes`);
   for (const { method, path, permission } of writes) {
     const wanted = path.startsWith('/metaobject-definitions') ? ['content.definitions.manage'] : ['content.manage', 'content.publish'];

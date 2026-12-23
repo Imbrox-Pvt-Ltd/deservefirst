@@ -1,0 +1,42 @@
+{% comment %}
+  Folio · sections/main-entries.liquid
+  The entries of one content type, a page at a time.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- assign page_size = section.settings.page_size -%}
+<div class="wrap blog">
+  <h1 dir="auto">{{ section.settings.heading | default: content_type.title | escape }}</h1>
+  {%- if section.settings.text != blank %}<div class="rte entries__about" dir="auto">{{ section.settings.text }}</div>{% endif %}
+  {% paginate content_type.entries by page_size %}
+    {%- if content_type.entries.size > 0 %}
+      {% render 'entry-list', entries: content_type.entries, type: content_type, look: section.settings.look, heading: 'h2', image_field: section.settings.image_field, text_field: section.settings.text_field, detail_fields: section.settings.detail_fields %}
+    {%- else %}
+      <p class="empty">{{ 'entries.empty' | t }}</p>
+    {%- endif %}
+    {% render 'pagination', paginate: paginate %}
+  {% endpaginate %}
+</div>
+{% schema %}
+{
+  "name": "t:sections.main_entries",
+  "tag": "section",
+  "class": "section section--main",
+  "limit": 1,
+  "enabled_on": { "templates": ["metaobject-list"] },
+  "settings": [
+    { "type": "text", "id": "heading", "label": "t:settings.heading", "info": "t:settings.list_heading_info" },
+    { "type": "richtext", "id": "text", "label": "t:settings.text" },
+    { "type": "range", "id": "page_size", "label": "t:settings.entries_per_page", "min": 2, "max": 100, "step": 1, "default": 12 },
+    { "type": "select", "id": "look", "label": "t:settings.look", "default": "rows", "options": [
+      { "value": "rows", "label": "t:options.rows" },
+      { "value": "cards", "label": "t:options.cards" },
+      { "value": "people", "label": "t:options.people" },
+      { "value": "questions", "label": "t:options.questions" },
+      { "value": "quotes", "label": "t:options.quotes" }
+    ] },
+    { "type": "text", "id": "image_field", "label": "t:settings.image_field", "info": "t:settings.found_info" },
+    { "type": "text", "id": "text_field", "label": "t:settings.text_field", "info": "t:settings.found_info" },
+    { "type": "text", "id": "detail_fields", "label": "t:settings.detail_fields", "info": "t:settings.detail_fields_info" }
+  ]
+}
+{% endschema %}

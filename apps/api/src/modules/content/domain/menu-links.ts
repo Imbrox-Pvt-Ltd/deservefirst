@@ -61,7 +61,7 @@ export function isDefaultMenu(handle: string): boolean {
 export const targetKey = (type: string, id: string): string => `${type}:${id}`;
 
 export function isSubjectTarget(target: string): target is MenuSubjectTarget {
-  return ['collection', 'product', 'page', 'blog', 'article', 'policy'].includes(target);
+  return ['collection', 'product', 'page', 'blog', 'article', 'policy', 'content_type', 'entry'].includes(target);
 }
 
 /** The records a set of items points at, each once. */
