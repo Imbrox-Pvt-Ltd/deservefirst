@@ -94,6 +94,7 @@ import {
   handleize,
   type PublicWrite,
   storesChangedBy,
+  tagNamed,
   searchDrop,
   readableParams,
   redirectFor,
@@ -501,27 +502,12 @@ function watchPersonalData(): PersonalData {
   };
 }
 
-/**
- * The tags a `/tagged/{a}+{b}` address names, as the merchant spells them.
- *
- * A URL carries `summer-care` for "Summer care", so both sides are reduced to a
- * handle before comparing. A tag with no Latin letters reduces to nothing and
- * is compared as it is. Null when any one of them is not in use.
- */
+/** The tags a `/tagged/{a}+{b}` address names, or null when one is not in use. */
 function tagsNamed(
   asked: readonly string[],
   inUse: readonly string[],
 ): readonly string[] | null {
-  const keyOf = (tag: string) => handleize(tag) || tag.trim().toLowerCase();
-  const found = asked.map((segment) => {
-    let word = segment;
-    try {
-      word = decodeURIComponent(segment);
-    } catch {
-      // A stray `%` is part of somebody's typing, not an encoding.
-    }
-    return inUse.find((tag) => keyOf(tag) === keyOf(word));
-  });
+  const found = asked.map((segment) => tagNamed(segment, inUse));
   return found.every((tag): tag is string => tag !== undefined) ? [...new Set(found)] : null;
 }
 

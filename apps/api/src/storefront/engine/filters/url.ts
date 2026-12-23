@@ -19,6 +19,7 @@ import { branding } from '@deservefirst/config';
 import type { RenderContext } from '../context';
 import { escapeHtml, safeUrl } from '../markup';
 import { arg, numberArg, stringify, type FilterGroup } from '../types';
+import { tagSegment } from '../../domain/tag-address';
 import { handleize } from './string';
 
 /** Joins a base and a path without doubling or dropping the separator. */
@@ -78,6 +79,17 @@ function imageUrl(base: string, value: unknown, named: Readonly<Record<string, u
   const query = params.toString();
   // A stored file's address already carries its version.
   return query === '' ? url : `${url}${url.includes('?') ? '&' : '?'}${query}`;
+}
+
+/** One question per blog and page, however many tags a page links to. */
+const askedOf = new WeakMap<object, Promise<readonly string[]>>();
+function tagsInUse(blog: { all_tags?: unknown }): Promise<readonly string[]> {
+  let asked = askedOf.get(blog);
+  if (!asked) {
+    asked = Promise.resolve(blog.all_tags).then((tags) => (Array.isArray(tags) ? tags.map(String) : []));
+    askedOf.set(blog, asked);
+  }
+  return asked;
 }
 
 export const urlFilters: FilterGroup = {
@@ -200,6 +212,23 @@ export const urlFilters: FilterGroup = {
         const title = arg(args, 1);
         const titleAttr = title === undefined ? '' : ` title="${escapeHtml(stringify(title))}"`;
         return `<a href="${escapeHtml(href)}"${titleAttr}>${stringify(value)}</a>`;
+      },
+    },
+
+    /**
+     * `{{ tag | blog_tag_url: blog }}`: the posts of a blog under one tag.
+     *
+     * Asked of the blog, because the short form of a tag may already belong to
+     * another tag of the same blog, and only the blog knows.
+     */
+    {
+      name: 'blog_tag_url',
+      apply: async (_context, value, args) => {
+        const blog = arg(args, 0) as { url?: unknown; all_tags?: unknown } | null | undefined;
+        const tag = stringify(value);
+        if (!blog || typeof blog !== 'object' || tag === '') return '';
+        const inUse = await tagsInUse(blog);
+        return `${stringify(await blog.url)}/tagged/${tagSegment(tag, inUse)}`;
       },
     },
 

@@ -12,6 +12,7 @@ export * from './theme-source';
 export * from './template-resolution';
 export * from './routing';
 export * from './storefront-surface';
+export * from './tag-address';
 export * from './locale-path';
 export * from './request-params';
 export * from './handles';

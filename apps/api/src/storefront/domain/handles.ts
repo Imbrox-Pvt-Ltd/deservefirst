@@ -22,12 +22,16 @@
  * reference product: "Café" becomes "cafe". Anything that is not a letter,
  * digit or underscore becomes a hyphen, runs collapse, and the ends are
  * trimmed — so "  Hello, World!  " is "hello-world".
+ *
+ * A letter of any script. Kept to a-z, "日本語" became nothing at all, and every
+ * link a theme built from it led to a page that does not exist.
  */
 export function handleize(input: string): string {
   return String(input ?? '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9_]+/g, '-')
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{M}\p{N}_]+/gu, '-')
     .replace(/^-+|-+$/g, '');
 }
