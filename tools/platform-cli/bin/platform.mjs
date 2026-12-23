@@ -30,13 +30,24 @@ import { composeRoutes, formatRoutes } from '../src/routes.mjs';
 import { seed } from '../src/seed.mjs';
 import { formatTimestampReport, reportTimestamps } from '../src/timestamps.mjs';
 import { moduleFiles } from '../src/scaffold.mjs';
+import { generateEntity } from '../src/gen-entity.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
-/** Where tests live: every package, and every module's own tests/ folder (§27.1). */
+/** Where tests live: every package, every module's own tests/ folder, and the tooling (§27.1). */
 const TEST_GLOBS = [
   'packages/**/tests/**/*.test.mjs',
   'apps/api/tests/**/*.test.mjs',
+  /**
+   * The tooling is allowed tests of its own.
+   *
+   * Fitness rules and CLI commands were proved by running them by hand, which
+   * is how `platform routes` and `platform gen:entity` could be advertised
+   * and unimplemented with the suite still green. A `tests/` folder under
+   * `tools/` is recursive for the same reason the API glob is: a depth limit
+   * is a list with extra steps.
+   */
+  'tools/**/tests/**/*.test.mjs',
   /**
    * ANY `tests/` folder under the API, at any depth.
    *
@@ -80,6 +91,7 @@ function usage() {
 ${cyan('platform')} — DeserveFirst module tooling
 
   ${cyan('module:new')} <name>     Scaffold the full Module Standard skeleton
+  ${cyan('gen:entity')} <mod> <Name>  Wire an entity to the Entity Toolkit by declaration
   ${cyan('check')}                 Run the fitness suite (identical to CI)
   ${cyan('doctor')} [module]       Validate a module against the Standard
   ${cyan('test')}                  Run the test suite
@@ -111,6 +123,26 @@ ${dim('you name. `check` is what blocks a merge, so run it before you push.')}
 ${dim('`smoke` needs the API and admin running; it catches what static rules cannot —')}
 ${dim('a screen that compiles, passes every rule, and still shows the wrong thing.')}
 `);
+}
+
+function genEntity(moduleId, entityName) {
+  try {
+    const result = generateEntity(ROOT, moduleId, entityName);
+    console.log(green(`\nWired ${result.entity} into module "${result.moduleId}"`));
+    console.log(dim(`  table ${result.table} — created by \`platform db:sync\` or \`platform migrate:generate\``));
+    for (const file of result.files) console.log(dim(`  ${file}`));
+    console.log(`
+The toolkit is declaration-driven: metafields, tags, timeline and the generic
+read surface come from the entity and resource now on the manifest. Next:
+  1. Add the fields this entity actually has, in the resource and the domain type.
+  2. Declare routes and screens when the admin page exists — a list screen
+     with no page fails \`platform check\`.
+  3. ${cyan('platform doctor ' + result.moduleId)} to validate, ${cyan('platform check')} before you push.
+`);
+  } catch (error) {
+    console.error(red(`\ngen:entity failed: ${error.message}`));
+    process.exit(1);
+  }
 }
 
 function moduleNew(name) {
@@ -284,6 +316,18 @@ const [, , command, ...args] = process.argv;
 switch (command) {
   case 'module:new':
     moduleNew(args[0]);
+    break;
+  /**
+   * The command `module:new` already told every author to run.
+   *
+   * It was named in the scaffold's next steps, in the Module Author Guide and
+   * in §18.1, and running it printed `Unknown command "gen:entity"`. The
+   * toolkit is wired by declaration, so this writes the domain type and puts
+   * the entity and resource on the manifest — the same source `db:sync` and
+   * the generic read surface already load.
+   */
+  case 'gen:entity':
+    genEntity(args[0], args[1]);
     break;
   case 'check':
     check(args);
