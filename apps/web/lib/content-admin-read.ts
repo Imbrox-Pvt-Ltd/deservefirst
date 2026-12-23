@@ -11,7 +11,7 @@ import { cache } from 'react';
 
 import { usableTimeZone } from '@deservefirst/contracts';
 
-import { apiFetch } from './api';
+import { ApiError, apiFetch } from './api';
 import {
   contentRightsFrom, type BlogRecord, type ContentRights, type PostAuthor, type StoreClock,
 } from './content-admin';
@@ -31,13 +31,20 @@ async function orElse<T>(path: string, fallback: T): Promise<T> {
 /**
  * The store's clock.
  *
- * Falls back to UTC when this person may not read the store's settings. Every
- * screen names the zone it used, so the time shown is still the true one.
+ * UTC only when this person may not read the store's settings; every screen
+ * names the zone it used. Any other failure is thrown: a form that opened on
+ * the wrong zone would schedule at the wrong hour.
  */
 export async function storeClock(): Promise<StoreClock> {
   const [person, profile] = await Promise.all([
     session(),
-    orElse<{ timeZone?: string } | null>('/auth/store-profile', null),
+    apiFetch<{ timeZone?: string }>('/auth/store-profile').then(
+      ({ data }) => data,
+      (error: unknown) => {
+        if (error instanceof ApiError && error.status === 403) return null;
+        throw error;
+      },
+    ),
   ]);
   return { timeZone: usableTimeZone(profile?.timeZone), locale: person?.locale ?? 'en' };
 }
