@@ -1,0 +1,9 @@
+{
+  "theme": {
+    "appearance": "Apparence",
+    "blog": "Blog principal",
+    "blog_info": "Affiché sur la page d’accueil.",
+    "accent": "Liens et boutons",
+    "vendor": "Afficher le fournisseur sur un produit"
+  }
+}

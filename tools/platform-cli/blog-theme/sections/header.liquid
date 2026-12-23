@@ -1,43 +1,46 @@
 {% comment %}
   Folio · sections/header.liquid
-  Site name or logo, navigation, search, and language. A cart link only where there is a cart.
+  Site name or logo, navigation and search. On the home page the name opens the site at full size.
   Layer: theme (first-party blog theme).
 {% endcomment %}
-<div class="site-header wrap">
-  <p class="site-header__name">
-    <a href="{{ routes.root_url }}">
-      {%- if section.settings.logo != blank -%}
-        {{ section.settings.logo | image_url: width: 480 | image_tag: alt: shop.name, class: 'site-header__logo' }}
-      {%- else -%}
-        {{ shop.name | escape }}
-      {%- endif -%}
-    </a>
-  </p>
-  <details class="site-nav" data-site-nav>
-    <summary class="site-nav__toggle">{{ 'general.menu.toggle' | t }}</summary>
-    <nav aria-label="{{ 'general.menu.main' | t }}">
-      {% render 'site-menu', menu: section.settings.menu, blog: section.settings.blog, id: 'header' %}
-    </nav>
-  </details>
-  <ul class="site-header__tools">
-    {%- if section.settings.show_search %}
-    <li><a href="{{ routes.search_url }}"{% if request.page_type == 'search' %} aria-current="page"{% endif %}>{{ 'general.search.title' | t }}</a></li>
+{%- liquid
+  assign masthead = false
+  if request.page_type == 'index' and section.settings.masthead
+    assign masthead = true
+  endif
+-%}
+<div class="site-top{% if masthead %} on-accent site-top--masthead{% endif %}">
+  <div class="site-header wrap">
+    {%- if request.page_type == 'index' and masthead == false %}
+    <h1 class="site-header__name" dir="auto"><a href="{{ routes.root_url }}">{% render 'site-name', logo: section.settings.logo %}</a></h1>
+    {%- elsif masthead == false %}
+    <p class="site-header__name" dir="auto"><a href="{{ routes.root_url }}">{% render 'site-name', logo: section.settings.logo %}</a></p>
     {%- endif %}
-    {%- if section.settings.show_cart and routes.cart_url %}
-    <li><a href="{{ routes.cart_url }}">{{ 'cart.title' | t }}{% if cart.item_count > 0 %} ({{ cart.item_count }}){% endif %}</a></li>
+    <details class="site-nav" data-site-nav open>
+      <summary class="site-nav__toggle">{{ 'general.menu.toggle' | t }}</summary>
+      <nav aria-label="{{ 'general.menu.main' | t }}">
+        {% render 'site-menu', menu: section.settings.menu, blog: section.settings.blog, id: 'header' %}
+      </nav>
+    </details>
+    <ul class="site-header__tools">
+      {%- if section.settings.show_search %}
+      <li><a href="{{ routes.search_url }}"{% if request.page_type == 'search' %} aria-current="page"{% endif %}>{{ 'general.search.title' | t }}</a></li>
+      {%- endif %}
+      {%- if section.settings.show_cart and routes.cart_url %}
+      <li><a href="{{ routes.cart_url }}">{{ 'cart.title' | t }}{% if cart.item_count > 0 %} ({{ cart.item_count }}){% endif %}</a></li>
+      {%- endif %}
+    </ul>
+    {%- if section.settings.show_languages and localization.available_languages.size > 1 %}
+      {% render 'language-form', id: 'header-language' %}
     {%- endif %}
-  </ul>
-  {%- if section.settings.show_languages and localization.available_languages.size > 1 %}
-  <div class="site-header__language">
-    {%- form 'localization', id: 'header-language' -%}
-      <label class="visually-hidden" for="header-language-code">{{ 'general.language.label' | t }}</label>
-      <select id="header-language-code" name="locale_code" data-submit-on-change>
-        {%- for language in localization.available_languages %}
-        <option value="{{ language.iso_code }}" lang="{{ language.iso_code }}"{% if language.iso_code == localization.language.iso_code %} selected{% endif %}>{{ language.endonym_name | escape }}</option>
-        {%- endfor %}
-      </select>
-      <button type="submit">{{ 'general.language.submit' | t }}</button>
-    {%- endform -%}
+  </div>
+  {%- if masthead %}
+  <div class="masthead wrap">
+    <h1 class="masthead__name{% if shop.name.size > 24 %} masthead__name--long{% endif %}" dir="auto">{% render 'site-name', logo: section.settings.logo %}</h1>
+    {%- assign tagline = section.settings.tagline | default: shop.description %}
+    {%- if tagline != blank %}
+    <p class="masthead__tagline" dir="auto">{{ tagline | escape }}</p>
+    {%- endif %}
   </div>
   {%- endif %}
 </div>
@@ -50,10 +53,12 @@
   "enabled_on": { "groups": ["header"] },
   "settings": [
     { "type": "image_picker", "id": "logo", "label": "t:settings.logo" },
+    { "type": "checkbox", "id": "masthead", "label": "t:settings.masthead", "default": true },
+    { "type": "text", "id": "tagline", "label": "t:settings.tagline", "info": "t:settings.tagline_info" },
     { "type": "link_list", "id": "menu", "label": "t:settings.menu", "default": "main-menu" },
     { "type": "blog", "id": "blog", "label": "t:settings.fallback_blog", "info": "t:settings.fallback_blog_info", "default": "news" },
     { "type": "checkbox", "id": "show_search", "label": "t:settings.show_search", "default": true },
-    { "type": "checkbox", "id": "show_languages", "label": "t:settings.show_languages", "default": true },
+    { "type": "checkbox", "id": "show_languages", "label": "t:settings.show_languages", "default": false },
     { "type": "checkbox", "id": "show_cart", "label": "t:settings.show_cart", "info": "t:settings.show_cart_info", "default": true }
   ],
   "presets": [{ "name": "t:sections.header" }]

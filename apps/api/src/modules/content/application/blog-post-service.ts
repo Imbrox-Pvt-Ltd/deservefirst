@@ -344,12 +344,11 @@ export class BlogPostService {
    * The blog a post goes in when nobody said.
    *
    * The captured admin has no blogs screen — a merchant writes posts, and the
-   * blog is scaffolding. So the first post creates "News" rather than making
-   * somebody set up a container first, and it is resolved lazily rather than
-   * seeded at store creation, which means stores that already exist get one the
-   * moment they need it instead of needing a backfill.
+   * blog is scaffolding. A new store is given "News" so its menu can link to
+   * it; a store from before that gets one with its first post, instead of
+   * needing a backfill.
    */
-  private async defaultBlog(): Promise<Blog> {
+  async defaultBlog(): Promise<Blog> {
     // A complete ListQuery, not a partial cast: the list engine iterates
     // `filters` and `columns`, so a convincing-looking `{ first: 1 }` fails at
     // runtime rather than at the type boundary.

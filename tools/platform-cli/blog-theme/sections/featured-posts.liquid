@@ -15,12 +15,14 @@
   assign shown = 0
 -%}
 <div class="wrap featured-posts">
+  {%- if picked or posts.size > 0 %}
   <div class="section-heading">
     <h2>{{ section.settings.heading | default: heading | escape }}</h2>
     {%- if section.settings.show_all and source and posts.size > 0 %}
     <a href="{{ source.url | escape }}">{{ 'sections.featured_posts.view_all' | t }}</a>
     {%- endif %}
   </div>
+  {%- endif %}
   {%- if picked %}
     {%- assign shown = 1 %}
     {% render 'post-row', article: picked, lead: true, show_excerpt: section.settings.show_excerpt, show_author: section.settings.show_author %}
@@ -32,7 +34,12 @@
     {%- assign shown = shown | plus: 1 %}
     {% render 'post-row', article: article, lead: lead, show_excerpt: section.settings.show_excerpt, show_author: section.settings.show_author %}
   {%- endfor %}
-  {%- if shown == 0 %}<p class="empty">{{ 'blog.empty' | t }}</p>{% endif %}
+  {%- if shown == 0 %}
+  <div class="empty">
+    <h2>{{ 'blog.empty_title' | t }}</h2>
+    <p>{{ 'blog.empty' | t }}</p>
+  </div>
+  {%- endif %}
 </div>
 {% schema %}
 {

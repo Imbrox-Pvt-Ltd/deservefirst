@@ -79,6 +79,8 @@ export interface PageRendererOptions {
   readonly linkSchemes?: readonly string[];
   /** Which areas this store has; links into the others are blanked (§36.2). */
   readonly surface?: StorefrontSurface;
+  /** Whether sections carry the names in `theme-compat.json`; see `foreign-names`. */
+  readonly foreignWrapper?: boolean;
 }
 
 export class PageRenderer {
@@ -408,7 +410,14 @@ export class PageRenderer {
        * the first.
        */
       rendered.push(
-        applySectionWrapper(html, wrapperFor(section.id, meta.schema, compatMap().sectionWrapper)),
+        applySectionWrapper(
+          html,
+          wrapperFor(
+            section.id,
+            meta.schema,
+            this.options.foreignWrapper ? compatMap().sectionWrapper : null,
+          ),
+        ),
       );
     }
 

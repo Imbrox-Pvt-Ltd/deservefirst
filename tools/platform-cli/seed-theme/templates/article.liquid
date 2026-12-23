@@ -1,12 +1,39 @@
 {% comment %}
   Starter theme · templates/article.liquid
-  One post.
+  One post, the posts either side of it, and its comments.
 
   Layer: theme (seed fixture).
 {% endcomment %}
 <article class="article">
-  <h1>{{ article.title | escape }}</h1>
-  <p class="article-meta">{{ article.author | escape }}</p>
-  <div class="article-content">{{ article.content }}</div>
+  <header>
+    <h1 dir="auto">{{ article.title | escape }}</h1>
+    <p class="article-meta post-meta">{% render 'date', date: article.published_at %}{% if article.author != blank %} <span>{{ article.author | escape }}</span>{% endif %}</p>
+  </header>
+  {%- if article.image %}
+  <div class="article-image">
+    {{ article.image | image_url: width: 1600 | image_tag: widths: '480, 800, 1200, 1600', sizes: '(min-width: 760px) 720px, 100vw', fetchpriority: 'high', width: article.image.width, height: article.image.height, alt: article.image.alt }}
+  </div>
+  {%- endif %}
+  <div class="article-content rte" dir="auto">{{ article.content }}</div>
+  {%- if article.tags.size > 0 %}
+  <nav class="tags" aria-label="{{ 'blogs.tags' | t }}">
+    <ul>
+      {%- for tag in article.tags %}
+      <li><a rel="tag" href="{{ tag | blog_tag_url: blog | escape }}">{{ tag | escape }}</a></li>
+      {%- endfor %}
+    </ul>
+  </nav>
+  {%- endif %}
 </article>
+
+{%- comment %} A blog reads newest first, so the next post down it is the older one. {% endcomment -%}
+{%- assign older = blog.next_article -%}
+{%- assign newer = blog.previous_article -%}
+{%- if older or newer %}
+<nav class="article-nav" aria-label="{{ 'blogs.more' | t }}">
+  {%- if older %}<a class="article-older" rel="next" href="{{ older.url | escape }}"><span>{{ 'blogs.older' | t }}</span> {{ older.title | escape }}</a>{% endif %}
+  {%- if newer %}<a class="article-newer" rel="prev" href="{{ newer.url | escape }}"><span>{{ 'blogs.newer' | t }}</span> {{ newer.title | escape }}</a>{% endif %}
+</nav>
+{%- endif %}
+
 {% render 'comments' %}

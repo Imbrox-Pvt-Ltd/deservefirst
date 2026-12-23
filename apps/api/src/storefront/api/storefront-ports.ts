@@ -479,6 +479,8 @@ export interface ResolvedStore {
   readonly closed?: boolean;
   /** What a private store says on its password page. */
   readonly passwordMessage?: string | null;
+  /** Whether it has a password a visitor could type. Set with the message. */
+  readonly passwordSet?: boolean;
   /**
    * Stopped by an operator. Nothing of the store is served: not a page, not an
    * asset, not a checkout already open in somebody's tab.

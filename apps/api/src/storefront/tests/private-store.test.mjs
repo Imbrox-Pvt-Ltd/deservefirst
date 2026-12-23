@@ -360,6 +360,16 @@ for (const [name, folder] of [['starter', 'seed-theme'], ['Folio', 'blog-theme']
     const wrong = (await enter('nope')).response.body;
     assert.match(wrong, /That password is not right/);
     assert.match(wrong, /aria-invalid="true"/);
+
+    const shut = site({ theme, access: { passwordHash: null } });
+    for (const [path, words] of [['/', /not open yet\. Please come back later/], ['/fr', /Merci de revenir plus tard/]]) {
+      const page = (await shut.get(path)).body;
+      assert.match(page, words, path);
+      assert.doesNotMatch(page, /<form|<input|<button|storefront\.password/, 'nothing to type a password into');
+    }
+    const told = (await site({ theme, access: { passwordHash: null, message: 'We open in May.' } }).get('/')).body;
+    assert.match(told, /We open in May\./);
+    assert.doesNotMatch(told, /<input/);
   });
 }
 

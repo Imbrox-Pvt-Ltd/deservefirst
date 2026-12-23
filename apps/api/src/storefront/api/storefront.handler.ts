@@ -124,6 +124,7 @@ import {
   servesSitemapKind,
   surfaceKey,
   withoutUnavailableLinks,
+  withOwnScripts,
   type StorefrontSurface,
   templateDrop,
   validateSubmission,
@@ -144,6 +145,8 @@ import {
   previewScript,
   withPreviewScript,
   type ThemePreview,
+  foreignNamesIn,
+  type ForeignNames,
   PageRenderer,
   linklistsScope,
   type ReadingLanguage,
@@ -161,6 +164,7 @@ import {
   withTitleFallback,
 } from '../application';
 import {
+  compatMap,
   createThemeEngine,
   defaultContext,
   resolveColorSettings,
@@ -177,6 +181,7 @@ import type {
   PageCache,
   ResolvedStore,
   StorefrontComments,
+  SavedContent,
   StorefrontData,
   StoreResolver,
 } from './storefront-ports';
@@ -397,7 +402,12 @@ export interface StorefrontOptions {
    * enforcing is one that takes existing storefronts down on the day it ships —
    * measuring first is how it becomes enforceable without a support queue.
    */
-  readonly csp?: { readonly enabled: boolean; readonly enforce?: boolean; readonly reportUri?: string | null };
+  readonly csp?: {
+    readonly enabled: boolean;
+    readonly enforce?: boolean;
+    readonly reportUri?: string | null;
+    readonly fileHosts?: readonly string[];
+  };
   /** Hosts allowed to frame a storefront — the admin, for the theme editor. */
   readonly frameAncestors?: readonly string[];
   /**
@@ -689,6 +699,14 @@ export class StorefrontHandler {
     private readonly options: StorefrontOptions = {},
   ) {}
 
+  /** The other platform's names this store's theme was written to expect. */
+  private foreignNames(store: ResolvedStore): Promise<ForeignNames> {
+    return foreignNamesIn(store.theme, {
+      global: this.options.themeGlobal?.name,
+      wrapper: compatMap().sectionWrapper?.className,
+    });
+  }
+
   /**
    * Forgets one store: which status it had, and every page rendered for it.
    *
@@ -912,7 +930,11 @@ export class StorefrontHandler {
     }
 
     // Said to a crawler whoever's cookie the request carries.
-    const sealed = { ...sealedFrom(store), passwordMessage: access?.message ?? null };
+    const sealed = {
+      ...sealedFrom(store),
+      passwordMessage: access?.message ?? null,
+      passwordSet: (access?.passwordHash ?? null) !== null,
+    };
     if (path === '/robots.txt' || assetPathFor(path) !== null) {
       const file = await this.serve(sealed, input);
       return path === '/robots.txt' ? withHeader(file, 'cache-control', 'no-store') : file;
@@ -1158,9 +1180,15 @@ export class StorefrontHandler {
     input: StorefrontRequestInput,
     preview: ThemePreview,
   ): Promise<StorefrontResponse> {
+    // The editor may show a post nobody can read yet, by the same signed link.
+    const proof = new URLSearchParams(input.query).get(CONTENT_PREVIEW_PARAM);
+    const opened = proof ? (this.options.openContentPreview?.(store.storeId, proof) ?? null) : null;
+    const saved = opened ? await store.data.savedContent?.(opened.kind, opened.id) : null;
+
     const response = await this.serve(
       {
         ...store,
+        ...(saved ? { data: showingSaved(store.data, saved) } : {}),
         theme: preview.theme,
         themeVersion: preview.versionRef,
         preview: {
@@ -1184,6 +1212,7 @@ export class StorefrontHandler {
         ...(location ? { location: keepInPreview(location, preview) } : {}),
         'cache-control': 'private, no-store',
         'x-robots-tag': 'noindex, nofollow',
+        ...(proof ? { 'referrer-policy': 'no-referrer' } : {}),
       },
       body: isPage
         ? withPreviewScript(
@@ -1191,7 +1220,9 @@ export class StorefrontHandler {
             previewScript({
               preview,
               nonce: response.nonce ?? null,
-              sectionIdPrefix: this.options.sectionIdPrefix ?? '',
+              sectionIdPrefix: (await this.foreignNames(store)).wrapper
+                ? (this.options.sectionIdPrefix ?? '')
+                : 'section-',
             }),
           )
         : response.body,
@@ -1225,18 +1256,7 @@ export class StorefrontHandler {
       return this.said(store, '', 403, 'storefront.error.contentPreviewRefused', sealed);
     }
 
-    // Inherits every other reader, so the rest of the page is the public site.
-    const data: StorefrontData = Object.assign(
-      Object.create(store.data) as StorefrontData,
-      saved.kind === 'page'
-        ? { pageByHandle: async (handle: string) =>
-            handle === saved.row.handle ? saved.row : store.data.pageByHandle(handle) }
-        : { articleByHandle: async (blog: string, handle: string) =>
-            blog === saved.blogHandle && handle === saved.row.handle
-              ? saved.row
-              : store.data.articleByHandle(blog, handle) },
-    );
-    const response = await this.serve({ ...store, data }, input);
+    const response = await this.serve({ ...store, data: showingSaved(store.data, saved) }, input);
     return { ...response, headers: { ...response.headers, ...sealed }, cacheKey: null };
   }
 
@@ -1975,6 +1995,7 @@ export class StorefrontHandler {
       ...ownShop,
       ...(store.primaryHost ? { domain: store.primaryHost } : {}),
       passwordMessage: store.passwordMessage ?? null,
+      passwordSet: store.passwordSet ?? false,
     };
     const access = readableParams(input.query);
     const budget = createLookupBudget();
@@ -2213,11 +2234,15 @@ export class StorefrontHandler {
      * `section` and `block` stay locals, matching the reference product, which
      * is why themes pass them onward explicitly when a snippet needs one.
      */
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     // A handle that resolves to nothing renders the theme's own 404 page, with
@@ -2290,7 +2315,7 @@ export class StorefrontHandler {
           openGraphType: match.pageType === 'product' ? 'product' : 'website',
           structuredData: buildStructuredData(match.pageType, scope, canonicalUrl, shop.currency),
           themeGlobal: {
-            declared: this.options.themeGlobal ?? null,
+            declared: (await this.foreignNames(store)).global ? (this.options.themeGlobal ?? null) : null,
             facts: {
               designMode: input.designMode ?? false,
               // The path this storefront is served from. One value, shared with
@@ -2402,6 +2427,7 @@ export class StorefrontHandler {
                  * nothing, which is the worst of both.
                  */
                 assetHosts: [publicOrigin],
+                fileHosts: this.options.csp?.fileHosts,
                 frameAncestors: this.options.frameAncestors,
                 // Whether this is measured or enforced is said ONCE, in
                 // `cspHeaderName` on the line above — see the note there.
@@ -3492,11 +3518,15 @@ export class StorefrontHandler {
       recommendations: recommendationsDrop({ performed: true, intent, products }, drops),
     };
 
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     const { html, found } = await renderer.renderSectionAlone(sectionId, scope);
@@ -3573,11 +3603,15 @@ export class StorefrontHandler {
       product_variant: variantDrop({ id: variantId, productId: '' }, drops),
     };
 
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     const { html, found } = await renderer.renderSectionAlone(sectionId, scope);
@@ -3671,11 +3705,15 @@ export class StorefrontHandler {
       predictive_search: predictiveSearchDrop(found, drops),
     };
 
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     const rendered = await renderer.renderSectionAlone(sectionId, scope);
@@ -4856,4 +4894,23 @@ function buildStructuredData(
       available: product.available ?? false,
     }),
   ];
+}
+
+/** One store's readers, answering with a record as saved instead of as published. */
+function showingSaved(live: StorefrontData, saved: SavedContent): StorefrontData {
+  // Inherits every other reader, so the rest of the page is the public site.
+  return Object.assign(
+    Object.create(live) as StorefrontData,
+    saved.kind === 'page'
+      ? {
+          pageByHandle: async (handle: string) =>
+            handle === saved.row.handle ? saved.row : live.pageByHandle(handle),
+        }
+      : {
+          articleByHandle: async (blog: string, handle: string) =>
+            blog === saved.blogHandle && handle === saved.row.handle
+              ? saved.row
+              : live.articleByHandle(blog, handle),
+        },
+  );
 }
