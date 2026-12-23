@@ -56,6 +56,18 @@ for (const engine of engines) {
       assert.equal(await page.locator('dialog[open] input').first().inputValue(), 'A');
     });
 
+    test('a picture with a caption keeps it, its words can be changed, and text can follow', async () => {
+      const written = '<p>one</p><figure><img src="/a.jpg" alt="A"><figcaption>The loom</figcaption></figure>';
+      await openEditor(page, written);
+      await caretAtEndOf('figcaption');
+      await page.keyboard.type(', 1902');
+      const html = await value();
+      assert.equal(html, written.replace('The loom', 'The loom, 1902'), 'nothing around it changed');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.type('After');
+      assert.match(await value(), /<\/figure><p>After<\/p>$/);
+    });
+
     test('Enter on an empty nested item goes up a level, and again leaves the list', async () => {
       await openEditor(page, '<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>');
       await caretAtEndOf('ul ul li');

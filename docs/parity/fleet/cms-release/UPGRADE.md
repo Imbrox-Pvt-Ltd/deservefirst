@@ -19,8 +19,8 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0019; there is no 0015, 0016 or 0017
-P migrate:status     # sixteen applied, none changed or missing
+P migrate            # applies 0003 to 0031; some numbers in between do not exist
+P migrate:status     # seventeen applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
@@ -28,6 +28,9 @@ changes nothing that matters: add the marks and run it again.
 
 **Nobody loses a feature.** 0003 records every module as public when the
 database already has stores, and a module that was switched off stays off.
+
+**Deleted pages give their address back.** 0031 does it for the ones already
+deleted, so a new page may take the address an old one had.
 
 Do not use `db:sync` for this upgrade: it cannot record release states, and
 commerce with no recorded state is off for every store. It stops before changing
@@ -50,7 +53,10 @@ about since is public again, and one an operator switched off stays off.
   ```
 - **Installed starter and Folio themes.** The command covers both. Folio copies
   gain the new password page, header and footer. Older starter copies print titles and search terms
-  unescaped. A store serves its own copy, so new code alone does not fix it:
+  unescaped. A store serves its own copy, so new code alone does not fix it. Do this after
+  `migrate`, with the new code in place, also where an earlier copy of this
+  release already runs: long tags, tables and the search button on a phone, and
+  the titles of missing pages, are mended in the theme's own files.
   ```
   P theme:upgrade-starter            # reports, changes nothing
   P theme:upgrade-starter --write    # [--store=<id>] for one store
@@ -126,7 +132,7 @@ about since is public again, and one an operator switched off stays off.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0019 on an empty database
+P migrate            # applies 0001 to 0031 on an empty database
 ```
 
 For a whole server, from nginx to backups, follow [LAUNCH.md](../../../LAUNCH.md).
@@ -181,6 +187,16 @@ the API. A machine used for development now has to say so: `run dev` does.
   admin then receives. The admin checks the origin of every write, so this is a
   second wall and not the only one. Stores still share a domain with each other
   and can set cookies there, unless you add it to the Public Suffix List.
+- **The addresses people are shown.** Until these are set, nothing is shown in
+  their place. Give the API and the admin the same values; `P doctor` warns
+  about each one that is missing.
+  - `DF_STOREFRONT_HOST` is also the address under Settings and Settings, Domains.
+  - `DF_PUBLIC_SITE_URL=https://example.com` is your own site, linked from the
+    page of an address with no store.
+  - `DF_SUPPORT_EMAIL=help@example.com` is who that page, and the one in place of
+    a suspended store's admin, say to write to.
+  - `DF_DOMAIN_CNAME` and `DF_DOMAIN_IPV4` are what somebody connecting their own
+    domain is told to point it at.
 - **The admin's address.** Set `WEB_PUBLIC_URL` to the admin as a browser
   reaches it. A write from a page at any other address is refused. If saving
   fails, look for `Refused a POST` in the admin's log.

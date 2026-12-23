@@ -3236,6 +3236,7 @@ export const FR: Catalogue = {
   'access.denied.storeSuspended': 'Cette boutique est suspendue. Contactez l’assistance pour en savoir plus.',
   'store.suspended.title': '{name} est suspendue',
   'store.suspended.body': 'Son administration et sa boutique en ligne sont indisponibles, et rien n’y a été supprimé. Pour en connaître la raison ou demander sa réactivation, écrivez-nous.',
+  'store.suspended.bodyNoAddress': 'Son administration et sa boutique en ligne sont indisponibles, et rien n’y a été supprimé. La personne qui gère cette plateforme peut vous en donner la raison et la réactiver.',
   'store.suspended.others': 'Ouvrir une autre boutique',
   'platform.stores.title': 'Boutiques',
   'platform.stores.singular': 'boutique',
