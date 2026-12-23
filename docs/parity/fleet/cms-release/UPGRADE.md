@@ -104,6 +104,9 @@ about since is public again, and one an operator switched off stays off.
   ```
   mysql --table -h <host> -u <user> -p <database> < tools/security/stores-in-another-organisation.sql
   ```
+  Lists 4 and 5 are stores that staff built from a partner account inside the
+  company they work for. New ones go to an organisation of the partner's own;
+  the old ones are not moved.
 - **Staff who can enter no store.** Invitations used to let people in without a
   store. The upgrade gives nobody access. Open Settings, Users: they are marked
   "No store access yet", with Give access beside them.

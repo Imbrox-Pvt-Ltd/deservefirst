@@ -1,6 +1,7 @@
 -- Stores, seats and permissions that may have crossed from one organisation
 -- into another, before POST /stores stopped believing an organizationId in the
--- body and roles stopped counting outside their own organisation.
+-- body and roles stopped counting outside their own organisation, or before a
+-- partner's stores got an organisation of the partner's own.
 --
 -- READ ONLY. It changes nothing, and the transaction refuses to let it. Run it
 -- against a copy if you have one, with an account that may only SELECT:
@@ -44,7 +45,7 @@ SELECT '1 store' AS finding, o.name AS organisation, opened.organization_id,
        opened.store_name, opened.handle, opened.store_id, opened.store_status,
        u.email AS opened_by, opened.user_id, u.created_at AS account_created, opened.opened_at,
        CASE WHEN EXISTS (SELECT 1 FROM partner_store_links l
-                         WHERE l.store_id = opened.store_id AND l.created_by_partner = 1)
+                         WHERE l.store_id = opened.store_id AND l.created_by_partner = TRUE)
             THEN 1 ELSE 0 END AS by_partner
 FROM opened
 JOIN organizations o ON o.id = opened.organization_id
@@ -100,5 +101,77 @@ JOIN organizations home ON home.id = ra.organization_id
 LEFT JOIN users u ON u.id = m.user_id
 WHERE m.deleted_at IS NULL
 ORDER BY organisation, store_name, person;
+
+-- 4. PARTNER STORES in somebody else's organisation. Any member of staff could
+--    open a partner account and build a store with it, and the store landed in
+--    the organisation they work for, with them as its administrator.
+--    `may_create` = 1 means they hold a role that lets them open stores there
+--    anyway, so usually innocent; look at the 0s first. A store handed over to a
+--    client since is listed too.
+WITH built AS (
+  SELECT s.id AS store_id, s.name AS store_name, s.handle, s.status AS store_status,
+         s.organization_id, s.created_at AS opened_at, p.name AS partner_name, m.user_id
+  FROM partner_store_links l
+  JOIN partners p ON p.id = l.partner_id
+  JOIN stores s ON s.id = l.store_id
+  JOIN memberships m ON m.store_id = s.id AND m.invited_by IS NULL
+  WHERE (p.organization_id IS NULL OR p.organization_id <> s.organization_id)
+    AND EXISTS (
+          SELECT 1 FROM partner_staff ps
+          WHERE ps.partner_id = p.id AND ps.user_id = m.user_id)
+    AND (l.created_by_partner = TRUE
+         OR l.created_at <= s.created_at + INTERVAL '5' MINUTE)
+    AND NOT EXISTS (
+          SELECT 1 FROM memberships first_seat
+          WHERE first_seat.store_id = s.id AND first_seat.created_at < m.created_at)
+    AND EXISTS (
+          SELECT 1 FROM memberships others
+          WHERE others.organization_id = s.organization_id AND others.user_id <> m.user_id
+            AND others.created_at < m.created_at)
+)
+SELECT '4 partner store' AS finding, o.name AS organisation, built.organization_id,
+       built.store_name, built.handle, built.store_id, built.store_status,
+       built.partner_name, u.email AS opened_by, built.user_id, built.opened_at,
+       CASE WHEN EXISTS (
+              SELECT 1 FROM role_assignments ra
+              JOIN roles r ON r.id = ra.role_id AND r.deleted_at IS NULL
+              WHERE ra.organization_id = built.organization_id AND ra.user_id = built.user_id
+                AND ra.store_id IS NULL AND CONCAT(r.permissions, '') LIKE '%"stores.create"%')
+            THEN 1 ELSE 0 END AS may_create
+FROM built
+JOIN organizations o ON o.id = built.organization_id
+LEFT JOIN users u ON u.id = built.user_id
+ORDER BY may_create, built.opened_at;
+
+-- 5. SEATS in the stores of list 4 that somebody other than their builder holds.
+WITH built AS (
+  SELECT s.id AS store_id, s.name AS store_name, s.handle, s.status AS store_status,
+         s.organization_id, s.created_at AS opened_at, p.name AS partner_name, m.user_id
+  FROM partner_store_links l
+  JOIN partners p ON p.id = l.partner_id
+  JOIN stores s ON s.id = l.store_id
+  JOIN memberships m ON m.store_id = s.id AND m.invited_by IS NULL
+  WHERE (p.organization_id IS NULL OR p.organization_id <> s.organization_id)
+    AND EXISTS (
+          SELECT 1 FROM partner_staff ps
+          WHERE ps.partner_id = p.id AND ps.user_id = m.user_id)
+    AND (l.created_by_partner = TRUE
+         OR l.created_at <= s.created_at + INTERVAL '5' MINUTE)
+    AND NOT EXISTS (
+          SELECT 1 FROM memberships first_seat
+          WHERE first_seat.store_id = s.id AND first_seat.created_at < m.created_at)
+    AND EXISTS (
+          SELECT 1 FROM memberships others
+          WHERE others.organization_id = s.organization_id AND others.user_id <> m.user_id
+            AND others.created_at < m.created_at)
+)
+SELECT '5 partner store seat' AS finding, built.store_name, built.store_id,
+       u.email AS person, seat.user_id, seat.status, inviter.email AS invited_by,
+       seat.created_at AS invited_at
+FROM built
+JOIN memberships seat ON seat.store_id = built.store_id AND seat.user_id <> built.user_id
+LEFT JOIN users u ON u.id = seat.user_id
+LEFT JOIN users inviter ON inviter.id = seat.invited_by
+ORDER BY seat.created_at;
 
 ROLLBACK;

@@ -581,6 +581,10 @@ export const FR: Catalogue = {
   'state.code.recovery': 'Saisissez un code de récupération.',
   'state.code.rejected': 'Ce code n’a pas été accepté.',
   'state.name.required': 'Saisissez le nom que les marchands verront.',
+  'partner.error.createStore':
+    'Seul un propriétaire ou un administrateur de ce partenaire peut créer une boutique.',
+  'partner.error.notActive':
+    'Ce compte partenaire n’est pas actif : il ne peut pas créer de boutique.',
   'state.agreement.required': 'Acceptez l’entente de partenariat pour continuer.',
   'state.notFoundInStore': 'introuvable dans cette boutique',
   'state.extension.loadFailed': 'Cette extension n’a pas pu être chargée.',

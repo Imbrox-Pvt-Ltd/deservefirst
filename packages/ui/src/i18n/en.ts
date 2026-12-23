@@ -738,6 +738,8 @@ export const EN: Catalogue = {
   'state.code.recovery': 'Enter a recovery code.',
   'state.code.rejected': 'That code was not accepted.',
   'state.name.required': 'Enter the name merchants will see.',
+  'partner.error.createStore': 'Only an owner or administrator of this partner can create a store.',
+  'partner.error.notActive': 'This partner account is not active, so it cannot create stores.',
   'state.agreement.required': 'Accept the partner agreement to continue.',
   'state.notFoundInStore': 'not found in this store',
   'state.extension.loadFailed': 'This extension could not be loaded.',
