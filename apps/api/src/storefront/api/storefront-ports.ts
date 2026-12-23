@@ -14,6 +14,7 @@
  * Layer: api.
  */
 
+import type { SqueezedPage } from './compression';
 import type {
   ArticleRow,
   BlogRow,
@@ -708,5 +709,7 @@ export interface CachedPage {
    * injected markup borrow a live nonce.
    */
   readonly noncePlaceholder: string | null;
+  /** The same body compressed around the placeholder. Absent when not worth it. */
+  readonly squeezed?: SqueezedPage | null;
   readonly expiresAt: number;
 }

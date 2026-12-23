@@ -20,6 +20,11 @@ export interface MemoryPageCacheOptions {
   readonly now?: () => number;
 }
 
+/** The body and its compressed parts, which are kept beside it. */
+function sizeOf(page: CachedPage): number {
+  return (page.squeezed?.parts ?? []).reduce((sum, part) => sum + part.length, page.body.length);
+}
+
 export class MemoryPageCache implements PageCache {
   /**
    * Insertion-ordered, which is what makes eviction cheap.
@@ -57,7 +62,7 @@ export class MemoryPageCache implements PageCache {
       // asks for costs nothing to leave, and a timer over a large map is work
       // done for entries that will never be read again.
       this.entries.delete(key);
-      this.bytes -= entry.body.length;
+      this.bytes -= sizeOf(entry);
       this.misses++;
       return null;
     }
@@ -71,10 +76,10 @@ export class MemoryPageCache implements PageCache {
 
   async set(key: string, page: CachedPage): Promise<void> {
     const existing = this.entries.get(key);
-    if (existing) this.bytes -= existing.body.length;
+    if (existing) this.bytes -= sizeOf(existing);
 
     this.entries.set(key, page);
-    this.bytes += page.body.length;
+    this.bytes += sizeOf(page);
 
     /**
      * Evict oldest-first until under the ceiling.
@@ -87,7 +92,7 @@ export class MemoryPageCache implements PageCache {
       const oldest = this.entries.keys().next().value as string;
       const evicted = this.entries.get(oldest);
       this.entries.delete(oldest);
-      if (evicted) this.bytes -= evicted.body.length;
+      if (evicted) this.bytes -= sizeOf(evicted);
     }
   }
 

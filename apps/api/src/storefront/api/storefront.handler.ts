@@ -170,6 +170,7 @@ import type {
   StoreResolver,
 } from './storefront-ports';
 import { postComment } from './comment-post';
+import { squeezePage, type SqueezedPage } from './compression';
 
 export interface StorefrontResponse {
   readonly status: number;
@@ -199,6 +200,8 @@ export interface StorefrontResponse {
    * Transport metadata like `cacheKey`, not something a caller sends onward.
    */
   readonly nonce?: string | null;
+  /** The page already compressed around its nonce, when it is a kept one. */
+  readonly squeezed?: SqueezedPage | null;
 }
 
 /**
@@ -1192,8 +1195,8 @@ export class StorefrontHandler {
       return withHeader(response, 'x-cache', `bypass: ${decision.reason}`);
     }
 
-    await this.keep(cache, store.storeId, epoch, path, response);
-    return withHeader(response, 'x-cache', 'miss');
+    const squeezed = await this.keep(cache, store.storeId, epoch, path, response);
+    return { ...withHeader(response, 'x-cache', 'miss'), squeezed };
   }
 
   /** Stores a rendered page, with its nonce swapped out. */
@@ -1204,7 +1207,7 @@ export class StorefrontHandler {
     epoch: number | string,
     path: string,
     response: StorefrontResponse,
-  ): Promise<void> {
+  ): Promise<SqueezedPage | null> {
     /**
      * A fresh marker per entry, from `randomUUID`.
      *
@@ -1226,10 +1229,13 @@ export class StorefrontHandler {
      * future caller that starts caching assets fails loudly instead of storing
      * a body the nonce substitution would corrupt.
      */
-    if (typeof response.body !== 'string') return;
+    if (typeof response.body !== 'string') return null;
 
     const ttl = (this.options.pageCacheTtlSeconds ?? DEFAULT_TTL_SECONDS) * 1000;
     const expiresAt = Date.now() + ttl;
+
+    const body = swap(response.body);
+    const squeezed = squeezePage(body, placeholder, response.nonce?.length ?? 0);
 
     await cache.set(fullCacheKey(storeId, epoch, response.cacheKey as string), {
       status: response.status,
@@ -1238,7 +1244,8 @@ export class StorefrontHandler {
       headers: Object.fromEntries(
         Object.entries(response.headers).map(([name, value]) => [name, swap(value)]),
       ),
-      body: swap(response.body),
+      body,
+      squeezed,
       noncePlaceholder: placeholder,
       expiresAt,
     });
@@ -1251,6 +1258,7 @@ export class StorefrontHandler {
       noncePlaceholder: null,
       expiresAt,
     });
+    return squeezed;
   }
 
   private async serve(
@@ -4208,6 +4216,7 @@ function fromCache(entry: CachedPage): StorefrontResponse {
     // Already stored; re-storing what we just read would only reset its expiry.
     cacheKey: null,
     nonce,
+    squeezed: entry.squeezed ?? null,
   };
 }
 

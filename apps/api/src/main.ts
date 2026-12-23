@@ -29,7 +29,8 @@ import {
   success,
   withRequestContext,
 } from './core';
-import { boundaryOf, parseMultipartAll } from './storefront/domain';
+import { boundaryOf, parseMultipartAll, requestTokenFrom } from './storefront/domain';
+import { ResponseEncoder } from './storefront/api';
 import { AccessDeniedError, denialDetail } from './auth/application';
 import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
@@ -612,6 +613,7 @@ async function start(): Promise<void> {
    * on a different hostname, and the only thing it shares with the admin API is
    * the process it happens to run in.
    */
+  const encoder = new ResponseEncoder();
   app.addHook('onRequest', async (request, reply) => {
     const host = String(request.headers.host ?? '');
     if (!isStorefrontHost(host)) return;
@@ -721,12 +723,16 @@ async function start(): Promise<void> {
       ifModifiedSince: (request.headers['if-modified-since'] as string | undefined) ?? null,
     });
 
-    for (const [name, value] of Object.entries(response.headers)) reply.header(name, value);
+    const sent = await encoder.encode(response, {
+      acceptEncoding: (request.headers['accept-encoding'] as string | undefined) ?? null,
+      personal: requestTokenFrom(request.headers.cookie) !== null,
+    });
+    for (const [name, value] of Object.entries(sent.headers)) reply.header(name, value);
     // The cache key travels as a header so a CDN or reverse proxy can vary on
     // exactly the parameters the render read, rather than on the whole query.
     if (response.cacheKey) reply.header('x-cache-key', response.cacheKey);
 
-    await reply.status(response.status).send(response.body);
+    await reply.status(response.status).send(sent.body);
   });
 
   /**
