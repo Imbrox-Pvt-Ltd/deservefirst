@@ -28,6 +28,16 @@ you reached it from the build side or the distribution side.
   being built. The path existed in contracts long before anything served it,
   which is how a contract quietly becomes fiction.
 
+## The store rail's Add app (**B82-006**)
+
+A merchant does not start an install from this module, or from the store
+rail. An app is installed by the app, through the consent screen at
+`/store/{handle}/oauth/authorize`, which needs a `client_id` the merchant
+cannot invent. There is no marketplace and no in-admin install page, so this
+module declares no store-admin Add app and no destination of `/`. Settings →
+Apps lists what is already installed and can remove it; labelling that
+screen Add would be a different lie.
+
 ## Extending it
 
 A new developer destination is a manifest entry plus an App Router page under

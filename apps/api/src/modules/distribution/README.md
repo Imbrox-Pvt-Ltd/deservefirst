@@ -24,6 +24,13 @@ land behind when they are built.
 - **Theme listings** — a catalogue entry, not a store's installed theme.
 - **Payouts** — a settlement view over a provider this install does not have.
 
+## The store rail's Add app (**B82-006**)
+
+Selling an app is not installing one. This module contributes partner-surface
+rows only, and declares no store-admin Add app: there is no merchant-started
+install route for such a row to open, and pointing it at `/` would take the
+merchant out of their store.
+
 ## Extending it
 
 Adding a partner destination is a manifest entry plus an App Router page. No
