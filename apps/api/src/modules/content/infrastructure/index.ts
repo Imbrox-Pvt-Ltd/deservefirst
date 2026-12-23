@@ -20,7 +20,7 @@ import {
 } from '@deservefirst/contracts';
 
 import { SqlAggregateRepository, parseJsonArray, parseJsonColumn } from '../../../core/database';
-import { Query, now } from '../../../core/query';
+import { Query, col, compare, exists, jsonHas, jsonWithout, now } from '../../../core/query';
 import { randomUUID } from 'node:crypto';
 import type { PageRevision } from '../application';
 import { snapshotFrom } from './field-snapshot';
@@ -622,6 +622,33 @@ export class SqlEntryRepository
       .update({ deleted_at: now(), handle: null });
   }
 
+  async countHolding(definitionId: string, key: string): Promise<number> {
+    return this.adapter
+      .table(this.tableName)
+      .where('definition_id', definitionId)
+      .whereNull('deleted_at')
+      .whereCondition(jsonHas('values', key))
+      .count();
+  }
+
+  /** Deleted entries too: they are kept, and so is what they hold. The versions stay, for open editors. */
+  async eraseValues(definitionId: string, key: string): Promise<void> {
+    const gone = { values: jsonWithout('values', key) };
+    await this.adapter.table(this.tableName).where('definition_id', definitionId).whereCondition(jsonHas('values', key)).update(gone);
+
+    const query = new Query(this.executor, this.dialect, { storeScopedTables: [this.tableName, 'metaobject_entry_revisions'] });
+    const itsEntry = query
+      .table(this.tableName)
+      .select('id')
+      .whereCondition(compare(col(`${this.tableName}.id`), '=', col('metaobject_entry_revisions.entry_id')))
+      .where('definition_id', definitionId);
+    await query
+      .table('metaobject_entry_revisions')
+      .whereCondition(jsonHas('values', key))
+      .whereCondition(exists(itsEntry))
+      .update(gone);
+  }
+
   async softDeleteAllOf(definitionId: string): Promise<void> {
     await this.adapter
       .table(this.tableName)
@@ -638,3 +665,4 @@ export * from './sql-blog-addresses.repository';
 export * from './sql-comment.repository';
 export * from './comment-ip-hash';
 export * from './sql-record-labels';
+export * from './sql-held-field-values';

@@ -3996,6 +3996,7 @@ export const FR: Catalogue = {
   'fieldRule.value.kinds': '« {field} » n’accepte pas ce type de contenu.',
   'fieldRule.value.listMin': '« {field} » doit avoir au moins {min} valeurs.',
   'fieldRule.value.listMax': '« {field} » peut avoir jusqu’à {max} valeurs.',
+  'customField.error.held': '{count} contenus ont une valeur maintenant. Rechargez cette page pour les voir avant d’effacer quoi que ce soit.',
   'customField.title': 'Champs personnalisés',
   'customField.lead': 'Les champs que vous ajoutez ici apparaissent sur le formulaire de chaque article, page ou blog.',
   'customField.owner.article': 'Articles de blog',

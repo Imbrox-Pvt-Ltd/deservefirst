@@ -375,6 +375,36 @@ export function asText(column: string): Expression {
   };
 }
 
+const MYSQL_KEY = (key: string) => `$.${JSON.stringify(key)}`;
+
+/** Whether a JSON object has this key at its top, whatever it holds there. */
+export function jsonHas(column: string, key: string): Condition {
+  const inner = col(column);
+  return {
+    reads: inner.reads,
+    compile: (context) => {
+      const document = inner.compile(context);
+      return context.dialect.name === 'mysql'
+        ? `JSON_CONTAINS_PATH(${document}, 'one', ${context.bind.add(MYSQL_KEY(key))})`
+        : `jsonb_exists(CAST(${document} AS JSONB), ${context.bind.add(key)})`;
+    },
+  };
+}
+
+/** A JSON object without one of its top keys. */
+export function jsonWithout(column: string, key: string): Expression {
+  const inner = col(column);
+  return {
+    reads: inner.reads,
+    compile: (context) => {
+      const document = inner.compile(context);
+      return context.dialect.name === 'mysql'
+        ? `JSON_REMOVE(${document}, ${context.bind.add(MYSQL_KEY(key))})`
+        : `(CAST(${document} AS JSONB) - CAST(${context.bind.add(key)} AS TEXT))`;
+    },
+  };
+}
+
 /** Escapes the wildcards a user's own text may contain. */
 export function escapeLikeTerm(term: string): string {
   return term.replace(/[\\%_]/g, (character) => `\\${character}`);

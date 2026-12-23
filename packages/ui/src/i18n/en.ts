@@ -4188,6 +4188,7 @@ export const EN: Catalogue = {
   'fieldRule.value.kinds': '“{field}” does not take content of this kind.',
   'fieldRule.value.listMin': '“{field}” needs {min} values or more.',
   'fieldRule.value.listMax': '“{field}” can have up to {max} values.',
+  'customField.error.held': '{count} records hold a value now. Reload this page to see them before you erase anything.',
   'customField.title': 'Custom fields',
   'customField.lead': 'Fields you add here appear on the form of every post, page or blog.',
   'customField.owner.article': 'Blog posts',

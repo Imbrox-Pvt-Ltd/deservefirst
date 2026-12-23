@@ -255,6 +255,7 @@ import {
   SqlBlogRepository,
   SqlBlogPostAddresses,
   SqlBlogPostRevisions,
+  SqlHeldFieldValues,
   SqlRecordLabels,
   SqlBlogPostTags,
   SqlDefinitionRepository,
@@ -1305,7 +1306,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const customFieldService = new CustomFieldService(new SqlFieldDefinitionRepository(executor, dialect), {
     contentTypeHere: async (id) => (await definitions.findById(id)) !== null,
     emit: metaobjectToolkit.emit,
+    values: (owner) => heldFieldValues[owner],
   });
+  const heldFieldValues = {
+    article: new SqlHeldFieldValues(executor, dialect, 'blog_posts_metafields', 'blog_post_revisions'),
+    page: new SqlHeldFieldValues(executor, dialect, 'pages_metafields', 'page_revisions'),
+    blog: new SqlHeldFieldValues(executor, dialect, 'blogs_metafields', null),
+  };
   /** What a form shows of a file somebody chose, for whoever may see files. */
   const fileLabel = async (id: string) => {
     const file = await libraryFile(id);
