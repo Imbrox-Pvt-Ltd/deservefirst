@@ -9,7 +9,7 @@
 
 import { instantFromStoreTime, storeTimeFrom, type ContentToShow, stripTags } from '@deservefirst/contracts';
 
-import { fieldForm, type FieldValues } from './custom-field-form';
+import type { FieldValues } from './custom-field-form';
 
 export interface PostImage {
   readonly fileId: string;
@@ -177,21 +177,6 @@ export interface SavedRevision {
   readonly fields?: FieldValues;
   readonly createdAt: string;
 }
-
-/** An entry's version as the API gives it. All of its words are in its fields. */
-export interface EntryRevision
-  extends Omit<SavedRevision, 'postVersion' | 'pageVersion' | 'title' | 'body' | 'excerpt' | 'fields'> {
-  readonly entryVersion: number;
-  readonly displayName: string | null;
-  readonly values: FieldValues;
-}
-
-export const entryVersion = ({ displayName, values, ...version }: EntryRevision): SavedRevision => ({
-  ...version,
-  title: displayName ?? '',
-  body: '',
-  fields: fieldForm(values),
-});
 
 export interface PageHistoryEntry {
   readonly id: string;

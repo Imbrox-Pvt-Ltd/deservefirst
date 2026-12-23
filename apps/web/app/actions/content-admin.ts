@@ -18,12 +18,11 @@
 
 import { ApiError, apiFetch } from '../../lib/api';
 import { menuItemsLeadingTo, type LinkedMenu, type MenuLinkKind } from '../../lib/menu-items-to';
-import {
-  entryVersion,
-  type BlogRecord, type ContentResult, type EntryRevision, type ListingForm, type PageHistoryEntry,
-  type PostRecord, type SavedRevision,
+import type {
+  BlogRecord, ContentResult, ListingForm, PageHistoryEntry, PostRecord, SavedRevision,
 } from '../../lib/content-admin';
 import type { EntryNames } from '../../lib/custom-field-form';
+import { entryVersion, type EntryRevision } from '../../lib/entry-versions';
 import { currentSession } from '../../lib/stores';
 import type { MetaobjectEntryDto, PageDto, ProductTranslationsDto } from '../../lib/types';
 

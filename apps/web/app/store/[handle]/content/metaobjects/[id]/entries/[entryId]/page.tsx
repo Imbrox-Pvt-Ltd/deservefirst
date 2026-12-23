@@ -11,9 +11,9 @@ import { publishesPages } from '@deservefirst/contracts';
 import { ErrorState } from '../../../../../../../../components/ErrorState';
 import { MetaobjectEntryForm } from '../../../../../../../../components/MetaobjectEntryForm';
 import { apiFetch, isNotFound, refusal } from '../../../../../../../../lib/api';
-import { entryVersion, type EntryRevision } from '../../../../../../../../lib/content-admin';
 import { alternateTemplates, contentRights } from '../../../../../../../../lib/content-admin-read';
 import type { EntryNames } from '../../../../../../../../lib/custom-field-form';
+import { entryVersion, type EntryRevision } from '../../../../../../../../lib/entry-versions';
 import type { FileUsageDto } from '../../../../../../../../lib/media';
 import { storeClock } from '../../../../../../../../lib/store-clock';
 import type {

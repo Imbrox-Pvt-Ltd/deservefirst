@@ -108,7 +108,7 @@ test('a type without pages has a handle, and no listing, template or preview', a
 
 test('a restore shows what came back, and names the fields that did not', async () => {
   const version = { id: 'v1', entryId: 'e', entryVersion: 1, displayName: 'Old', values: { name: 'Old', bio: null }, authorName: 'Ann', reason: 'saved', restoredFromVersion: null, createdAt: '2027-01-01T00:00:00.000Z' };
-  const { entryVersion } = source('lib/content-admin.ts');
+  const { entryVersion } = source('lib/entry-versions.ts');
   api(({ path, method }) => {
     if (method === 'POST') return { ...entry, values: { name: 'Old' }, version: 4, fieldsKept: ['Bio'] };
     return /revisions$/.test(path) ? [version] : { entries: [], files: [] };
