@@ -12,9 +12,9 @@ import {
   Mailer,
   MailRuleError,
   MemoryTransport,
-  SmtpTransport,
   assertSendable,
-  createMailTransport,
+  invitationTemplate,
+  mailLanguage,
   normalizeRecipients,
   passwordResetTemplate,
   verifyEmailTemplate,
@@ -48,7 +48,7 @@ test('the memory transport announces itself once, at boot', () => {
 
 test('a real transport says nothing at boot', () => {
   const sink = {};
-  new Mailer(new SmtpTransport({ smtpHost: 'mail.example.test' }), ports(sink));
+  new Mailer({ mode: 'smtp', send: async () => null }, ports(sink));
   assert.equal(sink.warnings, undefined);
 });
 
@@ -112,25 +112,29 @@ test('recipients are trimmed, lowercased and split on commas', () => {
   ]);
 });
 
-test('an smtp host alone selects smtp — a host means delivery is wanted', () => {
-  assert.equal(createMailTransport({ smtpHost: 'mail.example.test' }).mode, 'smtp');
-  assert.equal(createMailTransport({ transport: 'SMTP' }).mode, 'smtp');
-  assert.equal(createMailTransport({}).mode, 'memory');
+test('real mail is queued, and neither the log nor this process keeps the link', async () => {
+  const sink = {};
+  const mailer = new Mailer({ mode: 'smtp', send: async () => null }, ports(sink));
+  const delivery = await mailer.send(message({ text: 'https://x.test/r?token=abc', html: '<a>token=abc</a>' }));
+
+  assert.equal(delivery.status, 'queued');
+  assert.ok(!JSON.stringify([mailer.recent(), sink.infos]).includes('token=abc'));
+  assert.ok(!JSON.stringify(sink.infos).includes('ada@example.test'));
 });
 
-test('smtp refuses rather than silently dropping mail', async () => {
-  // Until it is implemented, failing loudly beats claiming to have sent.
-  await assert.rejects(
-    () => new SmtpTransport({}).send(message()),
-    /not implemented yet/,
-  );
+test('one bad address refuses them all, and a subject stays on one line', async () => {
+  const mailer = new Mailer(new MemoryTransport(), ports({}));
+  // The sign-up form's pattern takes this, and split at the comma it is somebody else.
+  await assert.rejects(mailer.send(message({ to: 'a,b@example.test' })), MailRuleError);
+  await assert.rejects(mailer.send(message({ replyTo: 'a@b.com\r\nBcc: c@d.com' })), MailRuleError);
+  assert.equal((await mailer.send(message({ subject: 'Hi\r\nBcc: x@y.com' }))).subject, 'Hi Bcc: x@y.com');
 });
 
 test('every template ships html AND text, and links absolutely', () => {
   const url = 'https://accounts.example.test/verify?token=abc';
   for (const template of [
-    verifyEmailTemplate({ brand: 'DeserveFirst', url, expiresInHours: 24 }),
-    passwordResetTemplate({ brand: 'DeserveFirst', url, expiresInMinutes: 30 }),
+    verifyEmailTemplate({ language: 'en', brand: 'DeserveFirst', url, expiresInHours: 24 }),
+    passwordResetTemplate({ language: 'en', brand: 'DeserveFirst', url, expiresInMinutes: 30 }),
   ]) {
     assert.ok(template.subject.length > 0);
     assert.ok(template.text.includes(url), 'the text part must carry the link');
@@ -142,6 +146,7 @@ test('every template ships html AND text, and links absolutely', () => {
 
 test('a reset email says that ignoring it is safe, in both parts', () => {
   const template = passwordResetTemplate({
+    language: 'en',
     brand: 'DeserveFirst',
     url: 'https://x.test/r',
     expiresInMinutes: 30,
@@ -149,4 +154,37 @@ test('a reset email says that ignoring it is safe, in both parts', () => {
   // Someone who did not ask for this needs to know nothing has happened yet.
   assert.match(template.text, /did not ask for this/);
   assert.match(template.html, /did not ask for this/);
+});
+
+test('French is written to French readers, whole, and English to everybody else', () => {
+  assert.equal(mailLanguage('fr-CA'), 'fr');
+  assert.equal(mailLanguage(null, 'fr'), 'fr');
+  assert.equal(mailLanguage('de-DE', undefined), 'en');
+
+  const url = 'https://x.test/r?token=abc';
+  const common = { brand: 'DeserveFirst', url };
+  const both = (template, input) => ['en', 'fr'].map((language) => template({ ...common, ...input, language }));
+  for (const [en, fr] of [
+    both(verifyEmailTemplate, { expiresInHours: 24 }),
+    both(passwordResetTemplate, { expiresInMinutes: 30 }),
+    both(invitationTemplate, { organizationName: 'Acme', invitedByName: null, expiresInDays: 7 }),
+  ]) {
+    assert.notEqual(en.subject, fr.subject);
+    assert.match(en.html, /<html lang="en">/);
+    assert.match(fr.html, /<html lang="fr">/);
+    assert.match(fr.html, /Si le bouton ne fonctionne pas/);
+    assert.ok(!/ (the|your|link|works) /i.test(fr.text), fr.text);
+    assert.ok(fr.text.includes(url) && fr.html.includes(url));
+  }
+});
+
+test('a name cannot put markup in the message or lines in its header', () => {
+  const template = invitationTemplate({
+    language: 'en', brand: 'DeserveFirst', url: 'https://x.test/i', expiresInDays: 7,
+    organizationName: '<img src=x onerror="a()">', invitedByName: "Eve'\r\nBcc: x@y.com",
+  });
+  assert.ok(!template.html.includes('<img'));
+  assert.ok(template.html.includes('&lt;img src=x onerror=&quot;a()&quot;&gt;'));
+  assert.ok(!/[\r\n]/.test(template.subject));
+  assert.match(template.subject, /^Eve' Bcc: x@y\.com invited you to /);
 });

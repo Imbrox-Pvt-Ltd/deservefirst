@@ -22,6 +22,8 @@ export interface SendMailInput {
   readonly html: string;
   readonly text: string;
   readonly replyTo?: string;
+  /** When the link inside stops working. Nothing is sent after that. */
+  readonly expiresAt?: Date;
   /**
    * Why this was sent — `{ kind: 'email-verification', userId }`. Strings only,
    * so a record is safe to show in the developer mailbox and safe to log.
@@ -32,7 +34,8 @@ export interface SendMailInput {
 export interface MailDelivery {
   readonly id: string;
   readonly transport: MailTransportMode;
-  readonly status: 'sent' | 'failed';
+  /** `queued` means stored for delivery: a mail server answers after the request has. */
+  readonly status: 'queued' | 'sent' | 'failed';
   readonly to: readonly string[];
   readonly subject: string;
   readonly providerMessageId: string | null;
