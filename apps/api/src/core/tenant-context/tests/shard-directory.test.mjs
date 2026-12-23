@@ -7,6 +7,10 @@
  * A test that only checked `resolveShard` returned a string would still pass
  * if resolve wrote the row, which is the lazy-provisioning bug. So every
  * resolve assertion is paired with a row count.
+ *
+ * After a restart the in-memory map is empty. Resolve must reload
+ * `provisioned: true` from the stored row, and still write nothing for a
+ * store that has never been used.
  * Layer: tests.
  */
 
@@ -15,6 +19,7 @@ import test from 'node:test';
 
 import {
   STAGE1_SHARD,
+  attachShardDirectoryStore,
   closeShardDirectory,
   directoryHasRow,
   directoryRowCount,
@@ -67,7 +72,7 @@ test('every store places on the single Stage 1 shard', () => {
 });
 
 test('the directory resolves a store that has never been provisioned', async () => {
-  const placement = resolveShard(NEVER);
+  const placement = await resolveShard(NEVER);
 
   assert.equal(placement.storeId, NEVER);
   assert.equal(placement.shardKey, STAGE1_SHARD);
@@ -77,8 +82,8 @@ test('the directory resolves a store that has never been provisioned', async () 
 });
 
 test('no row is written until the store is used', async () => {
-  resolveShard(NEVER);
-  resolveShard(NEVER);
+  await resolveShard(NEVER);
+  await resolveShard(NEVER);
   assert.equal(directoryRowCount(), 0);
 
   const used = await provisionShard(NEVER);
@@ -91,7 +96,49 @@ test('no row is written until the store is used', async () => {
   assert.equal(directoryRowCount(), 1, 'a second use must not write a second row');
 });
 
-test('binding a store context resolves the shard key and still writes no row', () => {
+test('after a restart, resolve reloads provisioned:true from the stored row', async () => {
+  const rows = new Map();
+  attachShardDirectoryStore({
+    async read(storeId) {
+      return rows.get(storeId) ?? null;
+    },
+    async write(placement) {
+      rows.set(placement.storeId, {
+        storeId: placement.storeId,
+        shardKey: placement.shardKey,
+        provisioned: true,
+      });
+    },
+    async has(storeId) {
+      return rows.has(storeId);
+    },
+  });
+
+  try {
+    await provisionShard(NEVER);
+    assert.equal(rows.size, 1);
+
+    // Process restart: memory is gone, the stored row is not.
+    resetShardDirectory();
+    assert.equal(directoryRowCount(), 0);
+
+    const reloaded = await resolveShard(NEVER);
+    assert.equal(reloaded.provisioned, true);
+    assert.equal(reloaded.shardKey, STAGE1_SHARD);
+    assert.equal(directoryRowCount(), 1, 'reload hydrates memory from the stored row');
+    assert.equal(rows.size, 1, 'reload must not write a second row');
+
+    const unused = `${NEVER}-unused`;
+    const fresh = await resolveShard(unused);
+    assert.equal(fresh.provisioned, false);
+    assert.equal(rows.has(unused), false, 'resolve of a never-used store still writes nothing');
+  } finally {
+    attachShardDirectoryStore(null);
+    rows.clear();
+  }
+});
+
+test('binding a store context resolves the shard key and still writes no row', async () => {
   withRequestContext(
     {
       ...platformContext(),
@@ -104,6 +151,7 @@ test('binding a store context resolves the shard key and still writes no row', (
     },
   );
   assert.equal(directoryRowCount(), 0, 'naming a tenant is not yet using it');
+  assert.equal((await resolveShard(NEVER)).provisioned, false);
 });
 
 test('a platform context stays unsharded', () => {
@@ -122,7 +170,7 @@ test('a storefront request is use: the context carries the shard and the row app
   // provision is kicked off synchronously through the first await-free stretch
   // of `provisionShard`; memory records the row before persistence runs.
   assert.equal(directoryRowCount(), 1);
-  assert.equal(resolveShard(NEVER).provisioned, true);
+  assert.equal((await resolveShard(NEVER)).provisioned, true);
   await provisionShard(NEVER);
 });
 
@@ -146,6 +194,6 @@ test('touching store data is use: the directory row appears', async () => {
     },
   );
   assert.equal(directoryRowCount(), 1);
-  assert.equal(resolveShard(NEVER).provisioned, true);
+  assert.equal((await resolveShard(NEVER)).provisioned, true);
   await provisionShard(NEVER);
 });

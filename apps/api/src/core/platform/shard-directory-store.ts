@@ -1,6 +1,8 @@
 /**
  * Core · platform/shard-directory-store.ts
  * Durable shard-directory rows, written on first use and never on resolve.
+ * Resolve reads a stored row after a restart so `provisioned` survives the
+ * process that wrote it.
  *
  * The directory itself lives in tenant-context, because placement is part of
  * the request context. Persistence lives here because it is platform state:

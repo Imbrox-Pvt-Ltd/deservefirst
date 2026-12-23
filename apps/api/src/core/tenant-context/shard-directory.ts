@@ -11,7 +11,9 @@
  * Resolve never writes. A store that has never been used still has a shard;
  * the row that records the placement is allocated on first use, which is the
  * same lazy rule as a storefront, an index or a cache: pay when the store
- * needs it, not when the id is minted.
+ * needs it, not when the id is minted. After a restart the in-memory map is
+ * empty, so resolve reloads `provisioned: true` from the stored row rather
+ * than reporting a used store as unused.
  * Layer: core.
  */
 
@@ -22,7 +24,7 @@ export interface ShardPlacement {
   readonly storeId: string;
   /** Which shard this store lives on — `RequestContext.shardKey`. */
   readonly shardKey: string;
-  /** False until first use has written the directory row. */
+  /** False until first use has written the directory row. Reloaded from that row after a restart. */
   readonly provisioned: boolean;
 }
 
@@ -67,13 +69,13 @@ export function shardFor(storeId: string): string {
 }
 
 /**
- * Looks up placement without allocating anything.
+ * Placement already in this process, or the computed Stage 1 default.
  *
- * A store nobody has used still resolves: the directory's job is to answer
- * "where does this tenant live", and "nowhere yet" is not an answer a request
- * can route on. The default is the Stage 1 shard, computed rather than stored.
+ * Request binding is synchronous, so it cannot wait on the store. The shard
+ * key is the same either way on Stage 1; `provisioned` is what a later
+ * `resolveShard` reloads from the stored row.
  */
-export function resolveShard(storeId: string): ShardPlacement {
+export function placementInMemory(storeId: string): ShardPlacement {
   const recorded = memory.get(storeId);
   if (recorded) return recorded;
   return {
@@ -84,9 +86,46 @@ export function resolveShard(storeId: string): ShardPlacement {
 }
 
 /**
+ * Looks up placement without allocating anything.
+ *
+ * A store nobody has used still resolves: the directory's job is to answer
+ * "where does this tenant live", and "nowhere yet" is not an answer a request
+ * can route on. The default is the Stage 1 shard, computed rather than stored.
+ *
+ * After a restart the map is empty. A stored row is the fact that the store
+ * has already been used, so resolve reads it and reports `provisioned: true`.
+ * A miss still writes nothing.
+ */
+export async function resolveShard(storeId: string): Promise<ShardPlacement> {
+  const recorded = memory.get(storeId);
+  if (recorded) return recorded;
+
+  await ensurePersistent();
+  if (persistent) {
+    const stored = await persistent.read(storeId);
+    if (stored) {
+      const placement: ShardPlacement = {
+        storeId,
+        shardKey: stored.shardKey || shardFor(storeId),
+        provisioned: true,
+      };
+      memory.set(storeId, placement);
+      persisted.add(storeId);
+      return placement;
+    }
+  }
+
+  return placementInMemory(storeId);
+}
+
+/**
  * Records placement on first use. Idempotent: a second use does not write a
  * second row, and a resolve that raced ahead of this still lands on the same
  * shard.
+ *
+ * Memory is filled before the first await so a storefront request that cannot
+ * wait still sees the row in this process. Persistence is what survives a
+ * restart; resolve is what reloads it.
  */
 export async function provisionShard(storeId: string): Promise<ShardPlacement> {
   const existing = memory.get(storeId);
@@ -151,7 +190,7 @@ export function withResolvedShardKey<T extends { storeId: string | null; shardKe
   if (context.storeId === null) {
     return context.shardKey === null ? context : { ...context, shardKey: null };
   }
-  const shardKey = resolveShard(context.storeId).shardKey;
+  const shardKey = placementInMemory(context.storeId).shardKey;
   return context.shardKey === shardKey ? context : { ...context, shardKey };
 }
 
