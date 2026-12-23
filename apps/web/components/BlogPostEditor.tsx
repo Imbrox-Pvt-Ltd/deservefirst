@@ -314,6 +314,10 @@ export function BlogPostEditor({
                     url: `${storePaths.article(handle, record.id)}/preview`,
                     external: true,
                   }]),
+              {
+                content: t('comments.manage'),
+                url: `/store/${handle}/content/comments?query=${encodeURIComponent(`postId:${record.id}`)}`,
+              },
               ...(rights.manage
                 ? [
                     { content: t('page.duplicate'), onAction: duplicate, disabled: pending },
