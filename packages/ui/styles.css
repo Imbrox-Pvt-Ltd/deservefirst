@@ -1701,7 +1701,7 @@ html.df-scheme-dark .dfp-main .df-card {
 .df-rte__surface a { color: var(--df-link); }
 .df-rte__surface blockquote { margin: 0 0 12px; padding-inline-start: 14px; border-inline-start: 3px solid var(--df-border-strong); }
 .df-rte__surface pre { padding: 10px 12px; border-radius: 6px; background: var(--df-surface-secondary); white-space: pre-wrap; font-family: var(--df-font-mono); font-size: 13px; }
-.df-rte__surface img { max-width: 100%; height: auto; }
+.df-rte__surface img { max-width: 100%; height: auto; cursor: pointer; }
 .df-rte__surface table { width: 100%; border-collapse: collapse; margin-block-end: 12px; }
 .df-rte__surface th, .df-rte__surface td { border: 1px solid var(--df-border-strong); padding: 6px 8px; text-align: start; vertical-align: top; }
 .df-rte__embed {

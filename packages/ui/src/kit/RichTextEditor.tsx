@@ -29,7 +29,7 @@ import { BlockStack } from './Stack';
 import { Text } from './Text';
 import {
   IDLE_STATE, applyInlineStyle, applyMark, clearFormatting, closest, deleteSelection, editTable,
-  ensureBlocks, ensureTail, indentList, insertHtml, isEmptyBlock, neighbourCell, outdentList,
+  ensureBlocks, ensureTail, imageIn, indentList, insertHtml, isEmptyBlock, neighbourCell, outdentList,
   readState, removeLink, setAlignment, setBlock, setInlineStyle, setLink, tableHtml, toggleList,
   toggleMark, toggleQuote, withBracket,
   type BlockTag, type Bracket, type EditorState, type InlineStyle, type Mark,
@@ -478,6 +478,14 @@ export function RichTextEditor({
     }
 
     if (key === 'Enter' && !shiftKey && range.collapsed) {
+      // An empty item in a nested list is how somebody goes back up a level. Browsers
+      // do it differently, and not all of them well.
+      const item = closest(range.startContainer, root, ['LI']);
+      if (item && item.parentElement?.parentElement?.tagName === 'LI' && isEmptyBlock(item)) {
+        event.preventDefault();
+        edit(outdentList);
+        return;
+      }
       // An empty line at the end of a quote is how somebody says they are done.
       const paragraph = closest(range.startContainer, root, ['P']);
       const quote = paragraph?.parentElement;
@@ -595,10 +603,7 @@ export function RichTextEditor({
   /** The one image the selection holds, so its button edits rather than inserts. */
   const selectedImage = (): HTMLImageElement | null => {
     const range = currentRange() ?? lastRange.current;
-    if (!range || range.startContainer !== range.endContainer) return null;
-    if (range.endOffset - range.startOffset !== 1) return null;
-    const node = range.startContainer.childNodes[range.startOffset] as Element | undefined;
-    return node?.tagName === 'IMG' ? (node as HTMLImageElement) : null;
+    return range ? imageIn(range) : null;
   };
 
   // --- drawing --------------------------------------------------------------------
