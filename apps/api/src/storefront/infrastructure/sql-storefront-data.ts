@@ -166,6 +166,7 @@ export class SqlStorefrontData implements StorefrontData {
         'blog_posts_seo',
         'blog_posts_tags',
         'blogs',
+        'blogs_seo',
         'collections',
         'collections_seo',
         'locations',
@@ -762,18 +763,46 @@ export class SqlStorefrontData implements StorefrontData {
    * the same moment do not swap places between one request and the next — a
    * paginated list that reorders itself shows some posts twice and others never.
    */
-  articlesOfBlog(blogId: string): readonly ArticleRow[] {
-    return this.query
+  articlesOfBlog(blogId: string, tags: readonly string[] = []): readonly ArticleRow[] {
+    const posts = this.query
       .table<Row>('blog_posts')
       .where('blog_id', blogId)
       .where('status', 'published')
       .whereCondition(LIVE_ARTICLE())
-      .whereNull('deleted_at')
+      .whereNull('deleted_at');
+
+    // `/tagged/linen+care` is the posts with BOTH, so one condition per tag —
+    // in the statement, or the limit below would cut before the filter.
+    for (const tag of tags) {
+      posts.whereCondition(
+        exists(
+          this.query
+            .table<Row>('blog_posts_tags', { scope: 'none', alias: 't' })
+            .select(col('t.id'))
+            .where('t.store_id', this.storeId())
+            .whereCondition(compare(col('t.owner_id'), '=', col('blog_posts.id')))
+            .where('t.tag', tag),
+        ),
+      );
+    }
+
+    return posts
       .orderBy('published_at', 'DESC')
       .orderBy('id', 'DESC')
       .limit(250)
       .get()
       .then((rows) => rows.map(toArticle)) as unknown as readonly ArticleRow[];
+  }
+
+  /** One post's tags, for a theme that prints them. */
+  tagsOfArticle(articleId: string): readonly string[] {
+    return this.query
+      .table<Row>('blog_posts_tags')
+      .select('tag')
+      .where('owner_id', articleId)
+      .orderBy('tag', 'ASC')
+      .get()
+      .then((rows) => rows.map((row) => String(row.tag))) as unknown as readonly string[];
   }
 
   articleCountOfBlog(blogId: string): number {
@@ -2396,6 +2425,8 @@ export class SqlStorefrontData implements StorefrontData {
         return this.query.table<Row>('collections_seo').select(...columns).where('owner_id', ownerId).first();
       case 'pages':
         return this.query.table<Row>('pages_seo').select(...columns).where('owner_id', ownerId).first();
+      case 'blogs':
+        return this.query.table<Row>('blogs_seo').select(...columns).where('owner_id', ownerId).first();
       case 'blog_posts':
         return this.query.table<Row>('blog_posts_seo').select(...columns).where('owner_id', ownerId).first();
     }
@@ -2875,6 +2906,7 @@ function toBlog(row: Row): BlogRow {
     handle: String(row.handle),
     title: String(row.title),
     commentPolicy: row.comment_policy as string | null,
+    templateSuffix: textOrNull(row.template_suffix),
   };
 }
 
@@ -2934,6 +2966,16 @@ function toArticle(row: Row): ArticleRow {
     body: row.body as string | null,
     excerpt: row.excerpt as string | null,
     author: row.author as string | null,
+    templateSuffix: textOrNull(row.template_suffix),
+    image: textOrNull(row.image_url)
+      ? {
+          id: String(row.image_file_id ?? row.id),
+          src: String(row.image_url),
+          alt: row.image_alt as string | null,
+          width: row.image_width as number | null,
+          height: row.image_height as number | null,
+        }
+      : null,
     createdAt: row.created_at as string | null,
     publishedAt: row.published_at as string | null,
     updatedAt: row.updated_at as string | null,

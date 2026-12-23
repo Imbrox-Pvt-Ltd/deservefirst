@@ -46,7 +46,18 @@ import {
   type StoreId,
 } from '@deservefirst/contracts';
 
-import { Query, and, ciEquals, col, compare, contains, or, type Condition } from '../query';
+import {
+  Query,
+  and,
+  ciEquals,
+  col,
+  compare,
+  contains,
+  isNotNull,
+  isNull,
+  or,
+  type Condition,
+} from '../query';
 import type { QueryRunner } from '../query/builder';
 
 import { comparableColumnFor, physicalColumnsFor, snakeCase } from '../entity-toolkit/column-mapping';
@@ -103,6 +114,8 @@ export interface CompileOptions {
   readonly includeDeleted?: boolean;
   /** Defaults to Postgres, the platform's target database (ADR 0001 D7). */
   readonly dialect?: SqlDialect;
+  /** Extra conditions from the entity's repository; see `ListRequest`. */
+  readonly conditions?: readonly Condition[];
 }
 
 
@@ -151,6 +164,7 @@ function conditionsFor(options: CompileOptions, dialect: SqlDialect): {
   readonly conditions: Condition[];
   readonly sort: SortSpec;
   readonly sortColumn: string;
+  readonly emptyLast: boolean;
 } {
   const { resource, query } = options;
   const conditions: Condition[] = [];
@@ -186,6 +200,8 @@ function conditionsFor(options: CompileOptions, dialect: SqlDialect): {
     }
   }
 
+  conditions.push(...(options.conditions ?? []));
+
   // 4. Free-text search across the declared searchable fields.
   const searchable = resource.fields.filter((field) => field.searchable);
   if (query.text && searchable.length > 0) {
@@ -204,6 +220,8 @@ function conditionsFor(options: CompileOptions, dialect: SqlDialect): {
     throw new UnknownSortFieldError(sort.field, resource.entity);
   }
   const sortColumn = columnFor(resource, sort.field);
+  const emptyLast =
+    resource.fields.find((field) => field.name === sort.field)?.emptyLast === true;
 
   // 6. Cursor, as keyset rather than offset.
   const cursorValue = query.cursor ?? query.before;
@@ -214,24 +232,33 @@ function conditionsFor(options: CompileOptions, dialect: SqlDialect): {
       const goingForward = Boolean(query.cursor);
       const beyond = goingForward === ascending ? '>' : '<';
 
-      /**
-       * `sort > x OR (sort = x AND id > y)` — the row-value comparison written
-       * out. Identical meaning, and it does not depend on a syntax the two
-       * engines spell differently.
-       */
-      conditions.push(
-        or(
-          compare(col(sortColumn), beyond, position.sortValue as never),
-          and(
-            compare(col(sortColumn), '=', position.sortValue as never),
-            compare(col('id'), beyond, position.id),
+      const column = col(sortColumn);
+      const tie = compare(col('id'), beyond, position.id);
+
+      if (emptyLast && position.sortValue === null) {
+        // Among the rows with no value, which are last: only the id is left to
+        // compare, and every row that has a value is behind.
+        const among = and(isNull(column), tie);
+        conditions.push(goingForward ? among : or(isNotNull(column), among));
+      } else {
+        /**
+         * `sort > x OR (sort = x AND id > y)` — the row-value comparison
+         * written out. Identical meaning, and it does not depend on a syntax
+         * the two engines spell differently.
+         */
+        const value = (position.sortValue ?? '') as never;
+        conditions.push(
+          or(
+            compare(column, beyond, value),
+            and(compare(column, '=', value), tie),
+            ...(emptyLast && goingForward ? [isNull(column)] : []),
           ),
-        ),
-      );
+        );
+      }
     }
   }
 
-  return { conditions, sort, sortColumn };
+  return { conditions, sort, sortColumn, emptyLast };
 }
 
 /** The columns a page projects, in the order the old compiler chose them. */
@@ -254,17 +281,17 @@ function projectionFor(options: CompileOptions, sortColumn: string): string[] {
 
 export function compileListQuery(options: CompileOptions): CompiledQuery {
   const dialect = options.dialect ?? postgresDialect;
-  const { conditions, sort, sortColumn } = conditionsFor(options, dialect);
+  const { conditions, sort, sortColumn, emptyLast } = conditionsFor(options, dialect);
   const columns = projectionFor(options, sortColumn);
   const limit = Math.min(options.query.limit, MAX_PAGE_SIZE) + 1;
   const direction = sort.direction === 'asc' ? 'ASC' : 'DESC';
 
   const builder = new Query(COMPILE_ONLY, dialect, { storeScopedTables: [] })
     .table(safeIdentifier(options.tableName), { scope: 'none' })
-    .select(...columns)
-    .orderBy(sortColumn, direction)
-    .orderBy('id', direction)
-    .limit(limit);
+    .select(...columns);
+  // False sorts before true on both engines, whichever way the values run.
+  if (emptyLast) builder.orderByExpression(isNull(col(sortColumn)), 'ASC');
+  builder.orderBy(sortColumn, direction).orderBy('id', direction).limit(limit);
 
   for (const condition of conditions) builder.whereCondition(condition);
 

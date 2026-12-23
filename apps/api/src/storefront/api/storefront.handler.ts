@@ -85,6 +85,7 @@ import {
   NOT_PERFORMED,
   articleDrop,
   blogDrop,
+  handleize,
   searchDrop,
   readableParams,
   redirectFor,
@@ -438,6 +439,30 @@ function watchPersonalData(): PersonalData {
     touched: () => seen,
     touchedOwn: () => seenOwn,
   };
+}
+
+/**
+ * The tags a `/tagged/{a}+{b}` address names, as the merchant spells them.
+ *
+ * A URL carries `summer-care` for "Summer care", so both sides are reduced to a
+ * handle before comparing. A tag with no Latin letters reduces to nothing and
+ * is compared as it is. Null when any one of them is not in use.
+ */
+function tagsNamed(
+  asked: readonly string[],
+  inUse: readonly string[],
+): readonly string[] | null {
+  const keyOf = (tag: string) => handleize(tag) || tag.trim().toLowerCase();
+  const found = asked.map((segment) => {
+    let word = segment;
+    try {
+      word = decodeURIComponent(segment);
+    } catch {
+      // A stray `%` is part of somebody's typing, not an encoding.
+    }
+    return inUse.find((tag) => keyOf(tag) === keyOf(word));
+  });
+  return found.every((tag): tag is string => tag !== undefined) ? [...new Set(found)] : null;
 }
 
 /** For the render paths that have no cache and no visitor data to protect. */
@@ -1525,6 +1550,9 @@ export class StorefrontHandler {
        * both halves are compared against what was asked for.
        */
       const base = addressed.basePathIn(locale);
+      // A blog narrowed to a tag moves with its blog and stays narrowed.
+      const tagged =
+        match.pageType === 'blog' && match.tags?.length ? `/tagged/${match.tags.join('+')}` : '';
       /**
        * Only an ARTICLE spells a parent in its own address. A product reached
        * through a collection also carries `parentHandle`, and its canonical
@@ -1535,7 +1563,7 @@ export class StorefrontHandler {
       const asked = `${askedBase}/${match.handle}`;
       const canonical = `${base}/${here ?? addressed.sourceHandle}`;
       if (canonical !== asked) {
-        const moved = `${prefix}${canonical}`;
+        const moved = `${prefix}${canonical}${tagged}`;
         return {
           status: 301,
           headers: {
@@ -1579,7 +1607,7 @@ export class StorefrontHandler {
 
     // Built before the engine, because the drops become its globals.
     // The store with its catalogue already in this language — see above.
-    const { scope, found } = await this.scopeFor(
+    const { scope, found, suffix } = await this.scopeFor(
       { ...store, data }, match, drops, budget, shop, input, access, view, personal,
       { locale, prefix, languages },
     );
@@ -1702,6 +1730,8 @@ export class StorefrontHandler {
 
     const page = await renderer.render({
       pageType,
+      // The template a merchant chose for this record; a 404 has no record.
+      suffix: found ? suffix : null,
       scope: {
         ...scope,
         content_for_header: renderContentForHeader({
@@ -2175,7 +2205,7 @@ export class StorefrontHandler {
       prefix: '',
       languages: null,
     },
-  ): Promise<{ scope: Record<string, unknown>; found: boolean }> {
+  ): Promise<{ scope: Record<string, unknown>; found: boolean; suffix?: string | null }> {
     const data = store.data;
     const activeLocale = localeState.locale === '' ? 'en' : localeState.locale;
 
@@ -2544,6 +2574,7 @@ export class StorefrontHandler {
             : await data.pageByHandle(match.handle ?? '');
         if (!row) return { scope: base, found: false };
         return {
+          suffix: row.templateSuffix ?? null,
           scope: {
             ...base,
             page: pageDrop(row, drops),
@@ -2558,7 +2589,25 @@ export class StorefrontHandler {
       case 'blog': {
         const row = await data.blogByHandle(match.handle ?? '');
         if (!row) return { scope: base, found: false };
-        return { scope: { ...base, blog: blogDrop(row, drops), page_title: row.title }, found: true };
+
+        /**
+         * A tag nobody has used here is a page that does not exist. Answering
+         * it with an empty list would let any word typed after `/tagged/` be
+         * indexed as a page of this shop.
+         */
+        const tags = match.tags ? tagsNamed(match.tags, await data.tagsOfBlog(row.id)) : null;
+        if (match.tags && !tags) return { scope: base, found: false };
+
+        return {
+          suffix: row.templateSuffix ?? null,
+          scope: {
+            ...base,
+            blog: blogDrop({ ...row, currentTags: tags }, drops),
+            current_tags: tags,
+            ...(await withSeo('blogs', row.id, { title: row.title, description: '' })),
+          },
+          found: true,
+        };
       }
       case 'article': {
         const row = await data.articleByHandle(match.parentHandle ?? '', match.handle ?? '');
@@ -2575,6 +2624,7 @@ export class StorefrontHandler {
         const blog = await data.blogByHandle(match.parentHandle ?? '');
 
         return {
+          suffix: row.templateSuffix ?? null,
           scope: {
             ...base,
             article: articleDrop(row, drops),
@@ -3768,7 +3818,9 @@ function loadersFor(
     currentSort: (() => view?.sort ?? DEFAULT_SORT) as never,
     image: ((id: string) => data.image(id)) as never,
     availabilitiesOfVariant: ((id: string) => data.availabilitiesOfVariant(id)) as never,
-    articlesOfBlog: ((id: string) => data.articlesOfBlog(id)) as never,
+    articlesOfBlog: ((id: string, tags?: readonly string[]) =>
+      data.articlesOfBlog(id, tags)) as never,
+    tagsOfArticle: ((id: string) => data.tagsOfArticle?.(id) ?? []) as never,
     articleCountOfBlog: ((id: string) => data.articleCountOfBlog(id)) as never,
     blogOfArticle: ((id: string) => data.blogOfArticle(id)) as never,
     tagsOfBlog: ((id: string) => data.tagsOfBlog(id)) as never,

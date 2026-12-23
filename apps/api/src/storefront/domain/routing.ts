@@ -22,7 +22,10 @@ export interface RouteMatch {
   readonly handle?: string;
   /** For an article: the blog it belongs to. */
   readonly parentHandle?: string;
-  /** A collection filtered to a tag: `/collections/shirts/blue+cotton`. */
+  /**
+   * A collection filtered to a tag, `/collections/shirts/blue+cotton`, or a
+   * blog, `/blogs/news/tagged/care`.
+   */
   readonly tags?: readonly string[];
   /** Account pages, which are not themed page types. */
   readonly account?: string;
@@ -138,6 +141,14 @@ export function matchRoute(path: string): RouteMatch {
       if (!second) return { pageType: '404' };
       const blog = splitFormat(second);
       if (!third) return { pageType: 'blog', handle: blog.name, ...(blog.format ? { format: blog.format } : {}) };
+      /**
+       * A blog narrowed to a tag. Only with a tag after it: a post may be
+       * called `tagged`, and `/blogs/news/tagged` is that post.
+       */
+      if (third === 'tagged' && segments[3]) {
+        const tags = segments[3].split('+').filter(Boolean);
+        return { pageType: 'blog', handle: blog.name, tags };
+      }
       const article = splitFormat(third);
       return {
         pageType: 'article',

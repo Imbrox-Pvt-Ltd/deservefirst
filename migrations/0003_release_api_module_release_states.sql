@@ -1,4 +1,4 @@
--- 0002 · release-api module release states
+-- 0003 · release-api module release states
 --
 -- Applied once, in order, and never edited afterwards: the runner stores this
 -- file's checksum and refuses to continue if it changes.
@@ -32,7 +32,7 @@ UPDATE `platform_module_states`
   SET `enabled` = 1, `release_state` = 'public', `deleted_at` = NULL
   WHERE `deleted_at` IS NOT NULL;
 INSERT INTO `platform_module_states` (`id`, `handle`, `module_id`, `enabled`, `release_state`, `reason`)
-SELECT CONCAT('release-0002-', m.`id`), m.`id`, m.`id`, 1, 'public', 'Already in use when release states were added.'
+SELECT CONCAT('release-0003-', m.`id`), m.`id`, m.`id`, 1, 'public', 'Already in use when release states were added.'
 FROM (
   SELECT 'ads' AS `id`
   UNION ALL SELECT 'apps'

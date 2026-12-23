@@ -360,7 +360,7 @@ export class ModuleStateService {
       .whereNull('s.deleted_at');
 
     if (text) read.whereCondition(or(contains('s.name', text), contains('s.handle', text)));
-    if (position) {
+    if (position && position.sortValue !== null) {
       read.whereCondition(
         or(
           compare(col('s.name'), '>', position.sortValue),
@@ -391,7 +391,7 @@ export class ModuleStateService {
     this.assertKnown(moduleId);
     const limit = pageSize(page.limit);
     const position = page.after ? decodeCursor(page.after) : null;
-    const since = position ? new Date(position.sortValue) : null;
+    const since = position?.sortValue ? new Date(position.sortValue) : null;
 
     const read = this.query()
       .table<HistoryRow>(AUDIT_TABLE, { scope: 'none', alias: 't' })

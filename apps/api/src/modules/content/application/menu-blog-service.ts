@@ -1,6 +1,6 @@
 /**
  * Content · application/menu-blog-service.ts
- * Creating and editing menus and blog posts.
+ * Creating and editing menus and blogs. Posts are in `blog-post-service.ts`.
  *
  * Thin on purpose. The rules that matter — tree depth, cycles, `javascript:`
  * links, what "published" means when the date is in the future — are in the
@@ -12,33 +12,37 @@ import { randomUUID } from 'node:crypto';
 
 import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst/contracts';
 
-import { blogPostResource, blogResource } from '../contracts';
+import { blogResource } from '../contracts';
 
 import {
+  assertSeoValid,
   disambiguateHandle,
+  EMPTY_SEO,
   readSeo,
   writeSeo,
   type SeoFields,
   type SeoPort,
   markTranslationsOutdated,
   readTranslations,
+  slugifyHandle,
   writeTranslations,
   type EntityTranslations,
   type StoreLocalesPort,
+  type ToolkitPorts,
   type TranslationPort,
   type TranslationSubject,
 } from '../../../core/entity-toolkit';
 import {
   assertBlogValid,
   assertMenuValid,
-  assertPostValid,
+  cleanTemplateSuffix,
   ContentInvariantError,
   type Blog,
-  type BlogPost,
   type Menu,
 } from '../domain';
 // The module's existing not-found error, so both halves of content answer the
 // same way and the transport keeps one mapping.
+import { CONTENT_EVENTS } from '../events';
 import { ContentNotFoundError } from './index';
 
 /**
@@ -46,7 +50,7 @@ import { ContentNotFoundError } from './index';
  * exactly, rather than a shape it happens to satisfy. `update` takes the
  * expected version and throws on a mismatch; it does not return a boolean.
  */
-interface Store<T> {
+export interface Store<T> {
   list(query: ListQuery): Promise<Connection<T>>;
   findById(id: string): Promise<T | null>;
   insert(entity: T): Promise<T>;
@@ -180,6 +184,78 @@ export interface BlogTranslations extends EntityTranslations {
   readonly addressFanOut?: BlogAddressFanOut;
 }
 
+/** What a create or a save of a blog may carry. Absent means unchanged. */
+export interface BlogInput {
+  readonly title?: string;
+  readonly handle?: string;
+  readonly commentPolicy?: Blog['commentPolicy'];
+  readonly templateSuffix?: string | null;
+  readonly seo?: { readonly title?: string | null; readonly description?: string | null };
+  /**
+   * Whether a moved handle leaves redirects: for the blog's own address, and
+   * separately for its posts. Neither is on unless it is asked for.
+   */
+  readonly createRedirect?: boolean;
+  readonly createPostRedirects?: boolean;
+}
+
+/** The posts underneath a blog, as far as deleting that blog is concerned. */
+export interface BlogPostsPort {
+  countIn(blogId: string): Promise<number>;
+  moveTo(blogId: string, targetBlogId: string): Promise<void>;
+}
+
+export interface BlogExtras {
+  readonly seo?: SeoPort;
+  readonly toolkit?: Pick<ToolkitPorts, 'emit'>;
+  readonly remove?: (blogId: string) => Promise<void>;
+  readonly posts?: BlogPostsPort;
+}
+
+/**
+ * A blog that still has posts, which cannot be deleted yet.
+ *
+ * Always refused, with the count. Deleting a container is not the moment to
+ * lose what is in it: the posts are moved, or deleted, on purpose first.
+ */
+export class BlogNotEmptyError extends Error {
+  readonly status = 409;
+  readonly code = 'conflict';
+  readonly reason = 'blog.delete.hasPosts';
+  readonly params: Readonly<Record<string, string | number>>;
+  constructor(count: number) {
+    super(`This blog still has ${count} post(s). Move them to another blog or delete them first.`);
+    this.name = 'BlogNotEmptyError';
+    this.params = { count };
+  }
+}
+
+/** Somebody else changed this blog first. */
+export class BlogConflictError extends Error {
+  readonly status = 409;
+  readonly code = 'conflict';
+  readonly reason = 'blog.conflict';
+  readonly pointer = 'version';
+  readonly params: Readonly<Record<string, string | number>>;
+  constructor(id: string, expected: number, current: number) {
+    super(`Blog ${id} was changed by someone else since version ${expected}; it is now ${current}.`);
+    this.name = 'BlogConflictError';
+    this.params = { expected, current };
+  }
+}
+
+/** The typed half of a listing over the stored one; blank means "not set". */
+export function mergeListing(
+  current: SeoFields,
+  typed: { readonly title?: string | null; readonly description?: string | null },
+): SeoFields {
+  return {
+    ...current,
+    ...(typed.title === undefined ? {} : { title: typed.title?.trim() || null }),
+    ...(typed.description === undefined ? {} : { description: typed.description?.trim() || null }),
+  };
+}
+
 export class BlogService {
   constructor(
     private readonly blogs: Store<Blog>,
@@ -204,6 +280,7 @@ export class BlogService {
      * is the honest behaviour for a construction that cannot see the posts.
      */
     private readonly postAddresses?: (blogId: string, locale: string) => Promise<readonly string[]>,
+    private readonly extras: BlogExtras = {},
   ) {}
 
   list(query: ListQuery): Promise<Connection<Blog>> {
@@ -216,46 +293,169 @@ export class BlogService {
     return blog;
   }
 
+  /** The search listing; empty when never set. */
+  async seoFor(id: string): Promise<SeoFields> {
+    await this.get(id);
+    return readSeo(this.extras.seo, id);
+  }
+
+  async saveSeo(id: string, fields: SeoFields): Promise<SeoFields> {
+    const blog = await this.get(id);
+    const saved = await writeSeo(this.extras.seo, id, fields, 'blogs');
+    await this.changed(blog, blog);
+    return saved;
+  }
+
+  async create(input: BlogInput & { title: string }): Promise<Blog> {
+    const base = handleFrom(input.handle?.trim() || input.title);
+    const listing = input.seo ? mergeListing(EMPTY_SEO, input.seo) : null;
+    if (listing) assertSeoValid(listing);
+
+    const blog: Blog = {
+      id: randomUUID(),
+      title: titleOf(input.title),
+      handle: disambiguateHandle(base, await this.blogs.takenHandles(base)),
+      // New blogs take no comments until somebody decides to moderate them.
+      commentPolicy: input.commentPolicy ?? 'closed',
+      templateSuffix: cleanTemplateSuffix(input.templateSuffix),
+      version: 1,
+    };
+    assertBlogValid(blog);
+    const saved = await this.blogs.insert(blog);
+    if (listing) await writeSeo(this.extras.seo, saved.id, listing, 'blogs');
+    await this.extras.toolkit?.emit(CONTENT_EVENTS.blogCreated, {
+      blogId: saved.id,
+      handle: saved.handle,
+    });
+    return saved;
+  }
+
+  /** Renames a blog. The title alone; see `update` for the rest. */
+  rename(id: string, version: number, title: string): Promise<Blog> {
+    return this.update(id, version, { title });
+  }
+
   /**
-   * Renames a blog.
+   * Saves a blog.
    *
-   * The TITLE only. A blog's handle is its URL — `/blogs/news` — and changing
-   * it means a redirect, every menu entry that names it, and the same
-   * translated-address question §37.6 owns. Offering it here without that
-   * decision would be the half-measure the brief forbids, so the screen shows
-   * the handle and does not pretend it is editable.
+   * Its handle is a segment of every address underneath it. The redirects are
+   * written by whoever listens to `content.blog.updated`, which carries both
+   * handles and what the merchant chose; writing them here too would be two
+   * writers for one rule. Unlike a new blog's, a handle asked for here is
+   * refused when it is taken: `news-2` is not what somebody who typed `news`
+   * into an existing blog meant.
    */
-  async rename(id: string, version: number, title: string): Promise<Blog> {
+  async update(
+    id: string,
+    version: number,
+    patch: BlogInput,
+  ): Promise<Blog> {
     const current = await this.get(id);
-    const trimmed = title.trim();
+    const listing = patch.seo
+      ? mergeListing(await readSeo(this.extras.seo, id), patch.seo)
+      : null;
+    if (listing) assertSeoValid(listing);
 
-    if (trimmed.length === 0) {
-      throw new ContentInvariantError('title', 'is required', 'blog.title.required');
-    }
-    if (trimmed.length > BLOG_TITLE_MAX) {
-      throw new ContentInvariantError(
-        'title',
-        `must be ${BLOG_TITLE_MAX} characters or fewer`,
-        'blog.title.tooLong',
-        { max: BLOG_TITLE_MAX },
-      );
+    let handle = current.handle;
+    const asked = patch.handle?.trim() ? handleFrom(patch.handle) : current.handle;
+    if (asked !== current.handle) {
+      if ((await this.blogs.takenHandles(asked)).has(asked)) {
+        throw new ContentInvariantError(
+          'handle',
+          `another blog already lives at ${asked}`,
+          'blog.handle.taken',
+          { handle: asked },
+        );
+      }
+      handle = asked;
     }
 
-    const next: Blog = { ...current, title: trimmed, version: version + 1 };
+    const next: Blog = {
+      ...current,
+      handle,
+      title: patch.title === undefined ? current.title : titleOf(patch.title),
+      commentPolicy: patch.commentPolicy ?? current.commentPolicy,
+      templateSuffix:
+        patch.templateSuffix === undefined
+          ? (current.templateSuffix ?? null)
+          : cleanTemplateSuffix(patch.templateSuffix),
+      version: version + 1,
+    };
     assertBlogValid(next);
-    const saved = await this.blogs.update(next, version);
+    const saved = await this.write(next, version);
+    if (listing) await writeSeo(this.extras.seo, id, listing, 'blogs');
 
-    /**
-     * A translation is only as current as its source (**B53-005**), which for
-     * a blog is one field — so the rule is one line rather than a diff.
-     */
+    /** A translation is only as current as its source (**B53-005**). */
     await markTranslationsOutdated(
       { port: this.translations, fields: BLOG_TRANSLATABLE_FIELDS },
       saved.id,
-      current.title !== saved.title ? ['title'] : [],
+      [
+        ...(current.title !== saved.title ? ['title'] : []),
+        ...(current.handle !== saved.handle ? ['handle'] : []),
+      ],
     );
 
+    await this.changed(current, saved, patch);
     return saved;
+  }
+
+  /**
+   * Deletes a blog that has no posts.
+   *
+   * A post cannot be reached without its blog, so one with posts is refused and
+   * never cascades. `moveTo` files them under another blog first; a failure half
+   * way leaves a blog with fewer posts, which can be tried again, and never
+   * posts with no blog.
+   */
+  async delete(id: string, options: { readonly moveTo?: string } = {}): Promise<void> {
+    const blog = await this.get(id);
+    if (!this.extras.remove || !this.extras.posts) {
+      throw Object.assign(new Error('This store cannot delete blogs.'), {
+        status: 500,
+        code: 'internal_error',
+      });
+    }
+
+    if (options.moveTo) {
+      if (options.moveTo === id) {
+        throw new ContentInvariantError(
+          'moveTo',
+          'choose a different blog',
+          'blog.move.sameBlog',
+        );
+      }
+      await this.get(options.moveTo);
+      await this.extras.posts.moveTo(id, options.moveTo);
+    }
+    // Counted after a move as well: a post written meanwhile is still a post.
+    const count = await this.extras.posts.countIn(id);
+    if (count > 0) throw new BlogNotEmptyError(count);
+
+    await this.extras.remove(id);
+    await this.extras.toolkit?.emit(CONTENT_EVENTS.blogDeleted, {
+      blogId: id,
+      handle: blog.handle,
+    });
+  }
+
+  private async changed(before: Blog, after: Blog, choice: BlogInput = {}): Promise<void> {
+    await this.extras.toolkit?.emit(CONTENT_EVENTS.blogUpdated, {
+      blogId: after.id,
+      handle: after.handle,
+      previousHandle: before.handle,
+      createRedirect: choice.createRedirect === true,
+      createPostRedirects: choice.createPostRedirects === true,
+    });
+  }
+
+  private async write(next: Blog, expected: number): Promise<Blog> {
+    try {
+      return await this.blogs.update(next, expected);
+    } catch (error) {
+      if (!(error instanceof Error) || error.name !== 'StaleWriteError') throw error;
+      const current = await this.blogs.findById(next.id);
+      throw new BlogConflictError(next.id, expected, current?.version ?? expected);
+    }
   }
 
   async translationsFor(id: string, locale?: string | null): Promise<EntityTranslations> {
@@ -295,19 +495,32 @@ export class BlogService {
     const before = this.translations ? await this.translations.forOwner(id, locale) : {};
 
     const saved = await writeTranslations(this.translationSubject(blog), id, locale, values);
+    await this.changed(blog, blog);
 
     const was = before.handle?.value?.trim() ?? '';
     const now = saved.entries.find((entry) => entry.field === 'handle')?.value.trim() ?? '';
     if (!this.recordRedirect || was === '' || now === '' || was === now) return saved;
 
-    const prefix = locale.trim().toLowerCase();
-    const addresses = this.postAddresses ? await this.postAddresses(id, locale) : [];
+    return {
+      ...saved,
+      addressFanOut: await this.fanOut(locale.trim().toLowerCase(), was, now, id, locale),
+    };
+  }
 
+  /** One rule for the index and one per live post, counted. */
+  private async fanOut(
+    prefix: string,
+    was: string,
+    now: string,
+    id: string,
+    locale: string,
+  ): Promise<BlogAddressFanOut> {
+    const root = prefix === '' ? '' : `/${prefix}`;
+    const addresses = this.postAddresses ? await this.postAddresses(id, locale) : [];
     const moves: readonly (readonly [string, string])[] = [
-      [`/${prefix}/blogs/${was}`, `/${prefix}/blogs/${now}`],
+      [`${root}/blogs/${was}`, `${root}/blogs/${now}`],
       ...addresses.map(
-        (post) =>
-          [`/${prefix}/blogs/${was}/${post}`, `/${prefix}/blogs/${now}/${post}`] as const,
+        (post) => [`${root}/blogs/${was}/${post}`, `${root}/blogs/${now}/${post}`] as const,
       ),
     ];
 
@@ -315,6 +528,7 @@ export class BlogService {
     const skipped: string[] = [];
     for (const [from, to] of moves) {
       try {
+        if (!this.recordRedirect) throw new Error('nowhere to record a redirect');
         await this.recordRedirect(from, to);
         written += 1;
       } catch {
@@ -326,8 +540,7 @@ export class BlogService {
         skipped.push(from);
       }
     }
-
-    return { ...saved, addressFanOut: { written, skipped } };
+    return { written, skipped };
   }
 
   private translationSubject(blog: Blog): TranslationSubject {
@@ -355,292 +568,27 @@ export class BlogService {
 /** A title long enough for any blog and short enough for the column. */
 export const BLOG_TITLE_MAX = 255;
 
-/**
- * The fields a BlogPost may be translated in (**B53-005**), from the resource.
- *
- * **`handle` is offered again from Batch 62** (**B61-004**). It was withheld
- * from Batch 57 to Batch 61 because a merchant could otherwise type an address
- * the storefront never served. It comes back only now that a translated
- * article address has all four parts §37.6 asks for AND the dual-handle
- * question is answered: an article lives at `/blogs/{blog}/{post}`, and only
- * the POST segment translates. The blog segment stays on the blog's source
- * handle in every language, because a blog offers only `title` for
- * translation — see `BLOG_TRANSLATABLE_FIELDS` — so a translated blog handle
- * cannot exist to move to. Blogs and policies still withhold `handle`.
- */
-export const BLOG_POST_TRANSLATABLE_FIELDS: readonly string[] = blogPostResource.fields
-  .filter((field) => field.translatable)
-  .map((field) => field.name);
-
-export class BlogPostService {
-  constructor(
-    private readonly posts: Store<BlogPost>,
-    private readonly blogs: Store<Blog>,
-    /**
-     * Where this post's search listing lives (**B42-003**).
-     *
-     * `BlogPost` declares `seo: true`, so `blog_posts_seo` has existed and the
-     * storefront has read it since Batch 41 — with nothing on either side able
-     * to put a row in it. An article is the entity a merchant is most likely to
-     * write a meta description FOR, which is what made the absence worth
-     * closing before another list screen.
-     */
-    private readonly seo?: SeoPort,
-    /** This post's other languages, and the store's list (**B53-005**). */
-    private readonly translations?: TranslationPort,
-    private readonly storeLocales?: StoreLocalesPort,
-    /**
-     * Where a moved TRANSLATED address is recorded (**B61-004**).
-     *
-     * The writer products, collections and pages already share —
-     * `recordSystemRedirect` in the composition root — so the rule lands
-     * marked `bySystem` and the redirects screen says **Automatic**
-     * (**B58-007**), and the swallowed-refusal path exists once rather than
-     * four times (**B60-003**).
-     */
-    private readonly recordRedirect?: (from: string, to: string) => Promise<void>,
-  ) {}
-
-  /**
-   * This post in one of the store's other languages (**B53-005**).
-   *
-   * An article is the entity a merchant is most likely to want translated —
-   * it is the only one that is ALL copy — and `blog_posts_translations` has
-   * been provisioned since the entity declared its translatable fields with
-   * nothing able to write a row.
-   */
-  async translationsFor(id: string, locale?: string | null): Promise<EntityTranslations> {
-    const post = await this.get(id);
-    return readTranslations(this.translationSubject(post), id, locale);
+function titleOf(raw: string): string {
+  const title = raw.trim();
+  if (title.length === 0) {
+    throw new ContentInvariantError('title', 'is required', 'blog.title.required');
   }
-
-  /**
-   * Saves this post's text in one language (**B53-005**, **B61-004**).
-   *
-   * A translated handle is an ADDRESS, so moving it leaves a redirect — the
-   * rule products, collections and pages already follow. The old address is
-   * built from the SAME blog segment as the new one, because the blog segment
-   * does not translate: `/fr-ca/blogs/news/ancien` → `/fr-ca/blogs/news/nouveau`.
-   *
-   * Only when a handle that already existed MOVES. A first translation creates
-   * an address rather than moving one, and clearing one records nothing
-   * either: the source handle keeps resolving under the prefix by the router's
-   * own rule.
-   *
-   * A post whose blog has been deleted records nothing at all — there is no
-   * address to keep alive when the container is gone, and `storefrontPath`
-   * already treats that case as an orphan rather than a URL.
-   */
-  async saveTranslations(
-    id: string,
-    locale: string,
-    values: Readonly<Record<string, string>>,
-  ): Promise<EntityTranslations> {
-    const post = await this.get(id);
-
-    const before = this.translations ? await this.translations.forOwner(id, locale) : {};
-
-    const saved = await writeTranslations(this.translationSubject(post), id, locale, values);
-
-    const was = before.handle?.value?.trim() ?? '';
-    const now = saved.entries.find((entry) => entry.field === 'handle')?.value.trim() ?? '';
-    if (this.recordRedirect && was !== '' && now !== '' && was !== now) {
-      const blog = await this.blogs.findById(post.blogId);
-      if (blog) {
-        const prefix = locale.trim().toLowerCase();
-        await this.recordRedirect(
-          `/${prefix}/blogs/${blog.handle}/${was}`,
-          `/${prefix}/blogs/${blog.handle}/${now}`,
-        );
-      }
-    }
-
-    return saved;
-  }
-
-  private translationSubject(post: BlogPost): TranslationSubject {
-    return {
-      port: this.translations,
-      storeLocales: this.storeLocales,
-      fields: BLOG_POST_TRANSLATABLE_FIELDS,
-      source: (field) => {
-        const value = (post as unknown as Record<string, unknown>)[field];
-        return typeof value === 'string' ? value : '';
-      },
-      entity: 'blog posts',
-    };
-  }
-
-  /**
-   * Where this post lives on the storefront: `/blogs/{blog}/{post}`.
-   *
-   * Here rather than in the controller because a post's path needs its BLOG's
-   * handle, and the blog store is this service's. A controller assembling it
-   * would either need the blog repository — which is reaching past the service
-   * for data it owns — or would guess a prefix, and a preview showing a URL the
-   * storefront does not serve is worse than showing none.
-   *
-   * A post whose blog has been deleted falls back to the blog segment alone
-   * rather than throwing: the preview is advisory, and a merchant editing the
-   * description of an orphaned post should still see their words.
-   */
-  async storefrontPath(post: BlogPost): Promise<string> {
-    const blog = await this.blogs.findById(post.blogId);
-    return blog ? `/blogs/${blog.handle}/${post.handle}` : `/blogs/${post.handle}`;
-  }
-
-  /** The search listing a merchant typed for this post; empty when never set. */
-  async seoFor(id: string): Promise<SeoFields> {
-    await this.get(id);
-    return readSeo(this.seo, id);
-  }
-
-  /**
-   * Saves the search listing.
-   *
-   * Separate from `save` because the editor's SEO panel saves on its own: a
-   * merchant tuning a snippet is not editing the body, and posting both would
-   * make an autosave of the body overwrite a description they are still
-   * working on.
-   */
-  async saveSeo(id: string, fields: SeoFields): Promise<SeoFields> {
-    await this.get(id);
-    return writeSeo(this.seo, id, fields, 'blog posts');
-  }
-
-  /**
-   * The blog a post goes in when nobody said.
-   *
-   * The captured admin has no blogs screen — a merchant writes posts, and the
-   * blog is scaffolding. So the first post creates "News" rather than making
-   * somebody set up a container first, and it is resolved lazily rather than
-   * seeded at store creation, which means stores that already exist get one the
-   * moment they need it instead of needing a backfill.
-   */
-  private async defaultBlog(): Promise<Blog> {
-    // A complete ListQuery, not a partial cast: the list engine iterates
-    // `filters` and `columns`, so a convincing-looking `{ first: 1 }` fails at
-    // runtime rather than at the type boundary.
-    const existing = await this.blogs.list({
-      savedViewId: null,
-      text: '',
-      filters: [],
-      sort: null,
-      columns: [],
-      cursor: null,
-      before: null,
-      limit: 1,
-      selectedId: null,
-      dialog: null,
-    });
-    const first = existing.nodes[0];
-    if (first) return first;
-
-    const blog: Blog = {
-      id: randomUUID(),
-      title: 'News',
-      handle: 'news',
-      commentPolicy: 'moderated',
-      version: 1,
-    };
-    assertBlogValid(blog);
-    return this.blogs.insert(blog);
-  }
-
-  list(query: ListQuery): Promise<Connection<BlogPost>> {
-    return this.posts.list(query);
-  }
-
-  async get(id: string): Promise<BlogPost> {
-    const post = await this.posts.findById(id);
-    if (!post) throw new ContentNotFoundError('BlogPost', id);
-    return post;
-  }
-
-  async create(input: {
-    blogId?: string;
-    title: string;
-    body?: string;
-    handle?: string;
-  }): Promise<BlogPost> {
-    const blogId = input.blogId?.trim() || (await this.defaultBlog()).id;
-
-    /**
-     * Two posts named the same thing is normal, not a merchant error.
-     *
-     * `blog_posts` is unique on `(store_id, handle)`. Inserting the slug as-is
-     * hit that index and the transport answered 500 — an unexpected error for
-     * a collision pages already suffix. Same rule as pages: suffix rather than
-     * fail, because a second "Live probe CMS" is a second post, not a fight
-     * over an address the merchant has to invent.
-     */
-    const base = (input.handle ?? slug(input.title)).trim().toLowerCase();
-    const handle = disambiguateHandle(base, await this.posts.takenHandles(base));
-
-    const post: BlogPost = {
-      id: randomUUID(),
-      blogId,
-      title: input.title.trim(),
-      handle,
-      // Sanitised on the way in: a post body is rendered by the theme the same
-      // way a page body is — unescaped. See `core/entity-toolkit/rich-text`.
-      body: sanitiseRichText(input.body ?? '').html,
-      excerpt: null,
-      author: null,
-      // Always a draft. A post that went live the moment it was created is the
-      // wrong default in every case, and publishing is one click away.
-      status: 'draft',
-      publishedAt: null,
-      version: 1,
-    };
-    assertPostValid(post);
-    return this.posts.insert(post);
-  }
-
-  async save(
-    id: string,
-    version: number,
-    patch: Partial<Pick<BlogPost, 'title' | 'body' | 'excerpt' | 'author' | 'status' | 'publishedAt'>>,
-  ): Promise<BlogPost> {
-    const current = await this.get(id);
-    // `version + 1` for the same reason as the menu above: the repository
-    // writes what it is given and matches on what it is told to expect.
-    const supplied = defined(patch);
-    const cleaned =
-      typeof supplied.body === 'string'
-        ? { ...supplied, body: sanitiseRichText(supplied.body).html }
-        : supplied;
-    const next: BlogPost = { ...current, ...cleaned, version: version + 1 };
-
-    // Publishing with no date means "now". Leaving it null would make the post
-    // published and permanently invisible, since `isVisible` needs a date.
-    if (next.status === 'published' && next.publishedAt === null) {
-      Object.assign(next, { publishedAt: new Date() });
-    }
-    assertPostValid(next);
-    const saved = await this.posts.update(next, version);
-
-    /**
-     * A translation is only as current as its source (**B53-005**).
-     *
-     * `excerpt` counts as much as the body here: it is the line a reader sees
-     * in a list, and a French excerpt describing an article that has been
-     * rewritten is exactly what "needs review" is for.
-     */
-    await markTranslationsOutdated(
-      { port: this.translations, fields: BLOG_POST_TRANSLATABLE_FIELDS },
-      saved.id,
-      [
-        ...(current.title !== saved.title ? ['title'] : []),
-        ...(current.body !== saved.body ? ['body'] : []),
-        ...(current.excerpt !== saved.excerpt ? ['excerpt'] : []),
-        ...(current.handle !== saved.handle ? ['handle'] : []),
-      ],
+  if (title.length > BLOG_TITLE_MAX) {
+    throw new ContentInvariantError(
+      'title',
+      `must be ${BLOG_TITLE_MAX} characters or fewer`,
+      'blog.title.tooLong',
+      { max: BLOG_TITLE_MAX },
     );
-
-    return saved;
   }
+  return title;
 }
+
+/** `Summer & Linen` answers at `summer-linen`. */
+function handleFrom(raw: string): string {
+  return slugifyHandle(raw) || 'blog';
+}
+
 
 /**
  * Drops keys whose value is `undefined`.
@@ -652,19 +600,8 @@ export class BlogPostService {
  * had exactly this bug with icons; it is the spread that is wrong, not the
  * caller.
  */
-function defined<T extends object>(patch: T): Partial<T> {
+export function defined<T extends object>(patch: T): Partial<T> {
   return Object.fromEntries(
     Object.entries(patch).filter(([, value]) => value !== undefined),
   ) as Partial<T>;
-}
-
-/** A handle from a title, so a merchant does not have to invent one. */
-function slug(title: string): string {
-  return (
-    title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 60) || 'post'
-  );
 }

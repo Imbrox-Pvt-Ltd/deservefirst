@@ -218,7 +218,7 @@ export interface StorefrontData {
    * Without this a blog's index page rendered its title, its layout and no
    * posts at all — the drop asked for a loader nobody had written.
    */
-  articlesOfBlog(blogId: string): readonly ArticleRow[];
+  articlesOfBlog(blogId: string, tags?: readonly string[]): readonly ArticleRow[];
   articleCountOfBlog(blogId: string): number;
 
   /**
@@ -243,6 +243,8 @@ export interface StorefrontData {
 
   /** Every tag used by a blog's posts, for its tag filter. */
   tagsOfBlog(blogId: string): readonly string[];
+  /** One post's tags. Optional, so a preview without them prints none. */
+  tagsOfArticle?(articleId: string): readonly string[];
   imagesOfProduct(productId: string): readonly ImageRow[];
   /**
    * A collection's products, narrowed and ordered by the shopper.

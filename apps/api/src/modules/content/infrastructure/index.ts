@@ -21,17 +21,13 @@ import { requireStoreContext } from '../../../core/tenant-context';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
 import {
-  blogPostResource,
   policyResource,
-  blogResource,
   menuResource,
   metaobjectDefinitionResource,
   metaobjectEntryResource,
   pageResource,
 } from '../contracts';
 import type {
-  Blog,
-  BlogPost,
   Policy,
   PolicyKind,
   Menu,
@@ -302,7 +298,7 @@ export class SqlPolicyRepository extends SqlAggregateRepository<Policy, PolicyRo
   }
 }
 
-// --- menus and blog posts -----------------------------------------------------
+// --- menus -----------------------------------------------------
 
 interface MenuRow extends Record<string, unknown> {
   id: string;
@@ -346,85 +342,6 @@ export class SqlMenuRepository extends SqlAggregateRepository<Menu, MenuRow> {
       handle: entity.handle,
       title: entity.title,
       items: JSON.stringify(entity.items),
-    };
-  }
-}
-
-interface BlogRow extends Record<string, unknown> {
-  id: string;
-  handle: string;
-  title: string;
-  comment_policy: string;
-  version: number;
-}
-
-export class SqlBlogRepository extends SqlAggregateRepository<Blog, BlogRow> {
-  protected readonly tableName = 'blogs';
-  protected readonly resource: ResourceDefinition = blogResource;
-  protected readonly operation = 'content.blogs';
-
-  protected toDomain(row: BlogRow): Blog {
-    return {
-      id: row.id,
-      handle: row.handle,
-      title: row.title,
-      commentPolicy: row.comment_policy as Blog['commentPolicy'],
-      version: Number(row.version),
-    };
-  }
-
-  protected toColumns(entity: Blog): Record<string, unknown> {
-    return {
-      handle: entity.handle,
-      title: entity.title,
-      comment_policy: entity.commentPolicy,
-    };
-  }
-}
-
-interface BlogPostRow extends Record<string, unknown> {
-  id: string;
-  handle: string;
-  blog_id: string;
-  title: string;
-  body: string | null;
-  excerpt: string | null;
-  author: string | null;
-  status: string;
-  published_at: string | Date | null;
-  version: number;
-}
-
-export class SqlBlogPostRepository extends SqlAggregateRepository<BlogPost, BlogPostRow> {
-  protected readonly tableName = 'blog_posts';
-  protected readonly resource: ResourceDefinition = blogPostResource;
-  protected readonly operation = 'content.blog_posts';
-
-  protected toDomain(row: BlogPostRow): BlogPost {
-    return {
-      id: row.id,
-      handle: row.handle,
-      blogId: row.blog_id,
-      title: row.title,
-      body: row.body ?? '',
-      excerpt: row.excerpt,
-      author: row.author,
-      status: row.status as BlogPost['status'],
-      publishedAt: row.published_at ? new Date(row.published_at as string) : null,
-      version: Number(row.version),
-    };
-  }
-
-  protected toColumns(entity: BlogPost): Record<string, unknown> {
-    return {
-      handle: entity.handle,
-      blog_id: entity.blogId,
-      title: entity.title,
-      body: entity.body,
-      excerpt: entity.excerpt,
-      author: entity.author,
-      status: entity.status,
-      published_at: entity.publishedAt,
     };
   }
 }
@@ -560,5 +477,7 @@ export class SqlEntryRepository
 }
 
 export * from './sql-seo.repository';
+export * from './sql-blog.repository';
+export * from './sql-blog-post-parts.repository';
 export * from './sql-blog-addresses.repository';
 

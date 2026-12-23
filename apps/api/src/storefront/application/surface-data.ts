@@ -60,6 +60,7 @@ const NO_CONTENT: Partial<StorefrontData> = {
   articleCountOfBlog: () => 0,
   blogOfArticle: () => null,
   tagsOfBlog: () => [],
+  tagsOfArticle: () => [],
   adjacentArticles: async () => ({ previous: null, next: null }),
   policies: async () => ({}),
   policyByHandle: none,

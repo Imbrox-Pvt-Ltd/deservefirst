@@ -499,8 +499,8 @@ export function translatedData(
      * A blog's index, typed synchronous and actually a promise — the loader
      * trap again, so it keeps exactly that shape.
      */
-    articlesOfBlog: (blogId) =>
-      Promise.resolve(data.articlesOfBlog(blogId)).then((rows) =>
+    articlesOfBlog: (blogId, tags) =>
+      Promise.resolve(data.articlesOfBlog(blogId, tags)).then((rows) =>
         translateRows('blog_posts_translations', rows, [...ARTICLE_FIELDS]),
       ) as unknown as readonly ArticleRow[],
   };

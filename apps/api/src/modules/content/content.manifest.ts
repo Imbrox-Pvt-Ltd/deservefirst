@@ -21,6 +21,7 @@ import {
   menuResource,
   blogResource,
   blogPostResource,
+  blogPostRevisionResource,
 } from './contracts';
 
 export const contentManifest: ModuleManifest = {
@@ -48,6 +49,17 @@ export const contentManifest: ModuleManifest = {
     {
       key: 'content.publish-scheduled',
       label: 'Publish scheduled pages',
+      schedule: '* * * * *',
+      tenantScoped: true,
+      maxAttempts: 3,
+    },
+    {
+      /**
+       * A scheduled post needs no publishing — its date decides — but a cached
+       * blog page does not know that its hour has passed. This says so.
+       */
+      key: 'content.announce-scheduled-posts',
+      label: 'Announce scheduled blog posts',
       schedule: '* * * * *',
       tenantScoped: true,
       maxAttempts: 3,
@@ -117,6 +129,19 @@ export const contentManifest: ModuleManifest = {
       translatableFields: ['title', 'body', 'excerpt', 'handle'],
     },
     {
+      /** A post's saved versions. No toolkit, for the reason a page's have none. */
+      name: 'BlogPostRevision',
+      tableName: 'blog_post_revisions',
+      toolkit: {
+        metafields: false,
+        tags: false,
+        savedViews: false,
+        seo: false,
+        importExport: false,
+        timeline: false,
+      },
+    },
+    {
       name: 'MetaobjectDefinition',
       tableName: 'metaobject_definitions',
       toolkit: { metafields: false, tags: false, savedViews: false, seo: false, importExport: false },
@@ -136,6 +161,7 @@ export const contentManifest: ModuleManifest = {
     menuResource,
     blogResource,
     blogPostResource,
+    blogPostRevisionResource,
     metaobjectDefinitionResource,
     metaobjectEntryResource,
   ],
@@ -263,6 +289,16 @@ export const contentManifest: ModuleManifest = {
   events: [
     { type: 'content.page.published', version: 1, label: 'Page published', description: 'A page became publicly visible; SEO updates the sitemap.', direction: 'emits' },
     { type: 'content.page.unpublished', version: 1, label: 'Page unpublished', description: 'A page was hidden.', direction: 'emits' },
+    { type: 'content.page.deleted', version: 1, label: 'Page deleted', description: 'A page was deleted, published or not.', direction: 'emits' },
+    { type: 'content.page.updated', version: 1, label: 'Page updated', description: 'A page was edited or restored.', direction: 'emits' },
+    { type: 'content.blog.created', version: 1, label: 'Blog created', description: 'A new blog exists.', direction: 'emits' },
+    { type: 'content.blog.updated', version: 1, label: 'Blog updated', description: 'A blog changed; carries the handle before and after.', direction: 'emits' },
+    { type: 'content.blog.deleted', version: 1, label: 'Blog deleted', description: 'A blog was removed.', direction: 'emits' },
+    { type: 'content.blog_post.created', version: 1, label: 'Blog post created', description: 'A draft post was started.', direction: 'emits' },
+    { type: 'content.blog_post.updated', version: 1, label: 'Blog post updated', description: 'A post or its tags changed; carries the handle and blog before and after.', direction: 'emits' },
+    { type: 'content.blog_post.published', version: 1, label: 'Blog post published', description: 'A post became visible to readers, at once or on its scheduled date.', direction: 'emits' },
+    { type: 'content.blog_post.unpublished', version: 1, label: 'Blog post hidden', description: 'A visible post was hidden.', direction: 'emits' },
+    { type: 'content.blog_post.deleted', version: 1, label: 'Blog post deleted', description: 'A post was removed.', direction: 'emits' },
     { type: 'content.definition.created', version: 1, label: 'Content type created', description: 'A merchant defined a new content type — no migration involved.', direction: 'emits' },
   ],
 
