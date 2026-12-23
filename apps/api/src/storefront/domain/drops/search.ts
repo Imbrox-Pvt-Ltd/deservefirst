@@ -74,17 +74,15 @@ export const NO_SEARCH: PredictiveSearchRow = {
 };
 
 /**
- * A shopper's search term, made safe to put in a `LIKE`.
+ * What a shopper asked for, as they typed it.
  *
- * The wildcards are escaped rather than stripped: somebody searching for "50%"
- * means those characters, and `%` left alone matches the entire catalogue —
- * which reads as a search box that ignores what you typed.
+ * Not escaped here. The statement escapes its own wildcards, and doing it twice
+ * made "50%" find nothing and come back in the search box as `50\%`.
  *
  * Bounded because it arrives in a query string on every keystroke.
  */
 export function normaliseSearchTerms(input: unknown): string {
   return String(input ?? '')
     .trim()
-    .slice(0, 100)
-    .replace(/[%_\\]/g, (character) => `\\${character}`);
+    .slice(0, 100);
 }
