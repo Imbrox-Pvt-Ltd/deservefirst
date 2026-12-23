@@ -207,3 +207,23 @@ test('deleting frees the names, needs the right count, and reaches no other stor
   assert.equal((await owner('GET', `${path}/detail`)).status, 404);
   assert.equal((await newType({ type: key, settings: { hasPages: true, address } })).settings.address, address);
 });
+
+test('an author prepares an entry’s page, and what belongs to the type is not theirs', { skip }, async () => {
+  const type = await newType({ settings: { hasPages: true, address: `own-${run}` } });
+  const entry = await newEntry(type.id, 'Prepared', {}, author);
+  const entryPath = `/content/metaobjects/${entry.id}`;
+  const typePath = `/content/metaobject-definitions/${type.id}`;
+  const seo = { title: 'Prepared for searching' };
+
+  assert.match((await ok(author, 'POST', `${entryPath}/preview-link`, {})).url, /\/pages\/own-/);
+  await ok(author, 'PATCH', `${entryPath}/seo`, seo);
+  for (const path of [`${typePath}/seo`, `${typePath}/translations`]) {
+    assert.equal((await author('GET', path)).status, 200, path);
+    assert.equal((await author('PATCH', path, { locale: 'fr', values: {}, ...seo })).status, 403, path);
+  }
+  const elsewhere = await signIn('dev@acme.test', THERE);
+  for (const [method, path, body] of [
+    ['POST', `${entryPath}/preview-link`, {}], ['GET', `${entryPath}/seo`], ['PATCH', `${entryPath}/seo`, seo],
+    ['GET', `${entryPath}/translations`], ['GET', `${typePath}/seo`], ['PATCH', `${typePath}/seo`, seo], ['GET', `${typePath}/translations`],
+  ]) assert.equal((await elsewhere(method, path, body)).status, 404, `${method} ${path}`);
+});

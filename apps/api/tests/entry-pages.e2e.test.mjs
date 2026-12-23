@@ -271,6 +271,8 @@ test('menus lead to a list and to an entry, for as long as a visitor could', { s
 
 test('the admin names ten types with pages, and then all of them', { skip }, async () => {
   const rows = async () => (await ok('GET', '/platform/navigation?shell=store')).filter(({ parentId, position }) => parentId === 'content' && position < 0);
+  // This database outlives a run, and the menu goes by name.
+  for (const { path, label } of await rows()) if (label.startsWith('Aa ')) await ok('DELETE', `/content/metaobject-definitions/${path.split('/').at(-1)}?entries=0`);
   for (let n = 0; n < 11; n += 1) await typeOf(`aa_${n}_${run}`, `Aa ${String(n).padStart(2, '0')}`, RECIPE);
   assert.deepEqual((await rows()).map(({ label }) => label).slice(0, 2), ['Aa 00', 'Aa 01']);
   assert.equal((await rows()).length, 10);
@@ -280,4 +282,33 @@ test('the admin names ten types with pages, and then all of them', { skip }, asy
   } finally {
     await ok('POST', '/auth/switch-store', { storeId: HERE });
   }
+});
+
+test('content switched off for a store takes every page of it away, and on brings them back', { skip }, async () => {
+  const type = await typeOf(`off_${run}`, 'Offers', RECIPE);
+  const one = await entryOf(type, { name: 'Switched pie' });
+  const list = `/pages/${type.settings.address}`;
+  const paths = [list, `${list}/${one.handle}`, `${list}.atom`, '/search?q=switched', '/sitemap.xml'];
+  const turn = (module, enabled) => owner.admin('PUT', `/platform/store-modules/${module}`, { enabled });
+
+  // The online store is built on content, so content alone cannot go.
+  assert.ok((await turn('content', false)).status >= 400);
+  assert.equal((await visit(paths[1])).status, 200);
+  const off = [];
+  try {
+    for (const module of ['storefront', 'content']) {
+      const { status, text } = await turn(module, false);
+      assert.equal(status, 200, text);
+      off.unshift(module);
+    }
+    for (const path of paths) {
+      const { status, body } = await visit(path);
+      assert.notEqual(status, 200, path);
+      assert.doesNotMatch(body, /Switched pie/, path);
+    }
+    assert.ok((await owner.admin('GET', `/content/metaobjects/${one.id}/detail`)).status >= 400);
+  } finally {
+    for (const module of off) await turn(module, true);
+  }
+  assert.match((await visit(paths[1])).body, /Switched pie/);
 });
