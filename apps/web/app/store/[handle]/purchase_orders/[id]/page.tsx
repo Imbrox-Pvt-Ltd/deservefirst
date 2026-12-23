@@ -8,8 +8,10 @@ import { notFound } from 'next/navigation';
 
 import { ErrorState } from '../../../../../components/ErrorState';
 import { ReceivingDetail } from '../../../../../components/ReceivingDetail';
+import { formatMerchantDate } from '../../../../format-merchant-date';
 import { purchaseOrderLines } from '../../../../../lib/receiving';
 import { apiFetch, isNotFound, refusal, withSearch } from '../../../../../lib/api';
+import { currentSession } from '../../../../../lib/stores';
 import type { LocationDto, PurchaseOrderDto } from '../../../../../lib/types';
 
 export default async function PurchaseOrderPage({
@@ -18,6 +20,7 @@ export default async function PurchaseOrderPage({
   params: Promise<{ handle: string; id: string }>;
 }) {
   const { handle, id } = await params;
+  const locale = (await currentSession())?.locale ?? 'en';
 
   try {
     const [order, locations, products] = await Promise.all([
@@ -55,6 +58,10 @@ export default async function PurchaseOrderPage({
          * stands — a supplier's name and a location's name are the merchant's
          * words (**B67-003**). The one value that is NOT theirs is the
          * stand-in when no date was set, so that one is a key too.
+         *
+         * The date itself is the platform's, and `toLocaleDateString()` with
+         * no locale wrote it in the SERVER's (`en-US`): a French seat read
+         * `12/21/2026` under « Attendu le ».
          */
         summary={[
           { label: 'purchaseOrders.column.supplier', value: order.data.supplierName },
@@ -62,7 +69,7 @@ export default async function PurchaseOrderPage({
           {
             label: 'purchaseOrders.column.expected',
             value: order.data.expectedAt
-              ? new Date(order.data.expectedAt).toLocaleDateString()
+              ? (formatMerchantDate(order.data.expectedAt, locale) ?? order.data.expectedAt)
               : 'purchaseOrders.expectedNotSet',
           },
         ]}
