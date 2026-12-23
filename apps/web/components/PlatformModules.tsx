@@ -152,7 +152,7 @@ function ModuleRow({
             {t('platform.modules.neededBy', { names: names(module.requiredBy) })}
           </Text>
         ) : null}
-        {module.releaseState === 'off' && reason ? (
+        {module.releaseState === 'off' && module.decided && reason ? (
           <Text as="p" tone="critical" variant="bodySm">
             {t('platform.modules.offBecause', { reason })}
           </Text>
@@ -167,7 +167,7 @@ function ModuleRow({
         <Text as="span" tone="subdued" variant="bodySm">
           {reachText(t, module)}
         </Text>
-        <ReleaseStateBadge state={module.releaseState} />
+        <ReleaseStateBadge state={module.releaseState} decided={module.decided} />
       </InlineStack>
     </div>
   );
@@ -181,6 +181,9 @@ function ModuleRow({
  * say "0 stores" while every store was using it.
  */
 export function reachText(t: ReturnType<typeof useTranslate>, module: PlatformModuleStateDto): string {
+  if (module.releaseState === 'selected' && module.storeCount === 0) {
+    return t('platform.modules.reach.off');
+  }
   if (module.releaseState !== 'selected') return t(`platform.modules.reach.${module.releaseState}`);
   return module.storeCount === 1
     ? t('platform.modules.stores.one')

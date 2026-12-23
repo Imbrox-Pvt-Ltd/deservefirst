@@ -802,6 +802,8 @@ export interface PlatformModuleStateDto {
   readonly storeCount: number;
   /** False for a module the platform cannot run without; it is shown, never switched. */
   readonly switchable: boolean;
+  /** False when nobody has ever set a release and the state is the default. */
+  readonly decided: boolean;
   readonly dependsOn: readonly string[];
   readonly requiredBy: readonly string[];
 }

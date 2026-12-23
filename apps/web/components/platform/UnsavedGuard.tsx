@@ -11,8 +11,11 @@
  * sends those moves through `leave` and the question is asked here.
  *
  * Back and Forward can be either. Between two documents they are the browser's
- * again; between two screens of this one, only the Navigation API can hold them.
- * A browser without it still guards every other way out.
+ * again. Between two screens of this one the move has already happened when it is
+ * announced, so it is kept from the router, undone, and then asked about. It is
+ * NOT cancelled through the Navigation API: a browser that has had one traversal
+ * cancelled was seen to ignore every Back and Forward after it. That API is only
+ * read, for how far the move went; without it every other way out is still held.
  *
  * The provider lives in the shell because the rail does. A screen says whether
  * it is dirty; it does not have to know what it is being left for.
@@ -39,12 +42,13 @@ interface Guard {
 }
 
 /** The part of the Navigation API used here; the compiler's DOM types predate it. */
-interface TraverseEvent extends Event {
-  readonly navigationType: string;
-  readonly destination: { readonly key: string; readonly sameDocument: boolean };
+interface NavigationLike {
+  readonly currentEntry: { readonly index: number } | null;
 }
-interface NavigationLike extends EventTarget {
-  traverseTo(key: string): unknown;
+
+function historyIndex(): number {
+  const { navigation } = window as unknown as { readonly navigation?: NavigationLike };
+  return navigation?.currentEntry?.index ?? 0;
 }
 
 const GuardContext = createContext<Guard>({ setDirty: () => {}, leave: (go) => go() });
@@ -52,9 +56,12 @@ const GuardContext = createContext<Guard>({ setDirty: () => {}, leave: (go) => g
 export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
   const t = useTranslate();
   const dirty = useRef(false);
+  /** Where in the browser's history the edit is being made. */
+  const editedAt = useRef(0);
   const [waiting, setWaiting] = useState<{ readonly go: () => void } | null>(null);
 
   const setDirty = useCallback((value: boolean) => {
+    if (value) editedAt.current = historyIndex();
     dirty.current = value;
   }, []);
   const leave = useCallback((go: () => void) => {
@@ -75,16 +82,25 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const { navigation } = window as unknown as { readonly navigation?: NavigationLike };
     if (!navigation) return;
-    const onNavigate = (raw: Event) => {
-      const event = raw as TraverseEvent;
-      if (!dirty.current || !event.cancelable) return;
-      if (event.navigationType !== 'traverse' || !event.destination.sameDocument) return;
-      event.preventDefault();
-      const { key } = event.destination;
-      setWaiting({ go: () => void navigation.traverseTo(key) });
+    /** Our own step back to this screen, which is nobody leaving. */
+    let returning = false;
+
+    const onPopState = (event: PopStateEvent) => {
+      if (returning) {
+        returning = false;
+        event.stopImmediatePropagation();
+        return;
+      }
+      const moved = (navigation.currentEntry?.index ?? editedAt.current) - editedAt.current;
+      if (!dirty.current || moved === 0) return;
+      event.stopImmediatePropagation();
+      returning = true;
+      window.history.go(-moved);
+      setWaiting({ go: () => window.history.go(moved) });
     };
-    navigation.addEventListener('navigate', onNavigate);
-    return () => navigation.removeEventListener('navigate', onNavigate);
+    // Capture, so it is heard before the router's own listener.
+    window.addEventListener('popstate', onPopState, true);
+    return () => window.removeEventListener('popstate', onPopState, true);
   }, []);
 
   return (

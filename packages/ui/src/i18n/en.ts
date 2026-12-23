@@ -2826,4 +2826,9 @@ export const EN: Catalogue = {
   'platform.search.prompt': 'Type in the search bar to find a module or a store.',
   'platform.search.none': 'Nothing matches “{query}”.',
   'platform.search.allStores': 'See every matching store',
+  'platform.modules.state.neverReleased': 'Off, never released',
+  'platform.module.neverReleased': 'Nobody has released this module yet. No reason is needed.',
+  'platform.module.stale':
+    'Somebody else changed this module’s release first. The badge now shows the stored state; check your change and save again.',
+  'platform.stores.missing': 'Add at least one store, or choose Off.',
 };

@@ -123,6 +123,7 @@ export function useModuleStores(
 }
 
 export function ModuleStorePicker({
+  missing,
   saved,
   added,
   removed,
@@ -131,6 +132,8 @@ export function ModuleStorePicker({
   onRemove,
   onUndo,
 }: {
+  /** A save was refused because the list would be empty. */
+  readonly missing: boolean;
   readonly saved: StoreSearch;
   readonly added: readonly PlatformStoreRef[];
   readonly removed: readonly PlatformStoreRef[];
@@ -229,6 +232,7 @@ export function ModuleStorePicker({
 
         <Divider />
         <AddStores
+          error={missing ? t('platform.stores.missing') : undefined}
           disabled={disabled}
           isListed={(id) => addedIds.has(id) || (savedIds.has(id) && !removedIds.has(id))}
           onAdd={(store) =>
@@ -244,10 +248,12 @@ export function ModuleStorePicker({
 }
 
 function AddStores({
+  error,
   disabled,
   isListed,
   onAdd,
 }: {
+  readonly error: string | undefined;
   readonly disabled: boolean;
   readonly isListed: (storeId: string) => boolean;
   readonly onAdd: (store: PlatformStoreRef) => void;
@@ -258,15 +264,18 @@ function AddStores({
 
   return (
     <BlockStack gap="300">
-      <TextField
-        label={t('platform.stores.add')}
-        helpText={t('platform.stores.add.help')}
-        type="search"
-        autoComplete="off"
-        disabled={disabled}
-        value={found.query}
-        onChange={found.search}
-      />
+      <div id="module-add-stores">
+        <TextField
+          label={t('platform.stores.add')}
+          helpText={t('platform.stores.add.help')}
+          error={error}
+          type="search"
+          autoComplete="off"
+          disabled={disabled}
+          value={found.query}
+          onChange={found.search}
+        />
+      </div>
       {asked ? (
         <StoreResults
           search={found}

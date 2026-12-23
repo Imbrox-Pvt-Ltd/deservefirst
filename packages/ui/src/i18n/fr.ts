@@ -2624,4 +2624,10 @@ export const FR: Catalogue = {
     'Utilisez la barre de recherche pour trouver un module ou une boutique.',
   'platform.search.none': 'Rien ne correspond à « {query} ».',
   'platform.search.allStores': 'Voir toutes les boutiques correspondantes',
+  'platform.modules.state.neverReleased': 'Désactivé, jamais diffusé',
+  'platform.module.neverReleased':
+    'Personne n’a encore diffusé ce module. Aucun motif n’est nécessaire.',
+  'platform.module.stale':
+    'Quelqu’un d’autre a modifié la diffusion de ce module avant vous. Le badge indique maintenant l’état enregistré ; vérifiez votre modification et enregistrez de nouveau.',
+  'platform.stores.missing': 'Ajoutez au moins une boutique, ou choisissez Désactivé.',
 };

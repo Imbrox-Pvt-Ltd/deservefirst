@@ -69,7 +69,7 @@ export function PlatformSearch({
                       <Link url={`/platform/modules/${encodeURIComponent(module.moduleId)}`}>
                         {module.label}
                       </Link>
-                      <ReleaseStateBadge state={module.releaseState} />
+                      <ReleaseStateBadge state={module.releaseState} decided={module.decided} />
                     </InlineStack>
                   </li>
                 ))}

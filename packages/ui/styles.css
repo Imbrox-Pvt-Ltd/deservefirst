@@ -1410,8 +1410,9 @@ html.df-scheme-dark .dfp-main .df-card {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* No room for it beside the account: it was drawn underneath the avatar. */
-  .df-brand__release {
+  /* No room for it beside the operator's longer account name: it was drawn
+     underneath the avatar. A store's admin has the room and keeps it. */
+  .df-shell:has(.df-opnav) .df-brand__release {
     display: none;
   }
 }

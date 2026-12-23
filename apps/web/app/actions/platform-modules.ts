@@ -9,6 +9,10 @@
  * from public to selected the other way round would take the module away from
  * stores that are about to be named, for as long as the second call takes.
  *
+ * The state is compared with what the operator was looking at first. The endpoint
+ * takes no version, so this narrows the gap between two operators rather than
+ * closing it: a write landing between the read and the save is still overwritten.
+ *
  * A failure between the two is reported as what it is. `storesSaved` lets the
  * screen say the list was kept and the release state was not, instead of "that
  * did not work" over a change that half did.
@@ -18,7 +22,7 @@
 import { revalidatePath } from 'next/cache';
 
 import { apiFetch, refusal } from '../../lib/api';
-import type { ModuleReleaseState, PlatformStoreRef } from '../../lib/types';
+import type { ModuleReleaseState, PlatformModuleStateDto, PlatformStoreRef } from '../../lib/types';
 
 /** A failure as the props a screen renders: a catalogue key, or the runtime's words. */
 export interface ReleaseFailure {
@@ -63,6 +67,8 @@ export async function saveModuleRelease(
   input: {
     /** Absent when only the list changed. */
     readonly state?: { readonly releaseState: ModuleReleaseState; readonly reason?: string };
+    /** The state on the operator's screen when they began. */
+    readonly expected: ModuleReleaseState;
     readonly add: readonly string[];
     readonly remove: readonly string[];
   },
@@ -71,6 +77,11 @@ export async function saveModuleRelease(
   let storesSaved = false;
 
   try {
+    const { data } = await apiFetch<PlatformModuleStateDto[]>('/platform/module-states');
+    const current = data.find((module) => module.moduleId === moduleId);
+    if (current && current.releaseState !== input.expected) {
+      return { ok: false, error: { message: 'platform.module.stale' }, storesSaved: false };
+    }
     if (input.add.length > 0 || input.remove.length > 0) {
       await apiFetch(`${path}/stores`, {
         method: 'PUT',

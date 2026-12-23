@@ -17,7 +17,7 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import {
   Banner,
@@ -63,6 +63,12 @@ const CONFIRM_KEYS: Record<ModuleReleaseState, { readonly title: string; readonl
 const without = (stores: readonly PlatformStoreRef[], id: string) =>
   stores.filter((store) => store.storeId !== id);
 
+function storedRelease(module: PlatformModuleStateDto) {
+  const { releaseState: state, decided, storeCount } = module;
+  // Only a reason somebody gave for turning it OFF belongs in the field asking for one.
+  return { state, decided, storeCount, reason: state === 'off' && decided ? (module.reason ?? '') : '' };
+}
+
 export function PlatformModuleDetail({
   module,
   modules,
@@ -85,24 +91,47 @@ export function PlatformModuleDetail({
   const saved = useModuleStores(module.moduleId, stores, storesError);
 
   /** What the server holds, moved forward by our own save before the refresh lands. */
-  const [base, setBase] = useState({
-    state: module.releaseState,
-    // Only a reason for being OFF belongs in the field that asks for one.
-    reason: module.releaseState === 'off' ? (module.reason ?? '') : '',
-  });
+  const server = storedRelease(module);
+  const [base, setBase] = useState(server);
+  const [seen, setSeen] = useState(server);
   const [state, setState] = useState(base.state);
   const [reason, setReason] = useState(base.reason);
   const [added, setAdded] = useState<readonly PlatformStoreRef[]>([]);
   const [removed, setRemoved] = useState<readonly PlatformStoreRef[]>([]);
   const [reasonMissing, setReasonMissing] = useState(false);
+  const [storesMissing, setStoresMissing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const listEdited = state === 'selected' && (added.length > 0 || removed.length > 0);
+  /** Off because nobody has released it, which nobody owes a reason for. */
+  const neverReleased = state === 'off' && base.state === 'off' && !base.decided;
   const stateEdited =
-    state !== base.state || (state === 'off' && reason.trim() !== base.reason.trim());
+    state !== base.state ||
+    (state === 'off' && !neverReleased && reason.trim() !== base.reason.trim());
   const dirty = listEdited || stateEdited;
   useUnsavedChanges(dirty);
+
+  // The refresh after a save — refused ones too — brings what is really stored.
+  // An untouched form follows it; an edited one keeps the edit, over a new base.
+  if (
+    server.state !== seen.state ||
+    server.reason !== seen.reason ||
+    server.decided !== seen.decided ||
+    server.storeCount !== seen.storeCount
+  ) {
+    setSeen(server);
+    setBase(server);
+    if (!stateEdited) {
+      setState(server.state);
+      setReason(server.reason);
+    }
+  }
+
+  /** `storeCount` is the whole list's length, however little of it is loaded. */
+  const reachesNobody =
+    state === 'selected' &&
+    base.storeCount + (listEdited ? added.length - removed.length : 0) <= 0;
 
   // A filtered list is not the whole list, however completely it has loaded.
   const savedComplete = !saved.error && !saved.hasMore && saved.answered === '';
@@ -123,6 +152,7 @@ export function PlatformModuleDetail({
     setAdded([]);
     setRemoved([]);
     setReasonMissing(false);
+    setStoresMissing(false);
     setNotice(null);
   };
 
@@ -135,6 +165,7 @@ export function PlatformModuleDetail({
         ...(stateEdited
           ? { state: { releaseState: state, ...(nextReason ? { reason: nextReason } : {}) } }
           : {}),
+        expected: base.state,
         add: listEdited ? added.map((store) => store.storeId) : [],
         remove: listEdited ? removed.map((store) => store.storeId) : [],
       });
@@ -149,10 +180,19 @@ export function PlatformModuleDetail({
     if (result.ok || result.storesSaved) {
       setAdded([]);
       setRemoved([]);
+      if (listEdited) {
+        const change = added.length - removed.length;
+        setBase((held) => ({ ...held, storeCount: held.storeCount + change }));
+      }
       saved.reload();
     }
     if (result.ok) {
-      setBase({ state, reason: nextReason });
+      setBase((held) => ({
+        ...held,
+        state,
+        reason: nextReason,
+        decided: held.decided || stateEdited,
+      }));
       setReason(nextReason);
       setNotice({ tone: 'success' });
     } else {
@@ -166,6 +206,10 @@ export function PlatformModuleDetail({
       setReasonMissing(true);
       return;
     }
+    if (reachesNobody) {
+      setStoresMissing(true);
+      return;
+    }
     if (state !== base.state || impact.losing.kind !== 'none') setConfirming(true);
     else void commit();
   };
@@ -174,6 +218,16 @@ export function PlatformModuleDetail({
   useEffect(() => {
     if (reasonMissing) document.querySelector<HTMLElement>('#module-reason textarea')?.focus();
   }, [reasonMissing]);
+  useEffect(() => {
+    if (storesMissing) document.querySelector<HTMLElement>('#module-add-stores input')?.focus();
+  }, [storesMissing]);
+
+  // The Save button goes when the save lands, and focus would fall to the page's
+  // top with it; the outcome is where a keyboard or screen reader should be.
+  const outcome = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (notice) outcome.current?.focus();
+  }, [notice]);
 
   // One element, not a fragment: the pane gives its LAST child full height, and
   // in a fragment that child was the dialog, drawn as tall as the window.
@@ -188,20 +242,23 @@ export function PlatformModuleDetail({
       <Page
         title={module.label}
         subtitle={module.description}
-        titleMetadata={<ReleaseStateBadge state={base.state} />}
+        titleMetadata={<ReleaseStateBadge state={base.state} decided={base.decided} />}
         backAction={{ content: t('page.modules'), url: '/platform/modules' }}
       >
         <BlockStack gap="400">
-          {notice?.tone === 'success' ? (
-            <Banner tone="success">
-              <Text as="p">{t('state.saved')}</Text>
-            </Banner>
-          ) : null}
-          {notice?.tone === 'critical' ? (
-            <Banner tone="critical" title={t('state.saveFailed')}>
-              <Text as="p">{t(notice.error.message, notice.error.messageValues)}</Text>
-              {notice.storesSaved ? <Text as="p">{t('platform.module.listSavedOnly')}</Text> : null}
-            </Banner>
+          {notice ? (
+            <div ref={outcome} tabIndex={-1} style={{ outline: 'none' }}>
+              {notice.tone === 'success' ? (
+                <Banner tone="success">
+                  <Text as="p">{t('state.saved')}</Text>
+                </Banner>
+              ) : (
+                <Banner tone="critical" title={t('state.saveFailed')}>
+                  <Text as="p">{t(notice.error.message, notice.error.messageValues)}</Text>
+                  {notice.storesSaved ? <Text as="p">{t('platform.module.listSavedOnly')}</Text> : null}
+                </Banner>
+              )}
+            </div>
           ) : null}
 
           {module.switchable ? (
@@ -213,10 +270,15 @@ export function PlatformModuleDetail({
                   onChange={(next) => {
                     setState(next);
                     setReasonMissing(false);
+                    setStoresMissing(false);
                     setNotice(null);
                   }}
                 />
-                {state === 'off' ? (
+                {neverReleased ? (
+                  <Text as="p" tone="subdued">
+                    {t('platform.module.neverReleased')}
+                  </Text>
+                ) : state === 'off' ? (
                   <div id="module-reason">
                     <TextField
                       label={t('platform.module.reason')}
@@ -260,6 +322,7 @@ export function PlatformModuleDetail({
 
           {module.switchable && state === 'selected' ? (
             <ModuleStorePicker
+              missing={storesMissing && reachesNobody}
               saved={saved}
               added={added}
               removed={removed}
@@ -359,7 +422,7 @@ function Related({
                 {entry ? (
                   <InlineStack gap="200">
                     <Link url={`/platform/modules/${encodeURIComponent(id)}`}>{entry.label}</Link>
-                    <ReleaseStateBadge state={entry.releaseState} />
+                    <ReleaseStateBadge state={entry.releaseState} decided={entry.decided} />
                   </InlineStack>
                 ) : (
                   <Text>{id}</Text>
