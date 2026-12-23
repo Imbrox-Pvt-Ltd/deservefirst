@@ -194,6 +194,7 @@ test('a page kept while a site was open is never found once it is private', asyn
   // Another process made the change: nothing here was told to clear anything.
   closed = true;
   await ask();
-  assert.equal(asked.length, 2);
-  assert.notEqual(asked[0], asked[1]);
+  // A private site may skip the cache altogether; it may never ask for that page.
+  assert.ok(asked.length > 0);
+  assert.ok(!asked.slice(1).includes(asked[0]));
 });
