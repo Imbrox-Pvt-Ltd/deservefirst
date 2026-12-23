@@ -139,6 +139,26 @@ describe('the way in', () => {
     assert.equal(store.data.handle, handle);
   });
 
+  test("a new account cannot open its first store in somebody else's organisation", async (t) => {
+    if (!reachable) return t.skip();
+
+    const { data: flow } = await (await post('/auth/login', { email: fresh() })).json();
+    const cookie = sessionFrom(
+      await post('/auth/login', { rid: flow.rid, newPassword: 'a-perfectly-fine-passphrase' }),
+    );
+    const handle = `guest-${Math.random().toString(36).slice(2, 8)}`;
+    const store = await (
+      await post('/stores', { name: 'Guest Store', handle, organizationId: 'seed-org' }, cookie)
+    ).json();
+    assert.deepEqual(store.errors, [], JSON.stringify(store.errors));
+
+    const switched = await post('/auth/switch-store', { storeId: store.data.id }, cookie);
+    assert.equal(switched.status, 200);
+    const organization = await (await get('/auth/organization', cookie)).json();
+    assert.notEqual(organization.data.id, 'seed-org');
+    assert.equal(organization.data.name, 'Guest Store', 'the store brings its own organisation');
+  });
+
   test('a wrong password is refused without saying which field was wrong', async (t) => {
     if (!reachable) return t.skip();
 
