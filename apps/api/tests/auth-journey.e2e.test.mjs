@@ -443,7 +443,8 @@ describe("a new owner's permissions", () => {
      * rendered empty and every list refused. Then the deeper one — the owner
      * role was built from CORE permissions only, so `catalog.read`, declared by
      * the catalog module, reached no role at all. Reading a module-owned
-     * collection is the assertion that covers both.
+     * collection is the assertion that covers both: pages, which the content
+     * module owns and every install has, and products wherever they are on.
      */
     const account = await newAccountSession();
     const handle = `owner-${Math.random().toString(36).slice(2, 8)}`;
@@ -458,9 +459,18 @@ describe("a new owner's permissions", () => {
     ).json();
     assert.deepEqual(scoped.errors, [], JSON.stringify(scoped.errors));
 
-    const products = await get('/catalog/products?limit=1', account.cookie);
-    const body = await products.json();
-    assert.equal(products.status, 200, JSON.stringify(body));
-    assert.deepEqual(body.errors ?? [], [], 'the owner must be able to read products');
+    const read = async (path) => {
+      const answer = await get(path, account.cookie);
+      return { status: answer.status, errors: (await answer.json()).errors ?? [] };
+    };
+    assert.deepEqual(await read('/content/pages?limit=1'), { status: 200, errors: [] }, 'the owner must be able to read pages');
+
+    const products = await read('/catalog/products?limit=1');
+    if (products.errors[0]?.reason === 'access.denied.moduleDisabledPlatform') {
+      // The operator's switch, not the owner's role: the first release has no products.
+      t.diagnostic('products were not read: the catalog module is switched off on this install');
+      return;
+    }
+    assert.deepEqual(products, { status: 200, errors: [] }, 'the owner must be able to read products');
   });
 });
