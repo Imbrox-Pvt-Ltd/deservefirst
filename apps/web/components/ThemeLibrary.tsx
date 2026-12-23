@@ -41,6 +41,7 @@ import { themeMessage } from '../lib/theme-messages';
 import { uploadThemeArchive } from '../lib/upload-file';
 import { ActionMenu } from './theme-editor/ActionMenu';
 import { Glyph } from './theme-editor/glyphs';
+import { useStoreTime } from './StoreTime';
 
 export interface ThemeDto {
   readonly id: string;
@@ -52,8 +53,6 @@ export interface ThemeDto {
 
 export interface ThemeLibraryProps {
   readonly handle: string;
-  /** The reader's language, so a date is written the way they write one. */
-  readonly locale: string;
   readonly themes: readonly ThemeDto[];
   /** Said first while visitors cannot see any of these themes. */
   readonly privacy?: ReactNode;
@@ -72,9 +71,10 @@ interface Notice {
   readonly details?: readonly string[];
 }
 
-export function ThemeLibrary({ handle, locale, themes, privacy }: ThemeLibraryProps) {
+export function ThemeLibrary({ handle, themes, privacy }: ThemeLibraryProps) {
   const t = useTranslate();
   const router = useRouter();
+  const when = useStoreTime();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [name, setName] = useState('');
@@ -194,7 +194,7 @@ export function ThemeLibrary({ handle, locale, themes, privacy }: ThemeLibraryPr
             </InlineStack>
             {theme.updatedAt ? (
               <Text as="p" tone="subdued" variant="bodySm">
-                {t('themes.library.savedAt', { date: formatDate(theme.updatedAt, locale) })}
+                {t('themes.library.savedAt', { date: when(theme.updatedAt, { withTime: true }) })}
               </Text>
             ) : null}
           </BlockStack>
@@ -397,15 +397,4 @@ export function ThemeLibrary({ handle, locale, themes, privacy }: ThemeLibraryPr
       </Modal>
     </Page>
   );
-}
-
-/** In UTC, because the server renders it first and both must write the same. */
-function formatDate(iso: string, locale: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).format(date);
 }

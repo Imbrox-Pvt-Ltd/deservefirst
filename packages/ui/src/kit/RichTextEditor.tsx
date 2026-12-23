@@ -29,7 +29,7 @@ import { BlockStack } from './Stack';
 import { Text } from './Text';
 import {
   IDLE_STATE, applyInlineStyle, applyMark, clearFormatting, closest, deleteSelection, editTable,
-  ensureBlocks, ensureTail, indentList, insertHtml, isEmptyBlock, neighbourCell, outdentList,
+  ensureBlocks, ensureTail, imageIn, indentList, insertHtml, isEmptyBlock, neighbourCell, outdentList,
   readState, removeLink, setAlignment, setBlock, setInlineStyle, setLink, tableHtml, toggleList,
   toggleMark, toggleQuote, withBracket,
   type BlockTag, type Bracket, type EditorState, type InlineStyle, type Mark,
@@ -85,6 +85,8 @@ export function RichTextEditor({
   const lastRange = useRef<Range | null>(null);
   /** Formatting asked for with nothing selected; the next typed text gets it. */
   const pending = useRef<Pending>({});
+  /** An input method is building a word: the caret moves, but nobody moved it. */
+  const composing = useRef(false);
   const image = useRef<HTMLImageElement | null>(null);
 
   const [state, setState] = useState<EditorState>(IDLE_STATE);
@@ -93,6 +95,12 @@ export function RichTextEditor({
   const [source, setSource] = useState(false);
   const [empty, setEmpty] = useState(value === '');
   const [notice, setNotice] = useState('');
+  /**
+   * Not editable until this code is running. A browser shows the server's page
+   * before its scripts arrive, and words typed into it then were thrown away.
+   */
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
 
   const embedLabel = useCallback(
     (title: string) => (title ? t('richtext.video.named', { title }) : t('richtext.video')),
@@ -280,11 +288,14 @@ export function RichTextEditor({
   handlers.current = { mark, step };
 
   useEffect(() => {
+    // Without this Enter makes a `<div>`, which reads as no paragraph at all.
+    // Firefox takes it only while something on the page can be edited.
+    if (ready && !disabled) document.execCommand('defaultParagraphSeparator', false, 'p');
+  }, [ready, disabled]);
+
+  useEffect(() => {
     const root = surface.current;
     if (!root) return;
-    // Without this Enter makes a `<div>`, which reads as no paragraph at all.
-    document.execCommand('defaultParagraphSeparator', false, 'p');
-
     const applyPending = (nodes: readonly Node[]) => {
       const asked = pending.current;
       pending.current = {};
@@ -355,10 +366,19 @@ export function RichTextEditor({
       const { inputType, isComposing } = event as InputEvent;
       if (isComposing) return;
       if (inputType?.startsWith('delete') || inputType === 'insertParagraph') stripBrowserStyles(root);
+      if (inputType === 'insertParagraph' || inputType === 'insertLineBreak') {
+        // Formatting asked for on this line is still wanted on the next one.
+        lastRange.current = currentRange()?.cloneRange() ?? null;
+      }
       commit(inputType === 'insertText' || Boolean(inputType?.startsWith('delete')));
     };
 
+    const compose = () => {
+      composing.current = true;
+    };
+
     const composed = (event: CompositionEvent) => {
+      composing.current = false;
       const range = currentRange();
       const node = range?.startContainer;
       // An input method cannot be intercepted, so its text is marked afterwards.
@@ -384,18 +404,20 @@ export function RichTextEditor({
         before.startContainer === range.startContainer && before.startOffset === range.startOffset &&
         before.endContainer === range.endContainer && before.endOffset === range.endOffset;
       if (same) return;
-      pending.current = {};
+      if (!composing.current) pending.current = {};
       lastRange.current = range.cloneRange();
       refresh();
     };
 
     root.addEventListener('beforeinput', beforeInput);
     root.addEventListener('input', input);
+    root.addEventListener('compositionstart', compose);
     root.addEventListener('compositionend', composed);
     document.addEventListener('selectionchange', selectionChange);
     return () => {
       root.removeEventListener('beforeinput', beforeInput);
       root.removeEventListener('input', input);
+      root.removeEventListener('compositionstart', compose);
       root.removeEventListener('compositionend', composed);
       document.removeEventListener('selectionchange', selectionChange);
     };
@@ -465,6 +487,14 @@ export function RichTextEditor({
     }
 
     if (key === 'Enter' && !shiftKey && range.collapsed) {
+      // An empty item in a nested list is how somebody goes back up a level. Browsers
+      // do it differently, and not all of them well.
+      const item = closest(range.startContainer, root, ['LI']);
+      if (item && item.parentElement?.parentElement?.tagName === 'LI' && isEmptyBlock(item)) {
+        event.preventDefault();
+        edit(outdentList);
+        return;
+      }
       // An empty line at the end of a quote is how somebody says they are done.
       const paragraph = closest(range.startContainer, root, ['P']);
       const quote = paragraph?.parentElement;
@@ -569,10 +599,25 @@ export function RichTextEditor({
     }
   };
 
-  /** Runs once the dialog has gone, because the surface cannot take focus before. */
+  /**
+   * Runs once the dialog has gone, because the surface cannot take focus before.
+   *
+   * A closing dialog gives focus back to where it was. Where a click on a tool
+   * leaves focus in the text, that is the text, and the browser puts the caret
+   * at its start. So the place is held here and put back first.
+   */
   const afterDialog = (act: () => void) => {
+    const held = lastRange.current?.cloneRange();
     setDialog(null);
-    requestAnimationFrame(act);
+    requestAnimationFrame(() => {
+      const root = surface.current;
+      if (!root) return;
+      if (held && root.contains(held.commonAncestorContainer)) {
+        root.focus({ preventScroll: true });
+        select(held);
+      }
+      act();
+    });
   };
   const closeDialog = () => {
     image.current = null;
@@ -582,10 +627,7 @@ export function RichTextEditor({
   /** The one image the selection holds, so its button edits rather than inserts. */
   const selectedImage = (): HTMLImageElement | null => {
     const range = currentRange() ?? lastRange.current;
-    if (!range || range.startContainer !== range.endContainer) return null;
-    if (range.endOffset - range.startOffset !== 1) return null;
-    const node = range.startContainer.childNodes[range.startOffset] as Element | undefined;
-    return node?.tagName === 'IMG' ? (node as HTMLImageElement) : null;
+    return range ? imageIn(range) : null;
   };
 
   // --- drawing --------------------------------------------------------------------
@@ -633,7 +675,7 @@ export function RichTextEditor({
           aria-describedby={describedBy || undefined}
           aria-invalid={error ? true : undefined}
           aria-disabled={disabled || undefined}
-          contentEditable={!disabled}
+          contentEditable={ready && !disabled}
           suppressContentEditableWarning
           spellCheck
           hidden={source}

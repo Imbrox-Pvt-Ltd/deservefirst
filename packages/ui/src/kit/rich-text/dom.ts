@@ -39,7 +39,7 @@ export type ListTag = 'ul' | 'ol';
 
 const isElement = (node: Node | null): node is HTMLElement => node?.nodeType === 1;
 const isText = (node: Node | null): node is Text => node?.nodeType === 3;
-const isBlockLike = (node: Node | null): boolean =>
+export const isBlockLike = (node: Node | null): boolean =>
   isElement(node) && (BLOCK_TAGS.has(node.tagName) || STRUCTURE_TAGS.has(node.tagName));
 const isEmbed = (node: Node | null): boolean =>
   isElement(node) && node.hasAttribute(EMBED_ATTRIBUTE);
@@ -680,6 +680,11 @@ export function insertHtml(root: HTMLElement, range: Range, html: string): Range
     const nodes = childrenOf(content);
     const lastNode = nodes[nodes.length - 1];
     if (!lastNode) return;
+    // A new, empty table is there to be filled in, from its first cell.
+    const firstCell =
+      isElement(lastNode) && lastNode.tagName === 'TABLE' && nodes.length === 1 && (lastNode.textContent ?? '') === ''
+        ? lastNode.querySelector('th, td')
+        : null;
     const block = closestBlock(start, root);
     for (const filler of block && isEmptyBlock(block) ? elementsIn(block, 'br') : []) filler.remove();
 
@@ -693,6 +698,7 @@ export function insertHtml(root: HTMLElement, range: Range, html: string): Range
       } else {
         start.before(...nodes);
       }
+      firstCell?.prepend(start, end);
       return;
     }
 
@@ -720,6 +726,7 @@ export function insertHtml(root: HTMLElement, range: Range, html: string): Range
       fill(tail);
     }
     ensureTail(root);
+    firstCell?.prepend(start, end);
   });
 }
 
@@ -835,13 +842,23 @@ export interface EditorState {
   readonly link: LinkValue | null;
   readonly canIndent: boolean;
   readonly inTable: boolean;
+  /** The selection is one image and nothing else. */
+  readonly onImage: boolean;
   readonly plainTable: boolean;
 }
 
 export const IDLE_STATE: EditorState = {
   bold: false, italic: false, underline: false, block: 'p', alignment: 'left', list: null,
-  quote: false, link: null, canIndent: false, inTable: false, plainTable: false,
+  quote: false, link: null, canIndent: false, inTable: false, onImage: false,
+  plainTable: false,
 };
+
+/** The one image a selection holds, or null. */
+export function imageIn(range: Range): HTMLImageElement | null {
+  if (range.startContainer !== range.endContainer || range.endOffset - range.startOffset !== 1) return null;
+  const node = range.startContainer.childNodes[range.startOffset];
+  return isElement(node ?? null) && (node as Element).tagName === 'IMG' ? (node as HTMLImageElement) : null;
+}
 
 export function readState(root: HTMLElement, range: Range): EditorState {
   let node: Node = range.startContainer;
@@ -873,6 +890,7 @@ export function readState(root: HTMLElement, range: Range): EditorState {
       : null,
     canIndent: canIndent(node, root),
     inTable: Boolean(cellOf(node, root)),
+    onImage: imageIn(range) !== null,
     plainTable: isPlainTable(node, root),
   };
 }

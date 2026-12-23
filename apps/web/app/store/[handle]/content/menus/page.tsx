@@ -8,7 +8,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
-import { apiFetch, refusal, withSearch } from '../../../../../lib/api';
+import { apiFetch, refusal, withSearch, withTotal } from '../../../../../lib/api';
 import { currentSession, listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
@@ -35,11 +35,12 @@ export default async function MenusPage({
 
   try {
     const response = await apiFetch<Record<string, unknown>[]>(
-      withSearch('/content/menus', query),
+      withSearch('/content/menus', withTotal(query)),
     );
 
     const connection = {
       nodes: response.data as ({ id: string } & Record<string, unknown>)[],
+      totalCount: response.meta.pagination?.totalCount,
       pageInfo: response.meta.pagination ?? {
         hasNextPage: false,
         hasPreviousPage: false,

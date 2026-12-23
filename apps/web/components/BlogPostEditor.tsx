@@ -19,7 +19,7 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 
-import { storefrontPaths, storePaths } from '@deservefirst/contracts';
+import { isRichTextBlank, storefrontPaths, storePaths, wouldShowNothing } from '@deservefirst/contracts';
 import {
   Badge, BlockStack, Box, Button, Card, InlineStack, Link, Layout, Modal, Page, RichTextEditor, Select,
   Text, TextField, useTranslate,
@@ -30,7 +30,7 @@ import {
 } from '../app/actions/content-admin';
 import { readArticleTranslations } from '../app/actions/content-editing';
 import {
-  isBlank, listingForm, plainText, postVisibility, postVisibilityPatch, REDIRECT_CHOICE_READY,
+  contentToShow, listingForm, plainText, postVisibility, postVisibilityPatch, REDIRECT_CHOICE_READY,
   type BlogRecord, type ContentRights, type ListingForm, type PostAuthor, type PostImage, type PostRecord,
   type SavedRevision,
   type StoreClock, type VisibilityValue,
@@ -167,8 +167,7 @@ export function BlogPostEditor({
     if (form.title.trim() === '') {
       return setRefusal({ field: 'title', reason: 'cms.title.required' });
     }
-    const goesLive = form.visibility.state === 'visible' || form.visibility.at !== '';
-    if (goesLive && isBlank(form.body)) {
+    if (wouldShowNothing(contentToShow(form, form.image), record && contentToShow(base, base.image))) {
       return setRefusal({ field: 'body', reason: 'cms.body.required' });
     }
 
@@ -183,7 +182,7 @@ export function BlogPostEditor({
     const patch: Record<string, unknown> = {
       ...(changed('title') ? { title: form.title.trim() } : {}),
       ...(changed('body') ? { body: form.body } : {}),
-      ...(changed('excerpt') ? { excerpt: isBlank(form.excerpt) ? null : form.excerpt } : {}),
+      ...(changed('excerpt') ? { excerpt: isRichTextBlank(form.excerpt) ? null : form.excerpt } : {}),
       ...(record ? (moved ? { handle: form.handle.trim() } : {}) : form.handle.trim() ? { handle: form.handle.trim() } : {}),
       ...(form.blogId && changed('blogId') ? { blogId: form.blogId } : {}),
       ...(record
@@ -321,6 +320,10 @@ export function BlogPostEditor({
                     url: `${storePaths.article(handle, record.id)}/preview`,
                     external: true,
                   }]),
+              {
+                content: t('comments.manage'),
+                url: `/store/${handle}/content/comments?query=${encodeURIComponent(`postId:${record.id}`)}`,
+              },
               ...(rights.manage
                 ? [
                     { content: t('page.duplicate'), onAction: duplicate, disabled: pending },
@@ -585,6 +588,7 @@ export function BlogPostEditor({
         open={deleting}
         title={t('cms.post.delete.title', { title: record?.title ?? '' })}
         body={t('cms.post.delete.body')}
+        linked={{ target: 'article', id: record?.id }}
         run={() => deletePost(record!.id)}
         onClose={() => setDeleting(false)}
         onDone={() => {

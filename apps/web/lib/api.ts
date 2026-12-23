@@ -6,6 +6,7 @@
  * Layer: web/lib.
  */
 
+import { LIST_QUERY_PARAMS } from '@deservefirst/contracts';
 import { cookies, headers } from 'next/headers';
 
 import { SESSION_COOKIE } from './auth-entry';
@@ -135,6 +136,13 @@ async function inTheirLanguage(key: string, params?: Readonly<Record<string, str
 export function withSearch(path: string, search: URLSearchParams | string): string {
   const query = typeof search === 'string' ? search : search.toString();
   return query ? `${path}?${query}` : path;
+}
+
+/** The same list, also asking how many there are on every page together. */
+export function withTotal(search: URLSearchParams): URLSearchParams {
+  const query = new URLSearchParams(search);
+  query.set(LIST_QUERY_PARAMS.total, 'true');
+  return query;
 }
 
 /**

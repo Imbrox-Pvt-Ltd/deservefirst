@@ -124,6 +124,7 @@ export function Modal({
         // The admin frame stretches its last child to the window; a dialog rendered
         // there is not the page and keeps its own height.
         minHeight: 0,
+        overflowWrap: 'anywhere',
         boxShadow: '0 12px 40px rgba(0,0,0,0.24)',
       }}
     >

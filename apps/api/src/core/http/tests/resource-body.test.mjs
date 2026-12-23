@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { parseResourceBody, ResourceBodyError } from '../resource-body.ts';
+import { parseResourceBody, ResourceBodyError } from '../../../../dist/core/http/resource-body.js';
 
 const productLike = {
   name: 'Product',
