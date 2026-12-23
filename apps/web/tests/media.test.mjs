@@ -82,7 +82,23 @@ test('a video has its own limit', () => {
   const limits = { maxBytes: 20, maxVideoBytes: 1024 };
   assert.equal(media.sizeRefusal({ size: 1000, type: 'video/mp4' }, limits), null);
   assert.equal(media.sizeRefusal({ size: 1000, type: 'image/png' }, limits).reason, 'files.error.tooLarge');
-  assert.equal(media.sizeText(1024 ** 3, 'en-US'), '1 GB');
+  assert.equal(media.sizeText(1024 ** 3, 'en-US'), '1\u00a0GB');
+});
+
+test('a size reads properly at 0 and 1, and is the same text on the server and in a browser', () => {
+  const stored = (bytes, locale, words) =>
+    words[`files.storage.used.${media.sizePlural(bytes, locale)}`].replace('{used}', media.sizeText(bytes, locale)).replaceAll('\u00a0', ' ');
+  const sizes = [0, 1, 2, 1.2 * 1024 ** 2, 42 * 1024];
+  assert.deepEqual(sizes.map((size) => stored(size, 'fr', FR)),
+    ['0 octet stocké', '1 octet stocké', '2 octets stockés', '1,2 Mo stocké', '42 ko stockés']);
+  assert.deepEqual(sizes.map((size) => stored(size, 'en', EN)),
+    ['0 bytes stored', '1 byte stored', '2 bytes stored', '1.2 MB stored', '42 kB stored']);
+  assert.deepEqual([0, 1, 2].map((count) => FR[`files.count.${media.pluralOf(count, 'fr')}`]), ['{count} fichier', '{count} fichier', '{count} fichiers']);
+  assert.deepEqual([0, 1, 2].map((count) => EN[`files.count.${media.pluralOf(count, 'en')}`]), ['{count} files', '{count} file', '{count} files']);
+  // Which space goes before the unit varies by engine; only one kind may leave here.
+  for (const locale of ['fr', 'fr-CA', 'en']) for (const size of [5, 1023 * 1024]) {
+    assert.doesNotMatch(media.sizeText(size, locale), /[^\S\u00a0]/);
+  }
 });
 
 test('every filter value, use and refusal is written in both languages', () => {

@@ -195,7 +195,7 @@ export function FileDetails({
                     file.mimeType,
                     file.width && file.height ? `${file.width} × ${file.height}` : null,
                     sizeText(file.sizeBytes, locale),
-                    new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(file.createdAt)),
+                    new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(file.createdAt)),
                   ]
                     .filter(Boolean)
                     .join(' · ')}

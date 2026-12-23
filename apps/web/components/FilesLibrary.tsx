@@ -44,6 +44,8 @@ import {
   USED_IN,
   failureText,
   searchOf,
+  pluralOf,
+  sizePlural,
   sizeText,
   type FileLimitsDto,
   type FilePageDto,
@@ -200,9 +202,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
             <Box padding="200">
               <InlineStack align="space-between" blockAlign="center" gap="200">
                 <Text as="span" variant="bodySm" tone="subdued">
-                  {files.total === 1
-                    ? t('files.count.one', { count: 1 })
-                    : t('files.count.many', { count: files.total })}
+                  {t(`files.count.${pluralOf(files.total, locale)}`, { count: files.total })}
                 </Text>
                 <InlineStack gap="200" blockAlign="center">
                   <Select
@@ -350,11 +350,11 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
 
           <Text as="p" variant="bodySm" tone="subdued">
             {limits.quotaBytes
-              ? t('files.storage.of', {
+              ? t(`files.storage.of.${sizePlural(limits.usedBytes, locale)}`, {
                   used: sizeText(limits.usedBytes, locale),
                   quota: sizeText(limits.quotaBytes, locale),
                 })
-              : t('files.storage.used', { used: sizeText(limits.usedBytes, locale) })}
+              : t(`files.storage.used.${sizePlural(limits.usedBytes, locale)}`, { used: sizeText(limits.usedBytes, locale) })}
             {` · ${t('files.upload.limit', {
               size: sizeText(limits.maxBytes, locale),
               video: sizeText(limits.maxVideoBytes, locale),

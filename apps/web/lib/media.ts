@@ -169,23 +169,36 @@ export function sizeRefusal(
   return { error: '', reason: 'files.error.tooLarge', params: { megabytes: Math.floor(limit / MB) } };
 }
 
+/** Which form a counted word takes. French treats 0 and 1.5 as one; English only 1. */
+export function pluralOf(count: number, locale: string): 'one' | 'many' {
+  return new Intl.PluralRules(locale, { maximumFractionDigits: 1 }).select(count) === 'one' ? 'one' : 'many';
+}
+
+const UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const;
+
+function measured(bytes: number): { readonly value: number; readonly unit: (typeof UNITS)[number]; readonly digits: number } {
+  const step = bytes < 1024 ? 0 : bytes < MB ? 1 : bytes < 1024 * MB ? 2 : 3;
+  const digits = step >= 2 ? 1 : 0;
+  return { value: Number((bytes / 1024 ** step).toFixed(digits)), unit: UNITS[step]!, digits };
+}
+
 /** A size in the reader's own units: "1.2 MB" in English, "1,2 Mo" in French. */
 export function sizeText(bytes: number, locale: string): string {
-  const [value, unit] =
-    bytes < 1024
-      ? [bytes, 'byte']
-      : bytes < MB
-        ? [bytes / 1024, 'kilobyte']
-        : bytes < 1024 * MB
-          ? [bytes / MB, 'megabyte']
-          : [bytes / (1024 * MB), 'gigabyte'];
+  const { value, unit, digits } = measured(bytes);
   return new Intl.NumberFormat(locale, {
     style: 'unit',
     unit,
     unitDisplay: unit === 'byte' ? 'long' : 'short',
-    maximumFractionDigits: unit === 'megabyte' || unit === 'gigabyte' ? 1 : 0,
-  }).format(value);
+    maximumFractionDigits: digits,
+  })
+    .format(value)
+    // Browsers and the server disagree about which space French puts here, and
+    // a page that differs by one character is drawn twice.
+    .replace(/\s/g, '\u00a0');
 }
+
+/** The form of a word that agrees with a size as it is written. */
+export const sizePlural = (bytes: number, locale: string) => pluralOf(measured(bytes).value, locale);
 
 /** Formats a browser draws that the server can also make a smaller copy of. */
 export const isRaster = (mimeType: string) => /^image\/(png|jpeg|gif|webp)$/.test(mimeType);
