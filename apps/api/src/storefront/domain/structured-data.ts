@@ -19,6 +19,8 @@
  * Layer: domain (pure).
  */
 
+import { plainText } from './plain-text';
+
 export interface ProductSeoInput {
   readonly title: string;
   readonly description?: string | null;
@@ -52,14 +54,6 @@ function decimalFromMinor(minor: number, exponent = 2): string {
   const whole = digits.slice(0, digits.length - exponent);
   const fraction = exponent === 0 ? '' : `.${digits.slice(digits.length - exponent)}`;
   return `${negative ? '-' : ''}${whole}${fraction}`;
-}
-
-/** Plain text from HTML, for a description field that must not carry markup. */
-function plainText(html: string): string {
-  return html
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 export function productJsonLd(product: ProductSeoInput): Record<string, unknown> {
@@ -136,7 +130,8 @@ export function organizationJsonLd(shop: OrganizationInput): Record<string, unkn
 export interface ArticleSeoInput {
   readonly title: string;
   readonly url: string;
-  readonly excerpt?: string | null;
+  /** Words, not markup: the same ones the page's meta description carries. */
+  readonly description?: string | null;
   readonly author?: string | null;
   readonly image?: string | null;
   readonly publishedAt?: string | null;
@@ -156,7 +151,7 @@ export function articleJsonLd(article: ArticleSeoInput): Record<string, unknown>
   };
   if (article.publisher) data.publisher = { '@type': 'Organization', name: article.publisher };
   if (article.locale) data.inLanguage = article.locale;
-  if (article.excerpt) data.description = plainText(article.excerpt);
+  if (article.description) data.description = article.description;
   if (article.author) data.author = { '@type': 'Person', name: article.author };
   if (article.image) data.image = article.image;
   if (article.publishedAt) data.datePublished = article.publishedAt;

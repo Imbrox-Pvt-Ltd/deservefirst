@@ -2560,7 +2560,7 @@ export class StorefrontHandler {
         articleJsonLd({
           title: article.title,
           url: canonicalUrl,
-          excerpt: description,
+          description,
           author: article.author,
           image: seo.image ?? null,
           publishedAt: article.publishedAt,

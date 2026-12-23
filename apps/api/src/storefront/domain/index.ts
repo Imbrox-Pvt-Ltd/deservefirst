@@ -31,6 +31,7 @@ export * from './comment-form';
 export * from './csp';
 export * from './drops';
 export * from './page-cache';
+export * from './plain-text';
 export * from './public-writes';
 export * from './domains';
 export * from './resource-search';

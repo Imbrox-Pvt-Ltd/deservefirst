@@ -24,6 +24,8 @@
  * Layer: domain (pure).
  */
 
+import { plainText } from './plain-text';
+
 /**
  * How long a description may be before it is cut.
  *
@@ -33,35 +35,6 @@
  * stops mid-syllable.
  */
 const MAX_LENGTH = 160;
-
-/**
- * Plain text from a rich-text field.
- *
- * Deliberately not a parser. A description is authored in the admin's editor
- * and stored as a small fragment; running it through a DOM to extract a
- * sentence would be a dependency and a startup cost for something a regular
- * expression handles. The failure mode of getting this slightly wrong is a
- * description with a stray character in it, not a broken page.
- *
- * Entities are decoded for the five that matter, because `&amp;` in a meta
- * description is what a search result then displays, character for character.
- */
-function plainText(html: string): string {
-  return html
-    // A block boundary is a word boundary: without this, "<p>One</p><p>Two</p>"
-    // becomes "OneTwo".
-    .replace(/<\/(p|div|li|h[1-6]|br)>/gi, ' ')
-    .replace(/<br\s*\/?>/gi, ' ')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 /**
  * A meta description from whatever the page has, or an empty string.
