@@ -49,7 +49,7 @@ export async function createDiscount(
     startsAt: string | null;
     endsAt: string | null;
     minimumSubtotalMinor: number | null;
-    usageLimit: number | null;
+    usageLimit: number | string | null;
   },
 ) {
   return call(handle, '', input);

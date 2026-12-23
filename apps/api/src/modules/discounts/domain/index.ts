@@ -272,7 +272,8 @@ export type DiscountRefusal =
   | 'discount.ended'
   | 'discount.usedUp'
   | 'discount.belowMinimum'
-  | 'discount.currencyMismatch';
+  | 'discount.currencyMismatch'
+  | 'discount.basketInvalid';
 
 /** Values a catalogue interpolates — dates and amounts as DATA, never prose. */
 export type DiscountRefusalParams = Readonly<Record<string, string | number>>;
@@ -326,6 +327,22 @@ export function evaluate(
     return { ok: false, reason: 'discount.usedUp', params: {} };
   }
   const basketCurrency = normaliseCurrency(input.currency);
+
+  if (!Number.isInteger(input.subtotalMinor) || input.subtotalMinor < 0) {
+    /**
+     * A basket is a whole number of minor units, and never negative.
+     *
+     * A negative subtotal used to come back as a negative amount — 10% of
+     * −500 is −50, then the cap at the basket became −500 — which is money
+     * moving the wrong way. An unreadable subtotal became `null` on the
+     * wire. Neither is a basket a code can price, and inventing zero would
+     * hide the caller's mistake as a successful evaluation.
+     *
+     * Checked after status, so a draft or archived code still answers
+     * `notActive` and `evaluateCode` can keep hiding those as `notValid`.
+     */
+    return { ok: false, reason: 'discount.basketInvalid', params: {} };
+  }
 
   if (
     discount.minimumSubtotalMinor !== null &&

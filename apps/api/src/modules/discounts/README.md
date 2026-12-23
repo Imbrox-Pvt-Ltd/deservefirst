@@ -21,6 +21,12 @@ the question a checkout asks — and the answer changes a total.
   fraction of one.
 - **A discount never exceeds the basket.** £20 off a £5 basket takes £5. A
   negative total is not a refund; it is a bug that reaches a payment provider.
+- **A basket is a whole number of minor units, and never negative.** A
+  negative subtotal used to evaluate as a negative amount; an unreadable one
+  used to evaluate as `null`. Neither is a price a code can take money off.
+- **A usage limit is a whole number, or it is refused.** Garbage used to be
+  stored as unlimited, because an unreadable limit became `null` and `null`
+  means without limit.
 - **A fixed amount needs a currency**, and refuses a basket in another one.
   Converting would be inventing a rate.
 - **Currencies are upper-cased.** `usd` and `USD` are the same currency to the

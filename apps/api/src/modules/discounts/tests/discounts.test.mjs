@@ -67,6 +67,35 @@ test('a discount never takes more than the basket holds', () => {
   assert.deepEqual(result, { ok: true, amountMinor: 500 });
 });
 
+test('a negative basket is refused rather than discounted the wrong way', () => {
+  /**
+   * 10% of −500 used to come back as −500: the percentage went negative, and
+   * the cap at the basket kept it there. A negative amount is not a discount;
+   * it is a surcharge the evaluate endpoint invented.
+   */
+  const percentage = evaluate(discount(), basket({ subtotalMinor: -500 }));
+  assert.equal(percentage.ok, false);
+  assert.equal(percentage.reason, 'discount.basketInvalid');
+  assert.deepEqual(percentage.params, {});
+
+  const fixed = evaluate(
+    discount({ kind: 'fixed', value: 500, currency: 'USD' }),
+    basket({ subtotalMinor: -100 }),
+  );
+  assert.equal(fixed.ok, false);
+  assert.equal(fixed.reason, 'discount.basketInvalid');
+});
+
+test('an unreadable basket is refused rather than priced as null', () => {
+  const result = evaluate(discount(), basket({ subtotalMinor: Number.NaN }));
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'discount.basketInvalid');
+});
+
+test('a zero basket still prices at zero rather than refusing', () => {
+  assert.deepEqual(evaluate(discount(), basket({ subtotalMinor: 0 })), { ok: true, amountMinor: 0 });
+});
+
 test('a fixed amount comes off exactly', () => {
   const result = evaluate(discount({ kind: 'fixed', value: 500, currency: 'USD' }), basket({ subtotalMinor: 2500 }));
   assert.deepEqual(result, { ok: true, amountMinor: 500 });

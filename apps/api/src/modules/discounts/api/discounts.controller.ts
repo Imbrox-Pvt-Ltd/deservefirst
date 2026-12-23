@@ -55,6 +55,27 @@ function intOf(value: unknown): number | null {
   return Number.isFinite(parsed) ? Math.trunc(parsed) : null;
 }
 
+/**
+ * A usage limit the merchant sent.
+ *
+ * Empty still means unlimited. Anything else is handed to the domain as a
+ * number it can refuse: `intOf` used to turn `"ten"` into `null`, and `null`
+ * means without limit — so a typo silently created an unlimited code. A
+ * fraction is left as a fraction for the same reason: truncating `1.9` to
+ * `1` stored a limit the merchant did not type.
+ */
+function usageLimitOf(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed === '') return null;
+    if (/^[+-]?\d+$/.test(trimmed)) return Number(trimmed);
+    return Number.NaN;
+  }
+  if (typeof value === 'number') return value;
+  return Number.NaN;
+}
+
 const isStatus = (value: unknown): value is DiscountStatus =>
   value === 'draft' || value === 'active' || value === 'archived';
 
@@ -88,7 +109,7 @@ export function discountsController(services: DiscountsServices): ModuleControll
             startsAt: dateOf(body.startsAt, 'startsAt'),
             endsAt: dateOf(body.endsAt, 'endsAt'),
             minimumSubtotalMinor: intOf(body.minimumSubtotalMinor),
-            usageLimit: intOf(body.usageLimit),
+            usageLimit: usageLimitOf(body.usageLimit),
           }),
         );
       },
