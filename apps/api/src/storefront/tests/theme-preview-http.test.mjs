@@ -96,7 +96,7 @@ test('a form is answered on the page it was sent from', async () => {
   assert.match(refused.body, /plain/);
 
   const elsewhere = await post('/contact', { ...form, return_to: 'https://evil.test/' });
-  assert.equal(elsewhere.headers.location, '/contact?posted=sent');
+  assert.equal(elsewhere.headers.location, '/?posted=sent', 'no page is served at /contact');
 });
 
 test('nobody else is told their message was sent', async () => {

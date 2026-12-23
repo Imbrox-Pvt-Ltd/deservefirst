@@ -1118,7 +1118,9 @@ export class StorefrontHandler {
      * A form posts to an action such as `/contact`, and that is an address with
      * no page behind it. Without this, a sent message was answered by a 404.
      */
-    const path = safeReturnPath(fields.return_to, input.path).split('?')[0] ?? '/';
+    const posted = canonicalPathOf(input.path);
+    const from = safeReturnPath(fields.return_to, posted === '/contact' ? '/' : posted);
+    const path = from.split('?')[0] ?? '/';
 
     /**
      * The budget, keyed by visitor AND store.
