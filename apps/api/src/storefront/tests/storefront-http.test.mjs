@@ -280,6 +280,14 @@ test('a closed store publishes neither its sitemap nor its feeds', async () => {
   }
 });
 
+test('a page asked for as a document nobody writes is not found, rather than HTML', async () => {
+  for (const path of ['/products/linen-shirt.json', '/products/linen-shirt.xml', '/blogs/news.rss', '/pages/about.json']) {
+    const response = await get('alpha.test', path);
+    assert.equal(response.status, 404, path);
+    assert.match(response.headers['content-type'], /^text\/plain/, path);
+  }
+});
+
 test('a renamed handle redirects once its old address is gone', async () => {
   const response = await get('alpha.test', '/products/old-shirt');
   assert.equal(response.status, 301);

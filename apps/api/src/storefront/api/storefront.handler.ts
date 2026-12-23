@@ -1379,7 +1379,12 @@ export class StorefrontHandler {
      * itself, rather than guessing from the path, also covers an area the store
      * does not have, which answers 404 like any other missing page.
      */
-    const page = await this.renderPage(store, input, path, undefined, route);
+    const page = asked?.format
+      ? // `.json`, `.rss` or `.xml` after an address asks for a document nobody
+        // writes here. It used to be answered with the page, as HTML. A
+        // merchant may still redirect it, to a feed that exists for one.
+        text(404, 'Not found')
+      : await this.renderPage(store, input, path, undefined, route);
     if (page.status !== 404) return page;
 
     const table = await this.redirectsOf(store, input);

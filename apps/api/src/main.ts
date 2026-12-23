@@ -7,7 +7,7 @@
  * Layer: transport.
  */
 
-import { discardRest } from './core/http';
+import { discardRest, errorStatusOf } from './core/http';
 import { createHash, randomUUID } from 'node:crypto';
 
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
@@ -4120,7 +4120,7 @@ async function start(): Promise<void> {
 
   app.setErrorHandler((error: unknown, request, reply) => {
     const requestId = (request.headers['x-request-id'] as string) ?? request.id;
-    const status = (error as { status?: number }).status ?? 500;
+    const status = errorStatusOf(error);
     const name = (error as { name?: string }).name ?? 'Error';
     const message = (error as { message?: string }).message ?? 'Unknown error';
 
