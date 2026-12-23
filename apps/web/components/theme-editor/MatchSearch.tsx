@@ -43,7 +43,8 @@ const ROWS = `
 /** The second line of a match: what it is stored as, and what tells it from another. */
 export function useMatchNote(type: string): (match: ResourceMatch) => string {
   const t = useTranslate();
-  return ({ handle, subtitle }) => {
+  return ({ handle: held, now, subtitle }) => {
+    const handle = now ?? held;
     if (type === 'content_field') return `${handle} · ${t(`metaobject.fieldType.${subtitle ?? ''}`)}`;
     return subtitle ? `${handle} · ${subtitle}` : handle;
   };
@@ -89,6 +90,12 @@ export function MatchSearch({
   }, [type, term, asked]);
 
   const offered = (found ?? []).filter((match) => !without.includes(match.handle));
+
+  const pick = (match: ResourceMatch) => {
+    // A chosen row leaves a list, and the keyboard must not be left with nothing.
+    box.current?.querySelector('input')?.focus();
+    onPick(match);
+  };
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape' && onClose) {
@@ -141,7 +148,7 @@ export function MatchSearch({
           </div>
           <BlockStack gap="100">
             {offered.map((match) => (
-              <button key={match.handle} type="button" className="match-row" onClick={() => onPick(match)}>
+              <button key={match.handle} type="button" className="match-row" onClick={() => pick(match)}>
                 <MatchLine match={match} note={note(match)} type={type} />
               </button>
             ))}

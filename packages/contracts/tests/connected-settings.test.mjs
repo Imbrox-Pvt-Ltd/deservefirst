@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  canConnect, fieldFits, fixedKey, isConnected, partsOfSetting, readSource, settingOfFixedKey, sourcesIn, writeSource,
+  canConnect, fieldFits, fixedKey, isConnected, partsOfSetting, plainKind, readSource, settingOfFixedKey, sourcesIn, writeSource,
 } from '../dist/index.js';
 
 const SOURCES = [
@@ -64,6 +64,7 @@ test('a setting shows only the fields that fit it', () => {
   const wrong = [['text', 'rich_text'], ['url', 'single_line_text'], ['color', 'url'], ['image_picker', 'list.file_reference'], ['page', 'blog_reference'], ['checkbox', 'boolean']];
   for (const [setting, kind] of wrong) assert.equal(fieldFits(setting, kind), false, `${setting} ${kind}`);
   assert.equal(canConnect('constructor'), false);
+  assert.deepEqual(['single_line_text_field', 'list.number_integer', 'url'].map(plainKind), ['single_line_text', 'list.integer', 'url']);
   assert.equal(isConnected('checkbox', '{{ metaobject.title.value }}'), false);
 });
 

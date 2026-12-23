@@ -104,7 +104,7 @@ export function ConnectedSetting({
   const t = useTranslate();
   const label = setting.label ?? setting.id ?? '';
   return (
-    <div role="group" aria-label={label}>
+    <div role="group" aria-label={label} data-connect>
       <BlockStack gap="150">
         <Text as="span" variant="bodyMd">
           {label}

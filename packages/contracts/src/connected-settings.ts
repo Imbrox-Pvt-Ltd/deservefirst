@@ -59,7 +59,7 @@ export const isTextSetting = (setting: string): boolean => WORDS.has(setting);
 export const fieldKindsFor = (setting: string): readonly string[] => (canConnect(setting) ? FITS[setting]! : []);
 
 /** `number_integer` and `single_line_text_field` are what themes call the same kinds. */
-const plainKind = (type: string): string => {
+export const plainKind = (type: string): string => {
   const item = itemKind(type).replace(/_field$/, '').replace(/^number_/, '');
   return isListKind(type) ? `list.${item}` : item;
 };

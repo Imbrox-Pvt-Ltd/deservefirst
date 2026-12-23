@@ -13,6 +13,8 @@
 import { apiFetch } from '../../lib/api';
 
 export interface ResourceMatch {
+  /** What it is called now, when the setting still names it by an older handle. */
+  readonly now?: string;
   readonly handle: string;
   readonly title: string;
   readonly subtitle: string | null;

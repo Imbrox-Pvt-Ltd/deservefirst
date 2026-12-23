@@ -42,6 +42,9 @@ export function SettingRow({
   const { id } = setting;
   const value = id ? (values[id] ?? setting.default) : undefined;
 
+  /** The button that was pressed is replaced, and the keyboard goes on from what took its place. */
+  const focusOn = (what: string) => setTimeout(() => row.current?.querySelector<HTMLElement>(what)?.focus());
+
   const input = (
     <SettingInput
       setting={setting}
@@ -72,14 +75,13 @@ export function SettingRow({
             onChange={() => setConnecting(true)}
             onDisconnect={() => {
               onChange(id, kept ?? (setting.type.endsWith('_list') ? [] : ''));
-              // The button that was pressed goes with the field.
-              setTimeout(() => row.current?.querySelector<HTMLElement>('input, textarea, button')?.focus());
+              focusOn('input, textarea, button');
             }}
           />
         ) : null}
         {alone ? null : input}
         {connected ? null : (
-          <div>
+          <div data-connect>
             <Button
               size="slim"
               variant="tertiary"
@@ -95,11 +97,15 @@ export function SettingRow({
           <ConnectDialog
             setting={setting}
             about={about}
-            onClose={() => setConnecting(false)}
+            onClose={() => {
+              setConnecting(false);
+              focusOn('[data-connect] button');
+            }}
             onConnect={(source) => {
               if (!connected) onChange(fixedKey(id), value ?? null);
               onChange(id, source);
               setConnecting(false);
+              focusOn('[data-connect] button');
             }}
           />
         ) : null}

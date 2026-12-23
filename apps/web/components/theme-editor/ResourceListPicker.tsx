@@ -156,7 +156,6 @@ export function ResourceListPicker({
                   </Button>
                   <Button
                     size="slim"
-                    tone="critical"
                     variant="tertiary"
                     disabled={disabled}
                     onClick={() => {

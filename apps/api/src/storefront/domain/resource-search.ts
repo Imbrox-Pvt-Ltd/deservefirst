@@ -19,6 +19,8 @@
 export type SearchableType = 'product' | 'collection' | 'page' | 'blog' | 'article' | 'link_list';
 
 export interface ResourceMatch {
+  /** What it is called now, when the setting still names it by an older handle. */
+  readonly now?: string;
   readonly handle: string;
   readonly title: string;
   /** Context that distinguishes two similar titles — a status, a parent blog. */

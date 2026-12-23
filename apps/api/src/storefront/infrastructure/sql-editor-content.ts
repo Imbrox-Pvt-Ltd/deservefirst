@@ -9,9 +9,9 @@
  * Layer: infrastructure.
  */
 
-import { fieldFits, holdsEntries, isFieldOwner, publishesPages, type FieldOwner } from '@deservefirst/contracts';
+import { fieldFits, holdsEntries, isFieldOwner, plainKind, publishesPages, type FieldOwner } from '@deservefirst/contracts';
 
-import { as, caseWhen, col, like, or, type Condition, type Query } from '../../core/query';
+import { as, caseWhen, col, like, lower, or, type Condition, type Query } from '../../core/query';
 import {
   normaliseSearchTerm,
   SEARCH_LIMIT,
@@ -48,9 +48,10 @@ export class SqlEditorContent {
   /** What fits these words, the first twenty by name. */
   async search(type: ContentPickType, pick: ContentPick, words: string): Promise<readonly ResourceMatch[]> {
     if (type === 'content_field') return this.fields(pick, words);
-    const pattern = `%${normaliseSearchTerm(words)}%`;
+    // Said in one case on both sides: Postgres tells capitals apart.
+    const pattern = `%${normaliseSearchTerm(words).toLowerCase()}%`;
     const saying = (...columns: readonly string[]) =>
-      words.trim() === '' ? null : or(...columns.map((column) => like(col(column), pattern)));
+      words.trim() === '' ? null : or(...columns.map((column) => like(lower(col(column)), pattern)));
     return type === 'content_type'
       ? this.types(saying('d.name', 'd.type'))
       : this.entries(pick, saying('e.display_name', 'e.handle'));
@@ -164,7 +165,7 @@ export class SqlEditorContent {
       return {
         key: `${String(row.namespace)}.${String(row.metafield_key)}`,
         name: String(row.name),
-        type: String(row.value_type),
+        type: plainKind(String(row.value_type)),
         contentTypeId: typeof held.metaobjectDefinitionId === 'string' ? held.metaobjectDefinitionId : null,
       };
     });
