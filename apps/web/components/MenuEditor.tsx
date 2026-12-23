@@ -45,7 +45,7 @@ import {
 import type { MenuDetailDto, MenuItemDto, MenuLinkDto } from '../lib/types';
 import { mayLeave, useUnsavedGuard } from '../lib/unsaved-guard';
 import { MenuItemDialog } from './MenuItemDialog';
-import { MENU_LEVEL_WIDTH, MenuItemRow } from './MenuItemRow';
+import { MENU_LEVEL_WIDTH, MenuItemRow, type MenuDropMark } from './MenuItemRow';
 
 export interface MenuEditorProps {
   readonly handle: string;
@@ -229,18 +229,19 @@ export function MenuEditor({ handle, menu, canManage }: MenuEditorProps) {
   const broken = rows.filter((row) => (links.get(row.item.id)?.state ?? 'ok') !== 'ok').length;
   const lifted = drag ? indexOf(drag.id) : -1;
   const liftedEnd = drag ? blockEnd(rows, lifted) : -1;
-  // The drop line sits above the row that will follow it, or ends the list.
-  const follower = drag
-    ? rows.filter((_, index) => !within(index, lifted, liftedEnd))[drag.to]?.item.id
-    : null;
-  const dropLine = drag ? (
-    <li
-      key="drop"
-      aria-hidden
-      className="df-menutree__drop"
-      style={{ marginInlineStart: (drag.depth - 1) * MENU_LEVEL_WIDTH }}
-    />
-  ) : null;
+  /**
+   * Where the drop would land, drawn inside a row that is already there. A row
+   * of its own would make React re-insert the dragged one, which ends the drag:
+   * the browser lets go of the pointer when its element leaves the page.
+   */
+  const dropAt = (id: string, depth: number): MenuDropMark | null => {
+    if (!drag) return null;
+    const still = rows.filter((_, index) => !within(index, lifted, liftedEnd));
+    const indent = (drag.depth - depth) * MENU_LEVEL_WIDTH;
+    if (still[drag.to]?.item.id === id) return { side: 'above', indent };
+    const last = drag.to === still.length && still[still.length - 1]?.item.id === id;
+    return last ? { side: 'below', indent } : null;
+  };
 
   return (
     <>
@@ -331,14 +332,14 @@ export function MenuEditor({ handle, menu, canManage }: MenuEditorProps) {
                     </Text>
                   ) : null}
                   <ul className="df-menutree" ref={list} aria-label={t('menu.items')}>
-                    {rows.flatMap(({ item, depth }, index) => [
-                      follower === item.id ? dropLine : null,
+                    {rows.map(({ item, depth }, index) => (
                       <MenuItemRow
                         key={item.id}
                         item={item}
                         name={nameOf(item)}
                         depth={depth}
                         lifted={within(index, lifted, liftedEnd)}
+                        drop={dropAt(item.id, depth)}
                         link={links.get(item.id)}
                         canManage={canManage}
                         onStep={(direction) => step(item.id, direction)}
@@ -351,9 +352,8 @@ export function MenuEditor({ handle, menu, canManage }: MenuEditorProps) {
                         onEdit={() => setEditing({ kind: 'edit', item })}
                         onAdd={() => setEditing({ kind: 'add', parentId: item.id })}
                         onRemove={() => setRemoving(item)}
-                      />,
-                    ])}
-                    {follower === undefined ? dropLine : null}
+                      />
+                    ))}
                   </ul>
                 </>
               )}

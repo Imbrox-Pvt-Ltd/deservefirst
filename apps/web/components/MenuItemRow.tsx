@@ -25,11 +25,18 @@ const STEPS: Readonly<Record<string, MenuStep>> = {
   ArrowLeft: 'out',
 };
 
+/** A line at one edge of the row, shifted to the level the drop would take. */
+export interface MenuDropMark {
+  readonly side: 'above' | 'below';
+  readonly indent: number;
+}
+
 export interface MenuItemRowProps {
   readonly item: MenuItemDto;
   readonly name: string;
   readonly depth: number;
   readonly lifted: boolean;
+  readonly drop: MenuDropMark | null;
   readonly link: MenuLinkDto | undefined;
   readonly canManage: boolean;
   readonly onStep: (direction: MenuStep) => void;
@@ -47,6 +54,7 @@ export function MenuItemRow({
   name,
   depth,
   lifted,
+  drop,
   link,
   canManage,
   onStep,
@@ -70,6 +78,13 @@ export function MenuItemRow({
       className={lifted ? 'df-menutree__row df-menutree__row--lifted' : 'df-menutree__row'}
       style={{ marginInlineStart: (depth - 1) * MENU_LEVEL_WIDTH }}
     >
+      {drop ? (
+        <span
+          aria-hidden
+          className={`df-menutree__drop df-menutree__drop--${drop.side}`}
+          style={{ insetInlineStart: drop.indent }}
+        />
+      ) : null}
       {canManage ? (
         <button
           type="button"
