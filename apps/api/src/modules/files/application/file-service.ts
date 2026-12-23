@@ -266,12 +266,14 @@ export class FileService {
   async replace(id: string, received: Buffer, expectedVersion?: number): Promise<FileView> {
     const file = await this.existing(id);
     assertCurrent(file, expectedVersion);
-    const contents = this.read(file.name, received);
-    if (contents.mimeType !== file.mimeType) {
+    // Before anything else is asked of it: a text file is storable, only not
+    // here, and "cannot be stored" would be the wrong refusal.
+    if (received.byteLength > 0 && detectType(received, file.name) !== file.mimeType) {
       throw new FileRuleError(
         'Choose a file of the same type as the one it replaces.', 'files.error.sameType',
       );
     }
+    const contents = this.read(file.name, received);
     await this.assertRoomFor(contents.body.byteLength, file.sizeBytes);
 
     const previous = await this.storage.get(this.storeId, file.storageKey);

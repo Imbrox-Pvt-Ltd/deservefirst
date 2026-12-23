@@ -231,8 +231,10 @@ describe('the media library over HTTP', { skip: BASE ? false : 'API_TEST_URL is 
       assert.ok(listed.some((file) => file.id === data.id));
       assert.ok(!(await call(a, 'GET', '/library?usedIn=post')).data.items.some((file) => file.id === data.id));
     } finally {
-      await page('DELETE', `/${made.id}`);
+      // Pages have no delete of their own here, so the probe page stays, empty.
+      await page('PATCH', `/${made.id}`, { title: 'Media usage probe', body: '', version: made.version });
     }
+    assert.deepEqual((await call(a, 'POST', '/usage', { ids: [data.id] })).data[0].usedIn, []);
   });
 
   test('another store sees none of it and can change none of it', async () => {

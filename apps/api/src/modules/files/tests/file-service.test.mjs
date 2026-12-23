@@ -89,6 +89,8 @@ test('a replacement of another type, or one that lost a race, changes nothing', 
   const held = () => String(objects.get(file.storageKey));
   const original = held();
   await assert.rejects(service.replace(file.id, Buffer.from('GIF89a\x02\0\x02\0\0\0', 'latin1')), /same type/);
+  // Text is storable, only not in place of a picture, and the refusal says so.
+  await assert.rejects(service.replace(file.id, Buffer.from('notes')), (error) => error.reason === 'files.error.sameType');
   await assert.rejects(service.replace(file.id, png(2, 2), 7), (error) => error.status === 409);
   files.raced = true;
   await assert.rejects(service.replace(file.id, png(2, 2)), (error) => error.status === 409);
