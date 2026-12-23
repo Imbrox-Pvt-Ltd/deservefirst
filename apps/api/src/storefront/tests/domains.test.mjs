@@ -20,7 +20,7 @@ import {
   planPrimaryChange,
   verificationRecordName,
   verificationValue,
-} from '../../../dist/storefront/domain/index.js';
+} from '../../../dist/storefront/domain/index.js';import { DomainService } from '../../../dist/storefront/application/domain-service.js';
 
 const PLATFORM = ['deservefirst.example', 'stores.deservefirst.example', 'admin.deservefirst.example'];
 
@@ -121,6 +121,27 @@ test('an apex gets an A record and a subdomain gets a CNAME', () => {
 
   assert.equal(expectedRecords('acme-brand.co', 't', target).connectivity.type, 'A');
   assert.equal(expectedRecords('shop.acme-brand.co', 't', target).connectivity.type, 'CNAME');
+});
+
+test('where nobody has said what to point at, nothing is made up and nothing is claimed', async () => {
+  const none = { cname: null, ipv4: null };
+  assert.equal(expectedRecords('acme-brand.co', 't', none).connectivity, null);
+  const waiting = evaluateVerification({ txt: [verificationValue('t')], cname: null, addresses: [] }, expectedRecords('acme-brand.co', 't', none));
+  assert.equal(waiting.reason, 'domains.error.notSetUp');
+
+  let made = 0;
+  const serviceWith = (target) => new DomainService(
+    { all: async () => [], findAnyStoreClaiming: async () => null, create: async (input) => { made += 1; return { id: 'd', status: 'pending', ...input }; } },
+    { lookup: async () => ({ txt: [], cname: null, addresses: [] }) }, target, [], () => 't',
+  );
+  assert.equal(serviceWith(none).isSetUp, false);
+  await assert.rejects(serviceWith(none).connect('acme-brand.co'), { code: 'not_set_up', reason: 'domains.error.notSetUp' });
+  // Half set up: only the kind of name that can be pointed is taken.
+  const half = serviceWith({ cname: 'shops.test', ipv4: null });
+  assert.equal(half.isSetUp, true);
+  await assert.rejects(half.connect('acme-brand.co'), { code: 'not_set_up' });
+  assert.equal((await half.connect('shop.acme-brand.co')).records.connectivity.value, 'shops.test');
+  assert.equal(made, 1);
 });
 
 // ------------------------------------------------------------ the verdict

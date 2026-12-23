@@ -64,6 +64,6 @@ export default async function SignupPage({
   if (accounts === 'invited') return <InvitedOnly />;
 
   return (
-    <EmailStep returnPath={returnPath} intent={intent} methods={methods} initialEmail="" />
+    <EmailStep returnPath={returnPath} intent={intent} methods={methods} initialEmail="" signingUp />
   );
 }

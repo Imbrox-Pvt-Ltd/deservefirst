@@ -23,15 +23,16 @@ import {
   BlockStack,
   Button,
   InlineStack,
+  RichTextEditor,
   SettingsCard,
   Text,
-  TextField,
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
 import { readPolicyTranslations } from '../app/actions/policies';
+import { ImageChooser } from './content/ImageChooser';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 import { saveLongText } from '../lib/save-long-text';
 import type { ProductTranslationsDto } from '../lib/types';
@@ -188,17 +189,15 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                 {opened.includes(policy.policyType) ? (
                   <div hidden={!editing}>
                   <BlockStack gap="200">
-                    <TextField
+                    <RichTextEditor
                       label={t('settings.policies.bodyLabel', { policy: words.title })}
-                      labelHidden
                       value={bodyOf(policy)}
-                      multiline={10}
-                      autoComplete="off"
                       disabled={!canManage || pending}
-                      onChange={(value: string) =>
+                      onChange={(value) =>
                         setBodies((current) => ({ ...current, [policy.policyType]: value }))
                       }
                       helpText={t('settings.policies.body.help')}
+                      renderImagePicker={({ onSelect, onClose }) => <ImageChooser onSelect={onSelect} onClose={onClose} />}
                     />
                     {canManage ? (
                       <InlineStack gap="200">
@@ -230,11 +229,13 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                     {policy.published && translations[policy.policyType] ? (
                       <TranslationsEditorPanel
                         translations={translations[policy.policyType]!}
+                        kindOf={(field) => (field === 'body' ? 'rich' : 'line')}
+                        revision={policy.version}
                         emptyKey="policy.translations.none"
                         labelFor={(field) => t(`settings.policies.field.${field}`)}
                         read={(locale) => readPolicyTranslations(policy.policyType, locale)}
-                        save={(locale, values) =>
-                          saveLongText(handle, 'policyTranslations', policy.policyType, locale, values)
+                        save={(locale, values, revisions) =>
+                          saveLongText(handle, 'policyTranslations', policy.policyType, locale, values, revisions)
                         }
                       />
                     ) : null}

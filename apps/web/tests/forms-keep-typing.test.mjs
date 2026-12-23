@@ -77,7 +77,7 @@ const forms = {
     field: 'domains.field.domain', save: 'domains.connect', actions: 'domains',
   },
   webhooks: {
-    file: 'WebhookSettings', props: { subscriptions: [], deliveries: [], eventTypes: ['a.b'], canManage: true },
+    file: 'WebhookSettings', props: { subscriptions: [], deliveries: [], eventTypes: [{ type: 'a.b', label: 'A thing happened', description: null, moduleId: 'a' }], canManage: true },
     field: 'webhooks.field.url', save: 'webhooks.add.action', actions: 'webhook-registration',
   },
   redirects: {
@@ -89,7 +89,7 @@ const forms = {
 
 const named = (want) => (label) => (want instanceof RegExp ? want.test(label) : want === label);
 const field = (want) =>
-  one('TextField', (props) => (typeof want === 'function' ? want(props) : named(want)(props.label)));
+  one(all('RichTextEditor').length > 0 ? 'RichTextEditor' : 'TextField', (props) => (typeof want === 'function' ? want(props) : named(want)(props.label)));
 /** Every button on the screen, wherever the kit draws it. */
 const buttons = () => [
   ...all('Modal').flatMap((props) => (props.open ? [props.primaryAction] : [])),

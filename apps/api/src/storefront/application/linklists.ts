@@ -40,6 +40,7 @@ export interface MenuReader<Type extends string = string> {
     readonly {
       readonly id?: string;
       readonly handle: string;
+      readonly earlier?: readonly string[];
       readonly title: string;
       readonly items: unknown;
     }[]
@@ -120,6 +121,7 @@ export async function loadLinklists<Type extends string>(
 
   return trees.map((tree) => ({
     handle: tree.handle,
+    ...(tree.earlier ? { earlier: tree.earlier } : {}),
     title: say(tree.id, 'title', tree.title),
     links: toLinks(tree.id, tree.items),
   }));
@@ -152,5 +154,11 @@ export function linklistsScope(
   rows: readonly LinklistRow[],
   context: DropContext,
 ): Readonly<Record<string, unknown>> {
-  return Object.fromEntries(rows.map((row) => [row.handle, linklistDrop(row, context)]));
+  const byHandle = (names: (row: LinklistRow) => readonly string[]) =>
+    rows.flatMap((row) => names(row).map((name) => [name, linklistDrop(row, context)] as const));
+  // A menu that holds a handle now comes after, and so wins over one that did.
+  return Object.fromEntries([
+    ...byHandle((row) => row.earlier ?? []),
+    ...byHandle((row) => [row.handle]),
+  ]);
 }

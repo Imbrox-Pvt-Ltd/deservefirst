@@ -11,7 +11,7 @@ import { test } from 'node:test';
 
 import { resolveCompatMap, surfaceFrom } from '../../../dist/storefront/domain/index.js';
 import { InMemoryThemeSource } from '../../../dist/storefront/infrastructure/index.js';
-import { POSTS, THEMES, siteOn, themeSource } from './support/theme-site.mjs';
+import { POSTS, THEMES, blog, siteOn, themeSource } from './support/theme-site.mjs';
 
 /** The text of the link with this class, and where it goes. */
 const linkOf = (html, name) => {
@@ -34,6 +34,26 @@ test('the older post is the older one, on the newest, a middle and the oldest po
   assert.equal(older(oldest), null);
   assert.equal(newer(oldest).text, 'Newer post December 15');
 });
+
+// -------------------------------------------- a home page nobody has set up
+
+for (const name of ['blog-theme', 'seed-theme']) {
+  test(`${name}: the home page shows the newest posts whatever the blogs are called`, async () => {
+    const journal = { ...blog, handle: 'journal', title: 'Journal' };
+    const one = (await siteOn(name, { blogs: [journal] }).get('/')).html;
+    assert.match(one, /December 16/);
+    // The header and the way to all posts lead to the only blog there is.
+    assert.ok(one.split('href="/blogs/journal"').length > 2);
+
+    const two = (await siteOn(name, { blogs: [journal, { ...blog, id: 'c', handle: 'recipes' }] }).get('/')).html;
+    assert.match(two, /December 16/);
+    // The posts come from both, so no link says that one blog has them all.
+    assert.equal(two.split('href="/blogs/journal"').length, 2);
+
+    const none = (await siteOn(name, { posts: [], blogs: [] }).get('/')).html;
+    assert.doesNotMatch(none, /December|\/blogs\//);
+  });
+}
 
 // ---------------------------------------------------- nobody else's names
 

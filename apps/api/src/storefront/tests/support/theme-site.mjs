@@ -63,6 +63,8 @@ export function siteOn(theme, { posts = POSTS, blogs = [blog], shop = {}, data =
       blogByHandle: async (handle) => blogs.find((entry) => entry.handle === handle) ?? null,
       articleByHandle: async (_blog, handle) => posts.find((post) => post.handle === handle) ?? null,
       articlesOfBlog: () => posts,
+      newestArticles: async () => posts,
+      allBlogs: async () => blogs,
       articleCountOfBlog: () => posts.length,
       blogOfArticle: () => blog,
       adjacentArticles: (blogId, id) =>
