@@ -1,5 +1,5 @@
 /**
- * Files · infrastructure/object-path.ts
+ * Files · domain/object-path.ts
  * Where one store's object lives, or a refusal.
  *
  * Every provider asks here, because both halves of the address arrive from the
@@ -10,7 +10,7 @@
  *
  * An allowlist of characters rather than a hunt for `..`: a store id is an
  * identifier this platform issued, so anything that is not one is not a store.
- * Layer: infrastructure.
+ * Layer: domain.
  */
 
 const STORE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
@@ -35,9 +35,13 @@ export function isObjectPath(storeId: string, path: string): boolean {
   );
 }
 
+export function assertObjectPath(storeId: string, path: string): void {
+  if (!isObjectPath(storeId, path)) throw new ObjectPathError();
+}
+
 /** `[prefix/]storeId/path`, with the store id always the platform's own. */
 export function objectPathFor(prefix: string, storeId: string, path: string): string {
-  if (!isObjectPath(storeId, path)) throw new ObjectPathError();
+  assertObjectPath(storeId, path);
   const base = prefix.replace(/^\/+|\/+$/g, '');
   return base === '' ? `${storeId}/${path}` : `${base}/${storeId}/${path}`;
 }

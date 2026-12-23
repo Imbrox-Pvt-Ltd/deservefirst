@@ -23,7 +23,7 @@ import type { StoreId } from '@deservefirst/contracts';
 
 import type { StorageProvider, StoredObject } from '../../../core/adapters';
 import { publicFileUrl, type StorageConfig } from '../config';
-import { ObjectPathError, objectPathFor } from './object-path';
+import { ObjectPathError, objectPathFor } from '../domain';
 
 export class LocalStorageProvider implements StorageProvider {
   private readonly root: string;

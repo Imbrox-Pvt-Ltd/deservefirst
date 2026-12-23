@@ -16,6 +16,7 @@ import type { StoreId } from '@deservefirst/contracts';
 
 import type { StorageProvider } from '../../../core/adapters';
 import {
+  assertObjectPath,
   contentTypeOf,
   isResizable,
   rangeOf,
@@ -27,6 +28,7 @@ import {
   type VariantFormat,
 } from '../domain';
 import type { ImageEngine } from './ports';
+import type { ServingGate } from './serving-gate';
 
 const MAX_RUNNING = 2;
 const MAX_WAITING = 32;
@@ -42,7 +44,7 @@ export interface DeliveryRequest {
 }
 
 export interface Delivery {
-  readonly status: 200 | 206 | 304 | 404 | 416;
+  readonly status: 200 | 206 | 304 | 404 | 416 | 503;
   readonly headers: Readonly<Record<string, string>>;
   readonly body: Buffer | null;
 }
@@ -63,6 +65,7 @@ export class FileDelivery {
     private readonly storage: StorageProvider,
     private readonly engine: ImageEngine | null,
     private readonly focalPointOf: (storeId: string, key: string) => Promise<FocalPoint | null>,
+    private readonly gate: ServingGate,
   ) {}
 
   /** Whether this install can make sized copies at all. */
@@ -71,6 +74,17 @@ export class FileDelivery {
   }
 
   async deliver(request: DeliveryRequest): Promise<Delivery> {
+    assertObjectPath(request.storeId, request.key);
+    const state = await this.gate(request.storeId);
+    if (state !== 'open') {
+      // Never stored: a shared cache would go on refusing after it reopens.
+      return {
+        status: state === 'suspended' ? 503 : 404,
+        headers: { 'Cache-Control': 'no-store', ...(state === 'suspended' ? { 'Retry-After': '3600' } : {}) },
+        body: null,
+      };
+    }
+
     const original = await this.storage.get(request.storeId as StoreId, request.key);
     if (!original) {
       // Briefly, so a deleted file that returns under a CDN is not gone for a year.

@@ -54,7 +54,17 @@ It has not been run against a real bucket.
 2. An SVG is rebuilt from an allowlist (`domain/svg.ts`); the original is not kept.
 3. Every response forbids script and sniffing (`domain/serving.ts`).
 4. Both halves of an address are checked before a path or a key is built
-   (`infrastructure/object-path.ts`).
+   (`domain/object-path.ts`).
+
+## When files stop answering
+
+`application/serving-gate.ts` is asked before any byte is read. With the module
+off for the store the route answers 404; with the store suspended, 503. The
+platform-wide switch applies at once, a store's own within ten seconds.
+
+**Copies already held elsewhere remain.** An address with its version is cached
+for up to a year by browsers and any CDN, and turning a store off does not recall
+them. Purge the CDN when that matters.
 
 ## Sized copies
 

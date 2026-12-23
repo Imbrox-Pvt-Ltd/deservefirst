@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { FileDelivery, FileService } from '../../../../dist/modules/files/application/index.js';
+import { FileDelivery, FileService, createServingGate } from '../../../../dist/modules/files/application/index.js';
 import { publicFileUrl } from '../../../../dist/modules/files/config/index.js';
 
 const png = (width, height, tail = '') => {
@@ -143,11 +143,11 @@ test('usage is matched to the file it names', async () => {
 const deliver = (delivery, extra = {}) =>
   delivery.deliver({ storeId: 's1', key: 'files/a.png', query: new URLSearchParams(), ...extra });
 
-function delivering(engine, focal = null) {
+function delivering(engine, focal = null, gate = async () => 'open') {
   const { storage, objects } = setup();
   objects.set('files/a.png', png(100, 50));
   objects.set('files/a.svg', Buffer.from('<svg/>'));
-  return new FileDelivery(storage, engine, async () => focal);
+  return new FileDelivery(storage, engine, async () => focal, gate);
 }
 
 test('every file is served as inert bytes', async () => {
@@ -224,4 +224,40 @@ test('a flood of sizes is bounded, and the overflow still gets a picture', async
   assert.equal(most, 2);
   assert.ok(answers.every((answer) => answer.status === 200));
   assert.ok(answers.some((answer) => answer.body.length === 33), 'the overflow is the original');
+});
+
+test('a closed gate answers before storage is asked, and is never cached', async () => {
+  let read = 0;
+  const storage = { get: async () => { read += 1; return png(1, 1); } };
+  for (const [state, status] of [['off', 404], ['suspended', 503]]) {
+    const delivery = new FileDelivery(storage, null, async () => null, async () => state);
+    for (const extra of [{}, { range: 'bytes=0-1' }, { ifNoneMatch: '*' }, { query: new URLSearchParams({ width: '5' }) }]) {
+      const answer = await deliver(delivery, extra);
+      assert.deepEqual([answer.status, answer.body, answer.headers['Cache-Control']], [status, null, 'no-store']);
+    }
+  }
+  assert.equal(read, 0);
+});
+
+test('the gate asks the database once for a page of pictures, and the platform switch every time', async () => {
+  const held = new Map();
+  let queries = 0;
+  let platform = true;
+  let status = 'active';
+  const gate = createServingGate({
+    enabledPlatformWide: async () => platform,
+    enabledForStore: async () => { queries += 1; return true; },
+    storeStatus: async () => { queries += 1; return status; },
+    remember: async (id, _seconds, compute) => held.get(id) ?? held.set(id, await compute()).get(id),
+  });
+  for (let index = 0; index < 30; index += 1) assert.equal(await gate('s1'), 'open');
+  assert.equal(queries, 2);
+  platform = false;
+  assert.equal(await gate('s1'), 'off');
+  platform = true;
+  status = 'paused';
+  assert.equal(await gate('s2'), 'suspended');
+  status = null;
+  assert.equal(await gate('s3'), 'off');
+  assert.equal(held.has('s3'), false, 'an invented store is not remembered');
 });

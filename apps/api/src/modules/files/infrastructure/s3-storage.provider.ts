@@ -17,7 +17,7 @@ import type { StoreId } from '@deservefirst/contracts';
 
 import type { StorageProvider, StoredObject } from '../../../core/adapters';
 import { publicFileUrl, type StorageConfig } from '../config';
-import { objectPathFor } from './object-path';
+import { objectPathFor } from '../domain';
 import { presignedUrl, sha256Hex, signedHeadersFor, type SigningKeys } from './sigv4';
 
 /** Seven days, the longest a signed link may live. */

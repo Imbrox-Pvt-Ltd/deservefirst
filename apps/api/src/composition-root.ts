@@ -88,6 +88,7 @@ import { isStoreGrantable, type RequestContext, type StoreId } from '@deservefir
 import { getRequestContext, jobContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
   CacheService,
+  cacheTags,
   DashboardService,
   composeApiRoutes,
   createMysqlPool,
@@ -238,7 +239,7 @@ import { SqlSeoRepository } from './modules/content/infrastructure';
 import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
-import { FileDelivery, FileService, type UsageSource } from './modules/files/application';
+import { FileDelivery, FileService, createServingGate, type UsageSource } from './modules/files/application';
 import { publicFileUrl, storageConfigFromEnv, type StorageConfig } from './modules/files/config';
 import {
   LocalStorageProvider,
@@ -546,12 +547,6 @@ export async function bootstrap(): Promise<Platform> {
   registerStorageProvider('local', (config) => new LocalStorageProvider(config));
   registerStorageProvider('s3', (config) => new S3StorageProvider(config));
   const storageProvider = createStorageProvider(storageConfig);
-  const fileDelivery = new FileDelivery(
-    storageProvider,
-    createImageEngine(),
-    async (storeId, key) =>
-      (await new SqlFileRepository(executor, storeId, dialect).getByKey(key))?.focalPoint ?? null,
-  );
   /** Filled once the modules and the theme store exist; read per request. */
   const fileUsageSources: UsageSource[] = [];
   const makeFileService = (storeId: string): FileService =>
@@ -696,6 +691,33 @@ export async function bootstrap(): Promise<Platform> {
   });
 
   const identity = new SqlIdentityRepository(executor, dialect);
+
+  /** The public file route, and the one place that decides whether it answers. */
+  const fileDelivery = new FileDelivery(
+    storageProvider,
+    createImageEngine(),
+    async (storeId, key) =>
+      (await new SqlFileRepository(executor, storeId, dialect).getByKey(key))?.focalPoint ?? null,
+    createServingGate({
+      enabledPlatformWide: () => moduleState.isEnabledPlatformWide('files'),
+      enabledForStore: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, 'files'),
+      storeStatus: async (storeId) => {
+        const row = await new Query(executor, dialect, { storeScopedTables: [] })
+          .table<{ status: string }>('stores', { scope: 'none' })
+          .select('status')
+          .where('id', storeId)
+          .whereNull('deleted_at')
+          .first();
+        return row ? String(row.status) : null;
+      },
+      remember: (storeId, ttlSeconds, compute) =>
+        cache.wrap(
+          cache.keyFor(storeId as StoreId, 'files-served'),
+          { ttlSeconds, tags: [cacheTags.settings(storeId as StoreId)] },
+          compute,
+        ),
+    }),
+  );
 
   /**
    * The scope vocabulary, read off the manifests every time.
