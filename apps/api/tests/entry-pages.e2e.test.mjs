@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
 import { askerOf, merchantOf } from './hostile-theme.mjs';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { forgetContentTypes, OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
 
 const HERE = 'seed-store-us';
 const THERE = 'seed-store-in';
@@ -51,6 +51,7 @@ const said = (html, type) => jsonLd(html).find((one) => one['@type'] === type);
 before(async () => {
   if (skip) return;
   api = await startOwnApi('_epages', { MAIL_TRANSPORT: 'memory' });
+  await forgetContentTypes(api);
   ask = askerOf(api);
   owner = await merchantOf(ask, { storeId: HERE });
   for (const storeId of [THERE, HERE]) {
@@ -280,4 +281,33 @@ test('the admin names ten types with pages, and then all of them', { skip }, asy
   } finally {
     await ok('POST', '/auth/switch-store', { storeId: HERE });
   }
+});
+
+test('content switched off for a store takes every page of it away, and on brings them back', { skip }, async () => {
+  const type = await typeOf(`off_${run}`, 'Offers', RECIPE);
+  const one = await entryOf(type, { name: 'Switched pie' });
+  const list = `/pages/${type.settings.address}`;
+  const paths = [list, `${list}/${one.handle}`, `${list}.atom`, '/search?q=switched', '/sitemap.xml'];
+  const turn = (module, enabled) => owner.admin('PUT', `/platform/store-modules/${module}`, { enabled });
+
+  // The online store is built on content, so content alone cannot go.
+  assert.ok((await turn('content', false)).status >= 400);
+  assert.equal((await visit(paths[1])).status, 200);
+  const off = [];
+  try {
+    for (const module of ['storefront', 'content']) {
+      const { status, text } = await turn(module, false);
+      assert.equal(status, 200, text);
+      off.unshift(module);
+    }
+    for (const path of paths) {
+      const { status, body } = await visit(path);
+      assert.notEqual(status, 200, path);
+      assert.doesNotMatch(body, /Switched pie/, path);
+    }
+    assert.ok((await owner.admin('GET', `/content/metaobjects/${one.id}/detail`)).status >= 400);
+  } finally {
+    for (const module of off) await turn(module, true);
+  }
+  assert.match((await visit(paths[1])).body, /Switched pie/);
 });
