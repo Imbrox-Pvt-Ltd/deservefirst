@@ -171,6 +171,10 @@ export class RateLimiter {
  *   address. NOT per store: the hostname selects the store and the hostname is
  *   the caller's to choose, so a per-store key would be the account-only trap
  *   in a second costume.
+ * - `storefrontSearch` — a public search, charged after `storefrontApi` and
+ *   keyed the same way. A search reads the text of every post, so it costs
+ *   some hundred ordinary pages on a large blog. Thirty in a burst, then five
+ *   a second: more than anybody types.
  * - `storefrontComment` — the storefront's comment form, keyed per store and
  *   source address. Six in a burst, then one every thirty seconds.
  * - `storefrontSubmission` — contact messages and quote requests, keyed and
@@ -186,6 +190,7 @@ export const rateLimitBuckets = {
   authPerAccount: { refillPerSecond: 0.1, capacity: 5 } satisfies BucketSpec,
   adminApi: { refillPerSecond: 20, capacity: 100 } satisfies BucketSpec,
   storefrontApi: { refillPerSecond: 100, capacity: 500 } satisfies BucketSpec,
+  storefrontSearch: { refillPerSecond: 5, capacity: 30 } satisfies BucketSpec,
   storefrontSubmission: { refillPerSecond: 1 / 30, capacity: 6 } satisfies BucketSpec,
   storefrontComment: { refillPerSecond: 1 / 30, capacity: 6 } satisfies BucketSpec,
   storefrontPassword: { refillPerSecond: 1 / 30, capacity: 8 } satisfies BucketSpec,

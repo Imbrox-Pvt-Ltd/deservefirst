@@ -667,10 +667,19 @@ async function start(): Promise<void> {
      * storefront's own submission limits do serve a themed page, and correctly:
      * those are one POST by one person, not a flood.
      */
-    const budget = await platform.rateLimiter.check(
-      `storefront:ip:${request.ip ?? 'unknown'}`,
+    const address = request.ip ?? 'unknown';
+    const url = new URL(request.url, 'http://internal');
+    let budget = await platform.rateLimiter.check(
+      `storefront:ip:${address}`,
       rateLimitBuckets.storefrontApi,
     );
+    // In any language, so whatever comes before it: `/search`, `/fr/search/suggest`.
+    if (budget.allowed && url.searchParams.has('q') && /\/search(\/|\.|$)/i.test(url.pathname)) {
+      budget = await platform.rateLimiter.check(
+        `storefront:search:${address}`,
+        rateLimitBuckets.storefrontSearch,
+      );
+    }
     if (!budget.allowed) {
       return reply
         .status(429)
@@ -679,7 +688,6 @@ async function start(): Promise<void> {
         .send('Too many requests. Please wait a moment and try again.\n');
     }
 
-    const url = new URL(request.url, 'http://internal');
     const parsedBody = await storefrontFormBody(request as never);
 
     const response = await platform.storefront.handle({
