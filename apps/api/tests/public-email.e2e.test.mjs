@@ -161,7 +161,7 @@ describe('no public page carries a staff email', { concurrency: 1 }, () => {
 
   test('the migration clears every address already stored as an author', async (t) => {
     if (!api) return t.skip();
-    const file = await readFile(join(ROOT, 'migrations/0011_fix_staff_author_names.sql'), 'utf8');
+    const file = await readFile(join(ROOT, 'migrations/0013_fix_staff_author_names.sql'), 'utf8');
     const statements = file.replace(/^--.*$/gm, '').split(/;\s*$/m).filter((sql) => sql.trim() !== '');
     for (const sql of statements) await pool.query(sql);
     for (const [table, column] of [

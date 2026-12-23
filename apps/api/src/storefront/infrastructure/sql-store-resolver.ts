@@ -129,9 +129,9 @@ export class SqlStoreResolver implements StoreResolver {
     /**
      * A closed store is not served at all, and a paused one is suspended.
      *
-     * Both differ from `password_protected`, which answers with a password
-     * page. `paused` used to share that page, which told a visitor the shop was
-     * about to open and let anybody holding the password straight in.
+     * Both differ from a private store, which answers with a password page and
+     * is not decided here: see `accessFor` in the handler. `paused` used to
+     * share that page, which told a visitor the shop was about to open.
      */
     const status = String(row.status ?? 'active');
     if (status === 'closed') return null;
@@ -145,7 +145,6 @@ export class SqlStoreResolver implements StoreResolver {
       theme: theme.source,
       primaryHost: await this.primaryHostFor(storeId),
       themeVersion: theme.versionRef,
-      closed: String(row.type) === 'password_protected',
       suspended: status === 'paused',
       data: new SqlStorefrontData(this.executor, this.options.storefrontHost, this.dialect),
       /**

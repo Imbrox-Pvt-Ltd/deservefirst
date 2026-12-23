@@ -151,6 +151,8 @@ test('another site, a flood, a missing post and a closed blog store nothing', as
   const refused = await flood.post();
   assert.equal(refused.status, 429);
   assert.equal(refused.headers['retry-after'], '30');
+  assert.equal(refused.headers['cache-control'], 'no-store');
+  assert.match(refused.headers['content-type'], /^text\/html/, 'the post itself, not a bare line');
   assert.equal(flood.submitted.length, 0);
 
   assert.equal((await shop({ policy: 'disabled' }).post()).status, 422);

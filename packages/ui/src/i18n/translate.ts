@@ -65,14 +65,48 @@ export function interpolate(
   );
 }
 
+/** The values a refusal names modules in, one id or several. */
+const MODULE_VALUES = ['module', 'dependents', 'dependencies'];
+
+/** The word half of a catalogue key made from a module id: `gift-cards` is `giftCards`. */
+const moduleSlug = (id: string): string =>
+  id.replace(/-([a-z0-9])/g, (_, char: string) => char.toUpperCase());
+
+/**
+ * A refusal with modules called what the reader calls them.
+ *
+ * The API reasons in ids and answers in them. Named here, where every sentence
+ * passes, so no screen can show `gift-cards is off` by forgetting to ask. What
+ * the catalogue does not know, and what is already a name, stays as it came.
+ */
+function namingModules(
+  values: Readonly<Record<string, string | number>> | undefined,
+  nameOf: (key: string) => string | undefined,
+): Readonly<Record<string, string | number>> | undefined {
+  if (!values || !MODULE_VALUES.some((field) => field in values)) return values;
+  return Object.fromEntries(
+    Object.entries(values).map(([field, value]) => [
+      field,
+      MODULE_VALUES.includes(field)
+        ? String(value)
+            .split(', ')
+            .map((id) => nameOf(`platform.moduleName.${moduleSlug(id)}`) ?? id)
+            .join(', ')
+        : value,
+    ]),
+  );
+}
+
 export function createTranslator(catalogues: Catalogues, locale: string): Translator {
   const chain = localeChain(locale);
+  const find = (key: string): string | undefined =>
+    chain
+      .map((candidate) => catalogues[candidate]?.[key])
+      .find((entry) => typeof entry === 'string');
 
   return (key, values) => {
-    for (const candidate of chain) {
-      const entry = catalogues[candidate]?.[key];
-      if (typeof entry === 'string') return interpolate(entry, values);
-    }
+    const entry = find(key);
+    if (entry !== undefined) return interpolate(entry, namingModules(values, find));
 
     /**
      * The key itself. Not an empty string, and not a thrown error: a missing

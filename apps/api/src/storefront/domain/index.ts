@@ -24,6 +24,7 @@ export * from './feed';
 export * from './head-fallback';
 export * from './blog-moves';
 export * from './preferences';
+export * from './storefront-access';
 export * from './structured-data';
 export * from './editor';
 export * from './publishing';

@@ -59,9 +59,11 @@ import {
   ThemeFileUsageSource,
   BlogAddressMoves,
   SqlPreferences,
+  SqlStorefrontAccess,
   storefrontCommentsFor,
 } from './storefront/infrastructure';
 import {
+  AccessService,
   DomainService,
   EditorService,
   loadLinklists,
@@ -75,6 +77,7 @@ import {
 } from './storefront/application';
 import {
   EditorError,
+  NEVER_OPENED,
   PublishError,
   TEMPLATE_MODULES,
   documentKindOf,
@@ -82,6 +85,7 @@ import {
   templatesInOrder,
 } from './storefront/domain';
 import {
+  accessController,
   domainsController,
   editorController,
   messagesController,
@@ -118,7 +122,7 @@ import {
   syncSystemRoles,
   type SessionIdentity,
 } from './auth/infrastructure';
-import { requiresApproval } from './auth/domain';
+import { hashPassword, requiresApproval, verifyPassword } from './auth/domain';
 import { fullName, isStoreGrantable, type OrganizationId, type RequestContext, type StoreId } from '@deservefirst/contracts';
 import { getRequestContext, jobContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
@@ -1074,6 +1078,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     // The write itself clears the store's pages.
     changed: async () => {},
     remove: (menu) => menuRecords.remove(menu),
+    translations: new SqlTranslationRepository(executor, 'menus_translations', dialect),
+    storeLocales: localesHere,
   });
   // A new store starts with the two menus every theme names.
   events.subscribe('content', 'auth.tenant.created', async (envelope) => {
@@ -2241,6 +2247,27 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       },
     });
 
+  /** Whether a store is open, and its password. The storefront reads the row itself. */
+  const accessFor = (storeId: string) =>
+    new AccessService({
+      read: () => new SqlStorefrontAccess(executor, dialect, storeId).read(),
+      write: (next) => new SqlStorefrontAccess(executor, dialect, storeId).write(next),
+      hash: hashPassword,
+      changed: async (change) => {
+        await storefront.forgetStore(storeId);
+        await events.emit(STOREFRONT_EVENTS.accessChanged, change);
+      },
+    });
+  // A new store is private, and says so in a row: the migration opens only the
+  // stores that have none.
+  events.subscribe('storefront', 'auth.tenant.created', async (envelope) => {
+    const { storeId } = envelope.payload as { storeId: string };
+    await withRequestContext(jobContext(storeId), async () => {
+      const access = new SqlStorefrontAccess(executor, dialect, storeId);
+      if (!(await access.read())) await access.write({ ...NEVER_OPENED, version: 1 });
+    });
+  });
+
   /**
    * What a store offers a customer at checkout.
    *
@@ -2395,7 +2422,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // where it is exactly what a theme developer needs and exactly what a
       // customer must never see.
       explainFailures: config.env !== 'production',
-      linklists: (path) => loadLinklists(menuTargets, path),
+      linklists: (path, language) => loadLinklists(menuTargets, path, language),
       openContentPreview: (storeId, token) => openContentPreview(sessionSecret, storeId, token),
 
       /**
@@ -2433,6 +2460,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       ],
 
       surfaceFor: storefrontSurfaceFor,
+      accessFor: async (storeId) =>
+        (await new SqlStorefrontAccess(executor, dialect, storeId).read()) ?? NEVER_OPENED,
+      visits: {
+        secret: sessionSecret,
+        verify: verifyPassword,
+        limit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontPassword),
+        refund: (key) => rateLimiter.refund(key, rateLimitBuckets.storefrontPassword),
+      },
       preferencesFor: (storeId) => preferencesFor(storeId).get(),
       submissionLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontSubmission),
       commentLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontComment),
@@ -2733,13 +2768,19 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           handle: entry.storeHandle ?? '',
           name: entry.storeName ?? '',
         })),
-      apps: async (partnerId) =>
-        (await appService.appsForPartner(partnerId)).map((entry) => ({
+      // A module that is off is not found: its hit would open a screen that refuses.
+      apps: async (partnerId) => {
+        for (const id of ['apps', 'developer']) {
+          if (!(await moduleState.isEnabledPlatformWide(id))) return [];
+        }
+        return (await appService.appsForPartner(partnerId)).map((entry) => ({
           id: entry.id,
           name: entry.name,
           handle: (entry as { handle?: string }).handle,
-        })),
+        }));
+      },
       catalogs: async (partnerId) => {
+        if (!(await moduleState.isEnabledPlatformWide('catalogs'))) return [];
         const page = await new CatalogService(
           new SqlCatalogRepository(executor, partnerId, dialect),
         ).list({});
@@ -2880,6 +2921,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       repository: tenancyRecords,
       modules: () =>
         registry.all().map((entry) => ({ id: entry.manifest.id, label: entry.manifest.label })),
+      moduleReleases: (storeId) => moduleState.releasesFor(storeId),
       moduleAvailability: (storeId, moduleId) => moduleState.availability(storeId, moduleId),
       isEntitled: (storeId, moduleId) => entitlements.isModuleEnabled(storeId, moduleId),
       forgetStorefront: async (storeId) => {
@@ -3387,6 +3429,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           ),
       }),
       preferencesController({ preferencesFor }),
+      accessController({ accessFor }),
       editorController(editorServices as never),
       themeLibraryController({
         library: () => themeWorkbench.library(),

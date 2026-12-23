@@ -238,7 +238,7 @@ export const menuResource: ResourceDefinition = {
   aggregateRoot: 'Menu',
   fields: [
     { name: 'id', type: 'id' },
-    { name: 'title', type: 'string', required: true, filterable: true, sortable: true, searchable: true },
+    { name: 'title', type: 'string', required: true, filterable: true, sortable: true, searchable: true, translatable: true },
     { name: 'handle', type: 'handle', unique: true, indexed: true, filterable: true },
     { name: 'items', type: 'json' },
     { name: 'createdAt', type: 'datetime', sortable: true },

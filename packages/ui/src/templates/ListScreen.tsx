@@ -21,6 +21,7 @@ import { nameOfRow } from './row-name';
 import { columnIsVisible, toggleColumn, visibleColumns as columnsForToken } from './column-visibility';
 import { nextSort, sortDirectionFor } from './list-sort';
 import { appliedFilterLabel } from './applied-filter-label';
+import { listCount } from './list-count';
 import { listIsNarrowed } from './list-empty';
 import { useTranslate } from '../i18n/provider';
 
@@ -190,6 +191,7 @@ export function ListScreen<T extends { id: string }>({
              */
             selectable={bulkActions.length > 0}
             itemCount={rows.length}
+            total={listCount(connection)}
             selectedItemsCount={selectedResources.length}
             allSelected={allResourcesSelected}
             onSelectionChange={handleSelectionChange}

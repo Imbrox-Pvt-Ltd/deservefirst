@@ -5,8 +5,8 @@
  * One store as an operator needs it: whose it is, where it answers, what it can
  * use and who said so, and everything an operator has done to it.
  *
- * Read-only apart from the suspension. Module switches belong to the modules
- * screen, and a second place to flip them would be a second answer.
+ * Two things change here: the suspension, and whether this store is on the list
+ * of a module released to selected stores. Everything else is read-only.
  * Layer: web.
  */
 
@@ -14,11 +14,12 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import {
-  Badge, Banner, BlockStack, DetailScreen, IndexTable, InlineStack, Text, enumLabel, useTranslate,
+  Badge, Banner, BlockStack, DetailScreen, InlineStack, Text, enumLabel, useTranslate,
 } from '@deservefirst/ui';
 
 import type { PlatformStoreDetailDto } from '../../lib/platform-tenancy';
 import { STORE_TONE } from './PlatformStores';
+import { StoreModules } from './StoreModules';
 import { SuspensionDialog } from './SuspensionDialog';
 
 function Fact({ label, children }: { label: string; children: string }) {
@@ -33,9 +34,12 @@ function Fact({ label, children }: { label: string; children: string }) {
 export function PlatformStoreDetail({
   store,
   canManage,
+  canRelease,
 }: {
   store: PlatformStoreDetailDto;
   canManage: boolean;
+  /** Releasing modules is its own permission, apart from managing stores. */
+  canRelease: boolean;
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -75,34 +79,12 @@ export function PlatformStoreDetail({
             id: 'modules',
             title: t('platform.stores.modules'),
             content: (
-              <IndexTable
-                resourceName={{ singular: t('platform.column.module'), plural: t('platform.stores.modules') }}
-                itemCount={store.modules.length}
-                selectable={false}
-                headings={[
-                  { title: t('platform.column.module') },
-                  { title: t('platform.column.availability') },
-                  { title: t('platform.column.decidedBy') },
-                ]}
-              >
-                {store.modules.map((entry, index) => (
-                  <IndexTable.Row id={entry.moduleId} key={entry.moduleId} position={index}>
-                    <IndexTable.Cell>{entry.label}</IndexTable.Cell>
-                    <IndexTable.Cell>
-                      <Badge tone={entry.available ? 'success' : undefined}>
-                        {entry.available ? t('platform.module.on') : t('platform.module.off')}
-                      </Badge>
-                    </IndexTable.Cell>
-                    <IndexTable.Cell>
-                      <Text as="p">{enumLabel(t, 'platform.decidedBy', entry.decidedBy)}</Text>
-                      {/* Only an operator's own words; the store's switch records none. */}
-                      {!entry.available && entry.decidedBy === 'platform' && entry.reason ? (
-                        <Text as="p" tone="subdued" variant="bodySm">{entry.reason}</Text>
-                      ) : null}
-                    </IndexTable.Cell>
-                  </IndexTable.Row>
-                ))}
-              </IndexTable>
+              <StoreModules
+                storeId={store.id}
+                storeName={store.name}
+                modules={store.modules}
+                canRelease={canRelease}
+              />
             ),
           },
           {

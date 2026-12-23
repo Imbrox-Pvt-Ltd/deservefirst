@@ -56,3 +56,25 @@ test('an address a merchant typed is safe, and only this site\'s own takes the l
   assert.doesNotMatch(await typed('//other.test/a'), /\/fr/);
   assert.doesNotMatch(await typed('javascript:alert(1)'), /javascript/);
 });
+
+test('labels are read in the page’s language, and in the merchant’s own words where there is none', async () => {
+  const asked = [];
+  const menus = {
+    menus: async () => [
+      { id: 'm1', handle: 'main-menu', title: 'Main', items: [{ ...item('Home', 'home', null, [], '/'), id: 'h' }, { ...item('Search', 'search', null, [], '/search'), id: 's' }] },
+      { id: 'm2', handle: 'footer', title: 'Footer', items: [{ ...item('Home', 'home', null, [], '/'), id: 'h' }] },
+    ],
+    offered: async () => [],
+    resolve: async () => new Map(),
+    translations: async (locales) => {
+      asked.push(locales);
+      const say = (ownerId, field, locale, value) => ({ ownerId, field, locale, value, status: 'published', outdated: false });
+      return [say('m1', 'item:h', 'fr', 'Accueil'), say('m1', 'title', 'fr', 'Principal')];
+    },
+  };
+  const titles = (rows) => rows.map((row) => [row.title, ...row.links.map((link) => link.title)]);
+  const french = await loadLinklists(menus, '/', { locale: 'fr-CA', defaultLocale: 'en' });
+  assert.deepEqual(titles(french), [['Principal', 'Accueil', 'Search'], ['Footer', 'Home']]);
+  assert.deepEqual(titles(await loadLinklists(menus, '/', { locale: 'en', defaultLocale: 'en' }))[0], ['Main', 'Home', 'Search']);
+  assert.equal(asked.length, 1, 'the store’s own language asks nothing');
+});

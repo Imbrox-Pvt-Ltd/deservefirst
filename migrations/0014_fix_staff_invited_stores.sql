@@ -1,4 +1,4 @@
--- 0012 · fix-staff invited stores
+-- 0014 · fix-staff invited stores
 --
 -- Applied once, in order, and never edited afterwards: the runner stores this
 -- file's checksum and refuses to continue if it changes.

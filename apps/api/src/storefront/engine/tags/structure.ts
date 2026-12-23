@@ -222,6 +222,7 @@ const FORM_ACTIONS: Readonly<Record<string, { action: string; method: string }>>
    */
   cart: { action: '/requests', method: 'post' },
   localization: { action: '/localization', method: 'post' },
+  storefront_password: { action: '/password', method: 'post' },
 };
 
 /** Forms answered on the page they were sent from, or that navigate from it. */
@@ -230,6 +231,8 @@ const RETURNS_TO_PAGE: ReadonlySet<string> = new Set([
   'contact',
   'customer',
   'new_comment',
+  // The page a visitor asked for, which is where the password lets them in to.
+  'storefront_password',
 ]);
 
 const formTag: TagDefinition = {

@@ -208,6 +208,8 @@ export interface StorefrontData {
     ownerIds: readonly string[],
     locales: readonly string[],
   ): Promise<readonly ProductTranslationRow[]>;
+  /** The oldest published page made with the theme's contact template. */
+  contactPageHandle?(): Promise<string | null>;
   blogByHandle(handle: string): Promise<BlogRow | null>;
   articleByHandle(blogHandle: string, handle: string): Promise<ArticleRow | null>;
 
@@ -469,9 +471,14 @@ export interface ResolvedStore {
   readonly surface?: StorefrontSurface;
 
   /**
-   * A store not yet open. Renders the password page and disallows crawling.
+   * Set by the handler while it answers for a private store: every page is the
+   * password page and crawling is refused. Whether a store IS private comes
+   * from `StorefrontOptions.accessFor`, asked on every request, because a
+   * resolution is remembered for seconds.
    */
   readonly closed?: boolean;
+  /** What a private store says on its password page. */
+  readonly passwordMessage?: string | null;
   /**
    * Stopped by an operator. Nothing of the store is served: not a page, not an
    * asset, not a checkout already open in somebody's tab.

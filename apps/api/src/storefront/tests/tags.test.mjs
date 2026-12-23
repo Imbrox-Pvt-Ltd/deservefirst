@@ -141,7 +141,7 @@ test('a form type we do not accept renders a comment, not a form', async () => {
    * somewhere plausible would be worse than not rendering it, and taking the
    * whole page down helps nobody.
    */
-  const out = await render(`{% form 'storefront_password' %}x{% endform %}`, {});
+  const out = await render(`{% form 'gift_registry' %}x{% endform %}`, {});
   assert.ok(!out.includes('<form'), out);
   assert.ok(out.includes('not a form this platform accepts'), out);
 });

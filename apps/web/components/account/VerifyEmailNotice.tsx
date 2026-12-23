@@ -27,20 +27,20 @@ export function VerifyEmailNotice({ email }: { email: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const { pending, run } = useAction(async () => {
-    const result = await resendConfirmation();
-    if (!result.ok) {
-      setError(t(result.error ?? 'state.actionFailed'));
-      return;
-    }
-    setError(null);
-    setSent(true);
+    // Rejects when there is no network at all, and this is above every screen.
+    const result = await resendConfirmation().catch(() => ({
+      ok: false,
+      error: 'error.unreachable',
+    }));
+    setError(result.ok ? null : t(result.error ?? 'banner.email.failed'));
+    setSent(result.ok);
   });
 
   if (sent) {
     return (
       <Banner tone="success" title={t('banner.email.sent')}>
         <Text as="p" variant="bodyMd">
-          Check {email}. The link works for 24 hours.
+          {t('banner.email.sent.body', { email })}
         </Text>
       </Banner>
     );
@@ -50,7 +50,10 @@ export function VerifyEmailNotice({ email }: { email: string }) {
     <Banner
       tone="warning"
       title={t('banner.email.confirm')}
-      action={{ content: pending ? 'Sending…' : 'Resend confirmation', onAction: () => void run() }}
+      action={{
+        content: t(pending ? 'banner.email.sending' : 'banner.email.resend'),
+        onAction: () => void run(),
+      }}
     >
       <Text as="p" variant="bodyMd">
         {error ?? t('banner.email.why', { email })}
