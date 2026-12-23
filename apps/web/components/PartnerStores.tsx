@@ -119,9 +119,9 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
             itemCount={stores.length}
             selectable={false}
             headings={[
-              { title: 'Store' },
-              { title: 'Access' },
-              { title: 'What you can reach' },
+              { title: t('partnerStores.column.store') },
+              { title: t('partnerStores.column.access') },
+              { title: t('partnerStores.column.reach') },
               { title: '' },
             ]}
           >

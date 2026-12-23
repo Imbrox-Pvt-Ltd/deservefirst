@@ -686,6 +686,17 @@ const FINISHED_SCREENS = [
   // **B82-036**: its dead controls and its two remaining sentences went
   // together, so it is finished rather than half-fixed.
   'apps/web/components/SignInAlternatives.tsx',
+  /**
+   * The next component pack: remaining `label=` / `hint:` / `title:` /
+   * `helpText=` English. These four screens held the shapes a merchant
+   * actually lands on — health hints, company fields, menu help, product
+   * section titles — and they are finished end to end rather than swept
+   * for those four names alone.
+   */
+  'apps/web/components/AppHealth.tsx',
+  'apps/web/components/CompanyDetail.tsx',
+  'apps/web/components/MenuEditor.tsx',
+  'apps/web/components/ProductDetail.tsx',
 ];
 
 /**
@@ -837,7 +848,16 @@ const NOT_COPY_ON_A_SCREEN = new Set([
   // A declared key is the FIX, and `readableCopy` already lets a key through —
   // these are here for the day somebody writes `labelKey: 'Something'` by hand
   // and the inversion has to catch it.
-  'labelKey', 'titleKey', 'emptyKey',
+  'labelKey', 'titleKey', 'emptyKey', 'subtitleKey',
+  // A country CODE on a new company location: `countryCode: 'US'`.
+  'countryCode',
+  // Layout the four finished screens carry that a route does not.
+  'placement', 'prefix', 'currency', 'channel',
+  // A preview address, not a sentence: `https://${handle}.example.test/…`.
+  'storefrontUrl',
+  // The detail template's slot bag. Copy inside it is still read by the
+  // declaration pass, which scans the file rather than this position.
+  'slotContent',
 ]);
 
 test('a finished screen declares its words under EVERY name, not just the known ones', () => {
@@ -2187,4 +2207,95 @@ test('the collection and segment operators stay invariable in French', () => {
   assert.equal(FR['segment.operator.notEquals'], 'n’est pas');
   assert.doesNotMatch(FR['collection.operator.equals'], /égal/);
   assert.doesNotMatch(FR['list.selected.all'], /tous les \{plural\}/);
+});
+
+// --- remaining label= / hint: / title: / helpText= (next component pack) ------
+
+test('a component writes label, hint, title and helpText as keys, never as English', () => {
+  /**
+   * The adjacent layers **B82-038** measured and left standing:
+   * `label=` / `hint:` / `title:` / `helpText=` under `apps/web/components`.
+   *
+   * `readableCopy` rather than `carriesCopy`, because `helpText` can hold a
+   * format sample (`lower_snake_case`) that is not a sentence, and `title:`
+   * can hold an empty action-column heading. A key is the fix.
+   *
+   * The generated draft titles stay English — they are written into the
+   * merchant's record, the same class as `Field ${n}` — and they live under
+   * `seedDraftTitle` so this rule does not need an exemption list.
+   */
+  const ATTR = /\b(label|helpText)\s*=\s*(?:\{\s*)?('[^']*'|"[^"]*"|`[^`]*`)/g;
+  const FIELD = /(?<!\.)\b(hint|title)\s*:\s*('[^']*'|"[^"]*"|`[^`]*`)/g;
+  const FALLBACK = /\b(label|helpText|hint|title)\s*(?:\?\?|\|\|)\s*('[^']*'|"[^"]*"|`[^`]*`)/g;
+  const offenders = [];
+
+  for (const file of componentSources()) {
+    const relative = file.slice(ROOT.length);
+    const source = code(readFileSync(file, 'utf8'));
+
+    for (const pattern of [ATTR, FIELD, FALLBACK]) {
+      for (const match of source.matchAll(pattern)) {
+        if (!readableCopy(match[2])) continue;
+        offenders.push(`${relative}: ${match[1]} ${match[2]}`);
+      }
+    }
+
+    for (const match of source.matchAll(/\b(label|helpText|hint|title)=\{/g)) {
+      const expression = braced(source, match.index + match[0].length - 1)
+        .replace(TYPE_CHECK, '')
+        .replace(COMPARISON, '');
+      for (const literal of literalsIn(expression).filter(readableCopy)) {
+        offenders.push(`${relative}: ${match[1]}={…} ${literal}`);
+      }
+    }
+  }
+
+  assert.deepEqual(offenders, [], 'a component that writes English here writes it in every locale');
+});
+
+test('the generated draft titles stay English, by position rather than by exemption', () => {
+  const begin = readFileSync(join(ROOT, 'apps/web/components/BeginCreate.tsx'), 'utf8');
+  assert.match(begin, /seedDraftTitle/, 'the draft seed must stay a named function');
+  assert.match(begin, /Untitled product/, 'Untitled product stays English — it is written into the merchant’s record');
+  assert.doesNotMatch(
+    code(begin),
+    /(?<!\.)\btitle\s*:\s*'Untitled /,
+    'the seed must not sit under title:, or the detector would have to exempt it',
+  );
+});
+
+test('the four finished screens ask for words both catalogues hold', () => {
+  const files = [
+    'apps/web/components/AppHealth.tsx',
+    'apps/web/components/CompanyDetail.tsx',
+    'apps/web/components/MenuEditor.tsx',
+    'apps/web/components/ProductDetail.tsx',
+  ];
+  const keys = new Set();
+  for (const file of files) {
+    const source = readFileSync(join(ROOT, file), 'utf8');
+    for (const match of source.matchAll(/t\('([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+)'/g)) {
+      keys.add(match[1]);
+    }
+  }
+  assert.ok(keys.size >= 30, `expected the four screens' vocabulary, found ${keys.size}`);
+  for (const key of keys) {
+    assert.ok(Object.hasOwn(EN, key), `${key} has no English entry`);
+    assert.ok(Object.hasOwn(FR, key), `${key} has no French entry`);
+  }
+
+  for (const shared of [
+    'nav.section.apps',
+    'nav.store.companies',
+    'nav.store.menus',
+    'locations.field.name',
+    'locations.field.country',
+    'team.field.role',
+    'variants.title',
+    'variants.remove',
+    'product.field.status',
+    'pages.column.url',
+  ]) {
+    assert.ok(keys.has(shared), `${shared} must be reused by a finished screen, not duplicated beside it`);
+  }
 });

@@ -60,24 +60,24 @@ export function CustomerDetail({ handle, customer }: { handle: string; customer:
       id: 'identity',
       content: (
         <BlockStack gap="300">
-          <TextField label="First name" autoComplete="off" value={firstName} onChange={setFirstName} />
-          <TextField label="Last name" autoComplete="off" value={lastName} onChange={setLastName} />
+          <TextField label={t('customer.field.firstName')} autoComplete="off" value={firstName} onChange={setFirstName} />
+          <TextField label={t('customer.field.lastName')} autoComplete="off" value={lastName} onChange={setLastName} />
           <TextField
-            label="Email"
+            label={t('customer.field.email')}
             autoComplete="off"
             value={saved.email ?? ''}
             disabled
-            helpText="Email identifies the shopper and is how records are deduplicated; changing it is a merge, not an edit."
+            helpText={t('customer.field.email.help')}
             onChange={() => {}}
           />
-          <TextField label="Phone" autoComplete="off" value={phone} onChange={setPhone} />
-          <Checkbox label="Tax exempt" checked={taxExempt} onChange={setTaxExempt} />
+          <TextField label={t('customer.field.phone')} autoComplete="off" value={phone} onChange={setPhone} />
+          <Checkbox label={t('customer.field.taxExempt')} checked={taxExempt} onChange={setTaxExempt} />
         </BlockStack>
       ),
     },
     {
       id: 'consent',
-      title: 'Marketing',
+      title: t('customer.section.marketing'),
       content: (
         <BlockStack gap="300">
           <Text as="p" tone="subdued" variant="bodySm">
@@ -86,7 +86,7 @@ export function CustomerDetail({ handle, customer }: { handle: string; customer:
           </Text>
 
           <ConsentControl
-            label="Email"
+            label={t('customer.field.email')}
             channel="email"
             state={saved.emailConsent}
             reachable={Boolean(saved.email)}
@@ -99,7 +99,7 @@ export function CustomerDetail({ handle, customer }: { handle: string; customer:
           />
 
           <ConsentControl
-            label="SMS"
+            label={t('customer.consent.sms')}
             channel="sms"
             state={saved.smsConsent}
             reachable={Boolean(saved.phone)}
@@ -115,7 +115,7 @@ export function CustomerDetail({ handle, customer }: { handle: string; customer:
     },
     {
       id: 'summary',
-      title: 'Activity',
+      title: t('customer.section.activity'),
       placement: 'aside',
       content: (
         <BlockStack gap="200">

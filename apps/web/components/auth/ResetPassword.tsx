@@ -92,7 +92,7 @@ export function ResetPassword({ token }: { token: string }) {
 
           <BlockStack gap="200">
             <TextField
-              label="New password"
+              label={t('auth.field.password.new')}
               type="password"
               value={password}
               autoComplete="new-password"

@@ -127,7 +127,7 @@ export function RequestDetail({
   const sections: DetailSection[] = [
     {
       id: 'lines',
-      title: `Items (${current.lines.length})`,
+      title: t('request.section.items', { count: current.lines.length }),
       content: (
         <BlockStack gap="300">
           {current.lines.map((line) => (
@@ -165,14 +165,14 @@ export function RequestDetail({
   if (current.note) {
     sections.push({
       id: 'note',
-      title: 'Buyer note',
+      title: t('request.section.note'),
       content: <Text as="p">{current.note}</Text>,
     });
   }
 
   sections.push({
     id: 'buyer',
-    title: 'Buyer',
+    title: t('request.section.buyer'),
     placement: 'aside',
     content: (
       <BlockStack gap="200">
@@ -189,7 +189,7 @@ export function RequestDetail({
 
   sections.push({
     id: 'status',
-    title: 'Status',
+    title: t('products.column.status'),
     placement: 'aside',
     content: (
       <BlockStack gap="300">
@@ -335,6 +335,7 @@ function LineRow({
   onQuote(amount: string): void;
   onRemove(): void;
 }) {
+  const t = useTranslate();
   const discounted =
     line.quotedPrice && Number(line.quotedPrice.amount) < Number(line.listPrice.amount);
 
@@ -355,7 +356,7 @@ function LineRow({
         {editable && (
           <InlineStack gap="200" blockAlign="end">
             <TextField
-              label={`Your price per unit (${currency})`}
+              label={t('request.field.price', { currency })}
               autoComplete="off"
               value={draft}
               onChange={onDraftChange}

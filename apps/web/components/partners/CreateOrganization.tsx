@@ -180,7 +180,7 @@ export function CreateOrganization() {
             value={name}
             autoFocus
             onChange={setName}
-            helpText={`This is how your business appears to ${BRAND} merchants.`}
+            helpText={t('createOrg.businessName.help', { brand: BRAND })}
           />
 
           <InlineGrid columns={2} gap="300">

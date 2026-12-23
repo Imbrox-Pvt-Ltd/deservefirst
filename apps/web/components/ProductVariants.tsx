@@ -194,7 +194,7 @@ export function ProductVariants({ handle, product }: { handle: string; product: 
                 </Text>
 
                 <TextField
-                  label="SKU"
+                  label={t('inventory.column.sku')}
                   labelHidden
                   value={row.sku ?? ''}
                   autoComplete="off"

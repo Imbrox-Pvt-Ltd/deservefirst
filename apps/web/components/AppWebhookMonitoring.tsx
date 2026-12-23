@@ -109,10 +109,10 @@ export function AppWebhookMonitoring({
                 resourceName={{ singular: 'endpoint', plural: 'endpoints' }}
                 itemCount={subscriptions.length}
                 headings={[
-                  { title: 'Topic' },
-                  { title: 'Endpoint' },
-                  { title: 'Store' },
-                  { title: 'State' },
+                  { title: t('webhooks.monitor.topic') },
+                  { title: t('webhooks.monitor.endpoint') },
+                  { title: t('webhooks.monitor.store') },
+                  { title: t('webhooks.monitor.state') },
                 ]}
               >
                 {subscriptions.map((subscription, index) => (
@@ -175,10 +175,10 @@ export function AppWebhookMonitoring({
                   resourceName={{ singular: 'delivery', plural: 'deliveries' }}
                   itemCount={deliveries.length}
                   headings={[
-                    { title: 'Topic' },
-                    { title: 'Outcome' },
-                    { title: 'Attempts' },
-                    { title: 'When' },
+                    { title: t('webhooks.monitor.topic') },
+                    { title: t('webhooks.monitor.outcome') },
+                    { title: t('webhooks.monitor.attempts') },
+                    { title: t('webhooks.monitor.when') },
                   ]}
                 >
                   {deliveries.map((delivery, index) => (

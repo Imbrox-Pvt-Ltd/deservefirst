@@ -72,7 +72,7 @@ export function ForgotPassword({ initialEmail = '' }: { initialEmail?: string })
           {error ? <Banner tone="critical">{error}</Banner> : null}
 
           <TextField
-            label="Email"
+            label={t('auth.field.email')}
             type="email"
             value={email}
             autoComplete="username"

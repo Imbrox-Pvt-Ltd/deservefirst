@@ -36,16 +36,16 @@ export function AppHealth({
 }) {
   const t = useTranslate();
   const tiles = [
-    { label: t('app.health.calls'), value: health.total, hint: `Last ${health.days} days` },
-    { label: t('app.health.yourErrors'), value: health.clientErrors, hint: '4xx — the app asked wrongly' },
-    { label: t('app.health.ourErrors'), value: health.serverErrors, hint: '5xx — our fault' },
-    { label: t('app.health.deprecated'), value: health.deprecatedCalls, hint: 'Calls that will stop working' },
+    { label: t('app.health.calls'), value: health.total, hint: t('app.health.hint.days', { days: health.days }) },
+    { label: t('app.health.yourErrors'), value: health.clientErrors, hint: t('app.health.hint.yourErrors') },
+    { label: t('app.health.ourErrors'), value: health.serverErrors, hint: t('app.health.hint.ourErrors') },
+    { label: t('app.health.deprecated'), value: health.deprecatedCalls, hint: t('app.health.hint.deprecated') },
   ];
 
   return (
     <Page
       title={t('page.app.apiHealth.titled', { name: appName })}
-      backAction={{ content: 'Apps', url: backUrl }}
+      backAction={{ content: t('nav.section.apps'), url: backUrl }}
     >
       <BlockStack gap="400">
         {health.headline ? (
@@ -76,11 +76,14 @@ export function AppHealth({
           <Card>
             <BlockStack gap="200">
               <Text as="h2" variant="headingMd">
-                Being removed
+                {t('app.health.beingRemoved')}
               </Text>
               {health.deprecations.map((entry) => (
                 <Text as="p" key={entry.deprecation}>
-                  {entry.deprecation} — {entry.calls} call{entry.calls === 1 ? '' : 's'}
+                  {t(entry.calls === 1 ? 'app.health.deprecation.one' : 'app.health.deprecation.many', {
+                    name: entry.deprecation,
+                    count: entry.calls,
+                  })}
                 </Text>
               ))}
             </BlockStack>
@@ -91,13 +94,13 @@ export function AppHealth({
           <Card>
             <BlockStack gap="200">
               <Text as="h2" variant="headingMd">
-                Slowest endpoints
+                {t('app.health.slowest')}
               </Text>
               {health.slowest.map((entry) => (
                 <InlineStack key={entry.path} align="space-between">
                   <Text as="span">{entry.path}</Text>
                   <Text as="span" tone="subdued">
-                    {entry.averageMs}ms average over {entry.calls}
+                    {t('app.health.slowest.detail', { ms: entry.averageMs, count: entry.calls })}
                   </Text>
                 </InlineStack>
               ))}
@@ -109,22 +112,25 @@ export function AppHealth({
           {health.recent.length === 0 ? (
             <BlockStack gap="200">
               <Text as="h2" variant="headingMd">
-                No calls yet
+                {t('app.health.empty.title')}
               </Text>
               <Text as="p" tone="subdued">
-                Requests appear here once a merchant installs this app and it starts working.
+                {t('app.health.empty.body')}
               </Text>
             </BlockStack>
           ) : (
             <IndexTable
-              resourceName={{ singular: 'call', plural: 'calls' }}
+              resourceName={{
+                singular: t('app.health.resource.one'),
+                plural: t('app.health.resource.many'),
+              }}
               itemCount={health.recent.length}
               selectable={false}
               headings={[
-                { title: 'When' },
-                { title: 'Request' },
-                { title: 'Status' },
-                { title: 'Took' },
+                { title: t('app.health.column.when') },
+                { title: t('app.health.column.request') },
+                { title: t('app.health.column.status') },
+                { title: t('app.health.column.took') },
               ]}
             >
               {health.recent.map((entry, index) => (

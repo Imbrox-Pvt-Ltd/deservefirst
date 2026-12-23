@@ -260,7 +260,7 @@ export function ProductImport({ handle }: { handle: string }) {
               <IndexTable
                 resourceName={{ singular: 'row', plural: 'rows' }}
                 itemCount={rows.length}
-                headings={[{ title: 'Line' }, { title: 'Product' }, { title: 'Result' }]}
+                headings={[{ title: t('import.column.line') }, { title: t('import.column.product') }, { title: t('import.column.result') }]}
               >
                 {rows.map((row, index) => (
                   <IndexTable.Row id={String(row.line)} key={row.line} position={index}>

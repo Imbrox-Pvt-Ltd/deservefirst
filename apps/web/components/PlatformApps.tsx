@@ -63,9 +63,9 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
               itemCount={apps.length}
               selectable={false}
               headings={[
-                { title: 'App' },
-                { title: 'Status' },
-                { title: 'Stores' },
+                { title: t('platform.apps.column.app') },
+                { title: t('platform.apps.column.status') },
+                { title: t('platform.apps.column.stores') },
                 { title: '' },
               ]}
             >
@@ -142,7 +142,7 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
                 for them.
               </Text>
               <TextField
-                label="Reason"
+                label={t('platform.reason')}
                 value={reason}
                 onChange={setReason}
                 autoComplete="off"

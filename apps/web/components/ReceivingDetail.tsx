@@ -252,14 +252,14 @@ export function ReceivingDetail(props: ReceivingDetailProps) {
 
                   <Box minWidth="120px">
                     <TextField
-                      label="Received"
+                      label={t('receiving.field.received')}
                       type="number"
                       value={received[line.id] ?? String(line.received)}
                       autoComplete="off"
                       disabled={!canReceive || pending}
                       min={0}
                       max={line.expected}
-                      helpText={canReceive ? 'Total received' : undefined}
+                      helpText={canReceive ? t('receiving.field.received.help') : undefined}
                       onChange={(value) =>
                         setReceived((current) => ({ ...current, [line.id]: value }))
                       }

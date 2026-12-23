@@ -136,14 +136,14 @@ export function CatalogDetail({
           <Box padding="200">
             <BlockStack gap="400">
               <TextField
-                label="Name"
+                label={t('catalog.field.name')}
                 value={name}
                 autoComplete="off"
                 disabled={pending || !canManage}
                 onChange={setName}
               />
               <TextField
-                label="Description"
+                label={t('catalog.field.description')}
                 value={description}
                 multiline={4}
                 autoComplete="off"
@@ -274,7 +274,7 @@ export function CatalogDetail({
                   <InlineStack gap="200" blockAlign="end">
                     <Box width="100%">
                       <TextField
-                        label="Line"
+                        label={t('catalog.field.line')}
                         placeholder="Linen apron"
                         autoComplete="off"
                         value={itemTitle}
@@ -284,7 +284,7 @@ export function CatalogDetail({
                     </Box>
                     <Box width="140px">
                       <TextField
-                        label="Code"
+                        label={t('catalog.field.code')}
                         placeholder="AP-01"
                         autoComplete="off"
                         value={itemSku}
@@ -294,7 +294,7 @@ export function CatalogDetail({
                     </Box>
                     <Box width="120px">
                       <TextField
-                        label="Price"
+                        label={t('products.column.price')}
                         placeholder="24.50"
                         autoComplete="off"
                         value={itemAmount}
@@ -304,7 +304,7 @@ export function CatalogDetail({
                     </Box>
                     <Box width="110px">
                       <TextField
-                        label="Currency"
+                        label={t('catalog.field.currency')}
                         placeholder="GBP"
                         autoComplete="off"
                         value={itemCurrency}

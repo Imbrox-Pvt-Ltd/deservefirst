@@ -36,17 +36,17 @@ const MIN_PASSWORD = 8;
 /** The four differences, in one place, so neither variant can drift. */
 const BY_INTENT: Record<
   FlowIntent,
-  { title: string; subtitle: string; names: boolean; country: boolean }
+  { titleKey: string; subtitleKey: string; names: boolean; country: boolean }
 > = {
   store: {
-    title: 'Start your free trial',
-    subtitle: `Set up your store on ${BRAND}. No card required.`,
+    titleKey: 'auth.signup.store.title',
+    subtitleKey: 'auth.signup.store.sub',
     names: false,
     country: true,
   },
   partner: {
-    title: 'Create an account',
-    subtitle: `Your account will allow you to partner with ${BRAND}.`,
+    titleKey: 'auth.signup.partner.title',
+    subtitleKey: 'auth.signup.partner.sub',
     names: true,
     country: false,
   },
@@ -101,8 +101,8 @@ export function SignupStep({
   return (
     <AuthShell
       brandName={BRAND}
-      title={variant.title}
-      subtitle={variant.subtitle}
+      title={t(variant.titleKey)}
+      subtitle={t(variant.subtitleKey, { brand: BRAND })}
       pageNote={t('auth.needHelp.store')}
       below={
         variant.country ? (
@@ -113,7 +113,7 @@ export function SignupStep({
            */
           <Box maxWidth="200px">
             <Select
-              label="Country/region"
+              label={t('createOrg.country')}
               labelHidden
               // Copied because the design system's prop is mutable; the
               // exported list stays readonly so nobody sorts it in place.
@@ -165,13 +165,13 @@ export function SignupStep({
           {variant.names ? (
             <InlineGrid columns={2} gap="300">
               <TextField
-                label="First name"
+                label={t('auth.field.firstName')}
                 value={firstName}
                 autoComplete="given-name"
                 onChange={setFirstName}
               />
               <TextField
-                label="Last name"
+                label={t('auth.field.lastName')}
                 value={lastName}
                 autoComplete="family-name"
                 onChange={setLastName}
@@ -181,7 +181,7 @@ export function SignupStep({
 
           <BlockStack gap="200">
             <TextField
-              label="Create a password"
+              label={t('auth.field.password.create')}
               type="password"
               value={password}
               autoComplete="new-password"
