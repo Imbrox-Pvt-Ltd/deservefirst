@@ -160,7 +160,7 @@ export function ModuleStorePicker({
       <BlockStack gap="400">
         <div ref={heading} tabIndex={-1} style={{ outline: 'none' }}>
           <Text as="h2" variant="headingMd">
-            {t('platform.stores.title')}
+            {t('platform.picker.title')}
           </Text>
         </div>
         <div role="status" className="df-opsaid">
@@ -168,20 +168,20 @@ export function ModuleStorePicker({
         </div>
 
         {added.length > 0 ? (
-          <ul className="df-oprows" aria-label={t('platform.stores.pending')}>
+          <ul className="df-oprows" aria-label={t('platform.picker.pending')}>
             {added.map((store) => (
-              <StoreRow key={store.storeId} store={store} badge={t('platform.stores.toAdd')}>
+              <StoreRow key={store.storeId} store={store} badge={t('platform.picker.toAdd')}>
                 <Button
                   size="slim"
                   disabled={disabled}
-                  accessibilityLabel={t('platform.stores.undo.name', { name: store.name })}
+                  accessibilityLabel={t('platform.picker.undo.name', { name: store.name })}
                   onClick={() => {
-                    act('platform.stores.said.undone', store, onUndo);
+                    act('platform.picker.said.undone', store, onUndo);
                     // This row is about to go, and focus would go with it.
                     heading.current?.focus();
                   }}
                 >
-                  {t('platform.stores.undo')}
+                  {t('platform.picker.undo')}
                 </Button>
               </StoreRow>
             ))}
@@ -190,7 +190,7 @@ export function ModuleStorePicker({
 
         {saved.query !== '' || saved.stores.length > 0 || saved.error ? (
           <TextField
-            label={t('platform.stores.searchList')}
+            label={t('platform.picker.searchList')}
             type="search"
             autoComplete="off"
             value={saved.query}
@@ -199,8 +199,8 @@ export function ModuleStorePicker({
         ) : null}
         <StoreResults
           search={saved}
-          label={t('platform.stores.title')}
-          emptyKey={saved.answered ? 'platform.stores.noMatch' : 'platform.stores.empty'}
+          label={t('platform.picker.title')}
+          emptyKey={saved.answered ? 'platform.picker.noMatch' : 'platform.picker.empty'}
         >
           {(store) => {
             const going = removedIds.has(store.storeId);
@@ -208,22 +208,22 @@ export function ModuleStorePicker({
               <StoreRow
                 key={store.storeId}
                 store={store}
-                badge={going ? t('platform.stores.toRemove') : undefined}
+                badge={going ? t('platform.picker.toRemove') : undefined}
               >
                 <Button
                   size="slim"
                   disabled={disabled}
                   accessibilityLabel={t(
-                    going ? 'platform.stores.undo.name' : 'platform.stores.remove.name',
+                    going ? 'platform.picker.undo.name' : 'platform.picker.remove.name',
                     { name: store.name },
                   )}
                   onClick={() =>
                     going
-                      ? act('platform.stores.said.undone', store, onUndo)
-                      : act('platform.stores.said.removed', store, onRemove)
+                      ? act('platform.picker.said.undone', store, onUndo)
+                      : act('platform.picker.said.removed', store, onRemove)
                   }
                 >
-                  {t(going ? 'platform.stores.undo' : 'platform.stores.remove')}
+                  {t(going ? 'platform.picker.undo' : 'platform.picker.remove')}
                 </Button>
               </StoreRow>
             );
@@ -232,14 +232,14 @@ export function ModuleStorePicker({
 
         <Divider />
         <AddStores
-          error={missing ? t('platform.stores.missing') : undefined}
+          error={missing ? t('platform.picker.missing') : undefined}
           disabled={disabled}
           isListed={(id) => addedIds.has(id) || (savedIds.has(id) && !removedIds.has(id))}
           onAdd={(store) =>
             // Adding back a store that is only pending removal is an undo.
             removedIds.has(store.storeId)
-              ? act('platform.stores.said.undone', store, onUndo)
-              : act('platform.stores.said.added', store, onAdd)
+              ? act('platform.picker.said.undone', store, onUndo)
+              : act('platform.picker.said.added', store, onAdd)
           }
         />
       </BlockStack>
@@ -266,8 +266,8 @@ function AddStores({
     <BlockStack gap="300">
       <div id="module-add-stores">
         <TextField
-          label={t('platform.stores.add')}
-          helpText={t('platform.stores.add.help')}
+          label={t('platform.picker.add')}
+          helpText={t('platform.picker.add.help')}
           error={error}
           type="search"
           autoComplete="off"
@@ -279,8 +279,8 @@ function AddStores({
       {asked ? (
         <StoreResults
           search={found}
-          label={t('platform.stores.results')}
-          emptyKey="platform.stores.noMatch"
+          label={t('platform.picker.results')}
+          emptyKey="platform.picker.noMatch"
         >
           {(store) => {
             const listed = isListed(store.storeId);
@@ -290,12 +290,12 @@ function AddStores({
                   size="slim"
                   disabled={disabled || listed}
                   accessibilityLabel={t(
-                    listed ? 'platform.stores.listed.name' : 'platform.stores.add.name',
+                    listed ? 'platform.picker.listed.name' : 'platform.picker.add.name',
                     { name: store.name },
                   )}
                   onClick={() => onAdd(store)}
                 >
-                  {t(listed ? 'platform.stores.listed' : 'platform.stores.add.action')}
+                  {t(listed ? 'platform.picker.listed' : 'platform.picker.add.action')}
                 </Button>
               </StoreRow>
             );
@@ -349,7 +349,7 @@ function StoreResults({
       ) : null}
       {search.hasMore && !settling ? (
         <InlineStack>
-          <Button onClick={search.more}>{t('platform.stores.more')}</Button>
+          <Button onClick={search.more}>{t('platform.picker.more')}</Button>
         </InlineStack>
       ) : null}
     </BlockStack>
