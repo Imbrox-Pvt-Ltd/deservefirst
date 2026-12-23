@@ -1,0 +1,4 @@
+/** How long after its time does a scheduled post reach lists that were visited just before it? */
+import {seat,pub} from './lib.mjs'; import {readFileSync} from 'node:fs'; const h=process.argv[2]; const s=await seat(h); const c=JSON.parse(readFileSync(`${process.env.Q}/content-${h}.json`));
+const due=Date.now()+6000; const p=await s.must('POST','/content/blog_posts',{blogId:c.blogs.news.id,title:'Onthedot',body:'<p>x</p>',status:'published',publishedAt:new Date(due).toISOString()});
+const P=['/','/blogs/news','/fr-fr/','/blogs/news.atom','/sitemap_article_1.xml','/blogs/news/onthedot']; const seen={}; while(Object.keys(seen).length<P.length&&Date.now()<due+200000){for(const x of P)if(!(x in seen)){const r=await pub(h,x);if(r.status===200&&/onthedot/i.test(r.text))seen[x]=((Date.now()-due)/1000).toFixed(1);} await new Promise(r=>setTimeout(r,500));} console.log(h,'seconds after due:',seen); await s.must('DELETE','/content/blog_posts/'+p.id);
