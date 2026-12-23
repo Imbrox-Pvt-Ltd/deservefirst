@@ -68,6 +68,11 @@ memory to be checked. A video is written to `STORAGE_SPOOL_DIR` as it arrives,
 hashed on the way, then moved or sent to storage, and served a piece at a time.
 An upload is refused when it would leave the disk with less than 1 GB.
 
+It reaches the API through the admin (`apps/web/lib/send-upload.ts`), which reads
+from the browser only as fast as the API takes it. Three uploads of 1 GB at once
+add about 60 MB to the admin and 100 MB to the API, fast or slow. Do not go back
+to `fetch` there: it keeps a copy of the whole body.
+
 A proxy in front of the admin has limits of its own on the size of a body and on
 how long it may take.
 
