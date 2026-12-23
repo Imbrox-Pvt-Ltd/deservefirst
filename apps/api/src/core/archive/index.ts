@@ -4,3 +4,4 @@
  */
 
 export * from './zip';
+export * from './write-zip';

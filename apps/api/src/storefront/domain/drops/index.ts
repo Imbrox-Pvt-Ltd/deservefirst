@@ -115,6 +115,7 @@ export {
   type SortOptionRow,
 } from './faceting';
 
+export { contentLookup, type ContentLookup } from './content-lookup';
 export {
   createLookupBudget,
   lookupDrop,

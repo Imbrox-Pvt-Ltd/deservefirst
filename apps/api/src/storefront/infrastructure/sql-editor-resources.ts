@@ -124,6 +124,7 @@ export class SqlEditorResources {
    */
   async resolve(type: SearchableType, handles: readonly string[]): Promise<readonly ResourceMatch[]> {
     if (handles.length === 0) return [];
+    if (type === 'article') return this.resolveArticles(handles);
 
     // The tenant is injected, but a call with none in context is still a bug
     // in the caller and says so here rather than failing further down.
@@ -183,6 +184,7 @@ export class SqlEditorResources {
     requireStoreContext('storefront.editor.resources');
     const source = SOURCES[type];
     const search = normaliseSearchTerm(term);
+    if (type === 'article') return this.searchArticles(search);
 
     /**
      * The bind ORDER used to be this method's whole problem, and it is now
@@ -224,5 +226,47 @@ export class SqlEditorResources {
 
     const rows = await query.get();
     return rows.map((row) => this.toMatch(row));
+  }
+
+  /**
+   * Posts, with the blog each belongs to.
+   *
+   * A post's handle is unique only inside its blog, so what a setting stores is
+   * `news/first-post`. The post handle alone would not say which one.
+   */
+  private articles() {
+    return this.query
+      .table<Row>('blog_posts', { alias: 'a' })
+      .join('blogs', compare(col('b.id'), '=', col('a.blog_id')), 'b')
+      .select(
+        as(col('a.handle'), 'handle'),
+        as(col('a.title'), 'title'),
+        as(col('b.handle'), 'blog_handle'),
+        as(col('b.title'), 'context'),
+        as(caseWhen([{ when: compare(col('a.status'), '=', 'published'), then: 1 }], 0), 'published'),
+      )
+      .whereNull('a.deleted_at')
+      .whereNull('b.deleted_at');
+  }
+
+  private toArticleMatch(row: Row): ResourceMatch {
+    const match = this.toMatch(row);
+    return { ...match, handle: `${String(row.blog_handle)}/${match.handle}` };
+  }
+
+  private async searchArticles(search: string): Promise<readonly ResourceMatch[]> {
+    const query = this.articles().orderBy('a.published_at', 'DESC').limit(SEARCH_LIMIT);
+    if (search !== '') {
+      const pattern = `%${search}%`;
+      query.whereCondition(or(like(col('a.title'), pattern), like(col('a.handle'), pattern)));
+    }
+    return (await query.get()).map((row) => this.toArticleMatch(row));
+  }
+
+  private async resolveArticles(handles: readonly string[]): Promise<readonly ResourceMatch[]> {
+    const posts = handles.map((handle) => handle.split('/').pop() as string);
+    const rows = await this.articles().whereIn('a.handle', posts).get();
+    const found = new Map(rows.map((row) => [this.toArticleMatch(row).handle, this.toArticleMatch(row)]));
+    return handles.map((handle) => found.get(handle)).filter((match): match is ResourceMatch => !!match);
   }
 }

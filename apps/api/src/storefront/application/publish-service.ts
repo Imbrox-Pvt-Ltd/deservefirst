@@ -63,6 +63,8 @@ export interface ThemeRepository {
    * two.
    */
   applyRoleChange(change: RoleChange): Promise<void>;
+  /** Serves new files from a theme without changing whether it is live. */
+  pointTo?(themeId: string, versionRef: string): Promise<boolean>;
   history(themeId: string): Promise<readonly { versionRef: string; publishedAt: string }[]>;
 }
 
@@ -105,10 +107,10 @@ export class PublishService {
 
     for (const file of files) {
       if (!file.path.startsWith('templates/')) continue;
-      const pageType = pageTypeOf(file.path);
+      const { pageType, suffix } = pageOf(file.path);
 
       try {
-        const page = await renderer.render({ pageType, scope: previewScope() });
+        const page = await renderer.render({ pageType, suffix, scope: previewScope() });
         results.push({
           template: file.path,
           error: page.templatePath ? null : 'the theme has no template for this page',
@@ -209,7 +211,7 @@ export class PublishService {
    * render" is a question only a render answers. The check runs against the
    * theme being promoted, before the pointer moves.
    */
-  async makeLive(themeId: string): Promise<PublishResult> {
+  async makeLive(themeId: string, from?: ThemeSource): Promise<PublishResult> {
     const theme = await this.themes.byId(themeId);
     if (!theme) throw new PublishError('not_found', 'That theme no longer exists');
 
@@ -222,10 +224,11 @@ export class PublishService {
 
     const session: EditorSession = {
       themeId: theme.id,
-      source: this.versions.sourceFor(theme.id, theme.versionRef),
+      // A theme still served from its own folder has no stored version to read.
+      source: from ?? this.versions.sourceFor(theme.id, theme.versionRef),
     };
 
-    const preflight = await this.preflight(session, []);
+    const preflight = await this.preflight(session, await this.templatesOf(session));
     if (!preflight.ok) {
       throw new PublishError(
         'would_break',
@@ -276,6 +279,51 @@ export class PublishService {
     return target;
   }
 
+  /** Every page template of a theme, so going live checks the whole of it. */
+  private async templatesOf(session: EditorSession): Promise<{ path: string; contents: string }[]> {
+    const files: { path: string; contents: string }[] = [];
+    for (const name of await session.source.list('templates')) {
+      const contents = await session.source.read(`templates/${name}`);
+      if (contents !== null) files.push({ path: `templates/${name}`, contents });
+    }
+    return files;
+  }
+
+  /**
+   * Writes the edits into the theme they were made in, live or not.
+   *
+   * Editing a theme that is not live must not make it live: a merchant
+   * preparing next month's design is saving their work, not launching it.
+   */
+  async save(session: EditorSession): Promise<PublishResult> {
+    const theme = await this.themes.byId(session.themeId);
+    if (!theme) throw new PublishError('not_found', 'That theme no longer exists');
+    if (theme.role === 'main' || !this.themes.pointTo) return this.publish(session);
+
+    const pending = await this.pendingFiles(session);
+    if (pending.length === 0) {
+      throw new PublishError('nothing_to_publish', 'There are no unsaved changes');
+    }
+    const preflight = await this.preflight(session, pending);
+    if (!preflight.ok) {
+      throw new PublishError(
+        'would_break',
+        `Saving would break ${preflight.failures.length} template(s). Nothing was changed.`,
+        preflight.failures,
+      );
+    }
+
+    const files = await this.completeFileSet(session, pending);
+    const versionRef = versionRefFor(files);
+    const changed = !(await this.versions.has(theme.id, versionRef));
+    if (changed) await this.versions.write(theme.id, versionRef, files);
+    if (!(await this.themes.pointTo(theme.id, versionRef))) {
+      throw new PublishError('not_found', 'That theme no longer exists');
+    }
+    for (const file of pending) await this.drafts.discard(theme.id, file.path);
+    return { versionRef, preflight, changed };
+  }
+
   private async pendingFiles(session: EditorSession): Promise<readonly { path: string; contents: string }[]> {
     const paths = await this.drafts.pending(session.themeId);
     const files: { path: string; contents: string }[] = [];
@@ -298,13 +346,19 @@ export class PublishService {
   private async completeFileSet(
     session: EditorSession,
     pending: readonly { path: string; contents: string }[],
-  ): Promise<readonly { path: string; contents: string }[]> {
+  ): Promise<readonly ThemeFile[]> {
     const source = session.source as ThemeSource & { manifest(): Promise<ReadonlySet<string>> };
     const overlay = new Map(pending.map((file) => [file.path, file.contents]));
-    const files: { path: string; contents: string }[] = [];
+    const files: ThemeFile[] = [];
 
     for (const path of await source.manifest()) {
-      const contents = overlay.get(path) ?? (await source.read(path));
+      // An image read as text comes back as a different file, and the first
+      // publish used to break every picture a theme shipped with.
+      const contents =
+        overlay.get(path) ??
+        (!TEXT_FILE.test(path) && source.readBytes
+          ? await source.readBytes(path)
+          : await source.read(path));
       if (contents !== null && contents !== undefined) files.push({ path, contents });
     }
 
@@ -317,11 +371,14 @@ export class PublishService {
   }
 }
 
-/** `templates/product.wholesale.json` → `product`. */
-function pageTypeOf(path: string): never {
-  const file = path.split('/').pop() ?? '';
-  return (file.replace(/\.(json|liquid)$/, '').split('.')[0] ?? 'index') as never;
+/** `templates/product.wholesale.json` → `product`, `wholesale`. */
+function pageOf(path: string): { pageType: never; suffix: string | null } {
+  const [pageType, suffix] = path.replace(/^templates\//, '').replace(/\.(json|liquid)$/, '').split('.');
+  return { pageType: (pageType ?? 'index') as never, suffix: suffix ?? null };
 }
+
+/** Everything that is markup or data. The rest is bytes, and stays bytes. */
+const TEXT_FILE = /\.(liquid|json|js|mjs|css|scss|md|txt|map|svg)$/i;
 
 /**
  * Enough scope for a template to render during a check.

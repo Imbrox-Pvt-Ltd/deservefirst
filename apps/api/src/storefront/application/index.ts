@@ -20,3 +20,6 @@ export * from './checkout-page';
 export * from './shopper-messages';
 export * from './redirect-service';
 export * from './translated-data';
+export * from './theme-preview';
+export * from './theme-library';
+export * from './default-theme';

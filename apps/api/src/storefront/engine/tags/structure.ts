@@ -190,6 +190,14 @@ const FORM_ACTIONS: Readonly<Record<string, { action: string; method: string }>>
   localization: { action: '/localization', method: 'post' },
 };
 
+/** Forms answered on the page they were sent from, or that navigate from it. */
+const RETURNS_TO_PAGE: ReadonlySet<string> = new Set([
+  'localization',
+  'contact',
+  'customer',
+  'new_comment',
+]);
+
 const formTag: TagDefinition = {
   name: 'form',
   kind: 'block',
@@ -234,9 +242,10 @@ const formTag: TagDefinition = {
          * Emitted by the tag for the same reason `form_type` and the honeypot
          * are: a theme that forgot it would post a language change with no idea
          * which page the shopper was on, and every switch would land on the
-         * home page. Only for `localization` — no other form navigates.
+         * home page. The message forms carry it for the same reason: their action
+         * is an address with no page, and the answer belongs on this one.
          */
-        (type === 'localization'
+        (RETURNS_TO_PAGE.has(type)
           ? `<input type="hidden" name="return_to" value="${escapeHtml(
               String(context.get('form_return_to') ?? '/'),
             )}">`

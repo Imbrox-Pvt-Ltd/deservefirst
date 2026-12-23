@@ -55,6 +55,7 @@ import {
   createLookupBudget,
   MAX_LOOKUPS_PER_RENDER,
   DEFAULT_PRIORITY,
+  contentLookup,
   lookupDrop,
   matchRoute,
   alternateLocaleLinks,
@@ -102,6 +103,10 @@ import {
   type RouteMatch,
 } from '../domain';
 import {
+  keepInPreview,
+  previewScript,
+  withPreviewScript,
+  type ThemePreview,
   PageRenderer,
   translatedData,
   renderContentForHeader,
@@ -270,6 +275,18 @@ export interface StorefrontRequestInput {
 }
 
 export interface StorefrontOptions {
+  /**
+   * The unpublished theme this request may see, when its link proves it may.
+   *
+   * `'expired'` for a link that no longer opens anything: showing the live site
+   * instead would let a merchant approve the wrong theme.
+   */
+  readonly previewFor?: (
+    storeId: string,
+    query: string,
+  ) => Promise<ThemePreview | 'expired' | null>;
+  /** The id prefix a section's wrapper carries, so the preview can find one. */
+  readonly sectionIdPrefix?: string;
   /** Section failures explain themselves in the markup. Never in production. */
   readonly explainFailures?: boolean;
   /**
@@ -519,6 +536,13 @@ export function explainRefusedLookups(
   return `${html}\n<!-- ${refused.length} lookup(s) refused: this render reached its ${MAX_LOOKUPS_PER_RENDER}-handle budget before ${names} -->`;
 }
 
+/** The alternate template a record was given, for the kinds that can have one. */
+function templateSuffixOf(pageType: string, scope: Record<string, unknown>): string | null {
+  const record = scope[pageType] as { template_suffix?: unknown } | undefined;
+  const suffix = record?.template_suffix;
+  return typeof suffix === 'string' && suffix !== '' ? suffix : null;
+}
+
 /** The path without its query, for matching an endpoint. */
 function canonicalPathOf(path: string): string {
   const index = path.indexOf('?');
@@ -700,6 +724,55 @@ export class StorefrontHandler {
     });
   }
 
+  /** One page of a theme that is not live, for whoever holds its link. */
+  private async servePreview(
+    store: ResolvedStore,
+    input: StorefrontRequestInput,
+    preview: ThemePreview,
+  ): Promise<StorefrontResponse> {
+    const response = await this.serve(
+      {
+        ...store,
+        theme: preview.theme,
+        themeVersion: preview.versionRef,
+        // A site that has not opened yet is exactly when a theme is previewed.
+        closed: false,
+        preview: {
+          suffix: preview.suffix,
+          // The page's own assets are asked for without the page's query, so
+          // the proof travels in the version each asset URL already carries.
+          assetVersion: `${preview.token}.${preview.versionRef}`,
+        },
+      },
+      { ...input, designMode: preview.designMode },
+    );
+
+    const isPage = String(response.headers['content-type'] ?? '').startsWith('text/html');
+    const { location } = response.headers;
+    if (!isPage && !location) return { ...response, cacheKey: null };
+
+    return {
+      ...response,
+      headers: {
+        ...response.headers,
+        ...(location ? { location: keepInPreview(location, preview) } : {}),
+        'cache-control': 'private, no-store',
+        'x-robots-tag': 'noindex, nofollow',
+      },
+      body: isPage
+        ? withPreviewScript(
+            String(response.body),
+            previewScript({
+              preview,
+              nonce: response.nonce ?? null,
+              sectionIdPrefix: this.options.sectionIdPrefix ?? '',
+            }),
+          )
+        : response.body,
+      cacheKey: null,
+    };
+  }
+
   /**
    * The cache, wrapped around `serve`.
    *
@@ -712,10 +785,22 @@ export class StorefrontHandler {
     store: ResolvedStore,
     input: StorefrontRequestInput,
   ): Promise<StorefrontResponse> {
+    const preview = (await this.options.previewFor?.(store.storeId, input.query)) ?? null;
+    if (preview === 'expired') {
+      return this.said(store, '', 403, 'storefront.error.previewExpired', {
+        'cache-control': 'no-store',
+      });
+    }
+    if (preview) return this.servePreview(store, input, preview);
+
     const cache = this.options.pageCache;
     // The editor's preview must never be served from a cache: a merchant
     // dragging a section expects to see the result, not a page from a minute ago.
     if (!cache || input.designMode) return this.serve(store, input);
+
+    // The answer to one person's form. Kept, it told every later visitor that
+    // their message was sent; looked up, it was the page from before they wrote.
+    if (new URLSearchParams(input.query).has('posted')) return this.serve(store, input);
 
     const path = input.path.split('?')[0] ?? '/';
 
@@ -1026,8 +1111,14 @@ export class StorefrontHandler {
     /** The language this shopper is reading in (**B68-006**). */
     locale = '',
   ): Promise<StorefrontResponse> {
-    const path = input.path.split('?')[0] ?? '/';
     const fields = input.form ?? {};
+    /**
+     * The page the form was ON, which is where its answer is shown.
+     *
+     * A form posts to an action such as `/contact`, and that is an address with
+     * no page behind it. Without this, a sent message was answered by a 404.
+     */
+    const path = safeReturnPath(fields.return_to, input.path).split('?')[0] ?? '/';
 
     /**
      * The budget, keyed by visitor AND store.
@@ -1138,7 +1229,7 @@ export class StorefrontHandler {
           name: (fields.name ?? '').trim() || null,
           body: (fields.body ?? '').trim(),
         });
-        return this.redirectAfterPost(path, 'sent');
+        return this.redirectAfterPost(path, formType === 'customer' ? 'subscribed' : 'sent');
       }
 
       default:
@@ -1242,11 +1333,14 @@ export class StorefrontHandler {
     path: string,
     errors: readonly { field: string; message: string }[],
   ): Promise<StorefrontResponse> {
+    // The page may be a translated one, and its path says so.
+    const route = resolveLocalePath(path, await this.languagesOf(store));
     const page = await this.renderPage(
       store,
-      { ...input, method: 'GET', form: undefined },
-      path,
+      { ...input, path, method: 'GET', form: undefined },
+      route.path,
       formStateFor(String(input.form?.form_type ?? ''), input.form ?? {}, errors),
+      route,
     );
 
     return {
@@ -1326,7 +1420,7 @@ export class StorefrontHandler {
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
       ...assetBases(publicOrigin),
-      assetVersion: store.themeVersion ?? undefined,
+      assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       // The THEME's own wording, in the same language as the shop's
       // (**B52-005**) — `t` filters resolved from `locales/fr.json` when there
       // is one, and from the theme's default when there is not.
@@ -1570,6 +1664,7 @@ export class StorefrontHandler {
 
     const page = await renderer.render({
       pageType,
+      suffix: store.preview?.suffix ?? templateSuffixOf(match.pageType, scope),
       scope: {
         ...scope,
         content_for_header: renderContentForHeader({
@@ -1968,7 +2063,7 @@ export class StorefrontHandler {
     locale = 'en',
   ): Promise<Record<string, string>> {
     const key = `${store.themeVersion ?? store.storeId}::${locale}`;
-    const cached = this.translations.get(key);
+    const cached = store.preview ? undefined : this.translations.get(key);
     if (cached) return cached;
 
     let loaded: Record<string, string> = {};
@@ -1984,7 +2079,7 @@ export class StorefrontHandler {
       loaded = {};
     }
 
-    this.translations.set(key, loaded);
+    if (!store.preview) this.translations.set(key, loaded);
     return loaded;
   }
 
@@ -1997,7 +2092,7 @@ export class StorefrontHandler {
    */
   private async settingsFor(store: ResolvedStore): Promise<Record<string, unknown>> {
     const key = store.themeVersion ?? store.storeId;
-    const cached = this.settings.get(key);
+    const cached = store.preview ? undefined : this.settings.get(key);
     if (cached) return cached;
 
     let loaded: Record<string, unknown> = {};
@@ -2015,7 +2110,7 @@ export class StorefrontHandler {
       loaded = {};
     }
 
-    this.settings.set(key, loaded);
+    if (!store.preview) this.settings.set(key, loaded);
     return loaded;
   }
 
@@ -2228,6 +2323,27 @@ export class StorefrontHandler {
        * built yet.
        */
       current_tags: null,
+      /** Content by handle, so any page can list posts or quote a page. */
+      blogs: contentLookup(
+        { kind: 'blog', load: (handle) => data.blogByHandle(handle), factory: blogDrop, budget },
+        drops,
+      ),
+      pages: contentLookup(
+        { kind: 'page', load: (handle) => data.pageByHandle(handle), factory: pageDrop, budget },
+        drops,
+      ),
+      articles: contentLookup(
+        {
+          kind: 'article',
+          load: async (key) => {
+            const [blog, post] = key.split('/');
+            return blog && post ? data.articleByHandle(blog, post) : null;
+          },
+          factory: articleDrop,
+          budget,
+        },
+        drops,
+      ),
       all_products: lookupDrop(
         {
           load: (handle) => syncOf(data.productByHandle(handle)),
@@ -2574,7 +2690,7 @@ export class StorefrontHandler {
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
       ...assetBases(recommendationOrigin),
-      assetVersion: store.themeVersion ?? undefined,
+      assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       rootPath: route?.prefix ?? '',
       translations: await this.translationsFor(store, locale),
     });
@@ -2652,7 +2768,7 @@ export class StorefrontHandler {
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
       ...assetBases(originOf(input, shop.domain)),
-      assetVersion: store.themeVersion ?? undefined,
+      assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       rootPath: route?.prefix ?? '',
       translations: await this.translationsFor(store, locale),
     });
@@ -2747,7 +2863,7 @@ export class StorefrontHandler {
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
       ...assetBases(originOf(input, shop.domain)),
-      assetVersion: store.themeVersion ?? undefined,
+      assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       rootPath: route?.prefix ?? '',
       translations: await this.translationsFor(store, locale),
     });

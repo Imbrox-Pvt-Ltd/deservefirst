@@ -52,12 +52,13 @@ export class SqlDraftStore implements DraftStore {
       .first();
     if (!row) return null;
 
-    const document = parseJson<{ sections: TemplateDocument['sections'] }>(row.document);
+    const document = parseJson<Pick<TemplateDocument, 'sections' | 'extra'>>(row.document);
     if (!document?.sections) return null;
 
     return {
       templatePath,
       sections: document.sections,
+      ...(document.extra ? { extra: document.extra } : {}),
       // The editor's version, not the row's. The row's changes on every
       // keystroke; the editor's is what a conflict check compares.
       version: Number(row.document_version ?? 1),
@@ -73,7 +74,10 @@ export class SqlDraftStore implements DraftStore {
    */
   async write(themeId: string, document: TemplateDocument): Promise<void> {
     const at = new Date();
-    const payload = JSON.stringify({ sections: document.sections });
+    const payload = JSON.stringify({
+      sections: document.sections,
+      ...(document.extra ? { extra: document.extra } : {}),
+    });
 
     /**
      * Deliberately NOT filtered on `deleted_at`: a discarded draft for the same

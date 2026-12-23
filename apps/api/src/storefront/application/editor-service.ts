@@ -17,11 +17,21 @@
  */
 
 import {
+  THEME_SETTINGS_PATH,
+  THEME_SETTINGS_TYPE,
   allowedInGroup,
   allowedOnTemplate,
   applyEdit,
-  parseJsonTemplate,
+  EditorError,
+  documentKindOf,
+  flattenTranslations,
+  openDocument,
+  schemaLocaleFile,
   serialiseTemplate,
+  templateSuffixFrom,
+  themeSettingsSchema,
+  translateSchema,
+  type AlternateTemplateType,
   type EditRequest,
   type SchemaLookup,
   type SectionSchema,
@@ -43,8 +53,19 @@ export class ThemeSchemas implements SchemaLookup {
 
   private constructor() {}
 
-  static async read(source: ThemeSource): Promise<ThemeSchemas> {
+  /** `locale` is the language of whoever is editing, not of the storefront. */
+  static async read(source: ThemeSource, locale = 'en'): Promise<ThemeSchemas> {
     const catalogue = new ThemeSchemas();
+    const words = await catalogue.wordsFor(source, locale);
+
+    try {
+      catalogue.schemas.set(
+        THEME_SETTINGS_TYPE,
+        translateSchema(themeSettingsSchema(await source.read('config/settings_schema.json')), words),
+      );
+    } catch (error) {
+      catalogue.failures.set(THEME_SETTINGS_PATH, (error as Error).message);
+    }
 
     for (const file of await source.list('sections')) {
       if (!file.endsWith('.liquid')) continue;
@@ -63,13 +84,38 @@ export class ThemeSchemas implements SchemaLookup {
       }
 
       try {
-        catalogue.schemas.set(type, JSON.parse(block[1] as string) as SectionSchema);
+        catalogue.schemas.set(
+          type,
+          translateSchema(JSON.parse(block[1] as string) as SectionSchema, words),
+        );
       } catch (error) {
         catalogue.failures.set(type, (error as Error).message);
       }
     }
 
     return catalogue;
+  }
+
+  private words: Readonly<Record<string, string>> = {};
+
+  private async wordsFor(
+    source: ThemeSource,
+    locale: string,
+  ): Promise<Readonly<Record<string, string>>> {
+    const file = schemaLocaleFile(await source.list('locales'), locale);
+    try {
+      const contents = file === null ? null : await source.read(`locales/${file}`);
+      if (contents !== null) this.words = flattenTranslations(JSON.parse(contents));
+    } catch (error) {
+      // Labels fall back to their keys; the editor still opens.
+      this.failures.set(`locales/${file}`, (error as Error).message);
+    }
+    return this.words;
+  }
+
+  /** A label from a theme file outside any schema, such as a group's name. */
+  label(value: string): string {
+    return translateSchema(value, this.words);
   }
 
   schemaFor(sectionType: string): SectionSchema | undefined {
@@ -165,16 +211,54 @@ export class EditorService {
    * is one people learn not to trust.
    */
   async open(session: EditorSession, templatePath: string): Promise<TemplateDocument> {
+    // A path from a request. Anything but a file the editor edits is refused
+    // before it is looked for.
+    if (documentKindOf(templatePath) === null) {
+      throw new EditorError('invalid', `${templatePath} is code, and is edited as a file`);
+    }
+
     const draft = await this.drafts.read(session.themeId, templatePath);
     if (draft) return draft;
 
     const source = await session.source.read(templatePath);
     if (source === null) {
-      throw new Error(`${templatePath} does not exist in this theme`);
+      throw new EditorError('not_found', `${templatePath} does not exist in this theme`);
     }
 
-    const parsed = parseJsonTemplate(templatePath, source);
-    return { templatePath, sections: parsed.sections, version: 1 };
+    return { templatePath, ...openDocument(templatePath, source), version: 1 };
+  }
+
+  /**
+   * A new alternate template, copied from one the theme already has.
+   *
+   * Kept as a draft like any other edit: it reaches the theme when the merchant
+   * saves, and discarding it is how they change their mind.
+   */
+  async createTemplate(
+    session: EditorSession & { readonly source: ThemeSource },
+    input: { readonly type: AlternateTemplateType; readonly name: string; readonly basedOn?: string },
+  ): Promise<TemplateDocument> {
+    const suffix = templateSuffixFrom(input.name);
+    if (suffix === null) {
+      throw new EditorError('invalid', 'Give the template a name with letters or numbers.');
+    }
+
+    const templatePath = `templates/${input.type}.${suffix}.json`;
+    const taken =
+      (await this.drafts.read(session.themeId, templatePath)) !== null ||
+      (await session.source.exists(templatePath)) ||
+      (await session.source.exists(templatePath.replace(/json$/, 'liquid')));
+    if (taken) {
+      throw new EditorError('exists', `This theme already has a template called "${suffix}".`);
+    }
+
+    const base = input.basedOn ?? `templates/${input.type}.json`;
+    if (documentKindOf(base) !== 'template' || !base.startsWith(`templates/${input.type}.`)) {
+      throw new EditorError('invalid', 'A template can only be based on one of the same kind.');
+    }
+    const document = { ...(await this.open(session, base)), templatePath, version: 1 };
+    await this.drafts.write(session.themeId, document);
+    return document;
   }
 
   /** Applies one edit and keeps it as a draft. */
@@ -272,6 +356,8 @@ export function withDrafts(
       return drafts.has(path) || source.exists(path);
     },
     list: (directory) => source.list(directory),
+    // Assets are never drafted, so their bytes are always the theme's own.
+    ...(source.readBytes ? { readBytes: (path: string) => (source.readBytes as NonNullable<ThemeSource['readBytes']>)(path) } : {}),
     async manifest() {
       const manifest = new Set(await source.manifest());
       // A draft for a template the theme does not have yet must still resolve,

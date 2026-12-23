@@ -47,3 +47,5 @@ export type { SectionDefaults } from './section-defaults';
 export { boundaryOf, parseMultipart, parseMultipartAll } from './multipart';
 export { renderThemeGlobal, themeGlobalValues } from './theme-global';
 export type { ThemeGlobalFacts } from './theme-global';
+export { openPreview, signPreview } from './preview-token';
+export * from './editor-documents';
