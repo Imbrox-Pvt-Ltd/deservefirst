@@ -7,18 +7,29 @@
  * public site and the scheduler are seven separate ways to a module, and a
  * switch that reaches six of them is not a switch.
  *
- * RUNS ONLY WHEN `API_TEST_URL` NAMES A STACK. It turns modules off for every
- * store on that stack, and puts them back when it finishes. The scheduler case
- * waits for a real minute to pass, so the suite takes a little over one.
+ * IT STARTS AN API OF ITS OWN, on a free port and a schema nobody else uses.
+ * A release is for the whole platform, so there is no module or store it could
+ * confine itself to: on a shared stack, whichever suite was using what this one
+ * had just turned off failed, and which one that was changed from run to run.
+ *
+ * Still runs only when `API_TEST_URL` names a stack, which is how somebody says
+ * they want the live suites. The scheduler case waits for a real minute to
+ * pass, so the suite takes a little over one.
  * Layer: tests.
  */
 
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { join } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
-import { apiBaseUrl, skipNote } from './stack.mjs';
+import { ROOT, apiBaseUrl, skipNote, worktreeDatabase } from './stack.mjs';
 
-const BASE = apiBaseUrl();
+const WANTED = apiBaseUrl() !== null && Boolean(process.env.DATABASE_URL);
+let BASE = null;
+let DATABASE = null;
+let api = null;
 const V = '2026-01';
 const US = 'seed-store-us';
 const IN = 'seed-store-in';
@@ -84,21 +95,68 @@ async function releaseTo(moduleId, ...stores) {
   ok(await release(moduleId, 'selected'));
 }
 
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const probe = createServer().once('error', reject);
+    probe.listen(0, () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+
+/** The API as it is deployed, not the composition root: `main` is half the wiring. */
+async function startApi() {
+  DATABASE = await worktreeDatabase('_release');
+  const { seed } = await import(join(ROOT, 'tools/platform-cli/src/seed.mjs'));
+  await seed(ROOT, { url: DATABASE });
+
+  const port = await freePort();
+  let output = '';
+  api = spawn(process.execPath, [join(ROOT, 'apps/api/dist/main.js')], {
+    cwd: ROOT,
+    env: { ...process.env, DATABASE_URL: DATABASE, API_PORT: String(port), DF_STOREFRONT_PORT: String(port) },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  for (const stream of [api.stdout, api.stderr]) {
+    stream.on('data', (chunk) => { output = `${output}${chunk}`.slice(-4000); });
+  }
+  const url = `http://127.0.0.1:${port}`;
+  for (const deadline = Date.now() + 60_000; ; await new Promise((r) => setTimeout(r, 250))) {
+    if (api.exitCode !== null || Date.now() > deadline) throw new Error(`The API did not start:\n${output}`);
+    if (await fetch(`${url}/health`).then((response) => response.ok, () => false)) break;
+  }
+  BASE = url;
+}
+
+async function stopApi() {
+  if (!api || api.exitCode !== null) return;
+  const gone = new Promise((resolve) => api.once('exit', resolve));
+  api.kill();
+  // Asked first. A test run must end even when the answer is slow.
+  const force = setTimeout(() => api.kill('SIGKILL'), 10_000);
+  await gone;
+  clearTimeout(force);
+}
+
+// Whatever ends this process takes the API with it.
+process.once('exit', () => api?.kill('SIGKILL'));
+after(stopApi);
+
 before(async () => {
-  if (BASE === null) {
-    console.log(skipNote('running API', 'API_TEST_URL'));
+  if (!WANTED) {
+    console.log(skipNote('running API', 'API_TEST_URL and DATABASE_URL'));
     return;
   }
+  await startApi();
   operator = await signIn('operator@deservefirst.test');
   us = await signIn('dev@acme.test', US);
   india = await signIn('dev@acme.test', IN);
 });
 
-const suite = (name, body) => describe(name, { skip: BASE === null }, body);
+const suite = (name, body) => describe(name, { skip: !WANTED }, body);
 
 suite('a module release over HTTP', () => {
   beforeEach(reset);
-  after(reset);
 
   test('the list has the shape the operator screen is built on', async () => {
     const orders = (await states()).find((entry) => entry.moduleId === 'orders');
@@ -264,7 +322,7 @@ suite('a module release over HTTP', () => {
     assert.equal((await site('acme-us')).status, 503);
   });
 
-  test('of many changes decided on one version, exactly one lands', async (t) => {
+  test('of many changes decided on one version, exactly one lands', async () => {
     const find = async (id) => (await states()).find((entry) => entry.moduleId === id);
     const put = (id, path, body) => operator.send('PUT', `/platform/module-states/${id}${path}`, body);
     // A burst this size, repeated, meets the session's rate limit before the lock.
@@ -312,9 +370,8 @@ suite('a module release over HTTP', () => {
     assert.equal((await find('ads')).version, from + 10);
     assert.equal((await put('ads', '', { releaseState: 'public', expectedVersion: '3' })).status, 422);
 
-    if (!process.env.DATABASE_URL) return t.diagnostic('first-ever decisions need DATABASE_URL');
     const { createMysqlPool } = await import('../dist/core/database/mysql-executor.js');
-    const pool = await createMysqlPool(process.env.DATABASE_URL);
+    const pool = await createMysqlPool(DATABASE);
     try {
       for (let round = 0; round < 3; round += 1) {
         await breathe();
