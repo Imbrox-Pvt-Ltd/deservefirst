@@ -52,6 +52,12 @@ type Notice =
   | { readonly tone: 'success' }
   | { readonly tone: 'critical'; readonly error: ReleaseFailure; readonly storesSaved: boolean };
 
+const CONFIRM_KEYS: Record<ModuleReleaseState, { readonly title: string; readonly action: string }> = {
+  off: { title: 'platform.confirm.off', action: 'platform.confirm.off.action' },
+  selected: { title: 'platform.confirm.selected', action: 'platform.confirm.selected.action' },
+  public: { title: 'platform.confirm.public', action: 'platform.confirm.public.action' },
+};
+
 const without = (stores: readonly PlatformStoreRef[], id: string) =>
   stores.filter((store) => store.storeId !== id);
 
@@ -162,8 +168,10 @@ export function PlatformModuleDetail({
     if (reasonMissing) document.querySelector<HTMLElement>('#module-reason textarea')?.focus();
   }, [reasonMissing]);
 
+  // One element, not a fragment: the pane gives its LAST child full height, and
+  // in a fragment that child was the dialog, drawn as tall as the window.
   return (
-    <>
+    <div>
       {dirty ? (
         <ContextualSaveBar
           saveAction={{ onAction: save, loading: pending }}
@@ -283,7 +291,7 @@ export function PlatformModuleDetail({
 
       <Modal
         open={confirming}
-        title={t(`platform.confirm.${state}`, { name: module.label })}
+        title={t(CONFIRM_KEYS[state].title, { name: module.label })}
         destructive={impact.losing.kind !== 'none'}
         onClose={() => {
           if (!pending) setConfirming(false);
@@ -294,14 +302,14 @@ export function PlatformModuleDetail({
           onAction: () => setConfirming(false),
         }}
         primaryAction={{
-          content: t(`platform.confirm.${state}.action`),
+          content: t(CONFIRM_KEYS[state].action),
           loading: pending,
           onAction: () => void commit(),
         }}
       >
         <ImpactText impact={impact} dependents={dependents} />
       </Modal>
-    </>
+    </div>
   );
 }
 
