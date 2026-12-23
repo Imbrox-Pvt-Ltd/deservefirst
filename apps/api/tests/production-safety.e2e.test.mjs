@@ -198,6 +198,10 @@ test('development: the mailbox works on this machine, and webhooks reach it when
     });
     const proxied = await fetch(`${api.url}/${V}/dev/mail`, { headers: { 'x-forwarded-for': '203.0.113.9' } });
     assert.equal(proxied.status, 404);
+    for (const [origin, allowed] of [['http://localhost:5200', 'http://localhost:5200'], ['https://evil.example', null]]) {
+      const read = await fetch(`${api.url}/${V}/dev/mail`, { headers: { origin } });
+      assert.equal(read.headers.get('access-control-allow-origin'), allowed);
+    }
     assert.equal(await takeOver(api), true);
   } finally {
     await api.stop();

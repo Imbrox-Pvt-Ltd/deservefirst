@@ -10,7 +10,7 @@
 import { listenHost, platformEnv } from '@deservefirst/config';
 
 import { discardRest } from './core/http';
-import { isLocalCaller, mailboxExists } from './core/mail';
+import { isLocalCaller, localOrigin, mailboxExists } from './core/mail';
 import { createHash, randomUUID } from 'node:crypto';
 
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
@@ -1191,6 +1191,9 @@ async function start(): Promise<void> {
           ),
         );
       }
+
+      const origin = localOrigin(request.headers.origin);
+      if (origin) void reply.header('access-control-allow-origin', origin).header('vary', 'origin');
 
       const query = (request.query ?? {}) as Record<string, string | undefined>;
       const limit = Math.min(Number(query.limit ?? 25) || 25, 100);

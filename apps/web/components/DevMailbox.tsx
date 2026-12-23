@@ -11,6 +11,8 @@
  * Layer: web.
  */
 
+import { useEffect, useState } from 'react';
+
 import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Text, useTranslate } from '@deservefirst/ui';
 
 import type { CapturedMail } from '../app/dev/mail/page';
@@ -27,17 +29,27 @@ function when(iso: string): string {
   return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
-export function DevMailbox({ messages }: { messages: readonly CapturedMail[] | null }) {
+export function DevMailbox({ source }: { source: string }) {
   const t = useTranslate();
+  // Undefined while asking; null distinguishes "not available" from "nothing sent yet".
+  const [messages, setMessages] = useState<readonly CapturedMail[] | null>();
+
+  useEffect(() => {
+    fetch(source, { cache: 'no-store' })
+      .then(async (response) => (response.ok ? ((await response.json())?.data?.messages ?? []) : null))
+      .catch(() => null)
+      .then(setMessages);
+  }, [source]);
+
+  if (messages === undefined) return null;
 
   if (messages === null) {
     return (
       <Page title={t('page.developerMailbox')} narrowWidth>
         <Banner tone="critical" title={t('banner.mailbox.unavailable')}>
           <Text as="p" variant="bodyMd">
-            This exists only while email is captured locally. A real transport is configured, or
-            the API is not running — either way the messages here would be real mail to real
-            people, so it is refused rather than shown.
+            This exists only on the machine the API runs on, with NODE_ENV=development and email
+            captured rather than sent. Start the API with `pnpm dev`, and open this page there.
           </Text>
         </Banner>
       </Page>
