@@ -9,6 +9,8 @@
 
 import type { ContentKind } from '@deservefirst/contracts';
 
+import type { SeoPort, TranslationPort } from '../../../core/entity-toolkit';
+
 import type { MetaobjectDefinition, MetaobjectEntry } from '../domain';
 
 /** One value as its field describes it, whoever holds it. */
@@ -39,9 +41,25 @@ export interface FieldIndex {
   typeChanged(definitionId: string): Promise<void>;
 }
 
+/** An entry as it stood at one save, by field key. Empty fields are null. */
+export interface EntryRevision {
+  readonly id: string;
+  readonly entryId: string;
+  readonly entryVersion: number;
+  readonly displayName: string | null;
+  readonly values: MetaobjectEntry['values'];
+  /** Who saved it, by the name readers may see. */
+  readonly authorName: string | null;
+  readonly reason: 'saved' | 'restored';
+  readonly restoredFromVersion: number | null;
+  readonly createdAt: string;
+}
+
 /** `metaobject_entry_revisions`: an entry as it stood at each save. */
 export interface EntryHistory {
-  record(entry: MetaobjectEntry, reason: 'saved' | 'restored', authorName: string | null): Promise<void>;
+  record(revision: Omit<EntryRevision, 'id' | 'createdAt'>): Promise<void>;
+  list(entryId: string, limit?: number): Promise<readonly EntryRevision[]>;
+  find(entryId: string, revisionId: string): Promise<EntryRevision | null>;
 }
 
 /** What else in the store answers at `/pages/{address}`: a page, or a translation of one. */
@@ -55,13 +73,20 @@ export interface EntryExtras {
   readonly history: EntryHistory;
   readonly addresses: TypeAddresses;
   readonly now: () => Date;
+  /** An entry's own search listing. */
+  readonly seo?: SeoPort;
+  readonly translations?: TranslationPort;
+  /** Leaves a redirect from an address that was served to the one that replaced it. */
+  readonly redirect?: (from: string, to: string) => Promise<unknown>;
+  /** What readers may call this member of staff. */
+  readonly nameOf?: (userId: string) => Promise<string | null>;
 }
 
 const nothing = async (): Promise<void> => {};
 
 export const NO_EXTRAS: EntryExtras = {
   index: { saving: (_owner, _fields, write) => write(), clear: nothing, typeChanged: nothing },
-  history: { record: nothing },
+  history: { record: nothing, list: async () => [], find: async () => null },
   addresses: { takenBy: async () => null },
   now: () => new Date(),
 };

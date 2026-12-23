@@ -19,8 +19,11 @@ import {
 import {
   CONTENT_TYPE_LIMITS,
   entryFieldKey,
+  entryPath,
+  entryTranslationKey,
   holdsEntries,
   NEW_CONTENT_TYPE,
+  publicName,
   publishesPages,
   sanitiseRichText,
   type Connection,
@@ -32,6 +35,8 @@ import {
 import { pageResource, policyResource } from '../contracts';
 
 import {
+  assertSeoValid,
+  EMPTY_SEO,
   markTranslationsOutdated,
   readSeo,
   readTranslations,
@@ -64,6 +69,7 @@ import {
   isEntryLive,
   movesVisibility,
   settingsWithout,
+  shownValues,
   withEntryText,
   withEntryVisibility,
   type EntryVisibility,
@@ -84,8 +90,11 @@ import {
 
 import { CONTENT_EVENTS } from '../events';
 import { publishNotAllowed, type Actor } from './blog-post-service';
-import { entryIdentity, NO_EXTRAS, type EntryExtras } from './content-type-ports';
+import { entryIdentity, NO_EXTRAS, type EntryExtras, type EntryRevision } from './content-type-ports';
+import { entryTranslatable } from './entry-translations';
+import { movedKeys, restoredValues, valuesMoved, versionValues } from './entry-versions';
 import { cleanTranslatedBody } from './body';
+import { mergeListing } from './menu-blog-service';
 import { eachOf, type BulkResult } from './bulk';
 
 export { type BulkResult } from './bulk';
@@ -197,7 +206,7 @@ export interface PageRevisionPort {
 export class PageRevisionNotFoundError extends Error {
   readonly status = 404;
   readonly code = 'not_found';
-  constructor(revisionId: string, what: 'page' | 'post' = 'page') {
+  constructor(revisionId: string, what: 'page' | 'post' | 'entry' = 'page') {
     super(`No saved version "${revisionId}" for this ${what}.`);
     this.name = 'PageRevisionNotFoundError';
   }
@@ -1310,8 +1319,10 @@ export class MetaobjectService {
     handle?: string;
     values: Record<string, unknown>;
     templateSuffix?: string | null;
-  } & EntryVisibility, actor: Actor = NOBODY): Promise<MetaobjectEntry> {
+    seo?: TypedListing;
+  } & EntryVisibility, actor: Actor = NOBODY, copied: MetaobjectEntry['values'] = {}): Promise<MetaobjectEntry> {
     const definition = await this.getDefinition(input.definitionId);
+    const listing = input.seo && this.listingWith(EMPTY_SEO, input.seo);
 
     const draft: MetaobjectEntry = {
       id: this.toolkit.newId(),
@@ -1333,15 +1344,16 @@ export class MetaobjectService {
 
     // Before a handle is derived: naming a record we are about to reject would
     // consume a handle from the store's namespace for nothing.
-    await this.assertReferencesHere(definition, draft.values, {}, actor);
+    await this.assertReferencesHere(definition, draft.values, copied, actor);
 
-    const base = this.toolkit.slugify(input.handle ?? entryDisplayName(definition, draft));
+    const base = this.handleFrom(definition, input.handle?.trim() || entryDisplayName(definition, draft));
     const entry = withEntryText(definition, {
       ...settled,
       handle: this.toolkit.disambiguate(base, await this.entries.takenHandlesFor(definition.id, base)),
     });
 
-    const saved = await this.store(definition, entry, () => this.entries.insert(entry));
+    const saved = await this.store(definition, entry, () => this.entries.insert(entry), { before: null, actor });
+    if (listing) await writeSeo(this.extras.seo, saved.id, listing, 'content entries');
     await this.toolkit.emit(CONTENT_EVENTS.entryCreated, entryIdentity(definition, saved));
     if (this.isLive(saved)) await this.toolkit.emit(CONTENT_EVENTS.entryPublished, entryIdentity(definition, saved));
     return saved;
@@ -1350,10 +1362,18 @@ export class MetaobjectService {
   async updateEntry(
     id: string,
     expectedVersion: number,
-    patch: { values?: Record<string, unknown>; templateSuffix?: string | null } & EntryVisibility,
+    patch: {
+      values?: Record<string, unknown>;
+      handle?: string;
+      templateSuffix?: string | null;
+      seo?: TypedListing;
+      createRedirect?: boolean;
+    } & EntryVisibility,
     actor: Actor = NOBODY,
   ): Promise<MetaobjectEntry> {
     const { definition, entry } = await this.getEntry(id);
+    const listing = patch.seo && this.listingWith(await readSeo(this.extras.seo, id), patch.seo);
+    const handle = patch.handle?.trim() ? this.handleFrom(definition, patch.handle) : entry.handle;
 
     const edited: MetaobjectEntry = {
       ...entry,
@@ -1363,6 +1383,10 @@ export class MetaobjectService {
       values: patch.values
         ? { ...hiddenValues(definition, entry.values), ...checkedEntryValues(definition, patch.values) }
         : entry.values,
+      handle:
+        handle === entry.handle
+          ? handle
+          : this.toolkit.disambiguate(handle, await this.entries.takenHandlesFor(definition.id, handle)),
       templateSuffix: patch.templateSuffix === undefined ? entry.templateSuffix : patch.templateSuffix,
       version: entry.version + 1,
     };
@@ -1371,14 +1395,140 @@ export class MetaobjectService {
 
     // Taking an entry down must work whatever an earlier version let it hold.
     if (patch.values) await this.assertReferencesHere(definition, next.values, entry.values, actor);
-    const saved = await this.store(definition, next, () => this.entries.update(next, expectedVersion));
+    const saved = await this.store(definition, next, () => this.entries.update(next, expectedVersion), { before: entry, actor });
+    if (listing) await writeSeo(this.extras.seo, id, listing, 'content entries');
+    await markTranslationsOutdated(
+      { port: this.extras.translations, fields: entryTranslatable(definition) },
+      id,
+      [
+        ...(entry.handle === saved.handle ? [] : ['handle']),
+        ...movedKeys(definition, entry.values, saved.values).map(entryTranslationKey),
+      ],
+    );
+    const { settings } = definition;
+    if (publishesPages(settings) && entry.handle !== saved.handle && this.isLive(entry) && patch.createRedirect !== false) {
+      await this.extras.redirect?.(entryPath(settings.address, entry.handle), entryPath(settings.address, saved.handle));
+    }
+    await this.announce(definition, entry, saved);
+    return saved;
+  }
 
+  /** The search listing somebody typed for this entry; empty when never set. */
+  async seoFor(id: string): Promise<SeoFields> {
+    await this.getEntry(id);
+    return readSeo(this.extras.seo, id);
+  }
+
+  async saveSeo(id: string, fields: SeoFields): Promise<SeoFields> {
+    const { definition, entry } = await this.getEntry(id);
+    const saved = await writeSeo(this.extras.seo, id, fields, 'content entries');
+    // Printed in the page's head, so a cached page is now wrong.
+    await this.announce(definition, entry, entry);
+    return saved;
+  }
+
+  async revisionsFor(id: string, limit = 25): Promise<readonly EntryRevision[]> {
+    const { definition } = await this.getEntry(id);
+    return (await this.extras.history.list(id, limit)).map((revision) => ({
+      ...revision,
+      values: shownValues(definition, revision.values),
+    }));
+  }
+
+  /**
+   * Puts a version's values back.
+   *
+   * The address, the visibility, the date, the template and the listing stay,
+   * so a restore can never publish. A value that could not be typed today, by
+   * this person, leaves its field as it is; the fields that did are named.
+   */
+  async restoreRevision(
+    id: string,
+    revisionId: string,
+    actor: Actor = NOBODY,
+  ): Promise<{ readonly entry: MetaobjectEntry; readonly definition: MetaobjectDefinition; readonly fieldsKept: readonly string[] }> {
+    const { definition, entry } = await this.getEntry(id);
+    const revision = await this.extras.history.find(id, revisionId);
+    if (!revision) throw new PageRevisionNotFoundError(revisionId, 'entry');
+
+    const { values, kept } = await restoredValues(definition, entry.values, revision.values, actor, async (field, value) =>
+      this.assertReferencesHere({ ...definition, fields: [field] }, { [field.key]: value }, entry.values, actor).then(
+        () => true,
+        (error: unknown) => {
+          if (error instanceof ContentInvariantError) return false;
+          throw error;
+        },
+      ),
+    );
+    const next = withEntryText(definition, { ...entry, values, version: entry.version + 1 });
+    const saved = await this.store(definition, next, () => this.entries.update(next, entry.version), {
+      before: entry,
+      actor,
+      restoredFrom: revision.entryVersion,
+    });
+    await markTranslationsOutdated(
+      { port: this.extras.translations, fields: entryTranslatable(definition) },
+      id,
+      movedKeys(definition, entry.values, saved.values).map(entryTranslationKey),
+    );
+    await this.announce(definition, entry, saved);
+    return { definition, entry: saved, fieldsKept: kept };
+  }
+
+  /**
+   * A copy, always a draft, with its listing and without its versions.
+   *
+   * A field whose values may not repeat starts empty in the copy, unless it has
+   * to be filled in; then the refusal says so rather than the copy breaking the rule.
+   */
+  async duplicateEntry(id: string, actor: Actor = NOBODY, name?: string): Promise<MetaobjectEntry> {
+    const { definition, entry } = await this.getEntry(id);
+    const values = shownValues(definition, entry.values);
+    for (const field of definition.fields) if (field.uniqueValues && !field.required) delete values[field.key];
+    const naming = definition.fields.find(({ key, type }) => key === definition.displayNameKey && type === 'single_line_text');
+    const original = entryDisplayName(definition, entry);
+    if (naming && values[naming.key]) values[naming.key] = name?.trim() || `${original} copy`;
+
+    const copy = await this.createEntry(
+      { definitionId: definition.id, values, templateSuffix: entry.templateSuffix },
+      actor,
+      entry.values,
+    );
+    const listing = await readSeo(this.extras.seo, id);
+    if (this.extras.seo && JSON.stringify(listing) !== JSON.stringify(EMPTY_SEO)) {
+      // Another page's canonical address would tell search engines to ignore the copy.
+      await writeSeo(this.extras.seo, copy.id, { ...listing, canonicalUrl: null }, 'content entries');
+    }
+    return copy;
+  }
+
+  /** Something printed with the entry was saved beside it, so what readers were given is stale. */
+  async entryChanged(definition: MetaobjectDefinition, entry: MetaobjectEntry): Promise<void> {
+    await this.announce(definition, entry, entry);
+  }
+
+  private listingWith(before: SeoFields, typed: TypedListing): SeoFields {
+    const fields = mergeListing(before, typed);
+    // Refused here, before the entry is written, so a save is whole or not at all.
+    assertSeoValid(fields);
+    return fields;
+  }
+
+  /** A name in letters an address cannot hold still gets an address. */
+  private handleFrom(definition: MetaobjectDefinition, raw: string): string {
+    return this.toolkit.slugify(raw) || this.toolkit.slugify(definition.type) || 'entry';
+  }
+
+  private async announce(
+    definition: MetaobjectDefinition,
+    entry: MetaobjectEntry,
+    saved: MetaobjectEntry,
+  ): Promise<void> {
     const wasVisible = this.isLive(entry);
     const what = entryIdentity(definition, saved);
-    await this.toolkit.emit(CONTENT_EVENTS.entryUpdated, { ...what, wasVisible });
+    await this.toolkit.emit(CONTENT_EVENTS.entryUpdated, { ...what, wasVisible, previousHandle: entry.handle });
     if (!wasVisible && this.isLive(saved)) await this.toolkit.emit(CONTENT_EVENTS.entryPublished, what);
     if (wasVisible && !this.isLive(saved)) await this.toolkit.emit(CONTENT_EVENTS.entryUnpublished, what);
-    return saved;
   }
 
   isLive(entry: MetaobjectEntry): boolean {
@@ -1390,6 +1540,7 @@ export class MetaobjectService {
     definition: MetaobjectDefinition,
     entry: MetaobjectEntry,
     write: () => Promise<MetaobjectEntry>,
+    { before, actor, restoredFrom = null }: { before: MetaobjectEntry | null; actor: Actor; restoredFrom?: number | null },
   ): Promise<MetaobjectEntry> {
     const fields = definition.fields.map((field) => ({
       fieldKey: entryFieldKey(definition.id, field.key),
@@ -1399,8 +1550,32 @@ export class MetaobjectService {
       uniqueValues: field.uniqueValues === true,
     }));
     const saved = await this.extras.index.saving({ kind: 'entry', id: entry.id }, fields, write);
-    await this.extras.history.record(saved, 'saved', saved.authorName);
+    if (before === null || restoredFrom !== null || valuesMoved(definition, before.values, saved.values)) {
+      await this.keepVersion(definition, saved, actor, restoredFrom);
+    }
     return saved;
+  }
+
+  /** Losing a history row must not lose somebody's work; see the post's. */
+  private async keepVersion(
+    definition: MetaobjectDefinition,
+    entry: MetaobjectEntry,
+    actor: Actor,
+    restoredFromVersion: number | null,
+  ): Promise<void> {
+    try {
+      await this.extras.history.record({
+        entryId: entry.id,
+        entryVersion: entry.version,
+        displayName: entry.displayName,
+        values: versionValues(definition, entry.values),
+        authorName: actor.userId ? publicName(await this.extras.nameOf?.(actor.userId)) : null,
+        reason: restoredFromVersion === null ? 'saved' : 'restored',
+        restoredFromVersion,
+      });
+    } catch (error) {
+      console.warn(`[content] could not save a version of entry ${entry.id}:`, error);
+    }
   }
 
   /**
@@ -1444,6 +1619,9 @@ export class MetaobjectService {
     });
   }
 }
+
+/** The part of a search listing an entry's own save carries. */
+type TypedListing = { readonly title?: string | null; readonly description?: string | null };
 
 /** The entries or the file one of an entry's fields points at. */
 const idsHeld = (field: MetaobjectFieldDefinition, values: MetaobjectEntry['values']): readonly string[] => {
@@ -1520,6 +1698,8 @@ function changeOf(field: string, from: unknown, to: unknown) {
   return from === to ? null : { field, from, to };
 }
 export * from './content-type-ports';
+export * from './entry-versions';
+export * from './entry-translations';
 export * from './menu-blog-service';
 export * from './blog-post-service';
 export * from './custom-field-service';

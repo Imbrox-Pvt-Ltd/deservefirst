@@ -243,7 +243,9 @@ import { contentManifest } from './modules/content/content.manifest';
 import {
   CustomFieldService,
   RecordFields,
+  EntryTranslations,
   MetaobjectService,
+  NO_EXTRAS,
   PageService,
   PolicyService,
   MenuService,
@@ -255,6 +257,7 @@ import {
   SqlBlogRepository,
   SqlBlogPostAddresses,
   SqlBlogPostRevisions,
+  SqlEntryRevisions,
   SqlBlogPostTags,
   SqlDefinitionRepository,
   SqlEntryRepository,
@@ -1418,6 +1421,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       .whereNull('m.deleted_at')
       .whereNull('u.deleted_at');
 
+  const staffName = async (userId: string): Promise<string | null> => {
+    const row = await staffHere().where('u.id', userId).first();
+    return row ? personName(row) : null;
+  };
+
   const blogPostService = new BlogPostService(
     blogPostRecords,
     blogRecords,
@@ -1433,10 +1441,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       comments: commentService,
       fields: recordFields.article,
       staff: {
-        nameOf: async (userId) => {
-          const row = await staffHere().where('u.id', userId).first();
-          return row ? personName(row) : null;
-        },
+        nameOf: staffName,
         list: async () =>
           (await staffHere().orderBy('u.first_name', 'ASC').limit(250).get()).map((row) => ({
             authorName: personName(row),
@@ -1468,7 +1473,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     return new SqlFileRepository(executor, storeId, dialect).get(fileId);
   };
   const fileHere = async (fileId: string): Promise<boolean> => (await libraryFile(fileId)) !== null;
-  const metaobjectService = new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere);
+  const entryLanguages = new SqlTranslationRepository(executor, 'metaobject_entries_translations', dialect);
+  const metaobjectService = new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere, {
+    ...NO_EXTRAS,
+    history: new SqlEntryRevisions(executor, dialect),
+    seo: new SqlSeoRepository(executor, 'metaobject_entries_seo', dialect),
+    translations: entryLanguages,
+    redirect: recordSystemRedirect,
+    nameOf: staffName,
+  });
+  const entryTranslations = new EntryTranslations(metaobjectService, entryLanguages, localesHere, recordSystemRedirect);
 
   /**
    * What a store trades in.
@@ -3458,6 +3472,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           };
         },
         metaobjects: metaobjectService,
+        entryTranslations,
         customFields: customFieldService,
         recordFields,
         fileLabel,

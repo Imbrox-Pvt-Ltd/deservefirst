@@ -14,6 +14,7 @@ import { translationRoutes } from '../../../core/http/translation-routes';
 import type {
   CustomFieldService,
   MenuService,
+  EntryTranslations,
   MetaobjectService,
   PageService,
   PolicyService,
@@ -22,7 +23,7 @@ import type {
 } from '../application';
 import { entryReferences } from '../application';
 import { acceptOnly, fieldReader, fieldValuesFrom, listOf, refusePageStatus } from './accept';
-import { actorOf, blogRoutes, previewLink, yesNo, type BlogServices } from './blog.routes';
+import { actorOf, blogRoutes, listingFrom, previewLink, yesNo, type BlogServices } from './blog.routes';
 import { customFieldRoutes } from './custom-field.routes';
 import { entryHistoryRoutes } from './entry-history.routes';
 import { entryImportRoutes } from './entry-import.routes';
@@ -56,6 +57,8 @@ export interface ContentServices extends BlogServices {
   readonly pages: PageService;
   readonly policies: PolicyService;
   readonly metaobjects: MetaobjectService;
+  /** An entry in the store's other languages. */
+  readonly entryTranslations?: EntryTranslations;
   readonly menus: MenuService;
   readonly customFields: CustomFieldService;
   readonly recordFields: Readonly<Record<FieldOwner, RecordFields>>;
@@ -626,6 +629,7 @@ export function contentController(services: ContentServices): ModuleController {
           definitionId: String(body.definitionId ?? ''),
           handle: body.handle === undefined ? undefined : String(body.handle),
           values: fieldValuesFrom(body.values, 'values') ?? {},
+          seo: listingFrom(body.seo),
           ...(await visibilityOf(request)),
         }, actorOf(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
@@ -650,6 +654,9 @@ export function contentController(services: ContentServices): ModuleController {
         const { body } = request;
         const entry = await metaobjects.updateEntry(request.params.id!, expectedVersion(request), {
           values: fieldValuesFrom(body.values, 'values'),
+          handle: body.handle === undefined ? undefined : String(body.handle),
+          seo: listingFrom(body.seo),
+          createRedirect: yesNo(body, 'createRedirect'),
           ...(await visibilityOf(request)),
         }, actorOf(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
@@ -665,7 +672,7 @@ export function contentController(services: ContentServices): ModuleController {
       },
     },
     ...entryIndexRoutes(services),
-    ...entryHistoryRoutes(services),
+    ...entryHistoryRoutes(services, toEntryDto),
     ...entryImportRoutes(services),
   ]);
 }

@@ -634,6 +634,7 @@ export class SqlEntryRepository
 export * from './sql-seo.repository';
 export * from './sql-blog.repository';
 export * from './sql-blog-post-parts.repository';
+export * from './sql-entry-revisions.repository';
 export * from './sql-blog-addresses.repository';
 export * from './sql-comment.repository';
 export * from './comment-ip-hash';
