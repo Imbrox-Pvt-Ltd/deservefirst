@@ -58,7 +58,8 @@ const paginateTag: TagDefinition = {
     const requested = Number(context.get('request.page') ?? 1);
     const asked = Math.max(1, Number.isFinite(requested) ? Math.floor(requested) : 1);
 
-    const { items, total, currentPage, size } = await pageShown(expression, pageSize, asked, context);
+    const steps = stepsOf(expression, context);
+    const { items, total, currentPage, size } = await pageShown(steps, pageSize, asked, context);
     const offset = (currentPage - 1) * size;
 
     const basePath = String(context.get('request.path') ?? '/');
@@ -66,7 +67,7 @@ const paginateTag: TagDefinition = {
     return {
       scope: {
         // The body iterates the SAME name it was given, now holding one page.
-        ...(await shadowed(expression, items, context)),
+        ...(await shadowed(steps, items, context)),
         paginate: buildPaginate({
           currentPage,
           currentOffset: offset,
@@ -80,15 +81,31 @@ const paginateTag: TagDefinition = {
 };
 
 /**
- * What a dotted name holds, waiting at every step.
+ * `metaobjects['recipe'].values` and `metaobjects[type].values` as the names
+ * they lead through. Anything that is not a path is left as one name.
+ */
+function stepsOf(expression: string, context: { get(path: string): unknown }): readonly string[] {
+  const step = /\.([\w-]+\??)|\[\s*(?:'([^']*)'|"([^"]*)"|([\w.-]+))\s*\]/y;
+  const root = /^[\w-]+/.exec(expression)?.[0];
+  if (root === undefined) return [expression];
+  const steps = [root];
+  step.lastIndex = root.length;
+  while (step.lastIndex < expression.length) {
+    const found = step.exec(expression);
+    if (!found) return [expression];
+    const [, name, single, double, held] = found;
+    steps.push(name ?? single ?? double ?? (/^\d+$/.test(held!) ? held! : String(context.get(held!) ?? '')));
+  }
+  return steps;
+}
+
+/**
+ * What those names hold, waiting at every step.
  *
  * The engine's own reader answers at once, so it finds nothing behind an object
  * that is itself being fetched: `blogs.news.articles` was an empty list.
  */
-async function valueAt(path: string, context: { get(path: string): unknown }): Promise<unknown> {
-  const found = await context.get(path);
-  if (found !== undefined && found !== null) return found;
-  const [root = '', ...steps] = path.split('.');
+async function valueAt([root = '', ...steps]: readonly string[], context: { get(path: string): unknown }): Promise<unknown> {
   let held = await context.get(root);
   for (const step of steps) {
     if (held === null || typeof held !== 'object' || !Object.hasOwn(held, step)) return undefined;
@@ -109,14 +126,12 @@ interface PageShown extends ListPage {
  * A list that can be read a page at a time is. Any other is loaded and sliced.
  */
 async function pageShown(
-  expression: string,
+  steps: readonly string[],
   pageSize: number,
   asked: number,
   context: { get(path: string): unknown },
 ): Promise<PageShown> {
-  const dot = expression.lastIndexOf('.');
-  const read =
-    dot > 0 ? pageReader(await valueAt(expression.slice(0, dot), context), expression.slice(dot + 1)) : undefined;
+  const read = steps.length > 1 ? pageReader(await valueAt(steps.slice(0, -1), context), steps.at(-1)!) : undefined;
   if (read) {
     const size = Math.min(Math.floor(pageSize) || 1, LARGEST_PAGE);
     const at = (page: number) => read({ limit: size, offset: (page - 1) * size });
@@ -129,7 +144,7 @@ async function pageShown(
 
   // Awaited: `article.comments` is a loader's promise, and an unawaited one
   // paginates to an empty list with no error.
-  const source = await valueAt(expression, context);
+  const source = await valueAt(steps, context);
   const items = Array.isArray(source) ? source : [];
   const pages = Math.max(1, Math.ceil(items.length / Math.max(1, pageSize)));
   const currentPage = Math.min(asked, pages);
@@ -138,7 +153,7 @@ async function pageShown(
 }
 
 /**
- * A scope in which `expression` answers `value` and everything else is as it was.
+ * A scope in which that path answers `value` and everything else is as it was.
  *
  * A dotted name cannot simply be a key: the body reads `article.comments` as a
  * property of `article`, so a variable CALLED "article.comments" is never found
@@ -147,15 +162,14 @@ async function pageShown(
  * descriptors, so a lazy one stays unread until the body reads it.
  */
 async function shadowed(
-  expression: string,
+  parts: readonly string[],
   value: unknown,
   context: { get(path: string): unknown },
 ): Promise<Record<string, unknown>> {
-  const parts = expression.split('.');
   let held: unknown = value;
   for (let depth = parts.length - 1; depth > 0; depth--) {
-    const owner = await valueAt(parts.slice(0, depth).join('.'), context);
-    if (owner === null || typeof owner !== 'object') return { [expression]: value };
+    const owner = await valueAt(parts.slice(0, depth), context);
+    if (owner === null || typeof owner !== 'object') return {};
     const answered = withAnswer(owner, parts[depth] as string, held);
     if (answered) {
       held = answered;

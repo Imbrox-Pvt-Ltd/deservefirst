@@ -111,6 +111,20 @@ test('paging reads one page, a hundred at most, and past the end shows the last'
   assert.equal(budget.cut, false);
 });
 
+test('a type named in brackets is paged like one named with a dot', async () => {
+  const { render } = store([typeRow('recipe')], many('recipe', 230));
+  for (const name of ["metaobjects['recipe'].values", 'metaobjects["recipe"].values', 'metaobjects[kind].values', "metaobjects.recipe['values']"]) {
+    assert.equal(
+      await render(`{% assign kind = 'recipe' %}{% paginate ${name} by 24 %}{{ metaobjects.recipe.values.size }} {{ ${name}.first.title.value }} {{ paginate.pages }}{% endpaginate %}`, { page: 2 }),
+      '24 T24 10', name,
+    );
+  }
+  // Whatever is not a list pages as an empty one.
+  for (const name of ['metaobjects[nothing].values', "metaobjects['recipe", '[1]', 'metaobjects.recipe.nope.values']) {
+    assert.equal(await render(`{% paginate ${name} by 24 %}{{ paginate.items }}{% endpaginate %}`), '0', name);
+  }
+});
+
 test('inside paginate the other names of a lookup still answer', async () => {
   const { render, drops } = store([typeRow('recipe'), typeRow('author')], [...many('recipe', 5), entry('author', 'ann')]);
   assert.equal(
