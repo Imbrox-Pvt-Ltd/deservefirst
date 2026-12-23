@@ -24,12 +24,13 @@ import {
   Button,
   Card,
   InlineStack,
+  Link,
   Text,
   TranslationsPanel,
   useLocale,
   useTranslate,
 } from '@deservefirst/ui';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { ProductTranslationsDto } from '../lib/types';
 import type { ActionResult } from '../app/actions/products';
@@ -58,7 +59,24 @@ export interface TranslationsEditorPanelProps {
   readonly emptyKey?: string;
   /** For somebody who may read the translations and not change them. */
   readonly readOnly?: boolean;
+  /** Where languages are added, for somebody who may open it. */
+  readonly languagesUrl?: string;
+  /** The reader's own language, to name the others in. */
+  readonly readerLocale?: string;
+  /**
+   * Sends only what was typed. For a record with many separate texts: sending
+   * the rest back would undo somebody else's work on them, and would call every
+   * one of them reviewed.
+   */
+  readonly changedOnly?: boolean;
+  /** Changes when the record was saved, and its texts have to be asked for again. */
+  readonly revision?: number;
+  /** Said under the fields. */
+  readonly children?: ReactNode;
 }
+
+const textsOf = (translations: ProductTranslationsDto): Record<string, string> =>
+  Object.fromEntries(translations.entries.map((entry) => [entry.field, entry.value]));
 
 export function TranslationsEditorPanel({
   translations,
@@ -67,9 +85,15 @@ export function TranslationsEditorPanel({
   labelFor,
   emptyKey = 'product.translations.none',
   readOnly = false,
+  languagesUrl,
+  readerLocale,
+  changedOnly = false,
+  revision,
+  children,
 }: TranslationsEditorPanelProps) {
   const t = useTranslate();
-  const reader = useLocale();
+  const ownLocale = useLocale();
+  const reader = readerLocale ?? ownLocale;
   const [languages, setLanguages] = useState(translations);
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(translations.entries.map((entry) => [entry.field, entry.value])),
@@ -80,6 +104,8 @@ export function TranslationsEditorPanel({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useFormWork(setError);
   const [note, setNote] = useState<string | null>(null);
+  /** The fields on the screen are not the record's any more. */
+  const [stale, setStale] = useState(false);
 
   const dirty = languages.entries.some(
     (entry) => (values[entry.field] ?? '') !== (saved[entry.field] ?? ''),
@@ -122,6 +148,35 @@ export function TranslationsEditorPanel({
       adopt(result.data, typed);
     });
 
+  /** What is being typed, as it is when an answer arrives and not when it was asked for. */
+  const typing = useRef({ values, saved });
+  typing.current = { values, saved };
+
+  /** The record's texts as they are now, with everything typed into those still there. */
+  const reload = () =>
+    startTransition(async () => {
+      setError(null);
+      const result = await read(languages.locale ?? '');
+      if (!result.ok || !result.data) {
+        setStale(true);
+        setError(explain(result));
+        return;
+      }
+      const now = typing.current;
+      const kept = result.data.entries
+        .filter(({ field }) => field in now.values && now.values[field] !== (now.saved[field] ?? ''))
+        .map(({ field }) => [field, now.values[field]!] as const);
+      setStale(false);
+      adopt(result.data, Object.fromEntries(kept));
+    });
+
+  const shown = useRef(revision);
+  useEffect(() => {
+    if (shown.current === revision) return;
+    shown.current = revision;
+    if (languages.locale) reload();
+  });
+
   const commit = () =>
     startTransition(async () => {
       setError(null);
@@ -131,13 +186,19 @@ export function TranslationsEditorPanel({
       const result = await save(
         languages.locale,
         Object.fromEntries(
-          languages.entries.map((entry) => [entry.field, values[entry.field] ?? '']),
+          languages.entries
+            .map((entry) => [entry.field, values[entry.field] ?? ''] as const)
+            .filter(([field, value]) => !changedOnly || value !== (saved[field] ?? '')),
         ),
       );
       if (!result.ok || !result.data) {
-        setError(explain(result));
+        // A field the record no longer has: somebody else saved it meanwhile.
+        const moved = result.conflict || result.reason === 'translation.field.notTranslatable';
+        setStale(Boolean(moved));
+        setError(moved ? t('translation.stale') : explain(result));
         return;
       }
+      setStale(false);
       adopt(result.data);
 
       /**
@@ -175,6 +236,11 @@ export function TranslationsEditorPanel({
           <Text as="p" tone="subdued" variant="bodySm">
             {t(emptyKey, { language: localeName(languages.locales[0] ?? '', reader) })}
           </Text>
+          {languagesUrl ? (
+            <Text as="p" variant="bodySm">
+              <Link url={languagesUrl}>{t('translation.addLanguage')}</Link>
+            </Text>
+          ) : null}
         </BlockStack>
       </Card>
     );
@@ -182,12 +248,6 @@ export function TranslationsEditorPanel({
 
   return (
     <BlockStack gap="300">
-      {error ? (
-        <Text as="p" tone="critical" variant="bodySm">
-          {error}
-        </Text>
-      ) : null}
-
       <TranslationsPanel
         locales={languages.translatable.map((value) => ({ value, label: localeName(value, reader) }))}
         activeLocale={languages.locale}
@@ -201,7 +261,21 @@ export function TranslationsEditorPanel({
         disabled={readOnly}
         onLocaleChange={switchLocale}
         onChange={(field, value) => setValues((current) => ({ ...current, [field]: value }))}
-      />
+      >
+        {children}
+      </TranslationsPanel>
+
+      {/* Beside the button that was pressed: the list above can be long. */}
+      {error ? (
+        <div role="alert">
+          <InlineStack gap="200" blockAlign="center">
+            <Text as="p" tone="critical" variant="bodySm">
+              {error}
+            </Text>
+            {stale ? <Button onClick={reload}>{t('translation.reload')}</Button> : null}
+          </InlineStack>
+        </div>
+      ) : null}
 
       <InlineStack gap="200" blockAlign="center">
         {readOnly ? null : (
@@ -210,9 +284,11 @@ export function TranslationsEditorPanel({
           </Button>
         )}
         {note && !dirty ? (
-          <Text as="span" tone="subdued" variant="bodySm">
-            {note}
-          </Text>
+          <span role="status">
+            <Text as="span" tone="subdued" variant="bodySm">
+              {note}
+            </Text>
+          </span>
         ) : null}
       </InlineStack>
     </BlockStack>
@@ -226,7 +302,7 @@ export function TranslationsEditorPanel({
  * locales an install offers, and a second list of what to CALL them would be a
  * translation of its own to maintain. The code itself is the fallback.
  */
-export function localeName(locale: string, reader: string): string {
+export function localeName(locale: string, reader?: string): string {
   if (locale === '') return '';
   try {
     return new Intl.DisplayNames(reader, { type: 'language', languageDisplay: 'standard' }).of(locale) ?? locale;

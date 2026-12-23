@@ -1623,6 +1623,11 @@ html.df-scheme-dark .dfp-main .df-card {
   border-block-start: 1px solid var(--df-border);
 }
 
+.df-oprows--close > li {
+  padding-block: 4px;
+  align-items: center;
+}
+
 .df-oprow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1640,6 +1645,41 @@ html.df-scheme-dark .dfp-main .df-card {
   .df-shell:has(.df-opnav) .df-brand__release {
     display: none;
   }
+
+  /* An operator's table becomes one block a row. Sideways it hid its last
+     columns, and the last column is the one with the button in it. The sizes
+     are the table's own inline styles, which only `!important` reaches. */
+  .df-shell:has(.df-opnav) .df-main :is(table, thead, tbody) {
+    display: block;
+  }
+
+  .df-shell:has(.df-opnav) .df-main tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--df-border);
+  }
+
+  .df-shell:has(.df-opnav) .df-main :is(th, td) {
+    padding: 0 !important;
+    border: 0 !important;
+  }
+
+  .df-shell:has(.df-opnav) .df-main td:first-child {
+    flex: 1 0 100%;
+  }
+
+  .df-oprows--close > li {
+    gap: 0;
+    padding-block: 4px 10px;
+  }
+
+  /* Under the words of the button above it, not under its edge. */
+  .df-oprows--close > li > :nth-child(2) {
+    padding-inline-start: 17px;
+  }
 }
 
 .df-opchoice {
@@ -1647,6 +1687,10 @@ html.df-scheme-dark .dfp-main .df-card {
   margin: 0;
   padding: 0;
   min-width: 0;
+}
+
+.df-opchoice legend {
+  padding: 0;
 }
 
 .df-opchoice label {

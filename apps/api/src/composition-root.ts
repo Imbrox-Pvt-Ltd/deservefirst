@@ -27,6 +27,7 @@ import {
   openContentPreview,
   signContentPreview,
   previewTargetFor,
+  CLEARED_BY_EVENT,
   previewUrlFor,
   resolveCompatMap,
   storefrontOriginFor,
@@ -99,7 +100,14 @@ import { SqlDeploymentRepository } from './functions/infrastructure';
 import { BillingService } from './billing/application';
 import { SqlChargeRepository } from './billing/infrastructure';
 import { billingController } from './billing/api';
-import { Mailer, createMailTransport } from './core/mail';
+import {
+  Mailer,
+  MailQueue,
+  MailSealer,
+  SqlMailMessageRepository,
+  createMailTransport,
+  mailConfigFromEnv,
+} from './core/mail';
 import { loopbackAllowed } from './core/net';
 import { platformManifest } from './core/platform.manifest';
 import { AccessEvaluator, AuthService, MfaService, PlatformTenancyService, VerificationService } from './auth/application';
@@ -115,7 +123,7 @@ import {
   type SessionIdentity,
 } from './auth/infrastructure';
 import { hashPassword, requiresApproval, verifyPassword } from './auth/domain';
-import { isStoreGrantable, type RequestContext, type StoreId } from '@deservefirst/contracts';
+import { isStoreGrantable, type OrganizationId, type RequestContext, type StoreId } from '@deservefirst/contracts';
 import { getRequestContext, jobContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
   CacheService,
@@ -134,6 +142,7 @@ import {
   ModuleRegistry,
   ModuleStateService,
   MysqlExecutor,
+  watchWrites,
   QueryGuard,
   RateLimiter,
   rateLimitBuckets,
@@ -424,6 +433,8 @@ export interface Platform {
   readonly webhookDeliveries: SqlWebhookDeliveryRepository;
   readonly identity: SqlIdentityRepository;
   readonly mailer: Mailer;
+  /** What became of each email, for operators. */
+  readonly mailMessages: SqlMailMessageRepository;
   readonly verification: VerificationService;
   readonly mfa: MfaService;
   /** Making a store — the thing `stores.create` has always described. */
@@ -551,7 +562,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       console.error('[isolation]', error.message);
     },
   });
-  const executor = guardExecutor(new MysqlExecutor({ pool }), guard);
+  /**
+   * Every write is also told to the public site, which forgets what it kept of
+   * the store that changed. Here and nowhere else: a page can show a product
+   * through a menu, a setting or a list, so the question is never which event
+   * to subscribe to. What is exempt, and why, is `domain/public-writes.ts`.
+   */
+  let publicSite: StorefrontHandler | null = null;
+  const executor = watchWrites(guardExecutor(new MysqlExecutor({ pool }), guard), (write) =>
+    publicSite?.wrote(write, getRequestContext()?.storeId ?? null),
+  );
 
   /**
    * The Query Adapter (ADR 0007 / §4.10).
@@ -1047,13 +1067,18 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   );
   const menuService = new MenuService(menuRecords, {
     targets: menuTargets,
-    changed: () => pageCache.invalidateStore(String(requireStoreContext('content.menus').storeId)),
+    // The write itself clears the store's pages.
+    changed: async () => {},
     remove: (menu) => menuRecords.remove(menu),
+    translations: new SqlTranslationRepository(executor, 'menus_translations', dialect),
+    storeLocales: localesHere,
   });
-  // A new store starts with the two menus every theme names.
+  // A new store starts with a blog and the two menus every theme names.
   events.subscribe('content', 'auth.tenant.created', async (envelope) => {
     const { storeId } = envelope.payload as { storeId: string };
-    await withRequestContext(jobContext(storeId), () => menuService.ensureDefaults());
+    await withRequestContext(jobContext(storeId), async () =>
+      menuService.ensureDefaults(await blogPostService.defaultBlog()),
+    );
   });
   const blogPostRecords = new SqlBlogPostRepository(executor, dialect);
   const blogRecords = new SqlBlogRepository(executor, dialect);
@@ -1855,23 +1880,29 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     templatePath: string,
     resource?: string,
     designMode = true,
-  ): Promise<{ url: string | null; needs: string | null; previewable: boolean }> => {
+  ): Promise<{ url: string | null; needs: string | null; previewable: boolean; hidden?: boolean }> => {
     const target = previewTargetFor(templatePath);
 
     if (!target.previewable) return { url: null, needs: null, previewable: false };
 
     let path = target.path;
+    let hidden = false;
+    let contentToken: string | null = null;
     if (path === null && target.needs) {
-      // An empty term lists what there is; the first published record is as good
-      // a sample as any, and the merchant can navigate inside the frame.
-      const matches = await new SqlEditorResources(executor, dialect).search(
+      // One a visitor could open when there is one. A draft or a scheduled post
+      // is shown through a signed link, as it would be from its own editor.
+      const sample = await new SqlEditorResources(executor, dialect).sample(
         target.needs as never,
-        '',
+        resource,
       );
-      // One a visitor could open; a draft would preview as a missing page.
-      const sample = resource ?? matches.find((match) => match.published)?.handle ?? null;
-      const resolved = previewTargetFor(templatePath, sample);
+      const resolved = previewTargetFor(templatePath, sample?.handle ?? null);
       path = resolved.path;
+      if (sample && !sample.published) {
+        hidden = true;
+        if (target.needs === 'page' || target.needs === 'article') {
+          contentToken = signContentPreview(sessionSecret, { storeId, kind: target.needs, id: sample.id }).token;
+        }
+      }
       if (path === null) return { url: null, needs: target.needs, previewable: true };
     }
     if (path === null) return { url: null, needs: null, previewable: false };
@@ -1891,11 +1922,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         path,
         themeId,
         token: themeWorkbench.previewToken(storeId, themeId),
+        contentToken,
         suffix: suffixOf(templatePath),
         designMode,
       }),
       needs: null,
       previewable: true,
+      hidden,
     };
   };
 
@@ -2112,46 +2145,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   });
 
   /**
-   * What retires a store's cached pages.
-   *
-   * Coarse on purpose: any of these clears everything that store has cached,
-   * rather than working out which pages mentioned the product that changed. A
-   * page can name a product through a section setting, a related-products
-   * block or a menu link, so precise invalidation means tracking every read of
-   * every render — and the failure mode of getting it slightly wrong is a
-   * merchant looking at a price they have already changed twice.
-   *
-   * Re-rendering a store's pages costs us. Showing a stale price costs them.
-   */
-  /**
-   * The constants each module exports, never the strings.
-   *
-   * A renamed event that still type-checks here would leave every storefront
-   * serving a theme its merchant had already replaced, and nothing anywhere
-   * would fail. This is the one list where a silent miss is invisible.
-   */
-  const INVALIDATES_A_STOREFRONT = [
-    STOREFRONT_EVENTS.themePublished,
-    CATALOG_EVENTS.productCreated,
-    CATALOG_EVENTS.productUpdated,
-    CATALOG_EVENTS.productPublished,
-    CATALOG_EVENTS.productArchived,
-    CATALOG_EVENTS.collectionUpdated,
-    CONTENT_EVENTS.pagePublished,
-    CONTENT_EVENTS.pageUnpublished,
-    CONTENT_EVENTS.pageUpdated,
-    // A new blog or draft changes no page, so `created` is not here.
-    CONTENT_EVENTS.blogUpdated,
-    CONTENT_EVENTS.blogDeleted,
-    CONTENT_EVENTS.blogPostUpdated,
-    CONTENT_EVENTS.blogPostPublished,
-    CONTENT_EVENTS.blogPostDeleted,
-    STOREFRONT_EVENTS.preferencesUpdated,
-    CONTENT_EVENTS.commentPublished,
-    CONTENT_EVENTS.commentHidden,
-  ] as const;
-
-  /**
    * Comments follow their post: gone with it, and refiled when it moves.
    */
   for (const [eventType, follow] of [
@@ -2164,10 +2157,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     });
   }
 
-  for (const eventType of INVALIDATES_A_STOREFRONT) {
+  /**
+   * Comments are the one thing cleared by announcement: a stranger writes them,
+   * and most change no page (`CLEARED_BY_EVENT`).
+   */
+  for (const eventType of Object.values(CLEARED_BY_EVENT).flat()) {
     events.subscribe('storefront', eventType, async (envelope) => {
-      // A platform-scoped event has no store to clear, and clearing every
-      // store because one lacked an id would be a self-inflicted stampede.
       if (envelope.storeId) await pageCache.invalidateStore(envelope.storeId);
     });
   }
@@ -2431,21 +2426,23 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // where it is exactly what a theme developer needs and exactly what a
       // customer must never see.
       explainFailures: config.env !== 'production',
-      linklists: (path) => loadLinklists(menuTargets, path),
+      linklists: (path, language) => loadLinklists(menuTargets, path, language),
       openContentPreview: (storeId, token) => openContentPreview(sessionSecret, storeId, token),
 
       /**
-       * A CSP, report-only until it has been measured.
+       * A CSP, on by default because a storefront renders untrusted third-party
+       * code on a merchant's domain.
        *
-       * On by default because a storefront renders untrusted third-party code
-       * on a merchant's domain — and report-only because a policy switched
-       * straight to enforcing takes existing storefronts down on the day it
-       * ships. `DF_CSP_ENFORCE` is how a store graduates.
+       * `DF_CSP_ENFORCE` makes browsers block rather than report. The settings
+       * a new install copies (`.env.example`) turn it on; an upgraded one keeps
+       * reporting until its operator does, because a theme with inline scripts
+       * of its own may need changing first.
        */
       csp: {
         enabled: process.env.DF_CSP !== 'off',
         enforce: process.env.DF_CSP_ENFORCE === 'true',
         reportUri: process.env.DF_CSP_REPORT_URI ?? null,
+        fileHosts: [new URL(storageConfig.publicBaseUrl).origin],
       },
 
       /**
@@ -2495,31 +2492,62 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       propertyAliases: compatMap.properties,
     },
   );
+  publicSite = storefront;
 
   /**
    * Built at boot so the "SMTP is not configured" warning lands once, with
    * everything else that starts up — not the first time somebody requests a
    * password reset and waits for a message that was never going anywhere.
    */
-  const mailer = new Mailer(
-    createMailTransport({
-      env: config.env,
-      transport: process.env.MAIL_TRANSPORT,
-      smtpHost: process.env.SMTP_HOST,
-      smtpPort: process.env.SMTP_PORT,
-      smtpSecure: process.env.SMTP_SECURE,
-      smtpUsername: process.env.SMTP_USERNAME,
-      smtpPassword: process.env.SMTP_PASSWORD,
-      fromName: process.env.MAIL_FROM_NAME,
-      fromEmail: process.env.MAIL_FROM_EMAIL,
-    }),
-    {
-      newId: () => newRequestId(),
-      now: () => new Date(),
-      warn: (message) => console.warn(`WARN [Mailer] ${message}`),
-      info: (message) => console.log(`INFO [Mailer] ${message}`),
-    },
-  );
+  const mailPorts = {
+    newId: () => newRequestId(),
+    now: () => new Date(),
+    warn: (message: string) => console.warn(`WARN [Mailer] ${message}`),
+    info: (message: string) => console.log(`INFO [Mailer] ${message}`),
+  };
+  /** Set below, once the service exists. The queue only needs it later. */
+  let invitationService: InvitationService | null = null;
+  const mailTransport = createMailTransport(mailConfigFromEnv(process.env, config.env));
+  const mailMessages = new SqlMailMessageRepository(query);
+  const outgoing =
+    mailTransport.mode === 'smtp'
+      ? new MailQueue(
+          mailMessages,
+          mailTransport,
+          new MailSealer(sessionSecret),
+          {
+            ...mailPorts,
+            inBackground: (work) => withRequestContext(platformContext(), work),
+            onFailed: async ({ kind, metadata, code }) => {
+              // `unconfirmed` may have arrived, so that invitation stays open.
+              if (kind !== 'invitation' || code === 'unconfirmed') return;
+              await invitationService?.emailFailed(
+                metadata.organizationId as OrganizationId,
+                metadata.membershipId ?? '',
+              );
+            },
+          },
+        )
+      : mailTransport;
+  const mailQueue = outgoing instanceof MailQueue ? outgoing : null;
+  const mailer = new Mailer(outgoing, mailPorts);
+  if (mailQueue) {
+    // Named here rather than in a manifest: they exist only with a mail server.
+    jobs.register({
+      key: 'platform.mail-deliver',
+      label: 'Deliver email',
+      schedule: '* * * * *',
+      maxAttempts: 10,
+      run: () => mailQueue.tick(),
+    });
+    jobs.register({
+      key: 'platform.mail-purge',
+      label: 'Remove old email records',
+      schedule: '23 3 * * *',
+      maxAttempts: 10,
+      run: () => mailQueue.purge(),
+    });
+  }
 
   /**
    * Email confirmation and password reset.
@@ -2533,11 +2561,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     {
       findUserByEmail: async (email) => {
         const user = await identity.findUserByEmail(email);
-        return user ? { id: user.id, email: user.email } : null;
+        return user ? { id: user.id, email: user.email, locale: user.locale } : null;
       },
       findUserById: async (id) => {
         const user = await identity.findUserById(id);
-        return user ? { id: user.id, email: user.email } : null;
+        return user ? { id: user.id, email: user.email, locale: user.locale } : null;
       },
       updatePasswordHash: (userId, hash) => identity.updatePasswordHash(userId, hash),
       markEmailVerified: (userId, at) => identity.markEmailVerified(userId, at),
@@ -2632,6 +2660,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
 
   return {
     jobs,
+    mailMessages,
     hooks,
     adCampaigns,
     ads: adService,
@@ -2690,7 +2719,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     })(),
     invitations: (() => {
       const repository = new SqlInvitationRepository(executor, dialect);
-      return new InvitationService(
+      invitationService = new InvitationService(
         {
           newId: () => randomUUID(),
           now: () => new Date(),
@@ -2715,6 +2744,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           hasPassword: (userId) => repository.hasPassword(userId),
           setPassword: (userId, hash) => repository.setPassword(userId, hash),
           emailOf: (userId) => repository.emailOf(userId),
+          localeOf: (userId) => repository.localeOf(userId),
           activeMembers: (organizationId) => repository.activeMembers(organizationId),
           rolesThatManageUsers: (organizationId) => repository.rolesThatManageUsers(organizationId),
           removeRoleAssignments: (organizationId, userId) =>
@@ -2725,6 +2755,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         },
         mailer,
       );
+      return invitationService;
     })(),
     partnerSearch: new PartnerSearchService({
       stores: async (partnerId) =>
@@ -2733,13 +2764,19 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           handle: entry.storeHandle ?? '',
           name: entry.storeName ?? '',
         })),
-      apps: async (partnerId) =>
-        (await appService.appsForPartner(partnerId)).map((entry) => ({
+      // A module that is off is not found: its hit would open a screen that refuses.
+      apps: async (partnerId) => {
+        for (const id of ['apps', 'developer']) {
+          if (!(await moduleState.isEnabledPlatformWide(id))) return [];
+        }
+        return (await appService.appsForPartner(partnerId)).map((entry) => ({
           id: entry.id,
           name: entry.name,
           handle: (entry as { handle?: string }).handle,
-        })),
+        }));
+      },
       catalogs: async (partnerId) => {
+        if (!(await moduleState.isEnabledPlatformWide('catalogs'))) return [];
         const page = await new CatalogService(
           new SqlCatalogRepository(executor, partnerId, dialect),
         ).list({});
@@ -2880,6 +2917,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       repository: tenancyRecords,
       modules: () =>
         registry.all().map((entry) => ({ id: entry.manifest.id, label: entry.manifest.label })),
+      moduleReleases: (storeId) => moduleState.releasesFor(storeId),
       moduleAvailability: (storeId, moduleId) => moduleState.availability(storeId, moduleId),
       isEntitled: (storeId, moduleId) => entitlements.isModuleEnabled(storeId, moduleId),
       forgetStorefront: async (storeId) => {
@@ -3439,6 +3477,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     ],
     routes,
     shutdown: async () => {
+      await mailQueue?.stop();
       await pool.end();
     },
   };

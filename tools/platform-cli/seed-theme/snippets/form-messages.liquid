@@ -1,0 +1,15 @@
+{% comment %}
+  Starter theme · snippets/form-messages.liquid
+  What happened to a message sent from the contact page. Parameters: form.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+{%- if form.posted_successfully? %}
+<p class="form-success" role="status">{{ 'contact.success' | t }}</p>
+{%- elsif form.errors %}
+<ul class="form-errors" role="alert">
+  {%- for field in form.errors %}
+  <li>{% case field %}{% when 'email' %}{{ 'contact.errors.email' | t }}{% when 'body' %}{{ 'contact.errors.body' | t }}{% else %}{{ form.errors.messages[field] | escape }}{% endcase %}</li>
+  {%- endfor %}
+</ul>
+{%- endif %}

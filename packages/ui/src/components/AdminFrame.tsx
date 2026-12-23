@@ -62,8 +62,9 @@ export interface AdminFrameProps {
   /** Small pill beside the wordmark — the reference shows its release train. */
   readonly release?: string;
   readonly sections: readonly NavSection[];
-  readonly settingsPath: string;
-  readonly settingsSelected: boolean;
+  /** Where Settings goes. Absent draws no row: a shell without any has no such place. */
+  readonly settingsPath?: string;
+  readonly settingsSelected?: boolean;
   /**
    * What the Add row offers. Empty or absent renders no row at all — the
    * reference pins Add above Settings, but a create menu with nothing in it is
@@ -119,7 +120,7 @@ export function AdminFrame({
   release,
   sections,
   settingsPath,
-  settingsSelected,
+  settingsSelected = false,
   createOptions = [],
   pathname,
   homePath,
@@ -557,17 +558,19 @@ export function AdminFrame({
                 ) : null}
               </div>
             ) : null}
-            <NavRow
-              // The last two rows of this rail are the frame's own rather than
-              // declared data, and they were the two still in English after
-              // sixty-five keys — a reminder that "the rail is translated" is a
-              // claim about what renders, not about what is declared.
-              label={t('nav.store.settings')}
-              icon="settings"
-              selected={settingsSelected}
-              href={settingsPath}
-              onClick={() => onNavigate(settingsPath)}
-            />
+            {settingsPath ? (
+              <NavRow
+                // The last two rows of this rail are the frame's own rather than
+                // declared data, and they were the two still in English after
+                // sixty-five keys — a reminder that "the rail is translated" is a
+                // claim about what renders, not about what is declared.
+                label={t('nav.store.settings')}
+                icon="settings"
+                selected={settingsSelected}
+                href={settingsPath}
+                onClick={() => onNavigate(settingsPath)}
+              />
+            ) : null}
           </div>
         </nav>
 

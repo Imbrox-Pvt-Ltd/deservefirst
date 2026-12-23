@@ -7,6 +7,7 @@ export {};
 
 export * from './storefront-ports';
 export * from './storefront.handler';
+export * from './compression';
 
 export * from './editor.controller';
 export * from './theme-library.controller';

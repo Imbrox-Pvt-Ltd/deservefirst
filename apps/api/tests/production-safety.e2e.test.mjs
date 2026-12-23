@@ -142,6 +142,26 @@ describe('a production API', { skip: SKIP }, () => {
     assert.deepEqual(known, await ask('nobody@acme.test'));
   });
 
+  test('an invitation says nothing was sent, and invites nobody', async () => {
+    const email = `invited-${randomUUID()}@example.test`;
+    const list = async () =>
+      (await (await fetch(`${api.url}/${V}/auth/organization/invitations`, { headers: cookie })).json()).data;
+    const { roles } = await list();
+    const response = await post(api, '/auth/organization/invitations', { email, roleId: roles[0].id }, cookie);
+    assert.equal(response.status, 422);
+    const { errors } = await response.json();
+    assert.equal(errors[0].reason, 'mail.error.disabled');
+    assert.match(errors[0].detail, /nothing was sent/);
+    assert.ok(!(await list()).invitations.some((entry) => entry.email === email));
+    const pool = await createMysqlPool(api.database);
+    try {
+      const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM users WHERE email = ?', [email]);
+      assert.equal(Number(n), 0, 'no account is left behind');
+    } finally {
+      await pool.end();
+    }
+  });
+
   test('an unexpected failure says nothing about what failed', async () => {
     const pool = await createMysqlPool(api.database);
     try {
@@ -212,6 +232,10 @@ test('it does not start half-configured', { skip: SKIP }, async () => {
     [{ MAIL_TRANSPORT: 'memory' }, /Email is not configured/],
     [{ NODE_ENV: '', SESSION_SECRET: '' }, /SESSION_SECRET is not set/],
     [{ NODE_ENV: '', MAIL_TRANSPORT: '' }, /Email is not configured/],
+    [{ MAIL_TRANSPORT: '', SMTP_HOST: 'mail.example.test', MAIL_FROM_EMAIL: '' }, /MAIL_FROM_EMAIL/],
+    [{ MAIL_TRANSPORT: '', SMTP_HOST: 'mail.example.test', MAIL_FROM_EMAIL: 'a@example.test', WEB_PUBLIC_URL: '' }, /WEB_PUBLIC_URL/],
+    [{ SMTP_SECURE: 'true' }, /SMTP_SECURE is no longer used[\s\S]*SMTP_TLS/],
+    [{ MAIL_TRANSPORT: '', SMTP_HOST: 'mail.example.test', SMTP_TLS: 'none', MAIL_FROM_EMAIL: 'a@example.test' }, /SMTP_TLS=none/],
     [{ NODE_ENV: 'prod' }, /NODE_ENV is "prod"/],
     [{ NODE_ENV: 'development', HOST: '0.0.0.0', MAIL_TRANSPORT: 'memory' }, /HOST is 0\.0\.0\.0/],
   ]) {

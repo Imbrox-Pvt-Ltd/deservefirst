@@ -11,12 +11,18 @@
   <ul>
     {%- for entry in form.errors.messages %}
     <li>
+      {%- comment %} A comment's reasons come from the server in the reader's language, and say which rule was broken. {% endcomment -%}
+      {%- if form.type == 'new_comment' -%}
+        {%- assign field = form.errors.translated_fields[entry[0]] -%}
+        {%- if entry[0] == 'form' %}{{ entry[1] | escape }}{% else %}{{ 'forms.errors.in_field' | t: field: field, message: entry[1] | escape }}{% endif -%}
+      {%- else -%}
       {%- case entry[0] -%}
         {%- when 'email' -%}{{ 'forms.errors.email' | t }}
         {%- when 'author' -%}{{ 'forms.errors.author' | t }}
         {%- when 'body' -%}{{ 'forms.errors.body' | t }}
         {%- else -%}{{ entry[1] | escape }}
       {%- endcase -%}
+      {%- endif -%}
     </li>
     {%- endfor %}
   </ul>

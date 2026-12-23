@@ -14,6 +14,7 @@
  * Layer: api.
  */
 
+import type { SqueezedPage } from './compression';
 import type {
   ArticleRow,
   BlogRow,
@@ -207,6 +208,8 @@ export interface StorefrontData {
     ownerIds: readonly string[],
     locales: readonly string[],
   ): Promise<readonly ProductTranslationRow[]>;
+  /** The oldest published page made with the theme's contact template. */
+  contactPageHandle?(): Promise<string | null>;
   blogByHandle(handle: string): Promise<BlogRow | null>;
   articleByHandle(blogHandle: string, handle: string): Promise<ArticleRow | null>;
 
@@ -476,6 +479,8 @@ export interface ResolvedStore {
   readonly closed?: boolean;
   /** What a private store says on its password page. */
   readonly passwordMessage?: string | null;
+  /** Whether it has a password a visitor could type. Set with the message. */
+  readonly passwordSet?: boolean;
   /**
    * Stopped by an operator. Nothing of the store is served: not a page, not an
    * asset, not a checkout already open in somebody's tab.
@@ -517,6 +522,8 @@ export interface StoreResolver {
   resolve(host: string): Promise<ResolvedStore | null>;
   /** Drops what is remembered about a store, whichever hostname found it. */
   forgetStore?(storeId: string): void;
+  /** Drops everything remembered about every store. */
+  forgetAll?(): void;
   /**
    * Why `resolve` answered nothing, when that can be told apart cheaply.
    *
@@ -691,6 +698,8 @@ export interface PageCache {
   set(key: string, page: CachedPage): Promise<void>;
   /** Retires everything for one store. */
   invalidateStore(storeId: string): Promise<void>;
+  /** Retires everything for every store. */
+  invalidateAll(): Promise<void>;
   /** The store's current generation, which is part of every key. */
   epochFor(storeId: string): number;
   stats(): { entries: number; bytes: number; hits: number; misses: number };
@@ -709,5 +718,7 @@ export interface CachedPage {
    * injected markup borrow a live nonce.
    */
   readonly noncePlaceholder: string | null;
+  /** The same body compressed around the placeholder. Absent when not worth it. */
+  readonly squeezed?: SqueezedPage | null;
   readonly expiresAt: number;
 }

@@ -42,6 +42,7 @@ import {
   DEFAULT_MENUS,
   isDefaultMenu,
   linkReports,
+  menuLabels,
   subjectsOf,
   withResolvedLinks,
   type Blog,
@@ -85,6 +86,8 @@ export interface MenuPorts {
   /** Told after every write, so a cached storefront page stops showing the old menu. */
   readonly changed: () => Promise<void>;
   readonly remove: (menu: Menu) => Promise<void>;
+  readonly translations?: TranslationPort;
+  readonly storeLocales?: StoreLocalesPort;
 }
 
 /** A menu for the editor: what each item leads to now, and what may change. */
@@ -135,17 +138,24 @@ export class MenuService {
     return (await Promise.all(offered.map((type) => targets.search(type, term)))).flat();
   }
 
-  /** Gives the store in context the two menus every theme names. Safe to repeat. */
-  async ensureDefaults(): Promise<void> {
+  /**
+   * Gives the store in context the two menus every theme names. Safe to repeat.
+   *
+   * With a blog, the main menu leads to it: a new site whose first post nobody
+   * can reach from the home page looks unpublished.
+   */
+  async ensureDefaults(blog?: Pick<Blog, 'id' | 'handle'>): Promise<void> {
+    const toBlog: Menu['items'] = blog
+      ? [{ id: 'mi-blog', title: 'Blog', target: 'blog', url: `/blogs/${blog.handle}`, subjectId: blog.id, children: [] }]
+      : [];
     for (const menu of DEFAULT_MENUS) {
       if ((await this.menus.takenHandles(menu.handle)).has(menu.handle)) continue;
       await this.create({
         ...menu,
-        items: [
+        items:
           menu.handle === 'main-menu'
-            ? { id: 'mi-home', title: 'Home', target: 'home', url: '/', subjectId: null, children: [] }
-            : { id: 'mi-search', title: 'Search', target: 'search', url: '/search', subjectId: null, children: [] },
-        ],
+            ? [{ id: 'mi-home', title: 'Home', target: 'home', url: '/', subjectId: null, children: [] }, ...toBlog]
+            : [{ id: 'mi-search', title: 'Search', target: 'search', url: '/search', subjectId: null, children: [] }],
       });
     }
   }
@@ -155,6 +165,33 @@ export class MenuService {
     assertMenuDeletable(menu);
     await this.ports?.remove(menu);
     await this.ports?.changed();
+  }
+
+  /** The menu's title and every item's label, in one of the store's other languages. */
+  async translationsFor(id: string, locale?: string | null): Promise<EntityTranslations> {
+    return readTranslations(this.translationSubject(await this.get(id)), id, locale);
+  }
+
+  async saveTranslations(
+    id: string,
+    locale: string,
+    values: Readonly<Record<string, string>>,
+  ): Promise<EntityTranslations> {
+    const saved = await writeTranslations(this.translationSubject(await this.get(id)), id, locale, values);
+    await this.ports?.changed();
+    return saved;
+  }
+
+  private translationSubject(menu: Menu): TranslationSubject {
+    const labels = menuLabels(menu);
+    return {
+      port: this.ports?.translations,
+      storeLocales: this.ports?.storeLocales,
+      // Top to bottom, as the menu reads.
+      fields: [...labels.keys()],
+      source: (field) => labels.get(field) ?? '',
+      entity: 'menus',
+    };
   }
 
   private async resolved(items: Menu['items'], before: Menu['items']): Promise<Menu['items']> {
@@ -212,6 +249,13 @@ export class MenuService {
     // The repository decides the outcome from affected rows and throws its own
     // stale-write error, which the transport already maps to a 409.
     const saved = await this.menus.update(next, version);
+    const before = menuLabels(current);
+    const changed = [...menuLabels(saved)].filter(([field, label]) => before.has(field) && before.get(field) !== label);
+    await markTranslationsOutdated(
+      { port: this.ports?.translations, fields: changed.map(([field]) => field) },
+      id,
+      changed.map(([field]) => field),
+    );
     await this.ports?.changed();
     return saved;
   }

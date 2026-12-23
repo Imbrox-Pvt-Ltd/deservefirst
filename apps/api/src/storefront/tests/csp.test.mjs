@@ -239,3 +239,10 @@ test('no policy is sent unless it is switched on', async () => {
   assert.equal(response.headers['content-security-policy'], undefined);
   assert.equal(response.headers['content-security-policy-report-only'], undefined);
 });
+
+test('pictures load from the file server even when it is not on https', () => {
+  const policy = buildCsp({ nonce: 'n'.repeat(32), assetHosts: [], fileHosts: ['http://files.test:6111'] });
+  assert.match(policy, /img-src [^;]*http:\/\/files\.test:6111/);
+  assert.match(policy, /media-src [^;]*http:\/\/files\.test:6111/);
+  assert.doesNotMatch(policy, /script-src [^;]*files\.test/);
+});

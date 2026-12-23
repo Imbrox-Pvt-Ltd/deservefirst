@@ -75,9 +75,9 @@ export function ModuleHistory({
     let result: ModuleHistoryResult;
     try {
       result = await listModuleHistory(moduleId, after);
-    } catch (failure) {
-      const message = failure instanceof Error ? failure.message : 'error.unknown';
-      result = { ok: false, error: { message } };
+    } catch {
+      // The action itself could not be reached, which rejects rather than returns.
+      result = { ok: false, error: { message: 'error.unreachable' } };
     }
     if (!result.ok) {
       setError(result.error);

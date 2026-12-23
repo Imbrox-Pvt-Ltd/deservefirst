@@ -12,7 +12,8 @@
       "toggle": "Menu",
       "main": "Menu principal",
       "home": "Accueil",
-      "overview": "Tout voir : {{ title }}"
+      "overview": "Tout voir : {{ title }}",
+      "footer": "Pied de page"
     },
     "language": {
       "label": "Langue",
@@ -69,8 +70,9 @@
     "feed": "Suivre ce blog par flux",
     "filter": "Filtrer par étiquette",
     "all_posts": "Tous les articles",
-    "empty": "Aucun article pour le moment. Les nouveaux textes apparaîtront ici.",
-    "empty_tag": "Aucun article avec cette étiquette."
+    "empty": "Les nouveaux textes apparaîtront ici.",
+    "empty_tag": "Aucun article avec cette étiquette.",
+    "empty_title": "Le premier article arrive bientôt"
   },
   "article": {
     "by": "Par {{ author }}",
@@ -108,7 +110,8 @@
     "errors": {
       "email": "Saisissez une adresse e-mail valide.",
       "author": "Saisissez votre nom.",
-      "body": "Rédigez un message."
+      "body": "Rédigez un message.",
+      "in_field": "{{ field }} : {{ message }}"
     },
     "contact": {
       "submit": "Envoyer le message",
@@ -132,7 +135,8 @@
     "title": "Ouverture prochaine",
     "text": "Ce site n’est pas encore ouvert. Si vous avez le mot de passe, saisissez-le ici.",
     "label": "Mot de passe",
-    "submit": "Entrer"
+    "submit": "Entrer",
+    "closed": "Ce site n’est pas encore ouvert. Merci de revenir plus tard."
   },
   "products": {
     "collections": "Collections",

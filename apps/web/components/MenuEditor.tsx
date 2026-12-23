@@ -42,9 +42,10 @@ import {
   within,
   type MenuStep,
 } from '../lib/menu-tree';
-import type { MenuDetailDto, MenuItemDto, MenuLinkDto } from '../lib/types';
+import type { MenuDetailDto, MenuItemDto, MenuLinkDto, ProductTranslationsDto } from '../lib/types';
 import { MenuItemDialog } from './MenuItemDialog';
 import { MENU_LEVEL_WIDTH, MenuItemRow, type MenuDropMark } from './MenuItemRow';
+import { MenuTranslations } from './MenuTranslations';
 import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
 
@@ -53,6 +54,11 @@ export interface MenuEditorProps {
   /** Null for a menu that does not exist yet. */
   readonly menu: MenuDetailDto | null;
   readonly canManage: boolean;
+  /** Null when they could not be read, which is not the same as having none. */
+  readonly translations?: ProductTranslationsDto | null;
+  /** Where languages are added, for somebody who may open it. */
+  readonly languagesUrl?: string;
+  readonly readerLocale?: string;
 }
 
 interface Draft {
@@ -91,7 +97,14 @@ function scrollNearEdge(inside: HTMLElement | null, y: number): void {
   else if (y > bottom - 48) pane.scrollBy(0, 16);
 }
 
-export function MenuEditor({ handle, menu, canManage }: MenuEditorProps) {
+export function MenuEditor({
+  handle,
+  menu,
+  canManage,
+  translations = null,
+  languagesUrl,
+  readerLocale,
+}: MenuEditorProps) {
   const router = useRouter();
   const leave = useLeave();
   const t = useTranslate();
@@ -372,6 +385,17 @@ export function MenuEditor({ handle, menu, canManage }: MenuEditorProps) {
               </div>
             </BlockStack>
           </Card>
+
+          {stored && translations ? (
+            <MenuTranslations
+              menu={stored}
+              items={draft.items}
+              translations={translations}
+              canManage={canManage}
+              languagesUrl={languagesUrl}
+              readerLocale={readerLocale}
+            />
+          ) : null}
         </BlockStack>
       </Page>
 

@@ -3,15 +3,15 @@
   One post, assembled from blocks the merchant can reorder or hide.
   Layer: theme (first-party blog theme).
 {% endcomment %}
-<article class="wrap wrap--text article">
+<article class="wrap article">
   {%- for block in section.blocks %}
   {%- case block.type %}
   {%- when 'title' %}
     <header class="article__header" {{ block.editor_attributes }}>
-      {%- if block.settings.show_blog and blog %}<p class="article__blog"><a href="{{ blog.url | escape }}">{{ blog.title | escape }}</a></p>{% endif %}
-      <h1>{{ article.title | escape }}</h1>
-      {%- if block.settings.show_date or block.settings.show_author %}
+      <h1 dir="auto">{{ article.title | escape }}</h1>
+      {%- if block.settings.show_blog or block.settings.show_date or block.settings.show_author %}
       <p class="article__meta">
+        {%- if block.settings.show_blog and blog %}<span><a href="{{ blog.url | escape }}">{{ blog.title | escape }}</a></span>{% endif %}
         {%- if block.settings.show_author and article.author != blank %}<span>{{ 'article.by' | t: author: article.author | escape }}</span>{% endif %}
         {%- if block.settings.show_date %}<span>{% render 'date', date: article.published_at %}</span>{% endif -%}
       </p>
@@ -20,24 +20,24 @@
   {%- when 'image' %}
     {%- if article.image %}
     <figure class="article__image" {{ block.editor_attributes }}>
-      {{ article.image | image_url: width: 1600 | image_tag: widths: '480, 800, 1200, 1600', sizes: '(min-width: 1080px) 1080px, 100vw', fetchpriority: 'high', alt: article.image.alt }}
+      {{ article.image | image_url: width: 1600 | image_tag: widths: '480, 800, 1200, 1600', sizes: '(min-width: 1080px) 1080px, 100vw', fetchpriority: 'high', width: article.image.width, height: article.image.height, alt: article.image.alt }}
     </figure>
     {%- endif %}
   {%- when 'content' %}
-    <div class="rte article__content" {{ block.editor_attributes }}>{{ article.content }}</div>
+    <div class="rte article__content" dir="auto" {{ block.editor_attributes }}>{{ article.content }}</div>
   {%- when 'tags' %}
     {%- if article.tags.size > 0 %}
     <div class="tags article__tags" {{ block.editor_attributes }}>
       <h2 class="visually-hidden">{{ 'article.tags' | t }}</h2>
       <ul>
         {%- for tag in article.tags %}
-        <li><a rel="tag" href="{{ blog.url | escape }}/tagged/{{ tag | handle }}">{{ tag | escape }}</a></li>
+        <li><a rel="tag" href="{{ tag | blog_tag_url: blog | escape }}">{{ tag | escape }}</a></li>
         {%- endfor %}
       </ul>
     </div>
     {%- endif %}
   {%- when 'share' %}
-    <div {{ block.editor_attributes }}>{% render 'share-links', url: canonical_url, title: article.title %}</div>
+    <div class="article__share" {{ block.editor_attributes }}>{% render 'share-links', url: canonical_url, title: article.title %}</div>
   {%- endcase %}
   {%- endfor %}
 </article>

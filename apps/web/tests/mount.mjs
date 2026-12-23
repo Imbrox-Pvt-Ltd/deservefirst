@@ -70,9 +70,10 @@ class Node extends Emitter {
     child.parentNode = null;
     return child;
   }
+  focus() { document.activeElement = this; }
   setAttribute() {}
   removeAttribute() {}
-  get textContent() { return this.data ?? this.childNodes.map((node) => node.textContent).join(''); }
+  get textContent() { return this.nodeValue ?? this.childNodes.map((node) => node.textContent).join(''); }
   set textContent(text) {
     this.childNodes = [];
     if (text) this.appendChild(document.createTextNode(text));
@@ -82,7 +83,7 @@ class Node extends Emitter {
 const document = new Node(9, '#document');
 document.createElement = (name) => new Node(1, name.toUpperCase());
 document.createElementNS = (_, name) => new Node(1, name);
-document.createTextNode = (data) => Object.assign(new Node(3, '#text'), { data, nodeValue: data });
+document.createTextNode = (data) => Object.assign(new Node(3, '#text'), { nodeValue: data });
 document.documentElement = document.appendChild(new Node(1, 'HTML'));
 document.body = document.documentElement.appendChild(new Node(1, 'BODY'));
 document.activeElement = document.body;
@@ -123,6 +124,7 @@ const kit = {
   useTranslate: () => say,
   useLocale: () => 'fr-CA',
   useListState: () => ({ query: { filters: [], sort: null, text: '', columns: [] } }),
+  createTranslator: () => say,
   useAction: (run) => ({ pending: false, run }),
   themeMeta: { platformName: 'Platform' },
   Layout: Object.assign(recorder('Layout'), { Section: recorder('Section') }),

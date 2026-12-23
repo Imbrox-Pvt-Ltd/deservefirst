@@ -93,12 +93,20 @@ export class SqlStoreResolver implements StoreResolver {
     const cached = this.cache.get(host);
     if (cached && this.now() - cached.at < SqlStoreResolver.TTL_MS) return cached.store;
 
-    const generation = this.generation;
-    const store = await this.lookup(host);
-    // A lookup that began before `forgetStore` may hold the status it cleared.
-    if (generation !== this.generation) return store;
-    this.cache.set(host, { at: this.now(), store });
-    return store;
+    /**
+     * A lookup that began before `forgetStore` may hold the status it cleared,
+     * and a store made private in between would be answered as open. Asked
+     * again; a shop written to without pause gets the last answer, unkept.
+     */
+    for (let attempt = 0; ; attempt += 1) {
+      const generation = this.generation;
+      const store = await this.lookup(host);
+      if (generation === this.generation) {
+        this.cache.set(host, { at: this.now(), store });
+        return store;
+      }
+      if (attempt === 2) return store;
+    }
   }
 
   private async lookup(host: string): Promise<ResolvedStore | null> {
@@ -319,6 +327,11 @@ export class SqlStoreResolver implements StoreResolver {
     for (const [host, entry] of this.cache) {
       if (entry.store?.storeId === storeId) this.cache.delete(host);
     }
+  }
+
+  forgetAll(): void {
+    this.generation += 1;
+    this.cache.clear();
   }
 
   /** Drops a cached resolution, for when a theme is published. */

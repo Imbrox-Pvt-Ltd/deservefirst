@@ -27,3 +27,4 @@ export * from './theme-preview';
 export * from './theme-library';
 export * from './default-theme';
 export * from './linklists';
+export * from './foreign-names';

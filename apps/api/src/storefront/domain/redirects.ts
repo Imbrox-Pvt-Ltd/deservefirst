@@ -191,7 +191,12 @@ export function isReservedPath(path: string): boolean {
 }
 
 /**
- * Normalises a path for comparison.
+ * One spelling for an address, to store, to show and to compare.
+ *
+ * Decoded, because that is how a merchant types it and reads it: `/été` and
+ * not `/%C3%A9t%C3%A9`, which is how the same address arrives in a request.
+ * What would change the meaning once decoded (`/ ? # % \` and control
+ * characters) stays encoded, so spelling an address twice gives it once.
  *
  * Query and fragment are dropped, the trailing slash goes, and case is lowered.
  * A redirect table that treated `/Products/Hat` and `/products/hat/` as three
@@ -199,9 +204,41 @@ export function isReservedPath(path: string): boolean {
  */
 export function normaliseRedirectPath(path: string): string {
   const withoutQuery = String(path ?? '').split('?')[0]!.split('#')[0]!.trim();
-  const lowered = withoutQuery.toLowerCase();
+  const lowered = decodedPath(withoutQuery).normalize('NFC').toLowerCase();
   const trimmed = lowered.length > 1 ? lowered.replace(/\/+$/, '') : lowered;
   return trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+}
+
+function decodedPath(path: string): string {
+  // eslint-disable-next-line no-control-regex
+  const kept = /[\u0000-\u001f\u007f/?#%\\]/g;
+  const encoded = (char: string) => `%${char.charCodeAt(0).toString(16).padStart(2, '0')}`;
+  return path
+    // A `%` that encodes nothing is somebody writing "50% off".
+    .replace(/%(?![0-9a-f]{2})/gi, '%25')
+    .replace(/\\/g, encoded)
+    .replace(/(?:%[0-9a-f]{2})+/gi, (run) => {
+      try {
+        return decodeURIComponent(run).replace(kept, encoded);
+      } catch {
+        return run;
+      }
+    });
+}
+
+/** How a rule saved before there was one spelling may have been written. */
+export function redirectPathSpellings(path: string): readonly string[] {
+  const canonical = normaliseRedirectPath(path);
+  const encoded = asSent(canonical);
+  return [...new Set([canonical, encoded, encoded.toLowerCase()])];
+}
+
+/** An address as a header may carry it: anything beyond plain ASCII encoded. */
+export function asSent(target: string): string {
+  // Half of a pair names no character, and encoding it would throw.
+  return target
+    .replace(/[\ud800-\udfff]/gu, '\ufffd')
+    .replace(/[^\x21-\x7e]+/g, encodeURIComponent);
 }
 
 /**
@@ -237,7 +274,8 @@ export function externalTargetOf(target: string): string | null {
 export function normaliseRedirectTarget(target: string, ownHosts: readonly string[] = []): string {
   const value = String(target ?? '').trim();
   const external = externalTargetOf(value);
-  if (external === null) return value;
+  // A space inside a path is one a merchant typed, and is sent as `%20`.
+  if (external === null) return value.startsWith('/') ? value.replace(/ /g, '%20') : value;
   const url = new URL(external);
   return ownHosts.some((host) => host.toLowerCase() === url.hostname)
     ? // A path may itself begin with two slashes, which would name a host.
@@ -285,8 +323,16 @@ export function assertRedirectValid(rule: RedirectRule): void {
  */
 export interface RedirectTable {
   readonly size: number;
-  /** The final destination for a path, or null. Chains already resolved. */
+  /** The end of the chain from a path, or null, supposing no page is live. */
   resolve(path: string): string | null;
+  /**
+   * Where a visitor asking for a path is sent, or null.
+   *
+   * A rule does nothing over a page that exists, so a chain ends at the first
+   * live page rather than going on through a rule that is asleep there. The
+   * page is asked about only where a second rule makes it matter.
+   */
+  follow(path: string, isLive: (path: string) => Promise<boolean>): Promise<string | null>;
 }
 
 export interface CompileResult {
@@ -374,6 +420,19 @@ export function compileRedirects(
     table: {
       size: resolved.size,
       resolve: (path) => resolved.get(normaliseRedirectPath(path)) ?? null,
+      follow: async (path, isLive) => {
+        const seen = new Set([normaliseRedirectPath(path)]);
+        let current = direct.get(normaliseRedirectPath(path)) ?? null;
+        while (current !== null && externalTargetOf(current) === null) {
+          const key = normaliseRedirectPath(current);
+          const next = direct.get(key);
+          if (next === undefined || (await isLive(current))) return current;
+          if (seen.has(key) || seen.size > MAX_REDIRECT_CHAIN) return null;
+          seen.add(key);
+          current = next;
+        }
+        return current;
+      },
     },
     rejected,
   };
@@ -389,12 +448,18 @@ export function compileRedirects(
  * Another site gets exactly the address that was written: nothing a visitor
  * brings may add to it, and what they bring is not that site's to read.
  */
-export function redirectFor(table: RedirectTable, path: string, query = ''): string | null {
-  const destination = table.resolve(path);
+export async function redirectFor(
+  table: RedirectTable,
+  path: string,
+  query: string,
+  isLive: (path: string) => Promise<boolean>,
+): Promise<string | null> {
+  const destination = await table.follow(path, isLive);
   if (destination === null) return null;
-  if (query === '' || externalTargetOf(destination) !== null) return destination;
+  const sent = asSent(destination);
+  if (query === '' || externalTargetOf(sent) !== null) return sent;
 
-  const [address = '/', fragment] = destination.split('#');
+  const [address = '/', fragment] = sent.split('#');
   const [targetPath = '/', targetQuery = ''] = address.split('?');
   const merged = new URLSearchParams(query);
   for (const [key, value] of new URLSearchParams(targetQuery)) merged.set(key, value);

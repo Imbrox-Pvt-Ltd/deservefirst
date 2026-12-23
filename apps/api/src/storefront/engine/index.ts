@@ -20,6 +20,7 @@ export {
 export { defaultContext, type MoneyFormats, type RenderContext } from './context';
 export type { FilterArgs, FilterDefinition, FilterGroup, ThemeEngine } from './types';
 export { FILTER_GROUPS, allFilters, handleize } from './filters';
+export { imageUrl } from './filters/url';
 export { compatMap } from './compat';
 export { attributes, escapeHtml, isSafeAttribute, safeUrl } from './markup';
 export { ColorValue, resolveColorSettings } from './color-value';

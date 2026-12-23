@@ -84,6 +84,17 @@
     ]
   },
   {
+    "name": "t:theme.icon",
+    "settings": [
+      {
+        "type": "image_picker",
+        "id": "favicon",
+        "label": "t:theme.favicon",
+        "info": "t:theme.favicon_info"
+      }
+    ]
+  },
+  {
     "name": "t:theme.layout",
     "settings": [
       {

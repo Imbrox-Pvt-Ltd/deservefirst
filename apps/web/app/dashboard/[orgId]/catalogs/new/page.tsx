@@ -5,6 +5,8 @@
  */
 
 import { CatalogCreate } from '../../../../../components/CatalogCreate';
+import { SectionNotAvailable } from '../../../../../components/SectionNotAvailable';
+import { moduleIsOff } from '../../../../../lib/shell-modules';
 
 export default async function NewCatalogPage({
   params,
@@ -12,5 +14,6 @@ export default async function NewCatalogPage({
   params: Promise<{ orgId: string }>;
 }) {
   const { orgId } = await params;
+  if (await moduleIsOff(orgId, 'catalogs')) return <SectionNotAvailable titleKey="nav.developer.catalogs" />;
   return <CatalogCreate orgId={orgId} />;
 }
