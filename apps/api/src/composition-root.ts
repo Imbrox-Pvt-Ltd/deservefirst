@@ -59,9 +59,11 @@ import {
   ThemeFileUsageSource,
   BlogAddressMoves,
   SqlPreferences,
+  SqlStorefrontAccess,
   storefrontCommentsFor,
 } from './storefront/infrastructure';
 import {
+  AccessService,
   DomainService,
   EditorService,
   loadLinklists,
@@ -75,6 +77,7 @@ import {
 } from './storefront/application';
 import {
   EditorError,
+  NEVER_OPENED,
   PublishError,
   TEMPLATE_MODULES,
   documentKindOf,
@@ -82,6 +85,7 @@ import {
   templatesInOrder,
 } from './storefront/domain';
 import {
+  accessController,
   domainsController,
   editorController,
   messagesController,
@@ -97,6 +101,7 @@ import { BillingService } from './billing/application';
 import { SqlChargeRepository } from './billing/infrastructure';
 import { billingController } from './billing/api';
 import { Mailer, createMailTransport } from './core/mail';
+import { loopbackAllowed } from './core/net';
 import { platformManifest } from './core/platform.manifest';
 import { AccessEvaluator, AuthService, MfaService, PlatformTenancyService, VerificationService } from './auth/application';
 import {
@@ -110,7 +115,7 @@ import {
   syncSystemRoles,
   type SessionIdentity,
 } from './auth/infrastructure';
-import { requiresApproval } from './auth/domain';
+import { hashPassword, requiresApproval, verifyPassword } from './auth/domain';
 import { isStoreGrantable, type RequestContext, type StoreId } from '@deservefirst/contracts';
 import { getRequestContext, jobContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
@@ -139,6 +144,7 @@ import {
   SqlWebhookSubscriptionRepository,
   WebhookDeliveryService,
   buildRouteRegistry,
+  assertWebhookUrlValid,
   httpTransport,
   webhooksController,
   createToolkitPorts,
@@ -611,7 +617,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * on the first merchant upload.
    */
   const storageConfig = storageConfigFromEnv();
-  registerStorageProvider('local', (config) => new LocalStorageProvider(config));
+  registerStorageProvider('local', (storage) =>
+    new LocalStorageProvider(storage, resolveSessionSecret(config.env)),
+  );
   registerStorageProvider('s3', (config) => new S3StorageProvider(config));
   const storageProvider = createStorageProvider(storageConfig);
   /** Pass the file's `contentVersion` too: without it the address is not cached for long. */
@@ -849,7 +857,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       console.error('[app-logs] flush failed', error);
     },
   });
+  const webhookLoopback = loopbackAllowed(config.env, process.env.DF_WEBHOOK_ALLOW_LOOPBACK);
+  const assertWebhookUrl = (url: string) =>
+    assertWebhookUrlValid(url, { allowLoopback: webhookLoopback });
   const appService = new AppService({
+    assertWebhookUrl,
     apps: appRecords,
     scopeCatalog,
     publish: async (event) => {
@@ -1562,7 +1574,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const webhooks = new WebhookDeliveryService({
     subscriptions: webhookSubscriptions,
     deliveries: webhookDeliveries,
-    transport: httpTransport(),
+    transport: httpTransport({ allowLoopback: webhookLoopback }),
     isModuleAvailable: (storeId, moduleId) => moduleState.isEnabledForStore(storeId, moduleId),
     isStoreSuspended,
   });
@@ -2228,6 +2240,27 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       },
     });
 
+  /** Whether a store is open, and its password. The storefront reads the row itself. */
+  const accessFor = (storeId: string) =>
+    new AccessService({
+      read: () => new SqlStorefrontAccess(executor, dialect, storeId).read(),
+      write: (next) => new SqlStorefrontAccess(executor, dialect, storeId).write(next),
+      hash: hashPassword,
+      changed: async (change) => {
+        await storefront.forgetStore(storeId);
+        await events.emit(STOREFRONT_EVENTS.accessChanged, change);
+      },
+    });
+  // A new store is private, and says so in a row: the migration opens only the
+  // stores that have none.
+  events.subscribe('storefront', 'auth.tenant.created', async (envelope) => {
+    const { storeId } = envelope.payload as { storeId: string };
+    await withRequestContext(jobContext(storeId), async () => {
+      const access = new SqlStorefrontAccess(executor, dialect, storeId);
+      if (!(await access.read())) await access.write({ ...NEVER_OPENED, version: 1 });
+    });
+  });
+
   /**
    * What a store offers a customer at checkout.
    *
@@ -2422,6 +2455,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       ],
 
       surfaceFor: storefrontSurfaceFor,
+      accessFor: async (storeId) =>
+        (await new SqlStorefrontAccess(executor, dialect, storeId).read()) ?? NEVER_OPENED,
+      visits: {
+        secret: sessionSecret,
+        verify: verifyPassword,
+        limit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontPassword),
+        refund: (key) => rateLimiter.refund(key, rateLimitBuckets.storefrontPassword),
+      },
       preferencesFor: (storeId) => preferencesFor(storeId).get(),
       submissionLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontSubmission),
       commentLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontComment),
@@ -2449,6 +2490,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    */
   const mailer = new Mailer(
     createMailTransport({
+      env: config.env,
       transport: process.env.MAIL_TRANSPORT,
       smtpHost: process.env.SMTP_HOST,
       smtpPort: process.env.SMTP_PORT,
@@ -2845,6 +2887,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     billing: billingService,
     functions: functionRegistry,
     appReview: new AppReviewService({
+      assertWebhookUrl,
       apps: appRecords,
       scopeCatalog,
       publish: async (event) => {
@@ -2858,6 +2901,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       },
     }),
     appSuspension: new AppSuspensionService({
+      assertWebhookUrl,
       apps: appRecords,
       scopeCatalog,
       publish: async (event) => {
@@ -3330,13 +3374,17 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           ),
       }),
       preferencesController({ preferencesFor }),
+      accessController({ accessFor }),
       editorController(editorServices as never),
       themeLibraryController({
         library: () => themeWorkbench.library(),
         save: (_storeId, themeId) => themeWorkbench.save(themeId),
         suffixes: (_storeId, type) => themeWorkbench.suffixes(type),
-        previewLink: async (storeId, themeId) =>
-          (await previewFor(storeId, themeId, 'templates/index.json', undefined, false)).url ?? '',
+        previewLink: async (storeId, themeId) => {
+          // Refuses a theme this store does not have, rather than sign a link to nothing.
+          await editorServices.sessionFor(storeId, themeId);
+          return (await previewFor(storeId, themeId, 'templates/index.json', undefined, false)).url ?? '';
+        },
         createTemplate: async (storeId, themeId, input) => {
           const { session } = await editorServices.sessionFor(storeId, themeId);
           return editorService.createTemplate(session, input);
@@ -3371,6 +3419,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         moduleState,
         deliveries: webhookDeliveries,
         subscriptions: webhookSubscriptions,
+        allowLoopback: webhookLoopback,
         webhooks,
         drainWebhooks,
       }),
@@ -3402,15 +3451,18 @@ export function newRequestId(): string {
  * of "flaky login" nobody stops to diagnose.
  */
 export function resolveSessionSecret(env: string): string {
+  const development = 'development-secret-not-for-production';
   const configured = process.env.SESSION_SECRET?.trim();
-  if (configured) return configured;
 
-  if (env === 'production') {
+  // The development default is in this file, so setting it is not setting one.
+  if (env === 'production' && (!configured || configured === development)) {
     throw new Error(
-      'SESSION_SECRET is not set. Sessions are signed with it, so the platform ' +
-        'will not start in production without one.',
+      'SESSION_SECRET is not set. It signs sessions, previews and file links, so production does not ' +
+        'start without it. Set it to the output of `openssl rand -hex 32`. On your own machine, ' +
+        'start with `pnpm --filter @deservefirst/api run dev` instead, or set NODE_ENV=development: ' +
+        'unset means production.',
     );
   }
 
-  return 'development-secret-not-for-production';
+  return configured || development;
 }

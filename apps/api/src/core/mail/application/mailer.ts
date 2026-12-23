@@ -17,6 +17,7 @@
 
 import {
   assertSendable,
+  MailDisabledError,
   normalizeRecipients,
   type MailDelivery,
   type MailTransportMode,
@@ -57,6 +58,17 @@ export class Mailer {
         'SMTP is not configured. Email delivery is using the in-memory transport for local development.',
       );
     }
+    if (transport.mode === 'disabled') {
+      this.ports.warn(
+        'EMAIL IS TURNED OFF (MAIL_TRANSPORT=disabled). Password resets, invitations and ' +
+          'confirmations are refused until SMTP_HOST is set.',
+      );
+    }
+  }
+
+  /** Throws when nothing can be sent. For a caller that must not begin. */
+  assertEnabled(): void {
+    if (this.transport.mode === 'disabled') throw new MailDisabledError();
   }
 
   get mode(): MailTransportMode {

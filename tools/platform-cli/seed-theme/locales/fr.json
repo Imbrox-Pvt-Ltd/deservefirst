@@ -101,6 +101,9 @@
     "home": "Aller à la page d’accueil"
   },
   "password": {
-    "text": "Ce site n’est pas encore ouvert. Merci de revenir plus tard."
+    "notice": "Ce site n’est pas encore ouvert. Si vous avez le mot de passe, saisissez-le ici.",
+    "closed": "Ce site n’est pas encore ouvert. Merci de revenir plus tard.",
+    "label": "Mot de passe",
+    "submit": "Entrer"
   }
 }

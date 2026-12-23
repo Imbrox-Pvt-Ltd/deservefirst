@@ -116,7 +116,7 @@ export async function seedBlogStore(root, options = {}) {
   try {
     for (const table of [
       'themes', 'store_domains', 'store_module_states', 'menus', 'blog_comments', 'blog_posts', 'blogs', 'pages', 'policies',
-      'product_variants', 'products', 'collections', 'contact_messages',
+      'product_variants', 'products', 'collections', 'contact_messages', 'storefront_access',
     ]) {
       await executor.query(`DELETE FROM \`${table}\` WHERE \`store_id\` = ?`, [store]);
     }
@@ -164,6 +164,8 @@ export async function seedBlogStore(root, options = {}) {
       id: 'seed-blog-ra', organizationId: org, userId: user, roleId: role, storeId: null,
     });
 
+    // Open, where a store somebody creates starts private: this one is for looking at.
+    await insert('storefront_access', { id: store, store_id: store, state: 'open', version: 1 });
     await insert('themes', {
       id: 'seed-blog-theme', store_id: store, handle: 'seed-blog-theme', name: 'Starter',
       role: 'main', source_kind: 'filesystem', source_ref: theme, theme_version: '1.0.0',

@@ -177,6 +177,8 @@ for (const name of ['blog-theme', 'seed-theme']) {
       /^content_for_(header|layout)$/, /^(page|article|comment)\.content$/, /^(product|collection)\.description$/,
       /^block\.editor_attributes$/, /^section\.settings\.text( \| default: words)?$/, /^words$/,
       /\| image_tag: /,
+      // The drop escapes the merchant's plain text itself: see `private-store.test.mjs`.
+      /^shop\.password_message$/,
     ];
     /** Numbers, dates, ids, choices from a list, and the theme's own words. */
     const FIXED = [

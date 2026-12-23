@@ -34,6 +34,8 @@ export interface WebhookControllerDeps {
     remove(id: string): Promise<void>;
   };
   readonly webhooks: WebhookDeliveryService;
+  /** Development only: see `loopbackAllowed`. */
+  readonly allowLoopback: boolean;
   /** Sends what is due across every store — see the composition root. */
   drainWebhooks(limit?: number): Promise<{ attempted: number; delivered: number; dead: number }>;
 }
@@ -125,7 +127,7 @@ export function webhooksController(deps: WebhookControllerDeps): ModuleControlle
           version: 1,
         };
 
-        assertSubscriptionValid(subscription);
+        assertSubscriptionValid(subscription, { allowLoopback: deps.allowLoopback });
         await deps.subscriptions.insert(subscription);
 
         // Returned exactly once. There is no endpoint that will show it again,

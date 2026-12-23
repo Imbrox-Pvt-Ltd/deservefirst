@@ -6,5 +6,6 @@
 
 export * from './domain/mail';
 export * from './application/mailer';
+export * from './application/developer-mailbox';
 export * from './infrastructure/transports';
 export * from './domain/templates';

@@ -1,6 +1,7 @@
 /**
  * Platform CLI · upgrade-starter-theme.mjs
- * Brings installed copies of the starter theme up to the one in this checkout.
+ * Brings installed copies of our two themes, the starter and Folio, up to the
+ * ones in this checkout.
  *
  * The starter theme printed titles and search terms unescaped. Correcting its
  * source reaches nobody who already has it: a store serves its own copy.
@@ -30,12 +31,14 @@ import { createRequire } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { FOLIO_SHIPPED } from './folio-shipped.mjs';
 import { themeRootOf } from './seed.mjs';
 
 const require = createRequire(import.meta.url);
 
 /**
- * Every version of each starter file ever shipped, by git blob id.
+ * Every version of each starter file ever shipped (Folio's are in
+ * `folio-shipped.mjs`), by git blob id.
  *
  * When a starter file changes, add the id it had: `git hash-object <file>`.
  * The current file needs no entry.
@@ -110,6 +113,12 @@ export const SHIPPED = {
 /** Written in the header of every starter template, and kept by most edits. */
 const MARK = 'Layer: theme (seed fixture).';
 
+/** Our themes: where each is, how a copy is recognised, what it once held. */
+const THEMES = [
+  { folder: 'seed-theme', mark: MARK, shipped: SHIPPED },
+  { folder: 'blog-theme', mark: 'Layer: theme (first-party blog theme).', shipped: FOLIO_SHIPPED },
+];
+
 const blobId = (bytes) =>
   createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 
@@ -119,13 +128,13 @@ const blobId = (bytes) =>
  * Both arguments map a path to its bytes. Pure, so the rule that a merchant's
  * file is never overwritten can be tested without a database.
  */
-export function planUpgrade(installed, starter) {
-  const isStarter = [...installed].some(
+export function planUpgrade(installed, starter, { shipped = SHIPPED, mark = MARK } = {}) {
+  const isOurs = [...installed].some(
     ([path, bytes]) =>
       path.endsWith('.liquid') &&
-      (SHIPPED[path]?.includes(blobId(bytes)) || bytes.includes(MARK)),
+      (shipped[path]?.includes(blobId(bytes)) || bytes.includes(mark)),
   );
-  if (!isStarter) return null;
+  if (!isOurs) return null;
 
   const plan = { files: new Map(installed), replaced: [], added: [], merged: [], edited: [] };
   for (const [path, current] of starter) {
@@ -136,7 +145,7 @@ export function planUpgrade(installed, starter) {
       plan.files.set(path, current);
     } else if (blobId(own) === blobId(current)) {
       continue;
-    } else if (SHIPPED[path]?.includes(blobId(own))) {
+    } else if (shipped[path]?.includes(blobId(own))) {
       plan.replaced.push(path);
       plan.files.set(path, current);
     } else {
@@ -227,7 +236,7 @@ export async function upgradeStarterTheme(root, options = {}) {
 
   const themeRoot = themeRootOf(root);
   const versions = new FilesystemThemeVersionStore(join(themeRoot, '.versions'));
-  const starter = filesUnder(join(root, 'tools/platform-cli/seed-theme'));
+  const current = THEMES.map((theme) => ({ ...theme, files: filesUnder(join(root, 'tools/platform-cli', theme.folder)) }));
   const pool = await createMysqlPool(url);
   // Every store on purpose: an operator's repair, not a request. Each change
   // below runs inside its own store's context.
@@ -254,7 +263,10 @@ export async function upgradeStarterTheme(root, options = {}) {
         continue;
       }
 
-      const plan = planUpgrade(filesUnder(folder), starter);
+      const installed = filesUnder(folder);
+      const plan = current
+        .map((theme) => planUpgrade(installed, theme.files, theme))
+        .find((found) => found !== null);
       if (!plan) continue;
       const lines = plan.edited
         .filter((path) => path.endsWith('.liquid'))
@@ -311,7 +323,7 @@ export async function upgradeStarterTheme(root, options = {}) {
 }
 
 export function printUpgradeReport(report, write) {
-  if (report.length === 0) console.log('\nNo installed copies of the starter theme were found.');
+  if (report.length === 0) console.log('\nNo installed copies of the starter theme or Folio were found.');
   for (const entry of report) {
     console.log(`\n${entry.name} (${entry.themeId}) in store ${entry.storeId}${entry.live ? ', live' : ''}`);
     if (entry.problem) console.log(`  PROBLEM  ${entry.problem}`);

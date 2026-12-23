@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
+import { FOLIO_SHIPPED } from '../src/folio-shipped.mjs';
 import { SHIPPED, planUpgrade } from '../src/upgrade-starter-theme.mjs';
 
 const HEADER = '{% comment %}\n  Layer: theme (seed fixture).\n{% endcomment %}\n';
@@ -61,12 +62,26 @@ test('a comment form that was not there before is reported, one that was is not'
   assert.equal(before([['templates/article.liquid', withForm], ['snippets/comments.liquid', form]]), false);
 });
 
-test('every file this repository changed can still be recognised as one it shipped', () => {
-  const root = join(import.meta.dirname, '../seed-theme');
-  for (const [path, ids] of Object.entries(SHIPPED)) {
-    assert.ok(ids.every((entry) => /^[0-9a-f]{40}$/.test(entry)), path);
-    assert.ok(!ids.includes(id(readFileSync(join(root, path)))), `${path} is current, so it needs no entry`);
-  }
+for (const [folder, shipped] of [['seed-theme', SHIPPED], ['blog-theme', FOLIO_SHIPPED]]) {
+  test(`${folder}: what was shipped before is listed, and what is current is not`, () => {
+    const root = join(import.meta.dirname, '..', folder);
+    for (const [path, ids] of Object.entries(shipped)) {
+      assert.ok(ids.every((entry) => /^[0-9a-f]{40}$/.test(entry)), path);
+      assert.ok(!ids.includes(id(readFileSync(join(root, path)))), `${path} is current, so it needs no entry`);
+    }
+  });
+}
+
+test('an unedited copy of Folio is brought up to date, and an edited page of it is kept', (t) => {
+  const mark = 'Layer: theme (first-party blog theme).';
+  const own = (text) => Buffer.from(`{% comment %}${mark}{% endcomment %}${text}`);
+  const password = 'sections/main-password.liquid';
+  const theme = { mark, shipped: { [password]: [id(own('old'))] } };
+  const latest = new Map([[password, own('new')], ['sections/header.liquid', own('new')]]);
+  const plan = planUpgrade(new Map([[password, own('old')], ['sections/header.liquid', own('mine')]]), latest, theme);
+  assert.deepEqual([plan.replaced, plan.edited], [[password], ['sections/header.liquid']]);
+  assert.equal(planUpgrade(new Map([[password, own('old')]]), latest), null, 'it is not the starter theme');
+  assert.ok(FOLIO_SHIPPED[password].length > 0 && FOLIO_SHIPPED['locales/en.default.json'].length > 0);
 });
 
 test('another theme is not touched', () => {

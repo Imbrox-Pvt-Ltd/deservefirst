@@ -133,7 +133,10 @@
   },
   "password": {
     "title": "Opening soon",
-    "text": "This site is not open yet. Please come back later."
+    "text": "This site is not open yet. If you have the password, enter it here.",
+    "label": "Password",
+    "submit": "Enter",
+    "closed": "This site is not open yet. Please come back later."
   },
   "products": {
     "collections": "Collections",

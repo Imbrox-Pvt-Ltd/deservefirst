@@ -14,6 +14,7 @@
 
 import { redirect } from 'next/navigation';
 
+import { AuthNoAnswer } from '../../components/auth/AuthNoAnswer';
 import { EmailStep } from '../../components/auth/EmailStep';
 import { MfaStep } from '../../components/auth/MfaStep';
 import { PasswordStep } from '../../components/auth/PasswordStep';
@@ -38,6 +39,7 @@ export default async function LookupPage({
 
     // An expired or unknown rid: start again rather than show a dead form.
     if (!flow) redirect('/lookup');
+    if ('ok' in flow) return <AuthNoAnswer refusal={flow} />;
 
     /**
      * The two-step challenge lives here too. It is still "identify yourself",

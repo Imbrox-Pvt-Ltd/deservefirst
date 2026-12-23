@@ -113,6 +113,8 @@ export const MAX_LOGIN_ATTEMPTS = 5;
 
 export class LoginFlowError extends Error {
   readonly status = 400;
+  /** The detail names the flow, for a log. A person can only start again. */
+  readonly reason = 'auth.error.startAgain';
   constructor(
     readonly rid: string,
     detail: string,

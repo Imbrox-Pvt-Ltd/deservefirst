@@ -35,7 +35,8 @@ commands above.
   SELECT store_id FROM store_module_states WHERE module_id = 'files' AND enabled = 0;
   P module:enable files --store=<handle>
   ```
-- **Installed starter themes.** Older copies print titles and search terms
+- **Installed starter and Folio themes.** The command covers both. Folio copies
+  gain the new password page, header and footer. Older starter copies print titles and search terms
   unescaped. A store serves its own copy, so new code alone does not fix it:
   ```
   P theme:upgrade-starter            # reports, changes nothing
@@ -100,6 +101,28 @@ another address. If it expires, run the same command again for a new one.
 Each run is recorded in `operator_actions`, with the system account that ran it.
 
 `P seed` is for development only.
+
+## Settings a deployment needs
+
+**Never set `NODE_ENV=development` on a server.** It relaxes every safeguard
+below. Unset counts as production, and an unknown word (`prod`, `staging`) stops
+the API. A machine used for development now has to say so: `run dev` does.
+
+| Setting | Without it, in production |
+|---|---|
+| `SESSION_SECRET` | The API does not start. It signs sessions, previews and file links. |
+| `SMTP_HOST`, or `MAIL_TRANSPORT=disabled` | The API does not start. |
+| `HOST` | **Changed.** Both listen on `127.0.0.1` only. They used to accept connections from any machine. |
+
+- **Listen address.** Behind a proxy on the same machine, leave `HOST` empty. In
+  a container, or with the proxy elsewhere, set `HOST=0.0.0.0` and let the
+  firewall decide who reaches the ports.
+- **Email.** Sending over SMTP is not built in this release: with `SMTP_HOST` set
+  the API starts and every send fails. Use `MAIL_TRANSPORT=disabled`, which says
+  so at startup and refuses password resets and invitations. Operators get their
+  password link from `operator:create`, which does not need email.
+- **Webhooks** go to public addresses only. One that points at this server or a
+  private network, by number or by name, is marked "Given up" after one attempt.
 
 ## Release setup: publishing only
 

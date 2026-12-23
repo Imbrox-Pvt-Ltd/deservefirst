@@ -13,21 +13,21 @@
 import { useState } from 'react';
 
 import { isValidEmail } from '@deservefirst/contracts';
-import { AuthShell, Banner, BlockStack, Button, Link, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
+import { AuthShell, BlockStack, Button, Link, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
-import { requestPasswordReset } from '../../app/actions/auth';
+import { requestResetLink } from '../../app/actions/email-requests';
+import { useAuthForm } from './use-auth-form';
 
 const BRAND = themeMeta.platformName;
 
 export function ForgotPassword({ initialEmail = '' }: { initialEmail?: string }) {
   const t = useTranslate();
   const [email, setEmail] = useState(initialEmail);
-  const [sent, setSent] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
 
+  const form = useAuthForm();
   const { pending, run } = useAction(async () => {
-    const result = await requestPasswordReset(email);
-    setSent(result.message);
+    if (await form.ask(() => requestResetLink(email))) setSent(true);
   });
 
   if (sent) {
@@ -35,15 +35,14 @@ export function ForgotPassword({ initialEmail = '' }: { initialEmail?: string })
       <AuthShell
         brandName={BRAND}
         title={t('auth.checkInbox')}
-        subtitle={sent}
+        subtitle="auth.reset.sent"
         pageNote={t('auth.needHelp.store')}
       >
         <BlockStack gap="400">
           <Text as="p" variant="bodyMd" tone="subdued">
-            The link works for 30 minutes and only once. If it does not arrive, check the
-            address and try again.
+            {t('auth.resetSent.help')}
           </Text>
-          <Link url="/lookup">Back to sign in</Link>
+          <Link url="/lookup">{t('auth.backToSignIn')}</Link>
         </BlockStack>
       </AuthShell>
     );
@@ -55,21 +54,21 @@ export function ForgotPassword({ initialEmail = '' }: { initialEmail?: string })
       title={t('auth.resetPassword')}
       subtitle="auth.resetPassword.sub"
       pageNote={t('auth.needHelp.store')}
-      footer={<Link url="/lookup">Back to sign in</Link>}
+      footer={<Link url="/lookup">{t('auth.backToSignIn')}</Link>}
     >
       <form
         onSubmit={(event) => {
           event.preventDefault();
           if (!isValidEmail(email)) {
-            setError(t('state.email.invalid'));
+            form.refuse('state.email.invalid');
             return;
           }
-          setError(null);
+          form.clear();
           void run();
         }}
       >
         <BlockStack gap="400">
-          {error ? <Banner tone="critical">{error}</Banner> : null}
+          {form.banner}
 
           <TextField
             label={t('auth.field.email')}
@@ -81,7 +80,7 @@ export function ForgotPassword({ initialEmail = '' }: { initialEmail?: string })
           />
 
           <Button submit variant="primary" size="large" fullWidth loading={pending}>
-            Email me a link
+            {form.submitLabel('auth.emailMeLink')}
           </Button>
         </BlockStack>
       </form>

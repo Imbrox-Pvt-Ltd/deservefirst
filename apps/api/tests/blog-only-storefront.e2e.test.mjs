@@ -42,7 +42,7 @@ const post = (path, fields) =>
 
 const CONTENT = [
   '/', '/blogs/news', '/blogs/news/welcome', '/pages/about', '/pages/contact',
-  '/policies/privacy-policy', '/search', '/search?q=linen', '/password', '/sitemap.xml',
+  '/policies/privacy-policy', '/search', '/search?q=linen', '/sitemap.xml',
   '/sitemap_article_1.xml', '/sitemap_blog_1.xml', '/sitemap_page_1.xml', '/robots.txt',
 ];
 const COMMERCE = [

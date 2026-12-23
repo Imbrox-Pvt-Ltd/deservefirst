@@ -113,6 +113,8 @@ export class InvitationError extends Error {
   constructor(
     readonly field: string,
     detail: string,
+    /** The catalogue key, for the refusals an invited person reads. */
+    readonly reason?: string,
   ) {
     super(detail);
     this.name = 'InvitationError';
@@ -175,6 +177,9 @@ export class InvitationService {
       }
     }
 
+    // Before anything is written, so nobody is left invited by an email that was never sent.
+    this.mailer.assertEnabled();
+
     const userId = existing?.id ?? (await this.ports.createUser(email)).id;
     const membershipId = this.ports.newId();
 
@@ -223,13 +228,13 @@ export class InvitationService {
       expiresInDays: Math.round(TOKEN_TTL_SECONDS.invitation / 86400),
     });
 
-    const delivery = await this.mailer.send({
+    const sent = await this.mailer.send({
       to: email,
       subject: template.subject,
       html: template.html,
       text: template.text,
       metadata: { kind: 'invitation', organizationId: input.organizationId },
-    });
+    }).then((delivery) => delivery.status === 'sent', () => false);
 
     /**
      * A failed send un-invites.
@@ -238,7 +243,7 @@ export class InvitationService {
      * would tell the merchant their colleague was contacted when nobody was,
      * and they would wait instead of trying another address.
      */
-    if (delivery.status !== 'sent') {
+    if (!sent) {
       await this.ports.setMembershipStatus(membershipId, 'revoked');
       throw new InvitationError(
         'email',
@@ -354,7 +359,7 @@ export class InvitationService {
     const found = await this.tokenFor(token);
     const membership = await this.ports.findMembershipByUser(found.userId);
     if (!membership || membership.status !== 'pending') {
-      throw new InvitationError('token', 'That invitation is no longer open.');
+      throw new InvitationError('token', 'That invitation is no longer open.', 'invitation.error.closed');
     }
 
     return {
@@ -371,13 +376,13 @@ export class InvitationService {
   private async tokenFor(token: string) {
     const found = await this.ports.findToken(hashToken(token));
     if (!found || found.purpose !== 'invitation') {
-      throw new InvitationError('token', 'That invitation link is not valid.');
+      throw new InvitationError('token', 'That invitation link is not valid.', 'invitation.error.invalid');
     }
     if (found.status !== 'pending') {
-      throw new InvitationError('token', 'That invitation has already been used.');
+      throw new InvitationError('token', 'That invitation has already been used.', 'invitation.error.used');
     }
     if (found.expiresAt.getTime() <= this.ports.now().getTime()) {
-      throw new InvitationError('token', 'That invitation has expired. Ask for a new one.');
+      throw new InvitationError('token', 'That invitation has expired. Ask for a new one.', 'invitation.error.expired');
     }
     return found;
   }
@@ -402,7 +407,7 @@ export class InvitationService {
     const needsPassword = !(await this.ports.hasPassword(found.userId));
     if (needsPassword) {
       if (!password) {
-        throw new InvitationError('password', 'Choose a password so you can sign in.');
+        throw new InvitationError('password', 'Choose a password so you can sign in.', 'invitation.error.password');
       }
       const email = (await this.ports.emailOf(found.userId)) ?? '';
       const policy = checkPasswordPolicy(password, { email });
@@ -416,9 +421,9 @@ export class InvitationService {
     }
 
     const membership = await this.ports.findMembershipByUser(found.userId);
-    if (!membership) throw new InvitationError('token', 'That invitation is no longer open.');
+    if (!membership) throw new InvitationError('token', 'That invitation is no longer open.', 'invitation.error.closed');
     if (membership.status !== 'pending') {
-      throw new InvitationError('token', 'That invitation was withdrawn.');
+      throw new InvitationError('token', 'That invitation was withdrawn.', 'invitation.error.withdrawn');
     }
 
     await this.ports.setMembershipStatus(membership.id, 'active');

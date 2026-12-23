@@ -233,8 +233,14 @@ textarea { resize: vertical; }
 .search__results h2 { font-size: 1.3rem; }
 .search__kind { display: flex; flex-wrap: wrap; gap: 0 0.75rem; margin: 0.2rem 0 0; color: var(--quiet); font-size: var(--small); }
 .not-found p { margin-block-start: 1rem; }
-.template-password main { display: grid; align-items: center; }
-.password h1 { margin-block: 2rem 1rem; }
+.template-password main { display: grid; align-content: center; padding-block: clamp(2rem, 8vw, 5.5rem); }
+.password__body { max-width: 30rem; margin-block-start: clamp(1.75rem, 4vw, 3rem); }
+.password__body h2 { margin-block-end: 0.5rem; }
+.password__form { margin-block-start: 1.75rem; }
+.password__form label { display: block; margin-block-end: 0.35rem; font-weight: 600; }
+.password__row { display: flex; gap: 0.6rem; }
+.password__row input { min-width: 0; }
+@media (min-width: 750px) { .password__body { margin-inline-start: var(--line); } }
 .section-footer { margin-block-start: clamp(2.5rem, 7vw, 5rem); font-size: 1rem; }
 main:has(> .section--band:last-child) + .section-footer { margin-block-start: 0; border-block-start: 1px solid var(--rule); }
 .site-footer { padding-block: clamp(2.25rem, 5vw, 3.5rem) 1.75rem; }

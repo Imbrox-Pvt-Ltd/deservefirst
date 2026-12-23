@@ -1,0 +1,128 @@
+/**
+ * Platform CLI · folio-shipped.mjs
+ * Every version of each Folio file ever shipped, by git blob id.
+ *
+ * When a Folio file changes, add the id it had: `git hash-object <file>`. The
+ * current file needs no entry.
+ * Layer: tooling.
+ */
+
+export const FOLIO_SHIPPED = {
+  'assets/theme.css': [
+    '393130a08136067c11d9f3349d34d3f6e2946ffe',
+  ],
+  'assets/theme.js': [
+    '703a9ccddfabd9f2beaf61c011e137095d809ebd',
+  ],
+  'config/settings_schema.json': [
+    'b18c0f440389b894d8a9703e65e7ae2ed1defa72',
+  ],
+  'layout/password.liquid': [
+    '5d01acf225d5868910ca3d026b2e1041a425871a',
+  ],
+  'layout/theme.liquid': [
+    '3b440d1c975b8647ea4b85b49a53aa20eca69205',
+    '6f44bd15a948214b2b8affbc25fc215f2ab3bfef',
+  ],
+  'locales/en.default.json': [
+    '3ffb1e9e653338e2c4f75c4c4721b08a659a0e8e',
+    '738fe6ce881c0fac822e08cc4966a6b047661796',
+  ],
+  'locales/en.default.schema.json': [
+    'e114a299cd29d49abdf37ae51efb2cbc7d5de479',
+  ],
+  'locales/fr.json': [
+    '6c9497e355f59f515bacf569a2d083ee1a9b7739',
+    'b0a82c9559ceff5e1815a32ba390a283fbd6220b',
+  ],
+  'locales/fr.schema.json': [
+    '3579dea3eaf6ad82c7e9e96103a9eb00f11d4b7a',
+  ],
+  'sections/announcement-bar.liquid': [
+    '517301b2e59544a7ff96d63b53d8253c0d76e314',
+  ],
+  'sections/article-comments.liquid': [
+    '4df6fe9a1bda4993e53c4e74626be954104c5850',
+    '701ef2a4458d70b43e2ffbd54adce5a107c04790',
+    '394dd9191afe668dfa841c39a83bd3855b0bf973',
+  ],
+  'sections/article-navigation.liquid': [
+    '91a949189f4897546208a30709db046ddd0c0443',
+    'ad7ea0f434b6c5c94db01ba261bd765ba9572d08',
+  ],
+  'sections/contact-form.liquid': [
+    'c3301765c1f976bc482217c59a08c496d6cfd28b',
+    '880c913970caf02a33462a5d02f401d9b1ca1249',
+  ],
+  'sections/featured-posts.liquid': [
+    'b832aeca87a77354bd5e3d7da512f8c47bfa0cc3',
+    '75921ce9f7e0d3b4a33a5e065876476f810a39d8',
+  ],
+  'sections/footer.liquid': [
+    'da17e5875387a405b38a5ae3d7588fb265d9b6ee',
+    'e8122b33ce30f3417cd92cf271b4b4e13e485148',
+  ],
+  'sections/header.liquid': [
+    '91de9e4cbd522cf7aaff8309bb0ec1c8662e899d',
+    '48c36cd0f8766a9398d09f42071c0f07d8c9510b',
+  ],
+  'sections/image-with-text.liquid': [
+    '169dded553f0defe25280dd8c7748d25b3230f23',
+    'c0e73ff77826f592c09b4cf94ae5a4ecf28dc262',
+  ],
+  'sections/main-article.liquid': [
+    '256ea99c96781af622b189fc0a5bd4937ce11770',
+    'f579a370f5f6820c8db5099804cc07682f647eec',
+    'cc84b41d272080329c621439d91c7d69601ed9fd',
+  ],
+  'sections/main-blog.liquid': [
+    '1a8e2206150fadf21d241294d708021644340fcf',
+    'a7d8d25450a58ddadf9bcf771e271eef633acb0e',
+    '8840b3ea91272b0141bd7dc43290ba40a603bbf4',
+  ],
+  'sections/main-collection.liquid': [
+    '49877bd414dd1ffec1fcc1b921b12e666391063d',
+  ],
+  'sections/main-list-collections.liquid': [
+    '05c0a916fab2da481a574c483cb26b137a51238a',
+  ],
+  'sections/main-page.liquid': [
+    '6e6739f12e7d40c8c951b1b3ef3ef3e97eaf2066',
+  ],
+  'sections/main-password.liquid': [
+    'f50112cf216093f0fab6b383430200c5b308fc8b',
+    '05587747bbeb4fa52c93e5525f957e16bbf69efa',
+  ],
+  'sections/main-search.liquid': [
+    '986cc92ec395a2681d097bfb3feba0bacbb6fcb4',
+    '7e7fb77170f4e92bc6d7047965fb0693b1258ede',
+  ],
+  'sections/newsletter.liquid': [
+    '4f4dfdb94402aa300fc9edaefff255742049783b',
+  ],
+  'sections/rich-text.liquid': [
+    'a7cd63eab251b9c37a3dbc1b4711ef75fe45ddec',
+  ],
+  'snippets/date.liquid': [
+    'dd820c26f166b6ea15e82c42a480d20679128886',
+  ],
+  'snippets/form-status.liquid': [
+    '870088fb65a11119acaaf6d24008f09464e52aa8',
+  ],
+  'snippets/menu-links.liquid': [
+    '7c0ef0c8d8632e51da725060804e8aa63ba00694',
+  ],
+  'snippets/pagination.liquid': [
+    'f6be881752eab7b5c6bc804194481824efc7046f',
+  ],
+  'snippets/post-row.liquid': [
+    '32644ee83ffab6d5dce64527fdcdfb2e97f68d9a',
+    '51578b6c6bfa12123580e36f6111d2054211c16d',
+  ],
+  'snippets/site-menu.liquid': [
+    'aaca486e1f36d98528b3577bd79397422d5df7dd',
+  ],
+  'templates/index.json': [
+    'f4119cf678b06ef2728c2d5edbc3049328e7ccb3',
+  ],
+};

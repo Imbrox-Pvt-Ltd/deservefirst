@@ -103,7 +103,11 @@ export interface TokenPair {
 
 export class AuthenticationError extends Error {
   readonly status = 401;
-  constructor(detail: string) {
+  constructor(
+    detail: string,
+    /** The catalogue key, for the refusals a sign-in form shows. */
+    readonly reason?: string,
+  ) {
     super(detail);
     this.name = 'AuthenticationError';
   }
@@ -303,11 +307,11 @@ export class AuthService {
         severity: 'warning',
         metadata: { rid: flow.rid, email },
       });
-      throw new AuthenticationError('Incorrect email or password.');
+      throw new AuthenticationError('Incorrect email or password.', 'auth.error.credentials');
     }
 
     if (user.status !== 'active') {
-      throw new AuthenticationError('This account is not active.');
+      throw new AuthenticationError('This account is not active.', 'auth.error.inactive');
     }
 
     // Transparently upgrade a hash made with older cost parameters.
@@ -341,7 +345,7 @@ export class AuthService {
         severity: 'warning',
         metadata: { rid: flow.rid },
       });
-      throw new AuthenticationError('That verification code is not valid.');
+      throw new AuthenticationError('That verification code is not valid.', 'state.code.rejected');
     }
 
     assertAdvance('mfa', 'store-select', flow.rid);
@@ -381,7 +385,7 @@ export class AuthService {
     // and this one, and the flow would otherwise finish what it started.
     const person = await this.identity.findUserById(flow.userId);
     if (person?.status !== 'active') {
-      throw new AuthenticationError('This account is not active.');
+      throw new AuthenticationError('This account is not active.', 'auth.error.inactive');
     }
 
     const memberships = await this.identity.membershipsFor(flow.userId);

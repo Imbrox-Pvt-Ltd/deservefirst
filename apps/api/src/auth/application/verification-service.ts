@@ -151,6 +151,9 @@ export class VerificationService {
    * on something that would leak the answer.
    */
   async requestPasswordReset(rawEmail: string): Promise<void> {
+    // Before the lookup, so the answer is the same for every address.
+    this.mailer.assertEnabled();
+
     const email = normalizeEmail(rawEmail);
     const user = await this.identity.findUserByEmail(email);
 
@@ -167,7 +170,19 @@ export class VerificationService {
       return;
     }
 
-    await this.issue(user.id, user.email, 'password-reset');
+    try {
+      await this.issue(user.id, user.email, 'password-reset');
+    } catch (error) {
+      // Not thrown on: an error only a registered address can cause tells a
+      // stranger which addresses are registered.
+      await this.ports.audit({
+        action: 'auth.password_reset.send_failed',
+        userId: user.id,
+        severity: 'critical',
+        metadata: { error: error instanceof Error ? error.message : String(error) },
+      });
+      return;
+    }
     await this.ports.audit({
       action: 'auth.password_reset.requested',
       userId: user.id,
@@ -185,11 +200,11 @@ export class VerificationService {
        * offered to the verify endpoint should not be told it exists — that
        * confirms a live reset is outstanding for somebody.
        */
-      throw new VerificationError('That link is not valid. Ask for a new one.');
+      throw new VerificationError('That link is not valid. Ask for a new one.', 'auth.link.invalid');
     }
 
     const check = checkRedeemable(found, this.ports.now());
-    if (!check.ok) throw new VerificationError(redemptionMessage(check.reason));
+    if (!check.ok) throw new VerificationError(redemptionMessage(check.reason), `auth.link.${check.reason}`);
 
     return found;
   }
@@ -216,7 +231,7 @@ export class VerificationService {
   async resetPassword(input: { token: string; password: string }): Promise<{ userId: UserId }> {
     const found = await this.redeem(input.token, 'password-reset');
     const user = await this.identity.findUserById(found.userId);
-    if (!user) throw new VerificationError('That link is not valid. Ask for a new one.');
+    if (!user) throw new VerificationError('That link is not valid. Ask for a new one.', 'auth.link.invalid');
 
     const policy = checkPasswordPolicy(input.password, { email: user.email });
     if (!policy.ok) throw new IdentityRuleError('password', policy.problems.join('; '));

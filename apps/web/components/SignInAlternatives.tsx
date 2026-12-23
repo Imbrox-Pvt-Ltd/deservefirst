@@ -63,6 +63,9 @@ export function SignInAlternatives({ methods }: { methods: readonly SignInMethod
   const canStart = (method: SignInMethod): method is SignInMethod & { startUrl: string } =>
     method.available && typeof method.startUrl === 'string' && method.startUrl !== '';
 
+  /** The server's own words, or a company's name, which is never translated. */
+  const named = (method: SignInMethod) => (method.kind === 'passkey' ? t('signIn.passkey') : method.label);
+
   const startable = alternatives.filter(canStart);
   const stacked = startable.filter((method) => method.kind !== 'federated');
   const tiled = startable.filter((method) => method.kind === 'federated');
@@ -104,7 +107,7 @@ export function SignInAlternatives({ methods }: { methods: readonly SignInMethod
        */}
       {stacked.map((method) => (
         <Button key={method.id} size="large" fullWidth url={method.startUrl}>
-          {method.label}
+          {named(method)}
         </Button>
       ))}
 
@@ -113,7 +116,7 @@ export function SignInAlternatives({ methods }: { methods: readonly SignInMethod
           {tiled.map((method) => (
             <div key={method.id} style={{ flex: 1, minWidth: 0 }}>
               <Button fullWidth url={method.startUrl}>
-                {method.label}
+                {named(method)}
               </Button>
             </div>
           ))}
@@ -139,7 +142,7 @@ export function SignInAlternatives({ methods }: { methods: readonly SignInMethod
         <Box>
           <Text as="p" variant="bodySm" tone="subdued" alignment="center">
             {t(pending.length === 1 ? 'signIn.pending.one' : 'signIn.pending.many', {
-              methods: pending.map((method) => method.label).join(', '),
+              methods: pending.map(named).join(', '),
             })}
           </Text>
         </Box>

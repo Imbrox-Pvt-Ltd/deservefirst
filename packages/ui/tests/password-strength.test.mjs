@@ -32,7 +32,7 @@ test('variety cannot lift a short password past weak', () => {
 test('the advice names length before symbols', () => {
   const fair = assessPassword('abcdefghi', 8);
   assert.equal(fair.level, 'fair');
-  assert.match(fair.advice, /Longer is better/);
+  assert.equal(fair.advice, 'password.advice.phrase');
 });
 
 test('an empty value is not judged', () => {
@@ -43,5 +43,5 @@ test('an empty value is not judged', () => {
 test('the minimum comes from the caller, so it cannot contradict the server', () => {
   // Twelve characters is weak when the server asks for sixteen.
   assert.equal(assessPassword('abcdefghijkl', 16).level, 'weak');
-  assert.match(assessPassword('abcdefghijkl', 16).advice, /at least 16/);
+  assert.equal(assessPassword('abcdefghijkl', 16).advice, 'password.advice.minimum');
 });

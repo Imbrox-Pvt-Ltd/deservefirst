@@ -7,7 +7,10 @@
  * Layer: transport.
  */
 
+import { listenHost, platformEnv } from '@deservefirst/config';
+
 import { discardRest, errorStatusOf } from './core/http';
+import { isLocalCaller, mailboxExists } from './core/mail';
 import { createHash, randomUUID } from 'node:crypto';
 
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
@@ -902,7 +905,7 @@ async function start(): Promise<void> {
         // automatically a session theft.
         'HttpOnly',
         'SameSite=Lax',
-        ...(process.env.NODE_ENV === 'production' ? ['Secure'] : []),
+        ...(platformEnv(process.env.NODE_ENV) === 'production' ? ['Secure'] : []),
         `Expires=${expiresAt.toUTCString()}`,
       ].join('; '),
     );
@@ -1170,56 +1173,58 @@ async function start(): Promise<void> {
    * exists only in a log line nobody is watching, and testing the flow locally
    * means standing up an SMTP server to read one URL.
    *
-   * REFUSED OUTRIGHT WHEN A REAL TRANSPORT IS CONFIGURED. On smtp these are
-   * genuine messages to real people, and an unauthenticated endpoint returning
-   * their bodies — password reset links included — is a way to take over every
-   * account on the platform. The guard is the mode, not a permission, because
-   * a permission can be granted by mistake and a mode cannot.
+   * NOT THERE unless the process says it is for development and nothing is
+   * really being sent, and then only for callers on this machine. It returns
+   * password-reset links to whoever asks: on a server other people can reach
+   * it is a way to take over every account, the operator's included. Not a
+   * permission, because a permission can be granted by mistake.
    */
-  app.get(`/${API_VERSION}/dev/mail`, async (request, reply) => {
-    const context = await contextFor(request as never);
+  if (mailboxExists(process.env.NODE_ENV, platform.mailer.mode)) {
+    app.get(`/${API_VERSION}/dev/mail`, async (request, reply) => {
+      const context = await contextFor(request as never);
 
-    if (platform.mailer.mode !== 'memory') {
-      return reply.status(404).send(
-        failure(
-          [
-            apiError(
-              'not_found',
-              'Not available',
-              'The developer mailbox only exists when email is captured locally.',
-            ),
-          ],
-          { requestId: context.requestId },
-        ),
+      if (!isLocalCaller(request.socket.remoteAddress, request.headers['x-forwarded-for'])) {
+        return reply.status(404).send(
+          failure(
+            [
+              apiError(
+                'not_found',
+                'Not available',
+                'The developer mailbox answers only to this machine.',
+              ),
+            ],
+            { requestId: context.requestId },
+          ),
+        );
+      }
+
+      const query = (request.query ?? {}) as Record<string, string | undefined>;
+      const limit = Math.min(Number(query.limit ?? 25) || 25, 100);
+
+      return success(
+        {
+          transport: platform.mailer.mode,
+          messages: platform.mailer.recent(limit).map((delivery) => ({
+            id: delivery.id,
+            to: delivery.to,
+            subject: delivery.subject,
+            status: delivery.status,
+            createdAt: delivery.createdAt.toISOString(),
+            metadata: delivery.metadata,
+            text: delivery.text,
+            html: delivery.html,
+            /**
+             * Pulled out because it is the only part anybody wants. Reading a
+             * link out of an html body by eye is the friction this exists to
+             * remove.
+             */
+            links: [...new Set(Array.from(delivery.text.matchAll(/https?:\/\/\S+/g), (m) => m[0]))],
+          })),
+        },
+        { requestId: context.requestId },
       );
-    }
-
-    const query = (request.query ?? {}) as Record<string, string | undefined>;
-    const limit = Math.min(Number(query.limit ?? 25) || 25, 100);
-
-    return success(
-      {
-        transport: platform.mailer.mode,
-        messages: platform.mailer.recent(limit).map((delivery) => ({
-          id: delivery.id,
-          to: delivery.to,
-          subject: delivery.subject,
-          status: delivery.status,
-          createdAt: delivery.createdAt.toISOString(),
-          metadata: delivery.metadata,
-          text: delivery.text,
-          html: delivery.html,
-          /**
-           * Pulled out because it is the only part anybody wants. Reading a
-           * link out of an html body by eye is the friction this exists to
-           * remove.
-           */
-          links: [...new Set(Array.from(delivery.text.matchAll(/https?:\/\/\S+/g), (m) => m[0]))],
-        })),
-      },
-      { requestId: context.requestId },
-    );
-  });
+    });
+  }
 
   app.post(`/${API_VERSION}/auth/logout`, async (request, reply) => {
     const context = await contextFor(request as never);
@@ -4237,11 +4242,11 @@ async function start(): Promise<void> {
     // Same treatment as InvitationError, and for the same reason: the message
     // was written for the reader, not looked up from a rule table.
     if (name === 'InvitationError' || name === 'RoleRuleError') {
-      const rule = error as { field?: string };
+      const rule = error as { field?: string; reason?: string };
       return reply
         .status(422)
         .send(
-          failure([apiError('validation_failed', 'Refused', message, rule.field)], { requestId }),
+          failure([apiError('validation_failed', 'Refused', message, rule.field, rule.reason)], { requestId }),
         );
     }
 
@@ -4471,7 +4476,7 @@ async function start(): Promise<void> {
      * The summary stays first, so a client showing only `errors[0]` still says
      * something true.
      */
-    const problems = (error as { problems?: unknown }).problems;
+    const problems = status >= 500 ? null : (error as { problems?: unknown }).problems;
     const detailed = Array.isArray(problems)
       ? problems
           .filter((problem): problem is { path?: unknown; reason?: unknown; suggestion?: unknown } =>
@@ -4520,7 +4525,8 @@ async function start(): Promise<void> {
         [
           apiError(
             code,
-            name,
+            // A class name is an internal detail too.
+            status >= 500 ? 'Something went wrong' : name,
             detail,
             typeof pointer === 'string' ? pointer : undefined,
             typeof reason === 'string' ? reason : undefined,
@@ -4544,11 +4550,12 @@ async function start(): Promise<void> {
    * hosting platforms set it and cannot be told otherwise.
    */
   const port = Number(process.env.API_PORT ?? process.env.PORT ?? 4000);
-  await app.listen({ port, host: '0.0.0.0' });
+  const host = listenHost(process.env);
+  await app.listen({ port, host });
 
   // eslint-disable-next-line no-console
   console.log(
-    `API listening on :${port} — ${platform.registry.enabled().length} modules, ${platform.routes.length} routes, ${platform.dialect.name}`,
+    `API listening on ${host}:${port} — ${platform.registry.enabled().length} modules, ${platform.routes.length} routes, ${platform.dialect.name}`,
   );
 
   /**
