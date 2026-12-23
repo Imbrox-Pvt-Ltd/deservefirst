@@ -3348,8 +3348,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         library: () => themeWorkbench.library(),
         save: (_storeId, themeId) => themeWorkbench.save(themeId),
         suffixes: (_storeId, type) => themeWorkbench.suffixes(type),
-        previewLink: async (storeId, themeId) =>
-          (await previewFor(storeId, themeId, 'templates/index.json', undefined, false)).url ?? '',
+        previewLink: async (storeId, themeId) => {
+          // Refuses a theme this store does not have, rather than sign a link to nothing.
+          await editorServices.sessionFor(storeId, themeId);
+          return (await previewFor(storeId, themeId, 'templates/index.json', undefined, false)).url ?? '';
+        },
         createTemplate: async (storeId, themeId, input) => {
           const { session } = await editorServices.sessionFor(storeId, themeId);
           return editorService.createTemplate(session, input);
