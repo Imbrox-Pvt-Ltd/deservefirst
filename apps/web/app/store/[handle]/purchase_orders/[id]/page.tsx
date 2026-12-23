@@ -48,14 +48,22 @@ export default async function PurchaseOrderPage({
         locations={locations.data}
         products={products.data}
         backPath={`/store/${handle}/purchase_orders`}
+        /**
+         * Labels are KEYS; values are the store's own records (**B82-029**).
+         *
+         * `ReceivingDetail` resolves `item.label` and prints `item.value` as it
+         * stands — a supplier's name and a location's name are the merchant's
+         * words (**B67-003**). The one value that is NOT theirs is the
+         * stand-in when no date was set, so that one is a key too.
+         */
         summary={[
-          { label: 'Supplier', value: order.data.supplierName },
-          { label: 'Destination', value: destination?.name ?? '—' },
+          { label: 'purchaseOrders.column.supplier', value: order.data.supplierName },
+          { label: 'purchaseOrders.column.destination', value: destination?.name ?? '—' },
           {
-            label: 'Expected',
+            label: 'purchaseOrders.column.expected',
             value: order.data.expectedAt
               ? new Date(order.data.expectedAt).toLocaleDateString()
-              : 'Not set',
+              : 'purchaseOrders.expectedNotSet',
           },
         ]}
       />

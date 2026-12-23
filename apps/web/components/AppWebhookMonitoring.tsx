@@ -135,7 +135,7 @@ export function AppWebhookMonitoring({
                     <IndexTable.Cell>
                       <BlockStack gap="50">
                         <Badge tone={subscription.status === 'active' ? 'success' : 'critical'}>
-                          {subscription.status}
+                          {t(`webhooks.status.${subscription.status}`)}
                         </Badge>
                         {subscription.consecutiveFailures > 0 ? (
                           <Text as="span" tone="critical" variant="bodyXs">
@@ -191,7 +191,7 @@ export function AppWebhookMonitoring({
                       <IndexTable.Cell>
                         <BlockStack gap="50">
                           <Badge tone={delivery.status === 'delivered' ? 'success' : 'critical'}>
-                            {delivery.status}
+                            {t(`webhooks.deliveries.status.${delivery.status}`)}
                           </Badge>
                           {delivery.responseStatus !== null ? (
                             <Text as="span" tone="subdued" variant="bodyXs">

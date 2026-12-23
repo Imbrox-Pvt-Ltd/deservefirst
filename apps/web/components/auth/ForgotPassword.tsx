@@ -36,7 +36,7 @@ export function ForgotPassword({ initialEmail = '' }: { initialEmail?: string })
         brandName={BRAND}
         title={t('auth.checkInbox')}
         subtitle={sent}
-        pageNote="Need help? Contact your store owner or administrator."
+        pageNote={t('auth.needHelp.store')}
       >
         <BlockStack gap="400">
           <Text as="p" variant="bodyMd" tone="subdued">
@@ -54,7 +54,7 @@ export function ForgotPassword({ initialEmail = '' }: { initialEmail?: string })
       brandName={BRAND}
       title={t('auth.resetPassword')}
       subtitle="auth.resetPassword.sub"
-      pageNote="Need help? Contact your store owner or administrator."
+      pageNote={t('auth.needHelp.store')}
       footer={<Link url="/lookup">Back to sign in</Link>}
     >
       <form

@@ -12,10 +12,10 @@ import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
-  { field: 'name', label: 'Company', defaultVisible: true },
-  { field: 'status', label: 'Status', defaultVisible: true },
-  { field: 'locationCount', label: 'Locations', defaultVisible: true },
-  { field: 'contactCount', label: 'Contacts', defaultVisible: true },
+  { field: 'name', label: 'companies.column.name', defaultVisible: true },
+  { field: 'status', label: 'companies.column.status', defaultVisible: true },
+  { field: 'locationCount', label: 'companies.column.locations', defaultVisible: true },
+  { field: 'contactCount', label: 'companies.column.contacts', defaultVisible: true },
 ];
 
 /**
@@ -25,17 +25,19 @@ const COLUMNS = [
 const FILTERS = [
   {
     field: 'status',
-    label: 'Account status',
+    label: 'companies.filters.status',
+    // `companies.status.*` — the keys the Status column already resolves. The
+    // chip said `On hold` beside a badge reading « En attente » (**B82-029**).
     options: [
-      { label: 'Active', value: 'active' },
-      { label: 'On hold', value: 'on-hold' },
-      { label: 'Closed', value: 'closed' },
+      { label: 'companies.status.active', value: 'active' },
+      { label: 'companies.status.onHold', value: 'on-hold' },
+      { label: 'companies.status.closed', value: 'closed' },
     ],
   },
 ];
 
 const VIEWS: SavedView[] = [
-  { id: 'all', entity: 'Company', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
+  { id: 'all', entity: 'Company', name: 'companies.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
 ];
 
 export default async function CompaniesPage({
@@ -70,13 +72,14 @@ export default async function CompaniesPage({
         title="nav.store.companies"
         handle={handle}
         urlSegment="companies"
-        resourceName={{ singular: 'company', plural: 'companies' }}
+        resourceName={{ singular: 'companies.singular', plural: 'companies.plural' }}
         columns={COLUMNS}
         filters={FILTERS}
         facets={facets}
         connection={connection}
         views={VIEWS}
-        createLabel="Add company"
+        createLabel="companies.add"
+        statusNamespaces={{ status: 'companies.status' }}
       />
     );
   } catch (error) {

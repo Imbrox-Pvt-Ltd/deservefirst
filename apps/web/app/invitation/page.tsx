@@ -14,12 +14,15 @@
  * anybody who closes the tab — or whose mail client prefetches links — returns
  * to "already used" holding an account they cannot sign into. Nothing is spent
  * until the form is submitted.
+ *
+ * **B82-028.** Both branches are client components now. The accepting one
+ * always was; the refusing one was drawn here, in a page that cannot reach the
+ * catalogue, which is why its note and its body stayed English.
  * Layer: web.
  */
 
-import { AuthShell, BlockStack, Link, Text } from '@deservefirst/ui';
-
 import { AcceptInvitation } from '../../components/AcceptInvitation';
+import { InvitationFailedScreen } from '../../components/auth/InvitationFailedScreen';
 import { previewInvitation } from '../actions/auth';
 import { platformName } from '../../lib/brand';
 
@@ -33,13 +36,22 @@ export default async function InvitationPage({
 
   const preview = token
     ? await previewInvitation(token)
-    : { ok: false as const, error: 'That link is incomplete. Open it from your email again.' };
+    : { ok: false as const, error: 'auth.linkIncomplete.sub' };
 
   if (preview.ok) {
     return (
       <AcceptInvitation
         token={token}
-        organizationName={preview.organizationName ?? 'your organization'}
+        /**
+         * The organisation's own name, or a KEY when the preview had none.
+         *
+         * It is interpolated into « Rejoindre {name} », and a `{param}` must
+         * not carry platform-written English (**B58-005**) — `your
+         * organization` was doing exactly that inside a French sentence.
+         * `AcceptInvitation` resolves it before interpolating, so a real name
+         * passes through untouched (**B67-003**).
+         */
+        organizationName={preview.organizationName ?? 'invitation.organization.unnamed'}
         email={preview.email ?? null}
         needsPassword={preview.needsPassword ?? false}
         brandName={platformName}
@@ -47,19 +59,5 @@ export default async function InvitationPage({
     );
   }
 
-  return (
-    <AuthShell
-      brandName={platformName}
-      title="auth.invitationFailed"
-      subtitle={preview.error}
-      pageNote="Need help? Contact whoever invited you."
-    >
-      <BlockStack gap="400">
-        <Text as="p" variant="bodyMd" tone="subdued">
-          Invitations expire, can be used only once, and can be withdrawn. Ask for a new one.
-        </Text>
-        <Link url="/lookup">Go to sign in</Link>
-      </BlockStack>
-    </AuthShell>
-  );
+  return <InvitationFailedScreen brandName={platformName} reason={preview.error} />;
 }

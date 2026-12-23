@@ -13,11 +13,11 @@ import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
-  { field: 'reference', label: 'Purchase order', defaultVisible: true },
-  { field: 'supplierName', label: 'Supplier', defaultVisible: true },
-  { field: 'status', label: 'Status', defaultVisible: true },
-  { field: 'expectedAt', label: 'Expected', defaultVisible: true },
-  { field: 'lineCount', label: 'Items', defaultVisible: true },
+  { field: 'reference', label: 'purchaseOrders.column.reference', defaultVisible: true },
+  { field: 'supplierName', label: 'purchaseOrders.column.supplier', defaultVisible: true },
+  { field: 'status', label: 'purchaseOrders.column.status', defaultVisible: true },
+  { field: 'expectedAt', label: 'purchaseOrders.column.expected', defaultVisible: true },
+  { field: 'lineCount', label: 'purchaseOrders.column.items', defaultVisible: true },
 ];
 
 /**
@@ -27,22 +27,32 @@ const COLUMNS = [
 const FILTERS = [
   {
     field: 'status',
-    label: 'Status',
+    label: 'purchaseOrders.filters.status',
+    /**
+     * The chips and the status column resolve the SAME keys (**B82-029**).
+     *
+     * `receiving.status.*` already existed for the badge — this list and
+     * transfers share one vocabulary because a `bon de commande` and a
+     * `transfert` are both masculine. Nothing new was written for the five
+     * options; the route was simply saying the words twice, once in English.
+     */
     options: [
-      { label: 'Draft', value: 'draft' },
-      { label: 'Ordered', value: 'ordered' },
-      { label: 'Partially received', value: 'partial' },
-      { label: 'Received', value: 'received' },
-      { label: 'Cancelled', value: 'cancelled' },
+      { label: 'receiving.status.draft', value: 'draft' },
+      { label: 'receiving.status.ordered', value: 'ordered' },
+      { label: 'receiving.status.partial', value: 'partial' },
+      { label: 'receiving.status.received', value: 'received' },
+      { label: 'receiving.status.cancelled', value: 'cancelled' },
     ],
   },
 ];
 
 const VIEWS: SavedView[] = [
-  { id: 'all', entity: 'PurchaseOrder', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
-  { id: 'open', entity: 'PurchaseOrder', name: 'Open', query: 'status:ordered', sort: null, columns: [], shared: true, position: 1 },
-  { id: 'partial', entity: 'PurchaseOrder', name: 'Partially received', query: 'status:partial', sort: null, columns: [], shared: true, position: 2 },
-  { id: 'closed', entity: 'PurchaseOrder', name: 'Received', query: 'status:received', sort: null, columns: [], shared: true, position: 3 },
+  { id: 'all', entity: 'PurchaseOrder', name: 'purchaseOrders.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
+  { id: 'open', entity: 'PurchaseOrder', name: 'purchaseOrders.views.open', query: 'status:ordered', sort: null, columns: [], shared: true, position: 1 },
+  // Two tabs that name a status reuse the status word — "Partially received"
+  // and `receiving.status.partial` are one phrase said twice.
+  { id: 'partial', entity: 'PurchaseOrder', name: 'receiving.status.partial', query: 'status:partial', sort: null, columns: [], shared: true, position: 2 },
+  { id: 'closed', entity: 'PurchaseOrder', name: 'receiving.status.received', query: 'status:received', sort: null, columns: [], shared: true, position: 3 },
 ];
 
 export default async function PurchaseOrdersPage({
@@ -79,13 +89,14 @@ export default async function PurchaseOrdersPage({
         title="nav.store.purchaseOrders"
         handle={handle}
         urlSegment="purchase_orders"
-        resourceName={{ singular: 'purchase order', plural: 'purchase orders' }}
+        resourceName={{ singular: 'purchaseOrders.singular', plural: 'purchaseOrders.plural' }}
         columns={COLUMNS}
         filters={FILTERS}
         facets={facets}
         connection={connection}
         views={VIEWS}
-        createLabel="Create purchase order"
+        createLabel="purchaseOrders.add"
+        statusNamespaces={{ status: 'receiving.status' }}
       />
     );
   } catch (error) {

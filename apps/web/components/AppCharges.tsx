@@ -83,7 +83,7 @@ export function AppCharges({
             <Text as="span" fontWeight="medium">
               {charge.name}
             </Text>
-            <Badge tone={TONE[charge.status]}>{charge.status}</Badge>
+            <Badge tone={TONE[charge.status]}>{t(`charges.status.${charge.status}`)}</Badge>
             {charge.isTest ? <Badge>Test — nothing is billed</Badge> : null}
           </InlineStack>
 

@@ -1,0 +1,36 @@
+{% comment %}
+  Starter theme · templates/cart.liquid
+  What this visitor has gathered, and the two forms that change it.
+
+  `cart_change_url` and `cart_clear_url` are posted to rather than linked,
+  because a GET that empties a cart is a cart any crawler can empty.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+<h1>Cart</h1>
+
+{% if cart.empty %}
+  <p class="cart-empty">Your cart is empty.</p>
+{% else %}
+  <ul class="cart-items">
+    {% for item in cart.items %}
+      <li class="cart-item" data-key="{{ item.key }}">
+        <a href="{{ item.url }}">{{ item.title }}</a>
+        <span class="cart-item-quantity">{{ item.quantity }}</span>
+        <span class="cart-item-price">{{ item.line_price | money }}</span>
+
+        <form method="post" action="{{ routes.cart_change_url }}">
+          <input type="hidden" name="id" value="{{ item.key }}">
+          <input type="number" name="quantity" value="{{ item.quantity }}" min="0">
+          <button type="submit">Update</button>
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
+
+  <p class="cart-total" data-total="{{ cart.total_price }}">{{ cart.total_price | money }}</p>
+
+  <form method="post" action="{{ routes.cart_clear_url }}">
+    <button type="submit">Empty the cart</button>
+  </form>
+{% endif %}

@@ -26,6 +26,7 @@ import {
   portTheme,
 } from '../src/theme.mjs';
 import { createMigration, generateMigration, markApplied, migrate, migrateStatus } from '../src/migrate.mjs';
+import { composeRoutes, formatRoutes } from '../src/routes.mjs';
 import { seed } from '../src/seed.mjs';
 import { formatTimestampReport, reportTimestamps } from '../src/timestamps.mjs';
 import { moduleFiles } from '../src/scaffold.mjs';
@@ -82,6 +83,7 @@ ${cyan('platform')} — DeserveFirst module tooling
   ${cyan('check')}                 Run the fitness suite (identical to CI)
   ${cyan('doctor')} [module]       Validate a module against the Standard
   ${cyan('test')}                  Run the test suite
+  ${cyan('typecheck')}             Typecheck every project that has a tsconfig
   ${cyan('ci')}                    build + typecheck + check + test, exactly as CI runs it
   ${cyan('db:sync')}               Apply the schema derived from every manifest ${red('(dev only)')}
   ${cyan('db:timestamps')}         Report rows written before the UTC fix ${dim('(read-only)')}
@@ -90,8 +92,8 @@ ${cyan('platform')} — DeserveFirst module tooling
   ${cyan('migrate:new')} <name>    Write an empty migration to fill in
   ${cyan('migrate:generate')}      Write an additive migration from the manifest diff
   ${cyan('migrate:mark')} <ver>    Record a migration as applied without running it
-  ${cyan('seed')}                  Seed deterministic development data
-  ${cyan('routes')}                Print the composed route registry
+  ${cyan('seed')}                  Seed deterministic development data, storefront included
+  ${cyan('routes')}                Print the composed route registry  [--module=id] [--public] [--json]
   ${cyan('smoke')}                 Open every navigation destination against a running admin
   ${cyan('dialect:check')}         Run the adapter's own statements against a real Postgres
   ${cyan('module:enable')} <mod>    Make a module available again  [--store=handle]
@@ -291,6 +293,19 @@ switch (command) {
     break;
   case 'test':
     testSuite();
+    break;
+  /**
+   * The same step `ci` runs, reachable on its own.
+   *
+   * `pnpm typecheck` used to be `pnpm -r exec tsc --noEmit`, which exits 1
+   * because `tools/fitness` has no tsconfig by design — so the script and the
+   * gate that share the name had opposite verdicts, and a report saying
+   * "typecheck clean" was true of one and false of the other with no way to
+   * tell which was meant (**B82-020**). There is one typecheck now, and this is
+   * how it is run without running the whole of CI.
+   */
+  case 'typecheck':
+    process.exit(typecheck() ? 0 : 1);
     break;
   case 'ci':
     ci();
@@ -683,14 +698,56 @@ switch (command) {
   case 'seed':
     seed(ROOT)
       .then((result) => {
+        const { storefront, ...counts } = result;
         console.log(green('\nSeeded:'));
-        for (const [key, value] of Object.entries(result)) console.log(dim(`  ${value} ${key}`));
+        for (const [key, value] of Object.entries(counts)) console.log(dim(`  ${value} ${key}`));
+
+        /**
+         * Where the storefront is, printed every time.
+         *
+         * The seed used to leave no trace of the one thing nobody could guess.
+         * A developer who has just run this has a storefront and no idea which
+         * hostname reaches it, so the command says so rather than leaving it to
+         * a README somebody may not have opened (**B82-021**).
+         */
+        console.log(green('\nStorefront:'));
+        console.log(
+          dim(
+            `  theme ${storefront.themeInstalled ? 'installed at' : 'already at'} ${storefront.themePath}`,
+          ),
+        );
+        for (const host of storefront.hosts) {
+          console.log(dim(`  http://${host}:${process.env.API_PORT ?? 4000}/`));
+        }
       })
       .catch((error) => {
         console.error(red(`\nseed failed: ${error.message}`));
         process.exit(1);
       });
     break;
+  case 'routes': {
+    const moduleArg = args.find((arg) => arg.startsWith('--module='));
+    try {
+      const result = composeRoutes(ROOT);
+      const options = {
+        ...(moduleArg ? { module: moduleArg.slice('--module='.length) } : {}),
+        publicOnly: args.includes('--public'),
+      };
+      if (args.includes('--json')) {
+        const routes = result.routes
+          .filter((route) => !options.module || route.moduleId === options.module)
+          .filter((route) => !options.publicOnly || route.visibility === 'public');
+        console.log(JSON.stringify(routes, null, 2));
+      } else {
+        console.log(`\n${cyan('routes')}\n`);
+        console.log(formatRoutes(result, options));
+      }
+    } catch (error) {
+      console.error(red(`\nroutes failed: ${error.message}`));
+      process.exit(1);
+    }
+    break;
+  }
   case undefined:
   case '--help':
   case '-h':

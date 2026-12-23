@@ -63,5 +63,14 @@
       "locale",
       "loadFeatures"
     ]
+  },
+  "sectionWrapper": {
+    "$comment": [
+      "The wrapper class and id prefix a theme written elsewhere already selects.",
+      "The names live here, not in TypeScript, for the same reason every other",
+      "foreign name does. Absent, a wrapper still carries the schema tag and class."
+    ],
+    "className": "shopify-section",
+    "idPrefix": "shopify-section-"
   }
 }

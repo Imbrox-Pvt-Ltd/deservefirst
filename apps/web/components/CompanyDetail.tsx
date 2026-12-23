@@ -14,7 +14,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, Card, enumLabel, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { saveCompanyContacts, saveCompanyLocations, setCompanyStatus } from '../app/actions/companies';
 import type { CompanyContactDto, CompanyDto, CompanyLocationDto, CustomerDto } from '../lib/types';
@@ -71,7 +71,13 @@ export function CompanyDetail({ handle, company, customers }: CompanyDetailProps
   return (
     <Page
       title={company.name}
-      titleMetadata={<Badge tone={STATUS_TONE[company.status]}>{company.status}</Badge>}
+      // `on-hold` carries a hyphen and a catalogue key may not, so the lookup
+      // goes through `enumLabel` (**B82-019**).
+      titleMetadata={
+        <Badge tone={STATUS_TONE[company.status]}>
+          {enumLabel(t, 'companies.status', company.status)}
+        </Badge>
+      }
       subtitle={
         company.externalId ? t('company.theirReference', { reference: company.externalId }) : undefined
       }

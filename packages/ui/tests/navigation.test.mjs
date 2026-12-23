@@ -1,9 +1,15 @@
 /**
  * UI · tests/navigation.test.mjs
- * The navigation composer. These pin the two ways the menu went wrong in
- * practice — a module's entry appearing twice, and a module's entry losing the
- * reference icon — because both render as "the menu is broken" long before
- * anyone traces them to a merge rule.
+ * The navigation composer, and the order of the rail it composes.
+ *
+ * Two kinds of test live here. The composer tests pin the two ways the menu
+ * went wrong in practice — a module's entry appearing twice, and a module's
+ * entry losing the reference icon — because both render as "the menu is broken"
+ * long before anyone traces them to a merge rule.
+ *
+ * The order tests pin the information architecture itself as a literal
+ * sequence, so a row that moves fails here by name. See the long comment above
+ * them for why that literal is deliberate and must not be derived.
  * Layer: ui/tests.
  */
 
@@ -14,6 +20,8 @@ import {
   assertNavigationParents,
   composeNavigation,
   coreNavigation,
+  SETTINGS_NAV,
+  SETTINGS_ORG_NAV,
 } from '../dist/navigation.js';
 
 const HANDLE = 'acme-us';
@@ -27,6 +35,146 @@ const primary = (sections) => sections.find((section) => section.id === 'primary
 const itemOf = (sections, id) => primary(sections).items.find((item) => item.id === id);
 const childOf = (sections, parentId, id) =>
   (itemOf(sections, parentId).children ?? []).find((child) => child.id === id);
+
+/** `[id, label]` for a list of entries, which is what the rail is judged on. */
+const rowsOf = (items) => items.map((item) => [item.id, item.label]);
+
+/**
+ * The rail, written out.
+ *
+ * Every other test in this file asks the composer a question. These four ask
+ * nothing: they state the reference product's information architecture as a
+ * literal sequence, so moving a row fails by name instead of passing quietly.
+ *
+ * **This literal is deliberate, and it is the one place in this repository a
+ * copy of the rail is correct.** A test's expected value is an assertion, not a
+ * second source of truth. Derive this from `coreNavigation()` and it agrees
+ * with the model by construction — including when the model is wrong — which is
+ * precisely the reorder it exists to catch. If a future reader is tempted to
+ * "fix" these into reading the model, read the charter first: reordering the
+ * rail is out of scope, because familiarity is the product. A store owner who
+ * knows the reference admin must never have to re-learn where anything is.
+ *
+ * Read against the COMPOSED rail rather than the declaration, because the
+ * composer sorts by `position`. Editing a position number reorders what a
+ * merchant sees while leaving this file's declaration order untouched, so a
+ * test that read only the literals would miss half of what it is here for —
+ * which is why the last case pins the two against each other.
+ */
+test('the primary rail is these ten rows, in this order', () => {
+  const sections = composeNavigation(HANDLE, [], GRANTS);
+
+  assert.deepEqual(rowsOf(primary(sections).items), [
+    ['home', 'Home'],
+    ['orders', 'Orders'],
+    ['products', 'Products'],
+    ['customers', 'Customers'],
+    ['growth', 'Growth'],
+    ['discounts', 'Discounts'],
+    ['content', 'Content'],
+    ['markets', 'Markets'],
+    ['finance', 'Finance'],
+    ['analytics', 'Analytics'],
+  ]);
+});
+
+test('the rail carries three sections, and Sales channels holds these two', () => {
+  const sections = composeNavigation(HANDLE, [], GRANTS);
+
+  assert.deepEqual(sections.map((section) => section.id), [
+    'primary',
+    'sales-channels',
+    'apps',
+  ]);
+  assert.deepEqual(rowsOf(sections.find((s) => s.id === 'sales-channels').items), [
+    ['online-store', 'Online Store'],
+    ['agentic', 'Agentic'],
+  ]);
+  // Apps is a section modules fill, so an empty install shows it empty — not
+  // absent. A section that disappears when nothing fills it is a rail that
+  // changes shape per install.
+  assert.deepEqual(sections.find((s) => s.id === 'apps').items, []);
+});
+
+test('the four sections with children open onto these children, in this order', () => {
+  const sections = composeNavigation(HANDLE, [], GRANTS);
+  const childIds = (id) => (itemOf(sections, id).children ?? []).map((child) => child.id);
+
+  assert.deepEqual(childIds('orders'), ['drafts']);
+  assert.deepEqual(childIds('products'), [
+    'collections',
+    'inventory',
+    'purchase-orders',
+    'transfers',
+    'partner-catalogs',
+    'gift-cards',
+  ]);
+  assert.deepEqual(childIds('customers'), ['segments', 'companies']);
+  assert.deepEqual(childIds('content'), [
+    'pages',
+    'metaobjects',
+    'files',
+    'menus',
+    'blog-posts',
+  ]);
+});
+
+test('the declared order and the rendered order are the same order', () => {
+  /**
+   * The composer sorts by `position`, so the order this file is written in and
+   * the order a merchant sees are two different facts. They must agree: a
+   * position number that disagrees with the declaration means the file reads
+   * one way and renders another, and the next person to add a row lands it
+   * somewhere other than where they put it.
+   */
+  const declared = coreNavigation(HANDLE);
+  const composed = composeNavigation(HANDLE, [], GRANTS);
+
+  for (const section of declared) {
+    const rendered = composed.find((candidate) => candidate.id === section.id);
+    assert.deepEqual(
+      rendered.items.map((item) => item.id),
+      section.items.map((item) => item.id),
+      `section "${section.id}" renders in a different order than it is declared`,
+    );
+  }
+});
+
+/**
+ * The settings rail's twenty-one rows, written out for the same reason.
+ *
+ * Two organisation rows above nineteen store rows, which is where the reference
+ * product puts them — the organisation before the store inside it. Same rule as
+ * above: a literal here, never a derivation.
+ */
+test('the settings rail is these twenty-one rows, in this order', () => {
+  const rail = [...SETTINGS_ORG_NAV, ...SETTINGS_NAV];
+
+  assert.equal(rail.length, 21);
+  assert.deepEqual(rowsOf(rail), [
+    ['organization-details', 'Organization'],
+    ['organization-account', 'Users'],
+    ['general', 'General'],
+    ['plan', 'Plan'],
+    ['billing', 'Billing'],
+    ['payments', 'Payments'],
+    ['checkout', 'Checkout'],
+    ['customer_accounts', 'Customer accounts'],
+    ['shipping', 'Shipping and delivery'],
+    ['taxes', 'Taxes and duties'],
+    ['locations', 'Locations'],
+    ['markets', 'Markets'],
+    ['apps', 'Apps'],
+    ['sales_channels', 'Sales channels'],
+    ['domains', 'Domains'],
+    ['customer_events', 'Customer events'],
+    ['notifications', 'Notifications'],
+    ['custom_data', 'Metafields and metaobjects'],
+    ['languages', 'Languages'],
+    ['privacy', 'Customer privacy'],
+    ['policies', 'Policies'],
+  ]);
+});
 
 test('a module nests its entry under the reference parent it names', () => {
   const sections = composeNavigation(

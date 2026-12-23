@@ -231,7 +231,7 @@ export function MetaobjectDefinitionDetail({
                     <Text as="span" tone="subdued" variant="bodySm">{entry.handle}</Text>
                   </BlockStack>
                   <Badge tone={entry.status === 'published' ? 'success' : 'info'}>
-                    {entry.status}
+                    {t(`metaobject.status.${entry.status}`)}
                   </Badge>
                 </InlineStack>
               </Box>

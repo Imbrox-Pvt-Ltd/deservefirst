@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 // Ours (ADR 0006). Imported from the kit directly rather than through
 // primitives.ts, because this file IS inside the design system — going
 // through the boundary from within it would be a cycle.
-import { Badge, BlockStack, Button, ButtonGroup, Card, EmptySearchResult, IndexFilters, IndexTable, Page, Pagination, Text, useIndexResourceState } from '../primitives';
+import { BlockStack, Button, ButtonGroup, Card, EmptySearchResult, IndexFilters, IndexTable, Page, Pagination, Text, useIndexResourceState } from '../primitives';
 
 import type { Connection, SavedView } from '@deservefirst/contracts';
 
@@ -216,12 +216,32 @@ export function ListScreen<T extends { id: string }>({
   );
 }
 
-/** Status pill shared by every list, so a badge means the same thing everywhere. */
-export function StatusBadge({ status }: { status: string }) {
-  const tone =
-    status === 'active' ? 'success' : status === 'draft' ? 'info' : status === 'archived' ? undefined : undefined;
-  return <Badge tone={tone}>{status}</Badge>;
-}
+/**
+ * There is deliberately no `StatusBadge` here (**B82-030**).
+ *
+ * One was exported from this spot: `StatusBadge({ status }: { status: string })`
+ * rendering `<Badge>{status}</Badge>` — the wire's own word, with no `t` in
+ * scope and no `'use client'` to put one there. It had zero call sites on every
+ * branch, so it was dead; the reason to remove it rather than leave it is that
+ * it was the exact shape **B82-019** had just been fixed out of, sitting in the
+ * design system where the next person needing a status pill would find it and
+ * copy it back in.
+ *
+ * Nor is it replaced with a corrected version, and that is the harder half of
+ * the decision. A correct one cannot take `status` alone: `active` is
+ * « Actif » for an endpoint and « Active » for a store, so the vocabulary is a
+ * property of the FIELD, not of the value. `EntityList` already resolves that
+ * per field through `statusNamespaces` — a second implementation here would
+ * either take the namespace too and duplicate `renderValue` (two mechanisms for
+ * one question, free to drift), or omit it and flatten fifteen vocabularies
+ * into one, which is the defect with a nicer signature.
+ *
+ * If the kit should own this, the shape is a component that REQUIRES its
+ * namespace and an `EntityList` that delegates to it — one mechanism, moved,
+ * not copied. That crosses into `apps/web` and is not this pod's to make
+ * unilaterally. Until then the honest state is: no badge here, and this note
+ * so the gap reads as a decision rather than an omission.
+ */
 
 export function ColumnPicker({
   columns,

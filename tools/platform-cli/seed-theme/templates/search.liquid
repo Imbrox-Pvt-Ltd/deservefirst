@@ -1,0 +1,27 @@
+{% comment %}
+  Starter theme · templates/search.liquid
+  The search form, and its results when there are terms.
+
+  `search.performed` rather than `search.results_count > 0`: a search that found
+  nothing is a different page from one nobody has run, and collapsing the two
+  shows "no results" to somebody who has not typed anything yet.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+<h1>Search</h1>
+
+<form method="get" action="{{ routes.search_url }}">
+  <input type="search" name="q" value="{{ search.terms | escape }}">
+  <button type="submit">Search</button>
+</form>
+
+{% if search.performed %}
+  <p class="search-count">{{ search.results_count }} results for “{{ search.terms }}”</p>
+  <ul class="search-results">
+    {% for item in search.results %}
+      <li class="search-result"><a href="{{ item.url }}">{{ item.title }}</a></li>
+    {% else %}
+      <li class="search-results-empty">Nothing matched.</li>
+    {% endfor %}
+  </ul>
+{% endif %}

@@ -14,9 +14,9 @@ import { apiFetch, facetsFor, refusal, withSearch } from '../../../../../lib/api
 import { listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
-  { field: 'title', label: 'Title', defaultVisible: true },
+  { field: 'title', label: 'articles.column.title', defaultVisible: true },
   { field: 'status', label: 'articles.filters.status', defaultVisible: true },
-  { field: 'publishedAt', label: 'Published', defaultVisible: true },
+  { field: 'publishedAt', label: 'articles.column.published', defaultVisible: true },
 ];
 
 /**
@@ -35,9 +35,11 @@ const FILTERS = [
 ];
 
 const VIEWS: SavedView[] = [
-  { id: 'all', entity: 'BlogPost', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
-  { id: 'published', entity: 'BlogPost', name: 'Published', query: 'status:published', sort: null, columns: [], shared: true, position: 1 },
-  { id: 'draft', entity: 'BlogPost', name: 'Drafts', query: 'status:draft', sort: null, columns: [], shared: true, position: 2 },
+  { id: 'all', entity: 'BlogPost', name: 'articles.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
+  { id: 'published', entity: 'BlogPost', name: 'articles.status.published', query: 'status:published', sort: null, columns: [], shared: true, position: 1 },
+  // `Drafts`, not `Draft` — a tab names the SET, so this one does not reuse the
+  // status word the way the one above it does.
+  { id: 'draft', entity: 'BlogPost', name: 'articles.views.draft', query: 'status:draft', sort: null, columns: [], shared: true, position: 2 },
 ];
 
 export default async function BlogPostsPage({
@@ -96,6 +98,7 @@ export default async function BlogPostsPage({
          * blog management, and it adds nothing to the rail.
          */
         secondaryActions={[{ label: 'blogs.manage', href: 'content/blogs' }]}
+        statusNamespaces={{ status: 'articles.status' }}
       />
     );
   } catch (error) {

@@ -161,7 +161,7 @@ export function WebhookSettings({
                   <IndexTable.Cell>
                     <BlockStack gap="100">
                       <Badge tone={SUBSCRIPTION_TONE[subscription.status]}>
-                        {subscription.status}
+                        {t(`webhooks.status.${subscription.status}`)}
                       </Badge>
                       {subscription.disabledReason ? (
                         <Text as="span" tone="subdued" variant="bodySm">
@@ -262,7 +262,9 @@ export function WebhookSettings({
                   </BlockStack>
                 </IndexTable.Cell>
                 <IndexTable.Cell>
-                  <Badge tone={DELIVERY_TONE[delivery.status]}>{delivery.status}</Badge>
+                  <Badge tone={DELIVERY_TONE[delivery.status]}>
+                    {t(`webhooks.deliveries.status.${delivery.status}`)}
+                  </Badge>
                 </IndexTable.Cell>
                 <IndexTable.Cell>
                   <Text as="span">{String(delivery.attempts)}</Text>

@@ -124,6 +124,37 @@ export const distributionManifest: ModuleManifest = {
       description: 'See the partner account and its client stores.',
       categories: ['partner'],
     },
+
+    /**
+     * Listing a theme, for the same reason (**B82-008**).
+     *
+     * "Themes they list" is half of what this module is for, and the Themes
+     * screen above is the one a partner does it from — so the two permissions
+     * that govern it are declared here rather than by the storefront module,
+     * which owns a MERCHANT's themes on their own store and is a different
+     * question entirely.
+     *
+     * `partner` ONLY, where the auth catalogue says `['partner',
+     * 'organization']`. That second category is the one deviation in this
+     * batch, and it is deliberate: `isStoreGrantable` reads `organization` as
+     * a tenant category, so declaring it here would put "submit a theme to the
+     * theme store" into every new store's administrator role. The catalogue's
+     * `organization` meant the PARTNER's own organisation, from before
+     * categories became the authority on who may hold a permission — and this
+     * module's own test says it plainly: nothing here is grantable to a store.
+     */
+    {
+      key: 'themes.submit',
+      label: 'Submit a theme for review',
+      description: 'Send a theme to the platform to be reviewed before it can be listed for merchants to find.',
+      categories: ['partner'],
+    },
+    {
+      key: 'themes.listing.manage',
+      label: 'Manage a theme’s public listing',
+      description: 'Write the name, description, screenshots and pricing a merchant reads before deciding to buy.',
+      categories: ['partner'],
+    },
   ],
 };
 

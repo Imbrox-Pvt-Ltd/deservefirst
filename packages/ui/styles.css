@@ -329,17 +329,20 @@ html.df-scheme-light .df-shell {
   font-size: 10px;
 }
 
-.df-storemenu {
+.df-storemenu,
+.df-addmenu {
   position: relative;
 }
 
-.df-storemenu__scrim {
+.df-storemenu__scrim,
+.df-addmenu__scrim {
   position: fixed;
   inset: 0;
   z-index: 20;
 }
 
-.df-storemenu__list {
+.df-storemenu__list,
+.df-addmenu__list {
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
@@ -351,7 +354,8 @@ html.df-scheme-light .df-shell {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
 }
 
-.df-storemenu__item {
+.df-storemenu__item,
+.df-addmenu__item {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -367,7 +371,16 @@ html.df-scheme-light .df-shell {
   text-align: left;
 }
 
-.df-storemenu__item:hover {
+.df-addmenu__list {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + 6px);
+  left: 0;
+  min-width: 220px;
+}
+
+.df-storemenu__item:hover,
+.df-addmenu__item:hover {
   background: var(--df-surface-hover);
 }
 
@@ -434,16 +447,21 @@ html.df-scheme-light .df-shell {
   margin-top: 16px;
 }
 
+/* A quiet label, not a control — the same rule `.dfp-nav__title` already
+   stated. This carried `cursor: pointer` and the three button resets (`border`,
+   `background`, `font: inherit`) because it WAS a `<button>` with no handler:
+   the pointer cursor was the last part of the lie still visible after the
+   chevron came out. `font: inherit` stays — it neutralises the heading's UA
+   font so the rail's type scale is the one that decides — and `margin: 0`
+   joins it, because a heading brings margins a button did not. */
 .df-nav__title {
   display: flex;
   align-items: center;
   gap: 4px;
   width: 100%;
+  margin: 0;
   padding: 6px 8px;
-  border: 0;
-  background: transparent;
   color: var(--df-ink);
-  cursor: pointer;
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -484,9 +502,10 @@ html.df-scheme-light .df-shell {
   box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
 }
 
-.df-navrow--muted .df-navrow__label {
-  color: var(--df-ink-muted);
-}
+/* `.df-navrow--muted` was here. Its only caller was the "Add" row under the
+   Apps heading (**B82-006**), and a row variant no row asks for is the same
+   dead thing one level down — the next person to need a quiet row would have
+   found a rule styling nothing and had to work out whether it was load-bearing. */
 
 .df-navrow__icon {
   display: flex;
@@ -1057,6 +1076,7 @@ html.df-scheme-light .dfp-shell {
 /* "Admin" / "Resources": a quiet label, not a control. The reference does not
    let you collapse these groups, and drawing a chevron would promise that. */
 .dfp-nav__title {
+  margin: 0;
   padding: 4px 14px 6px;
   color: var(--dfp-ink-muted);
   font-size: 12px;

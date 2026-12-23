@@ -56,12 +56,8 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
     <AuthShell
       brandName={BRAND}
       title={t('auth.twoStep')}
-      subtitle={
-        useRecovery
-          ? 'Enter one of the recovery codes you saved.'
-          : 'Enter the six-digit code from your authenticator app.'
-      }
-      pageNote="Need help? Contact your store owner or administrator."
+      subtitle={useRecovery ? t('auth.twoStep.sub.recovery') : t('auth.twoStep.sub.app')}
+      pageNote={t('auth.needHelp.store')}
     >
       <form
         onSubmit={(event) => {

@@ -12,12 +12,21 @@ import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 
+/**
+ * The columns, as KEYS (**B82-029**).
+ *
+ * `EntityList` has resolved `column.label` through the translator since it was
+ * written, so these were English on a French seat for one reason only: the
+ * route handed it English. `orders.column.customer` is reused rather than
+ * duplicated — a request's contact is the customer, and the orders module owns
+ * both.
+ */
 const COLUMNS = [
-  { field: 'reference', label: 'Request', defaultVisible: true },
-  { field: 'contactName', label: 'Customer', defaultVisible: true },
-  { field: 'status', label: 'Status', defaultVisible: true },
-  { field: 'lineCount', label: 'Items', defaultVisible: true },
-  { field: 'subtotal', label: 'Subtotal', defaultVisible: true },
+  { field: 'reference', label: 'requests.column.reference', defaultVisible: true },
+  { field: 'contactName', label: 'orders.column.customer', defaultVisible: true },
+  { field: 'status', label: 'requests.column.status', defaultVisible: true },
+  { field: 'lineCount', label: 'requests.column.items', defaultVisible: true },
+  { field: 'subtotal', label: 'requests.column.subtotal', defaultVisible: true },
 ];
 
 /** The queue a merchant actually works from, in the order they work it. */
@@ -29,24 +38,40 @@ const COLUMNS = [
 const FILTERS = [
   {
     field: 'status',
-    label: 'Status',
+    label: 'requests.filters.status',
+    /**
+     * The chips resolve the SAME keys the status column resolves.
+     *
+     * Which is the whole point: before this the badge said « Refusée » and the
+     * chip beside it said `Declined`, because **B82-019** keyed the cell and
+     * the options stayed literals in this array two screens' worth of code
+     * away.
+     */
     options: [
-      { label: 'Draft', value: 'draft' },
-      { label: 'Submitted', value: 'submitted' },
-      { label: 'Quoted', value: 'quoted' },
-      { label: 'Accepted', value: 'accepted' },
-      { label: 'Declined', value: 'declined' },
-      { label: 'Expired', value: 'expired' },
-      { label: 'Cancelled', value: 'cancelled' },
+      { label: 'requests.status.draft', value: 'draft' },
+      { label: 'requests.status.submitted', value: 'submitted' },
+      { label: 'requests.status.quoted', value: 'quoted' },
+      { label: 'requests.status.accepted', value: 'accepted' },
+      { label: 'requests.status.declined', value: 'declined' },
+      { label: 'requests.status.expired', value: 'expired' },
+      { label: 'requests.status.cancelled', value: 'cancelled' },
     ],
   },
 ];
 
+/**
+ * `name` is a KEY for a built-in view and a merchant's own words for one they
+ * saved — `ListScreen` runs `t(view.name)` and `t()` returns what it does not
+ * recognise, which is what lets both travel through the same field.
+ *
+ * `accepted` reuses the status word rather than growing a `views.accepted`
+ * beside it: the tab and the badge say the same thing.
+ */
 const VIEWS: SavedView[] = [
-  { id: 'all', entity: 'Request', name: 'All', query: '', sort: null, columns: [], shared: true, position: 0 },
-  { id: 'to-quote', entity: 'Request', name: 'To quote', query: 'status:submitted', sort: null, columns: [], shared: true, position: 1 },
-  { id: 'awaiting', entity: 'Request', name: 'Awaiting reply', query: 'status:quoted', sort: null, columns: [], shared: true, position: 2 },
-  { id: 'accepted', entity: 'Request', name: 'Accepted', query: 'status:accepted', sort: null, columns: [], shared: true, position: 3 },
+  { id: 'all', entity: 'Request', name: 'requests.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
+  { id: 'to-quote', entity: 'Request', name: 'requests.views.toQuote', query: 'status:submitted', sort: null, columns: [], shared: true, position: 1 },
+  { id: 'awaiting', entity: 'Request', name: 'requests.views.awaitingReply', query: 'status:quoted', sort: null, columns: [], shared: true, position: 2 },
+  { id: 'accepted', entity: 'Request', name: 'requests.status.accepted', query: 'status:accepted', sort: null, columns: [], shared: true, position: 3 },
 ];
 
 export default async function RequestsPage({
@@ -93,13 +118,22 @@ export default async function RequestsPage({
         title="nav.store.requests"
         handle={handle}
         urlSegment="requests"
-        resourceName={{ singular: 'request', plural: 'requests' }}
+        resourceName={{ singular: 'requests.singular', plural: 'requests.plural' }}
         columns={COLUMNS}
         filters={FILTERS}
         facets={facets}
         connection={connection}
         views={VIEWS}
-        createLabel="Create request"
+        createLabel="requests.add"
+        /**
+         * `requests.status`, not `request.status` (**B82-032**).
+         *
+         * The singular namespace is the orders module's REFUSAL vocabulary:
+         * lowercase fragments written to be interpolated into « Une demande
+         * {status} ne peut pas être modifiée. » Pointing a badge at them made
+         * this the one list in the admin whose pills were lower case.
+         */
+        statusNamespaces={{ status: 'requests.status' }}
       />
     );
   } catch (error) {

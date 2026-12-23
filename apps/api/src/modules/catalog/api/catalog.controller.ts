@@ -234,6 +234,39 @@ export function catalogController(services: CatalogServices): ModuleController {
         return products(request).metafieldsFor(request.params.id!);
       },
     },
+    /**
+     * A product's tags, read and replaced as a set.
+     *
+     * The table, the storefront reader, the import writer and the admin panel
+     * have all existed; the merchant HTTP surface had not. Tagging a product
+     * from anywhere except a CSV therefore wrote nothing, the Sale collection
+     * stayed empty, and a PATCH of the product itself answered 200 while
+     * ignoring a `tags` field it does not own. PUT replaces the set, matching
+     * `setTags`: a second save is the merchant's current list, not an append.
+     */
+    {
+      method: 'GET',
+      path: '/products/:id/tags',
+      permission: 'catalog.read',
+      handle: async (request) => ({ tags: await products(request).tagsFor(request.params.id!) }),
+    },
+    {
+      method: 'PUT',
+      path: '/products/:id/tags',
+      permission: 'catalog.write',
+      handle: async (request) => {
+        if (!Array.isArray(request.body.tags)) {
+          throw Object.assign(new Error('Tags must be a list of strings.'), {
+            status: 422,
+            code: 'validation_failed',
+            pointer: 'tags',
+          });
+        }
+        const tags = request.body.tags.map((tag) => String(tag));
+        await products(request).setTags(request.params.id!, tags);
+        return { tags: await products(request).tagsFor(request.params.id!) };
+      },
+    },
     {
       /**
        * Importing a catalogue from a file (**B17-009 / B43-005**).

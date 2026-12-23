@@ -17,7 +17,14 @@ import { dirname, join } from 'node:path';
 const require = createRequire(import.meta.url);
 
 export const API_DOC_PATH = 'docs/api/openapi.json';
-const API_VERSION = '2026-01';
+/**
+ * The dated version every route is mounted under.
+ *
+ * Exported so `platform routes` mounts paths the same way this document does.
+ * Two copies of a version string is two things to update, and the symptom of
+ * missing one is a printed route table nothing actually answers on.
+ */
+export const API_VERSION = '2026-01';
 const SERVER_URL = 'https://api.deservefirst.example';
 
 /** The document, built from the built module tree — never from source scanning. */

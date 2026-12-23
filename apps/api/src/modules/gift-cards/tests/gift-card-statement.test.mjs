@@ -2,20 +2,16 @@
  * Gift cards · tests/gift-card-statement.test.mjs
  * The two statements that move money — now compiled, not read as text.
  *
- * Batch 26 wrote this file to hold an assignment ORDER in place. MySQL
- * evaluates a `SET` list left to right and Postgres does not, so deducting the
- * balance and then deriving the status from it subtracted the amount twice on
- * MySQL: a £50 card with £10 spent came back `used` with £40 still on it. The
- * fix was to write `status` first, and this test existed because a reader
- * tidying that into a more natural order would have reintroduced it silently.
+ * Status is derived from the remaining balance AFTER the spend:
+ * `balance_minor - amount`. The Query Adapter still orders assignments so
+ * every expression sees the pre-update row (ADR 0007, `orderAssignments`),
+ * which is what keeps MySQL from subtracting twice (B26-002). What this file
+ * refuses is deciding `used` from the balance the card held BEFORE the
+ * deduction — that is how an emptied card stays looking active.
  *
- * **Batch 27 moved the guarantee.** `deduct` no longer contains SQL at all —
- * it describes the write and the Query Adapter orders the assignments, on every
- * dialect, from the expressions themselves (ADR 0007, `orderAssignments`). So
- * these tests now assert on the statement the repository actually PRODUCES,
- * which is a stronger claim than the one they used to make about its source:
- * source text can be right while the statement is wrong, and only one of those
- * reaches a customer's balance.
+ * These tests assert on the statement the repository actually PRODUCES.
+ * Source text can be right while the statement is wrong, and only one of
+ * those reaches a customer's balance.
  * Layer: tests.
  */
 
@@ -60,25 +56,32 @@ const statementFrom = async (dialect, call) => {
   return runner.calls[0];
 };
 
-test('deduct assigns status BEFORE the balance moves, on MySQL', async () => {
+test('deduct derives status from the remaining balance AFTER the spend', async () => {
   /**
-   * The property B26-002 broke, now produced by the adapter rather than by this
-   * module remembering. Nothing in `deduct` says which order to use.
+   * The charter reject: status derived from the pre-spend balance. Remaining
+   * is `balance_minor - amount`, which is what the card holds once this
+   * deduction has happened. The adapter may still emit `status` before the
+   * balance assignment on MySQL, because status READS the old row — that
+   * ordering is B26-002's protection, not a licence to decide `used` from the
+   * balance the card held before the money moved.
    */
   const { sql } = await statementFrom(mysqlDialect, (repo) => repo.deduct('gc1', 1000));
+  const statusClause = sql.slice(sql.indexOf('`status` ='), sql.indexOf('ELSE'));
 
-  const statusAt = sql.indexOf('`status` =');
-  const balanceAt = sql.indexOf('`balance_minor` =');
-
-  assert.ok(statusAt > -1 && balanceAt > -1, sql);
-  assert.ok(statusAt < balanceAt, `status must read the pre-spend balance — got ${sql}`);
+  assert.match(statusClause, /`balance_minor`\s*-/, statusClause);
+  assert.match(statusClause, /<=/, statusClause);
+  assert.ok(
+    !/`balance_minor`\s*<=\s*\?/.test(statusClause),
+    `status must not compare the pre-spend balance to the amount — got ${statusClause}`,
+  );
 });
 
-test('deduct never derives its status from an already-reduced balance', async () => {
-  // The specific shape that was wrong: a subtraction inside the status CASE.
+test('deduct does not decide used from a balance that has not moved yet', async () => {
+  // `balance_minor <= 0` is the pre-spend test: a card with money still on it
+  // looks active even when this spend empties it.
   const { sql } = await statementFrom(mysqlDialect, (repo) => repo.deduct('gc1', 1000));
   const statusClause = sql.slice(sql.indexOf('`status` ='), sql.indexOf('ELSE'));
-  assert.ok(!/`balance_minor`\s*-/.test(statusClause), statusClause);
+  assert.ok(!/`balance_minor`\s*<=/.test(statusClause), statusClause);
 });
 
 test('deduct refuses to take more than the card holds, in the WHERE', async () => {

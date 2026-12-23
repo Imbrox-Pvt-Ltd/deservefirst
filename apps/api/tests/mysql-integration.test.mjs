@@ -9,14 +9,23 @@
  * another tenant's rows. If these fail, the interim database is not safe to use.
  *
  * Skips cleanly when DATABASE_URL is unset, so CI without a database stays green.
+ *
+ * And it runs in THIS worktree's schema, against ids only this worktree uses.
+ * It used to default to the shared `deservefirst_db` and operate on fixed
+ * `store-alpha` / `store-beta` rows which it DELETEs in both `before` and
+ * `after` — so two developers running `pnpm test` at once deleted each other's
+ * fixtures mid-run, and the failures looked like isolation bugs in the guard
+ * (**B82-017**).
  * Layer: tests.
  */
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 
 import { parseListQuery } from '@deservefirst/contracts';
 
+import { ROOT, skipNote, worktreeDatabase } from './stack.mjs';
 import { mysqlDialect } from '../dist/core/list-engine/dialect.js';
 import { ListEngine } from '../dist/core/list-engine/index.js';
 import { createMysqlPool, MysqlExecutor } from '../dist/core/database/mysql-executor.js';
@@ -29,10 +38,18 @@ import {
 import { productResource } from '../dist/modules/catalog/contracts/index.js';
 import { ProductRepositoryImpl } from '../dist/modules/catalog/infrastructure/index.js';
 
-const DATABASE_URL = process.env.DATABASE_URL ?? 'mysql://root:root@127.0.0.1:3306/deservefirst_db';
-
-const STORE_A = 'store-alpha';
-const STORE_B = 'store-beta';
+/**
+ * Two stores nobody else is using.
+ *
+ * The suffix is per worktree, like the schema, and the reason is the DELETEs
+ * below: a fixed `store-alpha` is a row every checkout of this repository
+ * claims, so the cleanup of one run is the sabotage of another. A developer who
+ * deliberately points two suites at one database with `DF_TEST_DATABASE_URL`
+ * still gets two disjoint sets of rows.
+ */
+const SUFFIX = createHash('sha1').update(ROOT).digest('hex').slice(0, 8);
+const STORE_A = `store-alpha-${SUFFIX}`;
+const STORE_B = `store-beta-${SUFFIX}`;
 
 const context = (storeId) => ({
   requestId: 'test-req',
@@ -62,8 +79,23 @@ let available = false;
 
 describe('MySQL integration', { concurrency: 1 }, () => {
   before(async () => {
+    let url;
     try {
-      pool = await createMysqlPool(DATABASE_URL);
+      url = await worktreeDatabase();
+    } catch (error) {
+      // A server that is named but refuses the connection, or a schema that
+      // could not be provisioned. Reported rather than swallowed: "skipped"
+      // for a reason nobody can see is how a dead suite stays dead.
+      console.log(`      (skipped — ${error.message})`);
+      return;
+    }
+    if (url === null) {
+      console.log(skipNote('database', 'DATABASE_URL'));
+      return;
+    }
+
+    try {
+      pool = await createMysqlPool(url);
       await pool.query('SELECT 1');
       available = true;
     } catch {

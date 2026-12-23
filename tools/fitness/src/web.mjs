@@ -258,8 +258,8 @@ function navigationPaths(rootDir) {
       const { coreNavigation } = require(navDist);
       for (const section of coreNavigation('__handle__')) {
         for (const item of section.items) {
-          add(item.path, 'packages/ui/src/navigation.ts');
-          for (const child of item.children ?? []) add(child.path, 'packages/ui/src/navigation.ts');
+          add(item.path, 'packages/contracts/src/navigation.ts');
+          for (const child of item.children ?? []) add(child.path, 'packages/contracts/src/navigation.ts');
         }
       }
     } catch {
@@ -738,7 +738,7 @@ export const partnerNavDestinations = {
     if (typeof nav.composePartnerNavigation !== 'function') {
       violations.push(
         violation(
-          'packages/ui/src/navigation.ts',
+          'packages/contracts/src/navigation.ts',
           1,
           'partner-nav-destinations',
           'composePartnerNavigation is gone — the partner rail is no longer composed ' +
@@ -818,7 +818,7 @@ export const partnerNavDestinations = {
     if (contributed.length === 0) {
       violations.push(
         violation(
-          'packages/ui/src/navigation.ts',
+          'packages/contracts/src/navigation.ts',
           1,
           'partner-nav-destinations',
           'no manifest contributes partner navigation — either the surface stopped being ' +
@@ -868,7 +868,7 @@ export const partnerNavDestinations = {
       if (!declared.has(item.path)) {
         violations.push(
           violation(
-            'packages/ui/src/navigation.ts',
+            'packages/contracts/src/navigation.ts',
             1,
             'partner-nav-destinations',
             `the partner rail entry "${item.label}" points at "${item.path}", which no ` +
@@ -882,7 +882,7 @@ export const partnerNavDestinations = {
       if (!servesPath(tree, item.path)) {
         violations.push(
           violation(
-            'packages/ui/src/navigation.ts',
+            'packages/contracts/src/navigation.ts',
             1,
             'partner-nav-destinations',
             `the partner rail entry "${item.label}" advertises "${item.path}" ` +
@@ -907,7 +907,7 @@ export const partnerNavDestinations = {
           if (!FEATURES.has(item.id)) continue;
           violations.push(
             violation(
-              'packages/ui/src/navigation.ts',
+              'packages/contracts/src/navigation.ts',
               1,
               'partner-nav-destinations',
               `"${item.id}" is hardcoded into the partner skeleton — it belongs in a ` +
@@ -1062,7 +1062,7 @@ export const developerNavDestinations = {
     if (typeof nav.composeDeveloperNavigation !== 'function') {
       violations.push(
         violation(
-          'packages/ui/src/navigation.ts',
+          'packages/contracts/src/navigation.ts',
           1,
           'developer-nav-destinations',
           'composeDeveloperNavigation is gone — the Dev Dashboard rail is no longer ' +
@@ -1141,7 +1141,7 @@ export const developerNavDestinations = {
       if (!declared.has(item.path)) {
         violations.push(
           violation(
-            'packages/ui/src/navigation.ts',
+            'packages/contracts/src/navigation.ts',
             1,
             'developer-nav-destinations',
             `the Dev Dashboard rail entry "${item.label}" points at "${item.path}", which no ` +
@@ -1154,7 +1154,7 @@ export const developerNavDestinations = {
       if (!servesPath(tree, item.path)) {
         violations.push(
           violation(
-            'packages/ui/src/navigation.ts',
+            'packages/contracts/src/navigation.ts',
             1,
             'developer-nav-destinations',
             `the Dev Dashboard rail entry "${item.label}" advertises "${item.path}" ` +
@@ -1203,7 +1203,7 @@ export const settingsIconsAreDrawable = {
   description: 'Every settings rail row draws a distinct glyph the kit knows (§4.4.1)',
   run(_sources, rootDir) {
     const violations = [];
-    const source = 'packages/ui/src/navigation.ts';
+    const source = 'packages/contracts/src/navigation.ts';
 
     let icons;
     let nav;
@@ -1388,6 +1388,70 @@ export const storeEntryScopesSession = {
   },
 };
 
+/**
+ * A closed list the API already serves must not be re-typed in the admin.
+ *
+ * `storeProfileController` ships `timeZones`, `locales`, `currencies` and
+ * `countries` to the screen with its own comment explaining why: "a dropdown
+ * offering a zone the API refuses is a form that fails on save for a reason the
+ * merchant cannot see." `create-forms.ts` then hand-wrote a currency list with
+ * four of the domain's five, so CAD was a value the API accepted and the admin
+ * could not offer — the B11-001 shape, a form disagreeing with its own API.
+ *
+ * Deliberately narrow: it looks only for an options/select literal holding
+ * three or more ISO currency codes or locale tags. A broader rule would need to
+ * know which arrays are closed lists, and a rule that guesses gets allowlist
+ * entries added to it until it means nothing.
+ */
+const closedListsSingleSource = {
+  name: 'closed-lists-single-source',
+  description: 'The admin reads served closed lists; it does not re-type them (§33.1)',
+  run(sources) {
+    const violations = [];
+    // Currency codes and locale tags are recognisable without a vocabulary:
+    // three upper-case letters quoted as a value, or a language-REGION tag.
+    const CURRENCY = /'[A-Z]{3}'/g;
+    const LOCALE = /'[a-z]{2}-[A-Z]{2}'/g;
+
+    for (const source of sources) {
+      if (!source.relativePath.startsWith('apps/web/')) continue;
+
+      const lines = source.text.split('\n');
+      // An options literal can span lines, so count matches inside the block a
+      // `options:` or `choices:` opener starts rather than per line.
+      for (let i = 0; i < lines.length; i += 1) {
+        if (!/\b(options|choices)\s*:\s*\[/.test(lines[i])) continue;
+        let depth = 0;
+        let end = i;
+        for (let j = i; j < lines.length; j += 1) {
+          depth += (lines[j].match(/\[/g) ?? []).length;
+          depth -= (lines[j].match(/\]/g) ?? []).length;
+          end = j;
+          if (depth <= 0) break;
+        }
+        const block = lines.slice(i, end + 1).join('\n');
+        for (const [pattern, kind, served] of [
+          [CURRENCY, 'currency codes', 'currencies'],
+          [LOCALE, 'locale tags', 'locales'],
+        ]) {
+          const found = new Set(block.match(pattern) ?? []);
+          if (found.size < 3) continue;
+          violations.push(
+            violation(
+              source.relativePath,
+              i + 1,
+              'closed-lists-single-source',
+              `options literal re-types ${found.size} ${kind} — read the served \`${served}\` list instead of keeping a second copy`,
+            ),
+          );
+        }
+        i = end;
+      }
+    }
+    return violations;
+  },
+};
+
 export const webRules = [
   clientBoundary,
   screenDestinations,
@@ -1401,4 +1465,5 @@ export const webRules = [
   settingsGroupsResolve,
   settingsIconsAreDrawable,
   storeEntryScopesSession,
+  closedListsSingleSource,
 ];

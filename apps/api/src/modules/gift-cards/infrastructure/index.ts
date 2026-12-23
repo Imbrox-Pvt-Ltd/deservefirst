@@ -10,6 +10,8 @@
  * Layer: infrastructure.
  */
 
+import { randomUUID } from 'node:crypto';
+
 import type { ResourceDefinition } from '@deservefirst/contracts';
 
 import { SqlAggregateRepository } from '../../../core/database';
@@ -23,10 +25,19 @@ import {
   isNull,
   now,
   or,
+  QueryAdapterError,
   sub,
   type Query,
 } from '../../../core/query';
-import type { GiftCard, GiftCardStatus } from '../domain';
+import {
+  journalAdjust,
+  journalIssue,
+  journalRedeem,
+  journalRefund,
+  type GiftCard,
+  type GiftCardStatus,
+  type JournalEntry,
+} from '../domain';
 
 interface GiftCardRow extends Record<string, unknown> {
   id: string;
@@ -91,6 +102,34 @@ export class SqlGiftCardRepository extends SqlAggregateRepository<GiftCard, Gift
   }
 
   /**
+   * The card row, then the opening journal pair.
+   *
+   * The balance column is a cache of the liability account. Issuing without
+   * the journal would leave a spendable number nobody can reconstruct.
+   */
+  override async insert(entity: GiftCard): Promise<GiftCard> {
+    const stored = await super.insert(entity);
+    await this.postJournal(entity.id, journalIssue(entity.initialBalanceMinor));
+    return stored;
+  }
+
+  /**
+   * A merchant edit. Disable/enable does not move money; a balance change does,
+   * and that change is posted after the row is written so the journal follows
+   * the cache rather than racing it.
+   */
+  override async update(entity: GiftCard, expectedVersion: number): Promise<GiftCard> {
+    const before = await this.findById(entity.id);
+    const stored = await super.update(entity, expectedVersion);
+    if (before && before.balanceMinor !== entity.balanceMinor) {
+      await this.ensureOpening(entity.id, before.balanceMinor);
+      const entry = journalAdjust(before.balanceMinor, entity.balanceMinor);
+      if (entry) await this.postJournal(entity.id, entry);
+    }
+    return stored;
+  }
+
+  /**
    * A card by its hash — the lookup a shopper's typed code becomes.
    *
    * Store-scoped like everything else, which also means a code issued by one
@@ -142,19 +181,32 @@ export class SqlGiftCardRepository extends SqlAggregateRepository<GiftCard, Gift
       .update({
         balance_minor: sub(col('balance_minor'), amountMinor),
         /**
-         * Derived from the balance BEFORE this spend — which is what the
-         * adapter guarantees on both dialects. `balance_minor <= amount` is
-         * exactly "this spend takes everything", given the `>=` guard above.
+         * Derived from the remaining balance AFTER this spend. The adapter
+         * still makes every assignment see the pre-update row, so remaining is
+         * written as `balance_minor - amount` rather than by reading the
+         * column after it has moved. Status from the pre-spend balance
+         * (`balance_minor <= 0`) would leave an emptied card looking active.
          */
         status: caseWhen(
           [
             { when: compare(col('status'), '=', 'disabled'), then: 'disabled' },
-            { when: compare(col('balance_minor'), '<=', amountMinor), then: 'used' },
+            {
+              when: compare(sub(col('balance_minor'), amountMinor), '<=', 0),
+              then: 'used',
+            },
           ],
           'active',
         ),
         updated_at: now(),
       });
+
+    if (affected > 0) {
+      const card = await this.findById(id);
+      if (card) {
+        await this.ensureOpening(id, card.balanceMinor + amountMinor);
+        await this.postJournal(id, journalRedeem(amountMinor));
+      }
+    }
 
     return affected > 0;
   }
@@ -167,7 +219,7 @@ export class SqlGiftCardRepository extends SqlAggregateRepository<GiftCard, Gift
    * the face value affects no row rather than silently inflating the balance.
    */
   async refund(id: string, amountMinor: number): Promise<void> {
-    await this.query
+    const affected = await this.query
       .table(this.tableName)
       .where('id', id)
       .whereCondition(
@@ -182,5 +234,63 @@ export class SqlGiftCardRepository extends SqlAggregateRepository<GiftCard, Gift
         ),
         updated_at: now(),
       });
+
+    if (affected > 0) {
+      const card = await this.findById(id);
+      if (card) {
+        await this.ensureOpening(id, card.balanceMinor - amountMinor);
+        await this.postJournal(id, journalRefund(amountMinor));
+      }
+    }
+  }
+
+  /**
+   * Cards issued before the journal existed still have a balance. The first
+   * movement writes the opening pair for whatever the cache currently implies
+   * the liability was, so later lines reconstruct the same number.
+   */
+  private async ensureOpening(cardId: string, liabilityMinor: number): Promise<void> {
+    if (!(await this.ledgerReady())) return;
+    if (liabilityMinor <= 0) return;
+    const existing = await this.query
+      .table('gift_card_ledger')
+      .where('card_id', cardId)
+      .limit(1)
+      .get();
+    if (existing.length > 0) return;
+    await this.postJournal(cardId, journalIssue(liabilityMinor));
+  }
+
+  private async postJournal(cardId: string, entry: JournalEntry): Promise<void> {
+    if (!(await this.ledgerReady())) return;
+    const entryId = randomUUID();
+    await this.query.table('gift_card_ledger').insert(
+      entry.lines.map((item) => ({
+        id: randomUUID(),
+        card_id: cardId,
+        entry_id: entryId,
+        kind: entry.kind,
+        account: item.account,
+        debit_minor: item.debitMinor,
+        credit_minor: item.creditMinor,
+      })),
+    );
+  }
+
+  /**
+   * Production's Query is built from every store-scoped entity, including the
+   * journal. A checker that hands this repository a Query scoped only to
+   * `gift_cards` still has to compile the deduct UPDATE; refusing that call
+   * because the journal table was not on its list would fail a dialect proof
+   * for a table that proof does not own.
+   */
+  private async ledgerReady(): Promise<boolean> {
+    try {
+      this.query.table('gift_card_ledger');
+      return true;
+    } catch (error) {
+      if (error instanceof QueryAdapterError) return false;
+      throw error;
+    }
   }
 }

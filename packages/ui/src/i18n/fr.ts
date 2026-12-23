@@ -1,12 +1,23 @@
 /**
  * UI · i18n/fr.ts
- * A deliberately PARTIAL second locale.
+ * The second locale — now complete but for one recorded exception.
  *
- * It exists to prove the fallback chain with something real rather than with a
- * test double: a French admin gets French where French exists and the English
- * sentence everywhere else, and no screen shows a blank or a raw key. It is not
- * a claim that this admin is translated into French — that is a content job,
- * not an engineering one, and the gap register says so.
+ * It began as a deliberately PARTIAL catalogue, there to prove the fallback
+ * chain with something real rather than with a test double. That framing has
+ * stopped being true and the header should not keep claiming it: 1295 of the
+ * admin's 1296 keys are French, and the one that is not is named in
+ * `apps/web/tests/i18n.test.mjs` with the reason it was left.
+ *
+ * The reason the gap closed late is worth keeping. A missing French key is
+ * INVISIBLE: the chain resolves `fr → en`, so a French merchant reads an English
+ * sentence on a French screen and nothing is logged — the fallback is silent by
+ * design, which is the property that makes a partial catalogue safe to ship and
+ * also the property that hides an incomplete one. It took a key-set diff of the
+ * two catalogues, not a screen or a translator call, to find the 130.
+ *
+ * What is NOT here is as deliberate as what is. Machine-to-machine replies, the
+ * brand lockup and a tenant's own sample values stay English by recorded
+ * decision, and this file is not where that gets reopened.
  * Layer: ui.
  */
 
@@ -36,6 +47,8 @@ export const FR: Catalogue = {
   'customers.add': 'Ajouter un client',
   'customers.column.name': 'Nom du client',
   'customers.column.status': 'Statut du compte',
+  // « Aucune coordonnée » s’accorde avec « coordonnée », féminin (**B77-002**).
+  'customers.noContact': 'Aucune coordonnée',
   'customers.views.all': 'Tous',
   'articles.title': 'Articles de blog',
   'articles.plural': 'articles',
@@ -381,6 +394,11 @@ export const FR: Catalogue = {
   'auth.invitationFailed': 'Cette invitation n’a pas fonctionné',
   'auth.emailConfirmed': 'Adresse courriel confirmée',
   'auth.twoStep': 'Vérification en deux étapes',
+  // « un des codes de récupération » s’accorde avec « code », « votre
+  // application » avec « application » : chaque phrase porte son propre nom
+  // (**B77-002**). Rien ici ne s’accorde avec la personne qui lit.
+  'auth.twoStep.sub.recovery': 'Saisissez un des codes de récupération que vous avez conservés.',
+  'auth.twoStep.sub.app': 'Saisissez le code à six chiffres de votre application d’authentification.',
   'auth.partnerStart': 'Comment souhaitez-vous démarrer comme partenaire ?',
   'auth.storeStart': 'Que pouvons-nous faire pour vous ?',
   'page.apiExplorer': 'Explorateur d’API',
@@ -409,7 +427,16 @@ export const FR: Catalogue = {
    * qui aurait exigé une élision que le catalogue ne peut pas décider.
    */
   'invitation.join': 'Rejoindre {name}',
+  // Aucune de ces deux phrases ne s’accorde avec la personne invitée.
+  'invitation.sub.choosePassword': 'Choisissez un mot de passe et vous aurez accès.',
+  'invitation.sub.accept': 'Acceptez l’invitation pour obtenir l’accès.',
   'page.app.apiHealth.titled': '{name} — Santé de l’API',
+  // Même forme que `apiHealth.titled` ci-dessus (**B82-015**).
+  'page.app.functions.titled': '{name} — Fonctions',
+  'page.app.versions.titled': '{name} — Versions',
+  // L’infinitif, comme « Choisir une boutique » et « Créer un catalogue ».
+  'page.app.updateAccess': 'Mettre à jour les accès',
+  'page.app.install': 'Installer l’application',
   'page.app.logs.sub': 'Chaque appel fait par {name} dans les {days} derniers jours',
   'page.app.webhooks.sub': 'Ce que {name} a demandé à recevoir, et ce qui a été reçu',
   'page.handleVersion.sub': '/{handle} · version {version}',
@@ -436,12 +463,27 @@ export const FR: Catalogue = {
   'banner.apps.merchantsInstall': 'Ce que les marchands installent',
   'banner.apps.sandbox': 'Ce que le bac à sable autorise',
   'banner.apps.notDeployed': 'Cette fonction n’a pas été déployée',
+  // « bloquée » s’accorde avec « action », qui est féminin ; « le marchand
+  // continue » ne s’accorde avec personne (**B77-002**).
+  'banner.apps.failureBlocks': 'Si votre fonction échoue, cette action est bloquée',
+  'banner.apps.failureAllows': 'Si votre fonction échoue, le marchand continue',
   'banner.apps.worthLooking': 'À regarder de près',
   'banner.platform.everyStore': 'Ceci s’applique à toutes les boutiques',
   'banner.explorer.realApi': 'Ceci est la véritable API',
   'banner.mailbox.unavailable': 'Indisponible',
   'banner.company.onHold': 'En attente',
   'banner.receiving.complete': 'Terminé',
+  /**
+   * Même phrase que `page.error.conflict` (« cette page ») et
+   * `themes.editor.conflict` (« ce modèle »), avec son propre nom à chaque
+   * fois : l’accord se décide sur le nom (**B77-002**).
+   *
+   * `banner.receiving.conflict` ne nomme rien, parce que cet écran sert à la
+   * fois les bons de commande et les transferts : il dit ce qui a changé
+   * plutôt que ce que c’était.
+   */
+  'banner.receiving.conflict': 'Quelqu’un d’autre a apporté des modifications',
+  'banner.metaobject.conflict': 'Quelqu’un d’autre a modifié cette entrée',
   'banner.create.opening': 'Ouverture de l’éditeur…',
   'banner.email.confirm': 'Confirmez votre adresse courriel',
   'banner.email.sent': 'Confirmation envoyée',
@@ -631,7 +673,7 @@ export const FR: Catalogue = {
   'nav.store.analytics': 'Analyses',
   'nav.store.onlineStore': 'Boutique en ligne',
   'nav.store.agentic': 'Agentique',
-  'nav.store.addApp': 'Ajouter',
+  'nav.store.add': 'Ajouter',
   'nav.store.settings': 'Paramètres',
   'nav.store.urlRedirects': 'Redirections d’URL',
   'nav.section.salesChannels': 'Canaux de vente',
@@ -675,6 +717,17 @@ export const FR: Catalogue = {
   'pages.plural': 'pages',
   'pages.singular': 'page',
   'pages.add': 'Ajouter une page',
+  // Les entrées du menu Ajouter. Chaque verbe s'accorde avec le genre de son
+  // propre nom — « une page », « un menu » — plutôt qu'avec une formule unique
+  // appliquée à tous les noms (B77-002).
+  'collections.add': 'Ajouter une collection',
+  'requests.add': 'Créer une demande',
+  'menus.add': 'Ajouter un menu',
+  'transfers.add': 'Créer un transfert',
+  'segments.add': 'Créer un segment',
+  'companies.add': 'Ajouter une entreprise',
+  'purchaseOrders.add': 'Créer un bon de commande',
+  'metaobjects.add': 'Ajouter une définition de métaobjet',
   'pages.column.title': 'Titre',
   'pages.column.status': 'Visibilité',
   'pages.views.published': 'Publiées',
@@ -1103,6 +1156,9 @@ export const FR: Catalogue = {
   'blogs.title': 'Blogs',
   'blogs.manage': 'Gérer les blogs',
   'blogs.subtitle': 'Les blogs qui regroupent vos articles, et leur nom.',
+  // « Aucun blog » / « Le premier » agree with `blog`, which is masculine, and
+  // nothing here agrees with the reader (**B77-002**).
+  'blogs.empty': 'Aucun blog pour l’instant. Le premier est créé dès que vous écrivez un article.',
   'blogs.field.title': 'Titre',
   'blogs.field.handle': 'Identifiant d’URL',
   'blogs.field.handle.help':
@@ -1489,4 +1545,521 @@ export const FR: Catalogue = {
   'team.field.userId': 'Identifiant utilisateur',
   'team.field.userId.help': 'Ils doivent déjà avoir un compte.',
   'team.field.role': 'Rôle',
+
+  /**
+   * Les 130 clés qui n’existaient qu’en anglais (**B82-00X**).
+   *
+   * Une marchande francophone atteignant l’une d’elles lisait de l’anglais sans
+   * qu’aucune trace ne soit écrite — le repli est silencieux par conception
+   * (**B71-002**). Traduites par écran plutôt qu’en vrac, parce qu’un vidage
+   * massif ne peut pas s’accorder : chaque phrase s’accorde avec SON nom, et
+   * c’est la leçon de **B77-002**. Les échantillons de données d’une boutique
+   * restent en anglais (**B67-003**), et aucun `{param}` ne transporte de
+   * l’anglais écrit par la plateforme (**B58-005**).
+   */
+
+  // Clients — colonnes, vues, filtres et valeurs de filtre
+  'customers.column.consent': 'Abonnement aux courriels',
+  'customers.column.orders': 'Commandes',
+  'customers.column.spent': 'Montant dépensé',
+  'customers.views.subscribed': 'Abonnés aux courriels',
+  'customers.views.active': 'Avec un compte',
+  'customers.filters.status': 'Statut du compte',
+  'customers.filters.consent': 'Abonnement aux courriels',
+  /**
+   * Valeurs du filtre « Statut du compte » : elles s’accordent avec *le compte*,
+   * le nom que porte leur propre colonne, et non avec la personne.
+   *
+   * **B82-032.** « Invité » était la seule des quatre à ne pas y parvenir, et
+   * pour deux raisons. D’abord le genre : le participe s’accorde avec la
+   * personne invitée, ce que le standard du projet refuse (voir
+   * `members.status.*` et `organization.users.removed.body`). Ensuite le sens :
+   * « compte invité » se lit en français comme un compte d’invité, c’est-à-dire
+   * l’inverse de ce qui est décrit. « Invitation envoyée » nomme l’invitation,
+   * s’accorde avec elle, et dit exactement ce qui s’est passé — le même mot que
+   * `members.status.pending`, pour le même motif.
+   */
+  'customers.status.active': 'Actif',
+  'customers.status.invited': 'Invitation envoyée',
+  'customers.status.declined': 'Refusé',
+  'customers.status.disabled': 'Désactivé',
+  'customers.consent.subscribed': 'Abonné',
+  // `notSubscribed`, et non `no` : la valeur transmise est `not-subscribed`, et
+  // le filtre et la cellule résolvent désormais la MÊME clé (**B82-019**).
+  'customers.consent.notSubscribed': 'Non abonné',
+  'customers.consent.pending': 'En attente',
+  'customers.consent.unknown': 'Inconnu',
+
+  // Produits — archivage
+  'products.archive.pending': 'Archivage…',
+  'products.archive.body.one':
+    'Un produit archivé est masqué sur votre boutique en ligne. Il reste dans la vue Archivés, et son statut peut être rétabli.',
+  'products.archive.body.many':
+    'Les produits archivés sont masqués sur votre boutique en ligne. Ils restent dans la vue Archivés, et leur statut peut être rétabli.',
+  'products.archive.failed': 'Impossible d’archiver.',
+  /**
+   * « Archivés : {done} sur {total} » plutôt que « Archivé {done} sur {total} » :
+   * la forme avec deux-points n’a pas à s’accorder avec un nombre qui peut
+   * valoir 1 (**B77-002**).
+   */
+  'products.archive.partial': 'Archivés : {done} sur {total}. {detail}',
+  'products.archive.rest': 'Les autres n’ont pas été archivés.',
+
+  // Pages — liste
+  'pages.column.url': 'URL',
+  'pages.column.published': 'Publiée le',
+  /**
+   * « Toutes » pour des pages, « Tous » pour des clients : la même vue « All »
+   * ne peut pas avoir une seule traduction (**B77-002**).
+   */
+  'pages.views.all': 'Toutes',
+  'pages.filters.status': 'Visibilité',
+  'pages.status.published': 'Publiée',
+  'pages.status.draft': 'Brouillon',
+
+  // Articles de blog — un article est masculin, une page est féminine
+  'articles.singular': 'article',
+  'articles.filters.status': 'Visibilité',
+  'articles.status.published': 'Publié',
+  'articles.status.draft': 'Brouillon',
+
+  // Messages de contact
+  'messages.singular': 'message',
+  'messages.column.body': 'Message',
+  'messages.column.status': 'Statut',
+  'messages.column.received': 'Reçu le',
+  'messages.filters.status': 'Statut',
+  'messages.status.read': 'Lu',
+  'messages.status.replied': 'Répondu',
+  'messages.status.spam': 'Indésirable',
+
+  // Commandes — l’absence de valeur dans une cellule
+  'orders.column.empty': '—',
+
+  // Page — l’éditeur
+  'page.untitled': 'Page sans titre',
+  'page.viewOnStore': 'Voir sur votre boutique',
+  'page.reload': 'Recharger',
+  'page.field.content.help':
+    'Une page publiée ne peut pas être vide. La mise en forme est enregistrée en HTML.',
+  'page.field.handle.help':
+    'Les anciens liens continuent de fonctionner : renommer ajoute une redirection, listée sous Boutique en ligne → Redirections d’URL.',
+  'page.images.insert': 'Insérer une image',
+  'page.images.close': 'Fermer le sélecteur d’images',
+  'page.images.empty':
+    'Téléversez une image dans Contenu → Fichiers pour pouvoir en insérer une ici.',
+  'page.error.save': 'Impossible d’enregistrer',
+  'page.error.duplicate': 'Impossible de dupliquer cette page',
+  'page.error.conflict': 'Quelqu’un d’autre a modifié cette page',
+  /**
+   * `{removed}` transporte des noms de balises et d’attributs — `script`,
+   * `onerror`, `a[href]` — que la plateforme n’a pas écrits comme de la prose
+   * et qui ne se traduisent pas.
+   */
+  'page.sanitised.body':
+    'Enregistré, sans {removed}. Le corps d’une page est rendu tel quel sur votre boutique en ligne : les scripts, les intégrations et les gestionnaires d’événements ne peuvent donc pas être enregistrés.',
+  'page.visibility.firstPublished': 'Première publication le {date}',
+  'page.schedule.set': 'Mise en ligne le {date}. Les heures sont celles de votre navigateur.',
+  'page.schedule.empty':
+    'Laissez vide pour publier manuellement. Les heures sont celles de votre navigateur.',
+  'page.template.note':
+    'Chaque page utilise le modèle par défaut du thème. En choisir un autre ne fait pas partie de cette installation.',
+
+  // Page — versions et historique
+  'page.versions.empty':
+    'Aucune version enregistrée pour le moment. Chaque enregistrement conservera désormais une copie du titre et du contenu, à laquelle vous pourrez revenir.',
+  'page.versions.version': 'Version {number}',
+  'page.versions.current': 'Actuelle',
+  'page.versions.restoredFrom': 'Restaurée depuis la version {version}',
+  'page.versions.hide': 'Masquer',
+  'page.versions.empty.body': '(vide)',
+  'page.history.empty':
+    'Rien d’enregistré pour le moment. Les modifications faites à partir de maintenant figureront ici.',
+  'page.history.note':
+    'Un relevé de ce qui a changé, et quand. Le texte lui-même vit dans Versions ci-dessus — les modifications faites avant que les versions soient conservées ont une ligne ici et rien vers quoi revenir.',
+
+  // Éditeur de texte enrichi
+  'richtext.list.title': 'Liste à puces',
+  'richtext.preview.note': 'Aperçu — voici ce que votre boutique en ligne affichera',
+
+  /**
+   * Fiche de recherche — le panneau est partagé par les pages, les collections
+   * et les articles de blog, donc « Masqué » ne peut s’accorder avec aucun des
+   * trois : `page.seo.hidden` est une locution sans participe accordé.
+   */
+  'page.seo.title': 'Fiche de recherche',
+  'page.seo.description':
+    'Comment cette page apparaît dans les résultats de recherche. Laissez un champ vide et le titre et le contenu de la page sont utilisés.',
+  'page.seo.pageTitle': 'Titre de la page',
+  'page.seo.metaDescription': 'Méta-description',
+  'page.seo.canonical': 'URL canonique',
+  'page.seo.canonical.help':
+    'Facultatif. Indiquez l’original aux moteurs de recherche lorsque cette page en duplique une.',
+  'page.seo.noIndex': 'Masquer des moteurs de recherche',
+  'page.seo.noIndex.help':
+    'Ajoute noindex. La page reste accessible à toute personne qui en connaît l’adresse.',
+  'page.seo.noFollow': 'Ne pas suivre les liens de cette page',
+  'page.seo.hidden': 'Hors des résultats de recherche',
+  'page.seo.save': 'Enregistrer la fiche de recherche',
+
+  // Organisation — nom et accès en lecture seule
+  'organization.name.help': 'Ce que le personnel voit au-dessus de chaque boutique de cette organisation.',
+  'organization.readOnly': 'Votre accès permet de consulter ceci mais pas de le modifier.',
+  'organization.counts.stores.one': '1 boutique',
+  'organization.rename.failed': 'Impossible de renommer cette organisation.',
+  'organization.failed': 'Cela n’a pas fonctionné.',
+
+  // Organisation — entités juridiques
+  'organization.entities.description':
+    'Les entreprises juridiques sous lesquelles cette organisation opère. Une boutique appartient à l’une d’elles, ce qui détermine qui facture un client et où la taxe est due.',
+  'organization.entities.empty':
+    'Aucune entité enregistrée. Les boutiques d’ici ne sont pas encore rattachées à une entreprise juridique.',
+  'organization.entities.failed': 'Impossible d’ajouter cette entreprise.',
+  'organization.entities.save': 'Ajouter l’entreprise',
+  'organization.entities.cancel': 'Annuler',
+  'organization.entities.type': 'Type d’entreprise',
+  /**
+   * Les formes juridiques citées en exemple restent telles quelles : ce sont des
+   * valeurs qu’une entreprise porte, pas de la prose (**B67-003**).
+   */
+  'organization.entities.type.help': 'Facultatif — Corporation, GmbH, Private company.',
+  'organization.entities.tax': 'Immatriculation fiscale',
+  'organization.entities.tax.help':
+    'Facultatif. Une entreprise qui ne s’est pas encore immatriculée est un état valide.',
+  'organization.entities.taxOnFile': 'Numéro fiscal enregistré',
+  'organization.entities.invoiceHelp': 'Ce qui apparaît sur les factures.',
+  /** Une entité est féminine, un produit est masculin — d’où « Archivée » ici. */
+  'organization.entities.archived': 'Archivée',
+  'organization.entities.archive': 'Archiver',
+  'organization.entities.restore': 'Restaurer',
+  'organization.entities.none': 'Aucune entité',
+
+  // Organisation — les personnes qui y ont un accès
+  'organization.users.description':
+    'Toute personne ayant un accès dans cette organisation. Quelqu’un qui peut atteindre trois boutiques est une seule personne ici, et non trois lignes.',
+  'organization.users.empty': 'Personne n’a encore d’accès dans cette organisation.',
+  'organization.users.hidden': 'Votre accès ne permet pas de voir qui d’autre y a accès.',
+  'organization.users.noRole': 'Aucun rôle',
+  'organization.users.stores.one': '1 boutique',
+  'organization.users.stores.many': '{count} boutiques',
+  /**
+   * Le sujet est une personne : la phrase ne porte donc aucun participe accordé
+   * (« n’a plus accès » et non « a été retiré·e »).
+   */
+  'organization.users.removed.body':
+    '{name} n’a plus accès, et toute session ouverte a été fermée.',
+  'organization.users.remove.failed': 'Impossible de retirer cette personne.',
+
+  // Organisation — invitations
+  'organization.invitations.description':
+    'Une invitation envoie un lien par courriel. Personne n’obtient d’accès avant de l’avoir suivi — jusque-là, l’invitation figure ici et peut être retirée.',
+  'organization.invitations.empty': 'Aucune invitation en attente.',
+  'organization.invitations.role': 'Peut agir en tant que',
+  'organization.invitations.sent.body':
+    'Nous avons écrit à {email}. Cette personne apparaîtra parmi vos collègues dès qu’elle aura accepté.',
+  'organization.invitations.cannot': 'Votre accès ne permet pas d’inviter des personnes.',
+  'organization.invitations.noRoles':
+    'Cette organisation n’a aucun rôle à attribuer : il n’y a donc encore rien à quoi inviter quelqu’un.',
+  'organization.invitations.oneRole':
+    'Cette organisation n’a qu’un seul rôle, et il permet de gérer l’organisation. Tant qu’il n’existe pas de rôles plus restreints, toute personne que vous invitez pourra faire tout ce que vous faites.',
+  /**
+   * Ces deux badges s’affichent à côté du NOM d’une personne. « Invité » aurait
+   * choisi un genre pour elle, donc la phrase s’accorde avec l’invitation.
+   */
+  'organization.invitations.invited': 'Invitation envoyée',
+  'organization.invitations.withdrawn': 'Invitation retirée',
+  'organization.invitations.withdraw': 'Retirer',
+  'organization.invitations.invitedBy': 'invitation envoyée par {name}',
+  'organization.invitations.failed': 'Impossible d’envoyer cette invitation.',
+  'organization.invitations.withdraw.failed': 'Impossible de retirer cette invitation.',
+
+  // Organisation — ce qui n’existe pas encore
+  'organization.missing.body':
+    'La politique de sécurité de l’organisation — durée des sessions, exigences de double authentification, règles d’adresses IP — ne fait pas partie de cette installation.',
+
+  // Organisation — rôles
+  'organization.roles.description':
+    'Ce qu’un collègue peut faire. Les rôles intégrés ne peuvent pas être modifiés ; créez le vôtre pour quelque chose de plus restreint.',
+  /** `{permissions}` et `{people}` sont des nombres, jamais des mots. */
+  'organization.roles.summary': '{permissions} permissions · {people} titulaires',
+  'organization.roles.name': 'Nom du rôle',
+  'organization.roles.choose': 'Choisissez ce que ce rôle permet de faire.',
+  'organization.roles.notYours': 'vous ne l’avez pas vous-même',
+  'organization.roles.edit': 'Modifier',
+  'organization.roles.cancelEdit': 'Annuler',
+  'organization.roles.save': 'Enregistrer le rôle',
+  'organization.roles.editing':
+    'Modification d’un rôle existant. L’enregistrement remplace ce qu’il permet de faire.',
+  'organization.roles.failed': 'Impossible d’enregistrer ce rôle.',
+
+  /**
+   * Statuts et genres lus directement sur un DTO (**B82-019**).
+   *
+   * Chaque mot s’accorde avec SON PROPRE nom, jamais avec une formule
+   * (**B77-002**) — et le nom change d’une famille à l’autre :
+   *
+   *   catalogue, bon de commande, transfert, frais, point de terminaison  → masculin
+   *   entreprise, application, boutique, collection, entrée, livraison,
+   *   fonction, décision                                                 → féminin
+   *
+   * C’est exactement pourquoi il n’y a pas de `statut.actif` partagé ici : le
+   * même mot anglais `Active` s’écrit « Actif » pour un point de terminaison et
+   * « Active » pour une boutique, et une clé commune serait fausse une fois sur
+   * deux.
+   *
+   * Les clés sont en camelCase là où la valeur transmise porte un tiret ou un
+   * souligné (`on-hold` → `onHold`) : `KEY_SHAPED` n’accepte ni l’un ni
+   * l’autre.
+   */
+  // « catalogue » — masculin.
+  'catalogs.status.draft': 'Brouillon',
+  'catalogs.status.published': 'Publié',
+  'catalogs.status.archived': 'Archivé',
+
+  // « entreprise » — féminin (voir `companies.add`).
+  'companies.status.active': 'Active',
+  'companies.status.onHold': 'En attente',
+  'companies.status.closed': 'Fermée',
+
+  // « entrée » — féminin (voir `metaobject.entriesUsing.one`).
+  'metaobject.status.draft': 'Brouillon',
+  'metaobject.status.published': 'Publiée',
+
+  // « collection » — féminin.
+  'collections.type.manual': 'Manuelle',
+  'collections.type.automated': 'Automatisée',
+
+  /**
+   * Le tri des produits — un SECOND énuméré sur la même liste (**B82-019**).
+   *
+   * `sortOrder` et `type` partagent la valeur `manual` : une fois la colonne
+   * « Type » traduite, la colonne de tri voisine affichait encore `manual`, sur
+   * la même ligne. Deux vocabulaires, deux familles de clés — et ici « Manuel »
+   * se rapporte au tri, pas à la collection, donc le mot n’est pas le même
+   * qu’au-dessus.
+   */
+  'collections.sortOrder.manual': 'Manuel',
+  'collections.sortOrder.bestSelling': 'Meilleures ventes',
+  'collections.sortOrder.titleAsc': 'Titre de A à Z',
+  'collections.sortOrder.titleDesc': 'Titre de Z à A',
+  'collections.sortOrder.priceAsc': 'Prix croissant',
+  'collections.sortOrder.priceDesc': 'Prix décroissant',
+  'collections.sortOrder.createdDesc': 'Les plus récents',
+
+  // « point de terminaison » — masculin ; « livraison » — féminin. Deux noms
+  // sur le même écran, et c’est pour cela que ce sont deux familles de clés.
+  'webhooks.status.active': 'Actif',
+  'webhooks.status.paused': 'En pause',
+  'webhooks.status.disabled': 'Désactivé',
+  'webhooks.deliveries.status.pending': 'En attente',
+  'webhooks.deliveries.status.delivered': 'Livrée',
+  'webhooks.deliveries.status.failed': 'Échouée',
+  'webhooks.deliveries.status.dead': 'Abandonnée',
+
+  // « frais » — masculin (voir `page.activeCharges` : « Frais actifs »).
+  'charges.status.pending': 'En attente',
+  'charges.status.active': 'Actif',
+  'charges.status.declined': 'Refusé',
+  'charges.status.cancelled': 'Annulé',
+  'charges.status.expired': 'Expiré',
+
+  // « application » — féminin (voir `page.installedApps`).
+  'apps.status.draft': 'Brouillon',
+  'apps.status.published': 'Publiée',
+  'apps.status.suspended': 'Suspendue',
+
+  // « fonction » — féminin (voir `banner.apps.notDeployed`).
+  'functions.status.active': 'Active',
+  'functions.status.disabled': 'Désactivée',
+
+  // « décision » — féminin.
+  'scopeReview.decision.approved': 'Approuvée',
+  'scopeReview.decision.denied': 'Refusée',
+  'scopeReview.decision.waiting': 'En attente',
+
+  // « bon de commande » et « transfert » sont tous deux masculins, donc un seul
+  // jeu de mots convient aux deux moitiés de cet écran.
+  'receiving.status.draft': 'Brouillon',
+  'receiving.status.ordered': 'Commandé',
+  'receiving.status.partial': 'Partiellement reçu',
+  'receiving.status.received': 'Reçu',
+  'receiving.status.cancelled': 'Annulé',
+  'receiving.status.inTransit': 'En transit',
+
+  // « boutique » — féminin.
+  'stores.type.live': 'En ligne',
+  'stores.type.development': 'Développement',
+  'stores.type.clientTransfer': 'Transfert au client',
+  'stores.type.passwordProtected': 'Protégée par mot de passe',
+  'stores.status.active': 'Active',
+  'stores.status.paused': 'En pause',
+  'stores.status.closed': 'Fermée',
+
+  /**
+   * Un siège, nommé par l’ACCÈS et non par la personne qui l’occupe.
+   *
+   * `team.invited` dit « Invitée », ce qui attribue un genre à la personne
+   * invitée. Le sujet est ici une personne : ces mots disent donc ce qui est
+   * vrai de son accès — envoyé, actif, retiré — et ne s’accordent avec rien
+   * qui la concerne.
+   */
+  'members.status.active': 'Accès actif',
+  'members.status.pending': 'Invitation envoyée',
+  'members.status.revoked': 'Accès retiré',
+
+  // Une colonne booléenne : `EntityList` écrivait « Yes » / « No » dans toutes
+  // les langues.
+  'common.yes': 'Oui',
+  'common.no': 'Non',
+
+  /**
+   * Les mots qu’une ROUTE de liste déclare (**B82-029**).
+   *
+   * En-têtes de colonnes, options de facettes et noms des vues enregistrées.
+   * Chaque jeu s’accorde avec SON PROPRE nom (**B77-002**) : « Toutes » pour
+   * les demandes, les collections et les entreprises, « Tous » pour les bons de
+   * commande, les transferts, les segments et les menus. Une seule clé
+   * partagée serait fausse une fois sur deux.
+   */
+  'requests.singular': 'demande',
+  'requests.plural': 'demandes',
+  'requests.column.reference': 'Demande',
+  'requests.column.status': 'Statut',
+  'requests.column.items': 'Articles',
+  'requests.column.subtotal': 'Sous-total',
+  'requests.filters.status': 'Statut',
+  'requests.views.all': 'Toutes',
+  'requests.views.toQuote': 'À chiffrer',
+  'requests.views.awaitingReply': 'En attente de réponse',
+
+  /**
+   * Les statuts d’une demande tels qu’une PASTILLE les affiche (**B82-032**).
+   *
+   * `request.status.*` reste en minuscules : ces mots sont insérés dans « Une
+   * demande {status} ne peut pas être modifiée. » Ici les mêmes mots portent
+   * une majuscule, comme toutes les autres pastilles de l’administration, et
+   * s’accordent avec « demande », qui est féminin.
+   */
+  'requests.status.draft': 'Brouillon',
+  'requests.status.submitted': 'Soumise',
+  'requests.status.quoted': 'Chiffrée',
+  'requests.status.accepted': 'Acceptée',
+  'requests.status.declined': 'Refusée',
+  'requests.status.expired': 'Expirée',
+  'requests.status.cancelled': 'Annulée',
+
+  // « bon de commande » — masculin.
+  'purchaseOrders.singular': 'bon de commande',
+  'purchaseOrders.plural': 'bons de commande',
+  'purchaseOrders.column.reference': 'Bon de commande',
+  'purchaseOrders.column.supplier': 'Fournisseur',
+  'purchaseOrders.column.status': 'Statut',
+  'purchaseOrders.column.expected': 'Attendu le',
+  'purchaseOrders.column.destination': 'Destination',
+  'purchaseOrders.column.items': 'Articles',
+  'purchaseOrders.filters.status': 'Statut',
+  'purchaseOrders.views.all': 'Tous',
+  'purchaseOrders.views.open': 'Ouverts',
+  // Nomme son propre nom — « date » — plutôt que de s’accorder avec le libellé
+  // de la colonne, qui ne dit pas de quoi il parle.
+  'purchaseOrders.expectedNotSet': 'Aucune date',
+
+  // « transfert » — masculin.
+  'transfers.singular': 'transfert',
+  'transfers.plural': 'transferts',
+  'transfers.column.reference': 'Transfert',
+  'transfers.column.status': 'Statut',
+  'transfers.column.items': 'Articles',
+  'transfers.column.origin': 'De',
+  'transfers.column.destination': 'À',
+  'transfers.filters.status': 'Statut',
+  'transfers.views.all': 'Tous',
+
+  // « collection » — féminin.
+  'collections.singular': 'collection',
+  'collections.plural': 'collections',
+  'collections.column.title': 'Titre',
+  'collections.column.type': 'Type',
+  'collections.column.sortOrder': 'Tri des produits',
+  'collections.filters.type': 'Type de collection',
+  'collections.views.all': 'Toutes',
+
+  // « entreprise » — féminin.
+  'companies.singular': 'entreprise',
+  'companies.plural': 'entreprises',
+  'companies.column.name': 'Entreprise',
+  'companies.column.status': 'Statut',
+  'companies.column.locations': 'Établissements',
+  'companies.column.contacts': 'Contacts',
+  'companies.filters.status': 'Statut du compte',
+  'companies.views.all': 'Toutes',
+
+  // « segment » — masculin. « Toutes les conditions » s’accorde avec
+  // « conditions », qui est écrit dans la phrase : ce n’est pas une formule.
+  'segments.singular': 'segment',
+  'segments.plural': 'segments',
+  'segments.column.name': 'Segment',
+  'segments.column.match': 'Correspondances',
+  'segments.filters.match': 'Correspondance des conditions',
+  'segments.match.all': 'Toutes les conditions',
+  'segments.match.any': 'N’importe quelle condition',
+  'segments.views.all': 'Tous',
+
+  // « article » — masculin.
+  'articles.column.title': 'Titre',
+  'articles.column.published': 'Publié le',
+  'articles.views.all': 'Tous',
+  'articles.views.draft': 'Brouillons',
+
+  // « type de contenu » — masculin.
+  'metaobjects.singular': 'type de contenu',
+  'metaobjects.plural': 'types de contenu',
+  'metaobjects.column.name': 'Nom',
+  'metaobjects.column.type': 'Type',
+  'metaobjects.column.description': 'Description',
+  'metaobjects.views.all': 'Tous',
+
+  // « menu » — masculin.
+  'menus.singular': 'menu',
+  'menus.plural': 'menus',
+  'menus.column.title': 'Titre',
+  'menus.column.handle': 'Identifiant d’URL',
+  'menus.views.all': 'Tous',
+
+  // « message » — masculin.
+  'messages.views.all': 'Tous',
+
+  // Les deux tableaux de bord qui ne sont pas l’accueil (**B82-028**). Leur
+  // sous-titre passait par `storeName`, le nom de la boutique.
+  'page.analytics.sub': 'Ce qui s’est passé',
+  'page.growth.sub': 'Ce qui demande votre attention',
+
+  // La note sous chaque carte de connexion (**B82-028**).
+  'auth.needHelp.store':
+    'Besoin d’aide ? Communiquez avec la personne propriétaire ou responsable de la boutique.',
+  /**
+   * Aucun participe ne s’accorde avec la personne qui lit (**B77-002**, et la
+   * même règle que `organization.users.removed.body` plus haut) : « la personne
+   * à l’origine de votre invitation » plutôt que « qui vous a invité·e », et
+   * « votre session est déjà ouverte » plutôt que « vous êtes déjà connecté·e ».
+   */
+  'auth.needHelp.inviter':
+    'Besoin d’aide ? Communiquez avec la personne à l’origine de votre invitation.',
+  'auth.signedIn': 'Votre session est déjà ouverte.',
+  'auth.logOut': 'Se déconnecter',
+  'partnerStart.create': 'Créer et configurer une nouvelle organisation partenaire',
+  'partnerStart.join': 'Rejoindre une organisation partenaire existante',
+  'partnerStart.join.help':
+    'On rejoint une organisation sur invitation : demandez-en une à une personne qui l’administre.',
+  // Les deux pages SERVEUR vers lesquelles un courriel renvoie (**B82-028**).
+  'auth.emailConfirmed.done': 'Rien d’autre à faire. Vous pouvez fermer cet onglet.',
+  'auth.emailConfirmed.resend':
+    'Connectez-vous : vous pourrez en demander un autre depuis les paramètres de votre compte.',
+  'auth.invitation.oneUse':
+    'Une invitation expire, ne sert qu’une seule fois et peut être retirée. Demandez-en une nouvelle.',
+  'auth.goToSignIn': 'Aller à la connexion',
+  'invitation.organization.unnamed': 'votre organisation',
+  // Le sujet est une organisation, pas une personne : rien à accorder.
+  'partners.organization.unnamed': 'Cette organisation',
+  'partners.overview.unnamed': 'Vue d’ensemble',
 };

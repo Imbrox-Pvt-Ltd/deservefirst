@@ -14,7 +14,7 @@
  * Layer: web.
  */
 
-import { Badge, BlockStack, InlineStack, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
+import { Badge, BlockStack, enumLabel, InlineStack, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
 
 export interface StaffMemberDto {
   readonly userId: string;
@@ -48,7 +48,12 @@ export function StaffSettings({ staff }: { readonly staff: readonly StaffMemberD
                     <Text as="h3" variant="headingSm">
                       {member.name ?? member.email}
                     </Text>
-                    {member.status === 'active' ? null : <Badge>{member.status}</Badge>}
+                    {/* Live, unlike the organisation screen's equivalent: the
+                        staff repository has no status predicate, so a pending
+                        or revoked seat really does reach this badge. */}
+                    {member.status === 'active' ? null : (
+                      <Badge>{enumLabel(t, 'members.status', member.status)}</Badge>
+                    )}
                   </InlineStack>
                   <Text as="p" tone="subdued" variant="bodySm">
                     {member.email}

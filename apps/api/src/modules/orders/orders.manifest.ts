@@ -255,6 +255,28 @@ export const ordersManifest: ModuleManifest = {
     { key: 'orders.read', label: 'View requests', description: 'Open the request list and read requests.', categories: ['organization', 'store', 'point-of-sale'] },
     { key: 'orders.manage', label: 'Manage requests', description: 'Create and edit requests.', categories: ['organization', 'store'] },
     { key: 'orders.quote', label: 'Send quotes', description: 'Price a request and send the quote to the buyer.', categories: ['organization', 'store'] },
+
+    /**
+     * Three acts on a request that has already been placed (**B82-008**).
+     *
+     * `orders.manage` above covers creating and editing a request while it is
+     * still being put together. These are deliberately separate because each is
+     * something a merchant may want to withhold on its own: the person who
+     * packs the boxes is rarely the person allowed to cancel the sale. The
+     * seeded store-administrator role already granted all of them from the auth
+     * catalogue while no manifest declared them, and the categories are copied
+     * from that catalogue so no role's grant changes.
+     *
+     * `orders.refund` is the fourth of the set and is NOT here. This manifest
+     * may not name a refund at all — ADR 0004 keeps the workflows around an
+     * order in Phase 3, and the module's own test enforces it — so the
+     * permission is declared by `payments`, which is the module money actually
+     * moves through. Declaring it here to keep the four together would have
+     * meant quietly reopening a phase boundary to tidy up a list.
+     */
+    { key: 'orders.edit', label: 'Edit a placed request', description: 'Change the lines, quantities or prices on a request after the buyer has already sent it.', categories: ['point-of-sale', 'store'] },
+    { key: 'orders.cancel', label: 'Cancel a request', description: 'Stop a request from going any further. Money already taken stays where it is until somebody sends it back.', categories: ['point-of-sale', 'store'] },
+    { key: 'orders.fulfill', label: 'Fulfil a request', description: 'Mark what has been picked, packed and shipped, and print the labels that go with it.', categories: ['point-of-sale', 'store'] },
   ],
 
   settings: [

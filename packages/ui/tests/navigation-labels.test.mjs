@@ -39,7 +39,7 @@ import { test } from 'node:test';
 
 import { EN } from '../dist/i18n/en.js';
 import { FR } from '../dist/i18n/fr.js';
-import { createTranslator } from '../dist/i18n/translate.js';
+import { createTranslator, enumLabel } from '../dist/i18n/translate.js';
 import { SETTINGS_NAV, SETTINGS_ORG_NAV, coreNavigation, corePartnerNavigation, coreDeveloperNavigation } from '../dist/navigation.js';
 
 const ROOT = new URL('../../../', import.meta.url).pathname;
@@ -53,7 +53,14 @@ function declarations() {
     }
   };
 
-  walk(readFileSync(join(ROOT, 'packages/ui/src/navigation.ts'), 'utf8'), 'navigation.ts');
+  // The model moved to contracts (B82-013) so the API could read the core rail;
+  // `packages/ui/src/navigation.ts` is now a re-export. This walk reads the file
+  // as TEXT, so it has to follow — pointed at the shim it found 26 declarations
+  // instead of the whole rail and the assertion caught it.
+  walk(
+    readFileSync(join(ROOT, 'packages/contracts/src/navigation.ts'), 'utf8'),
+    'contracts/navigation.ts',
+  );
   for (const file of manifests()) walk(readFileSync(file, 'utf8'), file);
   return found;
 }
@@ -441,6 +448,20 @@ function carriesCopy(literal) {
  * did say "string" would still be caught.
  */
 const TYPE_CHECK = /typeof\s+[\w.$[\]]+\s*[=!]==?\s*(['"])\w+\1/g;
+
+/**
+ * The same allowance as `TYPE_CHECK`, generalised to any comparison.
+ *
+ * `typeof x === 'string'` is one instance of a bigger shape: a literal on the
+ * right of an equality operator is a value being TESTED, never a sentence
+ * being shown. `title={x.onFailure === 'deny' ? … : …}` is the case that
+ * forced this (**B82-015**) — the enum operand was the widened rule's only
+ * false positive in the whole tree.
+ *
+ * By SHAPE rather than by value, so a banner that really did say "deny" to a
+ * reader is still caught: what is removed is the comparison, not the word.
+ */
+const COMPARISON = /[=!]==?\s*(['"])[^'"]*\1/g;
 
 /** Every string and template literal inside one expression, quotes included. */
 function literalsIn(expression) {
@@ -1119,11 +1140,21 @@ test('the state vocabulary is in both catalogues, and shared shapes share keys',
  * the repo-wide rule, with nothing to delete.
  */
 const TITLED_FILES_EXCLUDED = [
-  // Server components: the kit's `Page` renders `{title}` raw, and a hook is
-  // not available in a page. Dated (**B81-001**) rather than fixed by widening
-  // a primitive every screen draws.
-  'apps/web/app/store/[handle]/content/blogs/page.tsx',
-  'apps/web/app/account/security/page.tsx',
+  /**
+   * EMPTY, and that is the point (**B81-001** / **B82-014**).
+   *
+   * It held two server pages on the recorded reason that `useTranslate` is a
+   * client hook, so a route could not translate its own title. The reason was
+   * false: `kit/Page` is `'use client'` and already calls the hook. It was also
+   * beside the point — the fix was never in the primitive. The route keeps the
+   * fetch, a client component owns the heading, and that is the split
+   * `ErrorState` has used since **B38-002** and `blogs/[id]` → `BlogDetail`
+   * uses today.
+   *
+   * Kept as an empty list rather than deleted: the next pack that wants to date
+   * a file should have to add it here, in public, with a reason — which is the
+   * mechanism that made this one findable.
+   */
 ];
 
 /**
@@ -1146,6 +1177,43 @@ const TITLED_FILES_EXCLUDED = [
  */
 const SAMPLE_ATTRIBUTES = new Set(['placeholder']);
 
+/**
+ * The attributes an admin screen carries copy in — the NAME axis (**B82-028**).
+ *
+ * The rule below used to spell `(title|subtitle|placeholder)` inline, and that
+ * is the whole of B82-028: three earlier holes in this family were all on the
+ * VALUE axis — how English is spelled inside an attribute — and were each fixed
+ * by making the value test cleverer. `pageNote` was on the axis NO rule
+ * enumerates. Ten call sites and two sentences sat under every sign-in card in
+ * the product, in plain double quotes, and the rule reported the tree clean
+ * because the attribute was not one of the three it had been told to look at.
+ *
+ * So the set is named, and named ONCE, rather than written inline in a regex:
+ *
+ *   - it is a constant somebody adding a copy-carrying prop to the admin can
+ *     find, which an inline alternation in the middle of a 100-line test is
+ *     not;
+ *   - it sits next to `COPY_PROP`, the design system's version of the same
+ *     judgement, so the two lists are read together and a hole in one is
+ *     visible beside the other. They are deliberately NOT one constant: this
+ *     side also polices `subtitle`, `pageNote` and `createLabel`, which exist
+ *     only in this admin's own components, and merging them would make the
+ *     design-system rule fail on props it has never heard of.
+ *
+ * `createLabel` joined at the same time as `pageNote` and for the same reason —
+ * eight list routes wrote `createLabel="Create purchase order"` while the key
+ * `purchaseOrders.add` already said it in both languages, and no rule looked.
+ *
+ * An enumeration is still an enumeration, and it can still be short by one. The
+ * answer to THAT is the route-layer rule at the bottom of this file, which
+ * enumerates what is NOT copy instead — but only where every name can be
+ * accounted for. Here, repo-wide across `apps/web`, that is not yet true:
+ * `heading`, `description` and `detail` carry empty-state prose whose bodies
+ * are English too (**B81-005**), and adding them would make the rule red on a
+ * layer this pack did not migrate.
+ */
+const COPY_ATTRIBUTE_NAMES = ['title', 'subtitle', 'pageNote', 'createLabel', 'placeholder'];
+
 test('no screen writes an English title into its own markup', () => {
   /**
    * **B73-003**, dated by Batch 73 and left standing by Batches 74 and 80 —
@@ -1164,7 +1232,12 @@ test('no screen writes an English title into its own markup', () => {
    * setters, this one reads JSX attributes, and merging them would produce one
    * rule with two exemption lists instead of two rules with none.
    */
-  const OPEN = /<([A-Z][A-Za-z]*)\b/g;
+  /**
+   * Component tags AND intrinsic ones. The rule read `<[A-Z]…` only, so a
+   * plain `<input title={…}>` or `<abbr title="…">` was outside it — nothing
+   * in the tree has one today, which is exactly when to widen it.
+   */
+  const OPEN = /<([A-Za-z][A-Za-z0-9]*)\b/g;
   const excluded = new Set(TITLED_FILES_EXCLUDED);
 
   const offenders = [];
@@ -1183,36 +1256,400 @@ test('no screen writes an English title into its own markup', () => {
         else if (char === '>' && depth === 0) break;
       }
 
-      for (const attr of source.slice(tag.index, i).matchAll(/\b(title|subtitle|placeholder)="([^"]+)"/g)) {
-        if (SAMPLE_ATTRIBUTES.has(attr[1])) continue;
-        if (!/[A-Za-z]{2}/.test(attr[2]) || KEY_SHAPED.test(attr[2])) continue;
-        offenders.push(`${relative}: <${tag[1]} ${attr[1]}="${attr[2]}">`);
-      }
-
       /**
-       * The same three attributes, ASSEMBLED rather than written.
+       * EVERY spelling of the attribute's value, not two of them (**B82-015**).
        *
-       * The quoted-string half of this rule went green while sixteen titles
-       * still said `Welcome to ${storeName}`, `Continue to ${BRAND}`,
-       * `${count} variants will be removed` — every one of them English, on
-       * the working path, one backtick away from a rule that claimed the
-       * screens were done. A green rule that cannot see a third of its own
-       * subject is worse than no rule, so it reads templates too.
+       * What this rule used to read: `title="…"` with DOUBLE quotes, and a
+       * `{…}` only when it held a backtick carrying two English words. What
+       * that left invisible, measured against the tree this pack inherited:
        *
-       * What survives is the shape with no prose in it — `/${handle} ·
-       * ${version}`, `${currency} · ${code}` — a line assembled out of the
-       * merchant's own values and punctuation, which has no English to move.
+       *   title={cond ? 'A' : 'B'}         13 literals across 7 files
+       *   title={value ?? 'Fallback'}      — the shape **B73-004** named three
+       *                                      batches ago, in another rule
+       *   title={'single quoted'}          — never seen at all
+       *   title={`${appName} — versions`}  — ONE word after a value, so the
+       *                                      two-English-words test skipped it
+       *
+       * The register filed ONE of those files and TWO of those literals
+       * (`AppConsent`, found by a pod reading source two files away). The rule
+       * reported all eight clean. Third time this family has been measured and
+       * found narrower than its own claim: 37/23/9 became 92 across 57 files
+       * in Batch 81, and Batch 80's rule saw only `set*()`.
+       *
+       * The fix is not a fourth regex. `braced`, `literalsIn` and
+       * `carriesCopy` were ALREADY in this file — the design-system rule above
+       * has swept expressions with them since **B73-004**. This rule simply
+       * never used them, which is the whole defect: the machinery to police
+       * the shape properly sat six hundred lines up.
+       *
+       * What survives: a key (`KEY_SHAPED`, via `carriesCopy`), a template
+       * with no prose in it — `/${handle} · ${version}`, `${currency} ·
+       * ${code}` — and a value being TESTED rather than shown.
        */
-      for (const attr of source.slice(tag.index, i).matchAll(/\b(title|subtitle|placeholder)=\{([^}]*`[^`]*`[^}]*)\}/g)) {
+      const region = source.slice(tag.index, i);
+      const attributes = new RegExp(`\\b(${COPY_ATTRIBUTE_NAMES.join('|')})\\s*=`, 'g');
+      for (const attr of region.matchAll(attributes)) {
         if (SAMPLE_ATTRIBUTES.has(attr[1])) continue;
-        const words = attr[2].replace(/\$\{[^}]*\}/g, ' ');
-        if (!/[A-Za-z]{2,}\s+\S|^\s*[A-Z][a-z]+\s*$/.test(words)) continue;
-        offenders.push(`${relative}: <${tag[1]} ${attr[1]}={\`${attr[2]}\`}>`);
+
+        let at = attr.index + attr[0].length;
+        while (at < region.length && /\s/.test(region[at])) at += 1;
+        const opens = region[at];
+
+        let guilty = [];
+        if (opens === '"' || opens === "'") {
+          // Either quote. The rule read `"` only, so `title='Install app'` —
+          // valid JSX, same defect — was never a hit.
+          let end = at + 1;
+          while (end < region.length && region[end] !== opens) {
+            end += region[end] === '\\' ? 2 : 1;
+          }
+          const literal = region.slice(at, end + 1);
+          if (carriesCopy(literal)) guilty = [literal];
+        } else if (opens === '{') {
+          /**
+           * `COMPARISON` for the same reason `TYPE_CHECK` exists, generalised.
+           *
+           * `title={x.onFailure === 'deny' ? … : …}` holds a literal that is
+           * an ENUM BEING TESTED, not a sentence being shown. Removed by SHAPE
+           * — whatever sits on the right of `==`/`===`/`!=`/`!==` — rather
+           * than by value, so a banner that really did say "deny" to a reader
+           * would still be caught. Found by running the widened rule without
+           * it: `'deny'` was its only false positive in the whole tree.
+           */
+          /**
+           * An ADDRESS is not a sentence, and widening the attribute set is
+           * what exposed that (**B82-028**).
+           *
+           * `pageNote` is the first attribute in this set whose value is
+           * routinely JSX rather than a string — `pageNote={<>{t('auth.signedIn')}
+           * {' '}<Link url="/logout">…</Link></>}` — so the expression branch
+           * started seeing the `url` of a nested element. `/logout` carries two
+           * letters and is therefore copy as far as `carriesCopy` is concerned,
+           * which it had never had to rule on before.
+           *
+           * Removed here rather than by weakening `carriesCopy`: that function
+           * is the design system's test too, and loosening it would quietly
+           * widen three other rules. By SHAPE — a leading `/` or `#` — so a
+           * note that really did read "Slash and burn" is still caught.
+           */
+          const expression = braced(region, at)
+            .replace(TYPE_CHECK, '')
+            .replace(COMPARISON, '');
+          guilty = literalsIn(expression).filter(
+            (literal) => carriesCopy(literal) && !/^.[/#]/.test(literal),
+          );
+        }
+
+        for (const literal of guilty) {
+          offenders.push(`${relative}: <${tag[1]} ${attr[1]}=…> ${literal}`);
+        }
       }
     }
   }
 
   assert.deepEqual(offenders, [], 'these titles are English on a French screen');
+});
+
+// --- a status read off the wire and printed raw (B82-019) --------------------
+
+/**
+ * Every closed platform vocabulary a screen renders, and all of its values.
+ *
+ * Declared here rather than derived, deliberately: these are looked up as
+ * `` t(`catalogs.status.${value}`) ``, so NOTHING static can see which keys the
+ * admin will actually ask for at runtime. The `Object.hasOwn` coverage tests
+ * (**B71-002**) read the keys a file spells out and would report every one of
+ * these as absent — a missing entry would reach a merchant as the literal
+ * `catalogs.status.archived` sitting in a badge, which is worse than the
+ * English it replaced.
+ *
+ * Values are the WIRE's, hyphens and underscores included, because that is what
+ * arrives. `enumLabel` is what turns `in-transit` into the `inTransit` a key may
+ * spell, and this list is checked through the same conversion so that the test
+ * cannot pass by making a different mistake than the code.
+ *
+ * Merchant-named fields are NOT here and must never be (**B67-003**): a
+ * metaobject definition's `type` is a handle the merchant typed and has to read
+ * identically in every locale, or they cannot match the badge to what they
+ * named.
+ */
+const ENUM_VOCABULARIES = {
+  'products.status': ['draft', 'active', 'archived'],
+  'customers.status': ['disabled', 'invited', 'active', 'declined'],
+  'pages.status': ['draft', 'published'],
+  /**
+   * Two namespaces, seven values, one grammatical difference (**B82-032**).
+   *
+   * `request.status.*` — SINGULAR — is the orders module's refusal vocabulary:
+   * lowercase fragments written to be dropped into « Une demande {status} ne
+   * peut pas être modifiée. » `requests.status.*` — PLURAL, like every other
+   * list's (`products.status`, `messages.status`, `companies.status`) — is what
+   * a badge and a filter chip show standing alone.
+   *
+   * Both are listed because both have to exist in both catalogues; the test
+   * below also pins them to EACH OTHER, so a second vocabulary cannot drift
+   * away from the first.
+   */
+  'request.status': ['draft', 'submitted', 'quoted', 'accepted', 'declined', 'expired', 'cancelled'],
+  'requests.status': ['draft', 'submitted', 'quoted', 'accepted', 'declined', 'expired', 'cancelled'],
+  'metaobject.status': ['draft', 'published'],
+  'catalogs.status': ['draft', 'published', 'archived'],
+  'companies.status': ['active', 'on-hold', 'closed'],
+  'collections.type': ['manual', 'automated'],
+  'collections.sortOrder': ['manual', 'best-selling', 'title-asc', 'title-desc', 'price-asc', 'price-desc', 'created-desc'],
+  'customers.consent': ['subscribed', 'not-subscribed', 'pending', 'unknown'],
+  'messages.status': ['new', 'read', 'replied', 'spam'],
+  'articles.status': ['published', 'draft'],
+  'webhooks.status': ['active', 'paused', 'disabled'],
+  'webhooks.deliveries.status': ['pending', 'delivered', 'failed', 'dead'],
+  'charges.status': ['pending', 'active', 'declined', 'cancelled', 'expired'],
+  'apps.status': ['draft', 'published', 'suspended'],
+  'functions.status': ['active', 'disabled'],
+  'scopeReview.decision': ['approved', 'denied', 'waiting'],
+  'receiving.status': ['draft', 'ordered', 'partial', 'received', 'cancelled', 'in-transit'],
+  'stores.type': ['live', 'development', 'client_transfer', 'password_protected'],
+  'stores.status': ['active', 'paused', 'closed'],
+  'members.status': ['active', 'pending', 'revoked'],
+};
+
+test('every value of every enum vocabulary is in both catalogues', () => {
+  const french = createTranslator({ en: EN, fr: FR }, 'fr-CA');
+
+  /**
+   * The key each wire value resolves to, spelled HERE independently of
+   * `enumLabel`.
+   *
+   * Written out rather than reusing the shipped conversion on purpose: a test
+   * that asks the implementation what the key is can only ever agree with it,
+   * and would stay green if `enumLabel` started producing `in_transit`.
+   */
+  const keyFor = (value) =>
+    value.replace(/[-_]([a-z0-9])/g, (_, char) => char.toUpperCase());
+
+  const missing = [];
+  for (const [namespace, values] of Object.entries(ENUM_VOCABULARIES)) {
+    for (const value of values) {
+      const key = `${namespace}.${keyFor(value)}`;
+      if (!Object.hasOwn(EN, key)) missing.push(`${key} has no English entry`);
+      if (!Object.hasOwn(FR, key)) missing.push(`${key} has no French entry`);
+      // And the shipped helper must agree about which key that is.
+      assert.equal(
+        enumLabel(french, namespace, value),
+        FR[key] ?? value,
+        `enumLabel disagrees with the catalogue about ${namespace}.${value}`,
+      );
+    }
+  }
+
+  assert.deepEqual(missing, [], 'a value with no entry renders its own key inside a badge');
+
+  // The separator conversion, pinned by result rather than by shape.
+  assert.equal(enumLabel(french, 'receiving.status', 'in-transit'), 'En transit');
+  assert.equal(enumLabel(french, 'companies.status', 'on-hold'), 'En attente');
+  assert.equal(enumLabel(french, 'stores.type', 'client_transfer'), 'Transfert au client');
+
+  /**
+   * An unrecognised value falls back to the WIRE's word, not to the key.
+   *
+   * `t()` returns a key it does not know unchanged, so without this the day the
+   * API grows a seventh receiving status is the day a merchant sees
+   * `receiving.status.quarantined` in a badge.
+   */
+  assert.equal(enumLabel(french, 'receiving.status', 'quarantined'), 'quarantined');
+
+  /**
+   * French agrees with its OWN noun, which is why there is no shared
+   * `status.active` (**B77-002**). The same English word is three different
+   * French words here, and a common key would be wrong twice.
+   */
+  assert.equal(FR['webhooks.status.active'], 'Actif', 'a `point de terminaison` is masculine');
+  assert.equal(FR['stores.status.active'], 'Active', 'a `boutique` is feminine');
+  assert.equal(FR['charges.status.declined'], 'Refusé', '`frais` is masculine');
+  assert.equal(FR['webhooks.deliveries.status.failed'], 'Échouée', 'a `livraison` is feminine');
+
+  /**
+   * A seat is held by a PERSON, so its words name the ACCESS instead.
+   * `team.invited` says `Invitée`, which assigns a gender to whoever was
+   * invited. These say `Accès actif`, `Invitation envoyée`, `Accès retiré`.
+   *
+   * Checked as "carries a noun of its own", not as "has no feminine ending" —
+   * and the difference is worth recording, because the first version of this
+   * assertion WAS the ending test and it went red on `Invitation envoyée`,
+   * which is correct French agreeing with `invitation`. A rule that fires on
+   * the right answer gets satisfied by making the answer worse. What actually
+   * distinguishes these from `Invitée` is that each one names the thing it
+   * describes, so that is what is pinned.
+   */
+  for (const value of ENUM_VOCABULARIES['members.status']) {
+    const label = FR[`members.status.${value}`];
+    assert.match(
+      label,
+      /^(Accès|Invitation)\s+\S/,
+      `members.status.${value} must name the access, not agree with the person holding it`,
+    );
+  }
+
+  /**
+   * A customer's account state does not pick a gender for the customer either
+   * (**B82-032**).
+   *
+   * `customers.status.invited` said « Invité », and it was wrong twice. It
+   * agrees with the PERSON invited, which this project's standard refuses; and
+   * read on its own in a badge, « compte invité » is French for a *guest*
+   * account, which is the opposite of what the state means. It says
+   * « Invitation envoyée » now — the same answer `members.status.pending`
+   * already gives, for the same reason.
+   *
+   * Pinned as "does not gender the person", not as "says these exact words", so
+   * a better wording that still names the invitation stays green — and the
+   * three siblings are pinned too, because they agree with « compte » and a
+   * pack that changed this one by making those four inconsistent would have
+   * done something worse.
+   */
+  assert.doesNotMatch(
+    FR['customers.status.invited'],
+    /^Invité(e)?$/,
+    'an account state must not agree with the person who holds the account',
+  );
+  assert.match(
+    FR['customers.status.invited'],
+    /^Invitation\s+\S/,
+    'it names the invitation, which is the thing that actually happened',
+  );
+  for (const [value, word] of [['active', 'Actif'], ['declined', 'Refusé'], ['disabled', 'Désactivé']]) {
+    assert.equal(FR[`customers.status.${value}`], word, `customers.status.${value} agrees with « compte »`);
+  }
+});
+
+test('the two request vocabularies cannot drift apart', () => {
+  /**
+   * **B82-032**, and the half that makes a second vocabulary safe.
+   *
+   * The objection to `requests.status.*` existing beside `request.status.*` is
+   * the one this file makes about `banner.saveFailed`: two keys for one
+   * sentence, and the second one drifts. The answer is not to argue that it
+   * will not — it is to make drifting fail. Each badge word must be its
+   * sentence fragment with the first letter raised, in BOTH catalogues, so
+   * editing either without the other goes red by name.
+   *
+   * That relationship is also the evidence for the split being grammatical
+   * rather than duplication: if the two ever needed to say DIFFERENT words
+   * rather than the same word in a different position, this assertion would be
+   * the wrong one and would say so.
+   *
+   * The alternative — one Title Case vocabulary, lower-cased at the
+   * interpolation site — was rejected because first-letter case is positional
+   * in French and English and is not in every language, so it is a cosmetic
+   * that cannot survive a third locale. Same objection that retired the
+   * `in-transit` → `in transit` de-hyphenation one test up.
+   */
+  const raise = (word) => word.charAt(0).toUpperCase() + word.slice(1);
+
+  for (const value of ENUM_VOCABULARIES['requests.status']) {
+    for (const [name, catalogue] of [['English', EN], ['French', FR]]) {
+      const fragment = catalogue[`request.status.${value}`];
+      const badge = catalogue[`requests.status.${value}`];
+      assert.equal(
+        badge,
+        raise(fragment),
+        `the ${name} badge word for ${value} must be its sentence fragment with the first letter raised`,
+      );
+      assert.notEqual(fragment, badge, `${value} is lower case inside a sentence and capitalised in a badge`);
+    }
+  }
+
+  // And the fragments still read correctly where they are actually used: inside
+  // a sentence that agrees with « demande », which is feminine.
+  const fr = createTranslator({ en: EN, fr: FR }, 'fr-CA');
+  assert.equal(
+    fr('request.status.notMutable', { status: fr('request.status.declined') }),
+    'Une demande refusée ne peut pas être modifiée.',
+  );
+  // While the badge beside it is Title Case, like every other badge.
+  assert.equal(enumLabel(fr, 'requests.status', 'declined'), 'Refusée');
+});
+
+test('no screen prints a platform enum straight from the wire', () => {
+  /**
+   * **B82-019.** The French products list printed `active` / `draft` /
+   * `archived` in its status column while the filter chips beside them read
+   * Actif / Brouillon / Archivé — and the two were built from the same
+   * catalogue, ten lines apart, by one component. `ProductsList` even HELD the
+   * translation: `statusLabel` was a closure inside the filter memo, which the
+   * column in the other memo could not reach.
+   *
+   * The register recorded two instances and said the catalogue side was already
+   * done because `products.status.*` existed. Sweeping the SHAPE found
+   * twenty-six, across fifteen vocabularies, four of which had keys.
+   *
+   * Scoped to `status`, `state` and `kind` — never `type`. Those three name a
+   * position in a platform state machine and are always the platform's word.
+   * `type` is not: a metaobject definition's `type` is a handle the merchant
+   * typed, a theme setting's `type` is one the theme author wrote, and both
+   * must read identically in every locale (**B67-003**). Narrower and with no
+   * exemption list beats wider with three.
+   */
+  const BARE_ENUM = /\{\s*([A-Za-z_$][\w$]*(?:\.[\w$]+)*\.(?:status|state|kind))\s*\}/g;
+
+  const offenders = [];
+  for (const file of webSources()) {
+    const relative = file.slice(ROOT.length);
+    const source = code(readFileSync(file, 'utf8'));
+
+    for (const match of source.matchAll(BARE_ENUM)) {
+      /**
+       * Only where it REACHES A READER, which means as an element's child.
+       *
+       * `tone={TONE[row.status]}`, `value={draft.status}` on a `Select` and
+       * `status === 'active' ? …` are all the same member expression doing
+       * something a reader never sees — a colour, a form value, a comparison.
+       * The character before the `{` tells them apart: a child follows `>` or
+       * other JSX, never an `=`.
+       */
+      const before = source.slice(0, match.index).trimEnd();
+      if (!before.endsWith('>') && !before.endsWith('}')) continue;
+      offenders.push(`${relative}: {${match[1]}} rendered raw`);
+    }
+  }
+
+  assert.deepEqual(offenders, [], 'these print the wire’s own English in every locale');
+});
+
+test('every vocabulary a list route declares is a real one', () => {
+  /**
+   * The built-but-never-wired trap, in its quietest form.
+   *
+   * `EntityList`'s `statusNamespaces` falls back to the raw value when a field
+   * has no namespace — which is what lets an unmigrated list keep working, and
+   * also what makes a TYPO invisible. `statusNamespaces={{ status:
+   * 'recieving.status' }}` renders exactly what no namespace at all renders:
+   * the wire's own English, silently, with the route looking migrated.
+   *
+   * So the namespaces are checked against the vocabularies above, and
+   * `common.yes` / `common.no` with them — the boolean column's two words,
+   * which were English in every locale and are the one pair here that is not
+   * an enum.
+   */
+  assert.ok(Object.hasOwn(EN, 'common.yes') && Object.hasOwn(FR, 'common.yes'), 'the boolean column needs both');
+  assert.ok(Object.hasOwn(EN, 'common.no') && Object.hasOwn(FR, 'common.no'), 'the boolean column needs both');
+
+  const declared = new Set();
+  for (const file of webSources()) {
+    const source = code(readFileSync(file, 'utf8'));
+    for (const block of source.matchAll(/statusNamespaces=\{\{([^}]*)\}\}/g)) {
+      for (const pair of block[1].matchAll(/['"]?[\w$]+['"]?\s*:\s*'([^']+)'/g)) {
+        declared.add(pair[1]);
+      }
+    }
+  }
+
+  assert.ok(declared.size > 0, 'the prop is wired nowhere, which is the trap it was added to avoid');
+  for (const namespace of declared) {
+    assert.ok(
+      Object.hasOwn(ENUM_VOCABULARIES, namespace),
+      `${namespace} is declared by a list route but is not a known vocabulary`,
+    );
+  }
 });
 
 test('a title that says what a body already says shares its key', () => {
@@ -1242,4 +1679,243 @@ test('a title that says what a body already says shares its key', () => {
     assert.ok(Object.hasOwn(EN, key), `${key} has no English entry`);
     assert.ok(Object.hasOwn(FR, key), `${key} has no French entry`);
   }
+});
+
+// --- the words a LIST ROUTE declares (B82-029) --------------------------------
+
+/** Every `.tsx` under `apps/web/app` — the route layer, found rather than listed. */
+function routeSources(dir = join(ROOT, 'apps/web/app'), out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) routeSources(path, out);
+    else if (entry.name.endsWith('.tsx')) out.push(path);
+  }
+  return out;
+}
+
+/**
+ * Names that carry a MACHINE value rather than words — and the inversion that
+ * makes this rule answer **B82-028** rather than repeat it.
+ *
+ * Every other copy rule in this file enumerates what IS copy, for a reason it
+ * states: listing the copy attributes is shorter than listing the state ones
+ * and does not go stale when a new state attribute appears. That reasoning is
+ * sound and it has now been wrong four times — `pageNote` was the fourth, and
+ * the three before it were `title={a ? 'A' : 'B'}`, `title={x ?? 'F'}` and
+ * `title={'single quoted'}`. The flaw is not the length of the list, it is the
+ * DIRECTION in which it fails: a copy name nobody added means the defect ships
+ * with the rule reporting the tree clean.
+ *
+ * So in the one layer where every name can be accounted for, the list is
+ * inverted. A literal under an unrecognised name is GUILTY. The failure mode
+ * flips with it: a route that invents `summaryNote="Nothing yet"` next month
+ * goes red on a rule nobody edited, and the worst a missing entry here can do is
+ * make somebody look at a string.
+ *
+ * Confined to `apps/web/app` on purpose, and the boundary is not arbitrary — a
+ * route file holds almost no markup of its own. It fetches, and it DECLARES:
+ * columns, facet options, saved views, resource names. Every one of those is
+ * handed to `EntityList` or `ListScreen`, both of which have run the translator
+ * over them since they were written. There is nothing in this layer that
+ * legitimately holds an English sentence, which is the property that lets the
+ * list be inverted — and is not true one directory over, where `components/`
+ * holds generated names (`` `Field ${n}` ``) and the configured brand
+ * (`` `${platformName} platform` ``).
+ *
+ * What is here names an identifier, a query token, a column's field, a path or
+ * a style value. None of them is read by anybody.
+ */
+const NOT_COPY_IN_A_ROUTE = new Set([
+  // What a record IS, not what it is called: `entity: 'PurchaseOrder'`.
+  'entity',
+  // The list engine's own search token: `query: 'status:in-transit'`.
+  'query',
+  // Which column or facet, by field name: `field: 'expectedAt'`.
+  'field',
+  // Addresses.
+  'urlSegment', 'href', 'url', 'backPath', 'backUrl',
+  // Vocabularies a component switches on, and style values.
+  'variant', 'tone', 'as', 'size', 'gap', 'padding', 'align', 'blockAlign',
+  'fontWeight', 'background', 'art', 'kind', 'type', 'autoComplete', 'role',
+  // Identifiers.
+  'id', 'key', 'handle', 'partnerId', 'storeId',
+  // A currency CODE, which reads identically in every locale and is the store's
+  // own setting: `baseCurrency: 'USD'`.
+  'baseCurrency',
+  // CSS. `style={{ padding: '16px 20px 0' }}` is not read by anybody.
+  'style',
+]);
+
+/**
+ * Is this literal something a PERSON reads?
+ *
+ * Stricter than `carriesCopy`, because this rule reaches names that one does
+ * not: a wire value (`in-transit`), a path (`/store/x`), a key, markup written
+ * into the merchant's own document, and an empty string all survive. What does
+ * not survive is a word or a phrase with a capital or a space in it — which is
+ * what `Draft`, `Account status` and `Awaiting reply` all are, and which is why
+ * a shape test alone could never have done this job without the name axis
+ * beside it: `Draft` and `bodyMd` are the same shape.
+ */
+function readableCopy(literal) {
+  const quote = literal[0];
+  let inner = literal.slice(1, -1);
+  if (quote === '`') inner = inner.replace(/\$\{[^}]*\}/g, ' ');
+  inner = inner.trim();
+
+  if (inner === '' || inner.includes('<')) return false;
+  if (KEY_SHAPED.test(inner)) return false;
+  // A path, a fragment, or a relative segment such as `content/articles`.
+  if (/^[/#.]/.test(inner) || /^[a-z0-9]+(?:[/-][a-z0-9]+)+$/.test(inner)) return false;
+  // A single lower-case word is a wire value or a handle: `draft`, `transfers`.
+  if (/^[a-z0-9_-]+$/.test(inner)) return false;
+  return /[A-Za-z]{2}/.test(inner);
+}
+
+/**
+ * The `export const metadata` object, if the file has one.
+ *
+ * Next resolves this OUTSIDE React, so no provider and no hook is in scope — it
+ * is the document's own description, not a screen's copy, and it is the one
+ * thing in this layer the argument above does not cover. Skipped by POSITION
+ * rather than by file or by value, so a `description=` on a component in the
+ * same file is still caught, and dated in the register rather than left silent:
+ * localising it needs `generateMetadata` and a server-side translator, which no
+ * route in this admin has yet.
+ */
+function metadataRegion(source) {
+  const at = source.indexOf('export const metadata');
+  if (at === -1) return null;
+  const open = source.indexOf('{', at);
+  if (open === -1) return null;
+  return [open, open + braced(source, open).length];
+}
+
+test('a list route declares its words as keys, never as English', () => {
+  /**
+   * **B82-029**, and the measurement is the reason it reads like this.
+   *
+   * The register filed **88 literals across 12 route files**. A detector for
+   * exactly that shape — `label:` / `name:` under `apps/web/app` — run against
+   * the inherited tree found **88 across 12 files**, which is the first time
+   * this family has been filed at its real size: 2 became 15, 2 became 26, 1
+   * became 6, and 37/23/9 became 92/57. Worth recording that the estimate was
+   * right, because the lesson drawn from those four was "assume more", and this
+   * run says the lesson is "MEASURE" instead.
+   *
+   * The same detector widened to this rule's full shape — every name, both
+   * positions — found **112**, because `createLabel` (8) and `resourceName`'s
+   * singular/plural (16) are the same defect under names the filed shape did
+   * not mention. The 16 are worse than the 88 they sat beside: they are
+   * interpolated into « Pas encore de {plural}. », so a French merchant read
+   * *Pas encore de purchase orders.* — a `{param}` carrying platform-written
+   * English, which is **B58-005**.
+   *
+   * What this does NOT claim: `apps/web/components` has the same shape in
+   * **115 literals across 19 files**, measured and filed rather than swept
+   * here, and two of those must stay English.
+   */
+  const offenders = [];
+
+  for (const file of routeSources()) {
+    const relative = file.slice(ROOT.length);
+    const source = code(readFileSync(file, 'utf8'));
+    const metadata = metadataRegion(source);
+    const outsideMetadata = (index) => !metadata || index < metadata[0] || index > metadata[1];
+
+    /**
+     * Four positions, one judgement.
+     *
+     *   name: 'Draft'          a declaration in an array or an object
+     *   name="Draft"           an attribute, either quote
+     *   name={…'Draft'…}       an attribute holding an expression
+     *   name ?? 'Draft'        a fallback, which **B73-004** named and which is
+     *                          how `'This organisation'` and `'Overview'`
+     *                          survived every previous sweep of this layer
+     */
+    const DECLARED = /\b([a-zA-Z][a-zA-Z0-9]*)\s*[:=]\s*('[^']*'|"[^"]*"|`[^`]*`)/g;
+    const FALLBACK = /\b([a-zA-Z][a-zA-Z0-9]*)\s*(?:\?\?|\|\|)\s*('[^']*'|"[^"]*"|`[^`]*`)/g;
+
+    for (const pattern of [DECLARED, FALLBACK]) {
+      for (const match of source.matchAll(pattern)) {
+        if (!outsideMetadata(match.index)) continue;
+        if (NOT_COPY_IN_A_ROUTE.has(match[1])) continue;
+        if (!readableCopy(match[2])) continue;
+        offenders.push(`${relative}: ${match[1]} ${match[2]}`);
+      }
+    }
+
+    for (const match of source.matchAll(/\b([a-zA-Z][a-zA-Z0-9]*)=\{/g)) {
+      if (!outsideMetadata(match.index)) continue;
+      if (NOT_COPY_IN_A_ROUTE.has(match[1])) continue;
+      const expression = braced(source, match.index + match[0].length - 1)
+        .replace(TYPE_CHECK, '')
+        .replace(COMPARISON, '');
+      for (const literal of literalsIn(expression).filter(readableCopy)) {
+        offenders.push(`${relative}: ${match[1]}={…} ${literal}`);
+      }
+    }
+  }
+
+  assert.deepEqual(offenders, [], 'a route that declares English declares it in every locale');
+});
+
+test('the list vocabulary is in both catalogues, and reuses rather than repeats', () => {
+  /**
+   * The coverage half, and the arithmetic.
+   *
+   * Of the 112 literals, **24 needed no key at all**: a purchase-order filter
+   * offering `Draft` / `Ordered` / `Partly received` was asking for the exact
+   * words `receiving.status.*` already held for the badge in the next column,
+   * and `createLabel="Add company"` was asking for `companies.add`. Writing
+   * `purchaseOrders.filters.draft` beside `receiving.status.draft` would have
+   * been two keys for one word, and the second one drifts — the objection this
+   * file already makes to `banner.saveFailed`.
+   *
+   * So what is pinned is not only "every key resolves" but "the reuse
+   * happened": if a later pack splits these apart, the chip and the badge start
+   * drifting again and this goes red first.
+   */
+  const declared = new Set();
+  for (const file of routeSources()) {
+    const source = code(readFileSync(file, 'utf8'));
+    for (const match of source.matchAll(
+      /\b(?:label|name|createLabel|singular|plural)\s*[:=]\s*['"]([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+)['"]/g,
+    )) {
+      declared.add(match[1]);
+    }
+  }
+
+  // The 88 literals became these; a count this far below means a route reverted.
+  assert.ok(declared.size >= 70, `expected the list vocabulary, found ${declared.size}`);
+  for (const key of declared) {
+    assert.ok(Object.hasOwn(EN, key), `${key} has no English entry`);
+    assert.ok(Object.hasOwn(FR, key), `${key} has no French entry`);
+  }
+
+  // The reuse, named. Each of these is a key a list route asks for that was
+  // written for something else and is deliberately not duplicated beside it.
+  for (const shared of [
+    'receiving.status.partial',
+    'receiving.status.received',
+    'receiving.status.inTransit',
+    'collections.type.automated',
+    'companies.status.onHold',
+    'messages.status.spam',
+    'articles.status.published',
+    'orders.column.customer',
+    'purchaseOrders.add',
+    'companies.add',
+  ]) {
+    assert.ok(declared.has(shared), `${shared} must be reused by a route, not duplicated beside it`);
+  }
+
+  // And the French sentence those plural names end up inside, which is where
+  // a `{param}` carrying English was actually visible (**B58-005**).
+  const fr = createTranslator({ en: EN, fr: FR }, 'fr-CA');
+  assert.equal(
+    fr('list.empty', { plural: fr('purchaseOrders.plural') }),
+    'Pas encore de bons de commande.',
+  );
+  assert.equal(fr('list.empty', { plural: fr('requests.plural') }), 'Pas encore de demandes.');
 });

@@ -11,6 +11,23 @@
  * These are validated when a theme is uploaded rather than when a page renders.
  * A schema error found at render time is a broken storefront; the same error
  * found at upload is a message to the person who can fix it.
+ *
+ * **B82-044**: that sentence was true of the code in this file and false of the
+ * platform, for as long as the file existed. `assertSchemaValid` and
+ * `assertPlacementCoherent` had no production caller — `ThemeInstallService`
+ * ran the foreign-name scan and the template linter and never parsed a
+ * `{% schema %}` at all — so `ThemeSchemaError` was thrown in seventeen places
+ * and caught in none of them. `schemaProblemsInTheme` at the foot of this file
+ * is the caller.
+ *
+ * A schema problem **refuses the upload**. That is a harder line than the
+ * template linter's warnings, and it is the right one: a lint warning is a
+ * heuristic about Liquid that still renders, while a schema that fails these
+ * checks is an editor a merchant cannot use, a preset that adds a block the
+ * section does not define, or a wrapper tag this platform will not emit. The
+ * reference theme already passes every one of these checks in
+ * `conformance.test.mjs`. Refusing is a message to the person who can fix the
+ * archive; installing anyway is a storefront that looks uploaded and is not.
  * Layer: domain (pure).
  */
 
@@ -48,8 +65,35 @@ export interface SectionSchema {
    * block in the reference theme uses it. A block that wraps itself in a `div`
    * it did not ask for breaks the grid it was dropped into, so the ability to
    * render bare is load-bearing rather than cosmetic.
+   *
+   * **B82-045**: that paragraph called this load-bearing while **no renderer
+   * emitted a wrapper at all**, so neither `tag` nor `class` had any effect on
+   * any page. `PageRenderer.renderSections` emits it now, and the three
+   * readings are: `null` means no wrapper, a named element means that element,
+   * and ABSENT means the default `div` — which is what makes `null` a decision
+   * rather than a synonym for leaving it out.
+   *
+   * The allow-list is applied where the wrapper is EMITTED rather than only at
+   * upload, so a tag outside it cannot reach the page however the schema got
+   * here.
    */
   readonly tag?: string | null;
+  /**
+   * Classes on that wrapper.
+   *
+   * Measured before it was wired: the reference theme declares one on 23 of its
+   * sections, and its own stylesheets carry **37 rules** naming
+   * `section-overlay-header` alone — 34 of them compounded with the platform
+   * wrapper class. The layout wraps `content_for_layout` in `.main-content`,
+   * and the theme's first-section rules select that wrapper as a direct child.
+   * With no wrapper emitted, every one of those rules selected an element that
+   * did not exist.
+   *
+   * The 23 class declarations all sit on sections whose `tag` is ABSENT, not
+   * `null`, so they land on the default `div`. A `class` beside `tag: null` is
+   * a schema that contradicts itself, and it is refused rather than resolved by
+   * inventing the wrapper the author just refused.
+   */
   readonly class?: string;
   readonly limit?: number;
   readonly settings?: readonly SettingDefinition[];
@@ -59,6 +103,15 @@ export interface SectionSchema {
   readonly default?: { settings?: Readonly<Record<string, unknown>>; blocks?: readonly PresetBlock[] };
   readonly enabled_on?: { templates?: readonly string[]; groups?: readonly string[] };
   readonly disabled_on?: { templates?: readonly string[]; groups?: readonly string[] };
+  /**
+   * Editor labels for this section, keyed by locale then by the schema key.
+   *
+   * Distinct from `locales/*.json`, which is the storefront's own wording.
+   * The shape is checked at upload. Nothing in the editor reads this yet —
+   * applying it would be a translation decision about the admin, and the
+   * reference theme declares none, so there is no measurement that would
+   * justify inventing one.
+   */
   readonly locales?: Readonly<Record<string, Record<string, string>>>;
 }
 
@@ -72,6 +125,21 @@ export const MAX_BLOCKS_PER_SECTION = 50;
 
 /** Wrapper tags a section may use. Not arbitrary HTML — see `assertSchemaValid`. */
 const ALLOWED_TAGS = ['div', 'section', 'article', 'aside', 'header', 'footer'];
+
+/** Class names a wrapper may carry. No markup, no selectors. */
+const CLASS_NAMES = /^[A-Za-z_][\w-]*(?:\s+[A-Za-z_][\w-]*)*$/;
+
+/**
+ * The wrapper class and id prefix a theme written elsewhere already selects.
+ *
+ * Names live in `config/theme-compat.json`, like every other foreign name.
+ * Absent, a wrapper still carries the schema `tag` and `class`; it just does
+ * not also answer to the other platform's selectors.
+ */
+export interface SectionWrapperIdentity {
+  readonly className: string;
+  readonly idPrefix: string;
+}
 
 /**
  * `@app` and `@theme` are block types with meanings rather than names.
@@ -125,6 +193,23 @@ export function assertSchemaValid(
       `"${schema.tag}" is not a wrapper tag a section may use (${ALLOWED_TAGS.join(', ')})`,
     );
   }
+
+  if (schema.class !== undefined) {
+    if (typeof schema.class !== 'string') {
+      throw new ThemeSchemaError(where, 'class must be a string of CSS class names');
+    }
+    if (schema.tag === null && schema.class.trim() !== '') {
+      throw new ThemeSchemaError(
+        where,
+        'class is set but tag is null, so there is no wrapper to put the class on',
+      );
+    }
+    if (schema.class.trim() !== '' && !CLASS_NAMES.test(schema.class.trim())) {
+      throw new ThemeSchemaError(where, 'class may only contain CSS class names');
+    }
+  }
+
+  if (schema.locales !== undefined) assertLocalesValid(where, schema.locales);
 
   for (const setting of schema.settings ?? []) {
     assertSettingValid(`${where} settings`, setting);
@@ -316,4 +401,239 @@ export function blockCapacity(
   const remainingOverall = overall - existing.length;
 
   return Math.max(0, Math.min(perType - used, remainingOverall));
+}
+
+function assertLocalesValid(where: string, locales: unknown): void {
+  if (locales === null || typeof locales !== 'object' || Array.isArray(locales)) {
+    throw new ThemeSchemaError(where, 'locales must be an object keyed by locale');
+  }
+
+  for (const [locale, table] of Object.entries(locales as Record<string, unknown>)) {
+    if (table === null || typeof table !== 'object' || Array.isArray(table)) {
+      throw new ThemeSchemaError(where, `locales.${locale} must be an object of strings`);
+    }
+    for (const [key, value] of Object.entries(table as Record<string, unknown>)) {
+      if (typeof value !== 'string') {
+        throw new ThemeSchemaError(where, `locales.${locale}.${key} must be a string`);
+      }
+    }
+  }
+}
+
+/** One problem found in a theme's schemas, ready for the installer to refuse. */
+export interface SchemaProblem {
+  readonly path: string;
+  readonly reason: string;
+  readonly suggestion: string;
+}
+
+const SCHEMA_BLOCK = /\{%-?\s*schema\s*-?%\}([\s\S]*?)\{%-?\s*endschema\s*-?%\}/;
+
+/**
+ * Every schema problem in a theme, collected rather than stopped at the first.
+ *
+ * The production caller for `assertSchemaValid` and `assertPlacementCoherent`.
+ * A section or block with no `{% schema %}` is left alone — some themes use
+ * those for fixed layout, and the editor already treats them as unconfigurable
+ * rather than broken. Malformed JSON is a problem: a schema nobody can parse
+ * is a section the editor cannot draw.
+ */
+export function schemaProblemsInTheme(
+  files: readonly { readonly path: string; readonly contents: string | Uint8Array }[],
+): readonly SchemaProblem[] {
+  const problems: SchemaProblem[] = [];
+  const blockFiles = new Set(
+    files
+      .filter((file) => file.path.startsWith('blocks/') && file.path.endsWith('.liquid'))
+      .map((file) => file.path.slice('blocks/'.length).replace(/\.liquid$/, '')),
+  );
+  const inventory: ThemeInventory = { blockFiles };
+
+  for (const file of files) {
+    const inSections = file.path.startsWith('sections/') && file.path.endsWith('.liquid');
+    const inBlocks = file.path.startsWith('blocks/') && file.path.endsWith('.liquid');
+    if (!inSections && !inBlocks) continue;
+
+    const source = String(file.contents);
+    const block = SCHEMA_BLOCK.exec(source);
+    if (!block) continue;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(block[1] as string);
+    } catch (error) {
+      problems.push({
+        path: file.path,
+        reason: `the schema is not valid JSON (${(error as Error).message})`,
+        suggestion: 'Fix the {% schema %} block so it parses, then upload the theme again.',
+      });
+      continue;
+    }
+
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      problems.push({
+        path: file.path,
+        reason: 'the schema must be a JSON object',
+        suggestion: 'A section schema is one object with a name, settings and optional blocks.',
+      });
+      continue;
+    }
+
+    const schema = parsed as SectionSchema;
+    const name = file.path.replace(/\.liquid$/, '');
+    try {
+      assertSchemaValid(name, schema, inventory);
+      if (inSections) assertPlacementCoherent(name, schema);
+    } catch (error) {
+      if (!(error instanceof ThemeSchemaError)) throw error;
+      problems.push({
+        path: file.path,
+        reason: error.message,
+        suggestion: 'Correct the schema named in the error, then upload the theme again.',
+      });
+    }
+  }
+
+  const settings = files.find((file) => file.path === 'config/settings_schema.json');
+  if (settings) problems.push(...settingsSchemaProblems(String(settings.contents)));
+
+  return problems;
+}
+
+function settingsSchemaProblems(source: string): SchemaProblem[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(source);
+  } catch (error) {
+    return [
+      {
+        path: 'config/settings_schema.json',
+        reason: `settings_schema.json is not valid JSON (${(error as Error).message})`,
+        suggestion: 'Fix the JSON, then upload the theme again.',
+      },
+    ];
+  }
+
+  if (!Array.isArray(parsed)) {
+    return [
+      {
+        path: 'config/settings_schema.json',
+        reason: 'settings_schema.json must be an array of setting groups',
+        suggestion: 'Each entry is a group with a name and a settings list, except theme_info.',
+      },
+    ];
+  }
+
+  const problems: SchemaProblem[] = [];
+  for (const [index, group] of parsed.entries()) {
+    if (group === null || typeof group !== 'object' || Array.isArray(group)) {
+      problems.push({
+        path: 'config/settings_schema.json',
+        reason: `group ${index} is not an object`,
+        suggestion: 'Each entry in settings_schema.json is an object.',
+      });
+      continue;
+    }
+
+    const settings = (group as { settings?: unknown }).settings;
+    if (settings === undefined) continue;
+    if (!Array.isArray(settings)) {
+      problems.push({
+        path: 'config/settings_schema.json',
+        reason: `group ${index} has a settings value that is not a list`,
+        suggestion: 'A group\'s settings are an array of setting definitions.',
+      });
+      continue;
+    }
+
+    const where = `settings_schema group ${index}`;
+    try {
+      for (const setting of settings) {
+        assertSettingValid(where, setting as SettingDefinition);
+      }
+      assertNoDuplicateIds(where, settings as SettingDefinition[]);
+    } catch (error) {
+      if (!(error instanceof ThemeSchemaError)) throw error;
+      problems.push({
+        path: 'config/settings_schema.json',
+        reason: error.message,
+        suggestion: 'Correct the setting named in the error, then upload the theme again.',
+      });
+    }
+  }
+
+  return problems;
+}
+
+export interface SectionWrapper {
+  readonly tag: string;
+  readonly id: string;
+  readonly className: string;
+}
+
+/**
+ * The wrapper a rendered section is emitted in, or null for none.
+ *
+ * `schema` is whatever `schemaOf` returned — including null, for a section
+ * with no schema. Those still get the default wrapper: the reference theme's
+ * layout CSS selects the platform wrapper as a child of `.main-content`, and a
+ * section that opted out of configuration did not opt out of being a section.
+ *
+ * A tag outside the allow-list becomes `div` here rather than reaching the
+ * page. Upload already refuses those; this is the emit-time half of the same
+ * rule, so a theme that arrived some other way still cannot wrap itself in
+ * `<script>`.
+ */
+export function wrapperFor(
+  sectionId: string,
+  schema: unknown,
+  identity?: SectionWrapperIdentity | null,
+): SectionWrapper | null {
+  const shape =
+    schema !== null && typeof schema === 'object' && !Array.isArray(schema)
+      ? (schema as { tag?: unknown; class?: unknown })
+      : null;
+
+  if (shape?.tag === null) return null;
+
+  const requested = typeof shape?.tag === 'string' ? shape.tag : 'div';
+  const tag = ALLOWED_TAGS.includes(requested) ? requested : 'div';
+
+  const extra =
+    typeof shape?.class === 'string' && CLASS_NAMES.test(shape.class.trim())
+      ? shape.class.trim()
+      : '';
+  const platform = identity?.className?.trim() ?? '';
+  const className = [platform, extra].filter((part) => part !== '').join(' ');
+  const idPrefix = identity?.idPrefix?.trim() || 'section-';
+
+  return {
+    tag,
+    id: `${idPrefix}${sectionId}`,
+    className,
+  };
+}
+
+/** Apply a wrapper, escaping the attributes a template id could otherwise break. */
+export function applySectionWrapper(html: string, wrapper: SectionWrapper | null): string {
+  if (!wrapper) return html;
+  const classAttr = wrapper.className === '' ? '' : ` class="${escapeAttr(wrapper.className)}"`;
+  return `<${wrapper.tag} id="${escapeAttr(wrapper.id)}"${classAttr}>` + html + `</${wrapper.tag}>`;
+}
+
+function escapeAttr(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => {
+    switch (char) {
+      case '&':
+        return '&amp;';
+      case '<':
+        return '&lt;';
+      case '>':
+        return '&gt;';
+      case '"':
+        return '&quot;';
+      default:
+        return '&#39;';
+    }
+  });
 }

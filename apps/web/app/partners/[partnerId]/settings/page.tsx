@@ -33,7 +33,7 @@ export default async function PartnerSettingsPage({
   return (
     <PartnerSettings
       partnerId={partnerId}
-      partnerName={active?.name ?? 'This organisation'}
+      partnerName={active?.name ?? 'partners.organization.unnamed'}
       role={active?.role ?? 'member'}
       permissions={active?.permissions ?? []}
     />

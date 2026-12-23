@@ -6,8 +6,8 @@
  * Layer: tooling.
  */
 
-import { readFileSync } from 'node:fs';
-import { posix } from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join as joinPath, posix, relative as relativePath, sep as sepChar } from 'node:path';
 
 import { classify, extractImports, lineOf, violation } from './context.mjs';
 
@@ -164,7 +164,7 @@ export const layerLaw = {
 export const competitorNames = {
   name: 'competitor-names',
   description: 'No third-party platform names in shipped code (§33.3)',
-  run(sources) {
+  run(sources, rootDir) {
     const violations = [];
     /**
      * No word boundaries, deliberately.
@@ -176,7 +176,44 @@ export const competitorNames = {
      */
     const names = [/shopify/i, /magento/i, /wordpress/i, /woocommerce/i];
 
-    for (const source of sources) {
+    /**
+     * A theme is not source and is shipped, so §33.3 applies to it — and until
+     * now nothing scanned one. The seeded starter theme is 16 `.liquid`,
+     * `.json` and `.css` files a shopper reads; its author checked them for
+     * competitor names BY HAND and said so, which is how it was known to be
+     * clean rather than proven. A theme is precisely where such a name arrives,
+     * because a theme is the thing people port from another platform.
+     *
+     * Collected here rather than in `loadSources` on purpose: these files have
+     * no layers to police and no header convention, so widening the shared
+     * collector would hand them to every rule that reads source.
+     */
+    const shipped = [];
+    if (rootDir) {
+      const scan = (dir) => {
+        let entries;
+        try {
+          entries = readdirSync(dir, { withFileTypes: true });
+        } catch {
+          return;
+        }
+        for (const entry of entries) {
+          if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === '.next') continue;
+          const full = joinPath(dir, entry.name);
+          if (entry.isDirectory()) scan(full);
+          else if (/\.(liquid|css)$/.test(entry.name) || /theme.*\.json$/.test(full)) {
+            shipped.push({
+              relativePath: relativePath(rootDir, full).split(sepChar).join('/'),
+              text: readFileSync(full, 'utf8'),
+            });
+          }
+        }
+      };
+      scan(joinPath(rootDir, 'tools/platform-cli/seed-theme'));
+      scan(joinPath(rootDir, 'packages/ui'));
+    }
+
+    for (const source of [...sources, ...shipped]) {
       // The aliases table is where these names are *defined*; exempt it.
       if (source.relativePath === 'packages/config/src/branding.ts') continue;
 

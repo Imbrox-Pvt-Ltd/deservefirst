@@ -7,7 +7,7 @@
  * Layer: transport.
  */
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 
@@ -28,7 +28,7 @@ import { boundaryOf, parseMultipartAll } from './storefront/domain';
 import { AccessDeniedError, denialDetail } from './auth/application';
 import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
-import { headline, pathIsAutomatable, summarise } from './apps/domain';
+import { can, capabilityFor, headline, summarise, type AutomationToken } from './apps/domain';
 import { isErrorCode, type ErrorCode } from './core/http/response-envelope';
 import { assertBusinessEntityValid } from './auth/domain';
 import { ProductInvariantError } from './modules/catalog/domain';
@@ -57,6 +57,9 @@ import { openSessionCookie } from './auth/infrastructure';
 import { AuthController, deviceLabelFor } from './auth/api';
 import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
 import { partnerPermissionsFor, sentenceFor } from './auth/domain';
+import { rateLimitBuckets } from './core/rate-limit/rate-limiter';
+import { queryCost } from './core/rate-limit/query-cost';
+
 import { contentTypeOf } from './modules/files/domain';
 import { toProductDto } from './modules/catalog/api/product.controller';
 import {
@@ -68,6 +71,7 @@ import {
   type RequestContext,
   type StoreId,
   type UserId,
+  describeNavigation,
 } from '@deservefirst/contracts';
 
 /**
@@ -370,7 +374,22 @@ async function start(): Promise<void> {
      */
     if (bearer?.startsWith(AUTOMATION_PREFIX)) {
       const automation = await platform.automation.resolve(bearer);
-      if (!automation) throw new InvalidTokenError('This automation token is not valid.');
+      // The service's own reason, not a sentence invented here. "Not valid"
+      // when the truth is "the app was suspended for exfiltrating the customer
+      // list" sends a partner to debug their CI secret for a day.
+      if (!automation.ok) {
+        throw new InvalidTokenError(automation.reason ?? 'This automation token is not valid.');
+      }
+
+      /**
+       * Stashed for the capability check in `requireUser`.
+       *
+       * `RequestContext` carries no capability list and should not: it is the
+       * shape every caller arrives in, and automation is the only one of them
+       * that has capabilities. The alternative — looking the token up a second
+       * time per route — is how the check got skipped in the first place.
+       */
+      (request as { deserveAutomation?: AutomationToken }).deserveAutomation = automation.token;
 
       return {
         ...base,
@@ -378,8 +397,8 @@ async function start(): Promise<void> {
         userId: null,
         organizationId: null,
         storeId: null,
-        partnerId: automation.partnerId as never,
-        appId: automation.appId,
+        partnerId: automation.token.partnerId as never,
+        appId: automation.token.appId,
         accessType: 'partner',
         roleKeys: [],
         // Deliberately empty. Automation deploys; it does not read store data,
@@ -568,6 +587,49 @@ async function start(): Promise<void> {
     const host = String(request.headers.host ?? '');
     if (!isStorefrontHost(host)) return;
 
+    /**
+     * `rateLimitBuckets.storefrontApi` — declared, and until now read by nothing.
+     *
+     * KEYED ON THE SOURCE ADDRESS, NOT ON THE STORE, and that is the whole
+     * decision. The bucket's neighbours are keyed per store, and per store is
+     * what the name invites — but the hostname is what selects the store and
+     * the hostname is supplied by the caller, so a per-store key would let any
+     * stranger on the internet burn a named shop's entire budget with
+     * `Host: that-shop.example`. That is `authPerAccount`'s trap exactly: a
+     * limit keyed on an attacker-supplied identifier is a lockout with extra
+     * steps, and a limit one tenant can spend on another's behalf is worse than
+     * no limit. Per (store, address) has the same flaw in a second form —
+     * `MemoryTokenBucketStore` never evicts, so a varying Host mints unbounded
+     * keys in a map that only grows.
+     *
+     * `request.ip` is Fastify's own resolution of the socket, not a header we
+     * read: `trustProxy` is off, so `x-forwarded-for` cannot be used to reset
+     * somebody else's budget or to spend somebody else's. Behind a real proxy
+     * that has to be revisited, and is noted here so it is revisited rather
+     * than discovered.
+     *
+     * CHARGED BEFORE THE BODY IS READ. `storefrontFormBody` drains the raw
+     * stream and the render below is the expensive thing; a limit that fires
+     * after either of them has already paid for what it meant to refuse.
+     *
+     * Refused in plain text rather than through the theme. Rendering a themed
+     * 429 costs a Liquid render per refused request, which turns a limiter into
+     * an amplifier — the one thing a load-shedding control must never be. The
+     * storefront's own submission limits do serve a themed page, and correctly:
+     * those are one POST by one person, not a flood.
+     */
+    const budget = await platform.rateLimiter.check(
+      `storefront:ip:${request.ip ?? 'unknown'}`,
+      rateLimitBuckets.storefrontApi,
+    );
+    if (!budget.allowed) {
+      return reply
+        .status(429)
+        .header('retry-after', String(Math.max(1, budget.retryAfterSeconds)))
+        .type('text/plain; charset=utf-8')
+        .send('Too many requests. Please wait a moment and try again.\n');
+    }
+
     const url = new URL(request.url, 'http://internal');
     const parsedBody = await storefrontFormBody(request as never);
 
@@ -632,6 +694,98 @@ async function start(): Promise<void> {
     if (response.cacheKey) reply.header('x-cache-key', response.cacheKey);
 
     await reply.status(response.status).send(response.body);
+  });
+
+  /**
+   * Who is spending the admin API's budget — decided without a single lookup.
+   *
+   * A rate limit that needs a database read to know whom to charge has already
+   * paid for the thing it exists to shed. So the caller is identified from what
+   * the request itself proves: the session cookie is HMAC-sealed, so
+   * `openSessionCookie` either returns a session id or null with no IO at all,
+   * and a bearer token is a secret only its holder has. Neither is a header
+   * anyone can claim — the `x-*` authority headers were deleted for exactly
+   * that reason and nothing here brings one back.
+   *
+   * FINGERPRINTED, NOT USED WHOLE. `RateLimitedError`'s message contains the
+   * key and the error handler sends that message in the 429 body, so a raw
+   * session id or token here would be echoed to the caller and written to every
+   * log that records a refusal. A truncated SHA-256 keys the bucket just as
+   * well and discloses nothing.
+   */
+  const callerFingerprint = (value: string): string =>
+    createHash('sha256').update(value).digest('hex').slice(0, 16);
+
+  const adminApiKey = (request: FastifyRequest): string => {
+    const authorization = request.headers.authorization;
+    const bearer =
+      typeof authorization === 'string'
+        ? /^Bearer\s+(.+)$/i.exec(authorization)?.[1]?.trim()
+        : undefined;
+    /**
+     * Per TOKEN, which for an app means per install.
+     *
+     * An app's tokens are issued per store, so this is already store-scoped and
+     * one merchant's noisy use of an app cannot exhaust another merchant's
+     * budget for the same app. Keying on the app id alone would do exactly
+     * that, which is the cross-tenant failure this whole pass is about.
+     */
+    if (bearer) return `admin:token:${callerFingerprint(bearer)}`;
+
+    /**
+     * Per SESSION rather than per user, and the difference is deliberate.
+     *
+     * Resolving the user needs a database read; the session id does not. Three
+     * browsers signed in as one person get three budgets, which is right — the
+     * ceiling sheds load from one client, and three real clients are three real
+     * clients. What it must not do is let one person's traffic refuse another's,
+     * and a key neither of them can name for the other guarantees that.
+     */
+    const sessionId = openSessionCookie(
+      platform.sessionSecret,
+      cookieFrom(typeof request.headers.cookie === 'string' ? request.headers.cookie : null),
+    );
+    if (sessionId) return `admin:session:${callerFingerprint(sessionId)}`;
+
+    /**
+     * Nobody identified: the source address, the same key `authPerIp` uses.
+     *
+     * Unauthenticated admin API traffic is a sign-in page and nothing else, so
+     * sharing a budget behind one office address costs a legitimate caller
+     * nothing at 100 burst and 20 a second. A forged or expired cookie lands
+     * here too, which is correct — it proved nothing, so it buys nothing.
+     */
+    return `admin:anon:${request.ip ?? 'unknown'}`;
+  };
+
+  /**
+   * `rateLimitBuckets.adminApi` — declared since the limiter was written, read
+   * by nothing until now. There was no request ceiling on the admin API at all.
+   *
+   * A hook rather than a check per route, for the reason the audit log and the
+   * `x-store-id` guard are hooks: there are four places routes get registered
+   * here and the one nobody remembers to instrument is the one that matters.
+   *
+   * Registered AFTER the storefront dispatch on purpose. A storefront request
+   * is answered and the lifecycle ends there, so public traffic never spends the
+   * admin budget — and the host check below is the belt to that braces, because
+   * the dispatch falls through for the platform's own hostnames.
+   *
+   * Scoped to `/<version>/` because that is what "the admin API" means. `/health`
+   * is deliberately outside it: refusing an orchestrator's liveness probe is how
+   * a rate limit gets a healthy node killed, which would make this control the
+   * outage rather than the thing that prevented one. `/files/...` is outside it
+   * too — those are asset reads, not API calls, and a media-heavy screen should
+   * not spend an API budget on thumbnails.
+   *
+   * Charged, never refunded. `authPerIp` is a limit on ATTEMPTS and so has to be
+   * given back on success; this is a limit on REQUESTS, and a request that
+   * succeeded is exactly the thing being counted.
+   */
+  app.addHook('onRequest', async (request) => {
+    if (isStorefrontHost(String(request.headers.host ?? ''))) return;
+    if (!request.url.startsWith(`/${API_VERSION}/`)) return;
+    await platform.rateLimiter.enforce(adminApiKey(request), rateLimitBuckets.adminApi);
   });
 
   app.addHook('onSend', async (_request, reply) => {
@@ -701,12 +855,94 @@ async function start(): Promise<void> {
 
   app.post(`/${API_VERSION}/auth/login`, async (request, reply) => {
     const context = await contextFor(request as never);
+
+    /**
+     * The credential-stuffing limit, which was declared and called by nothing.
+     *
+     * `rateLimitBuckets.authPerIp` has existed since the limiter was written,
+     * with the comment "Auth is deliberately tight — credential stuffing
+     * (§4.6)" above it, and the constant had **two** occurrences in the whole
+     * tree: its own declaration and the generated `.d.ts`. Sixty consecutive
+     * failed logins for one account from one address returned sixty 401s and
+     * never a 429. The ceiling was real, the enforcement was not.
+     *
+     * Per ATTEMPT rather than per failure, because that is what the declared
+     * bucket describes and because an attacker learns nothing from being
+     * refused: 10 burst then one per five seconds is invisible to a person
+     * signing in and ruinous to a list of passwords.
+     *
+     * Keyed on the address alone. The per-account ceiling below is a second
+     * bucket, not a replacement: one address stuffing many accounts still hits
+     * this one, and one account stuffed from one address hits the tighter of
+     * the two.
+     *
+     * Charged BEFORE the attempt and refunded on success. Charging after would
+     * still pay for the password hash, which is the cost an attacker spends;
+     * not refunding would make this a limit on SIGN-INS, which is what it
+     * looked like when the auth journey's sixteen legitimate logins turned into
+     * eight 429s.
+     */
+    const loginBody = (request.body ?? {}) as Record<string, unknown>;
+    const loginBucket = `auth:ip:${request.ip ?? 'unknown'}`;
+    await platform.rateLimiter.enforce(loginBucket, rateLimitBuckets.authPerIp);
+
+    /**
+     * `rateLimitBuckets.authPerAccount` — declared beside `authPerIp` under
+     * "Auth is deliberately tight", and until now read by nothing.
+     *
+     * KEYED ON (EMAIL, ADDRESS), NOT ON EMAIL ALONE. The email is supplied by
+     * the caller. A bucket named only by that string lets anyone who knows a
+     * merchant's address burn its five tokens and lock the real person out
+     * from every other address — a denial of service wearing a stuffing
+     * control's name. Pairing with `request.ip` keeps the cover: five password
+     * guesses against one account from one client, tighter than the ten
+     * `authPerIp` allows across accounts, and a stranger on another address
+     * cannot spend this budget.
+     *
+     * Charged only when a password is presented. A lookup that asks whether an
+     * address exists is not a guess, and charging it would make five visits to
+     * the sign-in screen a 429.
+     *
+     * Fingerprinted for the same reason the admin keys are: `RateLimitedError`
+     * puts the bucket key in the 429 body.
+     *
+     * Charged after the IP bucket so an address that is already refused does
+     * not also spend the account's tokens, and refunded on the same successes
+     * as `authPerIp`.
+     */
+    const email =
+      typeof loginBody.email === 'string' ? loginBody.email.trim().toLowerCase() : '';
+    const passwordPresented =
+      typeof loginBody.password === 'string' && loginBody.password.length > 0;
+    const accountBucket =
+      passwordPresented && email
+        ? `auth:account:${createHash('sha256')
+            .update(`${email}|${request.ip ?? 'unknown'}`)
+            .digest('hex')
+            .slice(0, 16)}`
+        : null;
+    if (accountBucket) {
+      await platform.rateLimiter.enforce(accountBucket, rateLimitBuckets.authPerAccount);
+    }
+
     const outcome = await auth.login({
-      body: (request.body ?? {}) as Record<string, unknown>,
+      body: loginBody,
       cookie: null,
       ip: request.ip ?? null,
       userAgent: (request.headers['user-agent'] as string | undefined) ?? null,
     });
+
+    /**
+     * A step forward is not a guess. `store-select` and `mfa` are successful
+     * first factors, so they cost nothing either — only an answer that failed
+     * leaves the token spent.
+     */
+    if (outcome.session || outcome.step) {
+      await platform.rateLimiter.refund(loginBucket, rateLimitBuckets.authPerIp);
+      if (accountBucket) {
+        await platform.rateLimiter.refund(accountBucket, rateLimitBuckets.authPerAccount);
+      }
+    }
 
     if (outcome.session) {
       setSessionCookie(
@@ -732,6 +968,50 @@ async function start(): Promise<void> {
             : undefined,
       },
       { requestId: context.requestId },
+    );
+  });
+
+  /**
+   * `rateLimitBuckets.graphqlCost` — declared with the comment that one deep
+   * query can be worth a thousand shallow ones, and until now called by
+   * nothing. `enforceQueryCost` had no production caller because there was no
+   * `/graphql` route to call it from.
+   *
+   * The cost is `queryCost` of the document, not 1 per request: a ceiling that
+   * cannot tell those two queries apart is a request counter. Charged BEFORE
+   * any work, including the 422 below — there is still no schema and no
+   * executor, and building that transport is a later pass. What this route
+   * exists for is the ceiling: a flood of expensive documents is refused with
+   * 429 rather than 404, and a cheap document spends less of the budget than
+   * a deep one.
+   *
+   * Keyed per store when the session has one, otherwise per source address.
+   * The store id comes from the session, not from a header the caller can
+   * name, so one tenant cannot spend another's GraphQL budget.
+   *
+   * An empty body still costs 1, so a flood of blanks spends the budget
+   * rather than bypassing it.
+   */
+  app.post(`/${API_VERSION}/graphql`, async (request, reply) => {
+    const context = await contextFor(request as never);
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const document = typeof body.query === 'string' ? body.query : '';
+    const cost = queryCost(document);
+    const tenant = (context.storeId ?? `anon:${request.ip ?? 'unknown'}`) as StoreId;
+    await platform.rateLimiter.enforceQueryCost(tenant, rateLimitBuckets.graphqlCost, cost);
+
+    return reply.status(422).send(
+      failure(
+        [
+          apiError(
+            'validation_failed',
+            'GraphQL is not mounted',
+            'The cost of this query was charged against the GraphQL budget. Execution is not available on this transport yet.',
+            'query',
+          ),
+        ],
+        { requestId: context.requestId },
+      ),
     );
   });
 
@@ -1034,25 +1314,41 @@ async function start(): Promise<void> {
     const context = await contextFor(request as never);
 
     /**
-     * A CI token is allowed here, but only on paths automation may touch.
+     * A CI token is allowed here, but only on paths automation may touch AND
+     * only for the capability it was issued with.
      *
-     * The path check is coarse on purpose and sits in front of the capability
-     * check: a route added later is refused by default rather than reachable
-     * because nobody thought about it.
+     * Two gates, in that order. The path check is coarse on purpose, so a route
+     * added later is refused by default rather than reachable because nobody
+     * thought about it. The capability check is the one the token's whole
+     * design rests on — and it was missing: `capabilities` was stored, shown on
+     * the partner's screen and validated at issue, and then no route ever asked
+     * for it, so a token issued to push a VERSION could deploy a WebAssembly
+     * module that runs inside every installed merchant's checkout.
      */
     if (context.actorType === 'system' && context.partnerId) {
       const url = new URL(request.url, 'http://internal');
-      if (pathIsAutomatable(url.pathname)) return context;
+      const needed = capabilityFor(url.pathname);
+      const automation = (request as { deserveAutomation?: AutomationToken }).deserveAutomation;
+
+      if (needed !== null && automation && can(automation, needed)) return context;
 
       reply.status(403).send(
         failure(
           [
-            apiError(
-              'forbidden',
-              'Not available to automation',
-              'An automation token can deploy versions and functions. It cannot read store ' +
-                'data, and there is no capability that would let it.',
-            ),
+            needed !== null && automation
+              ? apiError(
+                  'forbidden',
+                  'Not in this token',
+                  `This automation token does not carry "${needed}". It holds ` +
+                    `${automation.capabilities.join(', ') || 'nothing'}. Issue a token with the ` +
+                    'capability rather than widening this one, so a leak stays worth what it was.',
+                )
+              : apiError(
+                  'forbidden',
+                  'Not available to automation',
+                  'An automation token can deploy versions and functions. It cannot read store ' +
+                    'data, and there is no capability that would let it.',
+                ),
           ],
           { requestId: context.requestId },
         ),
@@ -2627,17 +2923,98 @@ async function start(): Promise<void> {
     const context = await contextFor(request as never);
     const shell = (request.query as Record<string, string> | undefined)?.shell;
 
+    /**
+     * `permitted` answers the question the rail could only be rendered to
+     * answer: can THIS seat open this entry?
+     *
+     * The shells already filter by permission in the browser, so the menu a
+     * person sees was knowable only by being that person. That cost a real
+     * defect: an Add menu shipped with four permissions no role grants and
+     * rendered two of its twelve rows, with every test green, because an
+     * unknown permission is indistinguishable from an ungranted one from the
+     * outside (**B82-007**). Saying it here makes the difference visible to
+     * support and to an app developer without a login.
+     *
+     * Nothing is removed. The list stays complete and each entry carries its
+     * own answer, because a caller asking what the platform declares and a
+     * caller asking what one seat sees are both legitimate.
+     */
+    const held = new Set(context.permissions);
     const entries = platform.registry
       .navigation()
-      .map((entry) => ({ moduleId: entry.moduleId, ...entry.item }));
+      .map((entry) => ({
+        moduleId: entry.moduleId,
+        ...entry.item,
+        permitted: held.has(entry.item.permission),
+      }));
 
-    return success(
-      await platform.hooks.applyFilters('admin.menu', entries, {
+    /**
+     * `?handle=` adds the CORE rail — the twelve rows a merchant looks at most.
+     *
+     * Those are declared in the navigation model, which lived in the design
+     * system until **B82-013** and so could not be read here at all: the answer
+     * covered every entry a MODULE contributes and none of Home, Orders,
+     * Products, Customers, Growth, Discounts, Content, Markets, Finance,
+     * Analytics, Sales channels or Apps. An operator asking "what can this seat
+     * see?" got the smaller half of the rail.
+     *
+     * A handle rather than the session's store because the model builds real
+     * paths and a store id does not spell one. Absent, the answer is exactly
+     * what it was before, so the admin's existing call is untouched.
+     *
+     * `describeNavigation` rather than `composeNavigation`: the composer REMOVES
+     * what the seat cannot open, and this endpoint deliberately returns
+     * everything annotated. Calling the composer here would quietly undo the
+     * completeness **B82-007** was fixed to give it.
+     */
+    const handle = (request.query as Record<string, string> | undefined)?.handle;
+    const core = handle ? describeNavigation(handle, held) : null;
+
+    /**
+     * The filter still sees the contributed ARRAY it has always seen. A handler
+     * registered against `admin.menu` refines module entries; handing it a
+     * different shape because a query parameter was present would break it for
+     * the one caller that passes one.
+     */
+    const contributed = await platform.hooks.applyFilters('admin.menu', entries, {
         surface: 'admin',
         storeId: context.storeId ?? null,
         userId: context.userId ?? null,
         ...(shell ? { data: { shell } } : {}),
-      }),
+      });
+
+    return success(core ? { core, contributed } : contributed, {
+      requestId: context.requestId,
+    });
+  });
+
+  /**
+   * The permission vocabulary, and which of it this seat holds.
+   *
+   * Every permission any loaded module declares, plus the caller's own grants —
+   * and `undeclared`, the grants held that no module declares. That last list
+   * should always be empty; it is here because the inverse mistake is the one
+   * that bites. A permission string that matches nothing fails CLOSED and
+   * silently: no error, no log, just a control that never appears for anybody.
+   * **B82-007** was exactly that, four times over, and it took a browser to see
+   * it. One request now answers it.
+   */
+  app.get(`/${API_VERSION}/platform/permissions`, async (request) => {
+    const context = await contextFor(request as never);
+    const declared = platform.registry.permissions().map((entry) => ({
+      moduleId: entry.moduleId,
+      key: entry.item.key,
+      label: entry.item.label,
+      categories: entry.item.categories,
+    }));
+    const declaredKeys = new Set(declared.map((entry) => entry.key));
+
+    return success(
+      {
+        declared,
+        held: [...context.permissions].sort(),
+        undeclared: [...context.permissions].filter((key) => !declaredKeys.has(key)).sort(),
+      },
       { requestId: context.requestId },
     );
   });
@@ -3099,6 +3476,63 @@ async function start(): Promise<void> {
 
     return success(
       { id: app.id, status: app.status, suspendedReason: app.suspendedReason },
+      { requestId: context.requestId },
+    );
+  });
+
+  /**
+   * The scheduler's own state — what is healthy, what is failing, what gave up.
+   *
+   * This is the half of the `maxAttempts` fix that keeps it from being a second
+   * defect. The runner now stops a job that has failed its declared number of
+   * times, and a job that silently STOPS is no better than one that silently
+   * retries: before this there was no way, from outside the process, to tell a
+   * job that gave up at 09:03 from one that was simply not due. Each entry
+   * carries the count, the ceiling it was measured against, and the error that
+   * caused it, so the state answers the next question too.
+   *
+   * Guarded by `platform.modules.manage`, like `/platform/module-states`: a job
+   * key and a database error message are an operator's business and nobody
+   * else's. `platformGuard` refuses apps outright, so no installed app can read
+   * the platform's internals through it.
+   */
+  app.get(`/${API_VERSION}/platform/jobs`, async (request, reply) => {
+    const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
+    if (!context) return reply;
+    return success(platform.jobs.states, { requestId: context.requestId });
+  });
+
+  /**
+   * Putting a dead job back in the schedule.
+   *
+   * The ceiling has to be recoverable without a deploy. Three consecutive
+   * failures of a job that runs every minute is three minutes of a database
+   * being unreachable, and a platform whose page publishing stays off until
+   * somebody restarts the process has swapped "retries forever" for "stops
+   * forever". This exists so the answer to a dead job is an operator action and
+   * not a release.
+   *
+   * It also means `revive` has a caller. An escape hatch nothing can reach is
+   * the same dead control as a ceiling nothing reads.
+   */
+  app.post(`/${API_VERSION}/platform/jobs/:key/revive`, async (request, reply) => {
+    const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
+    if (!context) return reply;
+
+    const { key } = request.params as { key: string };
+    if (!platform.jobs.revive(key)) {
+      // A key nothing registered is a 404 rather than a cheerful success, so a
+      // typed job key does not read as a job that was brought back.
+      return reply.status(404).send(
+        failure(
+          [apiError('not_found', 'Not found', `No job is registered under "${key}".`, 'key')],
+          { requestId: context.requestId },
+        ),
+      );
+    }
+
+    return success(
+      platform.jobs.states.find((job) => job.key === key) ?? null,
       { requestId: context.requestId },
     );
   });

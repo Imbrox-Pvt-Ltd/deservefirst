@@ -12,7 +12,7 @@
  * Layer: web/lib.
  */
 
-import { storePaths } from '@deservefirst/contracts';
+import { CURRENCIES, storePaths } from '@deservefirst/contracts';
 
 export type CreateFieldKind = 'text' | 'textarea' | 'email' | 'select' | 'date' | 'money';
 
@@ -38,7 +38,21 @@ export interface CreateField {
 
 export interface CreateFormSpec {
   readonly title: string;
+  /**
+   * The catalogue key for `title`, resolved wherever the words are rendered.
+   * Same contract as `NavItem.labelKey`: the English stays as the fallback and
+   * as what a reader of this file sees.
+   */
+  readonly labelKey: string;
   readonly submitLabel: string;
+  /**
+   * The permission a seat needs to create one. The Add menu offers only what
+   * the signed-in seat may actually create — an entry that 403s on arrival is
+   * the affordance R5 forbids.
+   */
+  readonly permission: string;
+  /** Where the blank one is created. From the URL grammar, never built here. */
+  readonly newPath: (handle: string) => string;
   /** Where the list lives, for the back action and after a cancel. */
   readonly listPath: (handle: string) => string;
   /** Where to land once it exists, so the merchant carries on editing. */
@@ -52,14 +66,15 @@ export type CreateKind =
   | 'segment' | 'company'
   | 'menu' | 'blog-post';
 
-const store = (handle: string) => `/store/${handle}`;
-
 export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
   product: {
     title: 'Add product',
+    labelKey: 'products.add',
     submitLabel: 'Save product',
-    listPath: (h) => `${store(h)}/products`,
-    detailPath: (h, id) => `${store(h)}/products/${id}`,
+    permission: 'catalog.write',
+    newPath: (h) => storePaths.productNew(h),
+    listPath: (h) => storePaths.products(h),
+    detailPath: (h, id) => storePaths.product(h, id),
     fields: [
       { name: 'title', label: 'Title', required: true, placeholder: 'Short sleeve t-shirt' },
       { name: 'description', label: 'Description', kind: 'textarea' },
@@ -75,9 +90,12 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
 
   collection: {
     title: 'Create collection',
+    labelKey: 'collections.add',
     submitLabel: 'Save collection',
-    listPath: (h) => `${store(h)}/collections`,
-    detailPath: (h, id) => `${store(h)}/collections/${id}`,
+    permission: 'catalog.write',
+    newPath: (h) => storePaths.collectionNew(h),
+    listPath: (h) => storePaths.collections(h),
+    detailPath: (h, id) => storePaths.collection(h, id),
     fields: [
       { name: 'title', label: 'Title', required: true, placeholder: 'Summer sale' },
       { name: 'description', label: 'Description', kind: 'textarea' },
@@ -86,9 +104,12 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
 
   customer: {
     title: 'New customer',
+    labelKey: 'customers.add',
     submitLabel: 'Save customer',
-    listPath: (h) => `${store(h)}/customers`,
-    detailPath: (h, id) => `${store(h)}/customers/${id}`,
+    permission: 'customers.manage',
+    newPath: (h) => storePaths.customerNew(h),
+    listPath: (h) => storePaths.customers(h),
+    detailPath: (h, id) => storePaths.customer(h, id),
     fields: [
       { name: 'firstName', label: 'First name' },
       { name: 'lastName', label: 'Last name' },
@@ -104,9 +125,12 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
 
   request: {
     title: 'Create request',
+    labelKey: 'requests.add',
     submitLabel: 'Create request',
-    listPath: (h) => `${store(h)}/requests`,
-    detailPath: (h, id) => `${store(h)}/requests/${id}`,
+    permission: 'orders.manage',
+    newPath: (h) => storePaths.requestNew(h),
+    listPath: (h) => storePaths.requests(h),
+    detailPath: (h, id) => storePaths.request(h, id),
     fields: [
       { name: 'contactName', label: 'Contact name' },
       {
@@ -123,12 +147,10 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
         label: 'Currency',
         kind: 'select',
         required: true,
-        options: [
-          { label: 'USD — US Dollar', value: 'USD' },
-          { label: 'EUR — Euro', value: 'EUR' },
-          { label: 'GBP — Pound Sterling', value: 'GBP' },
-          { label: 'INR — Indian Rupee', value: 'INR' },
-        ],
+        // The closed list the API validates against, not a second copy of it.
+        // This held four of the six and the labels disagreed, so CAD and AUD
+        // were values a merchant could not pick and the API accepted (B82-001).
+        options: CURRENCIES.map(({ value, label }) => ({ value, label })),
         helpText: 'Every line on the request is priced in this currency.',
       },
       { name: 'note', label: 'Note', kind: 'textarea' },
@@ -137,9 +159,12 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
 
   menu: {
     title: 'Add menu',
+    labelKey: 'menus.add',
     submitLabel: 'Save menu',
-    listPath: storePaths.menus,
-    detailPath: storePaths.menu,
+    permission: 'content.manage',
+    newPath: (h) => storePaths.menuNew(h),
+    listPath: (h) => storePaths.menus(h),
+    detailPath: (h, id) => storePaths.menu(h, id),
     fields: [
       { name: 'title', label: 'Title', required: true, placeholder: 'Main menu' },
       {
@@ -156,9 +181,12 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
 
   'blog-post': {
     title: 'Add blog post',
+    labelKey: 'articles.add',
     submitLabel: 'Save post',
-    listPath: storePaths.articles,
-    detailPath: storePaths.article,
+    permission: 'content.manage',
+    newPath: (h) => storePaths.articleNew(h),
+    listPath: (h) => storePaths.articles(h),
+    detailPath: (h, id) => storePaths.article(h, id),
     fields: [
       { name: 'title', label: 'Title', required: true, placeholder: 'Our new collection' },
       {
@@ -172,9 +200,12 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
 
   page: {
     title: 'Add page',
+    labelKey: 'pages.add',
     submitLabel: 'Save page',
-    listPath: (h) => `${store(h)}/pages`,
-    detailPath: (h, id) => `${store(h)}/pages/${id}`,
+    permission: 'content.manage',
+    newPath: (h) => storePaths.pageNew(h),
+    listPath: (h) => storePaths.pages(h),
+    detailPath: (h, id) => storePaths.page(h, id),
     fields: [
       { name: 'title', label: 'Title', required: true, placeholder: 'About us' },
       {
@@ -188,9 +219,12 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
 
   'purchase-order': {
     title: 'Create purchase order',
+    labelKey: 'purchaseOrders.add',
     submitLabel: 'Create purchase order',
-    listPath: (h) => `${store(h)}/purchase_orders`,
-    detailPath: (h, id) => `${store(h)}/purchase_orders/${id}`,
+    permission: 'inventory.manage',
+    newPath: (h) => storePaths.purchaseOrderNew(h),
+    listPath: (h) => storePaths.purchaseOrders(h),
+    detailPath: (h, id) => storePaths.purchaseOrder(h, id),
     fields: [
       { name: 'supplierName', label: 'Supplier', required: true, placeholder: 'Acme Supply' },
       {
@@ -207,9 +241,12 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
 
   transfer: {
     title: 'Create transfer',
+    labelKey: 'transfers.add',
     submitLabel: 'Create transfer',
-    listPath: (h) => `${store(h)}/transfers`,
-    detailPath: (h, id) => `${store(h)}/transfers/${id}`,
+    permission: 'inventory.manage',
+    newPath: (h) => storePaths.transferNew(h),
+    listPath: (h) => storePaths.transfers(h),
+    detailPath: (h, id) => storePaths.transfer(h, id),
     fields: [
       { name: 'originLocationId', label: 'From', kind: 'select', required: true, optionsFrom: 'locations' },
       {
@@ -226,9 +263,12 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
 
   segment: {
     title: 'Create segment',
+    labelKey: 'segments.add',
     submitLabel: 'Save segment',
-    listPath: (h) => `${store(h)}/customers/segments`,
-    detailPath: (h, id) => `${store(h)}/customers/segments/${id}`,
+    permission: 'customers.manage',
+    newPath: (h) => storePaths.customerSegmentNew(h),
+    listPath: (h) => storePaths.customerSegments(h),
+    detailPath: (h, id) => storePaths.customerSegment(h, id),
     fields: [
       { name: 'name', label: 'Name', required: true, placeholder: 'Subscribed customers' },
       {
@@ -249,9 +289,12 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
 
   company: {
     title: 'Add company',
+    labelKey: 'companies.add',
     submitLabel: 'Save company',
-    listPath: (h) => `${store(h)}/companies`,
-    detailPath: (h, id) => `${store(h)}/companies/${id}`,
+    permission: 'customers.manage',
+    newPath: (h) => storePaths.companyNew(h),
+    listPath: (h) => storePaths.companies(h),
+    detailPath: (h, id) => storePaths.company(h, id),
     fields: [
       { name: 'name', label: 'Company name', required: true, placeholder: 'Northwind Trading' },
       {
@@ -278,9 +321,12 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
 
   'metaobject-definition': {
     title: 'Add definition',
+    labelKey: 'metaobjects.add',
     submitLabel: 'Save definition',
-    listPath: (h) => `${store(h)}/content/metaobjects`,
-    detailPath: (h, id) => `${store(h)}/content/metaobjects/${id}`,
+    permission: 'content.definitions.manage',
+    newPath: (h) => storePaths.metaobjectNew(h),
+    listPath: (h) => storePaths.metaobjects(h),
+    detailPath: (h, id) => storePaths.metaobject(h, id),
     fields: [
       { name: 'name', label: 'Name', required: true, placeholder: 'Author' },
       {

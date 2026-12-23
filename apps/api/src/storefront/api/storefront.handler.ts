@@ -41,6 +41,7 @@ import {
   requestTokenFrom,
   canonicalRedirect,
   cspHeaderName,
+  isUsableNonce,
   decideCacheable,
   DEFAULT_TTL_SECONDS,
   fullCacheKey,
@@ -52,6 +53,7 @@ import {
   compileRedirects,
   createDropContext,
   createLookupBudget,
+  MAX_LOOKUPS_PER_RENDER,
   DEFAULT_PRIORITY,
   lookupDrop,
   matchRoute,
@@ -377,30 +379,52 @@ const DROP_AUDIT: ((dropName: string, property: string) => void) | undefined =
  * would turn the page cache off for the whole platform.
  */
 interface PersonalData {
-  watch<T extends object>(value: T): T;
+  /**
+   * Watches a value, saying whether this particular one is anybody's in
+   * particular (**B82-022**).
+   *
+   * `shared` is the distinction that made the page cache able to store
+   * anything. An empty cart handed over because no cookie named a draft is not
+   * one visitor's data — it is the same empty cart the next visitor without a
+   * cookie would be given, so a page built from it is correct for all of them.
+   * The same object built from a cookie IS somebody's, and `shared` is false.
+   *
+   * Defaults to false, which is the safe reading: a caller that has not thought
+   * about whose data this is gets the old, maximally cautious answer.
+   */
+  watch<T extends object>(value: T, shared?: boolean): T;
+  /** Whether any watched value was read, shared or not. */
   touched(): boolean;
+  /** Whether a watched value belonging to THIS visitor was read. */
+  touchedOwn(): boolean;
 }
 
 function watchPersonalData(): PersonalData {
   let seen = false;
+  let seenOwn = false;
+
   return {
-    watch(value) {
+    watch(value, shared = false) {
       return new Proxy(value, {
         get(target, key, receiver) {
           // Engine probes are not reads of anybody's data; liquidjs asks every
           // value whether it is a promise before doing anything with it.
-          if (key !== 'then' && key !== 'toLiquid') seen = true;
+          if (key !== 'then' && key !== 'toLiquid') {
+            seen = true;
+            if (!shared) seenOwn = true;
+          }
           return Reflect.get(target, key, receiver);
         },
       });
     },
     touched: () => seen,
+    touchedOwn: () => seenOwn,
   };
 }
 
 /** For the render paths that have no cache and no visitor data to protect. */
 function neverPersonal(): PersonalData {
-  return { watch: (value) => value, touched: () => false };
+  return { watch: (value) => value, touched: () => false, touchedOwn: () => false };
 }
 
 /**
@@ -439,6 +463,60 @@ function outcomeToFormType(outcome: string): string {
     case 'commented': return 'new_comment';
     default: return outcome;
   }
+}
+
+/**
+ * Names the handles a render's lookup budget refused, where a developer can see
+ * them.
+ *
+ * `LookupBudget.refused()` is documented as holding the refused handles "for
+ * logging and for the editor", and until this it was read by nothing but its
+ * own unit test — the same shape as **B82-033** one layer up, and the shape this
+ * module has shipped before (**B11-003**, **B40-005**): a mechanism that works,
+ * attached to an explanation that was never wired.
+ *
+ * The CAP itself was always real: `lookupDrop` spends the budget and returns
+ * `null` past twenty distinct handles, deliberately, so a theme that looks up
+ * too far renders an incomplete page rather than a failed one. What did not
+ * exist was any way to find out that had happened. A theme developer saw the
+ * twenty-first named product missing from the page and nothing anywhere said
+ * why, which is the exact experience a silent section failure gives.
+ *
+ * Only when `explainFailures` is on — development and the editor, never a
+ * customer's page — because that is already this module's answer to "a theme
+ * author needs to see this and a shopper must not". Nothing is appended when
+ * nothing was refused, which is every render of every normal theme.
+ *
+ * Exported for the same reason `safeReturnPath` and `preferredLocale` above
+ * are: the decision it makes is worth asserting directly rather than only
+ * through a whole page render.
+ */
+export function explainRefusedLookups(
+  html: string,
+  refused: readonly string[],
+  explain: boolean,
+): string {
+  if (!explain || refused.length === 0) return html;
+
+  /**
+   * A whitelist, not an escape.
+   *
+   * These names reach here from a theme's own subscript — `all_products[key]`
+   * — so they are attacker-controlled in exactly the way a query string is.
+   * `handleize` has already reduced them, so in practice nothing is removed; the
+   * filter is here because the first version of this stripped `-->` and a test
+   * immediately showed that leaves `<script>` sitting inside a comment that only
+   * stays a comment while nothing else goes wrong. Keeping the characters a
+   * handle is allowed to contain and discarding everything else cannot be got
+   * wrong by a later change to `handleize`.
+   */
+  const names = refused
+    // A run of hyphens is collapsed as well: `--` inside a comment is invalid
+    // markup even when it does not terminate it, and a handle cannot contain
+    // one anyway.
+    .map((handle) => handle.replace(/[^a-z0-9-]/gi, '').replace(/-{2,}/g, '-'))
+    .join(', ');
+  return `${html}\n<!-- ${refused.length} lookup(s) refused: this render reached its ${MAX_LOOKUPS_PER_RENDER}-handle budget before ${names} -->`;
 }
 
 /** The path without its query, for matching an endpoint. */
@@ -640,7 +718,47 @@ export class StorefrontHandler {
     if (!cache || input.designMode) return this.serve(store, input);
 
     const path = input.path.split('?')[0] ?? '/';
-    const epoch = cache.epochFor(store.storeId);
+
+    /**
+     * The generation these pages belong to: the epoch AND the theme.
+     *
+     * The epoch alone is not enough now that pages are actually kept. It moves
+     * when a theme is PUBLISHED, because `themePublished` bumps it — but a
+     * developer editing `theme/broadcast` on disk publishes nothing, and before
+     * anything was ever cached that did not matter. It would now mean a saved
+     * file stayed invisible behind a stored page for up to the TTL, which reads
+     * as the platform ignoring the edit.
+     *
+     * So the theme source's own `reuseKey` joins the key. For a published
+     * version it is a constant and this costs nothing; for a directory being
+     * edited it carries the generation the source's sweep is up to, so the save
+     * retires that store's pages exactly as a publish does.
+     *
+     * Asked BEFORE the render, which also settles the ordering for the engine:
+     * the sweep that could move the generation has already run by the time a
+     * compiled template is chosen.
+     */
+    const published = cache.epochFor(store.storeId);
+    const themeKey = await store.theme.reuseKey?.();
+    const epoch = themeKey === undefined ? published : `${published}@${themeKey}`;
+
+    /**
+     * Whether this visitor arrived with a basket (**B82-022**).
+     *
+     * The gate on BOTH halves, and it has to be both. A page is only stored
+     * when the render could not have read anybody's cart — no cookie means an
+     * empty one by construction — and it is only served to a visitor whose cart
+     * would render the same way, which is a visitor with no cookie either.
+     *
+     * Gating the lookup on the COOKIE rather than on the cart being empty is
+     * the half that is easy to get wrong and expensive to get wrong. A shopper
+     * whose basket happens to be empty renders the same bytes today, so serving
+     * them the stored page looks safe — but the key would not change when they
+     * added something, and the next page they loaded would tell them their
+     * basket was empty. The cookie is the thing that decides whether a page
+     * belongs to somebody.
+     */
+    const hasCart = requestTokenFrom(input.cookies) !== null;
 
     /**
      * Two lookups, both O(1): what this path varies on, then the page itself.
@@ -649,13 +767,15 @@ export class StorefrontHandler {
      * it can only have been learned from an earlier render of this same path.
      * A path nobody has rendered under this epoch is simply a miss.
      */
-    const vary = await cache.get(varyKey(store.storeId, epoch, path));
-    if (vary) {
-      const keys = parseVary(vary.body);
-      const hit = await cache.get(
-        fullCacheKey(store.storeId, epoch, cacheKeyFor(path, input.query, keys)),
-      );
-      if (hit) return fromCache(hit);
+    if (!hasCart && !input.hasSession) {
+      const vary = await cache.get(varyKey(store.storeId, epoch, path));
+      if (vary) {
+        const keys = parseVary(vary.body);
+        const hit = await cache.get(
+          fullCacheKey(store.storeId, epoch, cacheKeyFor(path, input.query, keys)),
+        );
+        if (hit) return fromCache(hit);
+      }
     }
 
     const response = await this.serve(store, input);
@@ -665,6 +785,7 @@ export class StorefrontHandler {
       status: response.status,
       cacheKey: response.cacheKey,
       hasSession: input.hasSession ?? false,
+      hasCart,
       contentType: response.headers['content-type'] ?? '',
     });
 
@@ -682,7 +803,8 @@ export class StorefrontHandler {
   private async keep(
     cache: PageCache,
     storeId: string,
-    epoch: number,
+    /** The epoch composed with the theme's reuse key — see `serveCached`. */
+    epoch: number | string,
     path: string,
     response: StorefrontResponse,
   ): Promise<void> {
@@ -1188,7 +1310,7 @@ export class StorefrontHandler {
      * `randomUUID` rather than anything derived from the request — two visitors
      * on the same cached path must not share one.
      */
-    const nonce = this.options.csp?.enabled ? randomUUID().replace(/-/g, '') : null;
+    const nonce = this.options.csp?.enabled ? issuedNonce() : null;
 
     /**
      * Where this page's own files live: the host the visitor is actually on.
@@ -1531,6 +1653,19 @@ export class StorefrontHandler {
          * the catalogue behind it.
          */
         ...(facetsAreActive(view.criteria) ? { 'x-robots-tag': 'noindex, follow' } : {}),
+        /**
+         * Still `private` the moment the cart was read at all, which is
+         * deliberately stricter than what WE will store (**B82-022**).
+         *
+         * Our own cache refuses to serve a stored page to a visitor carrying a
+         * cart cookie, because it can see the cookie. A CDN or a corporate
+         * proxy keyed on the URL cannot, and telling one that a page with a
+         * cart count in it is `public` would hand the empty-basket page to a
+         * shopper mid-order — or worse, in the other direction. So the header
+         * stays conservative and the gain is taken where the cookie is visible.
+         * Making this public needs a `Vary` a shared cache will honour, which
+         * is a separate piece of work and a separate risk.
+         */
         'cache-control':
           status !== 200
             ? 'no-store'
@@ -1550,7 +1685,8 @@ export class StorefrontHandler {
                  */
                 assetHosts: [publicOrigin],
                 frameAncestors: this.options.frameAncestors,
-                reportOnly: !this.options.csp?.enforce,
+                // Whether this is measured or enforced is said ONCE, in
+                // `cspHeaderName` on the line above — see the note there.
                 reportUri: this.options.csp?.reportUri ?? null,
               }),
             }
@@ -1563,7 +1699,11 @@ export class StorefrontHandler {
        * finished document can answer whether a theme emitted one — and every
        * real theme does, so for them this changes nothing.
        */
-      body: withTitleFallback(page.html, String(scope.page_title ?? shop.name), shop.name),
+      body: explainRefusedLookups(
+        withTitleFallback(page.html, String(scope.page_title ?? shop.name), shop.name),
+        budget.refused(),
+        this.options.explainFailures ?? false,
+      ),
       /**
        * The key includes exactly the parameters this render read.
        *
@@ -1598,8 +1738,19 @@ export class StorefrontHandler {
        * than one that mixes nothing, because the merchant sees the right page
        * and the shopper does not.
        */
+      /**
+       * Withheld once the render has read data belonging to THIS visitor, and
+       * not merely once it has read the cart (**B82-022**).
+       *
+       * `touched()` was the old test and it was never false: the header prints
+       * `cart.item_count` on every page of the reference theme, so every render
+       * touched the cart and no page on the platform was ever cacheable. The
+       * question that distinguishes a leak from a shareable page is not whether
+       * the cart was read, but whether the cart that was read was anybody's —
+       * and a cart conjured for a visitor with no cookie is nobody's.
+       */
       cacheKey:
-        status === 200 && !personal.touched()
+        status === 200 && !personal.touchedOwn()
           ? cacheKeyFor(`${prefix}${path}`, input.query, varyKeys)
           : null,
       cacheVary: varyKeys,
@@ -2022,15 +2173,28 @@ export class StorefrontHandler {
        * editor and the tests render without a full data source behind them,
        * and a header that throws takes the whole page with it.
        */
-      cart: personal.watch(
-        cartDrop(
-          (await data.draftRequest?.(requestTokenFrom(input.cookies))) ?? {
-            items: [],
-            currency: shop.currency,
-          },
-          drops,
-        ),
-      ),
+      cart: await (async () => {
+        /**
+         * Whether this cart is THIS visitor's, or the empty one anybody gets.
+         *
+         * An absent token means `draftRequest` answers `{ items: [] }` without
+         * reading a row, so the badge renders zero — the correct zero for every
+         * visitor who arrives without the cookie. Marking that `shared` is what
+         * lets the page be cached at all (**B82-022**); marking it when a
+         * cookie IS present would be the worst bug this platform could ship.
+         */
+        const token = requestTokenFrom(input.cookies);
+        return personal.watch(
+          cartDrop(
+            (await data.draftRequest?.(token)) ?? {
+              items: [],
+              currency: shop.currency,
+            },
+            drops,
+          ),
+          token === null,
+        );
+      })(),
       /**
        * Asked: no.
        *
@@ -3191,7 +3355,7 @@ export class StorefrontHandler {
  * — which is not a nonce — or no cache at all.
  */
 function fromCache(entry: CachedPage): StorefrontResponse {
-  const nonce = entry.noncePlaceholder ? randomUUID().replace(/-/g, '') : null;
+  const nonce = entry.noncePlaceholder ? issuedNonce() : null;
   const swap = (value: string): string =>
     entry.noncePlaceholder && nonce ? substitute(value, entry.noncePlaceholder, nonce) : value;
 
@@ -3208,6 +3372,22 @@ function fromCache(entry: CachedPage): StorefrontResponse {
     cacheKey: null,
     nonce,
   };
+}
+
+/**
+ * A nonce the emitters will actually write.
+ *
+ * `randomUUID` with the hyphens stripped is 32 hex characters, which
+ * `isUsableNonce` accepts. Checking anyway is the point of the predicate: a
+ * later change of generator that produced something shorter would otherwise
+ * ship a nonce the comment said was checked.
+ */
+function issuedNonce(): string {
+  const nonce = randomUUID().replace(/-/g, '');
+  if (!isUsableNonce(nonce)) {
+    throw new Error('generated a CSP nonce that isUsableNonce refused');
+  }
+  return nonce;
 }
 
 /**

@@ -94,6 +94,7 @@ export default async function PagesPage({
         connection={connection}
         views={VIEWS}
         createLabel="pages.add"
+        statusNamespaces={{ status: 'pages.status' }}
       />
     );
   } catch (error) {

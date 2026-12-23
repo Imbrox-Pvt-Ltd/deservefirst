@@ -26,7 +26,7 @@ import {
 } from '../domain/template-resolution';
 import { resolveFontSettings } from '../domain/font-handle';
 import type { ThemeSource } from '../domain/theme-source';
-import { resolveColorSettings, type ThemeEngine } from '../engine';
+import { RenderBudgetExhausted, compatMap, resolveColorSettings, type ThemeEngine } from '../engine';
 import { resolveLinkSettings } from '../domain/internal-links';
 import {
   defaultsOf,
@@ -35,6 +35,7 @@ import {
   withDefaults,
   type SectionDefaults,
 } from '../domain/section-defaults';
+import { applySectionWrapper, wrapperFor } from '../domain/section-schema';
 
 export interface PageRequest {
   readonly pageType: PageType;
@@ -103,14 +104,42 @@ export class PageRenderer {
    * A whole-theme read at construction would parse seventy schemas to render
    * the four sections on a page.
    */
-  private readonly defaults = new Map<string, SectionDefaults>();
+  private readonly defaults = new Map<string, { defaults: SectionDefaults; schema: unknown }>();
 
-  private async defaultsFor(type: string): Promise<SectionDefaults> {
+  /**
+   * Whether this page has already been cut off by the render ceiling.
+   *
+   * The ceiling (**B82-033**) bounds one render, and a page is several: the
+   * template, every section, every section in every group the layout asks for,
+   * and the layout. `renderOne` catches a failure and renders the next section
+   * — correctly, since one broken section must not take a storefront down —
+   * which means a theme with a runaway `{% for %}` in a snippet twenty sections
+   * use would pay the ceiling twenty times over. The ceiling would bound a
+   * section and not a page, and a page is what holds the worker thread.
+   *
+   * So the first time a render is cut off, the remaining SECTIONS are abandoned
+   * rather than each being given its own full budget. The layout still renders:
+   * at worst that is one more ceiling, and a merchant looking at a header and a
+   * footer with a hole between them can see what happened, where a blank
+   * response tells them nothing. The page's total is bounded by a small
+   * constant times the ceiling rather than by how many sections the merchant
+   * added.
+   *
+   * A renderer is built per request, beside the engine it renders through, so
+   * this latches for one page and no longer.
+   */
+  private exhausted = false;
+
+  private async defaultsFor(type: string): Promise<{ defaults: SectionDefaults; schema: unknown }> {
     const cached = this.defaults.get(type);
     if (cached) return cached;
 
     const liquid = await this.source.read(`sections/${type}.liquid`);
-    const resolved = liquid === null ? NO_DEFAULTS : defaultsOf(schemaOf(liquid));
+    const schema = liquid === null ? null : schemaOf(liquid);
+    const resolved = {
+      defaults: schema === null ? NO_DEFAULTS : defaultsOf(schema),
+      schema,
+    };
     this.defaults.set(type, resolved);
     return resolved;
   }
@@ -299,7 +328,23 @@ export class PageRenderer {
       // stays in the file so its settings survive being switched back on.
       if (section.disabled) continue;
 
-      const defaults = await this.defaultsFor(section.type);
+      /**
+       * The page's budget is gone, so the rest of it is not attempted.
+       *
+       * Named as its own failure rather than left as silence, because a section
+       * that is missing from a page and says nothing about why is the shape of
+       * bug this module has shipped twice (**B40-005**, **B31-004**).
+       */
+      if (this.exhausted) {
+        failures.push({
+          sectionId: section.id,
+          sectionType: section.type,
+          message: 'not rendered: an earlier section used the whole page render budget',
+        });
+        continue;
+      }
+
+      const meta = await this.defaultsFor(section.type);
 
       const html = await this.renderOne(
         () =>
@@ -329,11 +374,11 @@ export class PageRenderer {
                * A template writing `"settings": {}` means "use the defaults",
                * not "this section has no settings" — see `domain/section-defaults`.
                */
-              settings: this.resolveSettings(withDefaults(defaults.settings, section.settings)),
+              settings: this.resolveSettings(withDefaults(meta.defaults.settings, section.settings)),
               blocks: section.blocks.map((block, position) => ({
                 ...block,
                 settings: this.resolveSettings(
-                  withDefaults(defaults.blocks[block.type] ?? {}, block.settings),
+                  withDefaults(meta.defaults.blocks[block.type] ?? {}, block.settings),
                 ),
                 index: position,
               })),
@@ -344,7 +389,17 @@ export class PageRenderer {
         failures,
       );
 
-      rendered.push(html);
+      /**
+       * The wrapper the schema asked for (**B82-045**).
+       *
+       * Applied after the section renders, including when it failed: a hole
+       * where a section should be still occupies the slot the layout CSS
+       * selects, and a missing wrapper would make the next section look like
+       * the first.
+       */
+      rendered.push(
+        applySectionWrapper(html, wrapperFor(section.id, meta.schema, compatMap().sectionWrapper)),
+      );
     }
 
     return rendered.join('\n');
@@ -366,6 +421,20 @@ export class PageRenderer {
     try {
       return await render();
     } catch (error) {
+      /**
+       * A render that ran out of budget is the one failure that says something
+       * about the rest of the page rather than only about this section — see
+       * `exhausted`.
+       *
+       * Caught on the SUPERTYPE, which covers both the time ceiling and the
+       * allocation ceiling (**B82-046**). Naming one of them here would have
+       * left the other bounding a section instead of a page, which for the
+       * allocation ceiling is the more expensive mistake of the two: forty
+       * sections sharing one runaway snippet would each be allowed the whole
+       * allowance, and the thing being allowed is heap.
+       */
+      if (error instanceof RenderBudgetExhausted) this.exhausted = true;
+
       const message = (error as Error).message.split('\n')[0] ?? 'unknown error';
       failures.push({ sectionId: section.id, sectionType: section.type, message });
 

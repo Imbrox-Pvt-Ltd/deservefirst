@@ -11,7 +11,7 @@ pnpm install
 cp .env.example .env             # MySQL/MariaDB for now — see docs/adr/0002
 
 pnpm platform db:sync            # create the schema from every module manifest
-pnpm platform seed               # one org, two legal entities, two stores, products
+pnpm platform seed               # org, entities, stores, products — and a storefront
 
 pnpm --filter @deservefirst/api run build && pnpm --filter @deservefirst/api start
 pnpm --filter @deservefirst/web dev          # http://localhost:3000
@@ -21,12 +21,82 @@ Then open <http://localhost:3000>, pick a store, and go to Products. Switching
 between Acme US and Acme India shows the same product handles with different
 currencies and no shared rows — the tenant boundary, visible.
 
+## The storefront
+
+`platform seed` also produces a working **storefront**, and prints where it is:
+
+```
+http://acme-us.localhost:4000/     Acme US,    USD
+http://acme-in.localhost:4000/     Acme India, INR
+```
+
+Browsers and resolvers send every `*.localhost` name to the loopback address
+with nothing in `/etc/hosts`, so those URLs work from a clean checkout with no
+configuration. Use the port the API is listening on (`API_PORT`, default 4000).
+
+Three things have to line up for a hostname to render a page, and the seed does
+all three: a `store_domains` row so the host resolves to a store, a `themes` row
+whose `role` is `main`, and the theme's files on disk. Miss any one and every URL
+on the store answers the platform's branded **"Store not available"** — the
+storefront is absent rather than degraded, which is why it is worth knowing that
+the seed is what puts it there.
+
+### The theme
+
+`theme/` is **gitignored**, so a fresh checkout contains no theme files at all.
+The seed therefore installs the small **starter** theme this repository does ship
+(`tools/platform-cli/seed-theme/`) into `theme/starter` and points both stores at
+it. It is deliberately plain — enough to browse, search, add to a cart and check
+out, and no more.
+
+**To use a real theme instead** — the one manual step the seed cannot do for you:
+
+```bash
+# 1. put its files in the theme root, as a single directory
+#    theme/<name>/{layout,templates,sections,snippets,assets,config,locales}
+# 2. point the store's theme row at that directory
+mysql -e "UPDATE themes SET source_ref = '<name>' WHERE store_id = 'seed-store-us'"
+```
+
+A commercial theme must never be committed here, which is why this is a manual
+step rather than a seeded one. `platform theme:check <dir>` reports what in it
+will not run on this platform, before you wire it up.
+
+### Environment
+
+| Variable | Default | What it does |
+|---|---|---|
+| `API_PORT` | `4000` | The port the API — admin **and** storefront — listens on. |
+| `DF_THEME_ROOT` | `theme` | Where theme directories live. Relative to the **install root** (the directory holding `pnpm-workspace.yaml`), not to the working directory — `pnpm --filter` starts the process in `apps/api`, and a relative path resolved from there found no theme and answered "This theme is incomplete" on every request. |
+| `DF_STOREFRONT_HOST` | `stores.deservefirst.example` | The suffix under which a store answers on its own **platform subdomain**, `<handle>.<suffix>`. Set it to `localhost` to reach the seeded stores by handle at `http://acme-us.localhost:<port>/` as well as through their seeded domain row. Read by both the resolver and the theme editor's preview, so they cannot disagree. |
+| `DF_STOREFRONT_SCHEME` | `https` | Scheme for preview and canonical URLs. `http` in development. |
+| `DF_STOREFRONT_PORT` | — | Port for those URLs, when it is not the default for the scheme. |
+
 ```bash
 pnpm check                       # the fitness suite — what blocks a merge
+pnpm typecheck                   # the same typecheck `ci` runs, on its own
 pnpm ci                          # build · typecheck · fitness · test, exactly as CI runs
+pnpm platform routes             # every composed route, and who owns it
 pnpm platform module:new <name>  # scaffold a module to the Standard
 pnpm platform doctor <name>      # validate one module
 ```
+
+### The end-to-end suites
+
+Four suites in `apps/api/tests/` drive a running stack, and they **write** —
+they sign up users, create stores, fill carts and delete rows. They are told
+which stack to use and **never guess**; unset means skipped, not localhost.
+
+| Variable | Suite | Example |
+|---|---|---|
+| `API_TEST_URL` | `auth-journey` | `http://127.0.0.1:4000` |
+| `DF_STORE_ORIGIN` | `storefront-purchase` | `http://acme-us.localhost:4000` |
+| `DF_STORE_PRODUCT` | `storefront-purchase` | optional — a handle to drive; otherwise taken from the product sitemap |
+| `DATABASE_URL` | `mysql-integration`, `identity-isolation` | the **server**; each worktree gets its own schema under it, provisioned on first run |
+| `DF_TEST_DATABASE_URL` | both of the above | names the schema yourself, verbatim, instead of deriving one |
+
+Running `pnpm test` with none of them set is correct and green: the suites report
+as skipped and say which variable would enable them.
 
 ## Layout
 

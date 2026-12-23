@@ -20,7 +20,6 @@ import { AuthShell, Banner, BlockStack, Button, Link, Text, TextField, themeMeta
 import { signIn } from '../../app/actions/auth';
 
 const BRAND = themeMeta.platformName;
-const NEED_HELP = 'Need help? Contact your store owner or administrator.';
 
 export function PasswordStep({
   rid,
@@ -73,7 +72,7 @@ export function PasswordStep({
   });
 
   return (
-    <AuthShell brandName={BRAND} title={t('auth.login')} subtitle={email} pageNote={NEED_HELP}>
+    <AuthShell brandName={BRAND} title={t('auth.login')} subtitle={email} pageNote={t('auth.needHelp.store')}>
       <form
         onSubmit={(event) => {
           event.preventDefault();

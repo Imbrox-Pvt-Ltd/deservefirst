@@ -33,6 +33,14 @@ Everything below follows from that difference.
   with `balance_minor >= ?` in the `WHERE`. Two checkouts redeeming the last £10
   at the same instant cannot both succeed, and no care in the domain could have
   prevented that — only the write can.
+- **The balance column is a cache of a double-entry journal.** Issuing credits
+  `gift_card_liability`; spending debits it. `balance_minor` must equal the
+  liability reconstructed from those lines. A card whose history and whose
+  spendable amount disagree is the failure a single column cannot even see.
+- **Status is derived AFTER the deduction**, from the remaining balance. A
+  partial spend leaves the card `active`. An emptying spend marks it `used`.
+  Deriving status from the pre-spend balance is how an emptied card stays
+  looking spendable.
 - **A card pays what it has.** A £10 card against a £30 basket leaves £20 to pay
   rather than refusing. That is what a customer expects, and it is why `spend`
   returns an amount rather than a boolean.
@@ -68,9 +76,9 @@ Everything below follows from that difference.
 
 ## Layout
 
-- `domain/` — codes, balances, and what a card would pay. Pure.
+- `domain/` — codes, balances, the journal, and what a card would pay. Pure.
 - `application/` — issuing, adjusting, quoting, redeeming.
 - `infrastructure/` — store-scoped SQL; `deduct` and `refund` are the two
-  statements that move money.
+  statements that move money, and each successful movement posts a journal pair.
 - `api/` — the endpoints. `toDto` is built from a `GiftCard`, which has never
   held a code.

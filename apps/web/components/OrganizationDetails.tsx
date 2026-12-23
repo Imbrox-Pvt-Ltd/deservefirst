@@ -22,6 +22,7 @@ import {
   BlockStack,
   Button,
   Card,
+  enumLabel,
   InlineStack,
   Link,
   Page,
@@ -454,9 +455,9 @@ export function OrganizationDetails({
                     <Text as="span" tone="subdued" variant="bodySm">
                       {store.handle}
                     </Text>
-                    {store.type ? <Badge>{store.type}</Badge> : null}
+                    {store.type ? <Badge>{enumLabel(t, 'stores.type', store.type)}</Badge> : null}
                     {store.status && store.status !== 'active' ? (
-                      <Badge tone="critical">{store.status}</Badge>
+                      <Badge tone="critical">{enumLabel(t, 'stores.status', store.status)}</Badge>
                     ) : null}
                     {/* Which company invoices for this store — blank is a real
                         state, and one worth showing rather than hiding. */}
@@ -507,7 +508,9 @@ export function OrganizationDetails({
                     <Text as="span" tone="subdued" variant="bodySm">
                       {member.email}
                     </Text>
-                    {member.status === 'active' ? null : <Badge>{member.status}</Badge>}
+                    {member.status === 'active' ? null : (
+                      <Badge>{enumLabel(t, 'members.status', member.status)}</Badge>
+                    )}
                     <Text as="span" tone="subdued" variant="bodySm">
                       {member.roles.length > 0 ? member.roles.join(' · ') : t('organization.users.noRole')} ·{' '}
                       {member.storeCount === 1

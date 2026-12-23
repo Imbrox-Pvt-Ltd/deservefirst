@@ -19,4 +19,6 @@ export * from './urls';
 export * from './ui-extension';
 export * from './email';
 
+export * from './navigation';
+export * from './reference';
 export * from './rich-text';

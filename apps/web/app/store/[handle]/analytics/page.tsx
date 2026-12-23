@@ -22,5 +22,12 @@ export default async function AnalyticsPage({ params }: { params: Promise<{ hand
     widgets = [];
   }
 
-  return <Dashboard handle={handle} storeName="What has happened" widgets={widgets} heading="Analytics" />;
+  return (
+    <Dashboard
+      handle={handle}
+      widgets={widgets}
+      titleKey="nav.store.analytics"
+      subtitleKey="page.analytics.sub"
+    />
+  );
 }

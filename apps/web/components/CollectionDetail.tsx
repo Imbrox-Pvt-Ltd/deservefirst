@@ -313,7 +313,9 @@ export function CollectionDetail({
     content: (
       <BlockStack gap="200">
         <InlineStack>
-          <Badge tone={saved.type === 'automated' ? 'info' : undefined}>{saved.type}</Badge>
+          <Badge tone={saved.type === 'automated' ? 'info' : undefined}>
+            {t(`collections.type.${saved.type}`)}
+          </Badge>
         </InlineStack>
         <Text as="p" tone="subdued" variant="bodySm">
           {saved.type === 'automated'

@@ -138,6 +138,9 @@ export const EN: Catalogue = {
   'customers.column.orders': 'Orders',
   'customers.column.spent': 'Amount spent',
   'customers.column.status': 'Account status',
+  // Shown instead of an email or a phone number when the record has neither —
+  // a FALLBACK, which is the shape a sweep for `subtitle="…"` never sees.
+  'customers.noContact': 'No contact details',
   'customers.views.all': 'All',
   'customers.views.subscribed': 'Email subscribers',
   'customers.views.active': 'With accounts',
@@ -148,7 +151,10 @@ export const EN: Catalogue = {
   'customers.status.declined': 'Declined',
   'customers.status.disabled': 'Disabled',
   'customers.consent.subscribed': 'Subscribed',
-  'customers.consent.no': 'Not subscribed',
+  // `notSubscribed`, not `no`: the wire sends `not-subscribed`, and the filter
+  // chip and the table cell now resolve the SAME key, so they cannot drift
+  // apart the way `on-hold`/`On hold` did (**B82-019**).
+  'customers.consent.notSubscribed': 'Not subscribed',
   'customers.consent.pending': 'Pending',
   'customers.consent.unknown': 'Unknown',
 
@@ -563,6 +569,11 @@ export const EN: Catalogue = {
   'auth.invitationFailed': 'That invitation did not work',
   'auth.emailConfirmed': 'Email confirmed',
   'auth.twoStep': 'Two-step verification',
+  // Two keys rather than one sentence with a `{source}` in it: the thing being
+  // named differs, and a param carrying `recovery code` / `authenticator app`
+  // would be platform English inside a value (**B58-005**).
+  'auth.twoStep.sub.recovery': 'Enter one of the recovery codes you saved.',
+  'auth.twoStep.sub.app': 'Enter the six-digit code from your authenticator app.',
   'auth.partnerStart': 'How would you like to get started as a partner?',
   'auth.storeStart': 'What can we help you do?',
   'page.apiExplorer': 'API explorer',
@@ -597,7 +608,18 @@ export const EN: Catalogue = {
    * English plural with an `s` on it (**B74-003**).
    */
   'invitation.join': 'Join {name}',
+  'invitation.sub.choosePassword': 'Choose a password and you are in.',
+  'invitation.sub.accept': 'Accept the invitation to get access.',
   'page.app.apiHealth.titled': '{name} — API health',
+  // The same shape as `apiHealth.titled` above, and English for the same three
+  // batches it was: the rule that polices markup titles read `title="…"` and
+  // `` title={`…`} `` only when the template had two English words in it, so
+  // `` `${appName} — functions` `` — one word, after a value — was invisible
+  // (**B82-015**).
+  'page.app.functions.titled': '{name} — functions',
+  'page.app.versions.titled': '{name} — versions',
+  'page.app.updateAccess': 'Update access',
+  'page.app.install': 'Install app',
   'page.app.logs.sub': 'Every call {name} made in the last {days} days',
   'page.app.webhooks.sub': 'What {name} asked to hear about, and whether it heard',
   'page.handleVersion.sub': '/{handle} · version {version}',
@@ -624,12 +646,30 @@ export const EN: Catalogue = {
   'banner.apps.merchantsInstall': 'What merchants install',
   'banner.apps.sandbox': 'What the sandbox allows',
   'banner.apps.notDeployed': 'This function was not deployed',
+  // What happens when the merchant's own function fails. Two keys, because the
+  // two outcomes are opposite and a reader has to be able to tell which one
+  // they are looking at.
+  'banner.apps.failureBlocks': 'If your function breaks, this action is blocked',
+  'banner.apps.failureAllows': 'If your function breaks, the merchant carries on',
   'banner.apps.worthLooking': 'Worth looking at',
   'banner.platform.everyStore': 'This applies to every store',
   'banner.explorer.realApi': 'This is the real API',
   'banner.mailbox.unavailable': 'Not available',
   'banner.company.onHold': 'On hold',
   'banner.receiving.complete': 'Complete',
+  /**
+   * The third and fourth spellings of a sentence this catalogue already owns
+   * twice — `page.error.conflict` names a page, `themes.editor.conflict` names
+   * a template. A per-noun key rather than one shared sentence, because French
+   * agreement is decided by the noun (**B77-002**) and a formula would be
+   * wrong the first time it met a feminine one.
+   *
+   * `banner.receiving.conflict` deliberately names nothing: that screen serves
+   * purchase orders AND transfers, so its English says "this" and its French
+   * says what changed rather than what it was.
+   */
+  'banner.receiving.conflict': 'Someone else changed this',
+  'banner.metaobject.conflict': 'Someone else changed this entry',
   'banner.create.opening': 'Opening editor…',
   'banner.email.confirm': 'Confirm your email',
   'banner.email.sent': 'Confirmation sent',
@@ -828,7 +868,7 @@ export const EN: Catalogue = {
   'nav.store.analytics': 'Analytics',
   'nav.store.onlineStore': 'Online Store',
   'nav.store.agentic': 'Agentic',
-  'nav.store.addApp': 'Add',
+  'nav.store.add': 'Add',
   'nav.store.settings': 'Settings',
   'nav.store.urlRedirects': 'URL redirects',
   'nav.section.salesChannels': 'Sales channels',
@@ -874,6 +914,17 @@ export const EN: Catalogue = {
   'pages.singular': 'page',
   'pages.plural': 'pages',
   'pages.add': 'Add page',
+  // The Add menu's rows. `products.add`, `customers.add`, `pages.add` and
+  // `articles.add` already existed and are REUSED rather than duplicated under a
+  // create.* prefix — one sentence, one key, whichever screen says it.
+  'collections.add': 'Add collection',
+  'requests.add': 'Create request',
+  'menus.add': 'Add menu',
+  'transfers.add': 'Create transfer',
+  'segments.add': 'Create segment',
+  'companies.add': 'Add company',
+  'purchaseOrders.add': 'Create purchase order',
+  'metaobjects.add': 'Add metaobject definition',
   'pages.column.title': 'Title',
   'pages.column.status': 'Visibility',
   'pages.column.url': 'URL',
@@ -1391,6 +1442,7 @@ export const EN: Catalogue = {
   'blogs.title': 'Blogs',
   'blogs.manage': 'Manage blogs',
   'blogs.subtitle': 'The blogs your posts are filed under, and what they are called.',
+  'blogs.empty': 'No blogs yet. One is created the first time you write a post.',
   'blogs.field.title': 'Title',
   'blogs.field.handle': 'Handle',
   'blogs.field.handle.help':
@@ -1846,4 +1898,327 @@ export const EN: Catalogue = {
   'team.field.userId': 'User ID',
   'team.field.userId.help': 'They need an account already.',
   'team.field.role': 'Role',
+  // `EntityList` rendered a boolean column as `Yes` / `No` in every locale.
+  'common.yes': 'Yes',
+  'common.no': 'No',
+
+  /**
+   * Status and kind vocabularies read straight off a DTO (**B82-019**).
+   *
+   * The French products list printed `active` / `draft` / `archived` in its
+   * status column while the filter chips beside them read **Actif** /
+   * **Brouillon** / **Archivé** — the same words, one set translated, one set
+   * not, a few pixels apart. Half a screen translated is worse than none: the
+   * chips teach a reader those words exist and the column then contradicts
+   * them.
+   *
+   * The register said the catalogue side was already done because
+   * `products.status.*` existed. Sweeping the shape instead of the two named
+   * instances found **26 places** rendering a platform enum raw, across
+   * **fifteen** vocabularies, of which **four** had complete keys. The
+   * catalogue side was a sixth done.
+   *
+   * Every vocabulary below is PLATFORM-defined — a closed set the platform
+   * writes and may therefore translate. A merchant's own product type, vendor
+   * name, or metaobject type handle is NOT here and must never be
+   * (**B67-003**): the handle a merchant typed has to read identically in
+   * every locale or they cannot match the badge to what they named.
+   *
+   * Keys are camelCase wherever the wire value is hyphenated or underscored
+   * (`on-hold` → `onHold`, `client_transfer` → `clientTransfer`). `KEY_SHAPED`
+   * admits neither character, so a literal `companies.status.on-hold` would
+   * read as prose to every rule in `navigation-labels` and be reported as an
+   * English sentence sitting in a component.
+   */
+  'catalogs.status.draft': 'Draft',
+  'catalogs.status.published': 'Published',
+  'catalogs.status.archived': 'Archived',
+
+  'companies.status.active': 'Active',
+  'companies.status.onHold': 'On hold',
+  'companies.status.closed': 'Closed',
+
+  'metaobject.status.draft': 'Draft',
+  'metaobject.status.published': 'Published',
+
+  'collections.type.manual': 'Manual',
+  'collections.type.automated': 'Automated',
+
+  /**
+   * How a collection orders its products — a SECOND enum on the same list, and
+   * the one that proved the fix (**B82-019**).
+   *
+   * `sortOrder` and `type` share the value `manual`, so after the type column
+   * was keyed the sorting column beside it still said `manual` on a French
+   * seat — in the next cell along, from the same row. Two vocabularies, two
+   * namespaces: a single shared `status.*` family could not have told them
+   * apart, and the French words are not even the same part of speech.
+   */
+  'collections.sortOrder.manual': 'Manual',
+  'collections.sortOrder.bestSelling': 'Best selling',
+  'collections.sortOrder.titleAsc': 'Title A–Z',
+  'collections.sortOrder.titleDesc': 'Title Z–A',
+  'collections.sortOrder.priceAsc': 'Price, low to high',
+  'collections.sortOrder.priceDesc': 'Price, high to low',
+  'collections.sortOrder.createdDesc': 'Newest first',
+
+  // Two vocabularies on one screen: an endpoint is subscribed or not, and each
+  // delivery to it either arrived or did not. They are not the same words and
+  // sharing a namespace would let them drift into each other.
+  'webhooks.status.active': 'Active',
+  'webhooks.status.paused': 'Paused',
+  'webhooks.status.disabled': 'Turned off',
+  'webhooks.deliveries.status.pending': 'Pending',
+  'webhooks.deliveries.status.delivered': 'Delivered',
+  'webhooks.deliveries.status.failed': 'Failed',
+  'webhooks.deliveries.status.dead': 'Given up',
+
+  'charges.status.pending': 'Pending',
+  'charges.status.active': 'Active',
+  'charges.status.declined': 'Declined',
+  'charges.status.cancelled': 'Cancelled',
+  'charges.status.expired': 'Expired',
+
+  'apps.status.draft': 'Draft',
+  'apps.status.published': 'Published',
+  'apps.status.suspended': 'Suspended',
+
+  'functions.status.active': 'Active',
+  'functions.status.disabled': 'Turned off',
+
+  'scopeReview.decision.approved': 'Approved',
+  'scopeReview.decision.denied': 'Denied',
+  // The fallback beside the two decisions — an unkeyed `<Badge>Waiting</Badge>`
+  // the enum sweep found sitting next to them.
+  'scopeReview.decision.waiting': 'Waiting',
+
+  /**
+   * Purchase orders and transfers share one screen and one vocabulary, so this
+   * is the union of both unions. `inTransit` replaces a `.replace('-', ' ')`
+   * the component ran on the wire value to make `in-transit` read as English —
+   * a de-hyphenation that is nonsense in any other language.
+   */
+  'receiving.status.draft': 'Draft',
+  'receiving.status.ordered': 'Ordered',
+  'receiving.status.partial': 'Partly received',
+  'receiving.status.received': 'Received',
+  'receiving.status.cancelled': 'Cancelled',
+  'receiving.status.inTransit': 'In transit',
+
+  'stores.type.live': 'Live',
+  'stores.type.development': 'Development',
+  'stores.type.clientTransfer': 'Client transfer',
+  'stores.type.passwordProtected': 'Password protected',
+  'stores.status.active': 'Active',
+  'stores.status.paused': 'Paused',
+  'stores.status.closed': 'Closed',
+
+  /**
+   * A seat, named by the ACCESS rather than by the person holding it.
+   *
+   * `team.invited` already says `Invitée` in French, which assigns a gender to
+   * whoever was invited. The subject here is a person, so these name what is
+   * true of their access — sent, active, withdrawn — and agree with nothing
+   * about them.
+   */
+  'members.status.active': 'Active',
+  'members.status.pending': 'Invited',
+  'members.status.revoked': 'Revoked',
+
+  /**
+   * The words a LIST ROUTE declares (**B82-029**).
+   *
+   * Column headers, facet options and built-in saved-view names, which were
+   * English literals in twelve route files. Nothing renders them differently
+   * than before: `EntityList` has run `t()` over `column.label`,
+   * `filter.label`, every option label and `createLabel` since it was written,
+   * and `ListScreen` has run it over `view.name` — so this migration is the
+   * route's strings becoming keys and no renderer changing at all.
+   *
+   * Which is also why the gap outlived three packs of badge work. **B82-019**
+   * fixed the status CELL on these screens and the header above it stayed
+   * `Status`, because the cell is drawn by a component and the header is
+   * declared by the route, and only one of those two had ever been swept.
+   *
+   * REUSE is the arithmetic here, not addition. A purchase-order filter
+   * offering `Draft` / `Ordered` / `Partly received` asks for exactly the words
+   * `receiving.status.*` already holds for the badge one column over, so it
+   * resolves the SAME key — the thing the `customers.consent.notSubscribed`
+   * comment above celebrates, applied to nine more lists. Of the 112 literals
+   * this closed, 24 needed no key at all.
+   */
+  'requests.singular': 'request',
+  'requests.plural': 'requests',
+  'requests.column.reference': 'Request',
+  'requests.column.status': 'Status',
+  'requests.column.items': 'Items',
+  'requests.column.subtotal': 'Subtotal',
+  'requests.filters.status': 'Status',
+  'requests.views.all': 'All',
+  'requests.views.toQuote': 'To quote',
+  'requests.views.awaitingReply': 'Awaiting reply',
+
+  /**
+   * The request statuses as a BADGE reads them (**B82-032**).
+   *
+   * Two vocabularies for seven values, and the split is grammatical rather than
+   * duplication. `request.status.*` — singular, the orders module's refusal
+   * vocabulary — holds lowercase sentence fragments on purpose: they are
+   * interpolated into « Une demande {status} ne peut pas être modifiée. » and
+   * a capital inside that sentence is wrong. `requests.status.*` — plural, the
+   * list screen's vocabulary, named like every other list's
+   * (`products.status`, `messages.status`, `companies.status`) — is what a
+   * badge and a filter chip show on their own, where Title Case is what every
+   * other badge in the admin uses.
+   *
+   * Before this split the requests list was the only screen in the product
+   * whose badge read « refusée » in lower case, because it was borrowing the
+   * fragment. Lower-casing the Title Case word at the interpolation site was
+   * the alternative and was rejected: first-letter case is positional in
+   * French and English and is not in every language, so that fix would be a
+   * cosmetic that cannot survive a third locale — the same objection that
+   * retired the `in-transit` → `in transit` de-hyphenation.
+   *
+   * The two cannot drift: a rule asserts, in BOTH catalogues, that each badge
+   * word is its fragment with the first letter raised.
+   */
+  'requests.status.draft': 'Draft',
+  'requests.status.submitted': 'Submitted',
+  'requests.status.quoted': 'Quoted',
+  'requests.status.accepted': 'Accepted',
+  'requests.status.declined': 'Declined',
+  'requests.status.expired': 'Expired',
+  'requests.status.cancelled': 'Cancelled',
+
+  'purchaseOrders.singular': 'purchase order',
+  'purchaseOrders.plural': 'purchase orders',
+  'purchaseOrders.column.reference': 'Purchase order',
+  'purchaseOrders.column.supplier': 'Supplier',
+  'purchaseOrders.column.status': 'Status',
+  'purchaseOrders.column.expected': 'Expected',
+  'purchaseOrders.column.destination': 'Destination',
+  'purchaseOrders.column.items': 'Items',
+  'purchaseOrders.filters.status': 'Status',
+  'purchaseOrders.views.all': 'All',
+  'purchaseOrders.views.open': 'Open',
+  // The value under `Expected` when nobody set a date. A value, not a label,
+  // and it was the one English word in that summary a column sweep walks past.
+  'purchaseOrders.expectedNotSet': 'Not set',
+
+  'transfers.singular': 'transfer',
+  'transfers.plural': 'transfers',
+  'transfers.column.reference': 'Transfer',
+  'transfers.column.status': 'Status',
+  'transfers.column.items': 'Items',
+  'transfers.column.origin': 'From',
+  'transfers.column.destination': 'To',
+  'transfers.filters.status': 'Status',
+  'transfers.views.all': 'All',
+
+  'collections.singular': 'collection',
+  'collections.plural': 'collections',
+  'collections.column.title': 'Title',
+  'collections.column.type': 'Type',
+  'collections.column.sortOrder': 'Product sorting',
+  'collections.filters.type': 'Collection type',
+  'collections.views.all': 'All',
+
+  'companies.singular': 'company',
+  'companies.plural': 'companies',
+  'companies.column.name': 'Company',
+  'companies.column.status': 'Status',
+  'companies.column.locations': 'Locations',
+  'companies.column.contacts': 'Contacts',
+  'companies.filters.status': 'Account status',
+  'companies.views.all': 'All',
+
+  'segments.singular': 'segment',
+  'segments.plural': 'segments',
+  'segments.column.name': 'Segment',
+  'segments.column.match': 'Matches',
+  'segments.filters.match': 'Condition match',
+  'segments.match.all': 'All conditions',
+  'segments.match.any': 'Any condition',
+  'segments.views.all': 'All',
+
+  'articles.column.title': 'Title',
+  'articles.column.published': 'Published',
+  'articles.views.all': 'All',
+  // `Drafts` the tab, not `Draft` the status — a tab names a set, which is why
+  // this is not `articles.status.draft` (`pages.views.draft` says the same).
+  'articles.views.draft': 'Drafts',
+
+  'metaobjects.singular': 'content type',
+  'metaobjects.plural': 'content types',
+  'metaobjects.column.name': 'Name',
+  'metaobjects.column.type': 'Type',
+  'metaobjects.column.description': 'Description',
+  'metaobjects.views.all': 'All',
+
+  'menus.singular': 'menu',
+  'menus.plural': 'menus',
+  'menus.column.title': 'Title',
+  'menus.column.handle': 'Handle',
+  'menus.views.all': 'All',
+
+  'messages.views.all': 'All',
+
+  /**
+   * The two dashboards that are not Home.
+   *
+   * Both passed their subtitle through `Dashboard`'s `storeName` — a prop that
+   * carries the merchant's own store name on Home and was carrying platform
+   * copy here, which is how a sweep for copy-shaped ATTRIBUTE NAMES missed it
+   * (**B82-028**): nothing called `storeName` looks like chrome.
+   *
+   * The headings themselves are `nav.store.analytics` / `nav.store.growth`,
+   * which already said the word in both languages and were wired to the rail
+   * only. Two subtitles are all this needed.
+   */
+  'page.analytics.sub': 'What has happened',
+  'page.growth.sub': 'What needs attention',
+
+  // The note under every sign-in card (**B82-028**).
+  'auth.needHelp.store': 'Need help? Contact your store owner or administrator.',
+  'auth.needHelp.inviter': 'Need help? Contact whoever invited you.',
+  // Both halves of the row `PartnerStart` writes there, which was JSX text
+  // inside the same attribute and so invisible to a literal sweep.
+  'auth.signedIn': 'Signed in already.',
+  'auth.logOut': 'Log out',
+  /**
+   * The rest of `PartnerStart`, keyed with its note rather than after it.
+   *
+   * Three of these are JSX text, which is **B81-005**'s layer and not this
+   * pack's — they are here because the screen has five strings and keying only
+   * the one in the attribute would make it LOOK migrated while four fifths of
+   * it stayed English. Half a screen is worse than either half.
+   */
+  'partnerStart.create': 'Create and set up a new partner organization',
+  'partnerStart.join': 'Join an existing partner organization',
+  'partnerStart.join.help':
+    'Joining is by invitation — ask an admin of that organization to send you one.',
+  /**
+   * The two SERVER pages a mail client sends people to (**B82-028** /
+   * **B82-014**).
+   *
+   * `verify-email` and `invitation` are routes, not components, so no hook
+   * reaches them — the same obstacle **B82-014** solved for `/account/security`
+   * with a client component between the route and the heading, and the same
+   * solution here. The route keeps the token work; the screen owns the words.
+   */
+  'auth.emailConfirmed.done': 'Nothing else to do. You can close this tab.',
+  'auth.emailConfirmed.resend': 'Sign in and we will send another from your account settings.',
+  'auth.invitation.oneUse':
+    'Invitations expire, can be used only once, and can be withdrawn. Ask for a new one.',
+  'auth.goToSignIn': 'Go to sign in',
+  // The name an invitation carries when the preview could not read one. A
+  // `{param}` must not carry platform-written English (**B58-005**), which is
+  // exactly what this was doing inside « Rejoindre {name} ».
+  'invitation.organization.unnamed': 'your organization',
+  // The stand-in when an organisation has no name yet — a FALLBACK, which is
+  // the shape **B73-004** named and this is its last instance under `app/`.
+  'partners.organization.unnamed': 'This organisation',
+  // Same shape on the partner home: the heading names the organisation, and
+  // this is what it says on the day the `/partners` read fails.
+  'partners.overview.unnamed': 'Overview',
 };

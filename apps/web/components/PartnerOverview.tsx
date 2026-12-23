@@ -75,8 +75,13 @@ export function PartnerOverview({ partnerId, partnerName, stores }: PartnerOverv
 
   const t = useTranslate();
 
+  /**
+   * The organisation's own name, or the stand-in KEY the route hands down when
+   * the `/partners` read failed (**B82-029**). `t()` returns a real name
+   * unchanged, so this resolves the stand-in without touching the merchant's.
+   */
   return (
-    <Page title={partnerName} subtitle={t('page.partnerOverview.sub')}>
+    <Page title={t(partnerName)} subtitle={t('page.partnerOverview.sub')}>
       <BlockStack gap="500">
         <InlineGrid columns={{ xs: 1, sm: 3 }} gap="400">
           {tiles.map((tile) => (

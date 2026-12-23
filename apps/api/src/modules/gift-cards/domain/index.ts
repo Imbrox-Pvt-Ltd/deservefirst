@@ -289,3 +289,127 @@ export function statusFor(card: { status: GiftCardStatus; balanceMinor: number }
   if (card.status === 'disabled') return 'disabled';
   return card.balanceMinor <= 0 ? 'used' : 'active';
 }
+
+/**
+ * Status AFTER a spend has already moved the balance.
+ *
+ * The remaining figure is the one the deduction produced, not the balance the
+ * card held a moment earlier. Deriving `used` from the pre-spend amount is how
+ * a partial spend can mark a card spent, and how an emptying spend can leave
+ * it looking active.
+ */
+export function statusAfterDeduction(input: {
+  status: GiftCardStatus;
+  remainingMinor: number;
+}): GiftCardStatus {
+  return statusFor({ status: input.status, balanceMinor: input.remainingMinor });
+}
+
+// ----------------------------------------------------------- double-entry
+
+/**
+ * A gift card is a liability, not a column somebody overwrites.
+ *
+ * `balance_minor` is a cache of what the journal says. Every movement posts
+ * two lines that sum to zero: issuing credits the liability, spending debits
+ * it. A balance that cannot be reconstructed from those lines is a card whose
+ * history and whose spendable amount have drifted apart — the failure a single
+ * column cannot even see.
+ */
+export type LedgerAccount =
+  | 'gift_card_liability'
+  | 'issuance'
+  | 'redemption'
+  | 'refund'
+  | 'adjustment';
+
+export type LedgerKind = 'issued' | 'redeemed' | 'refunded' | 'adjusted';
+
+export interface LedgerLine {
+  readonly account: LedgerAccount;
+  readonly debitMinor: number;
+  readonly creditMinor: number;
+}
+
+export interface JournalEntry {
+  readonly kind: LedgerKind;
+  readonly amountMinor: number;
+  readonly lines: readonly LedgerLine[];
+}
+
+const line = (account: LedgerAccount, debitMinor: number, creditMinor: number): LedgerLine => ({
+  account,
+  debitMinor,
+  creditMinor,
+});
+
+const assertPositiveAmount = (amountMinor: number, kind: LedgerKind): void => {
+  if (!Number.isInteger(amountMinor) || amountMinor <= 0) {
+    throw new GiftCardRuleError(
+      'amountMinor',
+      `A ${kind} journal entry has to move a whole number of minor units, more than zero.`,
+    );
+  }
+};
+
+/** Debits equal credits, and something actually moved. */
+export function entryBalances(entry: JournalEntry): boolean {
+  const debit = entry.lines.reduce((sum, item) => sum + item.debitMinor, 0);
+  const credit = entry.lines.reduce((sum, item) => sum + item.creditMinor, 0);
+  return debit === credit && debit === entry.amountMinor && entry.lines.length === 2;
+}
+
+/** What the shop still owes on this card, from the liability lines alone. */
+export function liabilityBalance(lines: readonly LedgerLine[]): number {
+  return lines
+    .filter((item) => item.account === 'gift_card_liability')
+    .reduce((sum, item) => sum + item.creditMinor - item.debitMinor, 0);
+}
+
+export function journalIssue(amountMinor: number): JournalEntry {
+  assertPositiveAmount(amountMinor, 'issued');
+  return {
+    kind: 'issued',
+    amountMinor,
+    lines: [line('issuance', amountMinor, 0), line('gift_card_liability', 0, amountMinor)],
+  };
+}
+
+export function journalRedeem(amountMinor: number): JournalEntry {
+  assertPositiveAmount(amountMinor, 'redeemed');
+  return {
+    kind: 'redeemed',
+    amountMinor,
+    lines: [line('gift_card_liability', amountMinor, 0), line('redemption', 0, amountMinor)],
+  };
+}
+
+export function journalRefund(amountMinor: number): JournalEntry {
+  assertPositiveAmount(amountMinor, 'refunded');
+  return {
+    kind: 'refunded',
+    amountMinor,
+    lines: [line('refund', amountMinor, 0), line('gift_card_liability', 0, amountMinor)],
+  };
+}
+
+/**
+ * A merchant correcting a balance. Null when nothing moved, so a no-op save
+ * does not write a zero-amount pair the journal would then have to explain.
+ */
+export function journalAdjust(fromMinor: number, toMinor: number): JournalEntry | null {
+  if (!Number.isInteger(fromMinor) || !Number.isInteger(toMinor)) {
+    throw new GiftCardRuleError('balanceMinor', 'A balance has to be a whole number of minor units.');
+  }
+  const delta = toMinor - fromMinor;
+  if (delta === 0) return null;
+  const amountMinor = Math.abs(delta);
+  return {
+    kind: 'adjusted',
+    amountMinor,
+    lines:
+      delta < 0
+        ? [line('gift_card_liability', amountMinor, 0), line('adjustment', 0, amountMinor)]
+        : [line('adjustment', amountMinor, 0), line('gift_card_liability', 0, amountMinor)],
+  };
+}

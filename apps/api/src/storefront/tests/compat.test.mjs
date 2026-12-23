@@ -88,6 +88,8 @@ test('an unreadable or empty map is an empty map, not a crash', () => {
     // Empty rather than absent: a caller iterating the schemes of a map it
     // could not read should find none, not crash on undefined.
     linkSchemes: [],
+    // Null rather than a default identity: an unreadable map names no wrapper.
+    sectionWrapper: null,
   });
   assert.deepEqual(resolveCompatMap({ filters: 'nope' }, 'x').filters, {});
 });

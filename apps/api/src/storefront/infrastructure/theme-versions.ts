@@ -95,7 +95,17 @@ export class FilesystemThemeVersionStore implements ThemeVersionStore {
     themeId: string,
     versionRef: string,
   ): ThemeSource & { manifest(): Promise<ReadonlySet<string>> } {
-    return new FilesystemThemeSource(this.directory(themeId, versionRef));
+    /**
+     * `immutable`, and this is the directory that earns the word.
+     *
+     * A version reference is a content hash and `write` never revisits one —
+     * publishing a change produces a different `v_` directory and moves the
+     * pointer. So a file read from here cannot go stale, which is what lets the
+     * cache skip revalidation and the engine keep compiled templates for the
+     * life of the process (**B82-023**, **B82-024**). The development path,
+     * which IS written in place, gets the revalidating default instead.
+     */
+    return new FilesystemThemeSource(this.directory(themeId, versionRef), { immutable: true });
   }
 
   /** Reads one file back, for tests and for a diff view. */

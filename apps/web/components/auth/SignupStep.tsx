@@ -29,7 +29,6 @@ import type { FlowIntent } from '../../lib/auth-flow';
 import { COUNTRIES, DEFAULT_COUNTRY } from '../../lib/countries';
 
 const BRAND = themeMeta.platformName;
-const NEED_HELP = 'Need help? Contact your store owner or administrator.';
 
 /** Mirrors the API's policy, stated up front rather than only on rejection. */
 const MIN_PASSWORD = 8;
@@ -104,7 +103,7 @@ export function SignupStep({
       brandName={BRAND}
       title={variant.title}
       subtitle={variant.subtitle}
-      pageNote={NEED_HELP}
+      pageNote={t('auth.needHelp.store')}
       below={
         variant.country ? (
           /**

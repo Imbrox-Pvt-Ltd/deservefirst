@@ -21,6 +21,8 @@ import { settingsPaths, storePaths } from '@deservefirst/contracts';
 import { signOut } from '../app/actions/auth';
 import { AdminFrame, composeNavigation, type ContributedNavItem } from '@deservefirst/ui';
 
+import { CREATE_FORMS } from '../lib/create-forms';
+
 import type { NavigationDto } from '../lib/types';
 
 export interface AdminShellProps {
@@ -81,6 +83,30 @@ export function AdminShell({
   );
 
   /**
+   * What the Add row offers.
+   *
+   * Derived from `CREATE_FORMS` — the one table that already says what this
+   * product can create, where each one is created and which permission it
+   * needs. Nothing is listed here by name, so a kind added to that table
+   * appears in the menu and a kind removed from it disappears, with no second
+   * list to keep in step.
+   *
+   * Filtered by the seat's permissions: an entry that would 403 on arrival is
+   * the kind of dead affordance R5 forbids.
+   */
+  const createOptions = useMemo(() => {
+    const granted = new Set(permissions);
+    return Object.entries(CREATE_FORMS)
+      .filter(([, spec]) => granted.has(spec.permission))
+      .map(([id, spec]) => ({
+        id,
+        label: spec.title,
+        labelKey: spec.labelKey,
+        path: spec.newPath(handle),
+      }));
+  }, [handle, permissions]);
+
+  /**
    * Top-bar search sets `query` on the current list, because every list screen
    * already reads its state from the URL. Off a list screen there is nothing to
    * filter, so it goes to Products — the largest catalogue surface and the one
@@ -112,6 +138,7 @@ export function AdminShell({
       sections={sections}
       settingsPath={settingsPaths.general(handle)}
       settingsSelected={pathname.startsWith(settingsPaths.root(handle))}
+      createOptions={createOptions}
       pathname={pathname}
       store={{ handle, name: storeName }}
       stores={stores}
