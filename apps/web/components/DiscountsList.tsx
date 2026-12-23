@@ -310,7 +310,7 @@ export function DiscountsList({
                             endsAt: endsAt === '' ? null : new Date(endsAt).toISOString(),
                             minimumSubtotalMinor:
                               minimum === '' ? null : Math.round(Number(minimum) * 100),
-                            usageLimit: limit === '' ? null : Math.trunc(Number(limit)),
+                            usageLimit: limit.trim() === '' ? null : limit.trim(),
                           }),
                         () => {
                           setCode('');

@@ -66,6 +66,7 @@ test('every refusal branch answers with a catalogue key, never a sentence', () =
       basket(),
       'discount.currencyMismatch',
     ],
+    [discount(), basket({ subtotalMinor: -1 }), 'discount.basketInvalid'],
   ];
 
   for (const [rule, cart, expected] of cases) {
@@ -167,6 +168,24 @@ test('the DOMAIN still tells a caller holding the record the truth', async () =>
    * keeps `notActive`, and only `evaluateCode` collapses it.
    */
   assert.equal(evaluate(discount({ status: 'archived' }), basket()).reason, 'discount.notActive');
+});
+
+test('a draft code on a negative basket still looks missing, not merely unpriced', async () => {
+  /**
+   * Status is decided before the basket. If a negative subtotal answered
+   * `basketInvalid` for a draft, typing codes at checkout would learn which
+   * ones a shop has saved and not yet published.
+   */
+  assert.equal(
+    evaluate(discount({ status: 'draft' }), basket({ subtotalMinor: -1 })).reason,
+    'discount.notActive',
+  );
+
+  const service = serviceWith({ SOON: { ...discount({ code: 'SOON', status: 'draft' }) } });
+  const drafted = await service.evaluateCode({ code: 'SOON', subtotalMinor: -1, currency: 'USD' });
+  const missing = await service.evaluateCode({ code: 'NOSUCHCODE', subtotalMinor: -1, currency: 'USD' });
+  assert.equal(drafted.reason, 'discount.notValid');
+  assert.equal(missing.reason, 'discount.notValid');
 });
 
 // --- what the shopper reads --------------------------------------------------

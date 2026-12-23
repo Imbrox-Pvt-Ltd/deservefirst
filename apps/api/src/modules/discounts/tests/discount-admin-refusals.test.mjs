@@ -132,6 +132,12 @@ test('every validation branch answers with a catalogue key and its field', () =>
       'discount.rule.usageLimitWhole',
       { min: MIN_USAGE_LIMIT },
     ],
+    [
+      valid({ usageLimit: Number.NaN }),
+      'usageLimit',
+      'discount.rule.usageLimitWhole',
+      { min: MIN_USAGE_LIMIT },
+    ],
   ];
 
   for (const [input, field, reason, params] of cases) {

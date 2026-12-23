@@ -41,6 +41,7 @@ const EN: Catalogue = {
   'discount.usedUp': 'That code has been used as many times as it allows.',
   'discount.belowMinimum': 'Add {shortfall} more to use this code.',
   'discount.currencyMismatch': 'That code is in {expected}, and this basket is in {basket}.',
+  'discount.basketInvalid': 'This basket cannot take a discount.',
 
   // --- the checkout's own chrome (**B66-004**) --------------------------------
   'checkout.title': 'Checkout',
@@ -142,6 +143,7 @@ const FR: Catalogue = {
   'discount.usedUp': 'Ce code a été utilisé le nombre de fois qu’il autorise.',
   'discount.belowMinimum': 'Ajoutez {shortfall} de plus pour utiliser ce code.',
   'discount.currencyMismatch': 'Ce code est en {expected}, et ce panier est en {basket}.',
+  'discount.basketInvalid': 'Ce panier ne peut pas recevoir de réduction.',
 
   'checkout.title': 'Paiement',
   'checkout.heading': 'Paiement',
