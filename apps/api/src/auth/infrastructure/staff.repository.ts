@@ -13,7 +13,7 @@
  * Layer: infrastructure.
  */
 
-import { and, as, col, compare, type Query } from '../../core/query';
+import { and, as, col, compare, isNull, or, type Query } from '../../core/query';
 
 interface Row extends Record<string, unknown> {}
 
@@ -32,17 +32,28 @@ export class SqlStaffRepository {
 
   async forStore(storeId: string): Promise<readonly StaffMember[]> {
     /**
-     * The role join is LEFT and store-scoped ON ITS OWN CONDITION.
+     * The role join is LEFT so a member with no assignment still appears —
+     * which is exactly the person an administrator is looking for when they
+     * ask why somebody cannot see anything.
      *
-     * Put `ra.store_id` in the WHERE instead and the join turns inner: a member
-     * with no role assignment at this store vanishes from the list entirely —
-     * which is exactly the person an administrator is looking for when they ask
-     * why somebody cannot see anything.
+     * Two kinds of assignment belong on this list:
      *
-     * The membership's own store predicate is no longer written here at all.
-     * `memberships` is a store-scoped table, so the adapter injects it from the
-     * ambient context (§4.10) — which also means this read cannot be pointed at
-     * another shop's staff by passing a different id.
+     *   · one whose `store_id` is THIS store — "Store administrator" here; and
+     *   · one whose `store_id` is NULL — an organisation role, which is how
+     *     the seed owner holds "Organization owner" on every store they can
+     *     open. Matching only `ra.store_id = storeId` dropped that role, so
+     *     the Users screen named half of what the seat can do.
+     *
+     * The NULL arm is also tied to `m.organization_id`. Joined tables are not
+     * given the adapter's tenant predicate, and an organisation role from
+     * another org would otherwise ride in on the user id alone.
+     *
+     * `memberships` is organisation-scoped, not store-scoped. The adapter
+     * injects `organization_id` and stops there. A previous comment claimed
+     * the adapter injected `store_id` because it believed this table lived on
+     * the store boundary; it does not, and without an explicit store predicate
+     * `GET /auth/staff` listed every colleague in the organisation — including
+     * people who can open a different store and not this one.
      */
     const rows = await this.query
       .table<Row>('memberships', { alias: 'm' })
@@ -60,11 +71,18 @@ export class SqlStaffRepository {
         'role_assignments',
         and(
           compare(col('ra.user_id'), '=', col('m.user_id')),
-          compare(col('ra.store_id'), '=', storeId),
+          or(
+            compare(col('ra.store_id'), '=', storeId),
+            and(
+              isNull(col('ra.store_id')),
+              compare(col('ra.organization_id'), '=', col('m.organization_id')),
+            ),
+          ),
         ),
         'ra',
       )
       .leftJoin('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
+      .where('m.store_id', storeId)
       .whereNull('m.deleted_at')
       .orderBy('u.email', 'ASC')
       .get();
