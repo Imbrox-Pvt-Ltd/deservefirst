@@ -40,11 +40,6 @@ const SWITCHED_OFF = {
 const ENGINE = String.raw`apps/api/src/storefront/engine/liquid.ts ([A-Za-z_][\w-]*)\s*:`;
 const switchedOff = new Set(Object.values(SWITCHED_OFF).flat());
 
-/**
- * The one place that runs a pattern a merchant wrote. It still uses the ordinary
- * engine, stopped after 50 ms. Once it does not, the last test here is binding.
- */
-
 const patterns = patternsIn(root, FOLDERS);
 const where = ({ file, line }) => `${file}:${line}`;
 
