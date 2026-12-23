@@ -71,8 +71,10 @@ export function connectionOf<T>(response: {
   data: T[];
   meta: ApiResponse<T[]>['meta'];
 }): Connection<T> {
+  const totalCount = response.meta.pagination?.totalCount;
   return {
     nodes: response.data,
+    ...(totalCount === undefined ? {} : { totalCount }),
     pageInfo: response.meta.pagination ?? {
       hasNextPage: false,
       hasPreviousPage: false,

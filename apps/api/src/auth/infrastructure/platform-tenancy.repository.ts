@@ -74,6 +74,8 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
         ? { value, id: decoded.id }
         : null;
 
+    // Before the position narrows it: the total is of the list, not of what is left.
+    const totalCount = await statement.count();
     if (position) {
       const beyond = ascending ? '>' : '<';
       statement.whereCondition(
@@ -103,6 +105,7 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
 
     return {
       nodes,
+      totalCount,
       pageInfo: {
         hasNextPage: backwards ? position !== null : more,
         hasPreviousPage: backwards ? more : position !== null,

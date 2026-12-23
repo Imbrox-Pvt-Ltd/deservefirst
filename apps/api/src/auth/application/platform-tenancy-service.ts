@@ -35,6 +35,8 @@ export interface PlatformPage<T> {
     readonly startCursor: string | null;
     readonly endCursor: string | null;
   };
+  /** Every match, not only this page's. */
+  readonly totalCount: number;
 }
 
 export interface PlatformStoreRow {
