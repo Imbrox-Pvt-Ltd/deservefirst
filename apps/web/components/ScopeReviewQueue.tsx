@@ -36,7 +36,11 @@ export function ScopeReviewQueue({ queue }: { queue: readonly ScopeReviewDto[] }
       const key = `${appId}:${scope}`;
       const result = await decideScope(appId, { scope, approve, reason: reasons[key] ?? '' });
       if (!result.ok) {
-        setError(result.error ?? t('state.actionFailed'));
+        setError(
+          result.error
+            ? t(result.error.message, result.error.messageValues)
+            : t('state.actionFailed'),
+        );
         return;
       }
       router.refresh();
@@ -55,11 +59,10 @@ export function ScopeReviewQueue({ queue }: { queue: readonly ScopeReviewDto[] }
           <Card>
             <BlockStack gap="200">
               <Text as="h2" variant="headingMd">
-                Nothing waiting
+                {t('scopeReview.empty.title')}
               </Text>
               <Text as="p" tone="subdued">
-                Apps appear here when they ask for a scope that reaches personal data. Until one is
-                approved, the app cannot be published.
+                {t('scopeReview.empty.body')}
               </Text>
             </BlockStack>
           </Card>
@@ -76,7 +79,7 @@ export function ScopeReviewQueue({ queue }: { queue: readonly ScopeReviewDto[] }
                       {item.name}
                     </Text>
                     <Text as="span" tone="subdued" variant="bodySm">
-                      {item.handle} · partner {item.partnerId}
+                      {t('scopeReview.partner', { handle: item.handle, partner: item.partnerId })}
                     </Text>
                   </BlockStack>
 
@@ -108,7 +111,7 @@ export function ScopeReviewQueue({ queue }: { queue: readonly ScopeReviewDto[] }
                           * sentence, so this is the sentence to show them.
                           */}
                         <Text as="p" tone="subdued">
-                          Merchants will be asked: &ldquo;{scope.description}&rdquo;
+                          {t('scopeReview.asked', { sentence: scope.description })}
                         </Text>
 
                         {decision?.reason ? (
@@ -132,14 +135,14 @@ export function ScopeReviewQueue({ queue }: { queue: readonly ScopeReviewDto[] }
                                 disabled={pending}
                                 onClick={() => decide(item.appId, scope.key, true)}
                               >
-                                Approve
+                                {t('scopeReview.approve')}
                               </Button>
                               <Button
                                 tone="critical"
                                 disabled={pending || !(reasons[key] ?? '').trim()}
                                 onClick={() => decide(item.appId, scope.key, false)}
                               >
-                                Deny
+                                {t('scopeReview.deny')}
                               </Button>
                             </InlineStack>
                           </BlockStack>

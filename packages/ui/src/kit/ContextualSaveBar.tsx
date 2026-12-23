@@ -65,6 +65,8 @@ export function ContextualSaveBar({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
+        // French needs two lines on a phone; without this the page scrolled sideways.
+        flexWrap: 'wrap',
         gap: SPACE['400'],
         padding: `${SPACE['200']} ${SPACE['400']}`,
         background: color('inverseBg'),

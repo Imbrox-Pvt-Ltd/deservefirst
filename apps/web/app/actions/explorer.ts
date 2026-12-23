@@ -11,11 +11,13 @@
  * Layer: web/actions.
  */
 
-import { apiFetch } from '../../lib/api';
+import { apiFetch, refusal } from '../../lib/api';
 
 export interface ExplorerResponse {
   readonly status: number;
   readonly body: string;
+  /** Why nothing was sent, or no answer came: a catalogue key and its values. */
+  readonly refused?: ReturnType<typeof refusal>;
 }
 
 /** Methods the explorer will send. Anything else is a typo, not a request. */
@@ -27,7 +29,11 @@ export async function sendApiRequest(input: {
   body: string | null;
 }): Promise<ExplorerResponse> {
   if (!METHODS.has(input.method)) {
-    return { status: 0, body: `${input.method} is not a method the explorer sends.` };
+    return {
+      status: 0,
+      body: '',
+      refused: { message: 'explorer.refused.method', messageValues: { method: input.method } },
+    };
   }
 
   /**
@@ -39,7 +45,7 @@ export async function sendApiRequest(input: {
    */
   const path = input.path.trim();
   if (!path.startsWith('/') || path.startsWith('//') || path.includes('://')) {
-    return { status: 0, body: 'The path must be a path on this API, starting with /' };
+    return { status: 0, body: '', refused: { message: 'explorer.refused.path' } };
   }
 
   try {
@@ -51,9 +57,6 @@ export async function sendApiRequest(input: {
   } catch (error) {
     // The refusals are the interesting half — an explorer that hid them would
     // be showing a happier API than the one that exists.
-    return {
-      status: 400,
-      body: error instanceof Error ? error.message : 'The request failed',
-    };
+    return { status: 400, body: '', refused: refusal(error) };
   }
 }

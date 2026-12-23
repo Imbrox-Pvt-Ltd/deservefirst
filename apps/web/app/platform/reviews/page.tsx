@@ -1,20 +1,22 @@
 /**
  * Web · app/platform/reviews/page.tsx
+ * A failed read is an error here, never an empty list.
  * Layer: web.
  */
 
-import { apiFetch } from '../../../lib/api';
+import { PlatformLoadError } from '../../../components/platform/PlatformLoadError';
+import { apiFetch, refusal } from '../../../lib/api';
 import { ScopeReviewQueue } from '../../../components/ScopeReviewQueue';
 import type { ScopeReviewDto } from '../../../lib/types';
 
 export default async function PlatformScopeReviewQueuePage() {
-  let data: ScopeReviewDto[] = [];
+  let data: ScopeReviewDto[];
   try {
     data = (await apiFetch<ScopeReviewDto[]>('/platform/app-reviews')).data;
-  } catch {
-    // The operator console must still open when one endpoint is down; an empty
-    // list is better than a stack trace where the platform's controls should be.
-    data = [];
+  } catch (error) {
+    return (
+      <PlatformLoadError titleKey="page.scopeRequests" resourceKey="platform.resource.reviews" error={refusal(error)} />
+    );
   }
 
   return <ScopeReviewQueue queue={data} />;

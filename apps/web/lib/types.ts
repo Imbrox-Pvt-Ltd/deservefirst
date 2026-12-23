@@ -802,6 +802,28 @@ export interface PlatformModuleStateDto {
   readonly label: string;
   readonly enabled: boolean;
   readonly disabledReason?: string | null;
+  readonly description: string;
+  readonly releaseState: ModuleReleaseState;
+  readonly reason: string | null;
+  readonly storeCount: number;
+  /** False for a module the platform cannot run without; it is shown, never switched. */
+  readonly switchable: boolean;
+  /** False when nobody has ever set a release and the state is the default. */
+  readonly decided: boolean;
+  /** Moves with every change to the state or the list; sent back to detect a clash. */
+  readonly version: number;
+  readonly dependsOn: readonly string[];
+  readonly requiredBy: readonly string[];
+}
+
+/** Who may use a module: nobody, the stores on its list, or every store. */
+export type ModuleReleaseState = 'off' | 'selected' | 'public';
+
+/** One store on a module's list, or one the operator may add to it. */
+export interface PlatformStoreRef {
+  readonly storeId: string;
+  readonly name: string;
+  readonly handle: string;
 }
 
 export interface MenuItemDto {

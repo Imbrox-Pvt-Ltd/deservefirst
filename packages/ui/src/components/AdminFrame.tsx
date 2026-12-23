@@ -70,6 +70,8 @@ export interface AdminFrameProps {
    */
   readonly createOptions?: readonly AdminFrameCreateOption[];
   readonly pathname: string;
+  /** Where the brand goes. The store's own root unless a shell has no store. */
+  readonly homePath?: string;
   readonly store: AdminFrameStore;
   readonly stores: readonly AdminFrameStore[];
   readonly notificationCount?: number;
@@ -118,6 +120,7 @@ export function AdminFrame({
   settingsSelected,
   createOptions = [],
   pathname,
+  homePath,
   store,
   stores,
   notificationCount = 0,
@@ -170,7 +173,7 @@ export function AdminFrame({
 
   const isSelected = useCallback((path: string) => pathname === stripQuery(path), [pathname]);
 
-  const storeRoot = `/store/${store.handle}`;
+  const storeRoot = homePath ?? `/store/${store.handle}`;
 
   const isWithin = useCallback(
     (path: string) => {
@@ -191,7 +194,7 @@ export function AdminFrame({
           <button
             type="button"
             className="df-brand"
-            onClick={() => onNavigate(`/store/${store.handle}`)}
+            onClick={() => onNavigate(storeRoot)}
           >
             <span className="df-brand__mark" aria-hidden="true">
               {brandName.slice(0, 1).toUpperCase()}

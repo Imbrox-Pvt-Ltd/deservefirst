@@ -21,7 +21,7 @@ import { useMemo, useState, useTransition } from 'react';
 
 import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
-import { sendApiRequest } from '../app/actions/explorer';
+import { sendApiRequest, type ExplorerResponse } from '../app/actions/explorer';
 
 export interface ApiOperation {
   readonly method: string;
@@ -38,7 +38,7 @@ export function ApiExplorer({ operations }: { operations: readonly ApiOperation[
   const [selected, setSelected] = useState<ApiOperation | null>(null);
   const [path, setPath] = useState('');
   const [body, setBody] = useState('');
-  const [result, setResult] = useState<{ status: number; body: string } | null>(null);
+  const [result, setResult] = useState<ExplorerResponse | null>(null);
 
   const tags = useMemo(
     () => ['all', ...[...new Set(operations.map((operation) => operation.tag))].sort()],
@@ -74,8 +74,7 @@ export function ApiExplorer({ operations }: { operations: readonly ApiOperation[
       <BlockStack gap="400">
         <Banner tone="info" title={t('banner.explorer.realApi')}>
           <Text as="p">
-            Requests are sent with your own session, so you see exactly what your permissions allow
-            — including the refusals. Anything you change here is changed for real.
+            {t('explorer.warning')}
           </Text>
         </Banner>
 
@@ -85,7 +84,7 @@ export function ApiExplorer({ operations }: { operations: readonly ApiOperation[
               label={t('explorer.field.area')}
               value={tag}
               onChange={setTag}
-              options={tags.map((entry) => ({ value: entry, label: entry }))}
+              options={tags.map((entry) => ({ value: entry, label: entry === 'all' ? t('explorer.area.all') : entry }))}
             />
 
             <BlockStack gap="100">
@@ -105,7 +104,7 @@ export function ApiExplorer({ operations }: { operations: readonly ApiOperation[
               ))}
               {shown.length > 60 ? (
                 <Text as="p" tone="subdued" variant="bodySm">
-                  Showing 60 of {shown.length}. Narrow by area.
+                  {t('explorer.truncated', { shown: 60, total: shown.length })}
                 </Text>
               ) : null}
             </BlockStack>
@@ -123,7 +122,7 @@ export function ApiExplorer({ operations }: { operations: readonly ApiOperation[
               </Text>
               {selected.permission ? (
                 <Text as="p" tone="subdued" variant="bodySm">
-                  Needs <code>{selected.permission}</code>
+                  {t('explorer.needs', { permission: selected.permission })}
                 </Text>
               ) : null}
 
@@ -147,13 +146,13 @@ export function ApiExplorer({ operations }: { operations: readonly ApiOperation[
 
               <InlineStack>
                 <Button variant="primary" disabled={pending || path.includes('{')} onClick={send}>
-                  Send
+                  {t('explorer.send')}
                 </Button>
               </InlineStack>
 
               {path.includes('{') ? (
                 <Text as="p" tone="subdued" variant="bodySm">
-                  The path still has a placeholder in it.
+                  {t('explorer.placeholder')}
                 </Text>
               ) : null}
 
@@ -161,13 +160,13 @@ export function ApiExplorer({ operations }: { operations: readonly ApiOperation[
                 <BlockStack gap="200">
                   <InlineStack gap="200" blockAlign="center">
                     <Text as="span" fontWeight="medium">
-                      Response
+                      {t('explorer.response')}
                     </Text>
                     <Badge
                       tone={
                         result.status >= 500
                           ? 'critical'
-                          : result.status >= 400
+                          : result.refused || result.status >= 400
                             ? 'attention'
                             : 'success'
                       }
@@ -177,7 +176,11 @@ export function ApiExplorer({ operations }: { operations: readonly ApiOperation[
                   </InlineStack>
                   <Box background="surfaceSecondary" padding="300" borderRadius="200">
                     <Text as="p" variant="bodySm" breakWord>
-                      <code>{result.body}</code>
+                      {result.refused ? (
+                        t(result.refused.message, result.refused.messageValues)
+                      ) : (
+                        <code>{result.body}</code>
+                      )}
                     </Text>
                   </Box>
                 </BlockStack>

@@ -18,7 +18,7 @@ import { currentSession } from '../../lib/stores';
 
 export default async function PlatformLayout({ children }: { children: ReactNode }) {
   const session = await currentSession();
-  if (!session) redirect(signInUrl('/platform/apps'));
+  if (!session) redirect(signInUrl('/platform'));
 
   // Holding any platform permission IS being an operator — the API derives
   // `accessType` the same way, from holding a platform-category role.

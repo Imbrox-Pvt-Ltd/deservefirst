@@ -1,20 +1,22 @@
 /**
  * Web · app/platform/apps/page.tsx
+ * A failed read is an error here, never an empty list.
  * Layer: web.
  */
 
-import { apiFetch } from '../../../lib/api';
+import { PlatformLoadError } from '../../../components/platform/PlatformLoadError';
+import { apiFetch, refusal } from '../../../lib/api';
 import { PlatformApps } from '../../../components/PlatformApps';
 import type { PlatformAppDto } from '../../../lib/types';
 
 export default async function PlatformPlatformAppsPage() {
-  let data: PlatformAppDto[] = [];
+  let data: PlatformAppDto[];
   try {
     data = (await apiFetch<PlatformAppDto[]>('/platform/apps')).data;
-  } catch {
-    // The operator console must still open when one endpoint is down; an empty
-    // list is better than a stack trace where the platform's controls should be.
-    data = [];
+  } catch (error) {
+    return (
+      <PlatformLoadError titleKey="nav.partner.apps" resourceKey="platform.resource.apps" error={refusal(error)} />
+    );
   }
 
   return <PlatformApps apps={data} />;

@@ -12,15 +12,16 @@
 
 import { revalidatePath } from 'next/cache';
 
-import { apiFetch } from '../../lib/api';
+import { apiFetch, refusal } from '../../lib/api';
 
 export interface OperatorResult {
   readonly ok: boolean;
-  readonly error?: string;
+  /** A catalogue key with its values, or the runtime's own words. */
+  readonly error?: ReturnType<typeof refusal>;
 }
 
-function failed(error: unknown): { ok: false; error: string } {
-  return { ok: false, error: error instanceof Error ? error.message : 'The request failed' };
+function failed(error: unknown): OperatorResult {
+  return { ok: false, error: refusal(error) };
 }
 
 export async function decideScope(
@@ -50,22 +51,6 @@ export async function setSuspension(
       body: JSON.stringify(input),
     });
     revalidatePath('/platform/apps');
-    return { ok: true };
-  } catch (error) {
-    return failed(error);
-  }
-}
-
-export async function setModuleEnabled(
-  moduleId: string,
-  input: { enabled: boolean; reason?: string },
-): Promise<OperatorResult> {
-  try {
-    await apiFetch(`/platform/module-states/${moduleId}`, {
-      method: 'PUT',
-      body: JSON.stringify(input),
-    });
-    revalidatePath('/platform/modules');
     return { ok: true };
   } catch (error) {
     return failed(error);
