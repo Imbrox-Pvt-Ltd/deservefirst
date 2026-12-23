@@ -21,6 +21,7 @@ import { DEFAULT_SORT, sortOptionsFor } from '../facets';
 import { unitPriceOf, type UnitPricing } from '../unit-pricing';
 import { storeAvailabilityDrop, type StoreAvailabilityRow } from './availability';
 import { mediaDrop, metafieldDrop, type MediaRow, type MetafieldTree } from './media';
+import { storeMoment } from '../store-moment';
 
 /**
  * The rows these drops read from.
@@ -145,13 +146,6 @@ function minorUnits(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
   const numeric = typeof value === 'number' ? value : Number(value);
   return Number.isFinite(numeric) ? numeric : null;
-}
-
-/** A date a theme can pipe through `date`, in a form that filter accepts. */
-function isoOrNull(value: unknown): string | null {
-  if (!value) return null;
-  const date = value instanceof Date ? value : new Date(String(value));
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 export const imageDrop = defineDrop<ImageRow>('image', {
@@ -471,9 +465,9 @@ export const productDrop = defineDrop<ProductRow>('product', {
   },
 
   url: (product, context) => `${context.rootPath ?? ''}/products/${product.handle}`,
-  created_at: (product) => isoOrNull(product.createdAt),
-  updated_at: (product) => isoOrNull(product.updatedAt),
-  published_at: (product) => isoOrNull(product.publishedAt),
+  created_at: (product, context) => storeMoment(product.createdAt, context.timeZone),
+  updated_at: (product, context) => storeMoment(product.updatedAt, context.timeZone),
+  published_at: (product, context) => storeMoment(product.publishedAt, context.timeZone),
 });
 
 export const collectionDrop = defineDrop<CollectionRow>('collection', {
@@ -483,7 +477,7 @@ export const collectionDrop = defineDrop<CollectionRow>('collection', {
   title: (collection) => collection.title,
   description: (collection) => collection.description ?? '',
   url: (collection, context) => `${context.rootPath ?? ''}/collections/${collection.handle}`,
-  updated_at: (collection) => isoOrNull(collection.updatedAt),
+  updated_at: (collection, context) => storeMoment(collection.updatedAt, context.timeZone),
 
   image: async (collection, context) => {
     if (!collection.imageId) return null;

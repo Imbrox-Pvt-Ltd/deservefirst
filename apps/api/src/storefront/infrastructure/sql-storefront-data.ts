@@ -235,7 +235,7 @@ export class SqlStorefrontData implements StorefrontData {
      */
     const row = await this.query
       .table<Row>('stores', { scope: 'none' })
-      .select('id', 'handle', 'name', 'base_currency', 'default_locale', 'locales')
+      .select('id', 'handle', 'name', 'base_currency', 'default_locale', 'locales', 'time_zone')
       .where('id', this.storeId())
       .first();
 
@@ -249,6 +249,7 @@ export class SqlStorefrontData implements StorefrontData {
       // half-built column would be a second source of truth for the same thing.
       domain: `${String(row.handle)}.${this.storefrontHost}`,
       currency: String(row.base_currency ?? 'USD'),
+      timeZone: String(row.time_zone ?? 'UTC'),
       /**
        * Every language the merchant publishes in, not just the default
        * (**B51-004**).
