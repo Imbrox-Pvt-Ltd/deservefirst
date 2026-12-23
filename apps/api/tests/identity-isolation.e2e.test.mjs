@@ -49,6 +49,8 @@ const ids = {
   outsider: `outsider-${suffix}`,
   roleOwner: `role-owner-${suffix}`,
   roleStaff: `role-staff-${suffix}`,
+  otherOrg: `org-other-${suffix}`,
+  otherStore: `store-other-${suffix}`,
 };
 
 const usd = (minor) => ({ amountMinor: BigInt(minor), currency: 'USD' });
@@ -188,10 +190,10 @@ describe('identity isolation (e2e)', { concurrency: 1 }, () => {
       ['role_assignments', 'organization_id', [ids.org]],
       ['roles', 'organization_id', [ids.org]],
       ['memberships', 'organization_id', [ids.org]],
-      ['stores', 'organization_id', [ids.org]],
+      ['stores', 'organization_id', [ids.org, ids.otherOrg]],
       ['business_entities', 'organization_id', [ids.org]],
       ['users', 'id', [ids.user, ids.outsider]],
-      ['organizations', 'id', [ids.org]],
+      ['organizations', 'id', [ids.org, ids.otherOrg]],
     ];
     for (const [table, column, values] of cleanup) {
       await executor.query(
@@ -244,6 +246,23 @@ describe('identity isolation (e2e)', { concurrency: 1 }, () => {
     // The staff role was assigned only to store A.
     assert.ok(onA.includes('orders.read'), 'store A should carry the staff permissions');
     assert.ok(!onB.includes('orders.read'), 'a store-scoped role must not leak to another store');
+  });
+
+  test("a role held across one organisation counts for nothing in another's store", async (t) => {
+    if (!available) return t.skip('no database');
+
+    await identity.createOrganization({
+      id: ids.otherOrg, name: `Other ${suffix}`, requireSecureSignIn: false, createdAt: new Date(),
+    });
+    await identity.createStore({
+      id: ids.otherStore, organizationId: ids.otherOrg, businessEntityId: null,
+      handle: `other-${suffix}`, name: 'Other', type: 'live', status: 'active',
+      defaultLocale: 'en-US', timeZone: 'UTC', baseCurrency: 'USD', featurePreviews: [], createdAt: new Date(),
+    });
+
+    // Owner of the whole first organisation, and here at most a guest.
+    assert.deepEqual(await identity.permissionsFor(ids.user, ids.otherStore), []);
+    assert.deepEqual(await identity.roleKeysFor(ids.user, ids.otherStore), []);
   });
 
   test('THE EXIT CRITERION: store A data is unreachable from store B', async (t) => {

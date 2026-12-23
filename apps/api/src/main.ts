@@ -1539,8 +1539,17 @@ async function start(): Promise<void> {
       });
     }
 
-    let organizationId =
-      context.organizationId ?? ((body.organizationId as OrganizationId | undefined) ?? null);
+    /**
+     * From the session, never from the body. The body's was believed when the
+     * session had none, which is every new account: anybody who had just signed
+     * up could name somebody else's organisation, get a store inside it, and
+     * read that company's profile from there.
+     *
+     * And not from the session either when they belong to no store: the check
+     * above was skipped for them, and a session can outlive the seat it was
+     * opened for.
+     */
+    let organizationId = isFirstStore ? null : context.organizationId;
 
     /**
      * A first store brings its own organisation.

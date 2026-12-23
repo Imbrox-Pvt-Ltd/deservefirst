@@ -176,12 +176,18 @@ export class SqlIdentityRepository implements IdentityRepository {
     const rows = await this.table<{ permissions: unknown }>('role_assignments', 'ra')
       .select(as(col('r.permissions'), 'permissions'))
       .join('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
+      .join('stores', compare(col('s.organization_id'), '=', col('ra.organization_id')), 's')
+      .where('s.id', storeId)
       .where('ra.user_id', userId)
       /**
-       * The store's own assignments OR the organisation-wide ones. A NULL
-       * `store_id` means "every store in this organisation", and `= ?` never
-       * matches NULL — so dropping the second half would silently strip an
-       * owner of every permission the moment they picked a store.
+       * The store's own assignments OR the organisation-wide ones, of the
+       * organisation this store is IN. Without that, an administrator of one
+       * company who was invited to read another had their own company's
+       * permissions there.
+       *
+       * A NULL `store_id` means "every store in this organisation", and `= ?`
+       * never matches NULL — so dropping the second half would silently strip
+       * an owner of every permission the moment they picked a store.
        */
       .whereCondition(or(compare(col('ra.store_id'), '=', storeId), isNull(col('ra.store_id'))))
       .whereNull('r.deleted_at')
@@ -225,6 +231,8 @@ export class SqlIdentityRepository implements IdentityRepository {
     const rows = await this.table<{ name: string }>('role_assignments', 'ra')
       .select(as(col('r.name'), 'name'))
       .join('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
+      .join('stores', compare(col('s.organization_id'), '=', col('ra.organization_id')), 's')
+      .where('s.id', storeId)
       .where('ra.user_id', userId)
       // Org-wide assignments count here too — same rule as `permissionsFor`.
       .whereCondition(or(compare(col('ra.store_id'), '=', storeId), isNull(col('ra.store_id'))))
