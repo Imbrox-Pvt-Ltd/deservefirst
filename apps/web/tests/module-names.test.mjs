@@ -46,3 +46,14 @@ test('a module nobody has named keeps its own label', () => {
   const own = [{ moduleId: 'loyalty-club', label: 'Loyalty', description: 'Points.' }];
   assert.deepEqual(inOperatorsWords(own, createTranslator({ en: EN, fr: FR }, 'fr')), own);
 });
+
+test('a refusal names its modules in the reader’s language, wherever it is shown', () => {
+  const say = (locale, key, values) => createTranslator({ en: EN, fr: FR }, locale)(key, values);
+  const off = 'access.denied.moduleDisabledPlatform';
+  assert.match(say('en', off, { module: 'gift-cards' }), /^Gift cards is switched off/);
+  assert.match(say('fr', off, { module: 'orders' }), /^Demandes /);
+  const needed = say('fr', 'module.release.requiredBy', { module: 'customers', dependents: 'orders, discounts' });
+  assert.match(needed, /Clients/);
+  assert.match(needed, /Demandes, Réductions/);
+  assert.match(say('en', off, { module: 'loyalty-club' }), /^loyalty-club is/, 'an unknown id is still true');
+});
