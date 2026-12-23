@@ -57,6 +57,7 @@ export type ContentRefusal =
   | 'blogPost.bulk.size'
   | 'blogPost.visibility.unknown'
   | 'menu.error.targetMissing'
+  | 'menu.error.itemInvalid'
   | 'menu.error.titleRequired'
   | 'menu.error.handleInvalid'
   | 'menu.error.tooDeep'

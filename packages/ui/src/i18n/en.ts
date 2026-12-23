@@ -3041,6 +3041,7 @@ export const EN: Catalogue = {
   'menu.delete.body': 'Any part of your theme that shows this menu will be empty. This cannot be undone.',
   'menu.cancel': 'Cancel',
   'menu.error.stale': 'Someone else changed this menu while you were editing it. Reload the page to see their version, then make your changes again.',
+  'menu.error.itemInvalid': 'This menu could not be saved because {field} is missing or not valid.',
   'menu.error.targetMissing': '"{title}" links to something this store does not have. Choose another link.',
   'menu.error.handleProtected': '"{handle}" is a default menu, so its handle cannot change.',
   'menu.error.deleteProtected': '"{handle}" is a default menu and cannot be deleted.',

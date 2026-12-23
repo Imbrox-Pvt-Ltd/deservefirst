@@ -2827,6 +2827,7 @@ export const FR: Catalogue = {
   'menu.delete.body': 'Toute partie de votre thème qui affiche ce menu sera vide. Cette action est irréversible.',
   'menu.cancel': 'Annuler',
   'menu.error.stale': 'Une autre personne a modifié ce menu pendant que vous y travailliez. Rechargez la page pour voir sa version, puis refaites vos modifications.',
+  'menu.error.itemInvalid': 'Ce menu n’a pas pu être enregistré : {field} est absent ou non valide.',
   'menu.error.targetMissing': '« {title} » pointe vers un contenu que cette boutique ne possède pas. Choisissez un autre lien.',
   'menu.error.handleProtected': '« {handle} » est un menu par défaut, son identifiant ne peut donc pas changer.',
   'menu.error.deleteProtected': '« {handle} » est un menu par défaut et ne peut pas être supprimé.',

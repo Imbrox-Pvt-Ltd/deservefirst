@@ -26,6 +26,7 @@ import {
   publishMoment,
   isPolicyKind,
   entryDisplayName,
+  readMenuItems,
   type MetaobjectDefinition,
   type MetaobjectEntry,
   type Page,
@@ -328,7 +329,7 @@ export function contentController(services: ContentServices): ModuleController {
         return services.menus.create({
           title: String(body.title ?? ''),
           handle: String(body.handle ?? ''),
-          items: listOf(body.items, 'items') as never,
+          items: menuItems(body.items),
         });
       },
     },
@@ -342,7 +343,7 @@ export function contentController(services: ContentServices): ModuleController {
         return services.menus.save(request.params.id!, Number(body.version ?? 0), {
           title: body.title === undefined ? undefined : String(body.title),
           handle: body.handle === undefined ? undefined : String(body.handle),
-          items: listOf(body.items, 'items') as never,
+          items: menuItems(body.items),
         });
       },
     },
@@ -555,4 +556,9 @@ export function contentController(services: ContentServices): ModuleController {
       },
     },
   ]);
+}
+
+function menuItems(value: unknown) {
+  const items = listOf(value, 'items');
+  return items && readMenuItems(items);
 }

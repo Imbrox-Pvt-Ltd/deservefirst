@@ -142,6 +142,22 @@ describe('a production API', { skip: SKIP }, () => {
     assert.deepEqual(known, await ask('nobody@acme.test'));
   });
 
+  test('an unexpected failure says nothing about what failed', async () => {
+    const pool = await createMysqlPool(api.database);
+    try {
+      await pool.query('RENAME TABLE menus TO menus_away');
+      const response = await fetch(`${api.url}/${V}/content/menus`, { headers: cookie });
+      assert.equal(response.status, 500);
+      const { errors } = await response.json();
+      assert.deepEqual(errors, [{
+        code: 'internal_error', title: 'Something went wrong', detail: 'An unexpected error occurred.', status: 500,
+      }]);
+    } finally {
+      await pool.query('RENAME TABLE menus_away TO menus');
+      await pool.end();
+    }
+  });
+
   test('refuses an internal webhook address, whatever the development setting says', async () => {
     for (const url of ['http://localhost:6379/', 'https://127.0.0.1/', 'https://169.254.169.254/', 'https://db.internal/']) {
       const response = await post(api, '/platform/webhooks', { eventType: 'catalog.product.published', url }, cookie);
