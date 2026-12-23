@@ -2901,6 +2901,8 @@ export const FR: Catalogue = {
   'setup.payments.description': 'Choisissez comment vos clients vous paient avant d’ouvrir.',
   'setup.domain.label': 'Ajoutez un domaine personnalisé',
   'setup.domain.description': 'Une adresse à votre nom, que l’on reconnaît et qui inspire confiance.',
+  'setup.openStore.label': 'Ouvrir votre boutique',
+  'setup.openStore.description': 'Elle reste privée d’ici là. Ensuite, tout le monde peut voir ce que vous avez publié.',
   'setup.writePage.label': 'Rédigez une page À propos',
   'setup.writePage.description': 'La page que l’on lit pour savoir qui vous êtes.',
   'setup.writePost.label': 'Rédigez votre premier article de blog',

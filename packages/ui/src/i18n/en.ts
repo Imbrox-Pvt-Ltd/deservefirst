@@ -3115,6 +3115,8 @@ export const EN: Catalogue = {
   'setup.payments.description': 'Choose how customers pay you before you open.',
   'setup.domain.label': 'Add a custom domain',
   'setup.domain.description': 'A branded address people can recognise and trust.',
+  'setup.openStore.label': 'Open your store',
+  'setup.openStore.description': 'It is private until you do. Then everyone can see what you have published.',
   'setup.writePage.label': 'Write an About page',
   'setup.writePage.description': 'The page people read to find out who you are.',
   'setup.writePost.label': 'Write your first blog post',
