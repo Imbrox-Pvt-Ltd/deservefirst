@@ -266,7 +266,7 @@ export function BlogPostEditor({
       title={record ? record.title : t('articles.add')}
       titleMetadata={
         <Badge tone={live ? 'success' : 'info'}>
-          {t(`page.visibility.${live ? 'visible' : 'hidden'}`)}
+          {t(`articles.visibility.${live ? 'visible' : 'hidden'}`)}
         </Badge>
       }
       backAction={{ content: t('articles.title'), url: storePaths.articles(handle) }}
@@ -374,6 +374,7 @@ export function BlogPostEditor({
             <BlockStack gap="400">
               <VisibilityCard
                 allowPast
+                words="articles.visibility"
                 value={form.visibility}
                 onChange={(visibility) => set({ visibility })}
                 clock={clock}
@@ -445,6 +446,10 @@ export function BlogPostEditor({
                     value={form.blogId}
                     options={[
                       ...(form.blogId === '' ? [{ value: '', label: t('cms.blog.first') }] : []),
+                      // The list of blogs could not be read. Showing another blog's name would be a lie.
+                      ...(form.blogId !== '' && !blogs.some((blog) => blog.id === form.blogId)
+                        ? [{ value: form.blogId, label: t('cms.blog.current') }]
+                        : []),
                       ...blogs.map((blog) => ({ value: blog.id, label: blog.title })),
                       { value: NEW_BLOG, label: t('cms.blog.create') },
                     ]}

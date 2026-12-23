@@ -26,8 +26,8 @@ const COLUMNS = [
 
 const VIEWS: SavedView[] = [
   { id: 'all', entity: 'BlogPost', name: 'articles.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
-  { id: 'visible', entity: 'BlogPost', name: 'page.visibility.visible', query: 'visibility:visible', sort: null, columns: [], shared: true, position: 1 },
-  { id: 'hidden', entity: 'BlogPost', name: 'page.visibility.hidden', query: 'visibility:hidden', sort: null, columns: [], shared: true, position: 2 },
+  { id: 'visible', entity: 'BlogPost', name: 'articles.visibility.visible', query: 'visibility:visible', sort: null, columns: [], shared: true, position: 1 },
+  { id: 'hidden', entity: 'BlogPost', name: 'articles.visibility.hidden', query: 'visibility:hidden', sort: null, columns: [], shared: true, position: 2 },
 ];
 
 export default async function BlogPostsPage({
@@ -52,8 +52,8 @@ export default async function BlogPostsPage({
         field: 'visibility',
         label: 'articles.filters.status',
         options: [
-          { label: 'page.visibility.visible', value: 'visible' },
-          { label: 'page.visibility.hidden', value: 'hidden' },
+          { label: 'articles.visibility.visible', value: 'visible' },
+          { label: 'articles.visibility.hidden', value: 'hidden' },
           { label: 'cms.visibility.scheduled', value: 'scheduled' },
         ],
       },

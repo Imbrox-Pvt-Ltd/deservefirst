@@ -275,6 +275,7 @@ export function PageEditor({
             <BlockStack gap="400">
               <VisibilityCard
                 allowPast={false}
+                words="page.visibility"
                 value={form.visibility}
                 onChange={(visibility) => set({ visibility })}
                 clock={clock}

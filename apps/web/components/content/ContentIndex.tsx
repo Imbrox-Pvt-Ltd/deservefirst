@@ -119,6 +119,8 @@ export function ContentIndex({
     title: (row: ContentRow) => (
       <Link
         href={`${base}/${row.id}`}
+        // Fifty rows would otherwise ask the API for fifty editors nobody opened.
+        prefetch={false}
         onClick={(event) => event.stopPropagation()}
         style={{ color: 'inherit', fontWeight: 600 }}
       >
@@ -136,7 +138,7 @@ export function ContentIndex({
         <BlockStack gap="50">
           <div>
             <Badge tone={visible ? 'success' : 'info'}>
-              {t(`page.visibility.${visible ? 'visible' : 'hidden'}`)}
+              {t(`${kind === 'post' ? 'articles' : 'page'}.visibility.${visible ? 'visible' : 'hidden'}`)}
             </Badge>
           </div>
           {scheduled ? (

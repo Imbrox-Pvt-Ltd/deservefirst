@@ -25,6 +25,7 @@ export function VisibilityCard({
   disabled,
   error,
   allowPast,
+  words,
 }: {
   value: VisibilityValue;
   onChange(next: VisibilityValue): void;
@@ -33,6 +34,8 @@ export function VisibilityCard({
   error?: string;
   /** A post may be dated in the past. A page has no date of its own to set. */
   allowPast: boolean;
+  /** Where this noun's Visible and Hidden live: French agrees with a page, not a post. */
+  words: 'articles.visibility' | 'page.visibility';
 }) {
   const t = useTranslate();
   const [draft, setDraft] = useState<string | null>(null);
@@ -77,7 +80,7 @@ export function VisibilityCard({
                   disabled={disabled}
                   onChange={() => onChange({ state, at: '' })}
                 />
-                <Text as="span">{t(`page.visibility.${state}`)}</Text>
+                <Text as="span">{t(`${words}.${state}`)}</Text>
               </label>
               {scheduled && value.state === state ? (
                 <Text as="span" tone="subdued" variant="bodySm">
