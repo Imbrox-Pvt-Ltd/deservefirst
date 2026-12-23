@@ -414,6 +414,14 @@ export interface ModuleManifest {
   readonly entitlementKey: string;
   readonly dependsOn: readonly ModuleDependency[];
   readonly capabilities: readonly CapabilityKey[];
+  /**
+   * Who has this module before an operator has decided. Absent means `off`.
+   *
+   * `public` is for what the platform and a plain website cannot do without.
+   * Everything else ships dark and is released on purpose: deploying code and
+   * giving it to every store are two decisions.
+   */
+  readonly initialRelease?: 'off' | 'public';
 
   readonly entities?: readonly EntityDeclaration[];
   readonly resources?: readonly ResourceDefinition[];

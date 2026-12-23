@@ -335,6 +335,25 @@ export const FR: Catalogue = {
     '{module} est désactivé pour tout le monde en ce moment. Rien à changer de votre côté.',
   'access.denied.moduleDisabledStore': '{module} n’est pas activé pour cette boutique.',
   'access.denied.notEntitled': 'Le forfait de cette boutique n’inclut pas {module}.',
+  'module.release.notSwitchable':
+    '{module} ne peut pas être désactivé. La plateforme ne peut pas fonctionner sans ce module.',
+  'module.release.reasonRequired': 'Indiquez pourquoi vous désactivez ce module.',
+  'module.release.stateInvalid': 'Choisissez désactivé, boutiques sélectionnées ou public.',
+  'module.release.unknownModule': 'Aucun module nommé {module} n’est installé.',
+  'module.release.requiredBy':
+    '{module} est requis par {dependents} dans des boutiques qui le perdraient. Désactivez d’abord ces modules, ou limitez-les aux mêmes boutiques.',
+  'module.release.requires':
+    '{module} a besoin de {dependencies}, dont certaines de ces boutiques ne disposent pas. Activez-le d’abord pour elles.',
+  'module.release.unknownStores': 'Ces boutiques n’existent pas : {stores}.',
+  'module.release.storeListInvalid':
+    'Choisissez chaque boutique une seule fois, à ajouter ou à retirer, et pas plus de {limit} à la fois.',
+  'module.release.offEverywhere':
+    '{module} est désactivé pour toutes les boutiques et ne peut pas être activé ici.',
+  'module.release.notReleasedHere': '{module} n’est pas encore disponible pour cette boutique.',
+  'module.release.versionInvalid':
+    'Cette modification n’a pas pu être vérifiée. Rechargez la page et réessayez.',
+  'module.release.conflict':
+    'Une autre personne a modifié {module}. Rechargez la page pour voir sa modification, puis réessayez.',
 
   /**
    * L’anglais qu’un composant garde dans son ÉTAT (**B74-001**), en regard de

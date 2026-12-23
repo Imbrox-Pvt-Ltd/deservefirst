@@ -211,7 +211,7 @@ test('a short secret is refused', () => {
 
 // --- the service -----------------------------------------------------------
 
-function harness(transport) {
+function harness(transport, isModuleAvailable) {
   const subs = new Map([['sub-1', subscription()]]);
   const rows = new Map();
 
@@ -219,6 +219,7 @@ function harness(transport) {
     subs,
     rows,
     service: new WebhookDeliveryService({
+      isModuleAvailable,
       subscriptions: {
         listening: async (_store, eventType) =>
           [...subs.values()].filter((s) => s.eventType === eventType && s.status === 'active'),
@@ -374,4 +375,28 @@ test('an app-scoped endpoint hears only about its own app', () => {
   // to, which is what a merchant's own integration wants.
   assert.equal(deliversTo(forApp(null), { appId: 'app-2' }), true);
   assert.equal(deliversTo(forApp(null), {}), true);
+});
+
+// --- modules a store does not have -------------------------------------------
+
+test('a module a store does not have delivers nothing, and its neighbour does', async () => {
+  const { service } = harness(undefined, async (store, id) => id !== 'catalog' || store === 'store-1');
+  const publish = (storeId) =>
+    service.enqueue({
+      storeId, moduleId: 'catalog', eventId: 'e', eventType: 'catalog.product.published',
+      occurredAt: new Date(), payload: {},
+    });
+  assert.equal(await publish('store-1'), 1);
+  assert.equal(await publish('store-2'), 0);
+});
+
+test('without apps, a store’s own endpoint still hears and an app’s does not', async () => {
+  const { service, subs } = harness(undefined, async (_store, id) => id !== 'apps');
+  subs.set('sub-1', subscription({ appId: null }));
+  subs.set('sub-app', subscription({ id: 'sub-app', appId: 'app-1' }));
+  const count = await service.enqueue({
+    storeId: 'store-1', moduleId: 'catalog', eventId: 'e', eventType: 'catalog.product.published',
+    occurredAt: new Date(), payload: { appId: 'app-1' },
+  });
+  assert.equal(count, 1);
 });

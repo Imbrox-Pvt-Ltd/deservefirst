@@ -19,6 +19,8 @@ import {
   failure,
   GenericReader,
   paginated,
+  ModuleReleaseController,
+  modulesBehind,
   serializeRow,
   storeHeaderRefusal,
   success,
@@ -792,6 +794,22 @@ async function start(): Promise<void> {
     // Correlation ids propagate end to end so a log line can be traced to a
     // request and an event (§14.7).
     reply.header('x-api-version', API_VERSION);
+  });
+
+  /**
+   * Platform `off` for the routes this file registers by hand.
+   *
+   * Module controllers are gated where they are mounted. The developer
+   * dashboard, the app authorization flow and functions are not controllers,
+   * so nothing asked whether the module behind them was on. A hook, for the
+   * reason the limits above are hooks. The answer is cached: no query here.
+   */
+  app.addHook('onRequest', async (request) => {
+    const path = request.url.split('?', 1)[0]!;
+    if (!path.startsWith(`/${API_VERSION}/`)) return;
+    for (const moduleId of modulesBehind(path.slice(API_VERSION.length + 1))) {
+      await platform.access.assertModule(moduleId);
+    }
   });
 
   // --- authentication --------------------------------------------------------
@@ -2940,8 +2958,12 @@ async function start(): Promise<void> {
      * caller asking what one seat sees are both legitimate.
      */
     const held = new Set(context.permissions);
+    // A module this store does not have contributes no rows. Unlike a missing
+    // permission that is removed, not annotated: there is nothing to grant.
+    const available = await platform.moduleState.availableModules(context.storeId);
     const entries = platform.registry
       .navigation()
+      .filter((entry) => available.has(entry.moduleId))
       .map((entry) => ({
         moduleId: entry.moduleId,
         ...entry.item,
@@ -3245,6 +3267,9 @@ async function start(): Promise<void> {
       );
     }
 
+    await platform.access.assertModule('apps', context.storeId);
+    await platform.access.assertModule('billing', context.storeId);
+
     const payload = await withRequestContext(context, () =>
       run(context.appId as string, context.storeId as StoreId),
     );
@@ -3537,64 +3562,53 @@ async function start(): Promise<void> {
     );
   });
 
+  // --- module releases: off, selected stores, or public ---------------------
+  const moduleReleases = new ModuleReleaseController(platform.moduleState, platform.registry);
+
   app.get(`/${API_VERSION}/platform/module-states`, async (request, reply) => {
     const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
     if (!context) return reply;
-    /**
-     * The manifest's label, joined on.
-     *
-     * The service answers in module ids because that is what it reasons about;
-     * an operator deciding whether to turn something off for every store needs
-     * the name a human wrote. Joined here rather than pushed into the service,
-     * which has no business knowing about labels.
-     */
-    const labels = new Map(
-      platform.registry.all().map((entry) => [entry.manifest.id, entry.manifest.label]),
-    );
-    const overview = await platform.moduleState.platformOverview();
-
-    return success(
-      overview.map((state) => ({
-        ...state,
-        label: labels.get(state.moduleId) ?? state.moduleId,
-        disabledReason: state.reason,
-      })),
-      { requestId: context.requestId },
-    );
+    return success(await moduleReleases.list(), { requestId: context.requestId });
   });
 
   app.put(`/${API_VERSION}/platform/module-states/:moduleId`, async (request, reply) => {
     const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
     if (!context) return reply;
-
     const { moduleId } = request.params as { moduleId: string };
-    const body = request.body as Record<string, unknown>;
-    await platform.moduleState.setPlatformState(
-      moduleId,
-      body.enabled === true,
-      body.reason === undefined ? undefined : String(body.reason),
-    );
-    /**
-     * The manifest's label, joined on.
-     *
-     * The service answers in module ids because that is what it reasons about;
-     * an operator deciding whether to turn something off for every store needs
-     * the name a human wrote. Joined here rather than pushed into the service,
-     * which has no business knowing about labels.
-     */
-    const labels = new Map(
-      platform.registry.all().map((entry) => [entry.manifest.id, entry.manifest.label]),
-    );
-    const overview = await platform.moduleState.platformOverview();
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    return success(await moduleReleases.release(moduleId, body, context.userId), {
+      requestId: context.requestId,
+    });
+  });
 
-    return success(
-      overview.map((state) => ({
-        ...state,
-        label: labels.get(state.moduleId) ?? state.moduleId,
-        disabledReason: state.reason,
-      })),
-      { requestId: context.requestId },
-    );
+  app.get(`/${API_VERSION}/platform/module-states/:moduleId/stores`, async (request, reply) => {
+    const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
+    if (!context) return reply;
+    const { moduleId } = request.params as { moduleId: string };
+    const { searchParams } = new URL(request.url, 'http://internal');
+    return paginated(await moduleReleases.stores(moduleId, searchParams), {
+      requestId: context.requestId,
+    });
+  });
+
+  app.get(`/${API_VERSION}/platform/module-states/:moduleId/history`, async (request, reply) => {
+    const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
+    if (!context) return reply;
+    const { moduleId } = request.params as { moduleId: string };
+    const { searchParams } = new URL(request.url, 'http://internal');
+    return paginated(await moduleReleases.history(moduleId, searchParams), {
+      requestId: context.requestId,
+    });
+  });
+
+  app.put(`/${API_VERSION}/platform/module-states/:moduleId/stores`, async (request, reply) => {
+    const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
+    if (!context) return reply;
+    const { moduleId } = request.params as { moduleId: string };
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    return success(await moduleReleases.changeStores(moduleId, body, context.userId), {
+      requestId: context.requestId,
+    });
   });
 
   app.put(`/${API_VERSION}/platform/settings/:key`, async (request, reply) => {
@@ -3853,6 +3867,7 @@ async function start(): Promise<void> {
       const handler = async (request: FastifyRequest, reply: FastifyReply) => {
         const context = await requireUser(request as never, reply as never);
         if (!context) return reply;
+        await platform.access.assertModule(moduleController.moduleId);
 
         const { partnerId } = request.params as { partnerId: string };
 
@@ -4217,9 +4232,18 @@ async function start(): Promise<void> {
     }
 
     if (name === 'ModuleStateError' || name === 'SettingsError') {
+      const rule = error as {
+        status?: number; field?: string; reason?: string; params?: Record<string, string | number>;
+      };
+      const [status, code, title] =
+        rule.status === 409
+          ? ([409, 'conflict', 'Modified by someone else'] as const)
+          : ([422, 'validation_failed', 'Refused'] as const);
       return reply
-        .status(422)
-        .send(failure([apiError('validation_failed', 'Refused', message)], { requestId }));
+        .status(status)
+        .send(
+          failure([apiError(code, title, message, rule.field, rule.reason, rule.params)], { requestId }),
+        );
     }
 
     if (error instanceof ContentInvariantError) {

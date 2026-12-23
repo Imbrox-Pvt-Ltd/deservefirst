@@ -21,77 +21,7 @@ import {
   envNameFor,
 } from '../dist/core/index.js';
 import { mysqlDialect } from '../dist/core/list-engine/dialect.js';
-
-/**
- * An executor over in-memory tables.
- *
- * Enough SQL to answer what these services ask: SELECT with equality filters,
- * INSERT, and DELETE. It parses the statements the services actually emit
- * rather than pretending to be a database.
- *
- * It reports affected rows now, because the services went onto the Query
- * Adapter in Batch 35 and the adapter refuses a runner that cannot count — a
- * write nobody counted is a write nobody can say happened. The double was
- * easier to satisfy than the real executor, which is the shape B31-004 was
- * about; here it surfaced immediately rather than silently.
- */
-function makeExecutor() {
-  const tables = new Map();
-  const rowsOf = (name) => {
-    if (!tables.has(name)) tables.set(name, []);
-    return tables.get(name);
-  };
-
-  const tableOf = (sql) =>
-    /(?:FROM|INTO|UPDATE)\s+`([a-z_]+)`/i.exec(sql)?.[1] ?? '';
-
-  return {
-    tables,
-    async query(sql, parameters = []) {
-      const table = tableOf(sql);
-      const rows = rowsOf(table);
-
-      if (/^\s*INSERT/i.test(sql)) {
-        const columns = [...sql.matchAll(/`([a-z_]+)`/g)].map((m) => m[1]).slice(1);
-        const row = {};
-        columns.forEach((column, index) => {
-          row[column] = parameters[index];
-        });
-        row.deleted_at = null;
-        rows.push(row);
-        return [];
-      }
-
-      // Both SELECT and DELETE filter on the same equality predicates.
-      const predicates = [...sql.matchAll(/`([a-z_]+)`\s*=\s*(?:\?|\$\d+)/g)].map((m) => m[1]);
-      const matches = (row) =>
-        predicates.every((column, index) => String(row[column]) === String(parameters[index]));
-
-      if (/^\s*DELETE/i.test(sql)) {
-        const keep = rows.filter((row) => !matches(row));
-        tables.set(table, keep);
-        return [];
-      }
-
-      return rows.filter((row) => matches(row) && row.deleted_at === null);
-    },
-
-    /**
-     * The same parsing, reporting a count.
-     *
-     * `query` returns rows and `execute` returns what a write touched; the
-     * adapter picks `execute` for INSERT, UPDATE and DELETE precisely so a
-     * caller can tell whether anything happened.
-     */
-    async execute(sql, parameters = []) {
-      const table = tableOf(sql);
-      const before = rowsOf(table).length;
-      await this.query(sql, parameters);
-      const after = rowsOf(table).length;
-      return { affectedRows: Math.abs(after - before) || (/^\s*INSERT/i.test(sql) ? 1 : 0) };
-    },
-  };
-}
+import { makeExecutor } from './memory-executor.mjs';
 
 const KNOWN = ['catalog', 'inventory', 'content'];
 const STORE = 'store-1';
@@ -107,12 +37,13 @@ beforeEach(() => {
     dialect: mysqlDialect,
     cache: new CacheService(new MemoryCacheStore()),
     known: () => KNOWN,
+    initial: () => 'public',
   });
 });
 
 // --- module availability: the platform is absolute ---------------------------
 
-test('a module with no decision recorded is available', async () => {
+test('a module that starts public is available before anybody decides', async () => {
   assert.equal(await modules.isEnabledPlatformWide('catalog'), true);
   assert.equal(await modules.isEnabledForStore(STORE, 'catalog'), true);
 });

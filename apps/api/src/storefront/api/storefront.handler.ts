@@ -270,6 +270,8 @@ export interface StorefrontRequestInput {
 }
 
 export interface StorefrontOptions {
+  /** Whether the store has an online store at all. Absent means it does. */
+  readonly isOpen?: (storeId: string) => Promise<boolean>;
   /** Section failures explain themselves in the markup. Never in production. */
   readonly explainFailures?: boolean;
   /**
@@ -568,6 +570,30 @@ export class StorefrontHandler {
     const store = await withRequestContext(platformContext(), () =>
       this.resolver.resolve(normaliseHost(input.host)),
     );
+
+    /**
+     * The online store itself is switched off for this store.
+     *
+     * 503 and not 404: the shop exists and may be back, and a 404 would have
+     * search engines drop every page of it. Before anything is rendered or
+     * read from the page cache, so no path or form on the host gets past.
+     */
+    if (store && this.options.isOpen && !(await this.options.isOpen(store.storeId))) {
+      return {
+        status: 503,
+        headers: {
+          ...SECURITY_HEADERS,
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store',
+          'retry-after': '3600',
+        },
+        body: renderStoreNotFoundPage({
+          reason: 'unavailable',
+          locale: preferredLocale(input.acceptLanguage),
+        }),
+        cacheKey: null,
+      };
+    }
 
     if (!store) {
       /**

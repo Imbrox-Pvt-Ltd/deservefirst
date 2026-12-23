@@ -1,0 +1,378 @@
+/**
+ * apps/api · tests/module-release.e2e.test.mjs
+ * A module release, at every surface that has to respect one.
+ *
+ * The unit suite pins the rules; this pins that they are WIRED: the generic
+ * reads, module controllers, navigation, app tokens, the developer dashboard, the
+ * public site and the scheduler are seven separate ways to a module, and a
+ * switch that reaches six of them is not a switch.
+ *
+ * RUNS ONLY WHEN `API_TEST_URL` NAMES A STACK. It turns modules off for every
+ * store on that stack, and puts them back when it finishes. The scheduler case
+ * waits for a real minute to pass, so the suite takes a little over one.
+ * Layer: tests.
+ */
+
+import assert from 'node:assert/strict';
+import { after, before, beforeEach, describe, test } from 'node:test';
+
+import { apiBaseUrl, skipNote } from './stack.mjs';
+
+const BASE = apiBaseUrl();
+const V = '2026-01';
+const US = 'seed-store-us';
+const IN = 'seed-store-in';
+
+let operator;
+let us;
+let india;
+
+const read = async (response) => {
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : null };
+};
+const as = (headers) => ({
+  get: (path) => fetch(`${BASE}/${V}${path}`, { headers }).then(read),
+  send: (method, path, body) =>
+    fetch(`${BASE}/${V}${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(body ?? {}),
+    }).then(read),
+});
+
+async function signIn(email, storeId) {
+  const login = (body) => as({}).send('POST', '/auth/login', body);
+  const { body } = await login({ email });
+  const response = await fetch(`${BASE}/${V}/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ rid: body.data.rid, email, password: 'a-perfectly-fine-passphrase' }),
+  });
+  const cookie = /df_session=([^;]*)/.exec(response.headers.get('set-cookie') ?? '');
+  assert.ok(cookie, `${email} could not sign in`);
+  const seat = as({ cookie: `df_session=${cookie[1]}` });
+  if (storeId) assert.equal((await seat.send('POST', '/auth/switch-store', { storeId })).status, 200);
+  return seat;
+}
+
+const states = async () => (await operator.get('/platform/module-states')).body.data;
+const release = (moduleId, releaseState, reason) =>
+  operator.send('PUT', `/platform/module-states/${moduleId}`, { releaseState, reason });
+const edit = (moduleId, add = [], remove = []) =>
+  operator.send('PUT', `/platform/module-states/${moduleId}/stores`, { add, remove });
+const ok = (response, status = 200) => {
+  assert.equal(response.status, status, JSON.stringify(response.body));
+  return response.body.data;
+};
+
+/** Everything public with empty lists, whatever a case or an earlier run left. */
+async function reset() {
+  for (let pass = 0; pass < 4; pass += 1) {
+    const changed = (await states()).filter((entry) => entry.releaseState !== 'public');
+    if (changed.length === 0) break;
+    // Refused while something it needs is still off; the next pass gets it.
+    for (const entry of changed) await release(entry.moduleId, 'public');
+  }
+  for (const entry of await states()) {
+    if (entry.storeCount > 0) ok(await edit(entry.moduleId, [], [US, IN]));
+  }
+}
+
+async function releaseTo(moduleId, ...stores) {
+  ok(await edit(moduleId, stores));
+  ok(await release(moduleId, 'selected'));
+}
+
+before(async () => {
+  if (BASE === null) {
+    console.log(skipNote('running API', 'API_TEST_URL'));
+    return;
+  }
+  operator = await signIn('operator@deservefirst.test');
+  us = await signIn('dev@acme.test', US);
+  india = await signIn('dev@acme.test', IN);
+});
+
+const suite = (name, body) => describe(name, { skip: BASE === null }, body);
+
+suite('a module release over HTTP', () => {
+  beforeEach(reset);
+  after(reset);
+
+  test('the list has the shape the operator screen is built on', async () => {
+    const orders = (await states()).find((entry) => entry.moduleId === 'orders');
+    assert.deepEqual(Object.keys(orders).sort(), [
+      'decided', 'dependsOn', 'description', 'disabledReason', 'enabled', 'label', 'moduleId',
+      'reason', 'releaseState', 'requiredBy', 'storeCount', 'switchable', 'version',
+    ]);
+    assert.deepEqual(orders.dependsOn, ['auth', 'catalog', 'customers']);
+    const auth = (await states()).find((entry) => entry.moduleId === 'auth');
+    assert.equal(auth.switchable, false);
+    assert.match(auth.reason, /sign in/);
+  });
+
+  test('module controllers and generic reads: the listed store, and no other', async () => {
+    await releaseTo('gift-cards', US);
+    await releaseTo('files', US);
+    for (const path of ['/files/files?limit=1', '/gift-cards/gift_cards?limit=1']) {
+      const allowed = await us.get(path);
+      const refused = await india.get(path);
+      assert.notEqual(allowed.status, 403, `${path}: ${JSON.stringify(allowed.body)}`);
+      assert.equal(refused.status, 403, path);
+      assert.equal(refused.body.errors[0].reason, 'access.denied.moduleDisabledStore');
+    }
+  });
+
+  test('off beats a store that turned it on, and the store cannot undo it', async () => {
+    ok(await us.send('PUT', '/platform/store-modules/files', { enabled: true }));
+    await releaseTo('files', US);
+    ok(await release('files', 'off', 'Incident 12'));
+
+    const refused = await us.get('/files/files?limit=1');
+    assert.equal(refused.status, 403);
+    assert.equal(refused.body.errors[0].reason, 'access.denied.moduleDisabledPlatform');
+    const toggled = await us.send('PUT', '/platform/store-modules/files', { enabled: true });
+    assert.equal(toggled.status, 422);
+    assert.equal(toggled.body.errors[0].reason, 'module.release.offEverywhere');
+  });
+
+  test('an allow-list change is seen by the very next request, under load', async () => {
+    await releaseTo('files', US);
+    const statuses = async (seat) =>
+      new Set((await Promise.all(Array.from({ length: 8 }, () => seat.get('/files/files?limit=1')))).map((r) => r.status));
+    assert.deepEqual([...(await statuses(us))], [200]);
+    assert.deepEqual([...(await statuses(india))], [403]);
+    ok(await edit('files', [IN], [US]));
+    assert.deepEqual([...(await statuses(us))], [403]);
+    assert.deepEqual([...(await statuses(india))], [200]);
+  });
+
+  test('navigation, dashboard and webhook events drop the module for that store only', async () => {
+    const mentions = async (seat, path) =>
+      ok(await seat.get(path)).some((entry) => entry.moduleId === 'discounts');
+    assert.equal(await mentions(india, '/platform/navigation?shell=store'), true);
+    assert.equal(await mentions(india, '/platform/webhook-events'), true);
+    await releaseTo('discounts', US);
+    for (const path of ['/platform/navigation?shell=store', '/platform/webhook-events']) {
+      assert.equal(await mentions(us, path), true, path);
+      assert.equal(await mentions(india, path), false, path);
+    }
+  });
+
+  test('the allow-list is searched and paged by cursor', async () => {
+    ok(await edit('files', [US, IN]));
+    const path = '/platform/module-states/files/stores';
+    const first = await operator.get(`${path}?limit=1`);
+    assert.equal(first.body.meta.pagination.hasNextPage, true);
+    assert.deepEqual(Object.keys(first.body.data[0]).sort(), ['handle', 'name', 'storeId']);
+    const second = await operator.get(
+      `${path}?limit=1&after=${first.body.meta.pagination.endCursor}`,
+    );
+    assert.equal(second.body.meta.pagination.hasNextPage, false);
+    assert.deepEqual([first, second].map((r) => r.body.data[0].storeId).sort(), [IN, US]);
+    const found = ok(await operator.get(`${path}?query=acme-in`));
+    assert.deepEqual(found.map((store) => store.storeId), [IN]);
+  });
+
+  test('refusals say which rule, and the older body still works', async () => {
+    const reason = async (promise) => {
+      const response = await promise;
+      assert.equal(response.status, 422, JSON.stringify(response.body));
+      return response.body.errors[0].reason;
+    };
+    assert.equal(await reason(release('files', 'off')), 'module.release.reasonRequired');
+    assert.equal(await reason(release('files', 'sideways')), 'module.release.stateInvalid');
+    assert.equal(await reason(release('auth', 'off', 'x')), 'module.release.notSwitchable');
+    assert.equal(await reason(release('customers', 'off', 'x')), 'module.release.requiredBy');
+    assert.equal(await reason(edit('files', ['no-such-store'])), 'module.release.unknownStores');
+
+    const legacy = (body) => operator.send('PUT', '/platform/module-states/files', body);
+    const row = (rows) => rows.find((entry) => entry.moduleId === 'files');
+    const off = row(ok(await legacy({ enabled: false, reason: 'Old screen' })));
+    assert.deepEqual([off.releaseState, off.enabled, off.disabledReason], ['off', false, 'Old screen']);
+    assert.equal(row(ok(await legacy({ enabled: true }))).releaseState, 'public');
+  });
+
+  test('a merchant may not read or change a release', async () => {
+    assert.equal((await us.get('/platform/module-states')).status, 403);
+    assert.equal((await us.get('/platform/module-states/files/stores')).status, 403);
+    const add = { add: [US] };
+    assert.equal((await us.send('PUT', '/platform/module-states/files/stores', add)).status, 403);
+  });
+
+  test('apps: a token, billing and the developer dashboard all stop', async () => {
+    const seat = us;
+    const partners = ok(await seat.get('/partners'));
+    const partnerId = partners[0]?.id
+      ?? ok(await seat.send('POST', '/partners', { name: 'Release Partner', payoutCurrency: 'USD' }), 201).id;
+    const handle = `release-${Date.now().toString(36)}`;
+    const redirectUri = `https://${handle}.example/callback`;
+    const app = ok(
+      await seat.send('POST', `/partners/${partnerId}/apps`, {
+        name: handle, handle, appUrl: `https://${handle}.example`, redirectUris: [redirectUri],
+        requestedScopes: ['read_products'], distribution: 'public',
+      }),
+      201,
+    );
+    ok(await seat.send('PATCH', `/partners/${partnerId}/apps/${app.id}`, { status: 'published', version: app.version }));
+    const granted = ok(
+      await seat.send('POST', '/oauth/authorize', {
+        clientId: app.clientId, redirectUri, scopes: ['read_products'], tokenType: 'offline',
+      }),
+    );
+    const issued = await seat.send('POST', '/oauth/token', {
+      client_id: app.clientId, client_secret: app.clientSecret, code: granted.code, redirect_uri: redirectUri,
+    });
+    const token = as({ authorization: `Bearer ${issued.body.access_token}` });
+    assert.equal((await token.get('/catalog/products?limit=1')).status, 200);
+
+    // Everything built on apps first, or the switch is refused.
+    for (const id of ['ads', 'billing', 'functions']) ok(await release(id, 'off', 'Not in this release'));
+    await releaseTo('apps', IN);
+    assert.equal((await token.get('/catalog/products?limit=1')).status, 403, 'the app is not in this store');
+
+    ok(await release('apps', 'off', 'Not in this release'));
+    for (const [method, path, caller] of [
+      ['GET', `/partners/${partnerId}/apps`, seat],
+      ['GET', '/oauth/scopes', seat],
+      ['POST', '/oauth/token', as({})],
+      ['POST', '/billing/charges', token],
+      ['GET', '/functions/points', seat],
+    ]) {
+      const response = method === 'GET' ? await caller.get(path) : await caller.send(method, path, {});
+      assert.equal(response.status, 403, path);
+      assert.equal(response.body.errors[0].reason, 'access.denied.moduleDisabledPlatform', path);
+    }
+    // The way back is never behind the door it opens.
+    ok(await release('apps', 'public'));
+  });
+
+  test('the public site answers 503 where the online store is off, and only there', async (t) => {
+    const site = (handle) => fetch(`http://${handle}.localhost:${new URL(BASE).port}/`, {
+      headers: { 'accept-language': 'fr' },
+    });
+    if ((await site('acme-us')).status !== 200) return t.skip('no storefront on this stack');
+    await releaseTo('storefront', US);
+    const closed = await site('acme-in');
+    assert.equal(closed.status, 503);
+    assert.equal(closed.headers.get('retry-after'), '3600');
+    assert.match(await closed.text(), /indisponible pour le moment/);
+    assert.equal((await site('acme-us')).status, 200);
+    assert.equal((await india.get('/content/pages?limit=1')).status, 200, 'the admin still works');
+    ok(await release('storefront', 'off', 'Incident'));
+    assert.equal((await site('acme-us')).status, 503);
+  });
+
+  test('of many changes decided on one version, exactly one lands', async (t) => {
+    const find = async (id) => (await states()).find((entry) => entry.moduleId === id);
+    const put = (id, path, body) => operator.send('PUT', `/platform/module-states/${id}${path}`, body);
+    // A burst this size, repeated, meets the session's rate limit before the lock.
+    const breathe = () => new Promise((done) => setTimeout(done, 3_000));
+    const race = async (id, expectedVersion) => {
+      const latest = async () =>
+        (await operator.get(`/platform/module-states/${id}/history?limit=2`)).body.data.map((row) => row.id);
+      const [before] = await latest();
+      const answers = await Promise.all(
+        Array.from({ length: 12 }, (_, i) =>
+          i % 2
+            ? put(id, '/stores', { add: [i % 4 === 1 ? US : IN], expectedVersion })
+            : put(id, '', { releaseState: 'off', reason: `Race ${i}`, expectedVersion }),
+        ),
+      );
+      const won = answers.filter((answer) => answer.status === 200);
+      assert.equal(won.length, 1, answers.map((answer) => answer.status).join());
+      for (const { status, body } of answers.filter((answer) => answer.status !== 200)) {
+        assert.equal(status, 409, JSON.stringify(body));
+        assert.deepEqual([body.errors[0].code, body.errors[0].reason], ['conflict', 'module.release.conflict']);
+      }
+      const { data } = won[0].body;
+      const version = Array.isArray(data) ? data.find((m) => m.moduleId === id).version : data.version;
+      assert.equal(version, expectedVersion + 1);
+      assert.equal((await find(id)).version, version);
+      const [now, previous] = await latest();
+      assert.notEqual(now, before);
+      assert.equal(previous, before, 'the refused ones left no trace');
+    };
+
+    // Emptied each time, so adding a store is always a change and never a no-op.
+    for (let round = 0; round < 3; round += 1) {
+      await breathe();
+      ok(await edit('ads', [], [US, IN]));
+      await race('ads', (await find('ads')).version);
+    }
+    await breathe();
+
+    // Without a version every change lands, and every one is counted.
+    const from = (await find('ads')).version;
+    const free = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => put('ads', '', { releaseState: 'off', reason: `Free ${i}` })),
+    );
+    assert.ok(free.every((answer) => answer.status === 200));
+    assert.equal((await find('ads')).version, from + 10);
+    assert.equal((await put('ads', '', { releaseState: 'public', expectedVersion: '3' })).status, 422);
+
+    if (!process.env.DATABASE_URL) return t.diagnostic('first-ever decisions need DATABASE_URL');
+    const { createMysqlPool } = await import('../dist/core/database/mysql-executor.js');
+    const pool = await createMysqlPool(process.env.DATABASE_URL);
+    try {
+      for (let round = 0; round < 3; round += 1) {
+        await breathe();
+        await pool.query("DELETE FROM platform_module_states WHERE handle = 'ads'");
+        await pool.query("DELETE FROM platform_module_stores WHERE module_id = 'ads'");
+        const never = await find('ads');
+        assert.deepEqual([never.version, never.decided], [0, false]);
+        await race('ads', 0);
+      }
+    } finally {
+      await pool.end();
+    }
+  });
+
+  test('history: newest first, by name, in pages', async () => {
+    ok(await edit('files', [US, IN]));
+    ok(await release('files', 'off', 'Incident 31'));
+    const path = '/platform/module-states/files/history?limit=1';
+    const first = await operator.get(path);
+    const { id, at, ...off } = first.body.data[0];
+    assert.ok(id && Math.abs(Date.now() - Date.parse(at)) < 60_000, at);
+    assert.deepEqual(off, {
+      actorName: 'Platform Operator', action: 'state', from: 'public', to: 'off',
+      reason: 'Incident 31', storesAdded: 0, storesRemoved: 0,
+    });
+    const next = await operator.get(`${path}&after=${first.body.meta.pagination.endCursor}`);
+    const stores = next.body.data[0];
+    assert.deepEqual(
+      [stores.action, stores.from, stores.to, stores.storesAdded, stores.storesRemoved],
+      ['stores', null, null, 2, 0],
+    );
+    assert.equal((await us.get(path)).status, 403);
+  });
+
+  test('jobs: a scheduled page publishes only where content is released', { timeout: 120_000 }, async () => {
+    const page = async (seat) => {
+      const { id, version } = ok(await seat.send('POST', '/content/pages', {
+        title: `Release ${Date.now()}`, body: '<p>Scheduled.</p>',
+      }), 201);
+      ok(await seat.send('POST', `/content/pages/${id}/schedule`, {
+        version, scheduledAt: new Date(Date.now() + 1500).toISOString(),
+      }));
+      return id;
+    };
+    const status = async (seat, id) => ok(await seat.get(`/content/pages/${id}`)).status;
+    const here = await page(us);
+    const there = await page(india);
+    ok(await release('storefront', 'off', 'x'));
+    await releaseTo('content', US);
+
+    const deadline = Date.now() + 90_000;
+    while ((await status(us, here)) !== 'published') {
+      assert.ok(Date.now() < deadline, 'the released store never published');
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    // One run handles every due store, so India's turn has come and gone.
+    await new Promise((r) => setTimeout(r, 1000));
+    ok(await release('content', 'public'));
+    assert.equal(await status(india, there), 'draft');
+  });
+});

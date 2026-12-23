@@ -11,18 +11,20 @@
 
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+
+import { manifestsOf } from './manifests.mjs';
 
 const require = createRequire(import.meta.url);
 
-/** Module ids the build actually contains, so a typo cannot be recorded. */
-function knownModules(root) {
-  const ids = ['platform', 'auth'];
-  const modulesDir = join(root, 'apps/api/dist/modules');
-  if (existsSync(modulesDir)) ids.push(...readdirSync(modulesDir));
-  return ids;
-}
+/**
+ * Module ids the build actually contains, so a typo cannot be recorded.
+ *
+ * From the manifests rather than the modules directory: the online store, apps
+ * and billing live beside that directory, and could not be switched from here.
+ */
+const knownModules = (root) => manifestsOf(root).map((manifest) => manifest.id);
 
 export async function setModuleState(root, { moduleId, enabled, reason, storeHandle, url }) {
   const distCore = join(root, 'apps/api/dist/core');
@@ -31,6 +33,10 @@ export async function setModuleState(root, { moduleId, enabled, reason, storeHan
   const known = knownModules(root);
   if (!known.includes(moduleId)) {
     throw new Error(`No module "${moduleId}". Known: ${known.join(', ')}`);
+  }
+  // The same two the API refuses: with either off, nothing could turn it back on.
+  if (!enabled && ['platform', 'auth'].includes(moduleId)) {
+    throw new Error(`"${moduleId}" cannot be switched off: the platform cannot run without it.`);
   }
   if (!enabled && !storeHandle && !reason) {
     throw new Error('Disabling platform-wide needs --reason="…".');
@@ -60,9 +66,12 @@ export async function setModuleState(root, { moduleId, enabled, reason, storeHan
       return { scope: `store ${storeHandle}`, moduleId, enabled };
     }
 
-    await pool.query('DELETE FROM `platform_module_states` WHERE `handle` = ?', [moduleId]);
+    // One statement, and the version moves on: starting it again at 1 would let
+    // a screen that loaded version 1 last week overwrite this unchallenged.
     await pool.query(
-      'INSERT INTO `platform_module_states` (`id`,`handle`,`module_id`,`enabled`,`reason`,`version`) VALUES (?,?,?,?,?,1)',
+      'INSERT INTO `platform_module_states` (`id`,`handle`,`module_id`,`enabled`,`reason`,`version`) VALUES (?,?,?,?,?,1) ' +
+        'ON DUPLICATE KEY UPDATE `enabled` = VALUES(`enabled`), `reason` = VALUES(`reason`), ' +
+        '`release_state` = NULL, `deleted_at` = NULL, `version` = `version` + 1',
       [randomUUID(), moduleId, moduleId, enabled ? 1 : 0, reason ?? null],
     );
     return { scope: 'every store', moduleId, enabled, reason };
@@ -81,17 +90,19 @@ export async function listModuleStates(root, { url } = {}) {
 
   try {
     const [rows] = await pool.query(
-      'SELECT `handle`, `enabled`, `reason` FROM `platform_module_states` WHERE `deleted_at` IS NULL',
+      'SELECT `handle`, `enabled`, `release_state`, `reason` FROM `platform_module_states` ' +
+        'WHERE `deleted_at` IS NULL AND (`enabled` IS NOT NULL OR `release_state` IS NOT NULL)',
     );
     const decided = new Map(rows.map((row) => [row.handle, row]));
 
-    // A module with no row has had no decision made about it, which resolves to
-    // available — shown as "default on" rather than silently omitted.
-    return knownModules(root).map((moduleId) => {
+    // A module with no row has had no decision made about it, and is what its
+    // manifest starts it as.
+    return manifestsOf(root).map(({ id: moduleId, initialRelease }) => {
       const row = decided.get(moduleId);
       return {
         moduleId,
-        enabled: row ? Boolean(row.enabled) : true,
+        // `selected` is on for some stores, so it is not reported as disabled.
+        enabled: row ? Boolean(row.enabled) || row.release_state === 'selected' : initialRelease === 'public',
         decided: Boolean(row),
         reason: row?.reason ?? null,
       };

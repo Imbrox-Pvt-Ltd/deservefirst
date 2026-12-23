@@ -115,6 +115,8 @@ const EN: Catalogue = {
     'The address may be mistyped, or the store may have moved or closed. If you were sent here by a link, whoever shared it will know where the shop lives now.',
   'store.notFound.about': 'About {platform}',
   'store.notFound.start': 'Open your own store',
+  'store.unavailable.heading': 'This store is unavailable right now',
+  'store.unavailable.body': 'Please try again later.',
   'store.noTheme.heading': 'This store has no theme yet',
   'store.noTheme.host': 'Nothing is published at {host} until a theme is installed.',
   'store.noTheme.body':
@@ -215,6 +217,8 @@ const FR: Catalogue = {
     'L’adresse est peut-être mal saisie, ou la boutique a déménagé ou fermé. Si vous êtes arrivé ici par un lien, la personne qui l’a partagé saura où se trouve la boutique.',
   'store.notFound.about': 'À propos de {platform}',
   'store.notFound.start': 'Ouvrir votre propre boutique',
+  'store.unavailable.heading': 'Cette boutique est indisponible pour le moment',
+  'store.unavailable.body': 'Veuillez réessayer plus tard.',
   'store.noTheme.heading': 'Cette boutique n’a pas encore de thème',
   'store.noTheme.host': 'Rien n’est publié à l’adresse {host} tant qu’un thème n’est pas installé.',
   'store.noTheme.body':

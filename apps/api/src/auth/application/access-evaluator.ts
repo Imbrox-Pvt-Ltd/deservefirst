@@ -190,18 +190,18 @@ export class AccessEvaluator {
       return deny('permission-missing', 'access.denied.permissionMissing', { permission });
     }
 
+    // 3b. An app is a guest of the `apps` module, whatever it is calling. With
+    //     that module gone its token still names real permissions, and would
+    //     otherwise keep reading every other module's data.
+    if (context.actorType === 'app' && request.moduleId !== 'apps') {
+      const refusal = await this.moduleRefusal(storeId, 'apps');
+      if (refusal) return refusal;
+    }
+
     if (request.moduleId) {
       // 4. Global disable beats a store enable, always.
-      if (!(await this.ports.isModuleEnabledGlobally(request.moduleId))) {
-        return deny('module-disabled', 'access.denied.moduleDisabledPlatform', {
-          module: request.moduleId,
-        });
-      }
-      if (!(await this.ports.isModuleEnabledForStore(storeId, request.moduleId))) {
-        return deny('module-disabled', 'access.denied.moduleDisabledStore', {
-          module: request.moduleId,
-        });
-      }
+      const refusal = await this.moduleRefusal(storeId, request.moduleId);
+      if (refusal) return refusal;
 
       // 5. Plan denial beats a store enable, always.
       if (!(await this.ports.isEntitled(storeId, request.moduleId))) {
@@ -214,6 +214,29 @@ export class AccessEvaluator {
     }
 
     return ALLOW;
+  }
+
+  private async moduleRefusal(
+    storeId: StoreId | null,
+    moduleId: string,
+  ): Promise<AccessDecision | null> {
+    if (!(await this.ports.isModuleEnabledGlobally(moduleId))) {
+      return deny('module-disabled', 'access.denied.moduleDisabledPlatform', { module: moduleId });
+    }
+    if (storeId !== null && !(await this.ports.isModuleEnabledForStore(storeId, moduleId))) {
+      return deny('module-disabled', 'access.denied.moduleDisabledStore', { module: moduleId });
+    }
+    return null;
+  }
+
+  /**
+   * The module question alone, for a route that has no permission to ask about:
+   * one an app reaches by its token, or one that belongs to an organisation and
+   * so has no store. Throws like `assert`.
+   */
+  async assertModule(moduleId: string, storeId: StoreId | null = null): Promise<void> {
+    const refusal = await this.moduleRefusal(storeId, moduleId);
+    if (refusal) throw new AccessDeniedError(moduleId, refusal);
   }
 
   /** Throws instead of returning — the shape most call sites want. */

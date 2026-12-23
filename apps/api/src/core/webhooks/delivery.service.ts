@@ -56,6 +56,8 @@ export interface DeliveryOptions {
   readonly deliveries: WebhookDeliveryRepository;
   readonly transport: WebhookTransport;
   readonly now?: () => Date;
+  /** Whether a store has a module. Absent means every store has every module. */
+  readonly isModuleAvailable?: (storeId: StoreId, moduleId: string) => Promise<boolean>;
 }
 
 export class WebhookDeliveryService {
@@ -78,12 +80,21 @@ export class WebhookDeliveryService {
     eventType: string;
     occurredAt: Date;
     payload: unknown;
+    /** The module that published it, when a module did. */
+    moduleId?: string;
   }): Promise<number> {
+    // A module this store does not have publishes nothing here, and a store
+    // without apps tells no app anything — only its own endpoints hear.
+    const has = this.options.isModuleAvailable ?? (async () => true);
+    if (input.moduleId && !(await has(input.storeId, input.moduleId))) return 0;
+    const appsAvailable = await has(input.storeId, 'apps');
+
     // An app-scoped endpoint hears only about its own app. A store's own
     // endpoint hears everything — see `deliversTo`.
     const subject = (input.payload ?? {}) as { appId?: string | null };
     const listening = (await this.options.subscriptions.listening(input.storeId, input.eventType))
       .filter(isListening)
+      .filter((subscription) => subscription.appId === null || appsAvailable)
       .filter((subscription) => deliversTo(subscription, subject));
 
     const body = webhookBody({
