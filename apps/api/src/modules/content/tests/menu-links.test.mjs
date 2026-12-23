@@ -91,6 +91,17 @@ test('the default menus keep their handle and cannot be deleted', async () => {
   assert.equal((await service.save(main.id, 1, { title: 'Top' })).title, 'Top');
 });
 
+test('a new store can reach its blog from the main menu', async () => {
+  const { service, rows, records } = world();
+  records.set('blog:b1', { type: 'blog', id: 'b1', title: 'News', url: '/blogs/news', visible: true });
+  await service.ensureDefaults({ id: 'b1', handle: 'news' });
+  const [main, footer] = rows.values();
+  assert.deepEqual(main.items.map((item) => [item.title, item.url, item.subjectId]), [
+    ['Home', '/', null], ['Blog', '/blogs/news', 'b1'],
+  ]);
+  assert.deepEqual(footer.items.map((item) => item.title), ['Search']);
+});
+
 test('labels are translated by item, and a rename marks only its own for review', async () => {
   const held = new Map();
   const key = (owner, locale, field) => `${owner}|${locale}|${field}`;

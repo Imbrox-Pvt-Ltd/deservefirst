@@ -1,0 +1,10 @@
+{% comment %}
+  Folio · snippets/site-name.liquid
+  The logo, or the name in words. Parameters: logo.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- if logo != blank -%}
+  {{ logo | image_url: width: 640 | image_tag: width: logo.width, height: logo.height, alt: shop.name, class: 'site-header__logo' }}
+{%- else -%}
+  {{ shop.name | escape }}
+{%- endif -%}

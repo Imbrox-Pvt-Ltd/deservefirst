@@ -124,9 +124,11 @@ import {
   servesSitemapKind,
   surfaceKey,
   withoutUnavailableLinks,
+  withOwnScripts,
   type StorefrontSurface,
   templateDrop,
   validateSubmission,
+  type FieldRefusal,
   asSent,
   type LinklistRow,
   type PageType,
@@ -144,6 +146,8 @@ import {
   previewScript,
   withPreviewScript,
   type ThemePreview,
+  foreignNamesIn,
+  type ForeignNames,
   PageRenderer,
   linklistsScope,
   type ReadingLanguage,
@@ -161,6 +165,7 @@ import {
   withTitleFallback,
 } from '../application';
 import {
+  compatMap,
   createThemeEngine,
   defaultContext,
   resolveColorSettings,
@@ -177,6 +182,7 @@ import type {
   PageCache,
   ResolvedStore,
   StorefrontComments,
+  SavedContent,
   StorefrontData,
   StoreResolver,
 } from './storefront-ports';
@@ -397,7 +403,12 @@ export interface StorefrontOptions {
    * enforcing is one that takes existing storefronts down on the day it ships —
    * measuring first is how it becomes enforceable without a support queue.
    */
-  readonly csp?: { readonly enabled: boolean; readonly enforce?: boolean; readonly reportUri?: string | null };
+  readonly csp?: {
+    readonly enabled: boolean;
+    readonly enforce?: boolean;
+    readonly reportUri?: string | null;
+    readonly fileHosts?: readonly string[];
+  };
   /** Hosts allowed to frame a storefront — the admin, for the theme editor. */
   readonly frameAncestors?: readonly string[];
   /**
@@ -691,6 +702,14 @@ export class StorefrontHandler {
     private readonly options: StorefrontOptions = {},
   ) {}
 
+  /** The other platform's names this store's theme was written to expect. */
+  private foreignNames(store: ResolvedStore): Promise<ForeignNames> {
+    return foreignNamesIn(store.theme, {
+      global: this.options.themeGlobal?.name,
+      wrapper: compatMap().sectionWrapper?.className,
+    });
+  }
+
   /**
    * Forgets one store: which status it had, and every page rendered for it.
    *
@@ -914,7 +933,11 @@ export class StorefrontHandler {
     }
 
     // Said to a crawler whoever's cookie the request carries.
-    const sealed = { ...sealedFrom(store), passwordMessage: access?.message ?? null };
+    const sealed = {
+      ...sealedFrom(store),
+      passwordMessage: access?.message ?? null,
+      passwordSet: (access?.passwordHash ?? null) !== null,
+    };
     if (path === '/robots.txt' || assetPathFor(path) !== null) {
       const file = await this.serve(sealed, input);
       return path === '/robots.txt' ? withHeader(file, 'cache-control', 'no-store') : file;
@@ -1160,9 +1183,15 @@ export class StorefrontHandler {
     input: StorefrontRequestInput,
     preview: ThemePreview,
   ): Promise<StorefrontResponse> {
+    // The editor may show a post nobody can read yet, by the same signed link.
+    const proof = new URLSearchParams(input.query).get(CONTENT_PREVIEW_PARAM);
+    const opened = proof ? (this.options.openContentPreview?.(store.storeId, proof) ?? null) : null;
+    const saved = opened ? await store.data.savedContent?.(opened.kind, opened.id) : null;
+
     const response = await this.serve(
       {
         ...store,
+        ...(saved ? { data: showingSaved(store.data, saved) } : {}),
         theme: preview.theme,
         themeVersion: preview.versionRef,
         preview: {
@@ -1186,6 +1215,7 @@ export class StorefrontHandler {
         ...(location ? { location: keepInPreview(location, preview) } : {}),
         'cache-control': 'private, no-store',
         'x-robots-tag': 'noindex, nofollow',
+        ...(proof ? { 'referrer-policy': 'no-referrer' } : {}),
       },
       body: isPage
         ? withPreviewScript(
@@ -1193,7 +1223,9 @@ export class StorefrontHandler {
             previewScript({
               preview,
               nonce: response.nonce ?? null,
-              sectionIdPrefix: this.options.sectionIdPrefix ?? '',
+              sectionIdPrefix: (await this.foreignNames(store)).wrapper
+                ? (this.options.sectionIdPrefix ?? '')
+                : 'section-',
             }),
           )
         : response.body,
@@ -1227,18 +1259,7 @@ export class StorefrontHandler {
       return this.said(store, '', 403, 'storefront.error.contentPreviewRefused', sealed);
     }
 
-    // Inherits every other reader, so the rest of the page is the public site.
-    const data: StorefrontData = Object.assign(
-      Object.create(store.data) as StorefrontData,
-      saved.kind === 'page'
-        ? { pageByHandle: async (handle: string) =>
-            handle === saved.row.handle ? saved.row : store.data.pageByHandle(handle) }
-        : { articleByHandle: async (blog: string, handle: string) =>
-            blog === saved.blogHandle && handle === saved.row.handle
-              ? saved.row
-              : store.data.articleByHandle(blog, handle) },
-    );
-    const response = await this.serve({ ...store, data }, input);
+    const response = await this.serve({ ...store, data: showingSaved(store.data, saved) }, input);
     return { ...response, headers: { ...response.headers, ...sealed }, cacheKey: null };
   }
 
@@ -1707,6 +1728,10 @@ export class StorefrontHandler {
       tokenValid: input.tokenValid ?? false,
     });
 
+    /** The same page again, with what is wrong and what was typed. */
+    const refuse = (errors: readonly FieldRefusal[], status?: number) =>
+      this.rerenderWithErrors(store, input, path, errors, locale, status);
+
     if (!admitted.ok) {
       /**
        * A honeypot is answered as though it worked.
@@ -1715,14 +1740,12 @@ export class StorefrontHandler {
        * the field. Nothing is stored.
        */
       if (admitted.reason === 'honeypot') return this.redirectAfterPost(path, 'sent');
-      return this.rerenderWithErrors(store, input, path, [
-        { field: 'form', message: admitted.message },
-      ]);
+      return refuse([{ field: 'form', reason: `storefront.form.${admitted.reason}` }]);
     }
 
     const errors = validateSubmission(admitted.formType, admitted.fields);
     if (errors.length > 0) {
-      return this.rerenderWithErrors(store, input, path, errors);
+      return refuse(errors);
     }
 
     /**
@@ -1740,16 +1763,12 @@ export class StorefrontHandler {
     if (!store.submissions) {
       // The store cannot take submissions yet. Said plainly rather than
       // pretending it worked, which would lose a customer's enquiry silently.
-      return this.rerenderWithErrors(store, input, path, [
-        { field: 'form', message: 'This store is not accepting messages at the moment.' },
-      ]);
+      return refuse([{ field: 'form', reason: 'storefront.form.closed' }]);
     }
 
     // A quote names a product, so it needs the same modules a cart does.
     if ((admitted.formType === 'product' || admitted.formType === 'cart') && !surfaceOf(store).cart) {
-      return this.rerenderWithErrors(store, input, path, [
-        { field: 'form', message: 'That is not available on this store yet.' },
-      ]);
+      return refuse([{ field: 'form', reason: 'storefront.form.notAvailable' }]);
     }
     /**
      * The budget, keyed by visitor AND store, so one merchant's viral moment
@@ -1766,38 +1785,29 @@ export class StorefrontHandler {
     if (decision && !decision.allowed) {
       // On the page, with the message still in the box: nothing was sent, and
       // a reload sends it once there is room again.
-      const spoken = locale !== '' ? locale : (await this.languagesOf(store)).defaultLocale;
-      const page = await this.rerenderWithErrors(
-        store,
-        input,
-        path,
-        [{ field: 'form', message: shopperMessage(spoken, 'storefront.error.tooMany') }],
-        429,
-      );
+      const page = await refuse([{ field: 'form', reason: 'storefront.error.tooMany' }], 429);
       return withHeader(page, 'retry-after', String(Math.max(1, decision.retryAfterSeconds)));
     }
 
     try {
-      return await this.perform(store, admitted.formType, admitted.fields, path);
-    } catch (error) {
-      return this.rerenderWithErrors(store, input, path, [
-        {
-          field: 'form',
-          // Never the underlying message: it is written for us, not for a
-          // customer, and may name a table.
-          message: 'Something went wrong sending that. Please try again.',
-        },
-      ]);
+      return (
+        (await this.perform(store, admitted.formType, admitted.fields, path)) ??
+        (await refuse([{ field: 'form', reason: 'storefront.form.notAvailable' }]))
+      );
+    } catch {
+      // Never the underlying message: it is written for us, not for a
+      // customer, and may name a table.
+      return refuse([{ field: 'form', reason: 'storefront.form.failed' }]);
     }
   }
 
-  /** Carries out an admitted, valid submission. */
+  /** Carries out an admitted, valid submission; null for a form nothing carries out. */
   private async perform(
     store: ResolvedStore,
     formType: string,
     fields: Readonly<Record<string, string>>,
     path: string,
-  ): Promise<StorefrontResponse> {
+  ): Promise<StorefrontResponse | null> {
     const submissions = store.submissions as NonNullable<ResolvedStore['submissions']>;
 
     switch (formType) {
@@ -1833,9 +1843,7 @@ export class StorefrontHandler {
          * Refusing here rather than earlier keeps the reason honest: the form is
          * legitimate, the feature is not built.
          */
-        return this.rerenderWithErrors(store, { path } as StorefrontRequestInput, path, [
-          { field: 'form', message: 'That is not available on this store yet.' },
-        ]);
+        return null;
     }
   }
 
@@ -1924,17 +1932,29 @@ export class StorefrontHandler {
     store: ResolvedStore,
     input: StorefrontRequestInput,
     path: string,
-    errors: readonly { field: string; message: string }[],
+    errors: readonly FieldRefusal[],
+    /** The language the form was sent in; empty for the store's own. */
+    locale: string,
     /** 422: understood, and not acted on. */
     status = 422,
   ): Promise<StorefrontResponse> {
-    const languages = looksLocalised(path) ? await this.languagesOf(store) : null;
-    const route = languages ? resolveLocalePath(path, languages) : undefined;
+    const languages = await this.languagesOf(store);
+    const route = looksLocalised(path) ? resolveLocalePath(path, languages) : undefined;
+    // The page's own language first: these words are read on it.
+    const spoken = route?.locale || locale || languages.defaultLocale;
     const page = await this.renderPage(
       store,
       { ...input, path, method: 'GET', form: undefined },
       route?.path ?? path,
-      formStateFor(String(input.form?.form_type ?? ''), input.form ?? {}, errors),
+      formStateFor(
+        String(input.form?.form_type ?? ''),
+        input.form ?? {},
+        errors.map(({ field, reason }) => ({
+          field,
+          message: shopperMessage(spoken, reason),
+          label: shopperMessage(spoken, `storefront.form.field.${field}`, {}, '') || undefined,
+        })),
+      ),
       route,
     );
 
@@ -1983,6 +2003,7 @@ export class StorefrontHandler {
       ...ownShop,
       ...(store.primaryHost ? { domain: store.primaryHost } : {}),
       passwordMessage: store.passwordMessage ?? null,
+      passwordSet: store.passwordSet ?? false,
     };
     const access = readableParams(input.query);
     const budget = createLookupBudget();
@@ -2221,11 +2242,15 @@ export class StorefrontHandler {
      * `section` and `block` stay locals, matching the reference product, which
      * is why themes pass them onward explicitly when a snippet needs one.
      */
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     // A handle that resolves to nothing renders the theme's own 404 page, with
@@ -2298,7 +2323,7 @@ export class StorefrontHandler {
           openGraphType: match.pageType === 'product' ? 'product' : 'website',
           structuredData: buildStructuredData(match.pageType, scope, canonicalUrl, shop.currency),
           themeGlobal: {
-            declared: this.options.themeGlobal ?? null,
+            declared: (await this.foreignNames(store)).global ? (this.options.themeGlobal ?? null) : null,
             facts: {
               designMode: input.designMode ?? false,
               // The path this storefront is served from. One value, shared with
@@ -2410,6 +2435,7 @@ export class StorefrontHandler {
                  * nothing, which is the worst of both.
                  */
                 assetHosts: [publicOrigin],
+                fileHosts: this.options.csp?.fileHosts,
                 frameAncestors: this.options.frameAncestors,
                 // Whether this is measured or enforced is said ONCE, in
                 // `cspHeaderName` on the line above — see the note there.
@@ -3500,11 +3526,15 @@ export class StorefrontHandler {
       recommendations: recommendationsDrop({ performed: true, intent, products }, drops),
     };
 
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     const { html, found } = await renderer.renderSectionAlone(sectionId, scope);
@@ -3581,11 +3611,15 @@ export class StorefrontHandler {
       product_variant: variantDrop({ id: variantId, productId: '' }, drops),
     };
 
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     const { html, found } = await renderer.renderSectionAlone(sectionId, scope);
@@ -3679,11 +3713,15 @@ export class StorefrontHandler {
       predictive_search: predictiveSearchDrop(found, drops),
     };
 
-    const engine = createThemeEngine(engineContext, { source: store.theme, globals: scope });
+    const engine = createThemeEngine(engineContext, {
+      source: withOwnScripts(store.theme),
+      globals: scope,
+    });
     const renderer = new PageRenderer(engine, store.theme, {
       explainFailures: this.options.explainFailures ?? false,
       linkSchemes: this.options.linkSchemes ?? [],
       surface: surfaceOf(store),
+      foreignWrapper: (await this.foreignNames(store)).wrapper,
     });
 
     const rendered = await renderer.renderSectionAlone(sectionId, scope);
@@ -4864,4 +4902,23 @@ function buildStructuredData(
       available: product.available ?? false,
     }),
   ];
+}
+
+/** One store's readers, answering with a record as saved instead of as published. */
+function showingSaved(live: StorefrontData, saved: SavedContent): StorefrontData {
+  // Inherits every other reader, so the rest of the page is the public site.
+  return Object.assign(
+    Object.create(live) as StorefrontData,
+    saved.kind === 'page'
+      ? {
+          pageByHandle: async (handle: string) =>
+            handle === saved.row.handle ? saved.row : live.pageByHandle(handle),
+        }
+      : {
+          articleByHandle: async (blog: string, handle: string) =>
+            blog === saved.blogHandle && handle === saved.row.handle
+              ? saved.row
+              : live.articleByHandle(blog, handle),
+        },
+  );
 }

@@ -120,8 +120,14 @@ export function stripCommonRoot(paths: readonly string[]): string | null {
 export function readThemePackage(entries: readonly ThemeFile[]): PackageResult {
   const problems: PackageProblem[] = [];
 
-  const root = stripCommonRoot(entries.map((entry) => entry.path));
-  const rebased = entries.map((entry) => ({
+  /**
+   * Files an archiver leaves behind, dropped without comment, and before the
+   * wrapping folder is looked for: `__MACOSX/` sits beside that folder, and with
+   * it counted no folder wraps everything and a correct theme is refused.
+   */
+  const own = entries.filter((entry) => !isArchiveDebris(entry.path));
+  const root = stripCommonRoot(own.map((entry) => entry.path));
+  const rebased = own.map((entry) => ({
     path: root ? entry.path.slice(root.length + 1) : entry.path,
     contents: entry.contents,
   }));
@@ -129,15 +135,6 @@ export function readThemePackage(entries: readonly ThemeFile[]): PackageResult {
   const files: ThemeFile[] = [];
 
   for (const file of rebased) {
-    /**
-     * Files an archiver leaves behind, dropped without comment.
-     *
-     * `__MACOSX/`, `.DS_Store` and `Thumbs.db` are in a large share of real
-     * archives. Reporting them as problems would make a correct theme look
-     * broken, and the person who zipped it cannot easily stop them appearing.
-     */
-    if (isArchiveDebris(file.path)) continue;
-
     if (!isThemePath(file.path)) {
       // Belt and braces: `readZip` already refused traversal, and the theme
       // source refuses it again on every read. This is the third lock, and the
@@ -218,11 +215,17 @@ function extensionOf(path: string): string {
 /**
  * A theme's name, for the row.
  *
- * From the archive's own wrapping folder when it has one, because that is what
- * the theme's author called it. Falls back to a name the merchant can change
- * rather than to something derived from a filename they never see.
+ * The name its author declared in the settings schema, or else the archive's own
+ * wrapping folder. Falls back to a name the merchant can change rather than to
+ * something derived from a filename they never see.
  */
-export function themeNameFrom(root: string | null, fallback = 'Uploaded theme'): string {
+export function themeNameFrom(
+  root: string | null,
+  files: readonly ThemeFile[] = [],
+  fallback = 'Uploaded theme',
+): string {
+  const declared = declaredName(files);
+  if (declared) return declared;
   if (!root) return fallback;
 
   return (
@@ -232,4 +235,22 @@ export function themeNameFrom(root: string | null, fallback = 'Uploaded theme'):
       .trim()
       .replace(/^\w/, (character) => character.toUpperCase()) || fallback
   );
+}
+
+const NAME_LENGTH = 100;
+
+function declaredName(files: readonly ThemeFile[]): string | null {
+  const schema = files.find((file) => file.path === 'config/settings_schema.json');
+  if (!schema) return null;
+  try {
+    const groups: unknown = JSON.parse(String(schema.contents));
+    const info = Array.isArray(groups)
+      ? groups.find((group) => (group as { name?: unknown } | null)?.name === 'theme_info')
+      : undefined;
+    const name = (info as { theme_name?: unknown } | undefined)?.theme_name;
+    return typeof name === 'string' ? name.trim().slice(0, NAME_LENGTH) || null : null;
+  } catch {
+    // The file's own problem, which the theme check reports.
+    return null;
+  }
 }

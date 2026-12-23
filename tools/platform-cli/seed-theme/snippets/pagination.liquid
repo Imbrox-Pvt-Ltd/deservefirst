@@ -1,0 +1,13 @@
+{% comment %}
+  Starter theme · snippets/pagination.liquid
+  Previous and next, and which page this is. Parameters: paginate.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+{%- if paginate.pages > 1 %}
+<nav class="pagination" aria-label="{{ 'general.pagination.label' | t }}">
+  {%- if paginate.previous %}<a rel="prev" href="{{ paginate.previous.url | escape }}">{{ 'general.pagination.previous' | t }}</a>{% endif %}
+  <span>{{ 'general.pagination.page' | t: page: paginate.current_page, pages: paginate.pages }}</span>
+  {%- if paginate.next %}<a rel="next" href="{{ paginate.next.url | escape }}">{{ 'general.pagination.next' | t }}</a>{% endif %}
+</nav>
+{%- endif %}

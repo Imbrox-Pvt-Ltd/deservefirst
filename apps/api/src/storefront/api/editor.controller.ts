@@ -53,6 +53,8 @@ export interface EditorServices {
       url: string | null;
       needs: string | null;
       previewable: boolean;
+      /** The record shown is one visitors cannot open yet. */
+      hidden?: boolean;
     }>;
   }>;
   publish(storeId: string, themeId: string): Promise<void>;

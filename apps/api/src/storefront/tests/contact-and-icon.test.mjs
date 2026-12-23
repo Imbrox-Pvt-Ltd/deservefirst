@@ -6,9 +6,11 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { StorefrontHandler } from '../../../dist/storefront/api/index.js';
+import { SHOPPER_MESSAGE_KEYS } from '../../../dist/storefront/application/shopper-messages.js';
 import { InMemoryThemeSource } from '../../../dist/storefront/infrastructure/index.js';
 
 const FORM =
@@ -72,6 +74,41 @@ test('a mistake keeps the name as well', async () => {
   assert.equal(refused.status, 422);
   assert.match(refused.body, /value="Zoé"/);
   assert.equal(sent.length, 0);
+});
+
+test('what is wrong is said in the language of the page', async () => {
+  const wrong = { form_type: 'contact', email: 'nope', body: '' };
+  const said = async (path, form, options) => {
+    const { body } = await site(options).ask(path, form);
+    return [...body.matchAll(/<b>(.*?)<\/b>/g)].map(([, words]) => words);
+  };
+  assert.deepEqual(await said('/fr/contact', wrong), [
+    'Cela ne ressemble pas à une adresse courriel.',
+    'Ajoutez un message pour que nous sachions comment vous aider.',
+  ]);
+  assert.deepEqual(await said('/contact', wrong), [
+    'That doesn’t look like an email address.', 'Add a message so we know how to help.',
+  ]);
+  // Sent to an address with no language, from a page that has one.
+  assert.match((await said('/contact', { ...wrong, return_to: '/fr/' }))[0], /^Cela ne ressemble pas/);
+  assert.deepEqual(await said('/fr/contact', { form_type: 'invented' }), ['Cette boutique n’accepte pas ce formulaire.']);
+  assert.deepEqual(await said('/fr/contact', { ...message, form_type: 'customer_register', password: 'long enough' }), ['Vous devez être connecté pour faire cela.']);
+});
+
+test('no refusal of a form is without its sentence, in either language', () => {
+  const written = new Set(SHOPPER_MESSAGE_KEYS);
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const used = [read('../domain/form-submission.ts'), read('../api/storefront.handler.ts')]
+    .flatMap((code) => [...code.matchAll(/'(storefront\.form\.[\w.]+)'/g)].map(([, key]) => key));
+  for (const reason of ['unknown_form', 'cross_origin', 'needs_session', 'bad_token']) used.push(`storefront.form.${reason}`);
+  assert.ok(used.length > 14);
+  for (const key of used) assert.ok(written.has(key), key);
+});
+
+test('the seeded Contact page uses the template that has the form', () => {
+  const read = (path) => readFileSync(new URL(`../../../../../tools/platform-cli/${path}`, import.meta.url), 'utf8');
+  assert.match(read('src/seed-blog-store.mjs'), /\['contact', 'Contact', .*, 'contact'\]/);
+  assert.match(read('blog-theme/templates/page.contact.json'), /"type": "contact-form"/);
 });
 
 test('opening the address a form was sent to leads back to the form', async () => {

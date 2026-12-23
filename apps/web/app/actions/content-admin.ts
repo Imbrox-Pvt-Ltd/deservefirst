@@ -338,7 +338,7 @@ export async function readAfterSave(
 
 /** One record in another of the store's languages, saved beside a form that may be unsaved. */
 export async function saveTranslations(
-  kind: 'pages' | 'blog_posts' | 'blogs',
+  kind: 'pages' | 'blog_posts' | 'blogs' | 'menus',
   id: string,
   locale: string,
   values: Record<string, string>,
@@ -348,6 +348,22 @@ export async function saveTranslations(
       locale,
       values,
     });
+    return { ok: true, data };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+/** The same, read. A language that is not named is the store's first other one. */
+export async function readTranslations(
+  kind: 'menus',
+  id: string,
+  locale: string,
+): Promise<ContentResult<ProductTranslationsDto>> {
+  try {
+    const { data } = await apiFetch<ProductTranslationsDto>(
+      `/content/${kind}/${id}/translations?${new URLSearchParams({ locale }).toString()}`,
+    );
     return { ok: true, data };
   } catch (error) {
     return await refused(error);

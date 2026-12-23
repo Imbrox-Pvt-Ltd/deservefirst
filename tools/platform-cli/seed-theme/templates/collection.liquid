@@ -4,16 +4,19 @@
 
   Layer: theme (seed fixture).
 {% endcomment %}
-<h1>{{ collection.title | escape }}</h1>
-<div class="collection-description">{{ collection.description }}</div>
+<h1 dir="auto">{{ collection.title | escape }}</h1>
+<div class="collection-description rte" dir="auto">{{ collection.description }}</div>
 
+{% paginate collection.products by 24 %}
 <ul class="product-grid">
-  {% for product in collection.products %}
+  {%- for product in collection.products %}
     <li class="product-card">
       <a href="{{ product.url | escape }}">{{ product.title | escape }}</a>
       <span class="product-card-price">{{ product.price | money }}</span>
     </li>
-  {% else %}
-    <li class="product-grid-empty">Nothing in this collection yet.</li>
-  {% endfor %}
+  {%- else %}
+    <li class="product-grid-empty">{{ 'collections.empty' | t }}</li>
+  {%- endfor %}
 </ul>
+{% render 'pagination', paginate: paginate %}
+{% endpaginate %}

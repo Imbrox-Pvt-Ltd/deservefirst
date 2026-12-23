@@ -9,6 +9,7 @@
   // Open on a wide screen, where the menu is a row; closed on a phone.
   const fit = () => { if (nav) nav.open = wide.matches; };
   fit();
+  nav?.setAttribute('data-ready', '');
   wide.addEventListener('change', fit);
 
   const closeMenus = (except) => {
@@ -43,5 +44,10 @@
   }
 
   // After a form is sent the page reloads at the top; take the reader to the answer.
-  document.querySelector('.form-status')?.focus();
+  // Again once loaded: arriving at a #fragment takes the focus away from it.
+  const answer = document.querySelector('.form-status');
+  if (answer) {
+    answer.focus();
+    window.addEventListener('load', () => requestAnimationFrame(() => answer.focus()));
+  }
 })();

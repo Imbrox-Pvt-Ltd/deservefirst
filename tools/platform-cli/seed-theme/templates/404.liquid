@@ -1,13 +1,14 @@
 {% comment %}
   Starter theme · templates/404.liquid
-  A handle that does not exist.
-
-  Present so an unknown URL is a themed 404 rather than the platform's
-  plain-text "Not found" — the status is the same either way, and a check that
-  reads only the status cannot tell the two apart.
+  An address with nothing behind it, and two ways on.
 
   Layer: theme (seed fixture).
 {% endcomment %}
-<h1>Not found</h1>
-<p class="not-found">There is nothing at <code>{{ request.path | escape }}</code>.</p>
-<p><a href="{{ routes.root_url }}">Back to {{ shop.name | escape }}</a></p>
+<h1>{{ 'not_found.title' | t }}</h1>
+<p class="not-found">{{ 'not_found.text' | t }}</p>
+<form class="search-form" method="get" action="{{ routes.search_url }}" role="search">
+  <label class="visually-hidden" for="missing-q">{{ 'general.search.label' | t }}</label>
+  <input id="missing-q" type="search" name="q">
+  <button type="submit">{{ 'general.search.submit' | t }}</button>
+</form>
+<p><a href="{{ routes.root_url }}">{{ 'not_found.home' | t }}</a></p>

@@ -275,9 +275,9 @@ Also answers to, for themes written elsewhere:
 
 ## `shop`
 
-25 implemented, 2 pending.
+26 implemented, 2 pending.
 
-`id`, `name`, `description`, `password_message`, `domain`, `permanent_domain`, `url`, `secure_url`, `currency`, `enabled_currencies`, `enabled_locales`, `email`, `phone`, `address`, `privacy_policy`, `refund_policy`, `shipping_policy`, `terms_of_service`, `subscription_policy`, `money_format`, `money_with_currency_format`, `products_count`, `collections_count`, `types`, `vendors`
+`id`, `name`, `description`, `password_message`, `password_set`, `domain`, `permanent_domain`, `url`, `secure_url`, `currency`, `enabled_currencies`, `enabled_locales`, `email`, `phone`, `address`, `privacy_policy`, `refund_policy`, `shipping_policy`, `terms_of_service`, `subscription_policy`, `money_format`, `money_with_currency_format`, `products_count`, `collections_count`, `types`, `vendors`
 
 | Pending | Why |
 | --- | --- |
