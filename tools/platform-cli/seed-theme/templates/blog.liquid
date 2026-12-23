@@ -12,7 +12,7 @@
   <ul>
     <li><a href="{{ blog.url | escape }}"{% unless current_tags %} aria-current="page"{% endunless %}>{{ 'blogs.all_posts' | t }}</a></li>
     {%- for tag in tags %}
-    <li><a href="{{ blog.url | escape }}/tagged/{{ tag | handle }}"{% if current_tags contains tag %} aria-current="page"{% endif %}>{{ tag | escape }}</a></li>
+    <li><a href="{{ tag | blog_tag_url: blog | escape }}"{% if current_tags contains tag %} aria-current="page"{% endif %}>{{ tag | escape }}</a></li>
     {%- endfor %}
   </ul>
 </nav>

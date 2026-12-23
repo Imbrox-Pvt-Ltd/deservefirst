@@ -19,7 +19,7 @@
   <nav class="tags" aria-label="{{ 'blogs.tags' | t }}">
     <ul>
       {%- for tag in article.tags %}
-      <li><a rel="tag" href="{{ blog.url | escape }}/tagged/{{ tag | handle }}">{{ tag | escape }}</a></li>
+      <li><a rel="tag" href="{{ tag | blog_tag_url: blog | escape }}">{{ tag | escape }}</a></li>
       {%- endfor %}
     </ul>
   </nav>

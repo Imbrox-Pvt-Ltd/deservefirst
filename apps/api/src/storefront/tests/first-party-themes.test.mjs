@@ -181,3 +181,20 @@ test('the choice of language is offered in the footer, and only when there is on
   assert.ok(offered((await siteOn('blog-theme').get('/')).html));
   assert.ok(!offered((await siteOn('blog-theme', { shop: { enabledLocales: ['en'] } }).get('/')).html));
 });
+
+test('every tag has its own address, whatever script or signs it is written in', async () => {
+  const tags = ['C', 'C++', 'C#', '日本語', 'أخبار', 'Q&A "x"'];
+  const posts = POSTS.map((post) => ({ ...post, tags }));
+  for (const theme of ['blog-theme', 'seed-theme']) {
+    const { get } = siteOn(theme, { posts, data: { tagsOfBlog: () => tags } });
+    for (const path of ['/blogs/news', '/blogs/news/december-15']) {
+      const { html } = await get(path);
+      const links = [...html.matchAll(/href="([^"]*\/tagged\/[^"]*)"/g)].map((match) => match[1]);
+      assert.equal(links.length, tags.length, `${theme} ${path}`);
+      assert.equal(new Set(links).size, tags.length, `${theme} ${path}: two tags share an address`);
+      for (const tag of ['C++', 'C#', '日本語', 'أخبار', 'Q&A "x"']) {
+        assert.ok(links.includes(`/blogs/news/tagged/${encodeURIComponent(tag)}`), `${theme} ${path} ${tag}: ${links}`);
+      }
+    }
+  }
+});

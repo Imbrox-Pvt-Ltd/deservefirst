@@ -31,7 +31,7 @@
       <h2 class="visually-hidden">{{ 'article.tags' | t }}</h2>
       <ul>
         {%- for tag in article.tags %}
-        <li><a rel="tag" href="{{ blog.url | escape }}/tagged/{{ tag | handle }}">{{ tag | escape }}</a></li>
+        <li><a rel="tag" href="{{ tag | blog_tag_url: blog | escape }}">{{ tag | escape }}</a></li>
         {%- endfor %}
       </ul>
     </div>
