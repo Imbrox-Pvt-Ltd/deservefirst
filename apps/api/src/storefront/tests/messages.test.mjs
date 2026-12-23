@@ -22,6 +22,7 @@ import { mysqlDialect } from '../../../dist/core/list-engine/dialect.js';
 import { storefrontManifest } from '../../../dist/storefront/storefront.manifest.js';
 import { catalogManifest } from '../../../dist/modules/catalog/catalog.manifest.js';
 import { contentManifest } from '../../../dist/modules/content/content.manifest.js';
+import { filesManifest } from '../../../dist/modules/files/files.manifest.js';
 import { moduleRecorder } from '../../core/query/tests/support/module-recorder.mjs';
 import { storefrontContext, withRequestContext } from '../../../dist/core/tenant-context/index.js';
 
@@ -48,7 +49,7 @@ function executor({ affectedRows }) {
    * the server makes at boot, kept rather than worked around.
    */
   const recorder = moduleRecorder(
-    [storefrontManifest, catalogManifest, contentManifest],
+    [storefrontManifest, catalogManifest, contentManifest, filesManifest],
     mysqlDialect,
     { affectedRows },
   );

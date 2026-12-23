@@ -24,6 +24,7 @@ import { QueryGuard, guardExecutor } from '../../../../dist/core/tenant-context/
 import { catalogManifest } from '../../../../dist/modules/catalog/catalog.manifest.js';
 import { customersManifest } from '../../../../dist/modules/customers/customers.manifest.js';
 import { contentManifest } from '../../../../dist/modules/content/content.manifest.js';
+import { filesManifest } from '../../../../dist/modules/files/files.manifest.js';
 import { inventoryManifest } from '../../../../dist/modules/inventory/inventory.manifest.js';
 import { ordersManifest } from '../../../../dist/modules/orders/orders.manifest.js';
 import { storefrontManifest } from '../../../../dist/storefront/storefront.manifest.js';
@@ -37,6 +38,7 @@ const registry = new ModuleRegistry();
 for (const manifest of [
   catalogManifest,
   contentManifest,
+  filesManifest,
   // Registered because `orders` declares a dependency on it, and the registry
   // refuses to seal with an unmet one — the same refusal the server makes.
   customersManifest,
