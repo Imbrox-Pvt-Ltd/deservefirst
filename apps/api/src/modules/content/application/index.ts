@@ -16,10 +16,12 @@ import {
   type RecordFields,
   type WithFields,
 } from './custom-field-values';
+import { addedReferences, referenceProblem, type ReferenceLookups } from './field-references';
 import {
   CONTENT_TYPE_LIMITS,
   entryFieldKey,
   holdsEntries,
+  referencesIn,
   NEW_CONTENT_TYPE,
   publishesPages,
   sanitiseRichText,
@@ -69,7 +71,6 @@ import {
   type EntryVisibility,
   checkedEntryValues,
   entryTarget,
-  idsIn,
   valueRefusal,
   assertHasContentToShow,
   assertPageHandleAvailable,
@@ -1088,6 +1089,8 @@ export class MetaobjectService {
     /** Whether this store's own library holds that file. */
     private readonly fileHere: (fileId: string) => Promise<boolean>,
     private readonly extras: EntryExtras = NO_EXTRAS,
+    /** For fields that point at a page, a post or a blog, or take only some files. */
+    private readonly pointed: Partial<Pick<ReferenceLookups, 'records' | 'file'>> = {},
   ) {}
 
   // --- definitions -----------------------------------------------------------
@@ -1238,6 +1241,12 @@ export class MetaobjectService {
     before: readonly MetaobjectFieldDefinition[],
   ): Promise<void> {
     for (const field of fields) {
+      const allowed = field.rules?.contentTypeIds ?? [];
+      const known = before.find(({ key }) => key === field.key)?.rules?.contentTypeIds ?? [];
+      for (const id of allowed) {
+        if (known.includes(id) || (await this.definitions.findById(id))) continue;
+        throw new ContentInvariantError('fields', `"${field.name}" names a content type this store does not have`, 'content.error.fieldContentType', { field: field.name });
+      }
       if (!holdsEntries(field.type)) continue;
       const target = field.contentTypeId ?? null;
       const was = before.find(({ key, type }) => key === field.key && type === field.type);
@@ -1416,21 +1425,16 @@ export class MetaobjectService {
     held: MetaobjectEntry['values'],
     reader: FieldReader,
   ): Promise<void> {
+    const look: ReferenceLookups = {
+      entries: async (ids) =>
+        (await this.entries.withIds(ids)).map(({ id, definitionId }) => ({ id, contentTypeId: definitionId })),
+      file: this.pointed.file ?? (async (id) => ((await this.fileHere(id)) ? { mimeType: '' } : null)),
+      records: this.pointed.records,
+    };
     for (const field of definition.fields) {
-      const before = new Set(idsHeld(field, held));
-      const added = idsHeld(field, values).filter((id) => !before.has(id));
-      if (added.length === 0) continue;
-
-      const here = holdsEntries(field.type)
-        ? (await this.entries.withIds(added))
-            .filter(({ definitionId }) => !field.contentTypeId || definitionId === field.contentTypeId)
-            .map(({ id }) => id)
-        : reader.canSeeFiles !== false && (await this.fileHere(added[0]!))
-          ? added
-          : [];
-      if (new Set(here).size < added.length) {
-        throw valueRefusal(entryTarget(field), 'links to something this store does not have', 'metaobject.reference.unknown');
-      }
+      const added = addedReferences(referencesIn(field.type, held[field.key]), referencesIn(field.type, values[field.key]));
+      const problem = await referenceProblem(field, added, look, reader.canSeeFiles !== false);
+      if (problem) throw valueRefusal(entryTarget(field), problem.detail, problem.reason, problem.params);
     }
   }
 
@@ -1445,18 +1449,9 @@ export class MetaobjectService {
   }
 }
 
-/** The entries or the file one of an entry's fields points at. */
-const idsHeld = (field: MetaobjectFieldDefinition, values: MetaobjectEntry['values']): readonly string[] => {
-  const value = values[field.key];
-  if (value === undefined || value === null || value === '') return [];
-  return idsIn(field.type, Array.isArray(value) ? JSON.stringify(value) : String(value));
-};
-
 /** Everything an entry points at, for a form to name. */
-export const entryReferences = (definition: MetaobjectDefinition, values: MetaobjectEntry['values']) => ({
-  entries: definition.fields.filter(({ type }) => holdsEntries(type)).flatMap((field) => idsHeld(field, values)),
-  files: definition.fields.filter(({ type }) => type === 'file_reference').flatMap((field) => idsHeld(field, values)),
-});
+export const entryReferences = (definition: MetaobjectDefinition, values: MetaobjectEntry['values']) =>
+  definition.fields.flatMap((field) => referencesIn(field.type, values[field.key]));
 
 const typeIdentity = (definition: MetaobjectDefinition) => ({
   definitionId: definition.id,
@@ -1524,3 +1519,4 @@ export * from './menu-blog-service';
 export * from './blog-post-service';
 export * from './custom-field-service';
 export * from './custom-field-values';
+export * from './field-references';

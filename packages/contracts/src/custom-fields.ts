@@ -8,12 +8,34 @@
  * Layer: contracts (pure).
  */
 
+import type { FieldRules } from './field-rules';
+
 /** The records that can carry custom fields, as they are named in addresses. */
 export const FIELD_OWNERS = ['article', 'page', 'blog'] as const;
 export type FieldOwner = (typeof FIELD_OWNERS)[number];
 
 export const isFieldOwner = (value: unknown): value is FieldOwner =>
   (FIELD_OWNERS as readonly unknown[]).includes(value);
+
+/** Kinds that also come as a list, in the order a form offers them. */
+const LISTED = [
+  'single_line_text',
+  'integer',
+  'decimal',
+  'date',
+  'date_time',
+  'url',
+  'link',
+  'color',
+  'rating',
+  'file_reference',
+  'metaobject_reference',
+  'page_reference',
+  'article_reference',
+  'blog_reference',
+  'mixed_reference',
+] as const;
+type Listed = (typeof LISTED)[number];
 
 export const CUSTOM_FIELD_TYPES = [
   'single_line_text',
@@ -23,12 +45,20 @@ export const CUSTOM_FIELD_TYPES = [
   'decimal',
   'boolean',
   'date',
+  'date_time',
   'url',
+  'link',
+  'color',
+  'rating',
   'file_reference',
   'metaobject_reference',
-  'list.metaobject_reference',
+  'page_reference',
+  'article_reference',
+  'blog_reference',
+  'mixed_reference',
+  ...LISTED.map((kind) => `list.${kind}` as const),
 ] as const;
-export type CustomFieldType = (typeof CUSTOM_FIELD_TYPES)[number];
+export type CustomFieldType = Exclude<(typeof CUSTOM_FIELD_TYPES)[number], `list.${string}`> | `list.${Listed}`;
 
 /** Both kinds of field that point at an entry, and so name one content type. */
 export const holdsEntries = (type: string): boolean =>
@@ -37,6 +67,8 @@ export const holdsEntries = (type: string): boolean =>
 export const CUSTOM_FIELD_LIMITS = {
   /** Definitions for one kind of record. */
   definitions: 256,
+  /** Shown on the form itself; the rest are behind "All fields". */
+  pinned: 50,
   /** A namespace or a key. */
   identifier: 64,
   name: 255,
@@ -44,7 +76,7 @@ export const CUSTOM_FIELD_LIMITS = {
   /** One value, as it is stored. */
   value: 65_536,
   url: 2_048,
-  /** Entries in one list. */
+  /** Values in one list. */
   list: 128,
 } as const;
 
@@ -84,6 +116,16 @@ export interface CustomFieldDefinition {
   readonly type: CustomFieldType;
   /** The content type an entry field takes its entries from. */
   readonly contentTypeId: string | null;
+  /** Rules beyond the kind. See `field-rules.ts`. */
+  readonly rules: FieldRules;
+  /** Its place among the fields of its kind of record; null comes after every number. */
+  readonly position: number | null;
+  /** Shown on the form itself, not only under "all fields". */
+  readonly pinned: boolean;
+  /** Lists can be narrowed by it. */
+  readonly filterable: boolean;
+  /** No two records may hold the same value. */
+  readonly uniqueValues: boolean;
   /** Whether themes may read it, which means visitors may. */
   readonly onStorefront: boolean;
   readonly version: number;

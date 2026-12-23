@@ -255,6 +255,7 @@ import {
   SqlBlogRepository,
   SqlBlogPostAddresses,
   SqlBlogPostRevisions,
+  SqlRecordLabels,
   SqlBlogPostTags,
   SqlDefinitionRepository,
   SqlEntryRepository,
@@ -1317,10 +1318,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       mimeType: file.mimeType,
     };
   };
+  const recordLabels = new SqlRecordLabels(executor, dialect);
   const fieldsOn = (owner: FieldOwner, table: string) =>
     new RecordFields(owner, customFieldService, new SqlFieldValueRepository(executor, table, dialect), {
       entries: (ids) => metaobjectService.labels(ids),
       file: fileLabel,
+      records: (kind, ids) => recordLabels.named(kind, ids),
     });
   const recordFields = {
     article: fieldsOn('article', 'blog_posts_metafields'),
@@ -1468,7 +1471,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     return new SqlFileRepository(executor, storeId, dialect).get(fileId);
   };
   const fileHere = async (fileId: string): Promise<boolean> => (await libraryFile(fileId)) !== null;
-  const metaobjectService = new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere);
+  const metaobjectService = new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere, undefined, {
+    file: libraryFile,
+    records: (kind, ids) => recordLabels.named(kind, ids),
+  });
 
   /**
    * What a store trades in.
@@ -3459,6 +3465,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         customFields: customFieldService,
         recordFields,
         fileLabel,
+        recordLabels,
         // An entry is named by its id in a field, exactly as a file is.
         entryUsage: async (entryId) => {
           const storeId = requireStoreContext('content.entry.usage').storeId as string;
