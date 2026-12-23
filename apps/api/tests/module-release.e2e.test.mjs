@@ -402,6 +402,21 @@ suite('a module release over HTTP', () => {
     }
   });
 
+  test('two changes at once never leave a module on without what it needs', async () => {
+    // Content needs Files. One operator turns Files off as another turns Content
+    // on: each is allowed alone, and only one of them may land.
+    ok(await release('storefront', 'off', 'Race'));
+    for (let round = 0; round < 12; round += 1) {
+      ok(await release('content', 'off', 'Race'));
+      ok(await release('files', 'public'));
+      const answers = await Promise.all([release('files', 'off', 'Race'), release('content', 'public')]);
+      assert.deepEqual(answers.map((answer) => answer.status).sort(), [200, 422], `round ${round}`);
+      const now = Object.fromEntries((await states()).map((entry) => [entry.moduleId, entry.releaseState]));
+      assert.ok(now.content === 'off' || now.files === 'public', `round ${round}: content without files`);
+      await new Promise((done) => setTimeout(done, 200));
+    }
+  });
+
   test('history: newest first, by name, in pages', async () => {
     ok(await edit('discounts', [US, IN]));
     ok(await release('discounts', 'off', 'Incident 31'));

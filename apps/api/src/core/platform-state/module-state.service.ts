@@ -123,6 +123,9 @@ const AUDIT_TABLE = 'platform_module_states_timeline';
 /** The timeline asks for a store and a platform decision has none. No store id is a bare word. */
 const AUDIT_STORE = 'platform';
 
+/** The row every release change locks. `platform` has no switch, so nothing else writes it. */
+const RELEASE_LOCK = 'platform';
+
 const PLATFORM_CACHE_TAG = 'platform:module-states';
 const grantHandle = (moduleId: string, storeId: string) => `${moduleId}:${storeId}`;
 const storeCacheTag = (storeId: string) => `store:${storeId}:module-access`;
@@ -580,33 +583,41 @@ export class ModuleStateService {
   }
 
   /**
-   * Runs one change to a module with every other change to it waiting.
+   * Runs one change to a release with every other change to ANY release waiting.
    *
-   * Two operators deciding at once must not both read version 3 and both write
-   * 4. The row is locked by writing to it, which both engines honour, and only
-   * then read, so what is read is what the other one committed.
+   * One lock for all of them, because a rule is about two modules at once.
+   * With a lock each, one operator turning Files off and another turning
+   * Content on both saw the other as it was, both were allowed, and Content
+   * was left on without its files. One lock also has no order to get wrong,
+   * so two changes cannot deadlock; they are rare enough to take turns.
    *
-   * A module nobody touched has no row to lock, so one is made first. On its
-   * own, before the transaction: an insert that is later rolled back hands its
-   * waiters a gap to fight over, and MySQL settles that with a deadlock. It
-   * records no decision and version 0, which is what its absence meant.
+   * The row is locked by writing to it, which both engines honour, and only
+   * then is anything read, so what is read is what the last one committed.
+   *
+   * A row has to exist to be locked, so both are made first. On their own,
+   * before the transaction: an insert that is later rolled back hands its
+   * waiters a gap to fight over, and MySQL settles that with a deadlock. Such
+   * a row records no decision and version 0, which is what its absence meant.
    */
   private async changing<T>(
     moduleId: string,
     expected: number | undefined,
     change: (tx: Query, version: number) => Promise<T>,
   ): Promise<T> {
-    await this.query()
-      .table(PLATFORM_TABLE, { scope: 'none' })
-      .upsert(
-        [{ id: randomUUID(), handle: moduleId, module_id: moduleId, enabled: null, version: 0 }],
-        { conflict: ['handle'], update: ['module_id'] },
-      );
+    for (const id of new Set([RELEASE_LOCK, moduleId])) {
+      await this.query()
+        .table(PLATFORM_TABLE, { scope: 'none' })
+        .upsert([{ id: randomUUID(), handle: id, module_id: id, enabled: null, version: 0 }], {
+          conflict: ['handle'],
+          update: ['module_id'],
+        });
+    }
 
     return this.query().transaction(async (tx) => {
-      const row = () => tx.table<StateRow>(PLATFORM_TABLE, { scope: 'none' }).where('handle', moduleId);
-      await row().update({ module_id: moduleId });
-      const version = Number((await row().select('version').first())?.version ?? 0);
+      const row = (id: string) =>
+        tx.table<StateRow>(PLATFORM_TABLE, { scope: 'none' }).where('handle', id);
+      await row(RELEASE_LOCK).update({ module_id: RELEASE_LOCK });
+      const version = Number((await row(moduleId).select('version').first())?.version ?? 0);
 
       if (expected !== undefined && expected !== version) {
         throw new ModuleStateError(
