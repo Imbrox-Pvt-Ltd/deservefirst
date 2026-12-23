@@ -15,7 +15,7 @@
 {%- when 'multi_line_text_field' -%}
   <p dir="auto">{{ value | escape | newline_to_br }}</p>
 {%- when 'color' -%}
-  <span class="swatch" style="--swatch: {{ value.hex | escape }}"></span> <span dir="ltr">{{ value | escape }}</span>
+  <span class="swatch" style="--swatch: {{ value | escape }}"></span> <span dir="ltr">{{ value | escape }}</span>
 {%- when 'rating' -%}
   {%- render 'rating', rating: value -%}
 {%- when 'link' -%}

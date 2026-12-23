@@ -209,7 +209,10 @@ textarea { resize: vertical; }
 @media (min-width: 750px) { .comments__list li { grid-template-columns: var(--margin) minmax(0, 1fr); } .comments__meta { flex-direction: column; font-size: var(--small); } }
 
 /* Entries of content types: the name of a field in the margin, what it holds on the line */
+.blog:has(.entries) h1 { padding-block-end: clamp(1.25rem, 3vw, 2.25rem); }
+.blog:has(.entries--cards, .entries--people, .entries--quotes) h1 { padding-inline-start: 0; }
 .entries__about { max-width: 40rem; margin: 0 0 1.75rem; margin-inline-start: var(--line); color: var(--quiet); }
+.blog:has(.entries--cards, .entries--people, .entries--quotes) .entries__about { margin-inline-start: 0; }
 .entry > .entry__others, .entry > .entry-field { margin-inline-start: 0; }
 .entry-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem var(--gap); padding-block: clamp(1.4rem, 3vw, 2rem); border-block-start: 1px solid var(--rule); }
 .entry-field__name { color: var(--quiet); font: 600 1rem/1.5 var(--font-body); }
@@ -228,6 +231,7 @@ textarea { resize: vertical; }
 .facts { display: flex; flex-wrap: wrap; gap: 1.25rem clamp(1.75rem, 4vw, 3.25rem); margin-block: 0 clamp(1.75rem, 4vw, 2.75rem); padding-block: 1.25rem; border-block: 1px solid var(--rule); }
 .facts__one { min-width: 0; max-width: 100%; }
 .facts dt { color: var(--quiet); font-size: var(--small); }
+.facts:has(+ .entry-field .entry-field__name) { margin-block-end: 0; border-block-end: 0; }
 .facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .values > li + li { margin-block-start: 0.35rem; }
 .values--file-reference { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); gap: 1rem; }

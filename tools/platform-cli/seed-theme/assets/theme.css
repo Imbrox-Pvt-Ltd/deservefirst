@@ -76,6 +76,7 @@ main:focus { outline: 0; }
 .comments form { margin-block-start: 2rem; }
 
 .entry header .post-meta { margin-block-end: 0.35rem; }
+.entry .article-image img { width: auto; max-height: 34rem; }
 .entry-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr)); gap: 1rem 1.5rem; margin: 0 0 1.75rem; padding-block: 1.1rem; border-block: 1px solid var(--rule); }
 .entry-facts dt { color: var(--quiet); font-size: 0.94rem; }
 .entry-facts dd { margin: 0; font-weight: 600; }

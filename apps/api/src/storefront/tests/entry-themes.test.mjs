@@ -112,6 +112,7 @@ for (const theme of ['blog-theme', 'seed-theme']) {
         const seen = page.main.match(new RegExp(`${type.endsWith('link') || type.includes('_text') ? '>' : ''}\\s*${key}&(quot|#34);`, 'g')) ?? [];
         assert.equal(seen.length, type.startsWith('list.') ? 2 : 1, `${key} on the page`);
       }
+      if (made === everyKind) assert.equal(page.main.match(/--swatch: #aa3300"/g).length, 3);
       if (made.fields.some(({ type }) => type === 'date_time')) assert.match(page.main, /July 1, 2026 <span class="time">12:30 AM/);
     });
 
