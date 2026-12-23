@@ -1,0 +1,4 @@
+import {chrome,as,Http,sleep} from './lib.mjs';import {readFileSync} from 'node:fs';const {A}=JSON.parse(readFileSync('ids.json'));const op=new Http();await op.login('op@example.com');console.log(JSON.stringify((await op.get('/platform/module-states/ads/history')).d.slice(0,3)));
+const b=await chrome();try{const {t}=await as(b,'nora@example.com',{store:A.id});for(const u of ['/store/'+A.handle,'/store/'+A.handle+'/content/articles','/store/'+A.handle+'/settings','/store/'+A.handle+'/themes','/create-store']){await t.go(u);await t.shot('alloff'+u.replace(/\W+/g,'_').slice(0,60));console.log('=====',u,t.status(),await t.url(),'\n',(await t.text()).slice(0,900),t.errors())}
+console.log('public',(await fetch('http://127.0.0.1:6120/',{headers:{host:A.handle+'.localhost:6120'}})).status);
+}finally{await b.close()}

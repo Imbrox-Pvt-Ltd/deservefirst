@@ -1,0 +1,6 @@
+// QA2: the operator's screens, two languages, two widths.
+import {chrome,as,Http,sleep,WEB} from './lib.mjs';import {readFileSync} from 'node:fs';const {A}=JSON.parse(readFileSync('ids.json'));
+const b=await chrome();try{for(const lang of ['en','fr']){const {p,t,http}=await as(b,'op@example.com',{lang});await http.patch('/auth/me',{locale:lang==='fr'?'fr-FR':'en-US'});
+for(const [n,u] of [['home','/'],['platform','/platform'],['modules','/platform/modules'],['module','/platform/modules/discounts'],['module-content','/platform/modules/content'],['stores','/platform/stores'],['store','/platform/stores/'+A.id],['users','/platform/users'],['search','/platform/search?q=nora'],['apps','/platform/apps'],['reviews','/platform/reviews'],['explorer','/platform/explorer'],['account','/account'],['security','/account/security']]){for(const w of [1280,390]){await t.size(w,900);await t.go(u);const o=await t.over();await t.shot(`op-${lang}-${w}-${n}`,w===390);
+ if(w===1280)console.log(`\n===== ${lang} ${n} ${t.status()} ${(await t.url()).replace(WEB,'')}\n`+(await t.text()).replace(/\n+/g,'\n').slice(0,lang==='fr'?2600:1500));if(o>0)console.log('!! OVERFLOW',lang,w,n,o);const e=t.errors();if(e.length)console.log('!! ERR',n,w,e)}}await p.end()}
+}finally{await b.close()}

@@ -1,0 +1,10 @@
+import {Http,link,PW} from './lib.mjs';import {writeFileSync} from 'node:fs';
+const n=new Http(),nd=new Http();await n.login('nora@example.com');let s=(await n.get('/auth/session')).d;const A=s.stores.find(x=>/Journal/.test(x.name)),B=s.stores.find(x=>/Second/.test(x.name));await n.store(A.id);
+const r=await n.get('/auth/organization/roles');console.log('ROLES',r.d.roles.map(x=>x.name+':'+x.memberCount+':'+x.system+':'+x.description));console.log(r.d.grantable.map(g=>g.key+'|'+g.label+'|'+g.category).join('\n'));
+const perms=r.d.grantable.filter(g=>g.category==='store'&&!/^organi[sz]ation\.|^stores\./.test(g.key)).map(g=>g.key);
+const c=await n.post('/auth/organization/roles',{name:'Store manager',description:'Runs one store',permissions:perms});console.log('create',c.s,c.e?.detail);
+const u=(await n.get('/auth/organization/users')).d;const role=re=>u.roles.find(r=>re.test(r.name));console.log(u.roles.map(r=>r.name+' '+r.wholeOrganization));
+const x=await n.post('/auth/organization/invitations',{email:'adam@example.com',roleId:role(/manager/).id,storeIds:[A.id]});console.log('invite adam',x.s,x.e?.detail);
+for(const [e,f,l,lo] of [['bella','Bella','Auteur','en'],['cedric','Cédric','Éditeur','fr-FR'],['adam','Adam','Admin','en']]){const url=await link(e+'@example.com');const tok=new URL(url).searchParams.get('token');console.log(url.slice(0,50),JSON.stringify((await n.get('/auth/invitations/preview?token='+tok)).d));const a=await new Http().post('/auth/invitations/accept',{token:tok,password:PW,firstName:f,lastName:l,locale:lo});console.log('accept',a.s,a.e?.detail??'');const g=await new Http().post('/auth/invitations/accept',{token:tok,password:PW});console.log('again',g.s,g.e?.detail);
+const h=new Http();await h.login(e+'@example.com');const se=(await h.get('/auth/session')).d;console.log(e,se.locale,se.storeId,se.stores.map(s=>s.name),se.roleKeys,se.permissions.join(' '))}
+await nd.login('nadia@example.com');const N=(await nd.get('/auth/session')).d.stores[0];writeFileSync('ids.json',JSON.stringify({A,B,N}));

@@ -1,0 +1,8 @@
+import {Http,sleep} from './lib.mjs';import {readFileSync} from 'node:fs';const {A,B}=JSON.parse(readFileSync('ids.json')),{a}=JSON.parse(readFileSync('recs.json'));
+const P={};for(const w of ['nora','bella','adam']){P[w]=new Http(w);await P[w].login(w+'@example.com')}await P.nora.store(A.id);
+const e=await P.nora.post('/auth/organization/entities',{name:'Nora SAS',countryCode:'FR',taxRegistrationId:'FR-SECRET-99'});console.log('entity',e.s,e.e?.detail);
+for(const w of ['bella','adam'])console.log(w,(await P[w].get('/auth/organization')).t);
+const bl=(await P.nora.get('/content/blogs')).d[0].id;const c=await P.nora.post('/content/blog_posts',{title:'Nora live',blogId:bl,status:'published',body:'<p>Hello world</p>'});console.log(c.s,c.d?.status,c.e?.detail);const v=c.d.version;
+console.log('bella deletes live post',JSON.stringify(await P.bella.r('DELETE','/content/blog_posts/'+c.d.id).then(x=>[x.s,x.e?.detail??x.d])));
+const c2=await P.nora.post('/content/blog_posts',{title:'Nora live 2',blogId:bl,status:'published',body:'<p>Hello world</p>'});
+for(const [n,f] of [['edit live',()=>P.bella.patch('/content/blog_posts/'+c2.d.id,{body:'<p>defaced</p>',version:c2.d.version})],['hide',()=>P.bella.patch('/content/blog_posts/'+c2.d.id,{status:'draft',version:c2.d.version+1})],['bulk hide',()=>P.bella.post('/content/blog_posts/bulk',{action:'unpublish',ids:[c2.d.id]})],['bulk delete',()=>P.bella.post('/content/blog_posts/bulk',{action:'delete',ids:[c2.d.id]})],['delete blog w posts',()=>P.bella.del('/content/blogs/'+a.blog)]]){const x=await f();console.log(n,x.s,x.e?.detail??JSON.stringify(x.d).slice(0,200))}
