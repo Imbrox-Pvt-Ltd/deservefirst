@@ -66,7 +66,7 @@ import {
 import { bootstrap, newRequestId } from './composition-root';
 import { generateOpenApi } from './describe';
 import { openSessionCookie } from './auth/infrastructure';
-import { AuthController, deviceLabelFor, platformTenancyRoutes } from './auth/api';
+import { AuthController, deviceLabelFor, platformTenancyRoutes, signupPolicyRoutes } from './auth/api';
 import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
 import { partnerPermissionsFor, sentenceFor } from './auth/domain';
 import { rateLimitBuckets } from './core/rate-limit/rate-limiter';
@@ -927,6 +927,8 @@ async function start(): Promise<void> {
       {
         surface,
         intent,
+        // So the screens can say it before anybody types an address.
+        accounts: await platform.signupPolicy.read(),
         methods: signInMethods.forSurface(surface, intent).map((method) => ({
           id: method.id,
           kind: method.kind,
@@ -3636,7 +3638,7 @@ async function start(): Promise<void> {
   });
 
   /** Stores and people, declared in auth and mounted behind the same guard. */
-  for (const route of platformTenancyRoutes(platform.tenancy)) {
+  for (const route of [...platformTenancyRoutes(platform.tenancy), ...signupPolicyRoutes(platform.signupPolicy)]) {
     app.route({
       method: route.method,
       url: `/${API_VERSION}/platform${route.path}`,

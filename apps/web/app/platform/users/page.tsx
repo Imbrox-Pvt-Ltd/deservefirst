@@ -8,6 +8,7 @@ import { ErrorState } from '../../../components/ErrorState';
 import { PlatformUsers } from '../../../components/platform/PlatformUsers';
 import { apiFetch, refusal, withSearch } from '../../../lib/api';
 import { connectionOf, type PlatformUserDto } from '../../../lib/platform-tenancy';
+import type { SignupPolicy } from '../../../lib/sign-in-methods';
 import { currentSession, listQueryFrom } from '../../../lib/stores';
 import { withMerchantDates } from '../../format-merchant-date';
 
@@ -17,9 +18,10 @@ export default async function PlatformUsersPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   try {
-    const [response, session] = await Promise.all([
+    const [response, session, signup] = await Promise.all([
       apiFetch<PlatformUserDto[]>(withSearch('/platform/users', listQueryFrom(await searchParams))),
       currentSession(),
+      apiFetch<{ policy: SignupPolicy }>('/platform/signup-policy'),
     ]);
     const connection = connectionOf(response);
     const nodes = withMerchantDates(
@@ -30,6 +32,7 @@ export default async function PlatformUsersPage({
     return (
       <PlatformUsers
         canManage={session?.permissions.includes('platform.users.manage') ?? false}
+        signupPolicy={signup.data.policy}
         connection={{ ...connection, nodes }}
       />
     );
