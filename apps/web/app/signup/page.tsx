@@ -13,12 +13,16 @@
  * Layer: web.
  */
 
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
+import { AuthNoAnswer } from '../../components/auth/AuthNoAnswer';
 import { EmailStep } from '../../components/auth/EmailStep';
 import { SignupStep } from '../../components/auth/SignupStep';
 import { readFlow, urlForStep, type FlowIntent } from '../../lib/auth-flow';
+import { countryOptions } from '../../lib/countries';
 import { signInMethods } from '../../lib/sign-in-methods';
+import { browserLocale } from '../../lib/unreachable';
 
 export default async function SignupPage({
   searchParams,
@@ -36,6 +40,7 @@ export default async function SignupPage({
   if (rid) {
     const flow = await readFlow(rid);
     if (!flow) redirect('/signup');
+    if ('ok' in flow) return <AuthNoAnswer refusal={flow} />;
 
     // Not at signup — most often a flow whose lookup found an account, which
     // belongs on the password screen.
@@ -49,6 +54,7 @@ export default async function SignupPage({
           // From the FLOW, so it cannot be switched by editing the address bar.
           intent={flow.intent}
           returnPath={returnPath}
+          countries={countryOptions(browserLocale((await headers()).get('accept-language')))}
         />
       );
     }

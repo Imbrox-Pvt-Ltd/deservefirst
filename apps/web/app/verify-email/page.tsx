@@ -18,6 +18,7 @@
  * Layer: web.
  */
 
+import { AuthNoAnswer } from '../../components/auth/AuthNoAnswer';
 import { VerifyEmailScreen } from '../../components/auth/VerifyEmailScreen';
 import { verifyEmail } from '../actions/auth';
 import { platformName } from '../../lib/brand';
@@ -37,7 +38,9 @@ export default async function VerifyEmailPage({
    */
   const result = token
     ? await verifyEmail(token)
-    : { ok: false, error: 'auth.linkIncomplete.sub' };
+    : { ok: false as const, error: 'auth.linkIncomplete.sub', retry: false };
+
+  if (!result.ok && result.retry) return <AuthNoAnswer title="auth.confirmEmail" refusal={result} />;
 
   return (
     <VerifyEmailScreen

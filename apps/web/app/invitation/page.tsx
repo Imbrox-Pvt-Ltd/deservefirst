@@ -22,6 +22,7 @@
  */
 
 import { AcceptInvitation } from '../../components/AcceptInvitation';
+import { AuthNoAnswer } from '../../components/auth/AuthNoAnswer';
 import { InvitationFailedScreen } from '../../components/auth/InvitationFailedScreen';
 import { previewInvitation } from '../actions/auth';
 import { platformName } from '../../lib/brand';
@@ -36,7 +37,7 @@ export default async function InvitationPage({
 
   const preview = token
     ? await previewInvitation(token)
-    : { ok: false as const, error: 'auth.linkIncomplete.sub' };
+    : { ok: false as const, error: 'auth.linkIncomplete.sub', retry: false };
 
   if (preview.ok) {
     return (
@@ -58,6 +59,8 @@ export default async function InvitationPage({
       />
     );
   }
+
+  if (preview.retry) return <AuthNoAnswer title="auth.invitation" refusal={preview} />;
 
   return <InvitationFailedScreen brandName={platformName} reason={preview.error} />;
 }

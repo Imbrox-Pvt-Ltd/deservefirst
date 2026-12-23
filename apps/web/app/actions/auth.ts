@@ -12,19 +12,18 @@
 
 import { cookies } from 'next/headers';
 
-const API_VERSION = '2026-01';
-const BASE_URL = process.env.API_URL ?? 'http://127.0.0.1:4000';
+import { askAuth, type AuthRefusal } from '../../lib/auth-call';
+
 const SESSION_COOKIE = 'df_session';
 
 export interface SignInResult {
-  readonly ok: boolean;
+  readonly ok: true;
   readonly step?: string;
   readonly rid?: string;
   readonly email?: string | null;
   /** Where the browser should go next, built from the step the server chose. */
   readonly nextUrl?: string;
   readonly stores?: readonly { id: string; handle: string; name: string }[];
-  readonly error?: string;
 }
 
 /** Copies a Set-Cookie the API issued into this response. */
@@ -47,25 +46,15 @@ async function adoptSessionCookie(header: string | null): Promise<void> {
 }
 
 /** One POST for every step; the server decides which step it was. */
-async function postLogin(payload: Record<string, unknown>): Promise<SignInResult> {
-  const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/login`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(payload),
-    cache: 'no-store',
-  });
+async function postLogin(payload: Record<string, unknown>): Promise<SignInResult | AuthRefusal> {
+  // A refused password arrives as "incorrect email or password" and stays that
+  // vague: narrowing it here would turn the form into an account-existence oracle.
+  const answer = await askAuth<Omit<SignInResult, 'ok'>>('/auth/login', { body: payload });
+  if (!answer.ok) return answer;
 
-  const body = await response.json();
-  if (body.errors?.length) return { ok: false, error: body.errors[0].detail };
-
-  await adoptSessionCookie(response.headers.get('set-cookie'));
-  return {
-    ok: true,
-    step: body.data.step,
-    rid: body.data.rid,
-    email: body.data.email ?? null,
-    stores: body.data.stores,
-  };
+  await adoptSessionCookie(answer.setCookie);
+  const { step, rid, email = null, stores } = answer.data;
+  return { ok: true, step, rid, email, stores };
 }
 
 /**
@@ -79,7 +68,7 @@ export async function lookupEmail(
   email: string,
   returnPath: string,
   intent: 'store' | 'partner' = 'store',
-): Promise<SignInResult> {
+): Promise<SignInResult | AuthRefusal> {
   const result = await postLogin({ email, returnPath, intent });
   if (!result.ok || !result.rid) return result;
 
@@ -106,7 +95,7 @@ export async function createAccount(input: {
   lastName: string;
   /** ISO 3166-1 alpha-2. Absent for the partner flow, which does not ask. */
   country?: string;
-}): Promise<SignInResult> {
+}): Promise<SignInResult | AuthRefusal> {
   // `newPassword`, not `password`: the API reads the two as different steps,
   // and the email is taken from the flow rather than resent from here.
   return postLogin({
@@ -118,29 +107,12 @@ export async function createAccount(input: {
   });
 }
 
-export async function signIn(email: string, password: string, rid?: string): Promise<SignInResult> {
-  const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/login`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(rid ? { rid, email, password } : { email, password }),
-    cache: 'no-store',
-  });
-
-  const body = await response.json();
-  if (body.errors?.length) {
-    // The API says "incorrect email or password" without saying which. Passing
-    // it through unchanged keeps it that way — narrowing it here would turn the
-    // login form into an account-existence oracle.
-    return { ok: false, error: body.errors[0].detail };
-  }
-
-  await adoptSessionCookie(response.headers.get('set-cookie'));
-  return {
-    ok: true,
-    step: body.data.step,
-    rid: body.data.rid,
-    stores: body.data.stores,
-  };
+export async function signIn(
+  email: string,
+  password: string,
+  rid?: string,
+): Promise<SignInResult | AuthRefusal> {
+  return postLogin(rid ? { rid, email, password } : { email, password });
 }
 
 /**
@@ -155,87 +127,50 @@ export async function scopeSessionToStore(storeId: string): Promise<void> {
   if (!result.ok) throw new Error(result.error ?? 'Could not open that store');
 }
 
-export async function chooseStore(storeId: string): Promise<{ ok: boolean; error?: string }> {
-  const jar = await cookies();
-  const session = jar.get(SESSION_COOKIE);
+/** This browser's session, in the form the API expects it. */
+async function sessionCookie(): Promise<string | undefined> {
+  const session = (await cookies()).get(SESSION_COOKIE);
+  return session ? `${SESSION_COOKIE}=${session.value}` : undefined;
+}
 
-  const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/switch-store`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      ...(session ? { cookie: `${SESSION_COOKIE}=${session.value}` } : {}),
-    },
-    body: JSON.stringify({ storeId }),
-    cache: 'no-store',
-  });
-
-  const body = await response.json();
-  return body.errors?.length ? { ok: false, error: body.errors[0].detail } : { ok: true };
+export async function chooseStore(storeId: string): Promise<{ ok: true } | AuthRefusal> {
+  const answer = await askAuth('/auth/switch-store', { body: { storeId }, cookie: await sessionCookie() });
+  return answer.ok ? { ok: true } : answer;
 }
 
 export async function signOut(): Promise<void> {
-  const jar = await cookies();
-  const session = jar.get(SESSION_COOKIE);
-
-  await fetch(`${BASE_URL}/${API_VERSION}/auth/logout`, {
-    method: 'POST',
-    headers: session ? { cookie: `${SESSION_COOKIE}=${session.value}` } : {},
-    cache: 'no-store',
-  });
+  // Whatever the answer is: somebody leaving a shared computer must not be kept
+  // signed in on it because the server was busy.
+  await askAuth('/auth/logout', { cookie: await sessionCookie() });
 
   // Cleared locally too: the server has revoked it, and leaving it in the jar
   // means every later request carries a cookie that can only ever fail.
-  jar.delete(SESSION_COOKIE);
+  (await cookies()).delete(SESSION_COOKIE);
 }
 
 /**
  * Starts a password reset.
  *
- * Always reports success, because the API always answers the same way. Passing
- * a real result through here would let a screen branch on it and undo the whole
- * point — see the API's requestPasswordReset.
+ * The API answers the same way whether or not the address has an account, so
+ * the only thing passed on is that it could not be asked at all. That used to
+ * be reported as sent, and people waited for an email nobody was sending.
  */
-export async function requestPasswordReset(email: string): Promise<{ ok: true; message: string }> {
-  const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/forgot-password`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email }),
-    cache: 'no-store',
-  });
-
-  const body = await response.json().catch(() => null);
-  return {
-    ok: true,
-    message:
-      body?.data?.message ?? 'If that address has an account, a reset link is on its way.',
-  };
+export async function requestPasswordReset(email: string): Promise<{ ok: true } | AuthRefusal> {
+  const answer = await askAuth('/auth/forgot-password', { body: { email } });
+  return answer.ok ? { ok: true } : answer;
 }
 
 export async function resetPassword(input: {
   token: string;
   password: string;
-}): Promise<{ ok: boolean; error?: string }> {
-  const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/reset-password`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(input),
-    cache: 'no-store',
-  });
-
-  const body = await response.json();
-  return body.errors?.length ? { ok: false, error: body.errors[0].detail } : { ok: true };
+}): Promise<{ ok: true } | AuthRefusal> {
+  const answer = await askAuth('/auth/reset-password', { body: input });
+  return answer.ok ? { ok: true } : answer;
 }
 
-export async function verifyEmail(token: string): Promise<{ ok: boolean; error?: string }> {
-  const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/verify-email`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ token }),
-    cache: 'no-store',
-  });
-
-  const body = await response.json();
-  return body.errors?.length ? { ok: false, error: body.errors[0].detail } : { ok: true };
+export async function verifyEmail(token: string): Promise<{ ok: true } | AuthRefusal> {
+  const answer = await askAuth('/auth/verify-email', { body: { token } });
+  return answer.ok ? { ok: true } : answer;
 }
 
 /**
@@ -245,38 +180,24 @@ export async function verifyEmail(token: string): Promise<{ ok: boolean; error?:
  * this link has no seat yet, so requiring a session would mean the link only
  * works for somebody who already has what it is offering.
  */
-export async function previewInvitation(token: string): Promise<{
-  ok: boolean;
-  organizationName?: string;
-  email?: string | null;
-  needsPassword?: boolean;
-  error?: string;
-}> {
-  const response = await fetch(
-    `${BASE_URL}/${API_VERSION}/auth/invitations/preview?token=${encodeURIComponent(token)}`,
-    { cache: 'no-store' },
-  );
-  const body = await response.json();
-  return body.errors?.length
-    ? { ok: false, error: body.errors[0].detail }
-    : { ok: true, ...body.data };
+export async function previewInvitation(token: string): Promise<
+  | { ok: true; organizationName?: string; email?: string | null; needsPassword?: boolean }
+  | AuthRefusal
+> {
+  const answer = await askAuth<{
+    organizationName?: string;
+    email?: string | null;
+    needsPassword?: boolean;
+  }>(`/auth/invitations/preview?token=${encodeURIComponent(token)}`, { method: 'GET' });
+  return answer.ok ? { ok: true, ...answer.data } : answer;
 }
 
 export async function acceptInvitation(
   token: string,
   password?: string,
-): Promise<{ ok: boolean; organizationName?: string; error?: string }> {
-  const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/invitations/accept`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ token, password }),
-    cache: 'no-store',
-  });
-
-  const body = await response.json();
-  return body.errors?.length
-    ? { ok: false, error: body.errors[0].detail }
-    : { ok: true, organizationName: body.data?.organizationName };
+): Promise<{ ok: true } | AuthRefusal> {
+  const answer = await askAuth('/auth/invitations/accept', { body: { token, password } });
+  return answer.ok ? { ok: true } : answer;
 }
 
 /** The two-step code at sign-in. Part of the login flow, so it carries the rid. */
@@ -284,7 +205,7 @@ export async function submitMfaCode(input: {
   rid: string;
   code: string;
   useRecoveryCode?: boolean;
-}): Promise<SignInResult> {
+}): Promise<SignInResult | AuthRefusal> {
   return postLogin({
     rid: input.rid,
     code: input.code,

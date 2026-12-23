@@ -167,7 +167,19 @@ export class VerificationService {
       return;
     }
 
-    await this.issue(user.id, user.email, 'password-reset');
+    try {
+      await this.issue(user.id, user.email, 'password-reset');
+    } catch {
+      // The mailer has logged it. Failing here would answer the question this
+      // method never answers: only an address with an account is mailed.
+      await this.ports.audit({
+        action: 'auth.password_reset.not_sent',
+        userId: user.id,
+        severity: 'warning',
+        metadata: {},
+      });
+      return;
+    }
     await this.ports.audit({
       action: 'auth.password_reset.requested',
       userId: user.id,
@@ -185,11 +197,11 @@ export class VerificationService {
        * offered to the verify endpoint should not be told it exists — that
        * confirms a live reset is outstanding for somebody.
        */
-      throw new VerificationError('That link is not valid. Ask for a new one.');
+      throw new VerificationError('That link is not valid. Ask for a new one.', 'auth.link.invalid');
     }
 
     const check = checkRedeemable(found, this.ports.now());
-    if (!check.ok) throw new VerificationError(redemptionMessage(check.reason));
+    if (!check.ok) throw new VerificationError(redemptionMessage(check.reason), `auth.link.${check.reason}`);
 
     return found;
   }
@@ -216,7 +228,7 @@ export class VerificationService {
   async resetPassword(input: { token: string; password: string }): Promise<{ userId: UserId }> {
     const found = await this.redeem(input.token, 'password-reset');
     const user = await this.identity.findUserById(found.userId);
-    if (!user) throw new VerificationError('That link is not valid. Ask for a new one.');
+    if (!user) throw new VerificationError('That link is not valid. Ask for a new one.', 'auth.link.invalid');
 
     const policy = checkPasswordPolicy(input.password, { email: user.email });
     if (!policy.ok) throw new IdentityRuleError('password', policy.problems.join('; '));

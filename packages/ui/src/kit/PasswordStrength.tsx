@@ -11,6 +11,7 @@
  */
 
 import { assessPassword, type StrengthLevel } from './password-strength';
+import { useTranslate } from '../i18n/provider';
 import { color } from '../system/colors';
 import { RADIUS, SPACE, TYPE } from '../system/scales';
 
@@ -28,6 +29,7 @@ const FILL: Record<StrengthLevel, { width: string; tone: string }> = {
 };
 
 export function PasswordStrength({ value, minimum = 8 }: PasswordStrengthProps) {
+  const t = useTranslate();
   const { level, advice } = assessPassword(value, minimum);
   const fill = FILL[level];
 
@@ -64,7 +66,7 @@ export function PasswordStrength({ value, minimum = 8 }: PasswordStrengthProps) 
           color: color('textSecondary'),
         }}
       >
-        {value.length === 0 ? `Must be at least ${minimum} characters.` : advice}
+        {t(value.length === 0 ? 'password.advice.minimum' : advice, { min: minimum })}
       </span>
     </div>
   );

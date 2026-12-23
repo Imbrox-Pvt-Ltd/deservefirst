@@ -21,6 +21,7 @@ export type StrengthLevel = 'weak' | 'fair' | 'good' | 'strong';
 
 export interface Assessment {
   readonly level: StrengthLevel;
+  /** A catalogue key. `{min}` is the server's minimum. */
   readonly advice: string;
 }
 
@@ -28,7 +29,7 @@ export function assessPassword(value: string, minimum = 8): Assessment {
   if (value.length === 0) return { level: 'weak', advice: '' };
 
   if (value.length < minimum) {
-    return { level: 'weak', advice: `Must be at least ${minimum} characters.` };
+    return { level: 'weak', advice: 'password.advice.minimum' };
   }
 
   const variety = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((set) =>
@@ -40,17 +41,17 @@ export function assessPassword(value: string, minimum = 8): Assessment {
    * however few character classes it uses — which is the honest advice, and the
    * opposite of what most meters say.
    */
-  if (value.length >= 20) return { level: 'strong', advice: 'Long enough to be hard to guess.' };
+  if (value.length >= 20) return { level: 'strong', advice: 'password.advice.strong' };
   if (value.length >= 14) {
     return variety >= 2
-      ? { level: 'strong', advice: 'Long enough to be hard to guess.' }
-      : { level: 'good', advice: 'A few more characters would make this stronger.' };
+      ? { level: 'strong', advice: 'password.advice.strong' }
+      : { level: 'good', advice: 'password.advice.more' };
   }
   if (value.length >= 11) {
-    return { level: 'good', advice: 'Longer is better than more symbols.' };
+    return { level: 'good', advice: 'password.advice.longer' };
   }
   return {
     level: 'fair',
-    advice: 'Longer is better than more symbols — try a phrase you will remember.',
+    advice: 'password.advice.phrase',
   };
 }

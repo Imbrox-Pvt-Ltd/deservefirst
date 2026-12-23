@@ -20,9 +20,10 @@ import { useRouter } from 'next/navigation';
 import { storePickerUrl } from '../../lib/auth-entry';
 import { useState } from 'react';
 
-import { AuthShell, Banner, BlockStack, Button, Link, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
+import { AuthShell, BlockStack, Button, Link, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { submitMfaCode } from '../../app/actions/auth';
+import { useAuthForm } from './use-auth-form';
 
 const BRAND = themeMeta.platformName;
 
@@ -31,15 +32,11 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
   const t = useTranslate();
   const [code, setCode] = useState('');
   const [useRecovery, setUseRecovery] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
+  const form = useAuthForm();
   const { pending, run } = useAction(async () => {
-    const result = await submitMfaCode({ rid, code, useRecoveryCode: useRecovery });
-    if (!result.ok) {
-      setError(result.error ?? t('state.code.rejected'));
-      return;
-    }
-    setError(null);
+    const result = await form.ask(() => submitMfaCode({ rid, code, useRecoveryCode: useRecovery }));
+    if (!result) return;
     // Same rule as the password step: the picker is told where they were
     // going rather than being handed a bare `/`.
     router.push(
@@ -63,15 +60,15 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
         onSubmit={(event) => {
           event.preventDefault();
           if (!code.trim()) {
-            setError(useRecovery ? t('state.code.recovery') : t('state.code.sixDigits'));
+            form.refuse(useRecovery ? 'state.code.recovery' : 'state.code.sixDigits');
             return;
           }
-          setError(null);
+          form.clear();
           void run();
         }}
       >
         <BlockStack gap="400">
-          {error ? <Banner tone="critical">{error}</Banner> : null}
+          {form.banner}
 
           <TextField
             label={useRecovery ? t('auth.field.recovery') : t('auth.field.verification')}
@@ -84,7 +81,7 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
           />
 
           <Button submit variant="primary" size="large" fullWidth loading={pending}>
-            Verify
+            {form.submitLabel('auth.verifyCode')}
           </Button>
 
           <div style={{ textAlign: 'center' }}>
@@ -92,10 +89,10 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
               onClick={() => {
                 setUseRecovery((current) => !current);
                 setCode('');
-                setError(null);
+                form.clear();
               }}
             >
-              {useRecovery ? 'Use your authenticator instead' : 'Use a recovery code'}
+              {t(useRecovery ? 'auth.useAuthenticator' : 'auth.useRecoveryCode')}
             </Link>
           </div>
         </BlockStack>

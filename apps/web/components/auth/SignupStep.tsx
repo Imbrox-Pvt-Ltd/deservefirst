@@ -22,11 +22,12 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { AuthShell, Banner, BlockStack, Box, Button, InlineGrid, Link, PasswordStrength, Select, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
+import { AuthShell, BlockStack, Box, Button, InlineGrid, Link, PasswordStrength, Select, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { createAccount } from '../../app/actions/auth';
 import type { FlowIntent } from '../../lib/auth-flow';
-import { COUNTRIES, DEFAULT_COUNTRY } from '../../lib/countries';
+import { DEFAULT_COUNTRY, type CountryOption } from '../../lib/countries';
+import { useAuthForm } from './use-auth-form';
 
 const BRAND = themeMeta.platformName;
 
@@ -57,11 +58,14 @@ export function SignupStep({
   email,
   intent,
   returnPath,
+  countries,
 }: {
   rid: string;
   email: string;
   intent: FlowIntent;
   returnPath: string;
+  /** Named and sorted in the reader's language, which only the page knows. */
+  countries: readonly CountryOption[];
 }) {
   const router = useRouter();
   const variant = BY_INTENT[intent];
@@ -72,15 +76,11 @@ export function SignupStep({
   const [lastName, setLastName] = useState('');
   const [password, setPassword] = useState('');
   const [country, setCountry] = useState(DEFAULT_COUNTRY);
-  const [error, setError] = useState<string | null>(null);
 
+  const form = useAuthForm(() => setPassword(''));
   const { pending, run } = useAction(async () => {
-    const result = await createAccount({ rid, password, firstName, lastName, country });
-    if (!result.ok) {
-      setError(result.error ?? t('state.actionFailed'));
-      return;
-    }
-    setError(null);
+    const result = await form.ask(() => createAccount({ rid, password, firstName, lastName, country }));
+    if (!result) return;
     /**
      * Where they were going, if they said.
      *
@@ -115,9 +115,7 @@ export function SignupStep({
             <Select
               label={t('createOrg.country')}
               labelHidden
-              // Copied because the design system's prop is mutable; the
-              // exported list stays readonly so nobody sorts it in place.
-              options={[...COUNTRIES]}
+              options={[...countries]}
               value={country}
               onChange={setCountry}
             />
@@ -129,15 +127,15 @@ export function SignupStep({
         onSubmit={(event) => {
           event.preventDefault();
           if (password.length < MIN_PASSWORD) {
-            setError(t('state.password.tooShort', { min: MIN_PASSWORD }));
+            form.refuse('state.password.tooShort', { min: MIN_PASSWORD });
             return;
           }
-          setError(null);
+          form.clear();
           void run();
         }}
       >
         <BlockStack gap="400">
-          {error ? <Banner tone="critical">{error}</Banner> : null}
+          {form.banner}
 
           {/**
            * The address, shown and not editable — the reference's grey row with
@@ -152,13 +150,13 @@ export function SignupStep({
             <InlineGrid columns="1fr auto" gap="200">
               <BlockStack gap="50">
                 <Text as="span" variant="bodySm" tone="subdued">
-                  Email address
+                  {t('auth.emailAddress')}
                 </Text>
                 <Text as="span" variant="bodyMd">
                   {email}
                 </Text>
               </BlockStack>
-              <Link url="/lookup">Change</Link>
+              <Link url="/lookup">{t('auth.changeEmail')}</Link>
             </InlineGrid>
           </Box>
 
@@ -194,7 +192,7 @@ export function SignupStep({
           </BlockStack>
 
           <Button submit variant="primary" size="large" fullWidth loading={pending}>
-            Create account
+            {form.submitLabel('auth.createAccount')}
           </Button>
         </BlockStack>
       </form>
