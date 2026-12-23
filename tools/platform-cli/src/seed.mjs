@@ -239,7 +239,9 @@ export async function seed(root, options = {}) {
   const dist = join(root, 'apps/api/dist');
   const { createMysqlPool, MysqlExecutor } = require(join(dist, 'core/database/mysql-executor.js'));
   const { mysqlDialect } = require(join(dist, 'core/list-engine/dialect.js'));
-  const { withRequestContext } = require(join(dist, 'core/tenant-context/index.js'));
+  const { withRequestContext, closeShardDirectory } = require(
+    join(dist, 'core/tenant-context/index.js'),
+  );
   const { SqlIdentityRepository } = require(join(dist, 'auth/infrastructure/index.js'));
   const { hashPassword, SYSTEM_ROLES } = require(join(dist, 'auth/domain/index.js'));
   const { ProductRepositoryImpl } = require(join(dist, 'modules/catalog/infrastructure/index.js'));
@@ -652,6 +654,10 @@ export async function seed(root, options = {}) {
       },
     };
   } finally {
+    // Touching store data provisions the store's shard row, and the directory
+    // opens a pool of its own to write it. Left open, that pool keeps the
+    // process alive: the seed prints nothing more and never returns.
+    await closeShardDirectory();
     await pool.end();
   }
 }
