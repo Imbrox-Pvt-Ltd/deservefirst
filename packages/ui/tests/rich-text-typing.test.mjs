@@ -174,6 +174,22 @@ for (const engine of engines) {
       await caret(0);
       await type('one two  three ');
       assert.equal(await value(), '<p>one two &nbsp;three </p>');
+      await toggle('bold', true);
+      await type(' x');
+      assert.equal(await value(), '<p>one two &nbsp;three <strong>&nbsp;x</strong></p>');
+    });
+
+    test('the spaces between formatted words are kept when something else is edited', async () => {
+      const words = '<strong>a</strong> <em>b</em> <u>c</u> <a href="/x">d</a> <img src="/i.png" alt=""> e <code>f</code>';
+      await open(`<p>${words}</p><p>one</p>`);
+      await page.evaluate(() => {
+        document.querySelector('[role=textbox]').focus();
+        const last = document.querySelector('[role=textbox] p:last-child').firstChild;
+        document.getSelection().collapse(last, 3);
+      });
+      await pause();
+      await type('!');
+      assert.equal(await value(), `<p>${words}</p><p>one!</p>`);
     });
 
     test('space around stored markup is not shown, and is not an edit', async () => {

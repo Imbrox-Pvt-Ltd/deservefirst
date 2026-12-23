@@ -39,8 +39,8 @@ function tidySpaces(root: Node): void {
       text.data = text.data.replace(/[ \t\r\n\f]+/g, ' ');
       if (swallow) text.data = text.data.replace(/^ /, '');
       if (text.data === '') return;
-      swallow = trailing !== null || text.data.endsWith(' ');
       trailing = text.data.endsWith(' ') ? text : null;
+      swallow = trailing !== null;
       return;
     }
     const element = node as Element;
@@ -59,14 +59,26 @@ function tidySpaces(root: Node): void {
   root.normalize();
 }
 
-/** A page shows two spaces as one, so every second one is written as one that stays. */
+/**
+ * A page shows two spaces as one, so every second one is written as one that
+ * stays, whichever side of a formatted word each of them is on.
+ */
 function keepSpaces(root: Element): void {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  let afterSpace = false;
   while (walker.nextNode()) {
-    const text = walker.currentNode as Text;
-    if (text.data.includes('  ') && !text.parentElement?.closest('pre')) {
-      text.data = text.data.replace(/ {2}/g, ' \u00a0');
+    const node = walker.currentNode;
+    if (node.nodeType !== 3) {
+      if (isBlockLike(node) || ['BR', 'IMG'].includes(node.nodeName)) afterSpace = false;
+      continue;
     }
+    const text = node as Text;
+    if (text.data === '' || text.parentElement?.closest('pre')) continue;
+    const kept = text.data.replace(/ +/g, (run, at: number) =>
+      (afterSpace && at === 0 ? `\u00a0${run.slice(1)}` : run).replace(/ {2}/g, ' \u00a0'),
+    );
+    if (kept !== text.data) text.data = kept;
+    afterSpace = kept.endsWith(' ');
   }
 }
 
