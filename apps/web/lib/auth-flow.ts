@@ -14,8 +14,10 @@
  */
 
 import { askAuth, type AuthRefusal } from './auth-call';
+import { afterSignInUrl, startAgainUrl } from './auth-entry';
+import { isOpenStep, urlForStep, type FlowStep } from './auth-steps';
+import { readSession } from './stores';
 
-export type FlowStep = 'lookup' | 'password' | 'signup' | 'mfa' | 'store-select' | 'complete';
 export type FlowIntent = 'store' | 'partner';
 
 export interface AuthFlow {
@@ -37,25 +39,32 @@ export async function readFlow(rid: string): Promise<AuthFlow | AuthRefusal | nu
   return answer.retry ? answer : null;
 }
 
-/**
- * The URL a flow belongs at, mirroring the captured reference:
- *   /lookup?rid=…                            email, and the password that follows
- *   /signup?rid=…&signup_strategy=password    creating the account
- *
- * `signup_strategy` names the sign-in method being used, and it is the same
- * string as the method's id in the registry — so the URL and the registry
- * cannot disagree about what "password" means.
- */
-export function urlForStep(flow: AuthFlow, returnPath?: string | null): string {
-  const params = new URLSearchParams({ rid: flow.rid });
-  if (returnPath) params.set('returnPath', returnPath);
+export type Resumed =
+  | { readonly kind: 'here'; readonly flow: AuthFlow }
+  | { readonly kind: 'elsewhere'; readonly url: string }
+  | { readonly kind: 'noAnswer'; readonly refusal: AuthRefusal };
 
-  if (flow.step === 'signup') {
-    params.set('signup_strategy', 'password');
-    return `/signup?${params.toString()}`;
+/**
+ * What a sign-in screen opened with a `rid` should do.
+ *
+ * A flow that is over, expired or unknown has no screen. The browser that
+ * finished it is signed in and goes on; any other is told to start again.
+ */
+export async function resumeFlow(
+  rid: string,
+  screen: '/lookup' | '/signup',
+  returnPath: string | null,
+): Promise<Resumed> {
+  const flow = await readFlow(rid);
+  if (flow && 'ok' in flow) return { kind: 'noAnswer', refusal: flow };
+
+  if (flow && isOpenStep(flow.step)) {
+    const url = urlForStep({ rid: flow.rid, step: flow.step }, returnPath);
+    return url.startsWith(`${screen}?`) ? { kind: 'here', flow } : { kind: 'elsewhere', url };
   }
 
-  // lookup and password share a page: both are "identify yourself", and the
-  // server says which of the two is being asked for.
-  return `/lookup?${params.toString()}`;
+  const session = await readSession();
+  // No answer about the session is said, with a way to try again, one page on.
+  const signedIn = session.kind === 'session' || (flow !== null && session.kind === 'failed');
+  return { kind: 'elsewhere', url: signedIn ? afterSignInUrl(returnPath) : startAgainUrl(returnPath) };
 }

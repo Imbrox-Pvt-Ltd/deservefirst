@@ -28,6 +28,7 @@ import { AuthShell, BlockStack, Box, Button, InlineGrid, Link, PasswordStrength,
 
 import { keepSignupLanguage } from '../../app/actions/account';
 import { createAccount } from '../../app/actions/auth';
+import { afterSignInUrl } from '../../lib/auth-entry';
 import type { FlowIntent } from '../../lib/auth-flow';
 import { DEFAULT_COUNTRY, type CountryOption } from '../../lib/countries';
 import { PersonNameFields } from './PersonNameFields';
@@ -85,19 +86,11 @@ export function SignupStep({
     if (!result) return;
     await keepSignupLanguage().catch(() => undefined);
     /**
-     * Where they were going, if they said.
-     *
-     * This used to send anybody whose next step was `store-select` to `/`, and
-     * a brand new account ALWAYS has that next step — so every signup that
-     * carried a destination lost it. Somebody who started at `/partners/signup`
-     * was put in front of "Create your first store", which is the merchant
-     * onboarding and not the thing they asked for.
-     *
-     * `/` remains the answer when there is nowhere else to be: it is the
-     * store picker, which for an account with no stores is the invitation to
-     * create one.
+     * Where they were going, if they said: somebody who started at
+     * `/partners/signup` is not shown "Create your first store". Replaced, so
+     * Back does not return to an account already made.
      */
-    router.push(returnPath && returnPath !== '/' ? returnPath : '/');
+    router.replace(afterSignInUrl(returnPath));
     router.refresh();
   });
 

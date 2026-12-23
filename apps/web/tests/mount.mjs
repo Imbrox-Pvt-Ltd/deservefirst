@@ -143,6 +143,8 @@ const standIns = {
     usePathname: () => '/store/shop/here',
     useSearchParams: () => new URLSearchParams(),
     notFound() { throw new Error('notFound'); },
+    redirect(to) { throw Object.assign(new Error('NEXT_REDIRECT'), { redirectTo: to }); },
+    RedirectType: { push: 'push', replace: 'replace' },
   },
   'next/cache': { revalidatePath: (path) => void navigations.push(`revalidate ${path}`) },
   'next/headers': {
