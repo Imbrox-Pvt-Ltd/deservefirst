@@ -25,6 +25,10 @@ export interface PolicyResult {
 
 export interface PolicyTranslationResult extends PolicyResult {
   readonly data?: ProductTranslationsDto;
+  /** Somebody else changed it meanwhile. */
+  readonly conflict?: boolean;
+  /** The field that was refused. */
+  readonly field?: string;
 }
 
 export async function savePolicy(
@@ -78,17 +82,18 @@ export async function savePolicyTranslations(
   kind: string,
   locale: string,
   values: Record<string, string>,
+  revisions?: Record<string, string>,
 ): Promise<PolicyTranslationResult> {
   try {
     const response = await apiFetch<ProductTranslationsDto>(
       `/content/policies/${kind}/translations`,
-      { method: 'PATCH', body: JSON.stringify({ locale, values }) },
+      { method: 'PATCH', body: JSON.stringify({ locale, values, revisions }) },
     );
     revalidatePath(`/store/${handle}/settings/policies`);
     return { ok: true, data: response.data };
   } catch (error) {
     if (error instanceof ApiError) {
-      return { ok: false, error: error.message, reason: error.reason, params: error.params };
+      return { ok: false, error: error.message, reason: error.reason, params: error.params, field: error.pointer, conflict: error.code === 'conflict' };
     }
     return { ok: false, error: 'Those translations could not be saved.' };
   }

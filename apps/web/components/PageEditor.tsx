@@ -293,11 +293,13 @@ export function PageEditor({
               {translations ? (
                 <TranslationsEditorPanel
                   translations={translations}
+                  kindOf={(field) => (field === 'body' ? 'rich' : 'line')}
+                  revision={record?.version}
                   emptyKey="page.translations.none"
                   readOnly={!rights.manage}
                   labelFor={(field) => t(`page.field.${field}`)}
                   read={(locale) => attempt(() => readPageTranslations(record!.id, locale))}
-                  save={(locale, values) => attempt(() => saveLongText(handle, 'translations', 'pages', record!.id, locale, values))}
+                  save={(locale, values, revisions) => attempt(() => saveLongText(handle, 'translations', 'pages', record!.id, locale, values, revisions))}
                 />
               ) : null}
             </BlockStack>

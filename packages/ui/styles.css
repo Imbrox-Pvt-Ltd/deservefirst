@@ -1775,7 +1775,31 @@ html.df-scheme-dark .dfp-main .df-card {
   /* A space typed at the end of a line must take up room, or the next letter replaces it. */
   white-space: pre-wrap;
 }
+/* The frame of the screens before a store: on the inverse surface. */
+.df-auth__name {
+  margin-block-end: 28px; color: var(--df-inverse-text); font-family: var(--df-font-sans);
+  font-size: 18px; font-weight: 600; line-height: 24px;
+}
+.df-auth__note a { color: var(--df-inverse-text); text-decoration: underline; }
+.df-auth__out {
+  min-height: 32px; padding: 4px 10px; border: 0; border-radius: 8px; background: none; color: inherit;
+  font: inherit; text-decoration: underline; cursor: pointer;
+}
+.df-auth__out:hover { color: var(--df-inverse-text); }
+.df-auth__out:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .df-rte__surface[hidden] { display: none; }
+/* Something to read and compare with, so it scrolls rather than pushing the editor away. */
+.df-rte__surface--read {
+  min-height: 0; max-height: 420px; overflow: auto; box-sizing: border-box; border-radius: 8px;
+  background: var(--df-surface-secondary); font-size: 14px;
+}
+.df-rte__surface--read:focus-visible { outline: 2px solid var(--df-focus-ring); outline-offset: 1px; }
+.df-rte__surface--read a { text-decoration: underline; }
+.df-rte__surface--read img { cursor: auto; }
+/* The original beside its translation where both have room, above it where not. */
+.df-translate { display: grid; gap: 8px 12px; align-items: start; }
+.df-translate > * { min-width: 0; }
+.df-translate--wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
 .df-rte__surface[data-placeholder]::before {
   content: attr(data-placeholder); position: absolute; color: var(--df-text-secondary); pointer-events: none;
 }
