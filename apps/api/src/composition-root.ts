@@ -1186,6 +1186,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
        * the same way.
        */
       recordSystemRedirect,
+      /**
+       * Membership writes look products up in THIS store before they store
+       * an id. The product repository is already store-scoped, so another
+       * store's id, a deleted product and a typo all come back missing.
+       */
+      products,
     );
 
   const pageService = new PageService(

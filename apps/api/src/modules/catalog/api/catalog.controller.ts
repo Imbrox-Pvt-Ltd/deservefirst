@@ -480,7 +480,9 @@ export function catalogController(services: CatalogServices): ModuleController {
      * matching `setProducts`: a second save is the merchant's current list,
      * not an append. Automated collections refuse the write — their members
      * come from conditions, and two sources of truth is a collection that
-     * disagrees with itself.
+     * disagrees with itself. Product ids that are not live in this store
+     * are refused — another store's id, a deleted product and a typo are
+     * the same answer.
      */
     {
       method: 'PUT',
@@ -502,6 +504,16 @@ export function catalogController(services: CatalogServices): ModuleController {
             productIds,
           }),
         );
+      },
+    },
+    {
+      method: 'DELETE',
+      path: '/collections/:id',
+      permission: 'catalog.write',
+      handle: async (request) => {
+        // Soft delete: hidden and restorable, never destroyed (§12.1).
+        await collections(request).delete(request.params.id!);
+        return { id: request.params.id, deleted: true };
       },
     },
   ]);

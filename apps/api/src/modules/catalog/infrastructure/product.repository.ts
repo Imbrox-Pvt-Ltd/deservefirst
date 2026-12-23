@@ -129,6 +129,23 @@ export class ProductRepositoryImpl implements ProductRepository {
     return row ? this.withVariants(toDomain(row)) : null;
   }
 
+  /**
+   * Live products in this store, from a list of ids.
+   *
+   * Store-scoped by the adapter, and deleted rows stay out: a membership
+   * write that named another store's product, a deleted one, or a typo used
+   * to succeed, and the storefront then listed a member it could not load.
+   */
+  async existingIds(ids: readonly string[]): Promise<ReadonlySet<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await this.products()
+      .select('id')
+      .whereIn('id', ids)
+      .whereNull('deleted_at')
+      .get();
+    return new Set(rows.map((row) => String(row.id)));
+  }
+
   async findByHandle(handle: string): Promise<Product | null> {
     const row = await this.products().where('handle', handle).whereNull('deleted_at').first();
     return row ? this.withVariants(toDomain(row)) : null;

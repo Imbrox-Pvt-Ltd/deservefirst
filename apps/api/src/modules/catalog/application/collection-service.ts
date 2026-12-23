@@ -30,7 +30,16 @@ import {
   type ConditionMatch,
 } from '../domain';
 import { CATALOG_EVENTS } from '../events';
-import type { ToolkitPorts } from './product-service';
+import type { ProductRepository, ToolkitPorts } from './product-service';
+
+/**
+ * Live products in this store, for a membership write.
+ *
+ * A port rather than the product repository itself: membership only needs to
+ * know which ids exist here, and a collection service that could load a
+ * product aggregate would be a second product reader.
+ */
+export type StoreProductsPort = Pick<ProductRepository, 'existingIds'>;
 
 export interface CollectionRepository {
   findById(id: string): Promise<Collection | null>;
@@ -112,6 +121,16 @@ export class CollectionService {
      * platform's own work rather than theirs (**B58-007**).
      */
     private readonly recordRedirect?: (from: string, to: string) => Promise<void>,
+    /**
+     * Live products in this store (**membership writes**).
+     *
+     * Optional on the constructor for the same reason the SEO port is: a
+     * construction that never writes members need not supply it. It is NOT
+     * optional in the composition root — a membership write that cannot look
+     * a product up must refuse, or the next mis-wiring stores ids nobody
+     * checked (**B42-002**).
+     */
+    private readonly storeProducts?: StoreProductsPort,
   ) {}
 
   /**
@@ -396,9 +415,11 @@ export class CollectionService {
       );
     }
 
+    const productIds = await this.membersFrom(input.productIds, existing.productIds);
+
     const next: Collection = {
       ...existing,
-      productIds: [...new Set(input.productIds)],
+      productIds,
       version: existing.version + 1,
     };
     assertCollectionValid(next);
@@ -412,10 +433,53 @@ export class CollectionService {
     return saved;
   }
 
+  /**
+   * Soft delete: hidden and restorable, never destroyed (§12.1).
+   *
+   * `get` first, so a collection in another store 404s before anything is
+   * written. The storefront already hides a deleted collection
+   * (`deleted_at IS NULL`), and the handle stays taken so a restore keeps
+   * its address — the same rule products follow.
+   */
   async delete(id: string): Promise<void> {
     const existing = await this.get(id);
     await this.repository.softDelete(id);
+    await this.toolkit.recordTimeline({ ownerId: id, message: 'deleted this collection', changes: [] });
     await this.announce(existing);
+  }
+
+  /**
+   * The members to store: every NEW one must be a live product in this store.
+   *
+   * Another store's id, a deleted product and a typo are the same answer:
+   * they are not in this store. Distinguishing them would tell a caller
+   * whether an id exists somewhere else, so the refusal names none of them.
+   *
+   * A member already here whose product has since been deleted is dropped, not
+   * refused. Deleting a product leaves its id behind, and refusing would make
+   * the collection impossible to save, and an import into it fail, over a
+   * product the merchant cannot see.
+   */
+  private async membersFrom(
+    requested: readonly string[],
+    held: readonly string[],
+  ): Promise<readonly string[]> {
+    const wanted = [...new Set(requested)];
+    if (wanted.length === 0) return wanted;
+
+    if (!this.storeProducts?.existingIds) {
+      throw Object.assign(new Error('This store cannot verify collection members.'), {
+        status: 500,
+        code: 'internal_error',
+      });
+    }
+
+    const live = await this.storeProducts.existingIds(wanted);
+    const already = new Set(held);
+    if (wanted.some((id) => !live.has(id) && !already.has(id))) {
+      throw new CollectionInvariantError('productIds', 'those products are not in this store');
+    }
+    return wanted.filter((id) => live.has(id));
   }
 
   /**
