@@ -33,6 +33,12 @@ export interface PlatformStoreDetailDto extends PlatformStoreDto {
     readonly available: boolean;
     readonly decidedBy: 'platform' | 'store' | 'plan' | 'default' | 'undecided';
     readonly reason: string | null;
+    readonly releaseState: 'off' | 'selected' | 'public';
+    readonly decided: boolean;
+    /** Sent back as `expectedVersion` with a change to the module's stores. */
+    readonly version: number;
+    readonly switchable: boolean;
+    readonly listed: boolean;
   }[];
   readonly history: readonly {
     readonly id: string;

@@ -340,6 +340,31 @@ suite('a module release over HTTP', () => {
     );
   });
 
+  test('a store page carries what adding or removing that store needs', async () => {
+    const onPage = async (storeId, moduleId) =>
+      ok(await operator.get(`/platform/stores/${storeId}`)).modules.find((entry) => entry.moduleId === moduleId);
+    const facts = ({ releaseState, decided, version, switchable, listed, available }) =>
+      ({ releaseState, decided, version, switchable, listed, available });
+    const put = (body) => operator.send('PUT', '/platform/module-states/ads/stores', body);
+
+    await releaseTo('ads', US);
+    const before = await onPage(IN, 'ads');
+    const { version } = before;
+    assert.deepEqual(facts(before), {
+      releaseState: 'selected', decided: true, version, switchable: true, listed: false, available: false,
+    });
+    assert.equal((await states()).find((entry) => entry.moduleId === 'ads').version, version);
+
+    ok(await put({ add: [IN], expectedVersion: version }));
+    const added = await onPage(IN, 'ads');
+    assert.deepEqual([added.listed, added.available, added.version], [true, true, version + 1]);
+    assert.equal((await put({ remove: [IN], expectedVersion: version })).status, 409, 'a page left open is refused');
+    ok(await put({ remove: [IN], expectedVersion: added.version }));
+    assert.equal((await onPage(IN, 'ads')).listed, false);
+    assert.equal((await onPage(US, 'ads')).listed, true, 'the other store kept its place');
+    assert.equal((await onPage(IN, 'auth')).switchable, false);
+  });
+
   test('the partner area: every switch closes its screens, and says which module it was', async () => {
     const partnerId = ok(await us.get('/partners'))[0]?.id
       ?? ok(await us.send('POST', '/partners', { name: 'Release Partner', payoutCurrency: 'USD' }), 201).id;
