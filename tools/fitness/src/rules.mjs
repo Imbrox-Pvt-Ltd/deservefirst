@@ -1490,3 +1490,28 @@ export const hookTiersAndVocabularies = {
     return violations;
   },
 };
+
+/**
+ * A pattern somebody else wrote runs in one library, reached through one file.
+ *
+ * It has a single maintainer, so it must be easy to exchange. And its option
+ * for look-behinds is where it was not linear (CVE-2026-116795), so nobody
+ * switches that on.
+ */
+export const patternEngineHasOneDoor = {
+  name: 'pattern-engine-one-door',
+  description: 'Only bounded-pattern.ts imports the pattern library, and look-behinds stay off',
+  run(sources) {
+    const door = 'apps/api/src/core/entity-toolkit/bounded-pattern.ts';
+    const violations = [];
+    for (const source of sources) {
+      if (source.relativePath.startsWith('tools/fitness/')) continue;
+      if (source.relativePath !== door && extractImports(source.text).some((name) => /^re2js(\/|$)/.test(name))) {
+        violations.push(violation(source.relativePath, lineOf(source.text, source.text.indexOf('re2js')), 'pattern-engine-one-door', `import from ${door} instead of the library`));
+      }
+      const flag = source.text.indexOf('LOOKBEHINDS');
+      if (flag >= 0) violations.push(violation(source.relativePath, lineOf(source.text, flag), 'pattern-engine-one-door', 'look-behinds are not linear and stay off'));
+    }
+    return violations;
+  },
+};

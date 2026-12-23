@@ -16,7 +16,7 @@ import { monitorEventLoopDelay } from 'node:perf_hooks';
 import {
   isValidEmail, parseFilterQuery, publicName, sanitiseRichText, stripTags,
 } from '../../../packages/contracts/dist/index.js';
-import { matchesPattern, parseCsv } from '../dist/core/entity-toolkit/index.js';
+import { parseCsv, tryPattern } from '../dist/core/entity-toolkit/index.js';
 import { cleanSvg, cleanSvgInTurns } from '../dist/modules/files/domain/index.js';
 import { publishMoment } from '../dist/modules/content/domain/index.js';
 import { asksForPassword, plainText, versionRefFor } from '../dist/storefront/domain/index.js';
@@ -79,9 +79,9 @@ quick('a CSV header of 20,000 columns over 400,000 empty rows', () => {
 });
 
 quick('a field pattern that would take hours', () => {
-  assert.equal(matchesPattern('^(a+)+$', `${'a'.repeat(40)}!`), false);
-  assert.equal(matchesPattern('^[A-Z]{3}$', 'ABC'), true);
-  assert.equal(matchesPattern('^[A-Z]{3}$', 'ABCD'), false);
+  assert.equal(tryPattern('^(a+)+$', `${'a'.repeat(40)}!`), 'differs');
+  assert.equal(tryPattern('^[A-Z]{3}$', 'ABC'), 'matches');
+  assert.equal(tryPattern('^[A-Z]{3}$', 'ABCD'), 'differs');
 });
 
 quick('a publish date of a megabyte', () => {
