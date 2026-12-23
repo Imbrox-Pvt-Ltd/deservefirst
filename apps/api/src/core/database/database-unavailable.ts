@@ -1,6 +1,6 @@
 /**
  * Core · database/database-unavailable.ts
- * The database cannot be reached just now, as opposed to refusing a statement.
+ * The database cannot serve this just now, as opposed to refusing a statement.
  *
  * Nothing is wrong with the request, and the same one works in a moment. So it
  * carries 503 and not 500: a search engine told 500 for long drops the page,
@@ -20,6 +20,8 @@ const UNREACHABLE: ReadonlySet<unknown> = new Set([
   'ETIMEDOUT',
   'EHOSTUNREACH',
   'ENOTFOUND',
+  // Somebody else held the row for longer than a statement may wait.
+  'ER_LOCK_WAIT_TIMEOUT',
 ]);
 
 export class DatabaseUnavailableError extends Error {
@@ -27,7 +29,7 @@ export class DatabaseUnavailableError extends Error {
   readonly status = 503;
 
   constructor(override readonly cause: unknown) {
-    super(`The database cannot be reached: ${(cause as { message?: string })?.message ?? 'no reason given'}`);
+    super(`The database cannot serve this just now: ${(cause as { message?: string })?.message ?? 'no reason given'}`);
   }
 }
 

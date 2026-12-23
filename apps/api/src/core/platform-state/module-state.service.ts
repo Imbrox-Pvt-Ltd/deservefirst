@@ -620,30 +620,38 @@ export class ModuleStateService {
    * The row is locked by writing to it, which both engines honour, and only
    * then is anything read, so what is read is what the last one committed.
    *
-   * A row has to exist to be locked, so both are made first. On their own,
-   * before the transaction: an insert that is later rolled back hands its
-   * waiters a gap to fight over, and MySQL settles that with a deadlock. Such
-   * a row records no decision and version 0, which is what its absence meant.
+   * The lock's own row has to exist to be locked, so it is made first, once in
+   * the life of a database. A module's row is made inside the lock: made before
+   * it, twelve changes at once met over the same missing row, and the database
+   * ended that by failing one of them.
    */
   private async changing<T>(
     moduleId: string,
     expected: number | undefined,
     change: (tx: Query, version: number) => Promise<T>,
   ): Promise<T> {
-    for (const id of new Set([RELEASE_LOCK, moduleId])) {
-      await this.query()
+    const versionOf = async (query: Query, id: string) =>
+      (await query.table<StateRow>(PLATFORM_TABLE, { scope: 'none' }).select('version').where('handle', id).first())
+        ?.version;
+    // A row like this records no decision and version 0, which is what its absence means.
+    const make = (query: Query, id: string) =>
+      query
         .table(PLATFORM_TABLE, { scope: 'none' })
         .upsert([{ id: randomUUID(), handle: id, module_id: id, enabled: null, version: 0 }], {
           conflict: ['handle'],
           update: ['module_id'],
         });
-    }
+
+    if ((await versionOf(this.query(), RELEASE_LOCK)) === undefined) await make(this.query(), RELEASE_LOCK);
 
     return this.query().transaction(async (tx) => {
-      const row = (id: string) =>
-        tx.table<StateRow>(PLATFORM_TABLE, { scope: 'none' }).where('handle', id);
-      await row(RELEASE_LOCK).update({ module_id: RELEASE_LOCK });
-      const version = Number((await row(moduleId).select('version').first())?.version ?? 0);
+      await tx
+        .table(PLATFORM_TABLE, { scope: 'none' })
+        .where('handle', RELEASE_LOCK)
+        .update({ module_id: RELEASE_LOCK });
+      const recorded = await versionOf(tx, moduleId);
+      if (recorded === undefined) await make(tx, moduleId);
+      const version = Number(recorded ?? 0);
 
       if (expected !== undefined && expected !== version) {
         throw new ModuleStateError(
