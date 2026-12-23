@@ -40,6 +40,7 @@ import { installTheme } from '../app/actions/themes';
 import { themeMessage } from '../lib/theme-messages';
 import { ActionMenu } from './theme-editor/ActionMenu';
 import { Glyph } from './theme-editor/glyphs';
+import { ThemeRenderProblems, type ThemeRenderProblem } from './ThemeRenderProblems';
 
 export interface ThemeDto {
   readonly id: string;
@@ -54,6 +55,7 @@ export interface ThemeLibraryProps {
   /** The reader's language, so a date is written the way they write one. */
   readonly locale: string;
   readonly themes: readonly ThemeDto[];
+  readonly problems?: readonly ThemeRenderProblem[];
 }
 
 /** The server refuses the same size; checking here saves a long upload. */
@@ -69,7 +71,7 @@ interface Notice {
   readonly details?: readonly string[];
 }
 
-export function ThemeLibrary({ handle, locale, themes }: ThemeLibraryProps) {
+export function ThemeLibrary({ handle, locale, themes, problems = [] }: ThemeLibraryProps) {
   const t = useTranslate();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -281,6 +283,8 @@ export function ThemeLibrary({ handle, locale, themes }: ThemeLibraryProps) {
             </BlockStack>
           </Banner>
         ) : null}
+
+        <ThemeRenderProblems problems={problems} themes={themes} />
 
         {live ? card(live) : null}
 

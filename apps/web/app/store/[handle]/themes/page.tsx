@@ -11,6 +11,7 @@
 
 import { ErrorState } from '../../../../components/ErrorState';
 import { ThemeLibrary, type ThemeDto } from '../../../../components/ThemeLibrary';
+import type { ThemeRenderProblem } from '../../../../components/ThemeRenderProblems';
 import { apiFetch, refusal } from '../../../../lib/api';
 import { currentSession } from '../../../../lib/stores';
 
@@ -18,15 +19,20 @@ export default async function ThemesPage({ params }: { params: Promise<{ handle:
   const { handle } = await params;
 
   try {
-    const [response, session] = await Promise.all([
+    const [response, session, stopped] = await Promise.all([
       apiFetch<{ themes: ThemeDto[] }>('/storefront/editor/themes'),
       currentSession().catch(() => null),
+      // A notice, so the screen opens without it.
+      apiFetch<{ problems: ThemeRenderProblem[] }>('/storefront/editor/render-problems').catch(
+        () => null,
+      ),
     ]);
     return (
       <ThemeLibrary
         handle={handle}
         locale={session?.locale ?? 'en'}
         themes={response.data.themes}
+        problems={stopped?.data.problems ?? []}
       />
     );
   } catch (error) {
