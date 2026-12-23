@@ -58,6 +58,7 @@ export type ContentRefusal =
   | 'blogPost.visibility.unknown'
   | 'metaobject.reference.unknown'
   | 'menu.error.targetMissing'
+  | 'menu.error.itemInvalid'
   | 'menu.error.titleRequired'
   | 'menu.error.handleInvalid'
   | 'menu.error.tooDeep'

@@ -11,8 +11,8 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0009
-P migrate:status     # nine applied, none changed or missing
+P migrate            # applies 0003 to 0010
+P migrate:status     # ten applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
@@ -49,7 +49,7 @@ commands above.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0009 on an empty database
+P migrate            # applies 0001 to 0010 on an empty database
 ```
 
 No marks and no `db:sync`. Pages, blogs, files and the online store are on.
@@ -79,6 +79,32 @@ another address. If it expires, run the same command again for a new one.
 Each run is recorded in `operator_actions`, with the system account that ran it.
 
 `P seed` is for development only.
+
+## Settings a deployment needs
+
+**Never set `NODE_ENV=development` on a server.** It relaxes every safeguard
+below. Unset counts as production, and an unknown word (`prod`, `staging`) stops
+the API. A machine used for development now has to say so: `run dev` does.
+
+| Setting | Without it, in production |
+|---|---|
+| `SESSION_SECRET` | The API does not start. It signs sessions, previews and file links. |
+| `SMTP_HOST`, or `MAIL_TRANSPORT=disabled` | The API does not start. |
+| `HOST` | **Changed.** Both listen on `127.0.0.1` only. They used to accept connections from any machine. |
+
+- **Listen address.** Behind a proxy on the same machine, leave `HOST` empty. In
+  a container, or with the proxy elsewhere, set `HOST=0.0.0.0` and let the
+  firewall decide who reaches the ports.
+- **Email.** `SMTP_HOST` also needs `MAIL_FROM_EMAIL` and `WEB_PUBLIC_URL`, and
+  usually `SMTP_USERNAME` and `SMTP_PASSWORD`; `.env.example` explains each one.
+  Check them with `pnpm mail:test you@example.com` before opening to anybody.
+  Messages wait in `mail_messages`, encrypted with `SESSION_SECRET`: changing
+  the secret loses the ones still waiting. The table keeps who was written to
+  and what became of it for 30 days, and never the message.
+  With `MAIL_TRANSPORT=disabled`, resets and invitations are refused, and
+  operators get their password link from `operator:create`.
+- **Webhooks** go to public addresses only. One that points at this server or a
+  private network, by number or by name, is marked "Given up" after one attempt.
 
 ## Release setup: publishing only
 

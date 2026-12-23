@@ -42,6 +42,7 @@ const build = (over = {}) => {
   let ids = 0;
 
   const mailer = {
+    assertEnabled() {},
     send: async (message) => {
       if (over.sendFails) throw new Error('the queue is not there');
       state.sent.push(message);

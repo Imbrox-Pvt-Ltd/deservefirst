@@ -9,6 +9,7 @@ export * from './domain/address';
 export * from './domain/delivery';
 export * from './application/mailer';
 export * from './application/mail-queue';
+export * from './application/developer-mailbox';
 export * from './infrastructure/transports';
 export * from './infrastructure/smtp-settings';
 export * from './infrastructure/smtp-transport';

@@ -20,11 +20,13 @@ import { randomUUID } from 'node:crypto';
 
 import type { StoreId } from '@deservefirst/contracts';
 
+import { BlockedTargetError, guardedRequest, type GuardedRequest, type TargetPolicy } from '../net';
 import {
   applyAttempt,
   applyToSubscription,
   deliversTo,
   isListening,
+  MIN_SECRET_LENGTH,
   type WebhookDelivery,
   type WebhookSubscription,
 } from './webhook';
@@ -55,7 +57,7 @@ export type WebhookTransport = (request: {
   url: string;
   body: string;
   headers: Record<string, string>;
-}) => Promise<{ status: number | null; error: string | null }>;
+}) => Promise<{ status: number | null; error: string | null; refused?: boolean }>;
 
 export interface DeliveryOptions {
   readonly subscriptions: WebhookSubscriptionRepository;
@@ -191,13 +193,17 @@ export class WebhookDeliveryService {
    */
   async attempt(delivery: WebhookDelivery): Promise<WebhookDelivery> {
     const subscription = await this.options.subscriptions.findById(delivery.subscriptionId);
-    if (!subscription || !isListening(subscription)) {
+    // An empty key signs without complaint, and anybody could forge the result.
+    const unsigned = subscription !== null && subscription.secret.length < MIN_SECRET_LENGTH;
+    if (!subscription || !isListening(subscription) || unsigned) {
       const stopped: WebhookDelivery = {
         ...delivery,
         status: 'dead',
-        error: subscription
-          ? `the subscription is ${subscription.status}`
-          : 'the subscription was removed',
+        error: !subscription
+          ? 'the subscription was removed'
+          : unsigned
+            ? 'the subscription has no signing secret — remove it and add it again'
+            : `the subscription is ${subscription.status}`,
         nextAttemptAt: null,
       };
       await this.options.deliveries.save(stopped);
@@ -221,6 +227,7 @@ export class WebhookDeliveryService {
     const next = applyAttempt(delivery, {
       responseStatus: response.status,
       error: response.error,
+      refused: response.refused,
       at,
     });
     await this.options.deliveries.save(next);
@@ -260,33 +267,34 @@ export class WebhookDeliveryService {
 }
 
 /**
- * The real transport: fetch, with a timeout and no redirect following.
+ * The real transport: one guarded request, and no redirect following.
  *
  * Redirects are not followed on purpose. The signature was computed for one
  * destination, and quietly re-sending a signed customer payload to wherever a
  * redirect points is how a compromised DNS record becomes a data leak.
  */
-export function httpTransport(timeoutMs = 10_000): WebhookTransport {
+export function httpTransport(
+  options: TargetPolicy & Partial<Pick<GuardedRequest, 'timeoutMs' | 'resolve'>> = {},
+): WebhookTransport {
   return async ({ url, body, headers }) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-
     try {
-      const response = await fetch(url, {
+      const response = await guardedRequest(new URL(url), {
+        ...options,
+        timeoutMs: options.timeoutMs ?? 10_000,
         method: 'POST',
+        headers: { 'user-agent': 'DeserveFirst-Webhooks/1.0', ...headers },
         body,
-        headers,
-        redirect: 'manual',
-        signal: controller.signal,
       });
-      return { status: response.status, error: null };
+      // Only the status is of interest, and the rest could be endless.
+      response.on('error', () => {});
+      response.destroy();
+      return { status: response.statusCode ?? null, error: null };
     } catch (error) {
       return {
         status: null,
         error: error instanceof Error ? error.message : 'the request failed',
+        refused: error instanceof BlockedTargetError,
       };
-    } finally {
-      clearTimeout(timer);
     }
   };
 }

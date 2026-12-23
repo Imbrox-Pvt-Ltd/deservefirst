@@ -84,3 +84,19 @@ test('ordinary public addresses are NOT blocked', () => {
     assert.equal(blocked(address), null, address);
   }
 });
+
+test('IPv6 is read as numbers, so no spelling of an address gets past', () => {
+  const six = (address) => blockedAddressReason(address, 6);
+  for (const [address, reason] of [
+    ['0:0:0:0:0:0:0:1', 'loopback'], ['0:0:0:0:0:ffff:127.0.0.1', 'loopback'], ['::ffff:0:7f00:1', 'loopback'],
+    ['::127.0.0.1', 'loopback'], ['64:ff9b::10.0.0.1', 'private'], ['2002:c0a8:101::1', 'private'],
+    ['fe80::1%en0', 'link-local'], ['fec0::1', 'private'], ['2001:db8::1', 'reserved'], ['2001::1', 'reserved'],
+    ['100::1', 'reserved'], ['not-an-address', 'reserved'],
+  ]) {
+    assert.equal(six(address), reason, address);
+  }
+  for (const address of ['2606:4700:4700::1111', '2001:4860:4860::8888', '64:ff9b::808:808', '::ffff:8.8.8.8']) {
+    assert.equal(six(address), null, address);
+  }
+  assert.equal(blockedAddressReason('168.63.129.16', 4), 'cloud-metadata');
+});

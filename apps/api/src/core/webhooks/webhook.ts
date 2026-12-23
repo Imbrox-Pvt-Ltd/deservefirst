@@ -16,6 +16,8 @@
  * Layer: core (pure).
  */
 
+import { assertTargetAllowed, isInternalHostname, type TargetPolicy } from '../net';
+
 export type DeliveryStatus = 'pending' | 'delivered' | 'failed' | 'dead';
 export type SubscriptionStatus = 'active' | 'paused' | 'disabled';
 
@@ -61,6 +63,8 @@ export class WebhookError extends Error {
   constructor(
     readonly field: string,
     detail: string,
+    /** The i18n key a screen says instead of the sentence above it. */
+    readonly reason?: string,
   ) {
     super(`${field}: ${detail}`);
     this.name = 'WebhookError';
@@ -85,31 +89,62 @@ export function backoffSeconds(attempt: number): number {
   return 30 * 4 ** Math.max(0, attempt - 1);
 }
 
-export function assertSubscriptionValid(subscription: WebhookSubscription): void {
+/**
+ * Refuses an address the platform will not deliver to.
+ *
+ * What can be known from the text: the scheme, an address written as numbers,
+ * and names that only exist inside a network. Where a public name really leads
+ * is only known at delivery, and is checked there.
+ */
+export function assertWebhookUrlValid(url: string, policy: TargetPolicy = {}): void {
   let parsed: URL;
   try {
-    parsed = new URL(subscription.url);
+    parsed = new URL(url);
   } catch {
-    throw new WebhookError('url', 'must be an absolute URL');
+    throw new WebhookError('url', 'must be an absolute URL', 'webhooks.error.notAUrl');
   }
 
-  if (parsed.protocol !== 'https:' && !isLoopback(parsed.hostname)) {
-    // Plain HTTP would put a signed payload — and often customer data — on the
-    // wire in clear. Loopback is allowed because that is where development
-    // receivers live, and refusing it would push people to disable the check.
-    throw new WebhookError('url', 'must use https, except on localhost for development');
+  // Loopback only where development asked for it, and then without a
+  // certificate, which nobody has for their own laptop.
+  const loopback = /^(localhost|.+\.localhost|127(\.\d+){3}|\[::1\])$/.test(parsed.hostname);
+  if (loopback && policy.allowLoopback && /^https?:$/.test(parsed.protocol)) return;
+
+  let internal = isInternalHostname(parsed.hostname);
+  try {
+    assertTargetAllowed(parsed);
+  } catch {
+    internal = true;
   }
+  if (internal) {
+    throw new WebhookError(
+      'url',
+      'must be on the public internet, not on this server or a private network',
+      'webhooks.error.internalAddress',
+    );
+  }
+
+  if (parsed.protocol !== 'https:') {
+    // Plain HTTP would put a signed payload — and often customer data — on the
+    // wire in clear.
+    throw new WebhookError('url', 'must use https', 'webhooks.error.notHttps');
+  }
+}
+
+/** A secret worth signing with. Shorter means missing, or not one we made. */
+export const MIN_SECRET_LENGTH = 32;
+
+export function assertSubscriptionValid(
+  subscription: WebhookSubscription,
+  policy: TargetPolicy = {},
+): void {
+  assertWebhookUrlValid(subscription.url, policy);
 
   if (subscription.eventType.trim().length === 0) {
     throw new WebhookError('eventType', 'is required');
   }
-  if (subscription.secret.length < 32) {
+  if (subscription.secret.length < MIN_SECRET_LENGTH) {
     throw new WebhookError('secret', 'must be at least 32 characters');
   }
-}
-
-function isLoopback(hostname: string): boolean {
-  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
 }
 
 /**
@@ -139,6 +174,8 @@ export function isRetryable(responseStatus: number | null): boolean {
 export interface AttemptOutcome {
   readonly responseStatus: number | null;
   readonly error: string | null;
+  /** This platform would not send it, so trying again changes nothing. */
+  readonly refused?: boolean;
   readonly at: Date;
 }
 
@@ -169,7 +206,7 @@ export function applyAttempt(
     deliveredAt: null,
   };
 
-  if (!isRetryable(outcome.responseStatus) || attempts >= MAX_ATTEMPTS) {
+  if (outcome.refused || !isRetryable(outcome.responseStatus) || attempts >= MAX_ATTEMPTS) {
     // Dead, not failed: "failed" invites an automatic retry somewhere, and this
     // is the state that means a human has to look.
     return { ...base, status: 'dead', nextAttemptAt: null };

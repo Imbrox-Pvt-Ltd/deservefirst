@@ -22,7 +22,8 @@
  * Layer: core.
  */
 
-import { WebhookError } from './webhook';
+import type { TargetPolicy } from '../net';
+import { assertWebhookUrlValid, WebhookError } from './webhook';
 
 export type DeliveryTargetKind = 'https' | 'pubsub' | 'eventbridge';
 
@@ -51,20 +52,11 @@ const EVENT_BUS_ARN = /^arn:aws[a-z-]*:events:[a-z0-9-]+:\d{12}:event-bus\/[\w.-
  * times, and dead-letters — and the person who typed it has long since closed
  * the tab.
  */
-export function assertTargetValid(target: DeliveryTarget): void {
+export function assertTargetValid(target: DeliveryTarget, policy: TargetPolicy = {}): void {
   switch (target.kind) {
-    case 'https': {
-      let parsed: URL;
-      try {
-        parsed = new URL(target.url);
-      } catch {
-        throw new WebhookError('url', 'must be an absolute URL');
-      }
-      if (parsed.protocol !== 'https:' && !isLoopback(parsed.hostname)) {
-        throw new WebhookError('url', 'must use https, except on localhost for development');
-      }
+    case 'https':
+      assertWebhookUrlValid(target.url, policy);
       return;
-    }
 
     case 'pubsub': {
       if (!PROJECT_ID.test(target.projectId)) {
@@ -112,10 +104,6 @@ export function describeTarget(target: DeliveryTarget): string {
  */
 export function signsPayload(target: DeliveryTarget): boolean {
   return target.kind === 'https';
-}
-
-function isLoopback(hostname: string): boolean {
-  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
 }
 
 /**

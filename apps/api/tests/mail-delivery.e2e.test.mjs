@@ -38,6 +38,8 @@ describe('email, end to end', { skip: OWN_API_WANTED ? false : skipNote('mail de
     writeFileSync(join(folder, 'ca.pem'), certificate.cert);
     smtp = await startFakeSmtp({ certificate, login: LOGIN });
     env = {
+      // As deployed: production, so nothing here leans on a development allowance.
+      NODE_ENV: 'production', SESSION_SECRET: 'e2e-only-e2e-only-e2e-only-e2e-only',
       MAIL_TRANSPORT: 'smtp', SMTP_HOST: 'localhost', SMTP_PORT: String(smtp.port), SMTP_TLS: 'starttls',
       SMTP_USERNAME: LOGIN.user, SMTP_PASSWORD: LOGIN.pass, SMTP_SEND_TIMEOUT_SECONDS: '4', SMTP_CONNECT_TIMEOUT_SECONDS: '4',
       MAIL_FROM_EMAIL: 'no-reply@shop.test', MAIL_FROM_NAME: 'DeserveFirst', WEB_PUBLIC_URL: LINKS,
@@ -174,6 +176,7 @@ describe('email, end to end', { skip: OWN_API_WANTED ? false : skipNote('mail de
       [['ops@example.test'], { SMTP_PASSWORD: 'smtp-pass-wrong' }, /auth \(server code 535\)[\s\S]*SMTP_PASSWORD/],
       [['ops@example.test'], { NODE_EXTRA_CA_CERTS: '' }, /certificate:/],
       [['ops@example.test'], { SMTP_PORT: '1' }, /connection:/],
+      [['ops@example.test'], { MAIL_TRANSPORT: 'disabled' }, /MAIL_TRANSPORT=disabled/],
       [['ops@example.test'], { SMTP_HOST: '', MAIL_TRANSPORT: '' }, /SMTP_HOST is not set/],
       [['a@b.com,c@d.com'], {}, /not an email address/],
       [[], {}, /Usage/],

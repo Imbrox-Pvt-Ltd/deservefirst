@@ -21,7 +21,6 @@ import {
   OAuthError,
   assertAppValid,
   assertChallengeValid,
-  assertRedirectUriValid,
   assertInstallTransition,
   assertInstallable,
   assertPublishable,
@@ -57,6 +56,8 @@ export interface AppServicePorts {
   readonly apps: SqlAppRepository;
   /** Every scope the installed modules declare, keyed for lookup. */
   readonly scopeCatalog: () => readonly ScopeCatalogEntry[];
+  /** Refuses a webhook address the platform would not deliver to. */
+  readonly assertWebhookUrl: (url: string) => void;
   readonly publish: (event: { type: string; payload: Record<string, unknown> }) => Promise<void>;
   /**
    * Restricted scopes the platform has approved for one app.
@@ -169,11 +170,20 @@ export class AppService {
       version: 1,
     };
     assertAppValid(app);
-    if (app.webhookUrl) assertRedirectUriValid(app.webhookUrl);
+    this.assertWebhookUrl(app.webhookUrl);
 
     await this.ports.apps.insertApp(app);
     // Both returned exactly once. There is no endpoint that shows either again.
     return { app, clientSecret, webhookSecret };
+  }
+
+  private assertWebhookUrl(url: string | null): void {
+    if (!url) return;
+    this.ports.assertWebhookUrl(url);
+    const { hash, username, password } = new URL(url);
+    if (hash || username || password) {
+      throw new AppRuleError('webhookUrl', 'must not contain a fragment or credentials');
+    }
   }
 
   async appsForPartner(partnerId: string): Promise<readonly App[]> {
@@ -213,6 +223,7 @@ export class AppService {
       version: changes.version,
     };
     assertAppValid(next);
+    if (changes.webhookUrl !== undefined) this.assertWebhookUrl(next.webhookUrl);
 
     if (next.status === 'published' && current.status !== 'published') {
       // The restricted mark was decoration until this: an app could ask every

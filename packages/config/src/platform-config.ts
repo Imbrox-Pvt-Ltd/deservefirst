@@ -54,8 +54,42 @@ function integer(name: string, fallback: number): number {
   return parsed;
 }
 
+/**
+ * The environment, or a refusal to guess it.
+ *
+ * Every safeguard is relaxed by the word `development`, never by a missing
+ * one: a server where nobody set this is a server, and has to be safe. `prod`
+ * or `staging` is a word somebody meant something by, so it stops the start.
+ */
+export function platformEnv(value: string | undefined): PlatformConfig['env'] {
+  const env = value?.trim() || 'production';
+  if (env === 'development' || env === 'test' || env === 'production') return env;
+  throw new Error(
+    `NODE_ENV is "${env}". Use production for anything other people can reach, or development or test.`,
+  );
+}
+
+/**
+ * The address to listen on: this machine, unless `HOST` names another.
+ *
+ * A development process hands out password-reset links to anybody who can
+ * reach it, so it does not leave this machine. What other people can reach
+ * runs with NODE_ENV=production.
+ */
+export function listenHost(env: Readonly<Record<string, string | undefined>>): string {
+  const host = env.HOST?.trim() || '127.0.0.1';
+  const local = host === 'localhost' || host === '::1' || /^127(\.\d+){3}$/.test(host);
+  if (!local && platformEnv(env.NODE_ENV) !== 'production') {
+    throw new Error(
+      `HOST is ${host}, which other machines can reach, and NODE_ENV is not production. ` +
+        'Set NODE_ENV=production, or remove HOST.',
+    );
+  }
+  return host;
+}
+
 export function loadPlatformConfig(): PlatformConfig {
-  const env = (process.env.NODE_ENV ?? 'development') as PlatformConfig['env'];
+  const env = platformEnv(process.env.NODE_ENV);
 
   return {
     env,

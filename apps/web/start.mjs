@@ -58,15 +58,32 @@ const apiUrl =
   file.API_URL ??
   `http://127.0.0.1:${process.env.API_PORT ?? file.API_PORT ?? '5100'}`;
 
+// This machine only, unless told otherwise. The API reads the same variable.
+const host = process.env.HOST?.trim() || file.HOST || '127.0.0.1';
+/**
+ * The same address by the name Next compares redirects against. Given the
+ * number, it answers a visitor on 127.0.0.1 with a redirect to `localhost`,
+ * where their session cookie is not sent. IPv4 first, so the name can only
+ * mean the number.
+ */
+const loopback = host === '127.0.0.1';
+
 const mode = process.argv[2] === 'dev' ? 'dev' : 'start';
 
 const child = spawn(
   process.execPath,
-  [join(here, 'node_modules', 'next', 'dist', 'bin', 'next'), mode, '--port', String(port)],
+  [join(here, 'node_modules', 'next', 'dist', 'bin', 'next'), mode, '--port', String(port), '--hostname', loopback ? 'localhost' : host],
   {
     cwd: here,
     stdio: 'inherit',
-    env: { ...process.env, API_URL: apiUrl, PORT: String(port) },
+    env: {
+      ...process.env,
+      API_URL: apiUrl,
+      PORT: String(port),
+      ...(loopback
+        ? { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --dns-result-order=ipv4first`.trim() }
+        : {}),
+    },
   },
 );
 

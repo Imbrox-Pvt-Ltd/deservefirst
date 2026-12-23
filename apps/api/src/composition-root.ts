@@ -103,6 +103,7 @@ import {
   createMailTransport,
   mailConfigFromEnv,
 } from './core/mail';
+import { loopbackAllowed } from './core/net';
 import { platformManifest } from './core/platform.manifest';
 import { AccessEvaluator, AuthService, MfaService, PlatformTenancyService, VerificationService } from './auth/application';
 import {
@@ -144,6 +145,7 @@ import {
   SqlWebhookSubscriptionRepository,
   WebhookDeliveryService,
   buildRouteRegistry,
+  assertWebhookUrlValid,
   httpTransport,
   webhooksController,
   createToolkitPorts,
@@ -607,7 +609,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * on the first merchant upload.
    */
   const storageConfig = storageConfigFromEnv();
-  registerStorageProvider('local', (config) => new LocalStorageProvider(config));
+  registerStorageProvider('local', (storage) =>
+    new LocalStorageProvider(storage, resolveSessionSecret(config.env)),
+  );
   registerStorageProvider('s3', (config) => new S3StorageProvider(config));
   const storageProvider = createStorageProvider(storageConfig);
   /** Pass the file's `contentVersion` too: without it the address is not cached for long. */
@@ -845,7 +849,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       console.error('[app-logs] flush failed', error);
     },
   });
+  const webhookLoopback = loopbackAllowed(config.env, process.env.DF_WEBHOOK_ALLOW_LOOPBACK);
+  const assertWebhookUrl = (url: string) =>
+    assertWebhookUrlValid(url, { allowLoopback: webhookLoopback });
   const appService = new AppService({
+    assertWebhookUrl,
     apps: appRecords,
     scopeCatalog,
     publish: async (event) => {
@@ -1555,7 +1563,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const webhooks = new WebhookDeliveryService({
     subscriptions: webhookSubscriptions,
     deliveries: webhookDeliveries,
-    transport: httpTransport(),
+    transport: httpTransport({ allowLoopback: webhookLoopback }),
     isModuleAvailable: (storeId, moduleId) => moduleState.isEnabledForStore(storeId, moduleId),
     isStoreSuspended,
   });
@@ -2897,6 +2905,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     billing: billingService,
     functions: functionRegistry,
     appReview: new AppReviewService({
+      assertWebhookUrl,
       apps: appRecords,
       scopeCatalog,
       publish: async (event) => {
@@ -2910,6 +2919,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       },
     }),
     appSuspension: new AppSuspensionService({
+      assertWebhookUrl,
       apps: appRecords,
       scopeCatalog,
       publish: async (event) => {
@@ -3423,6 +3433,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         moduleState,
         deliveries: webhookDeliveries,
         subscriptions: webhookSubscriptions,
+        allowLoopback: webhookLoopback,
         webhooks,
         drainWebhooks,
       }),
@@ -3455,15 +3466,17 @@ export function newRequestId(): string {
  * of "flaky login" nobody stops to diagnose.
  */
 export function resolveSessionSecret(env: string): string {
+  const development = 'development-secret-not-for-production';
   const configured = process.env.SESSION_SECRET?.trim();
-  if (configured) return configured;
 
-  if (env === 'production') {
+  // The development default is in this file, so setting it is not setting one.
+  if (env === 'production' && (!configured || configured === development)) {
     throw new Error(
-      'SESSION_SECRET is not set. Sessions are signed with it, so the platform ' +
-        'will not start in production without one.',
+      'SESSION_SECRET is not set. Sessions, previews and file links are signed with it, so the ' +
+        'platform will not start in production without one. An unset NODE_ENV counts as ' +
+        'production; on your own machine, set NODE_ENV=development.',
     );
   }
 
-  return 'development-secret-not-for-production';
+  return configured || development;
 }

@@ -48,6 +48,8 @@ export async function startOwnApi(suffix, extra = {}) {
     cwd: ROOT,
     env: {
       ...process.env,
+      // Said, because saying nothing means production.
+      NODE_ENV: 'development',
       DATABASE_URL: database,
       API_PORT: String(port),
       API_URL: url,

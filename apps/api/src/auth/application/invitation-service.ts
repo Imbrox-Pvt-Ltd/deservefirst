@@ -177,6 +177,9 @@ export class InvitationService {
       }
     }
 
+    // Before anything is written, so nobody is left invited by an email that was never sent.
+    this.mailer.assertEnabled();
+
     const userId = existing?.id ?? (await this.ports.createUser(email)).id;
     const membershipId = this.ports.newId();
 

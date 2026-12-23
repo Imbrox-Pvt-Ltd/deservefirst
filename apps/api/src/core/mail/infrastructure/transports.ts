@@ -9,7 +9,8 @@
  */
 
 import type { MailTransport } from '../application/mailer';
-import { MailConfigError, smtpSettings, type MailConfig } from './smtp-settings';
+import { MailConfigError, MailDisabledError } from '../domain/mail';
+import { smtpSettings, type MailConfig } from './smtp-settings';
 import { SmtpTransport } from './smtp-transport';
 
 /** Captures. The developer reads what would have been sent. */
@@ -22,17 +23,42 @@ export class MemoryTransport implements MailTransport {
 }
 
 /**
+/** Sends nothing and says so. The only way production runs without a mail server. */
+export class DisabledTransport implements MailTransport {
+  readonly mode = 'disabled' as const;
+
+  async send(): Promise<string | null> {
+    throw new MailDisabledError();
+  }
+}
+
+/**
  * `smtp` when asked for it or when a host is set; `memory` otherwise.
  *
  * A host without `MAIL_TRANSPORT` still means smtp — somebody who has gone to
  * the trouble of setting a host wants their mail delivered, and reading that as
  * "local development" would swallow it.
+ *
+ * Production never falls back to capturing. A platform that accepts a password
+ * reset and keeps the email to itself looks exactly like one that works, so it
+ * does not start until somebody has said where mail goes, or that it does not.
  */
-export function createMailTransport(config: MailConfig): SmtpTransport | MemoryTransport {
+export function createMailTransport(
+  config: MailConfig,
+): SmtpTransport | MemoryTransport | DisabledTransport {
   const asked = config.transport?.trim().toLowerCase() ?? '';
+  if (asked === 'disabled') return new DisabledTransport();
+
   const hasHost = Boolean(config.smtpHost?.trim());
+  if (config.env === 'production' && !hasHost) {
+    throw new MailConfigError(
+      'Email is not configured. Set SMTP_HOST, or set MAIL_TRANSPORT=disabled to run without ' +
+        'email: password resets, invitations and confirmations are then refused. An unset NODE_ENV ' +
+        'counts as production.',
+    );
+  }
   if (asked !== '' && asked !== 'smtp' && asked !== 'memory') {
-    throw new MailConfigError('MAIL_TRANSPORT must be smtp or memory.');
+    throw new MailConfigError('MAIL_TRANSPORT must be smtp, memory or disabled.');
   }
   if (asked === 'memory' && hasHost) {
     throw new MailConfigError('MAIL_TRANSPORT=memory and SMTP_HOST contradict each other. Remove one.');

@@ -48,12 +48,15 @@ export async function sendTestEmail(args, env = process.env, print = console.log
 
   const require = createRequire(import.meta.url);
   const mail = require(join(dist, 'core/mail/index.js'));
-  const { branding } = require(join(ROOT, 'packages/config/dist/index.js'));
+  const { branding, platformEnv } = require(join(ROOT, 'packages/config/dist/index.js'));
 
   const to = mail.mailbox(names[0]);
   if (!to) throw new Error('That is not an email address mail can be sent to.');
 
-  const config = mail.mailConfigFromEnv(env, env.NODE_ENV?.trim() || 'development');
+  const config = mail.mailConfigFromEnv(env, platformEnv(env.NODE_ENV));
+  if (config.transport?.trim().toLowerCase() === 'disabled') {
+    throw new Error('MAIL_TRANSPORT=disabled, so this platform sends no email. See .env.example.');
+  }
   if (!config.smtpHost?.trim() && config.transport?.trim().toLowerCase() !== 'smtp') {
     throw new Error('SMTP_HOST is not set, so this platform sends no email. See .env.example.');
   }

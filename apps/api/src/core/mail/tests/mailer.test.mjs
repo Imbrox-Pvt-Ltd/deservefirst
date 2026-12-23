@@ -15,6 +15,9 @@ import {
   assertSendable,
   invitationTemplate,
   mailLanguage,
+  createMailTransport,
+  isLocalCaller,
+  mailboxExists,
   normalizeRecipients,
   passwordResetTemplate,
   verifyEmailTemplate,
@@ -187,4 +190,44 @@ test('a name cannot put markup in the message or lines in its header', () => {
   assert.ok(template.html.includes('&lt;img src=x onerror=&quot;a()&quot;&gt;'));
   assert.ok(!/[\r\n]/.test(template.subject));
   assert.match(template.subject, /^Eve' Bcc: x@y\.com invited you to /);
+});
+
+// --- production --------------------------------------------------------------
+
+test('production does not start until somebody says where mail goes', () => {
+  const production = (config) => createMailTransport({ env: 'production', ...config });
+  for (const config of [{}, { transport: 'memory' }, { transport: 'smtp' }, { transport: 'log' }]) {
+    assert.throws(() => production(config), (e) => e.name === 'MailConfigError' && /Email is not configured/.test(e.message), JSON.stringify(config));
+  }
+  const smtp = { smtpHost: 'mail.example.test', fromEmail: 'a@example.test', webPublicUrl: 'https://admin.example.test' };
+  assert.equal(production(smtp).mode, 'smtp');
+  // Off means off, whatever else is set.
+  assert.equal(production({ ...smtp, transport: 'disabled' }).mode, 'disabled');
+  assert.equal(production({ transport: 'disabled' }).mode, 'disabled');
+});
+
+test('with email off, every send is refused and startup says so', async () => {
+  const warnings = [];
+  const mailer = new Mailer(createMailTransport({ transport: 'disabled' }), {
+    newId: () => 'm', now: () => new Date(), warn: (line) => warnings.push(line), info: () => {},
+  });
+  assert.match(warnings.join(), /EMAIL IS TURNED OFF/);
+  await assert.rejects(mailer.send(message()), (e) => e.reason === 'mail.error.disabled' && e.status === 422);
+  assert.throws(() => mailer.assertEnabled(), /turned off/);
+});
+
+test('the mailbox exists only where somebody said development, and nothing is sent', () => {
+  assert.equal(mailboxExists('development', 'memory'), true);
+  assert.equal(mailboxExists('test', 'memory'), true);
+  for (const env of [undefined, '', 'production', 'staging', 'dev']) assert.equal(mailboxExists(env, 'memory'), false);
+  for (const mode of ['smtp', 'disabled']) assert.equal(mailboxExists('development', mode), false);
+});
+
+test('the mailbox answers this machine, and a header cannot say otherwise', () => {
+  assert.equal(isLocalCaller('127.0.0.1', undefined), true);
+  assert.equal(isLocalCaller('::ffff:127.0.0.1', '::1'), true);
+  assert.equal(isLocalCaller('192.168.1.9', '127.0.0.1'), false);
+  assert.equal(isLocalCaller('127.0.0.1', '203.0.113.9'), false);
+  assert.equal(isLocalCaller('127.0.0.1', '127.0.0.1, 203.0.113.9'), false);
+  assert.equal(isLocalCaller(undefined, undefined), false);
 });

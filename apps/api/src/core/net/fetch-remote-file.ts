@@ -36,12 +36,14 @@
  * Layer: core.
  */
 
-import { lookup as dnsLookup } from 'node:dns';
-import { isIP } from 'node:net';
-import { request as httpRequest, type ClientRequest, type IncomingMessage } from 'node:http';
-import { request as httpsRequest } from 'node:https';
+import type { IncomingMessage } from 'node:http';
 
-import { blockedAddressMessage, blockedAddressReason } from './private-address';
+import {
+  assertTargetAllowed,
+  BlockedTargetError,
+  guardedRequest,
+  RequestTimeoutError,
+} from './guarded-request';
 
 export interface RemoteFile {
   readonly body: Buffer;
@@ -85,114 +87,44 @@ export class RemoteFetchRefused extends Error {
 const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_MAX_REDIRECTS = 3;
 
-/**
- * A DNS lookup that refuses an address this platform will not connect to.
- *
- * **This is the load-bearing part.** Node lets a request supply its own
- * `lookup`, and the socket uses the address this returns — so a check here is
- * a check on the address the connection will actually use. Resolving
- * separately and then connecting by hostname would leave the rebinding window
- * open, which is the difference between a check and the appearance of one.
- */
-function guardedLookup(
-  hostname: string,
-  options: { all?: boolean; family?: number },
-  callback: (
-    error: NodeJS.ErrnoException | null,
-    address?: string | { address: string; family: number }[],
-    family?: number,
-  ) => void,
-): void {
-  /**
-   * Always resolved with `all`, whatever the caller asked for.
-   *
-   * Refusing when ANY answer is blocked is the right severity: a name that
-   * answers with a public address and a private one is a name being used to
-   * reach the private one, and taking only the first would let the order of a
-   * DNS response decide whether the check runs.
-   */
-  dnsLookup(hostname, { all: true, ...(options.family ? { family: options.family } : {}) }, (error, addresses) => {
-    if (error) return callback(error);
-
-    for (const entry of addresses) {
-      const reason = blockedAddressReason(entry.address, entry.family === 6 ? 6 : 4);
-      if (reason) {
-        const refusal: NodeJS.ErrnoException = new Error(
-          `${hostname} resolves to ${entry.address} — ${blockedAddressMessage(reason)}`,
-        );
-        refusal.code = 'DF_BLOCKED_ADDRESS';
-        return callback(refusal);
-      }
-    }
-
-    const first = addresses[0];
-    if (!first) {
-      const empty: NodeJS.ErrnoException = new Error(`${hostname} did not resolve`);
-      empty.code = 'ENOTFOUND';
-      return callback(empty);
-    }
-
-    // Answer in the shape the caller asked for: the agent passes `all` through
-    // from its own options and expects the matching callback arity.
-    return options.all ? callback(null, addresses) : callback(null, first.address, first.family);
-  });
-}
-
 /** One hop. Returns either the response or where it points next. */
-function hop(
+async function hop(
   url: URL,
   timeoutMs: number,
 ): Promise<{ kind: 'response'; response: IncomingMessage } | { kind: 'redirect'; to: string }> {
-  return new Promise((resolve, reject) => {
-    const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
-
-    const request: ClientRequest = send(
-      url,
-      {
-        method: 'GET',
-        lookup: guardedLookup as never,
-        timeout: timeoutMs,
-        headers: {
-          // Named honestly. A server refusing this is a server that has decided
-          // not to serve importers, which is its right.
-          'user-agent': 'DeserveFirst-Import/1.0',
-          accept: 'image/*',
-        },
+  let response: IncomingMessage;
+  try {
+    response = await guardedRequest(url, {
+      method: 'GET',
+      timeoutMs,
+      headers: {
+        // Named honestly. A server refusing this is a server that has decided
+        // not to serve importers, which is its right.
+        'user-agent': 'DeserveFirst-Import/1.0',
+        accept: 'image/*',
       },
-      (response) => {
-        const status = response.statusCode ?? 0;
-
-        if (status >= 300 && status < 400 && response.headers.location) {
-          response.resume();
-          resolve({ kind: 'redirect', to: response.headers.location });
-          return;
-        }
-
-        if (status < 200 || status >= 300) {
-          response.resume();
-          reject(new RemoteFetchRefused('status', `that address answered ${status}`));
-          return;
-        }
-
-        resolve({ kind: 'response', response });
-      },
-    );
-
-    request.on('timeout', () => {
-      request.destroy();
-      reject(new RemoteFetchRefused('timeout', `that address did not answer within ${timeoutMs / 1000}s`));
     });
+  } catch (error) {
+    throw refusalFrom(error);
+  }
 
-    request.on('error', (error: NodeJS.ErrnoException) => {
-      if (error.code === 'DF_BLOCKED_ADDRESS') {
-        reject(new RemoteFetchRefused('blocked-address', error.message));
-        return;
-      }
-      reject(new RemoteFetchRefused('unreachable', `that address could not be reached: ${error.message}`));
-    });
+  const status = response.statusCode ?? 0;
+  if (status >= 300 && status < 400 && response.headers.location) {
+    response.destroy();
+    return { kind: 'redirect', to: response.headers.location };
+  }
+  if (status < 200 || status >= 300) {
+    response.destroy();
+    throw new RemoteFetchRefused('status', `that address answered ${status}`);
+  }
+  return { kind: 'response', response };
+}
 
-    request.end();
-  });
+function refusalFrom(error: unknown): RemoteFetchRefused {
+  const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof BlockedTargetError) return new RemoteFetchRefused('blocked-address', message);
+  if (error instanceof RequestTimeoutError) return new RemoteFetchRefused('timeout', message);
+  return new RemoteFetchRefused('unreachable', `that address could not be reached: ${message}`);
 }
 
 /**
@@ -315,30 +247,12 @@ function parseHttpUrl(raw: string): URL {
     throw new RemoteFetchRefused('scheme', `${url.protocol} addresses cannot be fetched — use http or https`);
   }
 
-  /**
-   * A URL whose host is already an ADDRESS never reaches the guarded lookup.
-   *
-   * Node resolves a hostname through `lookup` and connects straight to a
-   * literal, so `http://169.254.169.254/` — the metadata service, the most
-   * valuable target there is — would have gone out unchecked. The lookup guard
-   * is still the load-bearing one for names, because a name can change between
-   * a check and a connection; a literal cannot, so checking it here is both
-   * sound and complete.
-   *
-   * **This was a real hole, and it was open until the tests connected to a real
-   * socket.** A mocked `http.request` would have proved the lookup path and
-   * said nothing about the case that skips it.
-   */
-  const literal = url.hostname.replace(/^\[|\]$/g, '');
-  const family = isIP(literal);
-  if (family !== 0) {
-    const reason = blockedAddressReason(literal, family === 6 ? 6 : 4);
-    if (reason) {
-      throw new RemoteFetchRefused(
-        'blocked-address',
-        `${literal} — ${blockedAddressMessage(reason)}`,
-      );
-    }
+  // Before any connection, so the cheap refusal comes first. The request
+  // checks it again, which is what makes forgetting this harmless.
+  try {
+    assertTargetAllowed(url);
+  } catch (error) {
+    throw refusalFrom(error);
   }
 
   return url;

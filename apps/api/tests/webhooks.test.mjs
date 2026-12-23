@@ -196,12 +196,20 @@ test('a working endpoint clears the failure count; a broken one is disabled', ()
 
 // --- validation ------------------------------------------------------------
 
-test('an endpoint must be https, except on localhost', () => {
+test('an endpoint must be https, and on this machine only where development says so', () => {
   assert.throws(() => assertSubscriptionValid(subscription({ url: 'http://example.test/hook' })), /https/);
-  // Loopback is allowed, because refusing it pushes people to disable the check.
-  assert.doesNotThrow(() =>
-    assertSubscriptionValid(subscription({ url: 'http://localhost:9999/hook' })),
-  );
+  const at = (url, policy) => () => assertSubscriptionValid(subscription({ url }), policy);
+  assert.doesNotThrow(at('https://hooks.example.com/in'));
+  for (const url of [
+    'http://localhost:9999/hook', 'https://127.0.0.1/', 'https://[::1]/', 'https://10.0.0.5/',
+    'https://169.254.169.254/latest', 'https://2130706433/', 'https://[::ffff:10.0.0.1]/',
+    'https://redis/', 'https://db.internal/', 'https://printer.local./',
+  ]) {
+    assert.throws(at(url), (e) => e.reason === 'webhooks.error.internalAddress' && e.status === 422, url);
+  }
+  assert.doesNotThrow(at('http://localhost:9999/hook', { allowLoopback: true }));
+  // This machine, and not the network it is on.
+  assert.throws(at('https://10.0.0.5/', { allowLoopback: true }), /public internet/);
   assert.throws(() => assertSubscriptionValid(subscription({ url: 'not a url' })), /absolute URL/);
 });
 
@@ -444,4 +452,39 @@ test('what a store had waiting leaves ten a minute, oldest first', async () => {
     ({ delivery }) => (delivery.nextAttemptAt - new Date('2026-01-01T00:00:00Z')) / 60_000,
   );
   assert.deepEqual(minutes, [...Array(10).fill(0), ...Array(10).fill(1), ...Array(3).fill(2)]);
+});
+
+// --- destinations the platform refuses ---------------------------------------
+
+test('a refused destination is recorded once, and not tried again', async () => {
+  const { httpTransport } = await import('../dist/core/webhooks/index.js');
+  let lookups = 0;
+  const { service, rows, subs } = harness(
+    httpTransport({
+      resolve: (_name, _options, done) => {
+        lookups += 1;
+        done(null, [{ address: '93.184.216.34', family: 4 }, { address: '10.0.0.5', family: 4 }]);
+      },
+    }),
+  );
+  subs.set('sub-1', subscription({ url: 'https://rebind.example.com/in' }));
+  rows.set('d', { storeId: 's', delivery: delivery({ id: 'd', status: 'pending' }) });
+
+  await service.drain();
+  await service.drain();
+  const { status, attempts, error, nextAttemptAt } = rows.get('d').delivery;
+  assert.deepEqual([status, attempts, nextAttemptAt, lookups], ['dead', 1, null, 1]);
+  assert.match(error, /private network/);
+  assert.doesNotMatch(error, /10\.0\.0\.5/, 'what a name resolves to in here is not for them');
+});
+
+test('a subscription without a signing secret sends nothing', async () => {
+  for (const secret of ['', 'short']) {
+    const { service, rows, subs } = harness(async () => assert.fail('it was sent'));
+    subs.set('sub-1', subscription({ secret }));
+    rows.set('d', { storeId: 's', delivery: delivery({ id: 'd', status: 'pending' }) });
+    await service.drain();
+    assert.equal(rows.get('d').delivery.status, 'dead');
+    assert.match(rows.get('d').delivery.error, /no signing secret/);
+  }
 });

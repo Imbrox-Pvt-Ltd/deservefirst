@@ -10,13 +10,7 @@
 import { isIP } from 'node:net';
 
 import { headerText, mailbox } from '../domain/address';
-
-export class MailConfigError extends Error {
-  constructor(detail: string) {
-    super(`Email is not set up correctly. ${detail}`);
-    this.name = 'MailConfigError';
-  }
-}
+import { MailConfigError } from '../domain/mail';
 
 export interface MailConfig {
   /** The platform's environment. Anything but development and test is held to production's rules. */

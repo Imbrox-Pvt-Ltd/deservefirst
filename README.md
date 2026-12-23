@@ -13,7 +13,7 @@ cp .env.example .env             # MySQL/MariaDB for now — see docs/adr/0002
 pnpm platform db:sync            # create the schema from every module manifest
 pnpm platform seed               # org, entities, stores, products — and a storefront
 
-pnpm --filter @deservefirst/api run build && pnpm --filter @deservefirst/api start
+pnpm --filter @deservefirst/api run build && pnpm --filter @deservefirst/api run dev
 pnpm --filter @deservefirst/web dev          # http://localhost:3000
 ```
 
@@ -84,6 +84,8 @@ will not run on this platform, before you wire it up.
 | Variable | Default | What it does |
 |---|---|---|
 | `API_PORT` | `4000` | The port the API — admin **and** storefront — listens on. |
+| `NODE_ENV` | `production` | `development` on your own machine: `run dev` sets it. It allows a built-in session secret and the mailbox at `/dev/mail`. Unset means production, and any other word stops the API. |
+| `HOST` | `127.0.0.1` | The address the API and the admin listen on. The API takes one that other machines can reach only with `NODE_ENV=production`. |
 | `DF_THEME_ROOT` | `theme` | Where theme directories live. Relative to the **install root** (the directory holding `pnpm-workspace.yaml`), not to the working directory — `pnpm --filter` starts the process in `apps/api`, and a relative path resolved from there found no theme and answered "This theme is incomplete" on every request. |
 | `DF_STOREFRONT_HOST` | `stores.deservefirst.example` | The suffix under which a store answers on its own **platform subdomain**, `<handle>.<suffix>`. Set it to `localhost` to reach the seeded stores by handle at `http://acme-us.localhost:<port>/` as well as through their seeded domain row. Read by both the resolver and the theme editor's preview, so they cannot disagree. |
 | `DF_STOREFRONT_SCHEME` | `https` | Scheme for preview and canonical URLs. `http` in development. |
