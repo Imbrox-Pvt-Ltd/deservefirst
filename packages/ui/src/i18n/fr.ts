@@ -2372,7 +2372,7 @@ export const FR: Catalogue = {
   'organization.invitations.empty': 'Aucune invitation en attente.',
   'organization.invitations.role': 'Peut agir en tant que',
   'organization.invitations.sent.body':
-    'Nous avons écrit à {email}. Cette personne apparaîtra parmi vos collègues dès qu’elle aura accepté.',
+    'Un e-mail est en route vers {email}. Cette personne rejoindra vos collègues dès qu’elle aura accepté. Si l’adresse le refuse, l’invitation est retirée.',
   'organization.invitations.cannot': 'Votre accès ne permet pas d’inviter des personnes.',
   'organization.invitations.noRoles':
     'Cette organisation n’a aucun rôle à attribuer : il n’y a donc encore rien à quoi inviter quelqu’un.',

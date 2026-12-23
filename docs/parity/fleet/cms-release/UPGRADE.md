@@ -11,8 +11,8 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0009
-P migrate:status     # nine applied, none changed or missing
+P migrate            # applies 0003 to 0010
+P migrate:status     # ten applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
@@ -49,7 +49,7 @@ commands above.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0009 on an empty database
+P migrate            # applies 0001 to 0010 on an empty database
 ```
 
 No marks and no `db:sync`. Pages, blogs, files and the online store are on.
@@ -95,10 +95,18 @@ the API. A machine used for development now has to say so: `run dev` does.
 - **Listen address.** Behind a proxy on the same machine, leave `HOST` empty. In
   a container, or with the proxy elsewhere, set `HOST=0.0.0.0` and let the
   firewall decide who reaches the ports.
-- **Email.** Sending over SMTP is not built in this release: with `SMTP_HOST` set
-  the API starts and every send fails. Use `MAIL_TRANSPORT=disabled`, which says
-  so at startup and refuses password resets and invitations. Operators get their
-  password link from `operator:create`, which does not need email.
+- **Email.** `SMTP_HOST` also needs `MAIL_FROM_EMAIL` and `WEB_PUBLIC_URL`, and
+  usually `SMTP_USERNAME` and `SMTP_PASSWORD`; `.env.example` explains each one.
+  Check them with `pnpm mail:test you@example.com` before opening to anybody.
+  An operator reads what became of each message at
+  `GET /2026-01/platform/mail-messages?status=failed`. It is kept for 30 days.
+  `SMTP_TLS=none` works only to a relay on the same machine, and the old
+  `SMTP_SECURE` stops the API: remove it and set `SMTP_TLS`.
+  With `MAIL_TRANSPORT=disabled`, resets and invitations are refused, and
+  operators get their password link from `operator:create`.
+- **Known limits of email.** Messages wait encrypted with `SESSION_SECRET`, so
+  changing the secret loses the ones still waiting. Adding somebody to a
+  partner's staff sends no email: tell them yourself.
 - **Webhooks** go to public addresses only. One that points at this server or a
   private network, by number or by name, is marked "Given up" after one attempt.
 

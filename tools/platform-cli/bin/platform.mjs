@@ -27,6 +27,7 @@ import {
 } from '../src/theme.mjs';
 import { createMigration, generateMigration, markApplied, migrate, migrateStatus } from '../src/migrate.mjs';
 import { createOperator, promptPassword } from '../src/create-operator.mjs';
+import { runMailTest } from '../src/mail-test.mjs';
 import { composeRoutes, formatRoutes } from '../src/routes.mjs';
 import { seed } from '../src/seed.mjs';
 import { printUpgradeReport, upgradeStarterTheme } from '../src/upgrade-starter-theme.mjs';
@@ -114,6 +115,7 @@ ${cyan('platform')} — DeserveFirst module tooling
   ${cyan('module:disable')} <mod>   Take a module away             [--store=handle] --reason=".."
   ${cyan('module:states')}          Show what is enabled, and where the decision was made
   ${cyan('operator:create')} <email> The first platform operator, by a one-time link  [--prompt] [--add]
+  ${cyan('mail:test')} <address>       Send one email now and say how far it got  [--lang=fr]
   ${cyan('theme:check')} <dir>   What in this theme will not run here, and why
   ${cyan('theme:properties')} <dir>  Which properties it reads that no drop declares
   ${cyan('storefront:objects')}      The object reference, generated from the drops
@@ -640,6 +642,9 @@ switch (command) {
       });
     break;
   }
+  case 'mail:test':
+    await runMailTest(args);
+    break;
   case 'smoke': {
     const flag = (name) => {
       const found = args.find((arg) => arg.startsWith(`--${name}=`));

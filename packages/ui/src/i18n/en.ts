@@ -1386,7 +1386,7 @@ export const EN: Catalogue = {
   'organization.invitations.send': 'Send invitation',
   'organization.invitations.sent.title': 'Invitation sent',
   'organization.invitations.sent.body':
-    'We emailed {email}. They will appear as a colleague once they accept.',
+    'An email is on its way to {email}. They become a colleague once they accept. If the address refuses it, the invitation is withdrawn.',
   'organization.invitations.cannot': 'Your seat cannot invite people.',
   'organization.invitations.noRoles':
     'This organisation has no roles to give, so there is nothing to invite somebody to yet.',
