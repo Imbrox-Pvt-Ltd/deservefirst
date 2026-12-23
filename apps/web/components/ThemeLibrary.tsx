@@ -10,6 +10,7 @@
  * Layer: web.
  */
 
+import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition, type ReactNode } from 'react';
 
 import {
@@ -36,8 +37,8 @@ import {
   themePreviewLink,
   type ThemeResult,
 } from '../app/actions/theme-library';
-import { installTheme } from '../app/actions/themes';
 import { themeMessage } from '../lib/theme-messages';
+import { uploadThemeArchive } from '../lib/upload-file';
 import { ActionMenu } from './theme-editor/ActionMenu';
 import { Glyph } from './theme-editor/glyphs';
 
@@ -73,11 +74,14 @@ interface Notice {
 
 export function ThemeLibrary({ handle, locale, themes, privacy }: ThemeLibraryProps) {
   const t = useTranslate();
+  const router = useRouter();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState<string | undefined>();
-  const [uploading, setUploading] = useState(false);
+  /** 0 to 1 while it is on its way; at 1 the server is checking it. */
+  const [sent, setSent] = useState<number | null>(null);
+  const uploading = sent !== null;
   const [pending, startTransition] = useTransition();
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -110,31 +114,21 @@ export function ThemeLibrary({ handle, locale, themes, privacy }: ThemeLibraryPr
       return;
     }
     setNotice(null);
-    setUploading(true);
+    setSent(0);
     startTransition(async () => {
-      try {
-        const archive = await readAsBase64(file);
-        if (archive === null) {
-          setNotice({ tone: 'critical', text: t('themes.upload.unreadable') });
-          return;
-        }
-        const result = await installTheme(handle, archive);
-        if (!result.ok) {
-          setNotice(refused(result, t('themes.upload.refused')));
-          return;
-        }
-        setNotice({
-          tone: 'success',
-          text: t('themes.upload.done', { name: result.name ?? '', count: result.fileCount ?? 0 }),
-          details: result.warningCount
-            ? [t('themes.upload.warnings', { count: result.warningCount })]
-            : [],
-        });
-      } catch {
-        setNotice({ tone: 'critical', text: t('themes.error.unreachable') });
-      } finally {
-        setUploading(false);
+      const result = await uploadThemeArchive({ handle, file, onProgress: setSent });
+      setSent(null);
+      if (!result.ok || !result.data) {
+        setNotice(refused(result, t('themes.upload.refused')));
+        return;
       }
+      const { name: added, fileCount, warnings } = result.data;
+      setNotice({
+        tone: 'success',
+        text: t('themes.upload.done', { name: added, count: fileCount }),
+        details: warnings.length > 0 ? [t('themes.upload.warnings', { count: warnings.length })] : [],
+      });
+      router.refresh();
     });
   };
 
@@ -308,7 +302,11 @@ export function ThemeLibrary({ handle, locale, themes, privacy }: ThemeLibraryPr
                   {t('themes.upload.title')}
                 </Text>
                 <Text as="p" tone="subdued" variant="bodySm">
-                  {t(uploading ? 'themes.upload.checking' : 'themes.upload.body')}
+                  {sent === null
+                    ? t('themes.upload.body')
+                    : sent < 1
+                      ? t('themes.upload.sending', { percent: Math.floor(sent * 100) })
+                      : t('themes.upload.checking')}
                 </Text>
               </BlockStack>
             </Box>
@@ -399,17 +397,6 @@ export function ThemeLibrary({ handle, locale, themes, privacy }: ThemeLibraryPr
       </Modal>
     </Page>
   );
-}
-
-/** A file's bytes as base64, or null when the browser cannot read it. */
-function readAsBase64(file: File): Promise<string | null> {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    // A data URL carries its type before the comma; only what follows is the file.
-    reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-    reader.onerror = () => resolve(null);
-    reader.readAsDataURL(file);
-  });
 }
 
 /** In UTC, because the server renders it first and both must write the same. */

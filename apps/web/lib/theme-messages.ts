@@ -24,6 +24,10 @@ const KEYS: Readonly<Record<string, string>> = {
   not_allowed_here: 'themes.error.notHere',
   conflict: 'themes.editor.conflictBody',
   forbidden: 'themes.error.forbidden',
+  // Answered by the upload route itself, before the API is asked.
+  'files.upload.signedOut': 'files.upload.signedOut',
+  'files.upload.otherStore': 'files.upload.otherStore',
+  'files.upload.network': 'themes.error.unreachable',
 };
 
 export function themeMessage(

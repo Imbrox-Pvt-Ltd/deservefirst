@@ -10,6 +10,7 @@ export * from './storefront.handler';
 export * from './compression';
 
 export * from './editor.controller';
+export * from './theme-archive';
 export * from './theme-library.controller';
 
 export * from './messages.controller';

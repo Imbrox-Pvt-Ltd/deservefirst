@@ -19,6 +19,7 @@ import { useRouter } from 'next/navigation';
 import { Badge, Banner, BlockStack, Button, Card, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { deployFunction, disableFunction } from '../app/actions/functions';
+import { ACTION_TEXT_LIMIT_BYTES } from '../lib/action-limit';
 import type { FunctionDeploymentDto, FunctionPointDto } from '../lib/types';
 
 export interface AppFunctionsProps {
@@ -49,6 +50,11 @@ export function AppFunctions({
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
+    // Base64 is a third larger than the file.
+    if ((file.size * 4) / 3 > ACTION_TEXT_LIMIT_BYTES) {
+      setError(t('import.tooLarge'));
+      return;
+    }
     setFileName(file.name);
     const bytes = new Uint8Array(await file.arrayBuffer());
     // Base64 in the browser, so the upload is ordinary JSON rather than

@@ -1,6 +1,6 @@
 /**
  * Web · lib/upload-file.ts
- * Sends one file to the library and says how far it has got.
+ * Sends one file, to the library or as a theme, and says how far it has got.
  *
  * XMLHttpRequest rather than fetch because it is the only browser API that
  * reports upload progress. The body is the file itself, not base64 inside a
@@ -9,6 +9,7 @@
  */
 
 import type { MediaResult } from './media';
+import type { ThemeResult } from '../app/actions/theme-library';
 import type { ApiResponse, FileDto } from './types';
 
 export interface UploadRequest {
@@ -28,12 +29,42 @@ export function uploadFileBytes(upload: UploadRequest): Promise<MediaResult<File
     search.set('version', String(upload.replaces.version));
   }
 
+  return send<FileDto>(`/uploads/${encodeURIComponent(upload.handle)}?${search.toString()}`, upload).then((answer) => {
+    if ('failed' in answer) return { ok: false, error: '', reason: answer.failed };
+    const error = answer.errors[0];
+    return error || !answer.data
+      ? { ok: false, error: error?.detail ?? '', reason: error?.reason, params: error?.params }
+      : { ok: true, data: answer.data };
+  });
+}
+
+/** Adds a theme archive to the drafts. The first error sums up; the rest are each problem found. */
+export async function uploadThemeArchive(
+  upload: Pick<UploadRequest, 'handle' | 'file' | 'onProgress'>,
+): Promise<ThemeResult<{ name: string; fileCount: number; warnings: readonly unknown[] }>> {
+  const answer = await send<{ name: string; fileCount: number; warnings: readonly unknown[] }>(
+    `/uploads/${encodeURIComponent(upload.handle)}/theme`,
+    upload,
+  );
+  if ('failed' in answer) return { ok: false, code: 'unreachable' };
+  const [error, ...problems] = answer.errors;
+  if (!error && answer.data) return { ok: true, data: answer.data };
+  // Our own route names its refusals by catalogue key; the API's have codes.
+  const code = error?.reason?.startsWith('files.upload.') ? error.reason : error?.code;
+  return { ok: false, code, error: error?.detail, problems };
+}
+
+/** The bytes to one of our own upload routes. Settles whatever happens. */
+function send<T>(
+  address: string,
+  upload: Pick<UploadRequest, 'file' | 'onProgress' | 'signal'>,
+): Promise<ApiResponse<T> | { readonly failed: string }> {
   return new Promise((resolve) => {
     const request = new XMLHttpRequest();
-    const cancelled = () => resolve({ ok: false, error: '', reason: 'files.upload.cancelled' });
-    const broken = () => resolve({ ok: false, error: '', reason: 'files.upload.network' });
+    const cancelled = () => resolve({ failed: 'files.upload.cancelled' });
+    const broken = () => resolve({ failed: 'files.upload.network' });
 
-    request.open('POST', `/uploads/${encodeURIComponent(upload.handle)}?${search.toString()}`);
+    request.open('POST', address);
     request.setRequestHeader('content-type', 'application/octet-stream');
     // A header another site cannot send without asking first; see the route.
     request.setRequestHeader('x-df-upload', '1');
@@ -44,13 +75,9 @@ export function uploadFileBytes(upload: UploadRequest): Promise<MediaResult<File
     request.onabort = cancelled;
     request.onload = () => {
       try {
-        const body = JSON.parse(request.responseText) as ApiResponse<FileDto>;
-        const error = body.errors[0];
-        if (error || !body.data) {
-          resolve({ ok: false, error: error?.detail ?? '', reason: error?.reason, params: error?.params });
-        } else {
-          resolve({ ok: true, data: body.data });
-        }
+        const body = JSON.parse(request.responseText) as ApiResponse<T>;
+        if (Array.isArray(body.errors)) resolve(body);
+        else broken();
       } catch {
         broken();
       }

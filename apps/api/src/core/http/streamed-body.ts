@@ -8,6 +8,8 @@
  * Layer: core.
  */
 
+import { Readable } from 'node:stream';
+
 export function streamedBody(body: unknown): AsyncIterable<Buffer> {
   if (body === undefined || body === null) return (async function* () {})();
   if (typeof (body as AsyncIterable<Buffer>)[Symbol.asyncIterator] === 'function') {
@@ -17,4 +19,15 @@ export function streamedBody(body: unknown): AsyncIterable<Buffer> {
     status: 415,
     code: 'validation_failed',
   });
+}
+
+/**
+ * The same body, for a reader that may give up part way.
+ *
+ * Leaving a loop over a request closes its connection, so the refusal would
+ * never arrive. The transport answers first and then drops the rest.
+ */
+export function leftOpen(stream: AsyncIterable<Buffer> | undefined): AsyncIterable<Buffer> {
+  if (!(stream instanceof Readable)) return stream ?? streamedBody(undefined);
+  return { [Symbol.asyncIterator]: () => stream.iterator({ destroyOnReturn: false }) as AsyncIterator<Buffer> };
 }
