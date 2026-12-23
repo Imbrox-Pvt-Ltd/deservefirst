@@ -10,7 +10,7 @@
     "rich_text": "Texte enrichi",
     "image_with_text": "Image avec texte",
     "featured_posts": "Articles de blog à la une",
-    "newsletter": "Newsletter",
+    "newsletter": "Inscription à la liste de contacts",
     "contact_form": "Formulaire de contact",
     "main_page": "Page",
     "main_blog": "Blog",
@@ -28,7 +28,7 @@
   "blocks": {
     "menu": "Menu",
     "text": "Texte",
-    "newsletter": "Newsletter",
+    "newsletter": "Inscription à la liste de contacts",
     "heading": "Titre",
     "button": "Bouton",
     "title": "Titre",
@@ -38,6 +38,7 @@
     "share": "Liens de partage"
   },
   "settings": {
+    "contact_list_info": "Les adresses arrivent avec vos messages de contact. Aucun courriel ne leur est envoyé automatiquement.",
     "text": "Texte",
     "text_description_info": "Affiche la description de la boutique si ce champ est vide.",
     "link": "Lien",
