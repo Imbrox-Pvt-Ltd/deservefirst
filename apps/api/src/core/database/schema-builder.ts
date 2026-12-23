@@ -212,6 +212,17 @@ export function buildEntityDdl(
         },
       ];
 
+  for (const index of entity.indexes ?? []) {
+    const fields = index.fields.map(snake);
+    const missing = fields.find((field) => !columns.some((column) => column.name === field));
+    if (missing) {
+      throw new Error(`${entity.tableName}: index "${index.name}" names "${missing}", which is not a column`);
+    }
+    const name = `idx_${entity.tableName}_${index.name}`;
+    const over = [...(boundary ? [boundary] : []), ...fields].map(quote).join(', ');
+    indexes.push({ name, sql: `CREATE INDEX ${name} ON ${quote(entity.tableName)} (${over})` });
+  }
+
   return { table: entity.tableName, createTable, indexes, columns: specs };
 }
 

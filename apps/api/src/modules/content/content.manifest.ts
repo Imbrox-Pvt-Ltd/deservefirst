@@ -132,6 +132,8 @@ export const contentManifest: ModuleManifest = {
       /** A post's saved versions. No toolkit, for the reason a page's have none. */
       name: 'BlogPostRevision',
       tableName: 'blog_post_revisions',
+      // A post opens on its newest versions.
+      indexes: [{ name: 'post', fields: ['postId', 'postVersion'] }],
       toolkit: {
         metafields: false,
         tags: false,

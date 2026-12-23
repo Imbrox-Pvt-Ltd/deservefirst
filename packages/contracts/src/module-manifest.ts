@@ -406,6 +406,16 @@ export interface EntityDeclaration {
    * there is still exactly one declaration per entity.
    */
   readonly fields?: readonly FieldDefinition[];
+  /**
+   * Lookups that need more than one column.
+   *
+   * Field names, in the order they are searched. The boundary column goes in
+   * front by itself, so an index that ignores the tenant cannot be written.
+   * Declared here as well as in the migration that adds it: development builds
+   * its schema from this and production from that, and an index in only one of
+   * them is a query that is fast where nobody is waiting.
+   */
+  readonly indexes?: readonly { readonly name: string; readonly fields: readonly string[] }[];
 }
 
 /**
