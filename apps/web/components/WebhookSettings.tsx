@@ -192,7 +192,7 @@ export function WebhookSettings({
           )}
 
           {canManage ? (
-            <BlockStack gap="300">
+            <BlockStack form gap="300">
               <Text as="h3" variant="headingSm">
                 {t('webhooks.add.title')}
               </Text>
@@ -220,6 +220,7 @@ export function WebhookSettings({
               />
               <InlineStack>
                 <Button
+                  submit
                   variant="primary"
                   disabled={pending || !url.trim() || !eventType.trim()}
                   onClick={submit}

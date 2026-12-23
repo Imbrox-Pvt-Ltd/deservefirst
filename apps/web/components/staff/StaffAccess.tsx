@@ -234,7 +234,7 @@ export function StaffAccess({
           </BlockStack>
 
           {canGive ? (
-            <BlockStack gap="300">
+            <BlockStack form gap="300">
               <TextField
                 label={t('organization.invitations.email')}
                 type="email"
@@ -246,6 +246,7 @@ export function StaffAccess({
               <AccessChooser offer={overview} value={choice} disabled={pending} onChange={setChoice} />
               <div>
                 <Button
+                  submit
                   variant="primary"
                   loading={pending}
                   disabled={email.trim() === '' || !isComplete(overview, choice)}

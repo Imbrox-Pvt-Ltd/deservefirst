@@ -100,7 +100,7 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
       )}
 
       <Card>
-        <BlockStack gap="300">
+        <BlockStack form gap="300">
           <BlockStack gap="100">
             <Text as="h2" variant="headingMd">
               {t('domains.title')}
@@ -122,6 +122,7 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
               />
             </Box>
             <Button
+              submit
               variant="primary"
               loading={pending}
               disabled={host.trim() === ''}

@@ -222,7 +222,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
 
       {canRequest ? (
         <Card>
-          <BlockStack gap="300">
+          <BlockStack form gap="300">
             <Text as="h2" variant="headingMd">
               {t('partnerStores.dev.title')}
             </Text>
@@ -239,6 +239,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
             />
             <InlineStack>
               <Button
+                submit
                 disabled={pending || !devName.trim() || !devHandle.trim()}
                 onClick={() =>
                   startTransition(async () => {
@@ -266,7 +267,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
 
       {canRequest ? (
         <Card>
-          <BlockStack gap="300">
+          <BlockStack form gap="300">
             <Text as="h2" variant="headingMd">
               {t('partnerStores.ask.title')}
             </Text>
@@ -291,7 +292,7 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
               ]}
             />
             <InlineStack>
-              <Button variant="primary" disabled={pending || !storeRef.trim()} onClick={ask}>
+              <Button submit variant="primary" disabled={pending || !storeRef.trim()} onClick={ask}>
                 {t('partnerStores.ask.action')}
               </Button>
             </InlineStack>

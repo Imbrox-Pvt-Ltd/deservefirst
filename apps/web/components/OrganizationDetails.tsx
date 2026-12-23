@@ -220,7 +220,7 @@ export function OrganizationDetails({
         ) : null}
 
         <Card>
-          <BlockStack gap="300">
+          <BlockStack form gap="300">
             <Text as="p" tone="subdued">
               {profile.stores.length === 1
                 ? t('organization.counts.stores.one')
@@ -243,6 +243,7 @@ export function OrganizationDetails({
             {canManage ? (
               <InlineStack gap="200">
                 <Button
+                  submit
                   variant="primary"
                   loading={pending}
                   disabled={name.trim() === '' || name === profile.name}
@@ -321,7 +322,7 @@ export function OrganizationDetails({
 
             {canManageEntities ? (
               adding ? (
-                <BlockStack gap="300">
+                <BlockStack form gap="300">
                   <TextField
                     label={t('organization.entities.name')}
                     value={entityName}
@@ -355,6 +356,7 @@ export function OrganizationDetails({
                   />
                   <InlineStack gap="200">
                     <Button
+                      submit
                       variant="primary"
                       loading={pending}
                       disabled={entityName.trim() === ''}
@@ -491,7 +493,7 @@ export function OrganizationDetails({
             </BlockStack>
 
             {canManageUsers && grantable.length > 0 ? (
-              <BlockStack gap="200">
+              <BlockStack form gap="200">
                 {editing ? (
                   <Text as="p" tone="subdued" variant="bodySm">
                     {/*
@@ -545,6 +547,7 @@ export function OrganizationDetails({
                 ) : null}
                 <div>
                   <Button
+                    submit
                     loading={pending}
                     disabled={roleName.trim() === '' || rolePermissions.length === 0}
                     onClick={saveRole}

@@ -192,7 +192,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
         </Card>
 
         <Card>
-          <BlockStack gap="300">
+          <BlockStack form gap="300">
             <Text as="h2" variant="headingMd">
               {t('partnerApps.register.title')}
             </Text>
@@ -234,6 +234,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
 
             <InlineStack>
               <Button
+                submit
                 variant="primary"
                 disabled={pending || !name.trim() || !handle.trim() || !redirect.trim()}
                 onClick={create}

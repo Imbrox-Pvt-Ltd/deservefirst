@@ -88,7 +88,7 @@ export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryD
         )}
 
         <Card>
-          <BlockStack gap="300">
+          <BlockStack form gap="300">
             <Text as="h2" variant="headingMd">
               {t('partner.picker.create')}
             </Text>
@@ -100,7 +100,7 @@ export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryD
               helpText={t('partner.agencyName.help')}
             />
             <InlineStack>
-              <Button variant="primary" disabled={pending || !name.trim()} onClick={create}> {t('partner.picker.create.action')} </Button>
+              <Button submit variant="primary" disabled={pending || !name.trim()} onClick={create}> {t('partner.picker.create.action')} </Button>
             </InlineStack>
           </BlockStack>
         </Card>

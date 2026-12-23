@@ -57,3 +57,13 @@ for (const name of SCREENS) {
     assert.deepEqual(written(source, name), []);
   });
 }
+
+test('email has one French word, in the admin, the storefront and the starter themes', () => {
+  for (const path of [
+    'packages/ui/src/i18n/fr.ts', 'apps/api/src/storefront/application/shopper-messages.ts',
+    ...['blog', 'seed'].flatMap((theme) => ['fr', 'fr.schema'].map((file) => `tools/platform-cli/${theme}-theme/locales/${file}.json`)),
+  ]) {
+    const source = readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /courriel/i, path);
+  }
+});

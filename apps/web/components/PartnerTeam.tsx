@@ -145,7 +145,7 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
       </Card>
 
       <Card>
-        <BlockStack gap="300">
+        <BlockStack form gap="300">
           <Text as="h2" variant="headingMd">
             {t('team.add.title')}
           </Text>
@@ -176,6 +176,7 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
           />
           <InlineStack>
             <Button
+              submit
               variant="primary"
               disabled={pending || !userId.trim()}
               onClick={() => run(() => inviteStaff(partnerId, { userId: userId.trim(), role }))}

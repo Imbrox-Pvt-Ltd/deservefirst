@@ -101,7 +101,7 @@ export function AcceptInvitation({
       }
       pageNote={t('auth.needHelp.inviter')}
     >
-      <BlockStack gap="400">
+      <BlockStack form gap="400">
         {form.banner}
 
         {email ? (
@@ -159,6 +159,7 @@ export function AcceptInvitation({
         )}
 
         <Button
+          submit
           variant="primary"
           size="large"
           fullWidth

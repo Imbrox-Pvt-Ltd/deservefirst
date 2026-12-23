@@ -90,7 +90,7 @@ export function AccountScreen({
         {saved ? <Banner tone="success">{t(saved)}</Banner> : null}
 
         <Card>
-          <BlockStack gap="300">
+          <BlockStack form gap="300">
             <Text as="h2" variant="headingSm">
               {t('account.name.title')}
             </Text>
@@ -115,6 +115,7 @@ export function AccountScreen({
             </InlineGrid>
             <div>
               <Button
+                submit
                 variant="primary"
                 loading={pending}
                 disabled={unchanged || firstName.trim() === ''}

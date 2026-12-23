@@ -128,7 +128,7 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
         ) : null}
 
         {phase === 'enrolling' ? (
-          <BlockStack gap="400">
+          <BlockStack form gap="400">
             <Text as="p" variant="bodyMd">
               {t('twoStep.enrol.help')}
             </Text>
@@ -150,7 +150,7 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
               onChange={setCode}
             />
             <InlineStack gap="200">
-              <Button variant="primary" loading={confirm.pending} onClick={() => void confirm.run()}>
+              <Button submit variant="primary" loading={confirm.pending} onClick={() => void confirm.run()}>
                 {t('twoStep.turnOn')}
               </Button>
               <Button onClick={() => { setPhase('idle'); setError(null); }}>{t('twoStep.cancel')}</Button>
@@ -159,7 +159,7 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
         ) : null}
 
         {phase === 'disabling' || phase === 'regenerating' ? (
-          <BlockStack gap="400">
+          <BlockStack form gap="400">
             <Text as="p" variant="bodyMd">
               {phase === 'disabling'
                 ? 'Enter your password to turn two-step off.'
@@ -174,11 +174,12 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
             />
             <InlineStack gap="200">
               {phase === 'disabling' ? (
-                <Button tone="critical" loading={turnOff.pending} onClick={() => void turnOff.run()}>
+                <Button submit tone="critical" loading={turnOff.pending} onClick={() => void turnOff.run()}>
                   {t('twoStep.turnOff')}
                 </Button>
               ) : (
                 <Button
+                  submit
                   variant="primary"
                   loading={newCodes.pending}
                   onClick={() => void newCodes.run()}
