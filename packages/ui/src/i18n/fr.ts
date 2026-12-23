@@ -3515,6 +3515,13 @@ export const FR: Catalogue = {
   'platform.leave.body': 'Vos modifications sur cette page n’ont pas été enregistrées.',
   'platform.leave.stay': 'Continuer la modification',
   'platform.leave.confirm': 'Quitter sans enregistrer',
+  'unsaved.device.title': 'Texte non enregistré du {when}',
+  'unsaved.device.body': 'Il a été conservé sur cet appareil quand ce formulaire a été fermé sans enregistrer. Rétablissez-le pour reprendre où vous en étiez. Rien n’est enregistré tant que vous n’enregistrez pas.',
+  'unsaved.device.behind': 'Ce contenu a été enregistré ou modifié depuis : le texte ne le remplacera pas. Copiez-le si vous en avez encore besoin.',
+  'unsaved.device.partly': 'Une partie a été enregistrée ou modifiée depuis. Elle n’est pas rétablie, mais vous pouvez la copier.',
+  'unsaved.device.restore': 'Rétablir',
+  'unsaved.device.copy': 'Copier le texte',
+  'unsaved.device.delete': 'Supprimer',
   // Le nom de chaque module pour l’opérateur. Par identifiant, sans toucher aux manifestes.
   'platform.moduleName.platform': 'Plateforme',
   'platform.moduleAbout.platform':

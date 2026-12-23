@@ -14,8 +14,11 @@
  * again. Between two screens of this one the move has already happened when it is
  * announced, so it is kept from the router, undone, and then asked about. It is
  * NOT cancelled through the Navigation API: a browser that has had one traversal
- * cancelled was seen to ignore every Back and Forward after it. That API is only
- * read, for how far the move went; without it every other way out is still held.
+ * cancelled was seen to ignore every Back and Forward after it. How far the move
+ * went comes from `history-place.ts`, because not every browser can say.
+ *
+ * None of this holds a tab that crashes, or a phone that drops one. Forms with
+ * long text also keep it on the device (`DeviceDraft.tsx`).
  *
  * The provider lives in the shell because the rail does. A screen says whether
  * it is dirty; it does not have to know what it is being left for.
@@ -37,36 +40,31 @@ import {
 
 import { Modal, Text, useTranslate } from '@deservefirst/ui';
 
+import { arrived, historyPlace, screenAddress, watchHistory } from '../../lib/history-place';
+
 interface Guard {
-  /** One form's answer. A screen can hold several, and each speaks for itself. */
-  readonly setDirty: (form: string, dirty: boolean) => void;
+  /**
+   * One form's answer. A screen can hold several, and each speaks for itself.
+   * `onLost` runs when the person agrees to lose the change.
+   */
+  readonly setDirty: (form: string, dirty: boolean, onLost?: () => void) => void;
   /** Runs `go` now, or after the operator agrees to lose the change. */
   readonly leave: (go: () => void) => void;
-}
-
-/** The part of the Navigation API used here; the compiler's DOM types predate it. */
-interface NavigationLike {
-  readonly currentEntry: { readonly index: number } | null;
-}
-
-function historyIndex(): number {
-  const { navigation } = window as unknown as { readonly navigation?: NavigationLike };
-  return navigation?.currentEntry?.index ?? 0;
 }
 
 const GuardContext = createContext<Guard>({ setDirty: () => {}, leave: (go) => go() });
 
 export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
   const t = useTranslate();
-  const dirty = useRef(new Set<string>());
+  const dirty = useRef(new Map<string, (() => void) | undefined>());
   /** Where in the browser's history the edit is being made. */
-  const editedAt = useRef(0);
+  const editedAt = useRef({ place: 0, address: '' });
   const [waiting, setWaiting] = useState<{ readonly go: () => void } | null>(null);
 
-  const setDirty = useCallback((form: string, value: boolean) => {
+  const setDirty = useCallback((form: string, value: boolean, onLost?: () => void) => {
     if (value) {
-      editedAt.current = historyIndex();
-      dirty.current.add(form);
+      editedAt.current = { place: historyPlace(), address: screenAddress() };
+      dirty.current.set(form, onLost);
     } else dirty.current.delete(form);
   }, []);
   const leave = useCallback((go: () => void) => {
@@ -85,19 +83,21 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const { navigation } = window as unknown as { readonly navigation?: NavigationLike };
-    if (!navigation) return;
+    watchHistory();
     /** Our own step back to this screen, which is nobody leaving. */
     let returning = false;
 
     const onPopState = (event: PopStateEvent) => {
+      const place = arrived(event.state);
       if (returning) {
         returning = false;
         event.stopImmediatePropagation();
         return;
       }
-      const moved = (navigation.currentEntry?.index ?? editedAt.current) - editedAt.current;
+      const moved = place - editedAt.current.place;
       if (dirty.current.size === 0 || moved === 0) return;
+      // A jump within the page, or back from one: the form is still there.
+      if (screenAddress() === editedAt.current.address) return;
       event.stopImmediatePropagation();
       returning = true;
       window.history.go(-moved);
@@ -120,6 +120,7 @@ export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
         primaryAction={{
           content: t('platform.leave.confirm'),
           onAction: () => {
+            for (const onLost of dirty.current.values()) onLost?.();
             dirty.current.clear();
             waiting?.go();
             setWaiting(null);
@@ -144,11 +145,11 @@ export function useGuardedPush(): (path: string) => void {
 }
 
 /** Declares this screen dirty for as long as it is mounted and says so. */
-export function useUnsavedChanges(dirty: boolean): void {
+export function useUnsavedChanges(dirty: boolean, onLost?: () => void): void {
   const { setDirty } = useContext(GuardContext);
   const form = useId();
   useEffect(() => {
-    setDirty(form, dirty);
+    setDirty(form, dirty, onLost);
     return () => setDirty(form, false);
-  }, [dirty, form, setDirty]);
+  }, [dirty, form, onLost, setDirty]);
 }
