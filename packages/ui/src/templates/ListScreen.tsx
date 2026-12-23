@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 // Ours (ADR 0006). Imported from the kit directly rather than through
 // primitives.ts, because this file IS inside the design system — going
 // through the boundary from within it would be a cycle.
+import { appLink } from '../components/app-link';
 import { BlockStack, Button, ButtonGroup, Card, EmptySearchResult, IndexFilters, IndexTable, Page, Pagination, Text, useIndexResourceState } from '../primitives';
 
 import type { Connection, SavedView } from '@deservefirst/contracts';
@@ -66,6 +67,11 @@ export interface ListScreenProps<T extends { id: string }> {
   readonly primaryAction?: { label: string; onAction(): void };
   readonly secondaryActions?: readonly { label: string; onAction(): void }[];
   readonly onRowClick?: (row: T) => void;
+  /**
+   * Where a row leads. Its first cell becomes a link to it, which is what the
+   * keyboard, a screen reader and a new tab can use; a click on a `<tr>` is not.
+   */
+  readonly rowHref?: (row: T) => string;
   readonly emptyState?: ReactNode;
   /** Facet filter choosers (status, vendor, …) — §3.10. */
   readonly filterChoices?: readonly {
@@ -88,6 +94,7 @@ export function ListScreen<T extends { id: string }>({
   primaryAction,
   secondaryActions = [],
   onRowClick,
+  rowHref,
   emptyState,
   filterChoices = [],
 }: ListScreenProps<T>) {
@@ -247,8 +254,16 @@ export function ListScreen<T extends { id: string }>({
                 selected={selectedResources.includes(row.id)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
               >
-                {visibleColumns.map((column) => (
-                  <IndexTable.Cell key={column.id}>{column.render(row)}</IndexTable.Cell>
+                {visibleColumns.map((column, at) => (
+                  <IndexTable.Cell key={column.id}>
+                    {at === 0 && rowHref ? (
+                      <a className="df-rowlink" {...appLink(rowHref(row), () => onRowClick?.(row))}>
+                        {column.render(row) || nameOfRow(row)}
+                      </a>
+                    ) : (
+                      column.render(row)
+                    )}
+                  </IndexTable.Cell>
                 ))}
               </IndexTable.Row>
             ))}

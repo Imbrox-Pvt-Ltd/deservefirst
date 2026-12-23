@@ -130,6 +130,7 @@ html.df-scheme-light .df-shell {
   color: #fff;
   cursor: pointer;
   font: inherit;
+  text-decoration: none;
 }
 
 .df-brand:hover {
@@ -334,13 +335,6 @@ html.df-scheme-light .df-shell {
   position: relative;
 }
 
-.df-storemenu__scrim,
-.df-addmenu__scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-}
-
 .df-storemenu__list,
 .df-addmenu__list {
   position: absolute;
@@ -486,6 +480,8 @@ html.df-scheme-light .df-shell {
   font-size: 14px;
   font-weight: 500;
   text-align: left;
+  text-decoration: none;
+  box-sizing: border-box;
 }
 
 .df-navrow:hover {
@@ -665,6 +661,17 @@ html.df-scheme-light .df-shell {
 }
 
 /* --- menu editor ----------------------------------------------------------- */
+
+/* A row's own name. The row is the thing pressed, so the words stay plain. */
+.df-rowlink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.df-rowlink:hover,
+.df-rowlink:focus-visible {
+  text-decoration: underline;
+}
 
 .df-menutree,
 .df-menupick {

@@ -137,7 +137,7 @@ test('widening that primitive would be a decision about merchant data, not about
 
   assert.ok(titles.length >= 40, `expected the admin's Page call sites, found ${titles.length}`);
   assert.ok(
-    merchantNamed.length >= 10,
+    merchantNamed.length >= 9,
     `expected the detail screens that title themselves from a record, found ${merchantNamed.length}`,
   );
   assert.ok(

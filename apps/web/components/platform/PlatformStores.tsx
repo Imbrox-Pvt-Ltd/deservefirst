@@ -34,6 +34,7 @@ export function PlatformStores({ connection }: { connection: Connection<Platform
       views={[]}
       state={state}
       filterChoices={filterChoices}
+      rowHref={(row) => `/platform/stores/${row.id}`}
       onRowClick={(row) => router.push(`/platform/stores/${row.id}`)}
       columns={[
         {

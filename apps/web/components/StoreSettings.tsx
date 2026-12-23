@@ -248,6 +248,7 @@ export function StoreSettings({
       hiddenSections={hiddenSections}
       // Closing returns to the admin behind the overlay, not to a blank page.
       onClose={() => go(`/store/${handle}`)}
+      sectionHref={(next) => `/store/${handle}/settings/${next}`}
       onNavigate={(next) => go(`/store/${handle}/settings/${next}`)}
     >
       {error ? (

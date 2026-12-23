@@ -378,6 +378,7 @@ export function EntityList<T extends { id: string }>({
        * Removed rather than disabled: a button that does nothing is a worse
        * promise than no button. Each comes back the day its backend does.
        */
+      rowHref={(row) => `${base}/${row.id}`}
       onRowClick={(row) => router.push(`${base}/${row.id}`)}
       emptyState={
         /**

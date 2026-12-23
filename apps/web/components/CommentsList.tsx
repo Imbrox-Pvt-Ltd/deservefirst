@@ -153,6 +153,7 @@ export function CommentsList({
               ]
             : []
         }
+        rowHref={(row) => `/store/${handle}/content/comments/${row.id}`}
         onRowClick={(row) => router.push(`/store/${handle}/content/comments/${row.id}`)}
       />
 

@@ -14,6 +14,7 @@ import { useState, type ReactNode } from 'react';
 
 
 import { SETTINGS_NAV, SETTINGS_ORG_NAV, type SettingsNavRow } from '../navigation';
+import { appLink } from '../components/app-link';
 import { Icon, isIconName } from '../components/icons';
 import { useTranslate } from '../i18n/provider';
 
@@ -34,6 +35,8 @@ export interface SettingsScreenProps {
   /** Rows with nothing behind them for this store or this person. */
   readonly hiddenSections?: readonly string[];
   readonly children: ReactNode;
+  /** The address of a section, so its row can be opened in a tab of its own. */
+  sectionHref(sectionId: string): string;
   onNavigate(sectionId: string): void;
   onClose(): void;
 }
@@ -47,6 +50,7 @@ export function SettingsScreen({
   storeDomain,
   hiddenSections = [],
   children,
+  sectionHref,
   onNavigate,
   onClose,
 }: SettingsScreenProps) {
@@ -121,6 +125,7 @@ export function SettingsScreen({
                   label={words(entry)}
                   icon={entry.icon}
                   active={activeSection === entry.id}
+                  href={sectionHref(entry.id)}
                   onClick={() => onNavigate(entry.id)}
                 />
               ))}
@@ -142,6 +147,7 @@ export function SettingsScreen({
                   label={words(section)}
                   icon={section.icon}
                   active={activeSection === section.id}
+                  href={sectionHref(section.id)}
                   onClick={() => onNavigate(section.id)}
                 />
               ))}
@@ -179,12 +185,14 @@ function SettingsNavItem({
   label,
   icon,
   active,
+  href,
   onClick,
 }: {
   label: string;
   /** Named from the kit's own set; an unknown name draws nothing. */
   icon?: string;
   active: boolean;
+  href: string;
   onClick(): void;
 }) {
   return (
@@ -195,16 +203,15 @@ function SettingsNavItem({
       background={active ? 'surfaceSelected' : undefined}
     >
       <InlineStack align="start">
-        <button
-          type="button"
-          onClick={onClick}
+        <a
+          {...appLink(href, onClick)}
           /**
            * The selected row said so with a background and a font weight and
            * nothing else — so a screen reader announced nineteen identical
-           * buttons, and no test could ask which section was open.
+           * links, and no test could ask which section was open.
            */
           aria-current={active ? 'page' : undefined}
-          style={{ all: 'unset', cursor: 'pointer', width: '100%' }}
+          style={{ color: 'inherit', textDecoration: 'none', width: '100%' }}
         >
           <InlineStack gap="200" blockAlign="center" wrap={false}>
             {/**
@@ -218,7 +225,7 @@ function SettingsNavItem({
               {label}
             </Text>
           </InlineStack>
-        </button>
+        </a>
       </InlineStack>
     </Box>
   );
