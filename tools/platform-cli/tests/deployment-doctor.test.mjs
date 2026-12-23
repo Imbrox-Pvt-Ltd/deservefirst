@@ -43,11 +43,23 @@ test("the guide's settings have nothing to fix and nothing to warn about", () =>
   assert.deepEqual(checkSettings(ROOT, good).filter((entry) => entry.level !== 'ok'), []);
 });
 
+test('a server that does not say where domains point is warned, by the name that is missing', () => {
+  assert.deepEqual(levels({ ...good, DF_DOMAIN_IPV4: '' }, 'warning'), ['DF_DOMAIN_IPV4']);
+  assert.deepEqual(levels({ ...good, DF_DOMAIN_IPV4: ' ', DF_DOMAIN_CNAME: undefined }, 'warning'), ['DF_DOMAIN_CNAME, DF_DOMAIN_IPV4']);
+  assert.deepEqual(levels({ ...good, DF_DOMAIN_IPV4: 'example-shops.com' }, 'problem'), ['DF_DOMAIN_IPV4']);
+});
+
 test('every setting the guide names is one the programs read', () => {
   for (const name of Object.keys(settings)) {
     const used = execFileSync('git', ['grep', '-l', name, '--', 'apps/*.ts', 'apps/*.mjs', 'packages/*.ts'], { cwd: ROOT, encoding: 'utf8' });
     assert.notEqual(used.split('\n').filter((file) => file && !file.includes('/tests/')).length, 0, name);
   }
+});
+
+test('a site or support address nobody set, or nobody can use, is warned about', () => {
+  assert.deepEqual(levels({ ...good, DF_PUBLIC_SITE_URL: '', DF_SUPPORT_EMAIL: '' }, 'warning'), ['DF_PUBLIC_SITE_URL', 'DF_SUPPORT_EMAIL']);
+  assert.deepEqual(levels({ ...good, DF_PUBLIC_SITE_URL: 'notes.test' }, 'warning'), ['DF_PUBLIC_SITE_URL']);
+  assert.deepEqual(levels({ ...good, DF_SUPPORT_EMAIL: 'help@deservefirst.example' }, 'warning'), ['DF_SUPPORT_EMAIL']);
 });
 
 for (const [subject, change] of [

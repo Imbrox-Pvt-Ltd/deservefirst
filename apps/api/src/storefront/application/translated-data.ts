@@ -334,8 +334,8 @@ export function translatedData(
         translate,
       ) as unknown as readonly ProductRow[],
 
-    search: async (terms, limit): Promise<SearchResults> => {
-      const results = await data.search(terms, limit);
+    search: async (terms, limit, kinds): Promise<SearchResults> => {
+      const results = await data.search(terms, limit, kinds, chain);
       return {
         ...results,
         products: await translate(results.products),
@@ -542,6 +542,16 @@ export function translatedData(
       Promise.resolve(data.articlesOfBlog(blogId, tags)).then((rows) =>
         translateRows('blog_posts_translations', rows, [...ARTICLE_FIELDS]),
       ) as unknown as readonly ArticleRow[],
+
+    newestArticles: async () =>
+      translateRows(
+        'blog_posts_translations',
+        (await data.newestArticles?.()) ?? [],
+        [...ARTICLE_FIELDS],
+      ),
+
+    allBlogs: async () =>
+      translateRows('blogs_translations', (await data.allBlogs?.()) ?? [], [...BLOG_FIELDS]),
 
     feedArticles: async (blogId, limit) =>
       translateRows(

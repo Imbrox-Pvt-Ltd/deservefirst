@@ -583,13 +583,17 @@ export class AuthService {
    * The rid is in the URL, so this is reachable by anyone holding that URL.
    * It returns only what the screen must draw: which step, which address, which
    * intent. No user id, no store list, and nothing that says whether the
-   * password has been tried. An expired or unknown rid returns null rather than
-   * throwing, because "start again" is the honest answer to a stale link.
+   * password has been tried. An expired, unknown or too often
+   * guessed rid returns null rather than throwing, because "start again" is the honest answer to a stale link.
    */
   async describeFlow(rid: string): Promise<Pick<LoginFlow, 'rid' | 'step' | 'intent' | 'email'> | null> {
     const flow = await this.flows.find(rid);
     if (!flow) return null;
-    if (flow.expiresAt.getTime() <= this.ports.now().getTime()) return null;
+    try {
+      assertFlowUsable(flow, this.ports.now());
+    } catch {
+      return null;
+    }
 
     return { rid: flow.rid, step: flow.step, intent: flow.intent, email: flow.email };
   }

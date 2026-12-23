@@ -99,6 +99,11 @@ export class StoreProvisioningService {
      * it. Never said for one that already existed: it has its own owner.
      */
     foundsOrganization?: boolean;
+    /**
+     * Whose organisation it is, when somebody else creates the store for them:
+     * a partner's administrator. An owner without a seat could not open it.
+     */
+    ownerUserId?: UserId;
     createdByUserId: UserId;
     handle: string;
     name: string;
@@ -148,15 +153,18 @@ export class StoreProvisioningService {
      * person who just made it — and the screen that would fix that is inside
      * the store.
      */
-    await this.ports.identity.createMembership({
-      id: randomUUID(),
-      userId: input.createdByUserId,
-      storeId: store.id,
-      organizationId: input.organizationId,
-      status: 'active',
-      invitedBy: null,
-      createdAt: at,
-    });
+    const owner = input.ownerUserId ?? input.createdByUserId;
+    for (const userId of new Set([owner, input.createdByUserId])) {
+      await this.ports.identity.createMembership({
+        id: randomUUID(),
+        userId,
+        storeId: store.id,
+        organizationId: input.organizationId,
+        status: 'active',
+        invitedBy: userId === owner ? null : owner,
+        createdAt: at,
+      });
+    }
 
     /**
      * The creator's ROLE, alongside their membership.
@@ -168,26 +176,26 @@ export class StoreProvisioningService {
      * seeded stores had roles from the seed, so nothing caught it until a store
      * was created the way a real merchant creates one.
      */
-    const owner = SYSTEM_ROLES.find((role) => role.key === 'store-admin');
-    if (owner) {
+    const administrator = SYSTEM_ROLES.find((role) => role.key === 'store-admin');
+    if (administrator) {
       /**
        * Registry first, the static list as a fallback. The fallback matters for
        * tests and for any caller that has no registry — a store whose owner
        * holds only the core permissions is degraded, where one whose owner
        * holds none is unusable.
        */
-      const permissions = this.ports.storePermissions?.() ?? owner.permissions;
+      const permissions = this.ports.storePermissions?.() ?? administrator.permissions;
       const roleId = randomUUID();
       await this.ports.identity.createRole({
         id: roleId,
         organizationId: input.organizationId,
         storeId: store.id,
-        category: owner.category,
-        name: owner.name,
+        category: administrator.category,
+        name: administrator.name,
         description: 'Created with the store, for whoever created it.',
         permissions,
         system: true,
-        grantsApproval: owner.grantsApproval,
+        grantsApproval: administrator.grantsApproval,
       });
       await this.ports.identity.assignRole({
         id: randomUUID(),
@@ -198,7 +206,9 @@ export class StoreProvisioningService {
       });
     }
 
-    if (input.foundsOrganization) await this.makeOwner(input.organizationId, input.createdByUserId);
+    if (input.foundsOrganization) {
+      await makeOwner(this.ports, input.organizationId, input.createdByUserId);
+    }
 
     if (input.partnerId) {
       // A store the partner built is theirs without the approval an ordinary
@@ -225,30 +235,36 @@ export class StoreProvisioningService {
 
     return store;
   }
+}
 
-  /**
-   * The built-in owner role, held in the whole organisation.
-   *
-   * The store role cannot stand in for it: creating a second store, defining a
-   * content type and running the organisation belong to no store, so a store
-   * role never carries them and its holder was refused in their own company.
-   */
-  private async makeOwner(organizationId: OrganizationId, userId: UserId): Promise<void> {
-    const owner = SYSTEM_ROLES.find((role) => role.key === 'owner')!;
-    const roleId = randomUUID();
-    await this.ports.identity.createRole({
-      id: roleId,
-      organizationId,
-      storeId: null,
-      category: owner.category,
-      name: owner.name,
-      description: 'Created with the organization, for whoever created it.',
-      permissions: this.ports.ownerPermissions?.() ?? owner.permissions,
-      system: true,
-      grantsApproval: owner.grantsApproval,
-    });
-    await this.ports.identity.assignRole({
-      id: randomUUID(), organizationId, userId, roleId, storeId: null,
-    });
-  }
+/**
+ * The built-in owner role, held in the whole organisation.
+ *
+ * The store role cannot stand in for it: creating a second store, defining a
+ * content type and running the organisation belong to no store, so a store
+ * role never carries them and its holder was refused in their own company.
+ */
+export async function makeOwner(
+  ports: Pick<StoreProvisioningPorts, 'ownerPermissions'> & {
+    readonly identity: Pick<StoreProvisioningPorts['identity'], 'createRole' | 'assignRole'>;
+  },
+  organizationId: OrganizationId,
+  userId: UserId,
+): Promise<void> {
+  const owner = SYSTEM_ROLES.find((role) => role.key === 'owner')!;
+  const roleId = randomUUID();
+  await ports.identity.createRole({
+    id: roleId,
+    organizationId,
+    storeId: null,
+    category: owner.category,
+    name: owner.name,
+    description: 'Created with the organization, for whoever created it.',
+    permissions: ports.ownerPermissions?.() ?? owner.permissions,
+    system: true,
+    grantsApproval: owner.grantsApproval,
+  });
+  await ports.identity.assignRole({
+    id: randomUUID(), organizationId, userId, roleId, storeId: null,
+  });
 }

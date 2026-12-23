@@ -9,10 +9,9 @@
  * Layer: web.
  */
 
-import { branding } from '@deservefirst/config';
 import { BlockStack, Box, Button, Card, Link, Text, useTranslate } from '@deservefirst/ui';
 
-export function StoreSuspended({ name, hasOthers }: { name: string; hasOthers: boolean }) {
+export function StoreSuspended({ name, support, hasOthers }: { name: string; support: string | null; hasOthers: boolean }) {
   const t = useTranslate();
   return (
     <Box padding="400">
@@ -20,8 +19,8 @@ export function StoreSuspended({ name, hasOthers }: { name: string; hasOthers: b
         <Card padding="1000">
           <BlockStack gap="500">
             <Text as="h1" variant="headingXl">{t('store.suspended.title', { name })}</Text>
-            <Text as="p">{t('store.suspended.body')}</Text>
-            <Link url={`mailto:${branding.supportEmail}`}>{branding.supportEmail}</Link>
+            <Text as="p">{t(support ? 'store.suspended.body' : 'store.suspended.bodyNoAddress')}</Text>
+            {support ? <Link url={`mailto:${support}`}>{support}</Link> : null}
             {hasOthers ? <Button url="/">{t('store.suspended.others')}</Button> : null}
           </BlockStack>
         </Card>

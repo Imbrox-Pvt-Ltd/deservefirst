@@ -107,6 +107,7 @@ import type {
   StoreAvailabilityRow,
   VariantRow,
 } from '../domain';
+import { SqlCurrentHandles } from './sql-current-handles';
 
 interface Row extends Record<string, unknown> {}
 
@@ -147,6 +148,9 @@ export const LIVE_ARTICLE = (alias?: string): SqlCondition => {
   const column = alias ? `${alias}.published_at` : 'published_at';
   return and(isNotNull(col(column)), compare(col(column), '<=', sqlNow()));
 };
+
+/** One home page's worth: a post's whole text comes with it. */
+const NEWEST_ARTICLES = 24;
 
 export class SqlStorefrontData implements StorefrontData {
   constructor(
@@ -695,6 +699,20 @@ export class SqlStorefrontData implements StorefrontData {
     return row ? toArticle(row) : null;
   }
 
+  /** See the port. A new kind of content with a date of its own is asked about here too. */
+  async nextVisibleAt(): Promise<Date | null> {
+    // By the database's clock, which is the one that decides what is visible.
+    const row = await this.query
+      .table<Row>('blog_posts')
+      .select('published_at')
+      .where('status', 'published')
+      .whereNull('deleted_at')
+      .whereCondition(compare(col('published_at'), '>', sqlNow()))
+      .orderBy('published_at', 'ASC')
+      .first();
+    return row ? new Date(row.published_at as string) : null;
+  }
+
   /** See the port: no status and no date condition, by design, and by id only. */
   async savedContent(kind: PreviewableContent, id: string): Promise<SavedContent | null> {
     if (kind === 'page') {
@@ -912,6 +930,34 @@ export class SqlStorefrontData implements StorefrontData {
       byPost.set(owner, [...(byPost.get(owner) ?? []), String(row.tag)]);
     }
     return rows.map((row) => ({ ...toArticle(row), tags: byPost.get(String(row.id)) ?? [] }));
+  }
+
+  async newestArticles(): Promise<readonly ArticleRow[]> {
+    const rows = await this.query
+      .table<Row>('blog_posts')
+      .where('status', 'published')
+      .whereCondition(LIVE_ARTICLE())
+      .whereNull('deleted_at')
+      .orderBy('published_at', 'DESC')
+      .orderBy('id', 'DESC')
+      .limit(NEWEST_ARTICLES)
+      .get();
+    return rows.map(toArticle);
+  }
+
+  async allBlogs(): Promise<readonly BlogRow[]> {
+    const rows = await this.query
+      .table<Row>('blogs')
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'ASC')
+      .orderBy('id', 'ASC')
+      .limit(50)
+      .get();
+    return rows.map(toBlog);
+  }
+
+  currentHandle(kind: 'blog' | 'article' | 'page', handle: string): Promise<string | null> {
+    return new SqlCurrentHandles(this.executor, this.dialect).of(kind, handle);
   }
 
   articleCountOfBlog(blogId: string): number {
@@ -1206,6 +1252,7 @@ export class SqlStorefrontData implements StorefrontData {
     terms: string,
     limit: number,
     kinds?: readonly SearchKind[],
+    locales: readonly string[] = [],
   ): Promise<SearchResults> {
     /**
      * The term's own wildcards are escaped.
@@ -1232,6 +1279,8 @@ export class SqlStorefrontData implements StorefrontData {
       columns: readonly string[],
       published: readonly SqlCondition[],
       map: (row: Row) => T,
+      /** What a reader of another language sees instead. */
+      translations: TranslationTable,
       written?: { readonly text: readonly string[]; readonly tags?: string },
     ): Promise<T[]> => {
       // A kind the store does not have is not queried, because on an install
@@ -1249,7 +1298,28 @@ export class SqlStorefrontData implements StorefrontData {
         return search.get() as Promise<Row[]>;
       };
 
-      const names = columns.map((column) => contains(column, term));
+      /** Published, in a language this reader is shown: a translator's draft finds nothing. */
+      const translated = (fields: readonly string[]): readonly SqlCondition[] =>
+        locales.length === 0
+          ? []
+          : [
+              exists(
+                this.query
+                  .table<Row>(translations, { scope: 'none', alias: 'said' })
+                  .select(col('said.id'))
+                  .where('said.store_id', this.storeId())
+                  .whereCondition(compare(col('said.owner_id'), '=', col(`${table}.id`)))
+                  .whereIn('said.field', [...fields])
+                  .whereIn('said.locale', [...locales])
+                  .where('said.status', 'published')
+                  .whereCondition(contains('said.value', term)),
+              ),
+            ];
+
+      const names = [
+        ...columns.map((column) => contains(column, term)),
+        ...translated(columns.filter((column) => column !== 'vendor')),
+      ];
       if (written?.tags) {
         names.push(
           exists(
@@ -1273,11 +1343,27 @@ export class SqlStorefrontData implements StorefrontData {
          * times the room left is what that costs.
          */
         const shown = new Set(named.map((row) => String(row.id)));
-        const said = await matching(or(...written.text.map((column) => contains(column, term))), cap * 4);
+        const said = (
+          await matching(
+            or(...written.text.map((column) => contains(column, term)), ...translated(written.text)),
+            cap * 4,
+          )
+        ).filter((row) => !shown.has(String(row.id)));
+        const spoken = await this.translationsOfEntity(
+          translations,
+          said.map((row) => String(row.id)),
+          locales,
+        );
         const more = said.filter(
           (row) =>
-            !shown.has(String(row.id)) &&
-            written.text.some((column) => mentions(String(row[column] ?? ''), terms)),
+            written.text.some((column) => mentions(String(row[column] ?? ''), terms)) ||
+            spoken.some(
+              (text) =>
+                text.ownerId === String(row.id) &&
+                text.status === 'published' &&
+                written.text.includes(text.field) &&
+                mentions(text.value, terms),
+            ),
         );
         return [...named, ...more].slice(0, cap).map(map);
       });
@@ -1289,6 +1375,7 @@ export class SqlStorefrontData implements StorefrontData {
       ['title', 'handle', 'vendor'],
       [compare(col('status'), '=', 'active')],
       toProduct,
+      'products_translations',
     );
 
     const collections = find('collections', 'collections', ['title', 'handle'], [], (row) => ({
@@ -1297,7 +1384,7 @@ export class SqlStorefrontData implements StorefrontData {
       title: String(row.title),
       description: (row.description as string | null) ?? null,
       imageId: null,
-    }));
+    }), 'collections_translations');
 
     const pages = find(
       'pages',
@@ -1310,6 +1397,7 @@ export class SqlStorefrontData implements StorefrontData {
         title: String(row.title),
         body: (row.body as string | null) ?? null,
       }),
+      'pages_translations',
       { text: ['body'] },
     );
 
@@ -1321,6 +1409,7 @@ export class SqlStorefrontData implements StorefrontData {
       ['title', 'handle'],
       [compare(col('status'), '=', 'published'), LIVE_ARTICLE()],
       toArticle,
+      'blog_posts_translations',
       { text: ['excerpt', 'body'], tags: 'blog_posts_tags' },
     );
 

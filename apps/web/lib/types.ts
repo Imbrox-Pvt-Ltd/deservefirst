@@ -221,6 +221,8 @@ export interface ProductTranslationsDto {
     readonly value: string;
     /** The source text changed after this was written. */
     readonly outdated: boolean;
+    /** Which text this was; sent back with a change to it. */
+    readonly revision?: string;
   }[];
   /**
    * What a renamed BLOG did to the addresses underneath it (**B62-004**).

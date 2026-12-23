@@ -221,6 +221,22 @@ export interface StorefrontData {
   contactPageHandle?(): Promise<string | null>;
   blogByHandle(handle: string): Promise<BlogRow | null>;
   articleByHandle(blogHandle: string, handle: string): Promise<ArticleRow | null>;
+  /**
+   * What the record a theme names by an older handle is called now, or null.
+   * For settings only: whether an old ADDRESS still leads anywhere is the
+   * merchant's choice, made with a redirect.
+   */
+  currentHandle?(kind: 'blog' | 'article' | 'page', handle: string): Promise<string | null>;
+  /** The newest live posts of the whole store, for a theme nobody has given a blog. */
+  newestArticles?(): Promise<readonly ArticleRow[]>;
+  /** The store's blogs, the first made first. */
+  allBlogs?(): Promise<readonly BlogRow[]>;
+
+  /**
+   * When the next thing nobody can see yet shows itself without anybody saving
+   * it. No page is kept past that moment.
+   */
+  nextVisibleAt?(): Promise<Date | null>;
 
   /**
    * One page or post as it was last saved, published or not, with the path it
@@ -430,6 +446,8 @@ export interface StorefrontData {
     limit: number,
     /** Only these kinds are looked for. Absent means all of them. */
     kinds?: readonly SearchKind[],
+    /** Languages besides the store's own whose published words are searched too. */
+    locales?: readonly string[],
   ): Promise<SearchResults>;
 
   redirects(): Promise<readonly RedirectRule[]>;

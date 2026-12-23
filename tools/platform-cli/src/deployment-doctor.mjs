@@ -133,7 +133,7 @@ export function checkSettings(root, env) {
     );
   }
 
-  found.push(...checkAddresses(env));
+  found.push(...checkAddresses(root, env));
 
   const { storageConfigFromEnv } = require(join(root, 'apps/api/dist/modules/files/config/index.js'));
   fails('Uploads', () => {
@@ -165,7 +165,8 @@ export function checkSettings(root, env) {
 }
 
 /** The names visitors use, and whether they fit together. */
-function checkAddresses(env) {
+function checkAddresses(root, env) {
+  const { publicSite, supportAddress } = require(join(root, 'packages/config/dist/index.js'));
   const found = [];
   const admin = addressOf(env.WEB_PUBLIC_URL);
   if (admin?.protocol !== 'https:') {
@@ -175,6 +176,18 @@ function checkAddresses(env) {
     if (addressOf(env.DF_ADMIN_ORIGIN)?.origin !== admin.origin) {
       found.push(problem('DF_ADMIN_ORIGIN', `Must be ${admin.origin} too, or the theme preview stays empty.`));
     }
+  }
+
+  for (const [name, read, example, missing] of [
+    ['DF_PUBLIC_SITE_URL', publicSite, 'https://example.com', 'the page at an address with no store links to nothing about you'],
+    ['DF_SUPPORT_EMAIL', supportAddress, 'help@example.com', 'that page, and the one a suspended store gets, name nobody to write to'],
+  ]) {
+    const value = read(env[name]);
+    found.push(
+      value
+        ? ok(name, value)
+        : warning(name, `${given(env, name) ? 'Cannot be used' : 'Not set'}, so ${missing}. For example ${example}`),
+    );
   }
 
   const stores = given(env, 'DF_STOREFRONT_HOST');
@@ -214,10 +227,11 @@ function checkAddresses(env) {
     }
   }
 
-  if (!given(env, 'DF_DOMAIN_CNAME') || !given(env, 'DF_DOMAIN_IPV4')) {
-    found.push(
-      warning('DF_DOMAIN_CNAME, DF_DOMAIN_IPV4', 'Not set, so somebody connecting their own domain is told to point it at a placeholder.'),
-    );
+  const unset = ['DF_DOMAIN_CNAME', 'DF_DOMAIN_IPV4'].filter((name) => !given(env, name));
+  if (unset.length > 0) {
+    found.push(warning(unset.join(', '), 'Not set, so a store is told that connecting its own domain is not set up here.'));
+  } else if (isIP(given(env, 'DF_DOMAIN_IPV4')) !== 4) {
+    found.push(problem('DF_DOMAIN_IPV4', 'Is not an IPv4 address, and stores are told to point their domains at it.'));
   }
   return found;
 }

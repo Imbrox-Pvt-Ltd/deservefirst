@@ -4,9 +4,15 @@
 
   Layer: theme (seed fixture).
 {% endcomment %}
-{%- assign blog_handle = settings.blog | default: 'news' -%}
-{%- assign blog = blogs[blog_handle] -%}
-{%- assign posts = blog.articles -%}
+{%- assign blog = nil -%}
+{%- if settings.blog != blank %}{% assign blog = blogs[settings.blog] %}{% endif -%}
+{%- if blog -%}
+  {%- assign posts = blog.articles -%}
+{%- else -%}
+  {%- assign posts = shop.newest_articles -%}
+  {%- assign all_blogs = shop.blogs -%}
+  {%- if all_blogs.size == 1 %}{% assign blog = all_blogs | first %}{% endif -%}
+{%- endif -%}
 <div class="intro">
   <h1 dir="auto">{{ shop.name | escape }}</h1>
   {%- if shop.description != blank %}
@@ -22,7 +28,9 @@
       {% render 'post-card', article: article, heading: 'h3' %}
     {%- endfor %}
   </ul>
+  {%- if blog %}
   <p><a href="{{ blog.url | escape }}">{{ 'blogs.all_posts' | t }}</a></p>
+  {%- endif %}
 </section>
 {%- else %}
 <p class="article-list-empty">{{ 'blogs.empty' | t }}</p>

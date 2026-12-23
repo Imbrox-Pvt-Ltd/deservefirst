@@ -8,6 +8,7 @@
  * Layer: web.
  */
 
+import { publicContact } from '@deservefirst/config';
 import { usableTimeZone } from '@deservefirst/contracts';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -63,7 +64,7 @@ export default async function StoreLayout({
   // The API refuses every call in a suspended store; this says so once, instead
   // of a frame around a screenful of refusals.
   if (store.status === 'paused') {
-    return <StoreSuspended name={store.name} hasOthers={session.stores.length > 1} />;
+    return <StoreSuspended name={store.name} support={publicContact(process.env).support} hasOthers={session.stores.length > 1} />;
   }
 
   /**

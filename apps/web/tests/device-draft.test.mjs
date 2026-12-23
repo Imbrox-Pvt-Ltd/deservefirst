@@ -244,3 +244,24 @@ test('HTML planted in the store is cleaned, and a damaged copy is ignored', asyn
   await open({});
   assert.equal(offers().length, 0);
 });
+
+test('after /logout the next screen deletes what was kept, and only then', async () => {
+  const { ForgetKeptText } = source('components/auth/ForgetKeptText.tsx');
+  const jar = Object.getOwnPropertyDescriptor(document, 'cookie');
+  let cookie = 'other=1';
+  Object.defineProperty(document, 'cookie', { configurable: true, get: () => cookie, set: (line) => { cookie = line.split(';')[0]; } });
+  try {
+    await write('<p>Ann’s</p>');
+    unmount = await mount(element(ForgetKeptText));
+    assert.equal(texts().length, 1, 'a session that ended by itself keeps it');
+    await unmount();
+
+    cookie = `other=1; ${drafts.SIGNED_OUT_COOKIE}=1`;
+    unmount = await mount(element(ForgetKeptText));
+    assert.equal(texts().length, 0);
+    assert.equal(cookie, `${drafts.SIGNED_OUT_COOKIE}=`, 'said once');
+  } finally {
+    if (jar) Object.defineProperty(document, 'cookie', jar);
+    else delete document.cookie;
+  }
+});

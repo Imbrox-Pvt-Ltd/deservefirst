@@ -140,6 +140,19 @@ export function forgetDrafts(): void {
   }
 }
 
+/**
+ * Set by /logout, which runs on the server and cannot reach this storage; the
+ * screen it leads to then does. A cookie and not a word in the address, or a
+ * link on any other site could delete somebody's text.
+ */
+export const SIGNED_OUT_COOKIE = 'df_signed_out';
+
+export function forgetDraftsAfterSignOut(): void {
+  if (!document.cookie.split('; ').includes(`${SIGNED_OUT_COOKIE}=1`)) return;
+  forgetDrafts();
+  document.cookie = `${SIGNED_OUT_COOKIE}=; path=/; max-age=0`;
+}
+
 /** Whether somebody signed out, in any tab, after `time`. */
 export const forgottenSince = (time: number): boolean => Number(storage()?.getItem(FORGOTTEN) ?? 0) >= time;
 

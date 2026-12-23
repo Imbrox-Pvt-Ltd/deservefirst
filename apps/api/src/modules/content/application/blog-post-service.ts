@@ -16,6 +16,7 @@
 
 import { cleanTranslatedBody } from './body';
 import { eachOf, type BulkResult } from './bulk';
+import { rememberHandle, type EarlierHandlesPort } from './earlier-handles';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -38,6 +39,7 @@ import {
   writeSeo,
   writeTranslations,
   type EntityTranslations,
+  type TranslationRevisions,
   type SeoFields,
   type SeoPort,
   type StoreLocalesPort,
@@ -147,6 +149,7 @@ export interface BlogPostExtras {
   readonly fields?: RecordFields;
   readonly toolkit?: Pick<ToolkitPorts, 'emit' | 'recordTimeline'>;
   readonly now?: () => Date;
+  readonly earlier?: EarlierHandlesPort;
 }
 
 /** A post with the parts that live beside its row. */
@@ -283,6 +286,7 @@ export class BlogPostService {
     id: string,
     locale: string,
     values: Readonly<Record<string, string>>,
+    revisions?: TranslationRevisions,
   ): Promise<EntityTranslations> {
     const post = await this.get(id);
 
@@ -292,7 +296,7 @@ export class BlogPostService {
       ...values,
       ...cleanTranslatedBody(values),
       ...(values.excerpt === undefined ? {} : { excerpt: cleanExcerpt(values.excerpt) ?? '' }),
-    });
+    }, revisions);
     await this.emit(CONTENT_EVENTS.blogPostUpdated, updated(post, post, this.isLive(post)));
 
     const was = before.handle?.value?.trim() ?? '';
@@ -987,6 +991,12 @@ export class BlogPostService {
         .filter((field) => field !== 'body' && field !== 'excerpt')
         .map((field) => ({ field, from: before[field], to: after[field] })),
     );
+
+    if (before.handle !== after.handle || before.blogId !== after.blogId) {
+      await rememberHandle(this.extras.earlier, {
+        kind: 'article', scope: before.blogId, was: before.handle, subjectId: after.id,
+      });
+    }
 
     const wasVisible = this.isLive(before);
     await this.emit(

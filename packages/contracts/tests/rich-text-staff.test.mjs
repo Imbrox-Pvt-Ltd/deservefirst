@@ -238,6 +238,12 @@ test('every layout the editor can set survives the save and reads back as it was
   }
 });
 
+test('a picture keeps its caption', () => {
+  const body = '<figure><img src="/a.jpg" alt="Loom"><figcaption>The loom, <em>1902</em></figcaption></figure>';
+  assert.match(staff(body), /<figure><img[^>]*><figcaption>The loom, <em>1902<\/em><\/figcaption><\/figure>/);
+  assert.doesNotMatch(sanitiseRichText(body).html, /<fig/, 'a visitor’s comment has none');
+});
+
 const FILE = 'https://shop.test/files/s1/files/0000-tour.mp4?v=ab';
 const PLAYER = `<video src="${FILE}" title="Tour" controls="" preload="metadata" playsinline="" style="max-width: 100%; height: auto"></video>`;
 

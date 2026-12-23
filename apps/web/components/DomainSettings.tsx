@@ -53,17 +53,19 @@ export interface DomainDto {
   readonly role: 'primary' | 'alias';
   readonly status: 'pending' | 'verified' | 'failed';
   readonly verifiedAt: string | null;
-  readonly records: { readonly ownership: DnsRecord; readonly connectivity: DnsRecord };
+  readonly records: { readonly ownership: DnsRecord; readonly connectivity: DnsRecord | null };
 }
 
 export interface DomainSettingsProps {
   readonly handle: string;
   readonly domains: readonly DomainDto[];
   /** The hostname this store always answers on, whatever else is connected. */
-  readonly platformHost: string;
+  readonly platformHost: string | null;
+  /** False where the people who run the platform have not said where a domain points. */
+  readonly setUp?: boolean;
 }
 
-export function DomainSettings({ handle, domains, platformHost }: DomainSettingsProps) {
+export function DomainSettings({ handle, domains, platformHost, setUp = true }: DomainSettingsProps) {
   const [host, setHost] = useState('');
   const [error, setError] = useState<string | null>(null);
   /** Keyed by domain, because two checks can be in flight at once. */
@@ -106,11 +108,11 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
               {t('domains.title')}
             </Text>
             <Text as="p" tone="subdued" variant="bodySm">
-              {t('domains.subtitle')}
+              {t(setUp ? 'domains.subtitle' : 'domains.error.notSetUp')}
             </Text>
           </BlockStack>
 
-          <InlineStack gap="200" blockAlign="end">
+          {setUp ? <InlineStack gap="200" blockAlign="end">
             <Box width="100%">
               <TextField
                 label={t('domains.field.domain')}
@@ -135,26 +137,28 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
             >
               {t('domains.connect')}
             </Button>
-          </InlineStack>
+          </InlineStack> : null}
         </BlockStack>
       </Card>
 
-      <Card>
-        <BlockStack gap="300">
-          <BlockStack gap="100">
-            <Text as="h2" variant="headingMd">
-              {platformHost}
-            </Text>
-            <Text as="p" tone="subdued" variant="bodySm">
-              {/**
-               * Said plainly, because it is the reassurance that makes somebody
-               * willing to try the rest of this screen.
-               */}
-              {primary ? t('domains.own.redirects', { host: primary.host }) : t('domains.own')}
-            </Text>
+      {platformHost ? (
+        <Card>
+          <BlockStack gap="300">
+            <BlockStack gap="100">
+              <Text as="h2" variant="headingMd">
+                {platformHost}
+              </Text>
+              <Text as="p" tone="subdued" variant="bodySm">
+                {/**
+                 * Said plainly, because it is the reassurance that makes somebody
+                 * willing to try the rest of this screen.
+                 */}
+                {primary ? t('domains.own.redirects', { host: primary.host }) : t('domains.own')}
+              </Text>
+            </BlockStack>
           </BlockStack>
-        </BlockStack>
-      </Card>
+        </Card>
+      ) : null}
 
       {domains.map((domain) => (
         <DomainCard
@@ -190,7 +194,7 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
         secondaryAction={{ content: t('cms.cancel'), onAction: () => setLeaving(null) }}
       >
         <BlockStack gap="200">
-          <Text as="p">{t(effectOf(leaving), { address: platformHost })}</Text>
+          <Text as="p">{t(effectOf(leaving), { address: platformHost ?? handle })}</Text>
           <Text as="p">{t('domains.disconnect.again')}</Text>
         </BlockStack>
       </Modal>
@@ -269,11 +273,19 @@ function DomainCard({
          */}
         <Divider />
         <BlockStack gap="200">
-          <Text as="p" variant="bodySm" tone="subdued">
-            {t('domains.records.lead')}
-          </Text>
+          {domain.records.connectivity ? (
+            <Text as="p" variant="bodySm" tone="subdued">
+              {t('domains.records.lead')}
+            </Text>
+          ) : null}
           <RecordRow label={t('domains.ownership')} record={domain.records.ownership} />
-          <RecordRow label={t('domains.traffic')} record={domain.records.connectivity} />
+          {domain.records.connectivity ? (
+            <RecordRow label={t('domains.traffic')} record={domain.records.connectivity} />
+          ) : verified ? null : (
+            <Text as="p" variant="bodySm">
+              {t('domains.error.notSetUp')}
+            </Text>
+          )}
         </BlockStack>
       </BlockStack>
     </Card>

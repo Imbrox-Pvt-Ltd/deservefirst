@@ -6,7 +6,7 @@
  * Layer: web.
  */
 
-import { branding } from '@deservefirst/config';
+import { storeAddress } from '@deservefirst/config';
 import { redirect } from 'next/navigation';
 
 import {
@@ -128,7 +128,7 @@ export default async function SettingsPage({
   // delivery log is three wasted round trips on the eighteen that never use it.
   let subscriptions: WebhookSubscriptionDto[] = [];
   let deliveries: WebhookDeliveryDto[] = [];
-  let eventTypes: string[] = [];
+  let eventTypes: WebhookEventDto[] = [];
   if (active === 'notifications') {
     try {
       const [subs, dels, events] = await Promise.all([
@@ -138,7 +138,7 @@ export default async function SettingsPage({
       ]);
       subscriptions = subs.data;
       deliveries = dels.data;
-      eventTypes = events.data.map((event) => event.type);
+      eventTypes = events.data;
     } catch {
       subscriptions = [];
       deliveries = [];
@@ -195,9 +195,12 @@ export default async function SettingsPage({
    * escapes it is a section a merchant loses their place in.
    */
   let domains: DomainDto[] = [];
+  let domainsSetUp = true;
   if (active === 'domains') {
     try {
-      domains = (await apiFetch<{ domains: DomainDto[] }>('/storefront/domains')).data.domains;
+      const answer = await apiFetch<{ domains: DomainDto[]; setUp: boolean }>('/storefront/domains');
+      domains = answer.data.domains;
+      domainsSetUp = answer.data.setUp;
     } catch {
       domains = [];
     }
@@ -318,8 +321,9 @@ export default async function SettingsPage({
       countries={profile?.choices.countries ?? []}
       customData={customData}
       domains={domains}
-      platformHost={`${handle}.${branding.domains.storefront}`}
-      storeDomain={`${handle}.${branding.domains.storefront}`}
+      domainsSetUp={domainsSetUp}
+      platformHost={storeAddress(handle, process.env)}
+      storeDomain={storeAddress(handle, process.env) ?? undefined}
       profile={profile}
       canManageSettings={session.permissions.includes('store.settings.manage')}
       canManageContent={session.permissions.includes('content.manage')}

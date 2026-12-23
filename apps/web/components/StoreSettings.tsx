@@ -22,6 +22,7 @@ import type {
   InstalledAppDto,
   PartnerAccessDto,
   WebhookDeliveryDto,
+  WebhookEventDto,
   WebhookSubscriptionDto,
 } from '../lib/types';
 import {
@@ -30,7 +31,7 @@ import {
   type PaymentMethodDto,
   type ShippingRateDto,
 } from './CommerceSettings';
-import { WebhookSettings } from './WebhookSettings';
+import { NotificationSettings } from './NotificationSettings';
 import { StoreProfileSettings } from './StoreProfileSettings';
 import { DomainSettings, type DomainDto } from './DomainSettings';
 import { PolicySettings, type PolicyDto } from './PolicySettings';
@@ -72,7 +73,7 @@ export interface StoreSettingsProps {
   readonly effective: readonly ResolvedSettingDto[];
   readonly subscriptions: readonly WebhookSubscriptionDto[];
   readonly deliveries: readonly WebhookDeliveryDto[];
-  readonly eventTypes: readonly string[];
+  readonly eventTypes: readonly WebhookEventDto[];
   readonly canManage: boolean;
   readonly partnerAccess: readonly PartnerAccessDto[];
   readonly grantable: readonly { key: string; label: string }[];
@@ -96,8 +97,9 @@ export interface StoreSettingsProps {
   /** Read only for its own section. */
   readonly customData?: CustomData;
   readonly domains: readonly DomainDto[];
+  readonly domainsSetUp: boolean;
   /** The hostname this store always answers on, whatever else is connected. */
-  readonly platformHost: string;
+  readonly platformHost: string | null;
   /** Shown under the store name in the rail, as the reference does. */
   readonly storeDomain?: string;
   readonly hiddenSections: readonly string[];
@@ -168,6 +170,7 @@ export function StoreSettings({
   countries,
   customData,
   domains,
+  domainsSetUp,
   platformHost,
   storeDomain,
   hiddenSections,
@@ -318,12 +321,13 @@ export function StoreSettings({
       ) : null}
 
       {section === 'domains' ? (
-        <DomainSettings handle={handle} domains={domains} platformHost={platformHost} />
+        <DomainSettings handle={handle} domains={domains} platformHost={platformHost} setUp={domainsSetUp} />
       ) : null}
 
       {section === 'notifications' ? (
-        <WebhookSettings
+        <NotificationSettings
           handle={handle}
+          contactEmail={profile ? profile.contactEmail : undefined}
           subscriptions={subscriptions}
           deliveries={deliveries}
           eventTypes={eventTypes}

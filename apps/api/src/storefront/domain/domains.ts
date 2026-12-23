@@ -204,9 +204,14 @@ export function verificationValue(token: string): string {
   return `deservefirst-site-verification=${token}`;
 }
 
+export const NOT_SET_UP =
+  'Connecting a domain is not set up on this platform yet. Ask the people who run it.';
+
 export interface ExpectedRecords {
   readonly ownership: { readonly type: 'TXT'; readonly name: string; readonly value: string };
+  /** Null where whoever runs the platform has not said where a domain should point. */
   readonly connectivity:
+    | null
     | { readonly type: 'CNAME'; readonly name: string; readonly value: string }
     | { readonly type: 'A'; readonly name: string; readonly value: string };
 }
@@ -222,7 +227,7 @@ export interface ExpectedRecords {
 export function expectedRecords(
   host: string,
   token: string,
-  target: { readonly cname: string; readonly ipv4: string },
+  target: { readonly cname: string | null; readonly ipv4: string | null },
 ): ExpectedRecords {
   const ownership = {
     type: 'TXT' as const,
@@ -233,8 +238,8 @@ export function expectedRecords(
   return {
     ownership,
     connectivity: isApex(host)
-      ? { type: 'A' as const, name: host, value: target.ipv4 }
-      : { type: 'CNAME' as const, name: host, value: target.cname },
+      ? target.ipv4 ? { type: 'A' as const, name: host, value: target.ipv4 } : null
+      : target.cname ? { type: 'CNAME' as const, name: host, value: target.cname } : null,
   };
 }
 
@@ -315,8 +320,9 @@ export function evaluateVerification(
     (value) => value.trim().replace(/^"|"$/g, '') === expected.ownership.value,
   );
 
-  const reachesUs =
-    expected.connectivity.type === 'CNAME'
+  const reachesUs = !expected.connectivity
+    ? false
+    : expected.connectivity.type === 'CNAME'
       ? (observed.cname ?? '').replace(/\.$/, '').toLowerCase() ===
         expected.connectivity.value.toLowerCase()
       : observed.addresses.includes(expected.connectivity.value);
@@ -329,6 +335,17 @@ export function evaluateVerification(
       message: `Add a TXT record at ${expected.ownership.name} with the value we show, then check again.`,
       reason: 'domains.check.ownership',
       params: { name: expected.ownership.name },
+    };
+  }
+
+  if (!expected.connectivity) {
+    return {
+      status: 'verified',
+      owns: true,
+      reachesUs: false,
+      message: NOT_SET_UP,
+      reason: 'domains.error.notSetUp',
+      params: {},
     };
   }
 

@@ -17,7 +17,7 @@
 
 import { useRouter } from 'next/navigation';
 
-import { storePickerUrl } from '../../lib/auth-entry';
+import { afterSignInUrl } from '../../lib/auth-entry';
 import { useState } from 'react';
 
 import { AuthShell, BlockStack, Button, Link, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
@@ -37,15 +37,8 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
   const { pending, run } = useAction(async () => {
     const result = await form.ask(() => submitMfaCode({ rid, code, useRecoveryCode: useRecovery }));
     if (!result) return;
-    // Same rule as the password step: the picker is told where they were
-    // going rather than being handed a bare `/`.
-    router.push(
-      result.step === 'store-select'
-        ? returnPath && returnPath !== '/'
-          ? storePickerUrl(returnPath)
-          : '/'
-        : returnPath,
-    );
+    // Same rule as the password step.
+    router.replace(afterSignInUrl(returnPath));
     router.refresh();
   });
 

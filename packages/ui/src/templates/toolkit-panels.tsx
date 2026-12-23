@@ -13,6 +13,7 @@ import { useTranslate } from '../i18n/provider';
 // Ours (ADR 0006). Imported from the kit directly rather than through
 // primitives.ts, because this file IS inside the design system — going
 // through the boundary from within it would be a cycle.
+import { RichTextView } from '../kit/RichTextView';
 import { Badge, BlockStack, Box, Button, Card, InlineStack, Link, Select, Tag, Text, TextField } from '../primitives';
 
 // --- tags -------------------------------------------------------------------
@@ -217,7 +218,17 @@ export function TranslationsPanel({
 }: {
   locales: readonly { value: string; label: string }[];
   activeLocale: string;
-  entries: readonly { field: string; label: string; source: string; value: string; outdated: boolean }[];
+  entries: readonly {
+    field: string;
+    label: string;
+    source: string;
+    value: string;
+    outdated: boolean;
+    /** Draws the field, for words a single line cannot hold. */
+    input?: ReactNode;
+    /** The original is formatted text, and is drawn so. */
+    rich?: boolean;
+  }[];
   onLocaleChange(locale: string): void;
   onChange(field: string, value: string): void;
   /** The words cannot be changed. Another language can still be read. */
@@ -247,19 +258,27 @@ export function TranslationsPanel({
               {/* Outdated means the source changed after this was translated. */}
               {entry.outdated && <Badge tone="warning">{t('panel.translations.outdated')}</Badge>}
             </InlineStack>
-            <Box padding="200" background="surfaceSecondary" borderRadius="100">
-              <Text as="p" variant="bodySm" tone="subdued">
-                {entry.source}
-              </Text>
-            </Box>
-            <TextField
-              label={entry.label}
-              labelHidden
-              autoComplete="off"
-              value={entry.value}
-              disabled={disabled}
-              onChange={(value) => onChange(entry.field, value)}
-            />
+            <div className={`df-translate${entry.input ? ' df-translate--wide' : ''}`}>
+              {entry.rich ? (
+                <RichTextView label={t('panel.translations.original', { field: entry.label })} html={entry.source} />
+              ) : (
+                <Box padding="200" background="surfaceSecondary" borderRadius="100">
+                  <Text as="p" variant="bodySm" tone="subdued" breakWord>
+                    <span style={{ whiteSpace: 'pre-line' }}>{entry.source}</span>
+                  </Text>
+                </Box>
+              )}
+              {entry.input ?? (
+                <TextField
+                  label={entry.label}
+                  labelHidden
+                  autoComplete="off"
+                  value={entry.value}
+                  disabled={disabled}
+                  onChange={(value) => onChange(entry.field, value)}
+                />
+              )}
+            </div>
           </BlockStack>
         ))}
         {children}

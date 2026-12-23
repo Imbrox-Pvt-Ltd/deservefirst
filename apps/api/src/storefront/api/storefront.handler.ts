@@ -25,6 +25,8 @@
  * Layer: api.
  */
 
+import { withParagraphs } from '@deservefirst/contracts';
+
 import {
   admitSubmission,
   HONEYPOT_FIELD,
@@ -597,7 +599,7 @@ async function policyAsPage(data: StorefrontData, handle: string) {
     id: policy.id,
     handle: policy.handle,
     title: policy.title,
-    body: policy.body ?? '',
+    body: withParagraphs(policy.body ?? ''),
     templateSuffix: null,
     publishedAt: null,
     updatedAt: null,
@@ -1449,6 +1451,8 @@ export class StorefrontHandler {
       }
     }
 
+    // Asked before the page is made: what shows itself in between must end it too.
+    const until = await this.keptUntil(cache, store, epoch);
     const response = await this.serve(store, input);
 
     const decision = decideCacheable({
@@ -1466,8 +1470,35 @@ export class StorefrontHandler {
       return withHeader(response, 'x-cache', `bypass: ${decision.reason}`);
     }
 
-    const squeezed = await this.keep(cache, store.storeId, epoch, path, response);
-    return { ...withHeader(response, 'x-cache', 'miss'), squeezed };
+    const squeezed = await this.keep(cache, store.storeId, epoch, path, response, until);
+    return { ...sharedUntil(withHeader(response, 'x-cache', 'miss'), until), squeezed };
+  }
+
+  /**
+   * The moment the next scheduled thing shows itself, or null when that is
+   * further away than any page is kept.
+   *
+   * Remembered beside the pages it is about, so it costs a store one question a
+   * minute, and a save retires the answer together with them.
+   */
+  private async keptUntil(
+    cache: PageCache,
+    store: ResolvedStore,
+    epoch: number | string,
+  ): Promise<number | null> {
+    if (!store.data.nextVisibleAt) return null;
+    const key = varyKey(store.storeId, epoch, 'next-visible');
+    const known = await cache.get(key);
+    if (known) return known.body === '' ? null : Number(known.body);
+
+    const ends = Date.now() + (this.options.pageCacheTtlSeconds ?? DEFAULT_TTL_SECONDS) * 1000;
+    const next = (await store.data.nextVisibleAt())?.getTime() ?? Infinity;
+    const until = next < ends ? next : null;
+    await cache.set(key, {
+      status: 200, headers: {}, body: until === null ? '' : String(until), noncePlaceholder: null,
+      expiresAt: until ?? ends,
+    });
+    return until;
   }
 
   /** Stores a rendered page, with its nonce swapped out. */
@@ -1478,6 +1509,7 @@ export class StorefrontHandler {
     epoch: number | string,
     path: string,
     response: StorefrontResponse,
+    until: number | null,
   ): Promise<SqueezedPage | null> {
     /**
      * A fresh marker per entry, from `randomUUID`.
@@ -1503,7 +1535,7 @@ export class StorefrontHandler {
     if (typeof response.body !== 'string') return null;
 
     const ttl = (this.options.pageCacheTtlSeconds ?? DEFAULT_TTL_SECONDS) * 1000;
-    const expiresAt = Date.now() + ttl;
+    const expiresAt = Math.min(Date.now() + ttl, until ?? Infinity);
 
     const body = swap(response.body);
     const squeezed = await squeezePage(body, placeholder, response.nonce?.length ?? 0);
@@ -2385,6 +2417,8 @@ export class StorefrontHandler {
       { ...store, data }, match, drops, budget, shop, input, access, view, personal,
       { locale, prefix, languages },
     );
+    // Whatever was asked for is not here, so the tab must not say only whose site it is.
+    if (!found) scope.page_title = shopperMessage(locale, 'storefront.pageNotFound');
 
     /**
      * The form object, for both halves of a submission.
@@ -3301,20 +3335,20 @@ export class StorefrontHandler {
       current_tags: null,
       /** Content by handle, so any page can list posts or quote a page. */
       blogs: contentLookup(
-        { kind: 'blog', load: (handle) => data.blogByHandle(handle), factory: blogDrop, budget },
+        { kind: 'blog', load: named(data, 'blog', data.blogByHandle), factory: blogDrop, budget },
         drops,
       ),
       pages: contentLookup(
-        { kind: 'page', load: (handle) => data.pageByHandle(handle), factory: pageDrop, budget },
+        { kind: 'page', load: named(data, 'page', data.pageByHandle), factory: pageDrop, budget },
         drops,
       ),
       articles: contentLookup(
         {
           kind: 'article',
-          load: async (key) => {
+          load: named(data, 'article', async (key) => {
             const [blog, post] = key.split('/');
             return blog && post ? data.articleByHandle(blog, post) : null;
-          },
+          }),
           factory: articleDrop,
           budget,
         },
@@ -3435,7 +3469,9 @@ export class StorefrontHandler {
         return {
           scope: {
             ...base,
-            page_title: terms === '' ? 'Search' : `Search: ${terms}`,
+            page_title: terms === ''
+              ? shopperMessage(activeLocale, 'storefront.search.title')
+              : shopperMessage(activeLocale, 'storefront.search.titleFor', { terms }),
             search: searchDrop(
               {
                 terms,
@@ -3566,7 +3602,11 @@ export class StorefrontHandler {
         const tags = match.tags ? tagsNamed(match.tags, await data.tagsOfBlog(row.id)) : null;
         if (match.tags && !tags) return { scope: base, found: false };
 
-        const seo = await withSeo('blogs', row.id, { title: row.title, description: '' });
+        const seo = await withSeo('blogs', row.id, {
+          title: row.title,
+          // A blog has no text of its own to take one from.
+          description: shopperMessage(activeLocale, 'storefront.blog.description', { blog: row.title, shop: shop.name }),
+        });
         return {
           suffix: row.templateSuffix ?? null,
           scope: {
@@ -4895,7 +4935,7 @@ function fromCache(entry: CachedPage): StorefrontResponse {
   const swap = (value: string): string =>
     entry.noncePlaceholder && nonce ? substitute(value, entry.noncePlaceholder, nonce) : value;
 
-  return {
+  return sharedUntil({
     status: entry.status,
     headers: {
       ...Object.fromEntries(
@@ -4908,7 +4948,19 @@ function fromCache(entry: CachedPage): StorefrontResponse {
     cacheKey: null,
     nonce,
     squeezed: entry.squeezed ?? null,
-  };
+  }, entry.expiresAt);
+}
+
+/** A cache in front of this one may not keep the page any longer than this one does. */
+function sharedUntil(response: StorefrontResponse, until: number | null): StorefrontResponse {
+  const said = response.headers['cache-control'];
+  if (until === null || !said) return response;
+  const left = Math.max(0, Math.floor((until - Date.now()) / 1000));
+  return withHeader(
+    response,
+    'cache-control',
+    said.replace(/s-maxage=(\d+)/, (_all, most: string) => `s-maxage=${Math.min(Number(most), left)}`),
+  );
 }
 
 /**
@@ -5143,6 +5195,8 @@ function loadersFor(
       data.articlesOfBlog(id, tags)) as never,
     tagsOfArticle: ((id: string) => data.tagsOfArticle?.(id) ?? []) as never,
     articleCountOfBlog: ((id: string) => data.articleCountOfBlog(id)) as never,
+    newestArticles: (() => data.newestArticles?.() ?? []) as never,
+    allBlogs: (() => data.allBlogs?.() ?? []) as never,
     blogOfArticle: ((id: string) => data.blogOfArticle(id)) as never,
     tagsOfBlog: ((id: string) => data.tagsOfBlog(id)) as never,
     adjacentArticles: ((blogId: string, articleId: string) =>
@@ -5315,6 +5369,20 @@ function feedAnswer(input: StorefrontRequestInput, document: Parameters<typeof r
   return isNotModified(input, { etag, lastModified })
     ? { status: 304, headers, body: '', cacheKey: null }
     : { status: 200, headers, body, cacheKey: null };
+}
+
+/** Reads what a theme names, under its present handle when the name is an older one. */
+function named<Row>(
+  data: StorefrontData,
+  kind: 'blog' | 'article' | 'page',
+  read: (key: string) => Promise<Row | null>,
+): (key: string) => Promise<Row | null> {
+  return async (key) => {
+    const found = await read.call(data, key);
+    if (found) return found;
+    const now = await data.currentHandle?.(kind, key);
+    return now ? read.call(data, now) : null;
+  };
 }
 
 /** One store's readers, answering with a record as saved instead of as published. */

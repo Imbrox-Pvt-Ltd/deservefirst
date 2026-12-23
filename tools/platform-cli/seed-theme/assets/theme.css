@@ -63,8 +63,10 @@ main:focus { outline: 0; }
 .rte ul, .rte ol { margin: 0 0 1em; padding-inline-start: 1.4em; }
 .rte ul { list-style: disc; }
 .rte blockquote { margin: 1.5em 0; padding-inline-start: 1.1rem; border-inline-start: 3px solid var(--accent); }
+.rte figure { margin: 1.5em 0; }
+.rte figcaption { margin-block-start: 0.5em; color: var(--quiet); font-size: 0.94rem; }
 .rte pre { overflow-x: auto; padding: 1rem; background: var(--tint); }
-.rte table { display: block; overflow-x: auto; margin-block: 1.5em; border-collapse: collapse; }
+.rte table { display: block; overflow-x: auto; margin-block: 1.5em; border-collapse: collapse; overflow-wrap: break-word; }
 .rte td, .rte th { padding: 0.5rem 0.75rem; border: 1px solid var(--rule); text-align: start; }
 .article-nav { display: grid; gap: 1rem 2rem; margin-block-start: 2.5rem; padding-block-start: 1.5rem; border-block-start: 1px solid var(--rule); }
 .article-nav span { display: block; color: var(--quiet); font-size: 0.94rem; }
@@ -102,6 +104,8 @@ input, textarea { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.7rem; bord
 input[type='number'] { width: 6rem; }
 button, .button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 1.2rem; border: 1px solid var(--accent); border-radius: 3px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
 .search-form { display: flex; gap: 0.6rem; margin-block-end: 1.5rem; }
+.search-form input { flex: 1; min-width: 0; }
+.search-form button { flex: none; white-space: nowrap; }
 .form-success, .form-errors { padding: 0.8rem 1rem; border-inline-start: 4px solid var(--accent); background: var(--tint); }
 .form-errors { margin-block-end: 1rem; border-color: #b3261e; }
 .search-result, .product-card, .collection-card, .cart-item { padding-block: 0.8rem; border-block-start: 1px solid var(--rule); }

@@ -14,13 +14,14 @@
  */
 
 import { headers } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { RedirectType, redirect } from 'next/navigation';
 
 import { AuthNoAnswer } from '../../components/auth/AuthNoAnswer';
 import { EmailStep } from '../../components/auth/EmailStep';
 import { InvitedOnly } from '../../components/auth/InvitedOnly';
 import { SignupStep } from '../../components/auth/SignupStep';
-import { readFlow, urlForStep, type FlowIntent } from '../../lib/auth-flow';
+import { safeReturnPath } from '../../lib/auth-entry';
+import { resumeFlow, type FlowIntent } from '../../lib/auth-flow';
 import { countryOptions } from '../../lib/countries';
 import { signInOffer } from '../../lib/sign-in-methods';
 import { browserLocale } from '../../lib/unreachable';
@@ -33,19 +34,17 @@ export default async function SignupPage({
   const params = await searchParams;
   const one = (key: string) => (typeof params[key] === 'string' ? (params[key] as string) : undefined);
 
-  const raw = one('returnPath');
-  const returnPath = raw && raw.startsWith('/') ? raw : '/';
+  const returnPath = safeReturnPath(one('returnPath')) ?? '/';
   const intent: FlowIntent = one('intent') === 'partner' ? 'partner' : 'store';
   const rid = one('rid');
 
   if (rid) {
-    const flow = await readFlow(rid);
-    if (!flow) redirect('/signup');
-    if ('ok' in flow) return <AuthNoAnswer refusal={flow} />;
-
+    const resumed = await resumeFlow(rid, '/signup', returnPath);
+    if (resumed.kind === 'noAnswer') return <AuthNoAnswer refusal={resumed.refusal} />;
     // Not at signup — most often a flow whose lookup found an account, which
     // belongs on the password screen.
-    if (flow.step !== 'signup') redirect(urlForStep(flow, returnPath));
+    if (resumed.kind === 'elsewhere') redirect(resumed.url, RedirectType.replace);
+    const { flow } = resumed;
 
     if (flow.email) {
       return (
@@ -65,6 +64,6 @@ export default async function SignupPage({
   if (accounts === 'invited') return <InvitedOnly />;
 
   return (
-    <EmailStep returnPath={returnPath} intent={intent} methods={methods} initialEmail="" />
+    <EmailStep returnPath={returnPath} intent={intent} methods={methods} initialEmail="" signingUp />
   );
 }

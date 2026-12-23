@@ -12,11 +12,14 @@
  * Layer: web.
  */
 
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
+import { SIGNED_OUT_COOKIE } from '../../lib/device-drafts';
 import { signOut } from '../actions/auth';
 
 export async function GET() {
   await signOut();
+  (await cookies()).set(SIGNED_OUT_COOKIE, '1', { path: '/', sameSite: 'lax' });
   redirect('/lookup');
 }
