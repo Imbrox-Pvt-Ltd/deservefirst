@@ -2220,6 +2220,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      timeZone: shop.timeZone,
       ...assetBases(publicOrigin),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       // The THEME's own wording, in the same language as the shop's
@@ -2333,6 +2334,7 @@ export class StorefrontHandler {
       shopName: shop.name,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
+      timeZone: shop.timeZone,
       locale,
       baseUrl: publicOrigin,
       /**
@@ -3672,6 +3674,7 @@ export class StorefrontHandler {
       shopName: shop.name,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
+      timeZone: shop.timeZone,
       locale,
       baseUrl: recommendationOrigin,
       // The cards link somewhere: without the prefix every recommendation on a
@@ -3682,6 +3685,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      timeZone: shop.timeZone,
       ...assetBases(recommendationOrigin),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       rootPath: route?.prefix ?? '',
@@ -3762,6 +3766,7 @@ export class StorefrontHandler {
       shopName: shop.name,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
+      timeZone: shop.timeZone,
       locale,
       baseUrl: originOf(input, shop.domain),
       rootPath: route?.prefix ?? '',
@@ -3770,6 +3775,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      timeZone: shop.timeZone,
       ...assetBases(originOf(input, shop.domain)),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       rootPath: route?.prefix ?? '',
@@ -3867,6 +3873,7 @@ export class StorefrontHandler {
       shopName: shop.name,
       propertyAliases: this.options.propertyAliases,
       currency: shop.currency,
+      timeZone: shop.timeZone,
       locale,
       baseUrl: originOf(input, shop.domain),
       rootPath: route?.prefix ?? '',
@@ -3875,6 +3882,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      timeZone: shop.timeZone,
       ...assetBases(originOf(input, shop.domain)),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       rootPath: route?.prefix ?? '',

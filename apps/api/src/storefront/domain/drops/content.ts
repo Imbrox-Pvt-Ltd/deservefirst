@@ -20,6 +20,7 @@ import { defineDrop, dropList, type DropContext } from './define';
 import { imageDrop, type ImageRow } from './catalog';
 import { escapeVisitorText, visitorTextToHtml } from '../comment-form';
 import { openingOf, plainText } from '../plain-text';
+import { storeMoment } from '../store-moment';
 
 export interface PageRow {
   readonly id: string;
@@ -87,12 +88,6 @@ function takesComments(policy: string | null | undefined): boolean {
   return policy === 'open' || policy === 'moderated';
 }
 
-function isoOrNull(value: unknown): string | null {
-  if (!value) return null;
-  const date = value instanceof Date ? value : new Date(String(value));
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
 export const pageDrop = defineDrop<PageRow>('page', {
   object_type: () => 'page',
   id: (page) => page.id,
@@ -102,9 +97,9 @@ export const pageDrop = defineDrop<PageRow>('page', {
   author: (page, context) => publicName(page.author) ?? context.shopName ?? '',
   url: (page, context) => `${context.rootPath ?? ''}/pages/${page.handle}`,
   template_suffix: (page) => page.templateSuffix ?? null,
-  published_at: (page) => isoOrNull(page.publishedAt),
-  created_at: (page) => isoOrNull(page.createdAt),
-  updated_at: (page) => isoOrNull(page.updatedAt),
+  published_at: (page, context) => storeMoment(page.publishedAt, context.timeZone),
+  created_at: (page, context) => storeMoment(page.createdAt, context.timeZone),
+  updated_at: (page, context) => storeMoment(page.updatedAt, context.timeZone),
 });
 
 export const commentDrop = defineDrop<CommentRow>('comment', {
@@ -121,8 +116,8 @@ export const commentDrop = defineDrop<CommentRow>('comment', {
    * Themes have never needed it; the merchant sees it in the admin.
    */
   status: (comment) => comment.status ?? 'published',
-  created_at: (comment) => isoOrNull(comment.createdAt),
-  updated_at: (comment) => isoOrNull(comment.updatedAt ?? comment.createdAt),
+  created_at: (comment, context) => storeMoment(comment.createdAt, context.timeZone),
+  updated_at: (comment, context) => storeMoment(comment.updatedAt ?? comment.createdAt, context.timeZone),
   url: (comment) => `${comment.articleUrl ?? ''}#${comment.id}`,
 });
 
@@ -251,9 +246,9 @@ export const articleDrop = defineDrop<ArticleRow>('article', {
    * Themes date a post with whichever they can get; falling back to the
    * publish date is better than a blank byline on every article.
    */
-  created_at: (article) => isoOrNull(article.createdAt ?? article.publishedAt),
-  published_at: (article) => isoOrNull(article.publishedAt),
-  updated_at: (article) => isoOrNull(article.updatedAt),
+  created_at: (article, context) => storeMoment(article.createdAt ?? article.publishedAt, context.timeZone),
+  published_at: (article, context) => storeMoment(article.publishedAt, context.timeZone),
+  updated_at: (article, context) => storeMoment(article.updatedAt, context.timeZone),
 
   /**
    * The excerpt as words, or the opening of the body where nothing was written.

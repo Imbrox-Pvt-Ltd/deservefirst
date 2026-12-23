@@ -15,7 +15,8 @@
 
 import { usableNonce } from '../../domain/csp';
 import { isOwnAsset } from '../../domain/own-scripts';
-import { strftime, toDate } from '../dates';
+import { offsetIn, strftime, toDate } from '../dates';
+import { writtenMoment } from '../../domain/store-moment';
 import { attributes, escapeHtml, safeUrl, type AttributeValue } from '../markup';
 import { arg, numberArg, stringify, type FilterDefinition, type FilterGroup } from '../types';
 
@@ -306,11 +307,12 @@ export const htmlFilters: FilterGroup = {
     {
       name: 'time_tag',
       returnsHtml: true,
-      apply: (_context, value, args) => {
-        const date = toDate(value);
+      apply: (context, value, args) => {
+        const written = writtenMoment(value, context.timeZone);
+        const date = toDate(written);
         if (!date) return '';
         const format = stringify(arg(args, 0));
-        const shown = format === '' ? date.toISOString().slice(0, 10) : strftime(date, format);
+        const shown = strftime(date, format === '' ? '%F' : format, offsetIn(written));
         const machine = stringify(args.named.datetime) || date.toISOString();
         return `<time${attributes({ datetime: machine })}>${escapeHtml(shown)}</time>`;
       },

@@ -17,6 +17,7 @@
 
 import { Liquid } from 'liquidjs';
 
+import { writtenMoment } from '../domain/store-moment';
 import { isThemePath, type ThemeSource } from '../domain/theme-source';
 import type { RenderContext } from './context';
 import { aliasFilters } from './compat';
@@ -577,6 +578,10 @@ class ThemeEngineCore {
       strictFilters: true,
       strictVariables: false,
 
+      /** A time that names its zone prints on that clock, and nothing prints on the server's. */
+      preserveTimezones: true,
+      timezoneOffset: 0,
+
       /**
        * `strictVariables` stays off, unlike `strictFilters`, and the asymmetry
        * is deliberate. Themes legitimately read variables that may not exist —
@@ -614,6 +619,15 @@ class ThemeEngineCore {
         return filter.apply(stateIn(this.context).render, fromEngine(value), splitArgs(this, rest));
       });
     }
+
+    /**
+     * `date` is the engine's own, given a value whose clock is known. The zone is
+     * read from the render, since this instance is shared between stores.
+     */
+    const ownDate = this.liquid.filters.date as (this: FilterCallSite, ...args: unknown[]) => unknown;
+    this.liquid.registerFilter('date', function (this: FilterCallSite, value: unknown, ...rest: unknown[]) {
+      return ownDate.call(this, writtenMoment(fromEngine(value), stateIn(this.context).render.timeZone), ...rest);
+    });
 
     this.registerTags();
   }
