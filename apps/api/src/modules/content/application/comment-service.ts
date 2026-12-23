@@ -223,9 +223,9 @@ export class CommentService implements PostCommentCountPort {
    */
   async moderateMany(ids: readonly string[], action: CommentAction): Promise<BulkModerationResult> {
     const unique = [...new Set(ids)];
-    if (unique.length === 0) throw new ContentInvariantError('ids', 'choose at least one comment');
+    if (unique.length === 0) throw new ContentInvariantError('ids', 'choose at least one comment', 'content.error.noComments');
     if (unique.length > MAX_BULK_COMMENTS) {
-      throw new ContentInvariantError('ids', `choose at most ${MAX_BULK_COMMENTS} comments`);
+      throw new ContentInvariantError('ids', `choose at most ${MAX_BULK_COMMENTS} comments`, 'blogPost.bulk.size', { max: MAX_BULK_COMMENTS });
     }
     const succeeded: string[] = [];
     const failed: string[] = [];

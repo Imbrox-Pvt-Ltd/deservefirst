@@ -162,6 +162,8 @@ export function storeProfileController(
               status: 422,
               code: 'validation_failed',
               pointer: error.field,
+              reason: error.reason,
+              params: error.params,
             });
           }
           throw error;

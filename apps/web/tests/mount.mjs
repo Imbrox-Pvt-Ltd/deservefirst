@@ -122,6 +122,8 @@ function recorder(name) {
 const say = (key, params) => (params && Object.keys(params).length > 0 ? `${key} ${JSON.stringify(params)}` : key);
 const kit = {
   useTranslate: () => say,
+  useLocale: () => 'fr-CA',
+  useListState: () => ({ query: { filters: [], sort: null, text: '', columns: [] } }),
   createTranslator: () => say,
   useAction: (run) => ({ pending: false, run }),
   themeMeta: { platformName: 'Platform' },

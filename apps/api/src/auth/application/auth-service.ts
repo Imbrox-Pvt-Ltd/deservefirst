@@ -400,7 +400,7 @@ export class AuthService {
       if (!chosen) {
         // Not a 403: revealing that the store exists but is not theirs is itself
         // a disclosure.
-        throw new AuthenticationError('No access to that store.');
+        throw new AuthenticationError('No access to that store.', 'auth.error.noStoreAccess');
       }
       storeId = chosen.storeId;
       organizationId = chosen.organizationId;
@@ -483,11 +483,11 @@ export class AuthService {
   /** Rotates on every use: a refresh token is never valid twice. */
   async refresh(input: { refreshToken: string; device: DeviceInfo }): Promise<TokenPair> {
     const session = await this.sessions.findByRefreshHash(hashToken(input.refreshToken));
-    if (!session) throw new AuthenticationError('That session is no longer valid.');
+    if (!session) throw new AuthenticationError('That session is no longer valid.', 'error.code.unauthenticated');
 
     const now = this.ports.now();
     if (isExpired(session, now)) {
-      throw new AuthenticationError('That session has expired.');
+      throw new AuthenticationError('That session has expired.', 'error.code.unauthenticated');
     }
     if (!tokensMatch(input.refreshToken, session.refreshTokenHash)) {
       // Reaching here means the lookup matched but the compare did not — treat
@@ -500,7 +500,7 @@ export class AuthService {
         severity: 'critical',
         metadata: { sessionId: session.id },
       });
-      throw new AuthenticationError('That session is no longer valid.');
+      throw new AuthenticationError('That session is no longer valid.', 'error.code.unauthenticated');
     }
 
     const nextRefresh = generateToken();
@@ -521,14 +521,14 @@ export class AuthService {
   async switchStore(input: { sessionId: string; storeId: StoreId }): Promise<TokenPair> {
     const session = await this.sessions.findById(input.sessionId);
     if (!session || isExpired(session, this.ports.now())) {
-      throw new AuthenticationError('That session is no longer valid.');
+      throw new AuthenticationError('That session is no longer valid.', 'error.code.unauthenticated');
     }
 
     const memberships = await this.identity.membershipsFor(session.userId);
     const target = memberships.find(
       (membership) => membership.storeId === input.storeId && membership.status === 'active',
     );
-    if (!target) throw new AuthenticationError('No access to that store.');
+    if (!target) throw new AuthenticationError('No access to that store.', 'auth.error.noStoreAccess');
 
     await this.sessions.rescope(session.id, target.storeId, target.organizationId);
     return this.issueTokens(

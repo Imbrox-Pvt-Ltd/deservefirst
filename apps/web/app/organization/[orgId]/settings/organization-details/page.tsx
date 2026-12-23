@@ -16,6 +16,7 @@ import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal } from '../../../../../lib/api';
 import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
 import type { StaffOverviewDto } from '../../../../../lib/staff-access';
+import { countryChoices } from '../../../../../lib/local-choices';
 import { readSession } from '../../../../../lib/stores';
 
 export default async function OrganizationDetailsPage({
@@ -29,6 +30,7 @@ export default async function OrganizationDetailsPage({
   if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
   if (read.kind === 'signedOut') redirect(signInUrl());
   const { session } = read;
+  const store = session.stores.find((entry) => entry.id === session.storeId);
 
   let profile: OrganizationProfileDto;
   try {
@@ -70,10 +72,11 @@ export default async function OrganizationDetailsPage({
    * it — one list, so a company and the stores under it cannot disagree about
    * which countries exist.
    */
+  const locale = session.locale ?? 'en';
   const countries = await apiFetch<{ choices: { countries: { value: string; label: string }[] } }>(
     '/auth/store-profile',
   )
-    .then((response) => response.data.choices.countries)
+    .then((response) => countryChoices(response.data.choices.countries, locale))
     .catch(() => []);
 
   const canSeeUsers = session.permissions.includes('organization.users.read');
@@ -105,14 +108,22 @@ export default async function OrganizationDetailsPage({
 
   return (
     <OrganizationDetails
+      backTo={store ? `/store/${store.handle}/settings/general` : undefined}
       orgRoles={orgRoles}
       grantable={grantable}
       holding={holding}
       canManageUsers={session.permissions.includes('organization.users.manage')}
       currentUserId={session.userId}
-      locale={session.locale ?? 'en'}
-      profile={profile}
+      locale={locale}
       staff={staff}
+      profile={{
+        ...profile,
+        // A company may be in a country this install no longer offers.
+        entities: profile.entities.map((entity) => ({
+          ...entity,
+          countryName: countryChoices([{ value: entity.countryCode, label: entity.countryCode }], locale)[0]?.label,
+        })),
+      }}
       canManage={session.permissions.includes('organization.manage')}
       canManageEntities={session.permissions.includes('organization.entities.manage')}
       countries={countries}

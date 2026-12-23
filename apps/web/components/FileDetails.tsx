@@ -26,6 +26,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { fileDetail, saveFileDetails, setFilesStatus } from '../app/actions/media-library';
 import {
+  answered,
   failureText,
   isPicture,
   isRaster,
@@ -39,6 +40,7 @@ import { uploadFileBytes } from '../lib/upload-file';
 import { CopyLink } from './CopyLink';
 import { UploadButton, UsageList } from './FileParts';
 import { useStoreTime } from './StoreTime';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
 
 type Point = { readonly x: number; readonly y: number };
 
@@ -92,6 +94,8 @@ export function FileDetails({
   const focalChanged = file !== null && (focal?.x !== file.focalPoint?.x || focal?.y !== file.focalPoint?.y);
   const dirty = file !== null && (renamed || alt !== file.alt || focalChanged);
 
+  useUnsavedChanges(dirty);
+
   const fail = (failure: MediaFailure) => setError(failureText(t, failure));
 
   const save = async () => {
@@ -99,12 +103,12 @@ export function FileDetails({
     setAsking(false);
     setBusy('saving');
     setError(null);
-    const result = await saveFileDetails(handle, file.id, {
+    const result = await answered(saveFileDetails(handle, file.id, {
       version: file.version,
       ...(renamed ? { name: name.trim() } : {}),
       ...(alt !== file.alt ? { alt } : {}),
       ...(focalChanged ? { focalPoint: focal } : {}),
-    });
+    }));
     setBusy(null);
     if (!result.ok) return fail(result);
     setNotice(t('files.saved'));
@@ -119,12 +123,12 @@ export function FileDetails({
     setBusy('replacing');
     setProgress(0);
     setError(null);
-    const result = await uploadFileBytes({
+    const result = await answered(uploadFileBytes({
       handle,
       file: chosen,
       replaces: { id: file.id, version: file.version },
       onProgress: setProgress,
-    });
+    }));
     setBusy(null);
     if (!result.ok) return fail(result);
     setNotice(t('files.replaced'));
@@ -135,7 +139,7 @@ export function FileDetails({
   const toggleArchived = async () => {
     if (!file) return;
     setBusy('status');
-    const result = await setFilesStatus(handle, [file.id], file.status === 'archived' ? 'ready' : 'archived');
+    const result = await answered(setFilesStatus(handle, [file.id], file.status === 'archived' ? 'ready' : 'archived'));
     setBusy(null);
     if (!result.ok) return fail(result);
     onChanged();

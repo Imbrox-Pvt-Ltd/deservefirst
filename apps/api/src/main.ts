@@ -68,7 +68,7 @@ import { generateOpenApi } from './describe';
 import { openSessionCookie } from './auth/infrastructure';
 import { AuthController, deviceLabelFor, platformTenancyRoutes } from './auth/api';
 import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
-import { partnerPermissionsFor, sentenceFor } from './auth/domain';
+import { partnerPermissionsFor, reasonFor, sentenceFor } from './auth/domain';
 import { rateLimitBuckets } from './core/rate-limit/rate-limiter';
 import { queryCost } from './core/rate-limit/query-cost';
 
@@ -2235,7 +2235,7 @@ async function start(): Promise<void> {
     return success(
       {
         roles: await platform.roles.list(context.organizationId),
-        grantable: platform.roles.grantable(),
+        grantable: await platform.roles.grantable(context.organizationId),
         /**
          * What the CALLER holds. The screen disables what they cannot grant
          * rather than letting them tick it and be refused — the server refuses
@@ -3860,6 +3860,15 @@ async function start(): Promise<void> {
     ),
   );
 
+  /** What somebody about to open a store will find in it. Asked before there is one. */
+  app.get(`/${API_VERSION}/platform/new-store-modules`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    return success(await platform.moduleState.modulesForNewStores(), {
+      requestId: context.requestId,
+    });
+  });
+
   app.put(`/${API_VERSION}/platform/store-modules/:moduleId`, async (request, reply) =>
     withStore(request as never, reply as never, 'store.settings.manage', async (storeId, context) => {
       const { moduleId } = request.params as { moduleId: string };
@@ -4305,7 +4314,11 @@ async function start(): Promise<void> {
         .status(422)
         .send(
           failure(
-            [apiError('validation_failed', 'Cannot sort or filter by that', message, rule.field)],
+            [
+              apiError('validation_failed', 'Cannot sort or filter by that', message, rule.field, 'error.listQuery', {
+                field: rule.field ?? '',
+              }),
+            ],
             { requestId },
           ),
         );
@@ -4359,6 +4372,7 @@ async function start(): Promise<void> {
                 'Refused',
                 sentenceFor(rule.field, rule.detail),
                 rule.field,
+                reasonFor(rule.field, rule.detail),
               ),
             ],
             { requestId },
@@ -4398,7 +4412,7 @@ async function start(): Promise<void> {
     if (name === 'StaleWriteError') {
       return reply
         .status(409)
-        .send(failure([apiError('conflict', 'Modified by someone else', message)], { requestId }));
+        .send(failure([apiError('conflict', 'Modified by someone else', message, undefined, 'state.staleWrite')], { requestId }));
     }
 
     if (error instanceof ProductInvariantError) {

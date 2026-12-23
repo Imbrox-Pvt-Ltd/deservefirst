@@ -40,9 +40,11 @@ import {
   TextField,
   useTranslate,
 } from '@deservefirst/ui';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import type { PageSeoDto } from '../lib/types';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 /** Core's advisory limits, shown as a counter rather than enforced. */
 const TITLE_MAX = 60;
@@ -91,7 +93,7 @@ export function SeoEditorPanel({
   const [noIndex, setNoIndex] = useState(initial.noIndex);
   const [noFollow, setNoFollow] = useState(initial.noFollow);
   const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
 
   const dirty =
     title !== (seo.title ?? '') ||
@@ -99,6 +101,7 @@ export function SeoEditorPanel({
     canonicalUrl !== (seo.canonicalUrl ?? '') ||
     noIndex !== seo.noIndex ||
     noFollow !== seo.noFollow;
+  useUnsavedChanges(dirty);
 
   const save = () => {
     setError(null);
@@ -128,7 +131,7 @@ export function SeoEditorPanel({
 
   const counter = (value: string, limit: number, fallbackLength: number) => {
     const length = value.trim() === '' ? fallbackLength : value.length;
-    return `${length} of about ${limit} characters`;
+    return t('page.seo.count', { used: length, max: limit });
   };
 
   return (
@@ -164,7 +167,7 @@ export function SeoEditorPanel({
                 {seo.preview.title || untitled}
               </Text>
               <Text as="p" variant="bodySm" tone="subdued">
-                {seo.preview.description || 'No description — search engines will pick one.'}
+                {seo.preview.description || t('page.seo.noDescription')}
               </Text>
             </BlockStack>
           </Box>

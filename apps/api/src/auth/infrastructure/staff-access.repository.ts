@@ -92,7 +92,7 @@ export class SqlStaffAccessRepository {
       storeNames: (await records.stores())
         .filter((store) => storeIds.includes(store.id))
         .map((store) => store.name),
-      role: role && { name: role.name, preset: role.preset },
+      role: role && { name: role.name, preset: role.preset, system: role.system },
       wholeOrganization: role !== null && role.storeId === null && first.store_id !== null,
     };
   }
@@ -127,6 +127,7 @@ class OrganizationRecords implements StaffRecords {
         as(col('r.id'), 'role_id'),
         as(col('r.name'), 'name'),
         as(col('r.handle'), 'handle'),
+        as(col('r.system'), 'system'),
         as(col('r.permissions'), 'permissions'),
       )
       .join('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
@@ -140,6 +141,7 @@ class OrganizationRecords implements StaffRecords {
       roleId: String(row.role_id),
       name: String(row.name ?? ''),
       preset: presetOf(row.handle, String(row.name ?? '')),
+      system: Boolean(row.system),
       storeId: textOf(row.store_id),
       permissions: permissionsOf(row.permissions),
     }));
@@ -194,7 +196,7 @@ class OrganizationRecords implements StaffRecords {
    */
   async roles(): Promise<readonly StaffRole[]> {
     const rows = await this.ours('roles')
-      .select('id', 'name', 'handle', 'permissions')
+      .select('id', 'name', 'handle', 'system', 'permissions')
       .whereNull('deleted_at')
       .whereNull('store_id')
       .where('category', 'organization')
@@ -210,6 +212,7 @@ class OrganizationRecords implements StaffRecords {
         id: String(row.id),
         name,
         preset: presetOf(row.handle, name),
+        system: Boolean(row.system),
         permissions: permissionsOf(row.permissions),
       });
     }
@@ -217,7 +220,7 @@ class OrganizationRecords implements StaffRecords {
     const used = new Set(rows.map((row) => String(row.handle ?? '')));
     const unused = READY_MADE_ROLES.filter(
       (role) => !used.has(presetHandle(role.preset)) && !roles.has(role.name.toLowerCase()),
-    ).map((role) => ({ ...role, id: `${NOT_STORED}${role.preset}` }));
+    ).map((role) => ({ ...role, id: `${NOT_STORED}${role.preset}`, system: false }));
     return [...unused, ...roles.values()];
   }
 
@@ -397,6 +400,7 @@ class OrganizationRecords implements StaffRecords {
         status,
         roleName: role?.name ?? null,
         rolePreset: role?.preset ?? null,
+        roleSystem: role?.system ?? false,
         storeIds: storeId ? [storeId] : [],
         wholeOrganization: role !== undefined && role.storeId === null && storeId !== null,
         invitedByName:

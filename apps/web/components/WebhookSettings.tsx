@@ -13,7 +13,7 @@
  * Layer: web.
  */
 
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import {
@@ -34,6 +34,8 @@ import {
 import { addWebhook } from '../app/actions/webhook-registration';
 import { removeWebhook, replayDelivery } from '../app/actions/webhooks';
 import type { WebhookDeliveryDto, WebhookSubscriptionDto } from '../lib/types';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 export interface WebhookSettingsProps {
   readonly handle: string;
@@ -65,11 +67,12 @@ export function WebhookSettings({
   canManage,
 }: WebhookSettingsProps) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
   const t = useTranslate();
   const [eventType, setEventType] = useState(eventTypes[0] ?? '');
   const [url, setUrl] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useFormWork(setError);
+  useUnsavedChanges(url.trim() !== '');
   /**
    * Held in component state, never re-fetched.
    *

@@ -34,7 +34,7 @@ export interface StaffAccessPorts extends StaffStorage {
   endStoreSessions(userId: string, storeIds: readonly string[]): Promise<number>;
 }
 
-type RoleLabel = { readonly name: string; readonly preset: string | null };
+type RoleLabel = { readonly name: string; readonly preset: string | null; readonly system: boolean };
 
 export interface StaffPerson {
   readonly userId: string;
@@ -63,7 +63,7 @@ export interface StaffOverview {
   readonly stores: readonly { readonly id: string; readonly name: string }[];
 }
 
-const label = ({ name, preset }: RoleLabel): RoleLabel => ({ name, preset });
+const label = ({ name, preset, system }: RoleLabel): RoleLabel => ({ name, preset, system });
 
 const allows = (check: () => void): boolean => {
   try {

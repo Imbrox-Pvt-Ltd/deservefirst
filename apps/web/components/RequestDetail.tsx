@@ -22,8 +22,7 @@ import {
   Text,
   TextField,
 } from '@deservefirst/ui';
-import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import { DetailScreen, useTranslate, type DetailSection } from '@deservefirst/ui';
 import { ExtensionHost } from './ExtensionHost';
@@ -38,6 +37,8 @@ import {
   submitRequest,
 } from '../app/actions/requests';
 import { formatMoney, type RequestDto, type RequestLineDto } from '../lib/types';
+import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 const STATUS_TONE: Record<RequestDto['status'], 'success' | 'info' | 'attention' | 'critical' | undefined> = {
   draft: 'info',
@@ -65,13 +66,18 @@ export function RequestDetail({
    */
   extensionUrl?: string | null;
 }) {
-  const router = useRouter();
+  const go = useGuardedPush();
   const t = useTranslate();
   const when = useStoreTime();
   const [current, setCurrent] = useState(request);
-  const [pending, startTransition] = useTransition();
   const [banner, setBanner] = useState<{ tone: 'critical' | 'warning' | 'success'; message: string } | null>(null);
+  const [pending, startTransition] = useFormWork((message) => setBanner({ tone: 'critical', message }));
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  useUnsavedChanges(
+    current.lines.some(
+      (line) => drafts[line.id] !== undefined && drafts[line.id] !== (line.quotedPrice?.amount ?? ''),
+    ),
+  );
 
   /**
    * A refusal in the merchant's own language (§4.9.4 / §9.24, **B60-004**).
@@ -107,12 +113,14 @@ export function RequestDetail({
       params?: Readonly<Record<string, string | number>>;
     }>,
     success?: string,
+    /** The line this answers. What is typed for the others stays. */
+    quoted?: string,
   ) =>
     startTransition(async () => {
       const result = await action();
       if (result.ok && result.data) {
         setCurrent(result.data);
-        setDrafts({});
+        if (quoted) setDrafts(({ [quoted]: _, ...others }) => others);
         if (success) setBanner({ tone: 'success', message: success });
         return;
       }
@@ -142,7 +150,11 @@ export function RequestDetail({
               draft={drafts[line.id] ?? line.quotedPrice?.amount ?? ''}
               onDraftChange={(value) => setDrafts((all) => ({ ...all, [line.id]: value }))}
               onQuote={(amount) =>
-                run(() => quoteLine(handle, current.id, line.id, amount, current.currency, current.version))
+                run(
+                  () => quoteLine(handle, current.id, line.id, amount, current.currency, current.version),
+                  undefined,
+                  line.id,
+                )
               }
               onRemove={() => run(() => removeLine(handle, current.id, line.id, current.version))}
             />
@@ -273,7 +285,7 @@ export function RequestDetail({
     <DetailScreen
       title={current.reference}
       subtitle={t('page.currencyVersion.sub', { currency: current.currency, version: current.version })}
-      backAction={{ onAction: () => router.push(`/store/${handle}/requests`) }}
+      backAction={{ onAction: () => go(`/store/${handle}/requests`) }}
       sections={sections}
       dirty={false}
       saving={pending}

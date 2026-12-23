@@ -102,6 +102,8 @@ export interface EntityListProps<T extends { id: string }> {
    * `blogResource` says so, and this is how the reference reaches it.
    */
   readonly secondaryActions?: readonly { readonly label: string; readonly href: string }[];
+  /** False where a row has no screen of its own, so it leads nowhere. */
+  readonly rowsOpen?: boolean;
   /** Per-entity overrides for fields that need more than a default renderer. */
   readonly renderers?: Readonly<Record<string, (row: T) => ReactNode>>;
   /** What a selection can do. Absent means no selection column at all. */
@@ -243,6 +245,7 @@ export function EntityList<T extends { id: string }>({
   filters = [],
   facets,
   statusNamespaces = {},
+  rowsOpen = true,
 }: EntityListProps<T>) {
   const t = useTranslate();
   const router = useRouter();
@@ -378,7 +381,16 @@ export function EntityList<T extends { id: string }>({
        * Removed rather than disabled: a button that does nothing is a worse
        * promise than no button. Each comes back the day its backend does.
        */
-      onRowClick={(row) => router.push(`${base}/${row.id}`)}
+      {...(rowsOpen
+        ? {
+            // A screen that draws its own cells puts its own link in one, and a
+            // link inside a link is two answers to one click.
+            rowHref: columns.some((column) => renderers[column.field])
+              ? undefined
+              : (row: T) => `${base}/${row.id}`,
+            onRowClick: (row: T) => router.push(`${base}/${row.id}`),
+          }
+        : {})}
       emptyState={
         /**
          * "None yet" and "none match" are different answers (§3.3.1).

@@ -29,7 +29,7 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 
 import {
   Badge,
@@ -48,6 +48,8 @@ import {
 import { adjustGiftCardBalance, issueGiftCard, setGiftCardDisabled } from '../app/actions/gift-cards';
 import { formatMoney } from '../lib/types';
 import { useCalendarDate } from './StoreTime';
+import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useFormWork } from './platform/use-form-work';
 
 export interface GiftCardDto {
   readonly id: string;
@@ -87,7 +89,8 @@ export function GiftCardsList({
   const [error, setError] = useState<string | null>(null);
   /** The code, for as long as this banner is on screen. Never re-fetchable. */
   const [issued, setIssued] = useState<{ code: string; lastFour: string } | null>(null);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useFormWork(setError);
+  useUnsavedChanges(amount !== '' || expiresAt !== '' || note !== '');
 
   /** Minor units as money, through the platform's formatter (R21). */
   const money = (minor: number, currency: string) =>

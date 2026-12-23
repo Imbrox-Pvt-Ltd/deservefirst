@@ -14,30 +14,46 @@
  * Layer: contracts (pure, no I/O).
  */
 
+/** Names the runtime still lists under an older spelling, as IANA writes them today. */
+const RENAMED: Readonly<Record<string, string>> = {
+  'Africa/Asmera': 'Africa/Asmara',
+  'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
+  'America/Catamarca': 'America/Argentina/Catamarca',
+  'America/Coral_Harbour': 'America/Atikokan',
+  'America/Cordoba': 'America/Argentina/Cordoba',
+  'America/Godthab': 'America/Nuuk',
+  'America/Indianapolis': 'America/Indiana/Indianapolis',
+  'America/Jujuy': 'America/Argentina/Jujuy',
+  'America/Louisville': 'America/Kentucky/Louisville',
+  'America/Mendoza': 'America/Argentina/Mendoza',
+  'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Rangoon': 'Asia/Yangon',
+  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+  'Atlantic/Faeroe': 'Atlantic/Faroe',
+  'Europe/Kiev': 'Europe/Kyiv',
+  'Pacific/Enderbury': 'Pacific/Kanton',
+  'Pacific/Ponape': 'Pacific/Pohnpei',
+  'Pacific/Truk': 'Pacific/Chuuk',
+};
+
 /**
- * The IANA zone names this install offers.
+ * Every IANA zone, from the runtime's own copy of the database.
  *
- * A closed list rather than free text: the zone is read by anything that turns a
- * timestamp into a date a merchant recognises, and `Asia/Kolkata` typed as
- * "IST" would silently fall back to UTC — every order would appear on the wrong
- * day, and nothing would report an error. Kept small on purpose; it grows when a
- * merchant needs one, not speculatively.
+ * Still a closed list rather than free text: `Asia/Kolkata` typed as "IST"
+ * would silently fall back to UTC, every date would be wrong and nothing would
+ * report an error. The label here is the bare name; the admin adds the offset
+ * and the reader's own words for it.
  */
 export const TIME_ZONES: readonly { value: string; label: string }[] = [
-  { value: 'UTC', label: '(GMT+00:00) UTC' },
-  { value: 'America/Los_Angeles', label: '(GMT-08:00) Pacific Time (US & Canada)' },
-  { value: 'America/New_York', label: '(GMT-05:00) Eastern Time (US & Canada)' },
-  { value: 'Europe/London', label: '(GMT+00:00) London' },
-  { value: 'Europe/Berlin', label: '(GMT+01:00) Berlin' },
-  { value: 'Asia/Kolkata', label: '(GMT+05:30) India Standard Time' },
-  { value: 'Asia/Singapore', label: '(GMT+08:00) Singapore' },
-  { value: 'Australia/Sydney', label: '(GMT+11:00) Sydney' },
-];
+  ...new Set(['UTC', ...Intl.supportedValuesOf('timeZone').map((zone) => RENAMED[zone] ?? zone)]),
+].map((zone) => ({ value: zone, label: zone.replaceAll('_', ' ') }));
 
 /** Locales this install can serve. Same closed-list reasoning as the zones. */
 export const LOCALES: readonly { value: string; label: string }[] = [
   { value: 'en-US', label: 'English (United States)' },
   { value: 'en-GB', label: 'English (United Kingdom)' },
+  { value: 'fr-FR', label: 'French (France)' },
   { value: 'fr-CA', label: 'French (Canada)' },
   { value: 'de-DE', label: 'German (Germany)' },
   { value: 'hi-IN', label: 'Hindi (India)' },
