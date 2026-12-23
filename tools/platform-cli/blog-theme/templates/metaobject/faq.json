@@ -1,0 +1,34 @@
+{
+  "sections": {
+    "main": {
+      "type": "main-entry",
+      "settings": {},
+      "blocks": {
+        "title": {
+          "type": "title",
+          "settings": {}
+        },
+        "answer": {
+          "type": "field",
+          "settings": {
+            "field": "answer",
+            "look": "plain",
+            "show_name": false
+          }
+        },
+        "others": {
+          "type": "others",
+          "settings": {}
+        }
+      },
+      "block_order": [
+        "title",
+        "answer",
+        "others"
+      ]
+    }
+  },
+  "order": [
+    "main"
+  ]
+}

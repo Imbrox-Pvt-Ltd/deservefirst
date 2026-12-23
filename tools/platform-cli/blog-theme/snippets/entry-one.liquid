@@ -1,0 +1,40 @@
+{% comment %}
+  Folio · snippets/entry-one.liquid
+  One value, written as its kind asks. Parameters: kind, value.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- case kind -%}
+{%- when 'boolean' -%}
+  {%- if value == true -%}{{ 'custom_field.yes' | t }}{%- else -%}{{ 'custom_field.no' | t }}{%- endif -%}
+{%- when 'date' -%}
+  {%- render 'date', date: value -%}
+{%- when 'date_time' -%}
+  {%- render 'date-time', date: value -%}
+{%- when 'rich_text_field' -%}
+  <div class="rte" dir="auto">{{ value }}</div>
+{%- when 'multi_line_text_field' -%}
+  <p dir="auto">{{ value | escape | newline_to_br }}</p>
+{%- when 'color' -%}
+  <span class="swatch" style="--swatch: {{ value.hex | escape }}"></span> <span dir="ltr">{{ value | escape }}</span>
+{%- when 'rating' -%}
+  {%- render 'rating', rating: value -%}
+{%- when 'link' -%}
+  <a href="{{ value.url | escape }}" dir="auto">{{ value.text | escape }}</a>
+{%- when 'url' -%}
+  <a href="{{ value | escape }}" dir="ltr">{{ value | remove_first: 'https://' | remove_first: 'http://' | escape }}</a>
+{%- when 'file_reference' -%}
+  {%- if value.src -%}
+    {{ value | image_url: width: 1600 | image_tag: widths: '480, 800, 1200, 1600', sizes: '(min-width: 750px) 640px, 100vw', loading: 'lazy', width: value.width, height: value.height, alt: value.alt }}
+  {%- else -%}
+    <a href="{{ value.url | escape }}" dir="auto">{{ value.name | escape }}</a>
+  {%- endif -%}
+{%- when 'metaobject_reference', 'mixed_reference', 'page_reference', 'article_reference', 'blog_reference' -%}
+  {%- if value.system -%}
+    {%- assign name = value.system.name -%}{%- assign address = value.system.url -%}
+  {%- else -%}
+    {%- assign name = value.title -%}{%- assign address = value.url -%}
+  {%- endif -%}
+  {%- if address != blank -%}<a href="{{ address | escape }}" dir="auto">{{ name | escape }}</a>{%- else -%}<span dir="auto">{{ name | escape }}</span>{%- endif -%}
+{%- else -%}
+  <span dir="auto">{{ value | escape }}</span>
+{%- endcase -%}

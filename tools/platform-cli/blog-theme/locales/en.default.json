@@ -58,7 +58,8 @@
       "m10": "October",
       "m11": "November",
       "m12": "December"
-    }
+    },
+    "time": "{{ hour }}:{{ minute }} {{ half }}"
   },
   "sections": {
     "featured_posts": {
@@ -153,5 +154,11 @@
     "yes": "Yes",
     "no": "No",
     "empty": "This custom field is empty here, or visitors cannot see it. Nothing is shown on your site."
+  },
+  "entries": {
+    "empty": "Nothing has been published here yet.",
+    "all": "See all",
+    "rating": "{{ rating }} out of {{ most }}",
+    "choose": "Name a content type that has visible entries. Nothing is shown on your site until then."
   }
 }

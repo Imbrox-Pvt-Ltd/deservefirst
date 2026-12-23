@@ -1,0 +1,29 @@
+{% comment %}
+  Folio · snippets/entry-list.liquid
+  Entries of one type, in the look the merchant chose. A key left empty is found by the
+  kind of field. Parameters: entries, type, look, heading (tag name), image_field,
+  text_field, detail_fields, count.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- assign image_key = image_field | strip -%}
+{%- assign text_key = text_field | strip -%}
+{%- assign details = detail_fields | remove: ' ' -%}
+{%- if image_key == blank -%}{%- assign image_key = type.thumbnail_key | default: '' -%}{%- endif -%}
+{%- assign find_date = false -%}
+{%- if details == blank and look == 'rows' -%}{%- assign find_date = true -%}{%- endif -%}
+{%- for field in type.fields -%}
+  {%- if image_key == blank and field.type == 'file_reference' -%}{%- assign image_key = field.key -%}{%- endif -%}
+  {%- if text_key == blank -%}
+    {%- if field.type == 'multi_line_text_field' or field.type == 'rich_text_field' -%}{%- assign text_key = field.key -%}{%- endif -%}
+  {%- endif -%}
+  {%- if find_date and details == blank -%}
+    {%- if field.type == 'date' or field.type == 'date_time' -%}{%- assign details = field.key -%}{%- endif -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- assign detail_keys = details | split: ',' -%}
+{%- assign most = count | default: 100 -%}
+<div class="entries entries--{{ look | escape }}">
+  {%- for entry in entries limit: most %}
+    {%- render 'entry-item', entry: entry, look: look, heading: heading, image_key: image_key, text_key: text_key, detail_keys: detail_keys %}
+  {%- endfor %}
+</div>
