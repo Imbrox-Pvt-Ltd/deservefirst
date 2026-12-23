@@ -103,6 +103,8 @@ export interface CompileOptions {
   readonly includeDeleted?: boolean;
   /** Defaults to Postgres, the platform's target database (ADR 0001 D7). */
   readonly dialect?: SqlDialect;
+  /** Extra conditions from the entity's repository; see `ListRequest`. */
+  readonly conditions?: readonly Condition[];
 }
 
 
@@ -185,6 +187,8 @@ function conditionsFor(options: CompileOptions, dialect: SqlDialect): {
       );
     }
   }
+
+  conditions.push(...(options.conditions ?? []));
 
   // 4. Free-text search across the declared searchable fields.
   const searchable = resource.fields.filter((field) => field.searchable);

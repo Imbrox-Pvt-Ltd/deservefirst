@@ -26,7 +26,7 @@ import {
 import { StaleWriteError } from '../entity-toolkit';
 import { ListEngine, type QueryExecutor } from '../list-engine';
 import { type SqlDialect } from '../list-engine/dialect';
-import { Query, add, col, contains, now } from '../query';
+import { Query, add, col, contains, now, type Condition } from '../query';
 import { requireStoreContext } from '../tenant-context';
 
 /** The shape every aggregate exposes to the repository base. */
@@ -103,12 +103,17 @@ export abstract class SqlAggregateRepository<
     return row ? this.toDomain(row) : null;
   }
 
-  async list(query: ListQuery): Promise<Connection<TDomain>> {
+  /** `conditions` are a subclass's own, for a filter that is not a column. */
+  async list(
+    query: ListQuery,
+    conditions: readonly Condition[] = [],
+  ): Promise<Connection<TDomain>> {
     const connection = await this.listEngine.list<TRow>({
       resource: this.resource,
       tableName: this.tableName,
       query,
       dialect: this.dialect,
+      conditions,
     });
     return { ...connection, nodes: connection.nodes.map((row) => this.toDomain(row)) };
   }

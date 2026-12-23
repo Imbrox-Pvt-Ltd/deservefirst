@@ -17,7 +17,7 @@
  * Layer: core/http.
  */
 
-import type { RequestContext, StoreId } from '@deservefirst/contracts';
+import type { Connection, RequestContext, StoreId } from '@deservefirst/contracts';
 
 export type ControllerMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
@@ -55,6 +55,21 @@ export interface RouteDefinition {
    */
   handle(request: RouteRequest): Promise<unknown>;
 }
+
+/**
+ * A page of a list, from a module that serves its own.
+ *
+ * The transport puts the cursors in `meta.pagination`, exactly where the
+ * generic reader's lists have them, so a screen cannot tell which of the two
+ * answered. Returned as this class rather than as a bare connection, because a
+ * payload that merely HAS `nodes` might be anything.
+ */
+export class PagedResult<T = unknown> {
+  constructor(readonly connection: Connection<T>) {}
+}
+
+export const pagedResult = <T>(connection: Connection<T>): PagedResult<T> =>
+  new PagedResult(connection);
 
 export interface ModuleController {
   /** Must match the manifest id: it namespaces the routes AND gates the module. */

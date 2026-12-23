@@ -10,6 +10,7 @@ import type { Connection, ListQuery, ResourceDefinition, StoreId } from '@deserv
 
 import { requireStoreContext } from '../tenant-context/request-context.store';
 import { cursorFor } from './cursor';
+import type { Condition } from '../query';
 import { type SqlDialect, postgresDialect } from './dialect';
 import { compileCountQuery, compileListQuery } from './query-compiler';
 
@@ -26,6 +27,12 @@ export interface ListRequest {
   readonly withTotalCount?: boolean;
   /** Defaults to Postgres, the platform's target database (ADR 0001 D7). */
   readonly dialect?: SqlDialect;
+  /**
+   * Conditions a filter token cannot say, from the entity's own repository —
+   * "has this tag" is a question about another table. They narrow the page AND
+   * the count, and never replace the tenant predicate.
+   */
+  readonly conditions?: readonly Condition[];
 }
 
 export class ListEngine {
@@ -50,6 +57,7 @@ export class ListEngine {
       query: request.query,
       includeDeleted: request.includeDeleted ?? false,
       dialect: request.dialect ?? postgresDialect,
+      conditions: request.conditions ?? [],
     };
 
     const compiled = compileListQuery(options);
