@@ -118,7 +118,7 @@
       { "type": "checkbox", "id": "show_date", "label": "t:settings.show_date", "default": false }
     ] },
     { "type": "image", "name": "t:blocks.entry_image", "settings": [
-      { "type": "text", "id": "field", "label": "t:settings.entry_field", "info": "t:settings.entry_image_info" },
+      { "type": "content_field", "field_types": ["file_reference", "list.file_reference"], "id": "field", "label": "t:settings.entry_field", "info": "t:settings.entry_image_info" },
       { "type": "select", "id": "shape", "label": "t:settings.image_shape", "default": "wide", "options": [
         { "value": "wide", "label": "t:options.wide" },
         { "value": "portrait", "label": "t:options.portrait" },
@@ -126,10 +126,10 @@
       ] }
     ] },
     { "type": "facts", "name": "t:blocks.facts", "settings": [
-      { "type": "text", "id": "fields", "label": "t:settings.entry_fields", "info": "t:settings.facts_info" }
+      { "type": "content_field_list", "id": "fields", "label": "t:settings.entry_fields", "info": "t:settings.facts_info" }
     ] },
     { "type": "field", "name": "t:blocks.entry_field", "settings": [
-      { "type": "text", "id": "field", "label": "t:settings.entry_field", "info": "t:settings.entry_field_info" },
+      { "type": "content_field", "id": "field", "label": "t:settings.entry_field", "info": "t:settings.entry_field_info" },
       { "type": "select", "id": "look", "label": "t:settings.look", "default": "plain", "options": [
         { "value": "plain", "label": "t:options.plain" },
         { "value": "lead", "label": "t:options.lead" },
