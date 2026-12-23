@@ -51,7 +51,7 @@
     "show_cart_info": "Appears only when the store has a cart.",
     "show_policies": "Show policy links",
     "heading": "Heading",
-    "heading_menu_info": "Shows the menu title when empty.",
+    "heading_menu_info": "Leave empty to show the links alone.",
     "heading_shop_info": "Shows the store name when empty.",
     "alignment": "Alignment",
     "level": "Heading level",

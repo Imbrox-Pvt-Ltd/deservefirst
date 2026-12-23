@@ -12,7 +12,8 @@
       "toggle": "Menu",
       "main": "Main menu",
       "home": "Home",
-      "overview": "All of {{ title }}"
+      "overview": "All of {{ title }}",
+      "footer": "Footer"
     },
     "language": {
       "label": "Language",

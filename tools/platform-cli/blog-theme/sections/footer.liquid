@@ -11,8 +11,9 @@
     {%- when 'menu' %}
       {%- assign list = linklists[block.settings.menu] %}
       {%- if list.links.size > 0 %}
-      <nav {{ block.editor_attributes }} aria-label="{{ block.settings.heading | default: list.title | escape }}">
-        <h2>{{ block.settings.heading | default: list.title | escape }}</h2>
+      {%- assign label = 'general.menu.footer' | t %}
+      <nav {{ block.editor_attributes }} aria-label="{{ block.settings.heading | default: label | escape }}">
+        {%- if block.settings.heading != blank %}<h2>{{ block.settings.heading | escape }}</h2>{% endif %}
         <ul>
           {%- for link in list.links %}
           <li><a href="{{ link.url | escape }}"{% if link.active %} aria-current="page"{% endif %}>{{ link.title | escape }}</a>

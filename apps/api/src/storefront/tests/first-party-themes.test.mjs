@@ -11,7 +11,7 @@ import { test } from 'node:test';
 
 import { resolveCompatMap } from '../../../dist/storefront/domain/index.js';
 import { InMemoryThemeSource } from '../../../dist/storefront/infrastructure/index.js';
-import { siteOn } from './support/theme-site.mjs';
+import { THEMES, siteOn, themeSource } from './support/theme-site.mjs';
 
 /** The text of the link with this class, and where it goes. */
 const linkOf = (html, name) => {
@@ -80,4 +80,21 @@ test('a theme written elsewhere still finds the names it asks for, and only thos
   assert.doesNotMatch(styled, new RegExp(`\\b${name}\\b`));
 
   assert.match(await home('1'), /<div id="section-a">/);
+});
+
+test('a menu in the footer has the heading a merchant typed, or none', async () => {
+  const link = { title: 'Search', url: '/search', links: [] };
+  const linklists = async () => [{ handle: 'footer', title: 'Footer menu', links: [link] }];
+  const { html } = await siteOn('blog-theme', { options: { linklists } }).get('/');
+  assert.match(html, /<nav[^>]*aria-label="Footer"/);
+  assert.match(html, />Search<\/a>/);
+  assert.doesNotMatch(html, /Footer menu/);
+
+  const group = JSON.parse(readFileSync(join(THEMES, 'blog-theme/sections/footer-group.json'), 'utf8'));
+  group.sections.footer.blocks.menu.settings.heading = 'Read more';
+  const own = Object.create(themeSource('blog-theme'), {});
+  own.read = async (path) =>
+    path === 'sections/footer-group.json' ? JSON.stringify(group) : themeSource('blog-theme').read(path);
+  const titled = await siteOn(own, { options: { linklists } }).get('/');
+  assert.match(titled.html, /<h2>Read more<\/h2>/);
 });

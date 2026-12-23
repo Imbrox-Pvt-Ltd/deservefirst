@@ -51,7 +51,7 @@
     "show_cart_info": "Apparaît uniquement si la boutique a un panier.",
     "show_policies": "Afficher les liens vers les politiques",
     "heading": "Titre",
-    "heading_menu_info": "Affiche le titre du menu si ce champ est vide.",
+    "heading_menu_info": "Laissez vide pour n’afficher que les liens.",
     "heading_shop_info": "Affiche le nom de la boutique si ce champ est vide.",
     "alignment": "Alignement",
     "level": "Niveau de titre",
