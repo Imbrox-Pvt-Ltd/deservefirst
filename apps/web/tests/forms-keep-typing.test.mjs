@@ -12,12 +12,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 
+import { NEW_CONTENT_TYPE } from '@deservefirst/contracts';
+
 import { act, all, api, element, mount, navigations, one, source } from './mount.mjs';
 
 const { UnsavedGuardProvider } = source('components/platform/UnsavedGuard.tsx');
 
 const fields = [{ key: 'title', name: 'Title', type: 'single_line_text', required: true, description: null }];
-const definition = { id: 'd1', type: 'author', name: 'Before', version: 1, displayNameKey: 'title', fields };
+const definition = { id: 'd1', type: 'author', name: 'Before', version: 1, displayNameKey: 'title', fields, hiddenFields: [], settings: NEW_CONTENT_TYPE };
 const entry = { id: 'e1', version: 1, handle: 'before', displayName: 'Before', status: 'draft', values: { title: 'Before' } };
 const profile = {
   name: 'Before', contactEmail: 'a@b.test', contactPhone: '', timeZone: 'UTC', defaultLocale: 'en',
