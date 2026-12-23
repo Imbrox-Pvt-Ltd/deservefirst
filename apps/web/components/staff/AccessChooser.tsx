@@ -44,6 +44,7 @@ export function AccessChooser({
   const t = useTranslate();
   const role = offer.roles.find((entry) => entry.id === value.roleId);
   const stores = role ? offer.stores.filter((store) => role.storeIds.includes(store.id)) : offer.stores;
+  const explained = role?.preset ? t(`staff.role.${role.preset}.help`) : undefined;
   const all = stores.length > 0 && stores.every((store) => value.storeIds.includes(store.id));
 
   const choose = (roleId: string) => {
@@ -70,7 +71,7 @@ export function AccessChooser({
         ]}
         value={value.roleId}
         disabled={disabled}
-        helpText={role?.preset ? t(`staff.role.${role.preset}.help`) : undefined}
+        helpText={explained}
         onChange={choose}
       />
 

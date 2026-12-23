@@ -9,4 +9,3 @@
 -- shows them to the owner with "Give access".
 
 ALTER TABLE `memberships` ADD COLUMN `invitation_id` VARCHAR(255) NULL;
-CREATE INDEX idx_memberships_invitation_id ON `memberships` (`invitation_id`);
