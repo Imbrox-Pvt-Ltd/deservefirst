@@ -177,6 +177,8 @@ for (const name of ['blog-theme', 'seed-theme']) {
       /^content_for_(header|layout)$/, /^(page|article|comment)\.content$/, /^(product|collection)\.description$/,
       /^block\.editor_attributes$/, /^section\.settings\.text( \| default: words)?$/, /^words$/,
       /\| image_tag: /,
+      // Captured from outputs that are held to this list in `entry-themes.test.mjs`; `value` is cleaned rich text.
+      /^(title|facts|value)$/,
       // The drop escapes the merchant's plain text itself: see `private-store.test.mjs`.
       /^shop\.password_message$/,
     ];
@@ -187,9 +189,9 @@ for (const name of ['blog-theme', 'seed-theme']) {
       /^(product\.price|cart\.total_price|item\.(final_)?line_price)( \| money)?$/, /^template\.name$/,
       /^request\.locale \| default: 'en'$/, /^language\.iso_code$/, /^heading \| default: 'h3'$/, /^block\.settings\.level$/,
       /^settings\.(text_size|page_width|color_\w+|accent_colour) \| default: /, /^(date|'now'|comment\.created_at) \| date: '[^']*'$/,
-      /^'[\w.]+' \| (t|asset_url)$/, /^'[\w.]+' \| t: (count|page|day): ?[\w. ,:]+$/, /^paginate\.\w+$/,
+      /^'[\w.]+' \| (t|asset_url)$/, /^'[\w.]+' \| t: (count|page|day|hour): ?[\w. ,:]+$/, /^paginate\.\w+$/,
     ];
-    const ESCAPED = /\| (escape|escape_once|handle|url_encode( \| replace: '\+', '%20')?)$/;
+    const ESCAPED = /\| (escape|escape \| newline_to_br|escape_once|handle|url_encode( \| replace: '\+', '%20')?)$/;
     for (const path of files(join(TOOLS, name)).filter((file) => file.endsWith('.liquid'))) {
       // Inside a capture the text is still being built; the capture is what gets printed.
       const text = readFileSync(join(TOOLS, name, path), 'utf8').replace(/\{%-? capture [\s\S]*?endcapture -?%\}/g, '');

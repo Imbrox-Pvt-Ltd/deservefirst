@@ -19,9 +19,9 @@ import {
 } from '@deservefirst/contracts';
 
 import type { RouteDefinition, RouteRequest } from '../../../core/http/controller';
-import type { CustomFieldService, MetaobjectService, RecordFields } from '../application';
+import type { CustomFieldService, MetaobjectService, RecordFields, RecordKind, RecordLabel } from '../application';
 import { ContentInvariantError } from '../domain';
-import { acceptOnly, fieldReader } from './accept';
+import { acceptOnly, fieldReader, listOf } from './accept';
 import { yesNo } from './blog.routes';
 
 function ownerFrom(value: unknown): FieldOwner {
@@ -31,11 +31,33 @@ function ownerFrom(value: unknown): FieldOwner {
 
 const words = (value: unknown): string => (value === undefined || value === null ? '' : String(value));
 
+const SWITCHES = ['rules', 'pinned', 'filterable', 'uniqueValues'];
+
+const switchesIn = (body: RouteRequest['body']) => ({
+  rules: body.rules,
+  pinned: yesNo(body, 'pinned'),
+  filterable: yesNo(body, 'filterable'),
+  uniqueValues: yesNo(body, 'uniqueValues'),
+});
+
+/** What this store's pages, posts and blogs are called, by id or by a word of their title. */
+export interface RecordLookup {
+  named(kind: RecordKind, ids: readonly string[]): Promise<readonly RecordLabel[]>;
+  search(kind: RecordKind, term: string): Promise<readonly RecordLabel[]>;
+}
+
 export interface CustomFieldRouteServices {
+  readonly recordLabels: RecordLookup;
   readonly customFields: CustomFieldService;
   readonly recordFields: Readonly<Record<FieldOwner, RecordFields>>;
   readonly metaobjects: MetaobjectService;
 }
+
+/** A number somebody was shown, or one that matches nothing. */
+const seenCount = (request: RouteRequest, name: string): number => {
+  const seen = request.query.get(name);
+  return seen !== null && /^\d+$/.test(seen) ? Number(seen) : -1;
+};
 
 export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefinition[] {
   const { customFields: fields, metaobjects } = services;
@@ -65,6 +87,14 @@ export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefi
         metaobjects.choices(request.params.id!, request.query.get('search') ?? ''),
     },
     {
+      /** Pages, posts or blogs to choose from, the last changed first. */
+      method: 'GET',
+      path: '/field-choices/:owner',
+      permission: 'content.read',
+      handle: async (request) =>
+        services.recordLabels.search(ownerFrom(request.params.owner), request.query.get('search') ?? ''),
+    },
+    {
       method: 'GET',
       path: '/field-definitions',
       permission: 'content.read',
@@ -87,7 +117,7 @@ export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefi
       status: 201,
       handle: async (request) => {
         const { body } = request;
-        acceptOnly(body, ['owner', 'namespace', 'key', 'name', 'description', 'type', 'contentTypeId', 'onStorefront']);
+        acceptOnly(body, ['owner', 'namespace', 'key', 'name', 'description', 'type', 'contentTypeId', 'onStorefront', ...SWITCHES]);
         const name = words(body.name);
         return fields.create({
           owner: ownerFrom(body.owner),
@@ -98,7 +128,51 @@ export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefi
           type: words(body.type) as CustomFieldType,
           contentTypeId: words(body.contentTypeId) || null,
           onStorefront: yesNo(body, 'onStorefront') ?? true,
+          ...switchesIn(body),
         });
+      },
+    },
+    {
+      /** Deleted fields whose values are still stored, with how many records hold one. */
+      method: 'GET',
+      path: '/hidden-fields/:owner',
+      permission: 'content.definitions.manage',
+      handle: async (request) => fields.hidden(ownerFrom(request.params.owner)),
+    },
+    {
+      /** `records` is how many the person was told would lose theirs. */
+      method: 'DELETE',
+      path: '/hidden-fields/:owner/:id',
+      permission: 'content.definitions.manage',
+      handle: async (request) => {
+        await fields.eraseHidden(ownerFrom(request.params.owner), request.params.id!, seenCount(request, 'records'));
+        return { deleted: true };
+      },
+    },
+    {
+      /** Fields taken off a content type whose values are still stored. */
+      method: 'GET',
+      path: '/metaobject-definitions/:id/hidden-fields',
+      permission: 'content.definitions.manage',
+      handle: async (request) => metaobjects.hiddenFields(request.params.id!),
+    },
+    {
+      method: 'DELETE',
+      path: '/metaobject-definitions/:id/hidden-fields/:key',
+      permission: 'content.definitions.manage',
+      handle: async (request) => {
+        await metaobjects.eraseHiddenField(request.params.id!, request.params.key!, seenCount(request, 'records'));
+        return { deleted: true };
+      },
+    },
+    {
+      /** Every field of one kind of record, in the order its form shows them. */
+      method: 'PUT',
+      path: '/custom-fields/:owner/order',
+      permission: 'content.definitions.manage',
+      handle: async (request) => {
+        const ids = listOf(request.body.ids, 'ids') ?? [];
+        return fields.arrange(ownerFrom(request.params.owner), ids.map(String));
       },
     },
     {
@@ -107,11 +181,12 @@ export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefi
       permission: 'content.definitions.manage',
       handle: async (request) => {
         const { body } = request;
-        acceptOnly(body, ['version', 'name', 'description', 'onStorefront']);
+        acceptOnly(body, ['version', 'name', 'description', 'onStorefront', ...SWITCHES]);
         return fields.update(request.params.id!, versionOf(request), {
           name: body.name === undefined ? undefined : words(body.name),
           description: body.description === undefined ? undefined : words(body.description) || null,
           onStorefront: yesNo(body, 'onStorefront'),
+          ...switchesIn(body),
         });
       },
     },

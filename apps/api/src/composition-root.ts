@@ -71,6 +71,7 @@ import {
   SqlUrlRedirects,
   ThemeFileUsageSource,
   BlogAddressMoves,
+  EntryAddressMoves,
   SqlPreferences,
   SqlStorefrontAccess,
   storefrontCommentsFor,
@@ -153,6 +154,7 @@ import {
   CORE_HOOK_KEYS,
   HookManager,
   registerCoreHooks,
+  type NavigationEntry,
   MemoryCacheStore,
   MemoryTokenBucketStore,
   type ModuleController,
@@ -245,7 +247,9 @@ import { contentManifest } from './modules/content/content.manifest';
 import {
   CustomFieldService,
   RecordFields,
+  EntryPageService,
   MetaobjectService,
+  NO_EXTRAS,
   PageService,
   PolicyService,
   MenuService,
@@ -257,6 +261,9 @@ import {
   SqlBlogRepository,
   SqlBlogPostAddresses,
   SqlBlogPostRevisions,
+  SqlPageAddresses,
+  SqlHeldFieldValues,
+  SqlRecordLabels,
   SqlBlogPostTags,
   SqlDefinitionRepository,
   SqlEntryRepository,
@@ -352,6 +359,9 @@ import {
 } from './modules/catalog/infrastructure';
 import { CollectionRepositoryImpl, ProductRepositoryImpl } from './modules/catalog/infrastructure';
 
+/** Types with pages the admin's menu names; the rest are behind "All content types". */
+const TYPES_IN_MENU = 10;
+
 /**
  * What each declared job actually does.
  *
@@ -369,6 +379,8 @@ const JOB_WORK: Readonly<
       query: Query;
       pageService: PageService;
       blogPostService: BlogPostService;
+      metaobjectService: MetaobjectService;
+      entryAddressMoves: EntryAddressMoves;
     }) => StoreWork
   >
 > = {
@@ -392,6 +404,32 @@ const JOB_WORK: Readonly<
         .where('scheduled_at', '<=', new Date())
         .get(),
     run: () => pageService.publishDue(),
+  }),
+  /** The same two steps for entries of content types. */
+  'content.announce-scheduled-entries': ({ query, metaobjectService }) => ({
+    due: () =>
+      query
+        .table<{ store_id: string }>('metaobject_entries', { scope: 'none' })
+        .distinct()
+        .select('store_id')
+        .whereNull('deleted_at')
+        .where('status', 'published')
+        .whereNull('announced_at')
+        .whereNotNull('published_at')
+        .where('published_at', '<=', new Date())
+        .get(),
+    run: () => metaobjectService.announceDue(),
+  }),
+  /** The redirects of a renamed content type that did not fit in its save. */
+  'content.move-addresses': ({ query, entryAddressMoves }) => ({
+    due: () =>
+      query
+        .table<{ store_id: string }>('content_address_moves', { scope: 'none' })
+        .distinct()
+        .select('store_id')
+        .whereNull('finished_at')
+        .get(),
+    run: () => entryAddressMoves.work(requireStoreContext('content.move-addresses').storeId as string),
   }),
   /** The same two steps for posts whose own date has arrived. */
   'content.announce-scheduled-posts': ({ query, blogPostService }) => ({
@@ -1309,7 +1347,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const customFieldService = new CustomFieldService(new SqlFieldDefinitionRepository(executor, dialect), {
     contentTypeHere: async (id) => (await definitions.findById(id)) !== null,
     emit: metaobjectToolkit.emit,
+    values: (owner) => heldFieldValues[owner],
   });
+  const heldFieldValues = {
+    article: new SqlHeldFieldValues(executor, dialect, 'blog_posts_metafields', 'blog_post_revisions'),
+    page: new SqlHeldFieldValues(executor, dialect, 'pages_metafields', 'page_revisions'),
+    blog: new SqlHeldFieldValues(executor, dialect, 'blogs_metafields', null),
+  };
   /** What a form shows of a file somebody chose, for whoever may see files. */
   const fileLabel = async (id: string) => {
     const file = await libraryFile(id);
@@ -1322,16 +1366,57 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       mimeType: file.mimeType,
     };
   };
+  const recordLabels = new SqlRecordLabels(executor, dialect);
   const fieldsOn = (owner: FieldOwner, table: string) =>
     new RecordFields(owner, customFieldService, new SqlFieldValueRepository(executor, table, dialect), {
       entries: (ids) => metaobjectService.labels(ids),
       file: fileLabel,
+      records: (kind, ids) => recordLabels.named(kind, ids),
     });
   const recordFields = {
     article: fieldsOn('article', 'blog_posts_metafields'),
     page: fieldsOn('page', 'pages_metafields'),
     blog: fieldsOn('blog', 'blogs_metafields'),
   };
+
+  const pageAddresses = new SqlPageAddresses(executor, dialect);
+  /**
+   * A type with pages is something staff write in every day, so it is a row of
+   * its own under Content, by the name the merchant gave it. A manifest cannot
+   * know those names.
+   */
+  hooks.register<readonly NavigationEntry[]>({
+    moduleId: 'content',
+    tier: 'platform',
+    kind: 'filter',
+    target: 'admin.menu',
+    handler: async (entries, { storeId, data }) => {
+      if (data?.shell !== 'store' || !storeId || !entries.some(({ moduleId }) => moduleId === 'content')) return entries;
+      const types = await pageAddresses.typesWithPages(storeId, TYPES_IN_MENU);
+      if (types.length === 0) return entries;
+      const permitted = entries.find(({ id }) => id === 'metaobjects')?.permitted;
+      return [
+        ...entries.map((entry) => (entry.id === 'metaobjects' ? { ...entry, label: 'All content types', labelKey: 'nav.store.allContentTypes' } : entry)),
+        ...types.map(({ id, name }, at) => ({
+          moduleId: 'content',
+          id: `content-type-${id}`,
+          label: name,
+          path: `/store/:handle/content/metaobjects/${id}`,
+          parentId: 'content',
+          section: 'primary',
+          position: at - TYPES_IN_MENU,
+          permission: 'content.read',
+          permitted,
+        })),
+      ];
+    },
+  });
+  const pagePartsOf = (table: 'metaobject_entries' | 'metaobject_definitions') => ({
+    seo: new SqlSeoRepository(executor, `${table}_seo`, dialect),
+    translations: new SqlTranslationRepository(executor, `${table}_translations`, dialect),
+  });
+  const entryParts = pagePartsOf('metaobject_entries');
+  const typeParts = pagePartsOf('metaobject_definitions');
 
   const pageService = new PageService(
     pageRecords,
@@ -1392,6 +1477,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
      */
     recordSystemRedirect,
     recordFields.page,
+    pageAddresses,
   );
 
   /**
@@ -1473,7 +1559,26 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     return new SqlFileRepository(executor, storeId, dialect).get(fileId);
   };
   const fileHere = async (fileId: string): Promise<boolean> => (await libraryFile(fileId)) !== null;
-  const metaobjectService = new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere);
+  const metaobjectService = new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere, {
+    ...NO_EXTRAS,
+    addresses: pageAddresses,
+    languages: {
+      outdated: async (owner, id, fields) => {
+        if (fields.length > 0) await (owner === 'entry' ? entryParts : typeParts).translations.markOutdated(id, fields);
+      },
+    },
+  }, {
+    file: libraryFile,
+    records: (kind, ids) => recordLabels.named(kind, ids),
+  });  const entryPageService = new EntryPageService(
+    metaobjectService,
+    { entries: entryParts, types: typeParts },
+    localesHere,
+    recordSystemRedirect,
+    metaobjectToolkit.emit,
+    metaobjectToolkit.slugify,
+  );
+
 
   /**
    * What a store trades in.
@@ -2344,6 +2449,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * A post's address needs its blog's handle, which no event carries and only a
    * read can answer, so the working-out is a class rather than a pure function.
    */
+  const entryAddressMoves = new EntryAddressMoves(executor, dialect, async (storeId) => (await localesOf(storeId)).slice(1));
   const blogAddressMoves = new BlogAddressMoves(executor, dialect, urlRedirects, async (storeId) =>
     (await localesOf(storeId)).slice(1),
   );
@@ -2352,6 +2458,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   });
   events.subscribe('storefront', CONTENT_EVENTS.blogUpdated, async (envelope) => {
     await blogAddressMoves.blogUpdated(envelope.storeId, envelope.payload);
+  });
+  events.subscribe('storefront', CONTENT_EVENTS.entryUpdated, async (envelope) => {
+    await entryAddressMoves.entryUpdated(envelope.storeId, envelope.payload);
+  });
+  events.subscribe('storefront', CONTENT_EVENTS.definitionUpdated, async (envelope) => {
+    await entryAddressMoves.typeUpdated(envelope.storeId, envelope.payload);
   });
 
   /** How the redirects report asks what a visitor would find. */
@@ -2369,6 +2481,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       pageByHandle: (handle) => source.pageByHandle(handle),
       blogByHandle: (handle) => source.blogByHandle(handle),
       articleByHandle: (blog, handle) => source.articleByHandle(blog, handle),
+      contentTypeAt: (address) => source.contentTypeAt(address),
+      entryAt: (typeId, handle) => source.entryAt(typeId, handle),
     });
     return {
       ...lookup(data),
@@ -2814,7 +2928,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // Asked on every run, so a kill switch stops the schedule without a deploy.
       run: async () => {
         if (!(await moduleState.isEnabledPlatformWide(moduleId))) return;
-        await runInStores(work({ executor, query, pageService, blogPostService }), {
+        await runInStores(work({ executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves }), {
           isSuspended: isStoreSuspended,
           isAvailable: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, moduleId),
           acrossStores: (task) => withRequestContext(platformContext(), task),
@@ -3462,9 +3576,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           };
         },
         metaobjects: metaobjectService,
+        entryPages: entryPageService,
         customFields: customFieldService,
         recordFields,
         fileLabel,
+        recordLabels,
         // An entry is named by its id in a field, exactly as a file is.
         entryUsage: async (entryId) => {
           const storeId = requireStoreContext('content.entry.usage').storeId as string;

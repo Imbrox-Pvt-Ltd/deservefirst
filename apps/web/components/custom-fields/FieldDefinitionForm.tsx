@@ -15,7 +15,8 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
 import {
-  CUSTOM_FIELD_LIMITS, CUSTOM_FIELD_TYPES, DEFAULT_FIELD_NAMESPACE, fieldKeyFrom, holdsEntries, settingsPaths,
+  CUSTOM_FIELD_LIMITS, CUSTOM_FIELD_TYPES, DEFAULT_FIELD_NAMESPACE, canBeUnique, canFilterBy, fieldKeyFrom, holdsEntries,
+  rulesFor, settingsPaths,
   storePaths, type CustomFieldDefinition, type CustomFieldType, type FieldOwner,
 } from '@deservefirst/contracts';
 import {
@@ -28,6 +29,7 @@ import { fieldPath } from '../../lib/custom-data-paths';
 import { ConfirmDelete } from '../content/ConfirmDelete';
 import { SaveFrame, useRefusalText, type Refusal } from '../content/SaveFrame';
 import { useUnsavedChanges } from '../platform/UnsavedGuard';
+import { RuleInputs, ruleForm, type RuleForm } from './RuleInputs';
 
 export interface ContentTypeChoice {
   readonly id: string;
@@ -42,6 +44,10 @@ interface Form {
   readonly type: CustomFieldType;
   readonly contentTypeId: string;
   readonly onStorefront: boolean;
+  readonly pinned: boolean;
+  readonly rules: RuleForm;
+  readonly filterable: boolean;
+  readonly uniqueValues: boolean;
 }
 
 const formOf = (field: CustomFieldDefinition | null): Form => ({
@@ -51,6 +57,10 @@ const formOf = (field: CustomFieldDefinition | null): Form => ({
   type: field?.type ?? 'single_line_text',
   contentTypeId: field?.contentTypeId ?? '',
   onStorefront: field?.onStorefront ?? true,
+  pinned: field?.pinned ?? true,
+  rules: ruleForm(field?.rules),
+  filterable: field?.filterable ?? false,
+  uniqueValues: field?.uniqueValues ?? false,
 });
 
 /** `author` alone is a key in the usual namespace. */
@@ -99,7 +109,8 @@ export function FieldDefinitionForm({
     if (!record && entries && form.contentTypeId === '') {
       return setRefusal({ field: 'contentTypeId', reason: 'customField.error.contentType' });
     }
-    const wording = { name: form.name, description: form.description, onStorefront: form.onStorefront };
+    const wording = { name: form.name, description: form.description, onStorefront: form.onStorefront, pinned: form.pinned,
+      rules: form.rules, filterable: form.filterable, uniqueValues: form.uniqueValues };
     startTransition(async () => {
       const result = await attempt(() =>
         record
@@ -164,7 +175,8 @@ export function FieldDefinitionForm({
             label={t('customField.type')}
             value={form.type}
             disabled={pending || record !== null}
-            onChange={(type) => set({ type: type as CustomFieldType })}
+            // Rules belong to a kind, so they go with it.
+            onChange={(type) => set({ type: type as CustomFieldType, rules: {}, filterable: false, uniqueValues: false })}
             options={CUSTOM_FIELD_TYPES.map((value) => ({ value, label: t(`metaobject.fieldType.${value}`) }))}
             helpText={t(record ? 'customField.fixed' : 'customField.type.help')}
             error={errorFor('type')}
@@ -206,6 +218,43 @@ export function FieldDefinitionForm({
             disabled={pending}
             onChange={(onStorefront) => set({ onStorefront })}
           />
+          <Checkbox
+            label={t('customField.pinned')}
+            helpText={t('customField.pinned.help')}
+            checked={form.pinned}
+            disabled={pending}
+            onChange={(pinned) => set({ pinned })}
+          />
+          <div role="alert">
+            {errorFor('pinned') ? <Text as="p" tone="critical" variant="bodySm">{errorFor('pinned')}</Text> : null}
+          </div>
+          {rulesFor(form.type).length > 0 ? <Text as="h3" variant="headingSm">{t('contentType.field.rules')}</Text> : null}
+          <RuleInputs
+            type={form.type}
+            value={form.rules}
+            contentTypes={contentTypes}
+            disabled={pending}
+            onChange={(rules) => set({ rules })}
+            errorFor={(rule) => errorFor(`rules.${rule}`)}
+          />
+          {canFilterBy(form.type) ? (
+            <Checkbox
+              label={t('customField.filterable')}
+              helpText={t('customField.filterable.help')}
+              checked={form.filterable}
+              disabled={pending}
+              onChange={(filterable) => set({ filterable })}
+            />
+          ) : null}
+          {canBeUnique(form.type) ? (
+            <Checkbox
+              label={t('customField.uniqueValues')}
+              helpText={t('customField.uniqueValues.help')}
+              checked={form.uniqueValues}
+              disabled={pending}
+              onChange={(uniqueValues) => set({ uniqueValues })}
+            />
+          ) : null}
           <InlineStack gap="200">
             {record ? (
               <Button tone="critical" disabled={pending} onClick={() => setDeleting(true)}>

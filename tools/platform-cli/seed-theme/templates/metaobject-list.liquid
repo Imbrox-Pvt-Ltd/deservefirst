@@ -1,0 +1,19 @@
+{% comment %}
+  Starter theme · templates/metaobject-list.liquid
+  The entries of one content type, a page at a time.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+<h1 dir="auto">{{ content_type.title | escape }}</h1>
+{% paginate content_type.entries by 12 %}
+{%- if content_type.entries.size > 0 %}
+<ul class="article-list">
+  {%- for entry in content_type.entries %}
+    {% render 'entry-card', entry: entry, type: content_type %}
+  {%- endfor %}
+</ul>
+{%- else %}
+<p class="article-list-empty">{{ 'entries.empty' | t }}</p>
+{%- endif %}
+{% render 'pagination', paginate: paginate %}
+{% endpaginate %}

@@ -6,7 +6,7 @@
  * Layer: web/lib.
  */
 
-import type { ContentTypeSettings, CustomFieldType } from '@deservefirst/contracts';
+import type { ContentTypeSettings, CustomFieldType, FieldRules } from '@deservefirst/contracts';
 
 export interface ApiResponse<T> {
   readonly data: T | null;
@@ -519,6 +519,9 @@ export interface MetaobjectFieldDto {
   readonly description: string | null;
   /** The content type an entry field takes its entries from. */
   readonly contentTypeId?: string | null;
+  readonly rules?: FieldRules;
+  readonly filterable?: boolean;
+  readonly uniqueValues?: boolean;
 }
 
 export interface MetaobjectDefinitionDto {
@@ -840,7 +843,8 @@ export interface MenuItemDto {
   readonly id: string;
   readonly title: string;
   readonly target:
-    | 'home' | 'collection' | 'product' | 'page' | 'blog' | 'article' | 'policy' | 'search' | 'http';
+    | 'home' | 'collection' | 'product' | 'page' | 'blog' | 'article' | 'policy' | 'content_type' | 'entry'
+    | 'search' | 'http';
   readonly url: string;
   readonly subjectId: string | null;
   readonly children: readonly MenuItemDto[];

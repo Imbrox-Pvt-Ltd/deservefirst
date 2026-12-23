@@ -9,6 +9,7 @@ import { notFound } from 'next/navigation';
 
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { MetaobjectDefinitionDetail } from '../../../../../../components/MetaobjectDefinitionDetail';
+import type { HiddenFieldDto } from '../../../../../../components/custom-fields/HiddenFields';
 import { apiFetch, isNotFound, refusal, withSearch } from '../../../../../../lib/api';
 import { currentSession } from '../../../../../../lib/stores';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../../../../../lib/types';
@@ -28,10 +29,11 @@ export default async function DefinitionDetail({
   }
 
   try {
+    const session = await currentSession();
+    const canDefine = session?.permissions.includes('content.definitions.manage') ?? false;
     // One call: the entry list already carries its definition, because rendering
     // entries without it would mean guessing which field names each row.
-    const [session, response, types] = await Promise.all([
-      currentSession(),
+    const [response, types, hidden] = await Promise.all([
       apiFetch<{
         definition: MetaobjectDefinitionDto;
         entries: MetaobjectEntryDto[];
@@ -39,6 +41,10 @@ export default async function DefinitionDetail({
         total: number;
       }>(withSearch(`/content/metaobject-definitions/${id}/entries`, place)),
       apiFetch<readonly MetaobjectDefinitionDto[]>('/content/metaobject-definitions?limit=250'),
+      // Not being able to read what was taken away must not keep anybody from the type.
+      canDefine
+        ? apiFetch<readonly HiddenFieldDto[]>(`/content/metaobject-definitions/${id}/hidden-fields`).then(({ data }) => data, () => [])
+        : [],
     ]);
 
     return (
@@ -49,7 +55,8 @@ export default async function DefinitionDetail({
         pageInfo={response.data.pageInfo}
         total={response.data.total}
         contentTypes={types.data}
-        canDefine={session?.permissions.includes('content.definitions.manage') ?? false}
+        hidden={hidden}
+        canDefine={canDefine}
         canAdd={session?.permissions.includes('content.manage') ?? false}
       />
     );

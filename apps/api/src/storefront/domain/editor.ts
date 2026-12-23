@@ -498,8 +498,10 @@ function uniqueSectionId(
   return `${type}-${newId()}`;
 }
 
-/** `templates/product.wholesale.json` → `product`. */
+/** `templates/product.wholesale.json` → `product`, and `templates/metaobject/recipe.json` → `metaobject`. */
 export function templateNameOf(path: string): string {
+  const nested = /^templates\/(metaobject(?:-list)?)\//.exec(path);
+  if (nested) return nested[1]!;
   const file = path.split('/').pop() ?? '';
   return file.replace(/\.(json|liquid)$/, '').split('.')[0] ?? '';
 }

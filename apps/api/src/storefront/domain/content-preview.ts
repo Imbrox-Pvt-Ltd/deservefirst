@@ -17,7 +17,7 @@ export const CONTENT_PREVIEW_LIFETIME_MS = 60 * 60 * 1000;
 /** The query parameter the storefront reads the proof from. */
 export const CONTENT_PREVIEW_PARAM = 'content_preview';
 
-export type PreviewableContent = 'page' | 'article';
+export type PreviewableContent = 'page' | 'article' | 'entry';
 
 export interface ContentPreviewSubject {
   readonly storeId: string;
@@ -53,7 +53,7 @@ export function openContentPreview(
   token: string,
   now: Date = new Date(),
 ): { readonly kind: PreviewableContent; readonly id: string } | null {
-  const match = /^(page|article)\.([A-Za-z0-9_-]{1,64})\.([0-9a-z]{1,9})\.([0-9a-f]{64})$/.exec(token);
+  const match = /^(page|article|entry)\.([A-Za-z0-9_-]{1,64})\.([0-9a-z]{1,9})\.([0-9a-f]{64})$/.exec(token);
   if (!match) return null;
   const [, kind, id, expires, given] = match as unknown as [
     string, PreviewableContent, string, string, string,

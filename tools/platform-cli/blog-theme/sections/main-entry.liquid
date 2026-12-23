@@ -1,0 +1,148 @@
+{% comment %}
+  Folio · sections/main-entry.liquid
+  One entry of any content type, assembled from blocks. A block names a field by its key;
+  what no block names is shown by "Other fields", so a renamed field is never lost.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- assign short_kinds = 'single_line_text_field number_integer number_decimal boolean date date_time color rating link url metaobject_reference mixed_reference page_reference article_reference blog_reference' | split: ' ' -%}
+{%- assign same_type = metaobjects[metaobject.system.type] -%}
+{%- assign type = same_type.content_type -%}
+{%- assign fields = type.fields -%}
+{%- assign named = ',' -%}
+{%- assign picture = '' -%}
+{%- assign facts_take_the_rest = false -%}
+{%- for block in section.blocks -%}
+  {%- if block.type == 'field' or block.type == 'image' -%}
+    {%- assign key = block.settings.field | strip -%}
+    {%- if key == blank and block.type == 'image' -%}
+      {%- assign key = type.thumbnail_key | default: '' -%}
+      {%- if key == blank -%}
+        {%- for field in fields -%}{%- if field.type == 'file_reference' -%}{%- assign key = field.key -%}{%- break -%}{%- endif -%}{%- endfor -%}
+      {%- endif -%}
+      {%- assign picture = key -%}
+    {%- endif -%}
+    {%- assign named = named | append: key | append: ',' -%}
+  {%- elsif block.type == 'facts' -%}
+    {%- if block.settings.fields == blank -%}{%- assign facts_take_the_rest = true -%}{%- endif -%}
+    {%- assign keys = block.settings.fields | remove: ' ' -%}
+    {%- assign named = named | append: keys | append: ',' -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- for field in fields -%}
+  {%- assign held = metaobject[field.key] -%}
+  {%- if held.type == 'single_line_text_field' and held.value == metaobject.system.name -%}
+    {%- assign named = named | append: field.key | append: ',' -%}{%- break -%}
+  {%- endif -%}
+{%- endfor -%}
+<article class="wrap article entry">
+  {%- for block in section.blocks %}
+  {%- case block.type %}
+  {%- when 'title' %}
+    <header class="article__header" {{ block.editor_attributes }}>
+      <h1 dir="auto">{{ metaobject.system.name | escape }}</h1>
+      {%- if block.settings.show_type or block.settings.show_date %}
+      <p class="article__meta">
+        {%- if block.settings.show_type and type %}<span dir="auto">{% if type.url %}<a href="{{ type.url | escape }}">{{ type.title | escape }}</a>{% else %}{{ type.name | escape }}{% endif %}</span>{% endif %}
+        {%- if block.settings.show_date %}<span>{% render 'date', date: metaobject.system.published_at %}</span>{% endif -%}
+      </p>
+      {%- endif %}
+    </header>
+  {%- when 'image' %}
+    {%- assign key = block.settings.field | strip | default: picture -%}
+    {%- assign image = metaobject[key].value -%}
+    {%- if image.src %}
+    <figure class="article__image entry__image entry__image--{{ block.settings.shape | escape }}" {{ block.editor_attributes }}>
+      {{ image | image_url: width: 1600 | image_tag: widths: '480, 800, 1200, 1600', sizes: '(min-width: 1080px) 1080px, 100vw', fetchpriority: 'high', width: image.width, height: image.height, alt: image.alt }}
+    </figure>
+    {%- endif %}
+  {%- when 'facts' %}
+    {%- capture words -%}
+      {%- assign keys = block.settings.fields | remove: ' ' | split: ',' -%}
+      {%- if keys.size > 0 -%}
+        {%- for key in keys -%}
+          {%- for field in fields -%}
+            {%- if field.key == key %}{% render 'entry-fact', field: metaobject[key], name: field.name %}{% break %}{% endif -%}
+          {%- endfor -%}
+        {%- endfor -%}
+      {%- else -%}
+        {%- for field in fields -%}
+          {%- assign mark = field.key | prepend: ',' | append: ',' -%}
+          {%- unless named contains mark -%}
+            {%- if short_kinds contains field.type %}{% render 'entry-fact', field: metaobject[field.key], name: field.name %}{% endif -%}
+          {%- endunless -%}
+        {%- endfor -%}
+      {%- endif -%}
+    {%- endcapture -%}
+    {%- assign words = words | strip -%}
+    {%- if words != blank %}<dl class="facts" {{ block.editor_attributes }}>{{ words }}</dl>{% endif %}
+  {%- when 'field' %}
+    {%- assign key = block.settings.field | strip -%}
+    {%- assign field = metaobject[key] -%}
+    {%- if field and field.empty == false %}
+      {%- assign name = block.settings.heading -%}
+      {%- if name == blank -%}
+        {%- for one in fields -%}{%- if one.key == key -%}{%- assign name = one.name -%}{%- break -%}{%- endif -%}{%- endfor -%}
+      {%- endif -%}
+      {%- unless block.settings.show_name -%}{%- assign name = '' -%}{%- endunless -%}
+      {% render 'entry-field', field: field, name: name, look: block.settings.look, block: block %}
+    {%- elsif request.design_mode %}
+      <p class="field__hint" {{ block.editor_attributes }}>{{ 'custom_field.empty' | t }}</p>
+    {%- endif %}
+  {%- when 'others' %}
+    <div class="entry__others" {{ block.editor_attributes }}>
+    {%- for field in fields -%}
+      {%- assign mark = field.key | prepend: ',' | append: ',' -%}
+      {%- assign held = metaobject[field.key] -%}
+      {%- if named contains mark -%}{%- continue -%}{%- endif -%}
+      {%- if facts_take_the_rest and short_kinds contains field.type -%}{%- continue -%}{%- endif -%}
+      {%- if held.empty -%}{%- continue -%}{%- endif -%}
+      {% render 'entry-field', field: held, name: field.name, look: 'plain' %}
+    {%- endfor %}
+    </div>
+  {%- when 'share' %}
+    <div class="article__share" {{ block.editor_attributes }}>{% render 'share-links', url: canonical_url, title: metaobject.system.name %}</div>
+  {%- endcase %}
+  {%- endfor %}
+</article>
+{% schema %}
+{
+  "name": "t:sections.main_entry",
+  "tag": "section",
+  "class": "section section--main",
+  "limit": 1,
+  "enabled_on": { "templates": ["metaobject"] },
+  "settings": [],
+  "blocks": [
+    { "type": "title", "name": "t:blocks.title", "limit": 1, "settings": [
+      { "type": "checkbox", "id": "show_type", "label": "t:settings.show_type", "default": true },
+      { "type": "checkbox", "id": "show_date", "label": "t:settings.show_date", "default": false }
+    ] },
+    { "type": "image", "name": "t:blocks.entry_image", "settings": [
+      { "type": "text", "id": "field", "label": "t:settings.entry_field", "info": "t:settings.entry_image_info" },
+      { "type": "select", "id": "shape", "label": "t:settings.image_shape", "default": "wide", "options": [
+        { "value": "wide", "label": "t:options.wide" },
+        { "value": "portrait", "label": "t:options.portrait" },
+        { "value": "whole", "label": "t:options.whole" }
+      ] }
+    ] },
+    { "type": "facts", "name": "t:blocks.facts", "settings": [
+      { "type": "text", "id": "fields", "label": "t:settings.entry_fields", "info": "t:settings.facts_info" }
+    ] },
+    { "type": "field", "name": "t:blocks.entry_field", "settings": [
+      { "type": "text", "id": "field", "label": "t:settings.entry_field", "info": "t:settings.entry_field_info" },
+      { "type": "select", "id": "look", "label": "t:settings.look", "default": "plain", "options": [
+        { "value": "plain", "label": "t:options.plain" },
+        { "value": "lead", "label": "t:options.lead" },
+        { "value": "quote", "label": "t:options.quote" },
+        { "value": "checklist", "label": "t:options.checklist" },
+        { "value": "steps", "label": "t:options.steps" },
+        { "value": "button", "label": "t:options.button" }
+      ] },
+      { "type": "checkbox", "id": "show_name", "label": "t:settings.show_name", "default": true },
+      { "type": "text", "id": "heading", "label": "t:settings.heading", "info": "t:settings.entry_heading_info" }
+    ] },
+    { "type": "others", "name": "t:blocks.others", "limit": 1 },
+    { "type": "share", "name": "t:blocks.share", "limit": 1 }
+  ]
+}
+{% endschema %}

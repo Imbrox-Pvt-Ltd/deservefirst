@@ -44,7 +44,6 @@ const switchedOff = new Set(Object.values(SWITCHED_OFF).flat());
  * The one place that runs a pattern a merchant wrote. It still uses the ordinary
  * engine, stopped after 50 ms. Once it does not, the last test here is binding.
  */
-const MERCHANTS = 'apps/api/src/core/entity-toolkit/bounded-pattern.ts';
 
 const patterns = patternsIn(root, FOLDERS);
 const where = ({ file, line }) => `${file}:${line}`;
@@ -74,7 +73,7 @@ test('no pattern takes longer and longer over a longer text', () => {
 });
 
 test('a pattern put together at run time says whose words it is made of', () => {
-  const silent = patterns.filter((pattern) => pattern.built && pattern.note === null && pattern.file !== MERCHANTS);
+  const silent = patterns.filter((pattern) => pattern.built && pattern.note === null);
   assert.deepEqual(
     silent.map((pattern) => `${where(pattern)}  ${pattern.built.slice(0, 120)}`), [],
     'Say it beside the pattern: `// pattern-from: <whose words>`. What a merchant wrote goes to `bounded-pattern.ts`.',
@@ -118,9 +117,7 @@ test('text comes in only where it is counted', () => {
   assert.match(main, /if \(addressFits\(/);
 });
 
-const stillOrdinary = patterns.some((pattern) => pattern.built && pattern.file === MERCHANTS);
-
-test('a pattern a merchant wrote never reaches the ordinary engine', { todo: stillOrdinary && 'until the linear-time library is in' }, () => {
+test('a pattern a merchant wrote never reaches the ordinary engine', () => {
   const field = (regex) => ({ namespace: 'custom', key: 'code', type: 'single_line_text', validation: { regex } });
   // Right at once in linear time. The ordinary engine tries 2^60 ways through the first half before the second.
   validateMetafieldValue(field('^(?:(?:a+)+b|a+!)$'), `${'a'.repeat(60)}!`);

@@ -36,6 +36,8 @@ export {
   escapeLikeTerm,
   exists,
   isNull,
+  jsonHas,
+  jsonWithout,
   like,
   lower,
   max,

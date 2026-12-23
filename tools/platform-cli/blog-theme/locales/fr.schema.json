@@ -23,7 +23,10 @@
     "main_collection": "Collection",
     "main_list_collections": "Collections",
     "main_product": "Produit",
-    "main_cart": "Panier"
+    "main_cart": "Panier",
+    "main_entry": "Entrée",
+    "main_entries": "Liste d’entrées",
+    "featured_entries": "Entrées à la une"
   },
   "blocks": {
     "menu": "Menu",
@@ -36,7 +39,11 @@
     "content": "Contenu",
     "tags": "Étiquettes",
     "share": "Liens de partage",
-    "custom_field": "Champ personnalisé"
+    "custom_field": "Champ personnalisé",
+    "entry_image": "Image",
+    "facts": "Informations clés",
+    "entry_field": "Champ",
+    "others": "Autres champs"
   },
   "settings": {
     "contact_list_info": "Les adresses sont conservées sous Messages, Abonnés. Aucun courriel ne leur est envoyé automatiquement.",
@@ -82,7 +89,28 @@
     "tagline": "Accroche",
     "tagline_info": "Une ligne sous le grand nom. Affiche la description de la boutique si ce champ est vide.",
     "custom_field": "Champ",
-    "custom_field_info": "Son espace de noms et sa clé, par exemple custom.reading_time. Vous les trouverez dans Paramètres, Métachamps et métaobjets."
+    "custom_field_info": "Son espace de noms et sa clé, par exemple custom.reading_time. Vous les trouverez dans Paramètres, Métachamps et métaobjets.",
+    "show_type": "Afficher le lien vers la liste",
+    "entry_field": "Clé du champ",
+    "entry_fields": "Clés des champs",
+    "entry_image_info": "Laissez vide pour utiliser l’image choisie pour le type de contenu, ou son premier fichier.",
+    "facts_info": "Champs courts, séparés par des virgules, par exemple servings, author. Laissez vide pour afficher tous les champs courts qu’aucun autre bloc n’affiche.",
+    "entry_field_info": "La clé du champ, par exemple summary. Elle se trouve dans le type de contenu.",
+    "image_shape": "Format de l’image",
+    "look": "Présentation",
+    "show_name": "Afficher le titre",
+    "entry_heading_info": "Laissez vide pour utiliser le nom du champ.",
+    "list_heading_info": "Laissez vide pour utiliser le titre de la liste, défini dans le type de contenu.",
+    "entries_per_page": "Entrées par page",
+    "entry_count": "Nombre d’entrées",
+    "show_all_entries": "Afficher le lien vers toutes les entrées",
+    "image_field": "Champ de l’image",
+    "text_field": "Champ du texte",
+    "found_info": "La clé d’un champ. Laissez vide pour utiliser le premier qui convient.",
+    "detail_fields": "Champs de détail",
+    "detail_fields_info": "Clés de champs courts, séparées par des virgules, par exemple role, rating.",
+    "content_type": "Type de contenu",
+    "content_type_info": "La clé du type, par exemple testimonial."
   },
   "options": {
     "left": "Gauche",
@@ -92,7 +120,21 @@
     "h2": "Titre 2",
     "h3": "Titre 3",
     "serif": "Avec empattement",
-    "sans": "Sans empattement"
+    "sans": "Sans empattement",
+    "wide": "Large",
+    "portrait": "Portrait",
+    "whole": "Non recadrée",
+    "plain": "Simple",
+    "lead": "Grand texte",
+    "quote": "Citation",
+    "checklist": "Liste en colonnes",
+    "steps": "Étapes numérotées",
+    "button": "Bouton",
+    "rows": "Lignes",
+    "cards": "Cartes",
+    "people": "Personnes",
+    "questions": "Questions et réponses",
+    "quotes": "Citations"
   },
   "theme": {
     "colors": "Couleurs",

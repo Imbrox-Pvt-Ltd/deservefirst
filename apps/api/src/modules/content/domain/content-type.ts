@@ -120,12 +120,13 @@ export const movesVisibility = (before: Pick<MetaobjectEntry, 'status' | 'publis
   before.status !== after.status ||
   (after.status === 'published' && before.publishedAt?.getTime() !== after.publishedAt?.getTime());
 
-const READ = new Set(['single_line_text', 'multi_line_text', 'rich_text']);
+/** The kinds of field that hold words, which are searched and translated. */
+export const holdsWords = (type: string): boolean => SEO_KINDS.includes(type);
 
 /** The name and the words of an entry, kept beside its values so lists can sort and search. */
 export function withEntryText(definition: MetaobjectDefinition, entry: MetaobjectEntry): MetaobjectEntry {
   const words = definition.fields
-    .filter(({ type }) => READ.has(type))
+    .filter(({ type }) => holdsWords(type))
     .map(({ key, type }) => {
       const value = entry.values[key];
       return typeof value !== 'string' ? '' : type === 'rich_text' ? stripTags(value, ' ') : value;

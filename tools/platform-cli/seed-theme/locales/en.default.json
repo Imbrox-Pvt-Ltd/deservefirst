@@ -76,7 +76,8 @@
       "m10": "October",
       "m11": "November",
       "m12": "December"
-    }
+    },
+    "time": "{{ hour }}:{{ minute }} {{ half }}"
   },
   "collections": {
     "title": "Collections",
@@ -101,5 +102,11 @@
     "closed": "This site is not open yet. Please come back later.",
     "label": "Password",
     "submit": "Enter"
+  },
+  "entries": {
+    "empty": "Nothing has been published here yet.",
+    "yes": "Yes",
+    "no": "No",
+    "rating": "{{ rating }} out of {{ most }}"
   }
 }

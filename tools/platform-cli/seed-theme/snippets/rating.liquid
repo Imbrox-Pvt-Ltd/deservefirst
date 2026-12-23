@@ -1,0 +1,14 @@
+{% comment %}
+  Starter theme · snippets/rating.liquid
+  A rating as stars, and in words for those who do not see them. Parameters: rating.
+
+  Layer: theme (seed fixture).
+{% endcomment %}
+{%- assign most = rating.scale_max | default: 5 -%}
+{%- assign share = rating.rating | times: 100.0 | divided_by: most -%}
+{%- assign label = 'entries.rating' | t: rating: rating.rating, most: most -%}
+{%- if most <= 10 -%}
+<span class="stars" role="img" aria-label="{{ label | escape }}" style="--most: {{ most | escape }}; --share: {{ share | escape }}%"></span>
+{%- else -%}
+<span>{{ label | escape }}</span>
+{%- endif -%}

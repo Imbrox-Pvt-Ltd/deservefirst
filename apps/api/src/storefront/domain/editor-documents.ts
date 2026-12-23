@@ -117,7 +117,7 @@ export function themeSettingsSchema(source: string | null): SectionSchema {
 /** The kinds of page, in the order a merchant is offered them. */
 const TEMPLATE_ORDER = [
   'index', 'product', 'collection', 'list-collections', 'gift_card', 'page', 'cart', 'blog',
-  'article', 'search', 'password', '404',
+  'article', 'metaobject-list', 'metaobject', 'search', 'password', '404',
 ];
 
 /** Kinds that only mean something while a module is on. The rest always do. */
@@ -134,7 +134,7 @@ export function templatesInOrder(
   paths: Iterable<string>,
   offered: (type: string) => boolean = () => true,
 ): readonly string[] {
-  const typeOf = (path: string) => /^templates\/(?:customers\/)?([\w-]+)\./.exec(path)?.[1] ?? '';
+  const typeOf = (path: string) => /^templates\/(?:customers\/)?([\w-]+)[./]/.exec(path)?.[1] ?? '';
   const rank = (path: string) => {
     const at = TEMPLATE_ORDER.indexOf(typeOf(path));
     return at === -1 ? TEMPLATE_ORDER.length : at;
@@ -185,7 +185,7 @@ export function suffixesFor(type: AlternateTemplateType, paths: Iterable<string>
 
 /** `templates/page.contact.json` → `contact`. */
 export function suffixOf(path: string): string | null {
-  return /^templates\/[\w-]+\.([\w-]+)\.(?:json|liquid)$/.exec(path)?.[1] ?? null;
+  return /^templates\/(?:metaobject(?:-list)?\/)?[\w-]+\.([\w-]+)\.(?:json|liquid)$/.exec(path)?.[1] ?? null;
 }
 
 // --- labels in the viewer's language ----------------------------------------

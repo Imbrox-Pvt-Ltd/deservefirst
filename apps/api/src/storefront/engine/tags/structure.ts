@@ -16,6 +16,7 @@
 
 import { RENDERED_AT_FIELD } from '../../domain/comment-form';
 import { HONEYPOT_FIELD } from '../../domain/form-submission';
+import { LARGEST_PAGE, pageReader, withAnswer, type ListPage } from '../../domain/paged-lists';
 import { attributes, escapeHtml } from '../markup';
 import { asLiteral, parseTagArgs, type BlockOpening, type TagDefinition } from './types';
 
@@ -55,35 +56,87 @@ const paginateTag: TagDefinition = {
     const declaredSize = match ? resolveSize(match[2] as string, context) : null;
     const pageSize = declaredSize && declaredSize > 0 ? declaredSize : 20;
 
-    // Awaited: `article.comments` is a loader's promise, and an unawaited one
-    // paginates to an empty list with no error.
-    const source = await context.get(expression);
-    const items = Array.isArray(source) ? source : [];
-
     const requested = Number(context.get('request.page') ?? 1);
-    const pages = Math.max(1, Math.ceil(items.length / Math.max(1, pageSize)));
-    // Clamped rather than trusted: `?page=9999` should render the last page,
-    // not an empty one that looks like the collection is broken.
-    const currentPage = Math.min(Math.max(1, Number.isFinite(requested) ? requested : 1), pages);
-    const offset = (currentPage - 1) * pageSize;
+    const asked = Math.max(1, Number.isFinite(requested) ? Math.floor(requested) : 1);
+
+    const { items, total, currentPage, size } = await pageShown(expression, pageSize, asked, context);
+    const offset = (currentPage - 1) * size;
 
     const basePath = String(context.get('request.path') ?? '/');
 
     return {
       scope: {
         // The body iterates the SAME name it was given, now holding one page.
-        ...(await shadowed(expression, items.slice(offset, offset + pageSize), context)),
+        ...(await shadowed(expression, items, context)),
         paginate: buildPaginate({
           currentPage,
           currentOffset: offset,
-          items: items.length,
-          pageSize,
+          items: total,
+          pageSize: size,
           basePath,
         }),
       },
     };
   },
 };
+
+/**
+ * What a dotted name holds, waiting at every step.
+ *
+ * The engine's own reader answers at once, so it finds nothing behind an object
+ * that is itself being fetched: `blogs.news.articles` was an empty list.
+ */
+async function valueAt(path: string, context: { get(path: string): unknown }): Promise<unknown> {
+  const found = await context.get(path);
+  if (found !== undefined && found !== null) return found;
+  const [root = '', ...steps] = path.split('.');
+  let held = await context.get(root);
+  for (const step of steps) {
+    if (held === null || typeof held !== 'object' || !Object.hasOwn(held, step)) return undefined;
+    held = await (held as Record<string, unknown>)[step];
+  }
+  return held;
+}
+
+interface PageShown extends ListPage {
+  readonly currentPage: number;
+  readonly size: number;
+}
+
+/**
+ * The page asked for, clamped rather than trusted: `?page=9999` shows the last
+ * page, not an empty one that looks like the collection is broken.
+ *
+ * A list that can be read a page at a time is. Any other is loaded and sliced.
+ */
+async function pageShown(
+  expression: string,
+  pageSize: number,
+  asked: number,
+  context: { get(path: string): unknown },
+): Promise<PageShown> {
+  const dot = expression.lastIndexOf('.');
+  const read =
+    dot > 0 ? pageReader(await valueAt(expression.slice(0, dot), context), expression.slice(dot + 1)) : undefined;
+  if (read) {
+    const size = Math.min(Math.floor(pageSize) || 1, LARGEST_PAGE);
+    const at = (page: number) => read({ limit: size, offset: (page - 1) * size });
+    // An offset is a number a visitor typed, and a database has a largest one.
+    const first = Math.min(asked, 1_000_000);
+    const found = await at(first);
+    const last = Math.max(1, Math.ceil(found.total / size));
+    return first <= last ? { ...found, currentPage: first, size } : { ...(await at(last)), currentPage: last, size };
+  }
+
+  // Awaited: `article.comments` is a loader's promise, and an unawaited one
+  // paginates to an empty list with no error.
+  const source = await valueAt(expression, context);
+  const items = Array.isArray(source) ? source : [];
+  const pages = Math.max(1, Math.ceil(items.length / Math.max(1, pageSize)));
+  const currentPage = Math.min(asked, pages);
+  const offset = (currentPage - 1) * pageSize;
+  return { items: items.slice(offset, offset + pageSize), total: items.length, currentPage, size: pageSize };
+}
 
 /**
  * A scope in which `expression` answers `value` and everything else is as it was.
@@ -102,8 +155,13 @@ async function shadowed(
   const parts = expression.split('.');
   let held: unknown = value;
   for (let depth = parts.length - 1; depth > 0; depth--) {
-    const owner = await context.get(parts.slice(0, depth).join('.'));
+    const owner = await valueAt(parts.slice(0, depth).join('.'), context);
     if (owner === null || typeof owner !== 'object') return { [expression]: value };
+    const answered = withAnswer(owner, parts[depth] as string, held);
+    if (answered) {
+      held = answered;
+      continue;
+    }
     const properties = Object.getOwnPropertyDescriptors(owner) as Record<string, PropertyDescriptor>;
     properties[parts[depth] as string] = {
       value: held,

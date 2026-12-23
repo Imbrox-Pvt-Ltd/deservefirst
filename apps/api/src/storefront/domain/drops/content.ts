@@ -28,6 +28,8 @@ export interface PageRow {
   readonly handle: string;
   readonly title: string;
   readonly body?: string | null;
+  /** Its address, when it is not a page's own: an entry shown as a page. */
+  readonly url?: string | null;
   readonly templateSuffix?: string | null;
   readonly author?: string | null;
   readonly createdAt?: string | Date | null;
@@ -96,7 +98,7 @@ export const pageDrop = defineDrop<PageRow>('page', {
   title: (page) => page.title,
   content: (page) => page.body ?? '',
   author: (page, context) => publicName(page.author) ?? context.shopName ?? '',
-  url: (page, context) => `${context.rootPath ?? ''}/pages/${page.handle}`,
+  url: (page, context) => `${context.rootPath ?? ''}${page.url ?? `/pages/${page.handle}`}`,
   template_suffix: (page) => page.templateSuffix ?? null,
   published_at: (page, context) => storeMoment(page.publishedAt, context.timeZone),
   created_at: (page, context) => storeMoment(page.createdAt, context.timeZone),

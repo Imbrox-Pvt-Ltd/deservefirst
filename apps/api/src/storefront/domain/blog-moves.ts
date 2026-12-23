@@ -43,14 +43,25 @@ export function postMoves(
   after: PostPlace,
   locales: readonly string[],
 ): readonly AddressMove[] {
+  const pathOf = ({ blog, post }: PostPlace) => (locale: string | null) =>
+    locale === null ? `/blogs/${blog.handle}/${post.handle}` : `/blogs/${inLocale(blog, locale)}/${inLocale(post, locale)}`;
+  return pathMoves(pathOf(before), pathOf(after), locales);
+}
+
+/** The same question for anything with an address in each language; null asks for the plain one. */
+export function pathMoves(
+  before: (locale: string | null) => string,
+  after: (locale: string | null) => string,
+  locales: readonly string[],
+): readonly AddressMove[] {
   const moves: AddressMove[] = [];
-  const from = `/blogs/${before.blog.handle}/${before.post.handle}`;
-  const to = `/blogs/${after.blog.handle}/${after.post.handle}`;
+  const from = before(null);
+  const to = after(null);
   if (from !== to) moves.push({ from, to });
 
   for (const locale of locales) {
-    const was = `/blogs/${inLocale(before.blog, locale)}/${inLocale(before.post, locale)}`;
-    const now = `/blogs/${inLocale(after.blog, locale)}/${inLocale(after.post, locale)}`;
+    const was = before(locale);
+    const now = after(locale);
     if (was === now || (was === from && now === to)) continue;
     const prefix = `/${locale.toLowerCase()}`;
     moves.push({ from: `${prefix}${was}`, to: `${prefix}${now}` });

@@ -21,6 +21,9 @@ export function StoreTime({ clock, children }: { clock: StoreClock; children: Re
   return <Clock.Provider value={clock}>{children}</Clock.Provider>;
 }
 
+/** The clock itself, for a field that asks for a moment on it. */
+export const useStoreClock = (): StoreClock => useContext(Clock);
+
 /** Writes a moment on the store's clock. Empty when there is none. */
 export function useStoreTime(): (
   value: string | null | undefined,

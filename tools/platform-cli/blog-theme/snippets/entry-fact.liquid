@@ -1,0 +1,8 @@
+{% comment %}
+  Folio · snippets/entry-fact.liquid
+  One short field in the band of facts. Prints nothing when it is empty. Parameters: field, name.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- if field and field.empty == false %}
+<div class="facts__one"><dt dir="auto">{{ name | escape }}</dt><dd>{% render 'entry-value', field: field %}</dd></div>
+{%- endif -%}
