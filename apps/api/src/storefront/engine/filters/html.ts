@@ -261,6 +261,7 @@ export const htmlFilters: FilterGroup = {
       apply: (context, value, args) => {
         const type = stringify(value).toLowerCase().replace(/[^a-z0-9_-]/g, '');
         if (type === '') return '';
+        // slow-pattern: our own configuration, never a request.
         const src = `${context.platformAssetBaseUrl.replace(/\/+$/, '')}/payment-icons/${type}.svg`;
         return `<img${attributes({
           src,
@@ -330,6 +331,7 @@ export const htmlFilters: FilterGroup = {
         const term = stringify(arg(args, 0)).trim();
         if (term === '') return text;
 
+        // pattern-from: the word searched for, escaped.
         const pattern = new RegExp(
           `(${escapeHtml(term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`,
           'gi',

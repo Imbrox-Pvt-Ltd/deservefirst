@@ -11,16 +11,26 @@
  * the browser asks first while any of it is on its way.
  *
  * Undo sends the file as it was before, through the same check as any edit.
+ *
+ * What was typed and refused stays in its field and is marked (`held-settings.ts`).
+ * Save tries it once more, and is not done while any of it is left.
  * Layer: web.
  */
 
+import { bytesIn } from '@deservefirst/contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { editThemeDocument, saveTheme, type ThemeResult } from '../../app/actions/theme-library';
+import {
+  refusedHere, samePlace, stillThere, withHeld, withSettings, without,
+  type Held, type Place, type Refusal,
+} from './held-settings';
 import type { EditorSection, OpenDocument } from './types';
 
 const TYPING_PAUSE_MS = 400;
 const HISTORY_LIMIT = 100;
+/** What a server action takes is one megabyte, and the rest of the call is in it too. */
+const EDIT_MAX_BYTES = 1_000_000;
 
 type Documents = Readonly<Record<string, OpenDocument>>;
 type Action = Readonly<Record<string, unknown>>;
@@ -30,12 +40,14 @@ interface Step {
   readonly sections: readonly EditorSection[];
 }
 
-interface Typing {
-  readonly path: string;
-  readonly sectionId: string;
-  readonly blockId: string | null;
+interface Typing extends Place {
   readonly settings: Record<string, unknown>;
 }
+
+const settingsEdit = ({ sectionId, blockId, settings }: Typing): Action =>
+  blockId === null
+    ? { kind: 'update_settings', sectionId, settings }
+    : { kind: 'update_block_settings', sectionId, blockId, settings };
 
 export function useThemeDocuments(
   themeId: string,
@@ -51,6 +63,7 @@ export function useThemeDocuments(
   const [failure, setFailure] = useState<ThemeResult | null>(null);
   /** Goes up each time the draft on the server changed. */
   const [revision, setRevision] = useState(0);
+  const [held, setHeld] = useState<Held>([]);
   const [history, setHistory] = useState({ undo: 0, redo: 0 });
 
   /** What the server last confirmed. The screen may be ahead of it. */
@@ -60,8 +73,35 @@ export function useThemeDocuments(
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const waiting = useRef(0);
   const typing = useRef<Typing | null>(null);
+  const kept = useRef<Held>(held);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const stopped = useRef(false);
+
+  const keep = useCallback((next: Held) => {
+    kept.current = next;
+    setHeld(next);
+  }, []);
+
+  /** Refused after it was sent. Whatever was typed since is newer, and is left alone. */
+  const hold = useCallback(
+    ({ settings, ...place }: Typing, refusal: Refusal) => {
+      const since = typing.current && samePlace(typing.current, place) ? typing.current.settings : {};
+      let next = kept.current;
+      for (const [settingId, value] of Object.entries(settings)) {
+        if (settingId in since || next.some((entry) => entry.settingId === settingId && samePlace(entry, place))) continue;
+        next = [...next, { ...place, settingId, value, refusal }];
+      }
+      keep(next);
+    },
+    [keep],
+  );
+
+  /** What is on the screen for a file: the server's, under what was typed and not taken. */
+  const shown = useCallback((path: string, sections: readonly EditorSection[]) => {
+    const over = withHeld(sections, kept.current, path);
+    const change = typing.current;
+    return change?.path === path ? withSettings(over, change, change.settings) : over;
+  }, []);
 
   const enqueue = useCallback(<T,>(work: () => Promise<T>): Promise<T> => {
     waiting.current += 1;
@@ -82,21 +122,33 @@ export function useThemeDocuments(
       action: Action,
       /** Where the replaced state goes. A new edit also clears redo. */
       remember: 'edit' | 'undo' | 'redo',
-      /** The screen already shows it, and replacing it would move the cursor. */
-      keepScreen = false,
+      /** What was typed. The screen already shows it, and replacing it would move the cursor. */
+      typed: Typing | null = null,
     ): Promise<readonly EditorSection[] | null> => {
       const before = confirmed.current[path];
-      if (!before || stopped.current) return null;
+      if (!before) return null;
+      if (stopped.current) {
+        if (typed) hold(typed, { code: 'conflict' });
+        return null;
+      }
 
-      const result = await editThemeDocument(themeId, path, action, before.version);
+      const result: Awaited<ReturnType<typeof editThemeDocument>> =
+        bytesIn(JSON.stringify(action)) > EDIT_MAX_BYTES
+          ? { ok: false, code: 'too_large' }
+          : await editThemeDocument(themeId, path, action, before.version).catch(() => ({
+              ok: false, code: 'unreachable',
+            }));
       if (!result.ok || !result.data) {
         if (result.code === 'conflict') {
           stopped.current = true;
           setConflict(true);
         }
-        setFailure(result);
-        // Back to what the server holds: never show a value it refused.
-        setDocuments((current) => ({ ...current, [path]: before }));
+        // Beside its field, when it has one.
+        if (typed) hold(typed, result);
+        else {
+          setFailure(result);
+          setDocuments((current) => ({ ...current, [path]: { ...before, sections: shown(path, before.sections) } }));
+        }
         return null;
       }
 
@@ -107,6 +159,7 @@ export function useThemeDocuments(
         schemas: { ...before.schemas, ...result.data.schemas },
       };
       confirmed.current = { ...confirmed.current, [path]: next };
+      keep(stillThere(kept.current, path, next.sections));
       const stack = remember === 'undo' ? redoSteps : undoSteps;
       stack.current = [...stack.current, { path, sections: before.sections }].slice(-HISTORY_LIMIT);
       if (remember === 'edit') redoSteps.current = [];
@@ -115,12 +168,12 @@ export function useThemeDocuments(
       setFailure(null);
       setRevision((value) => value + 1);
       // Something newer is on its way or being typed: its answer will catch up.
-      if (!keepScreen && typing.current === null && waiting.current === 1) {
-        setDocuments((current) => ({ ...current, [path]: next }));
+      if (!typed && typing.current === null && waiting.current === 1) {
+        setDocuments((current) => ({ ...current, [path]: { ...next, sections: shown(path, next.sections) } }));
       }
       return result.data.sections;
     },
-    [themeId],
+    [hold, keep, shown, themeId],
   );
 
   const flush = useCallback(() => {
@@ -128,17 +181,8 @@ export function useThemeDocuments(
     const change = typing.current;
     if (!change) return;
     typing.current = null;
-    const { path, sectionId, blockId, settings } = change;
-    void enqueue(() =>
-      send(
-        path,
-        blockId === null
-          ? { kind: 'update_settings', sectionId, settings }
-          : { kind: 'update_block_settings', sectionId, blockId, settings },
-        'edit',
-        true,
-      ),
-    ).catch(() => undefined);
+    if (Object.keys(change.settings).length === 0) return;
+    void enqueue(() => send(change.path, settingsEdit(change), 'edit', change)).catch(() => undefined);
   }, [enqueue, send]);
 
   /** Sends what was being typed and waits for every edit to land. */
@@ -157,42 +201,25 @@ export function useThemeDocuments(
 
   const setSetting = useCallback(
     (path: string, sectionId: string, blockId: string | null, settingId: string, value: unknown) => {
-      const current = typing.current;
-      if (
-        current &&
-        (current.path !== path || current.sectionId !== sectionId || current.blockId !== blockId)
-      ) {
-        flush();
-      }
-      typing.current = {
-        path,
-        sectionId,
-        blockId,
-        settings: { ...typing.current?.settings, [settingId]: value },
-      };
-      const withValue = <T extends { settings: Readonly<Record<string, unknown>> }>(entry: T): T => ({
-        ...entry,
-        settings: { ...entry.settings, [settingId]: value },
-      });
+      const place = { path, sectionId, blockId };
+      if (typing.current && !samePlace(typing.current, place)) flush();
+      const refusal = refusedHere(settingId, value) ?? (stopped.current ? { code: 'conflict' } : null);
+      const { [settingId]: _older, ...others } = typing.current?.settings ?? {};
+      typing.current = { ...place, settings: refusal ? others : { ...others, [settingId]: value } };
+      const rest = without(kept.current, place, settingId);
+      if (refusal) keep([...rest, { ...place, settingId, value, refusal }]);
+      else if (rest.length < kept.current.length) keep(rest);
       setDocuments((all) => {
         const document = all[path];
         if (!document) return all;
-        const sections = document.sections.map((section) => {
-          if (section.id !== sectionId) return section;
-          if (blockId === null) return withValue(section);
-          return {
-            ...section,
-            blocks: section.blocks.map((block) => (block.id === blockId ? withValue(block) : block)),
-          };
-        });
-        return { ...all, [path]: { ...document, sections } };
+        return { ...all, [path]: { ...document, sections: withSettings(document.sections, place, { [settingId]: value }) } };
       });
       // Said at the first keystroke: the pause is when a change is easiest to lose.
       setDirty(true);
       clearTimeout(timer.current);
       timer.current = setTimeout(flush, TYPING_PAUSE_MS);
     },
-    [flush],
+    [flush, keep],
   );
 
   const step = useCallback(
@@ -215,6 +242,17 @@ export function useThemeDocuments(
     flush();
     return enqueue(async () => {
       if (stopped.current) return false;
+      // One at a time, so that one the server refuses does not hold back another.
+      for (const { settingId, value, refusal, ...place } of kept.current) {
+        if (refusal.reason) continue;
+        const again = { ...place, settings: { [settingId]: value } };
+        keep(without(kept.current, place, settingId));
+        await send(place.path, settingsEdit(again), 'edit', again);
+      }
+      if (kept.current.length > 0) {
+        setFailure({ ok: false, code: 'held' });
+        return false;
+      }
       const result = await saveTheme(themeId);
       if (!result.ok || !result.data) {
         setFailure(result);
@@ -232,7 +270,7 @@ export function useThemeDocuments(
       setFailure(null);
       return true;
     }).catch(() => false);
-  }, [enqueue, flush, themeId]);
+  }, [enqueue, flush, keep, send, themeId]);
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -246,8 +284,13 @@ export function useThemeDocuments(
     };
   }, [flush]);
 
+  /** For Discard, which was already asked about. */
+  const forget = useCallback(() => keep([]), [keep]);
+
   return {
     documents,
+    held,
+    forget,
     busy: running > 0,
     dirty,
     conflict,

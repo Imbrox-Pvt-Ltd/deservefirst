@@ -193,6 +193,7 @@ function stripMarkup(html: string): string {
       // `ab` — but that leaves a space before whatever punctuation followed the
       // tag, and `buyers .` is what the merchant then sees in their snippet.
       .replace(/\s+/g, ' ')
+      // slow-pattern: the line above left no two spaces together.
       .replace(/\s+([,.;:!?])/g, '$1')
       .trim()
   );

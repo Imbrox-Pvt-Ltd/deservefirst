@@ -46,6 +46,7 @@ export function withOwnScripts(source: ThemeSource): ThemeSource {
 
 /** Whether an address is one of the theme's own files, exactly as `asset_url` writes it. */
 export function isOwnAsset(url: string, assetBaseUrl: string): boolean {
+  // slow-pattern: our own configuration, never a request.
   const base = `${assetBaseUrl.replace(/\/+$/, '')}/`;
   return url.startsWith(base) && /^\w[\w@-]*(\.[\w@-]+)*(\?v=[\w.%-]*)?$/.test(url.slice(base.length));
 }

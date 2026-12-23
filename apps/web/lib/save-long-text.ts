@@ -12,6 +12,9 @@ import { tooLongIn, tooLongReason } from '@deservefirst/contracts';
 
 import type { LongSaves } from '../app/store/[handle]/save/route';
 
+/** These hand over the fields alone. The API gets them as `values`, and measures them by that name. */
+const FIELDS_ALONE: ReadonlySet<keyof LongSaves> = new Set(['createEntry', 'translations', 'policyTranslations']);
+
 type Rest<T> = T extends (handle: string, ...rest: infer R) => unknown ? R : never;
 
 export async function saveLongText<K extends keyof LongSaves>(
@@ -21,7 +24,7 @@ export async function saveLongText<K extends keyof LongSaves>(
 ): Promise<Awaited<ReturnType<LongSaves[K]>>> {
   type Result = Awaited<ReturnType<LongSaves[K]>>;
   for (const arg of args) {
-    const found = tooLongIn(arg);
+    const found = tooLongIn(FIELDS_ALONE.has(save) ? { values: arg } : arg);
     if (found === null || found === 'too-deep') continue;
     return { ok: false, field: found.field, ...tooLongReason(found) } as unknown as Result;
   }

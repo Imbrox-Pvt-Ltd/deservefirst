@@ -38,6 +38,7 @@ import { PreviewPane, type PreviewTarget } from './PreviewPane';
 import { ResourcePicker } from './ResourcePicker';
 import { SectionTree } from './SectionTree';
 import { SettingsPanel } from './SettingsPanel';
+import { useLeave, useUnsavedChanges } from '../platform/UnsavedGuard';
 import type { OpenDocument, Selection } from './types';
 import { useThemeDocuments } from './use-theme-documents';
 
@@ -129,6 +130,8 @@ export function ThemeEditor(props: ThemeEditorProps) {
   const columns = useTopOffset();
   const editor = useThemeDocuments(props.themeId, props.documents, props.unsaved.length > 0);
   const { documents, undo, redo } = editor;
+  const leave = useLeave();
+  useUnsavedChanges(editor.held.length > 0);
 
   const [tab, setTab] = useState<'sections' | 'settings'>('sections');
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -160,7 +163,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
 
   const go = async (query: Readonly<Record<string, string>>) => {
     await editor.settle();
-    router.push(address({ template: props.templatePath, ...query }));
+    leave(() => router.push(address({ template: props.templatePath, ...query })));
   };
 
   const edit = async (path: string, action: Readonly<Record<string, unknown>>) => {
@@ -194,6 +197,11 @@ export function ThemeEditor(props: ThemeEditorProps) {
     [documents],
   );
 
+  const show = ({ path, sectionId, blockId }: Selection) => {
+    setTab(path === settingsPath ? 'settings' : 'sections');
+    if (path !== settingsPath) setSelection({ path, sectionId, blockId });
+  };
+
   const discard = () =>
     startWork(async () => {
       await editor.settle();
@@ -207,6 +215,9 @@ export function ThemeEditor(props: ThemeEditorProps) {
           return;
         }
       }
+      editor.forget();
+      // Said to the page's guard first, or the browser asks a second time.
+      await new Promise((done) => setTimeout(done, 0));
       // A template that existed only as a draft is gone, and so is its address.
       window.location.assign(
         address(props.unsaved.includes(props.templatePath) ? {} : { template: props.templatePath }),
@@ -340,7 +351,15 @@ export function ThemeEditor(props: ThemeEditorProps) {
         </Box>
       ) : editor.failure ? (
         <Box padding="300">
-          <Banner tone="critical" onDismiss={() => editor.report(null)}>
+          <Banner
+            tone="critical"
+            onDismiss={() => editor.report(null)}
+            action={
+              editor.failure.code === 'held' && editor.held[0]
+                ? { content: t('themes.editor.heldShow'), onAction: () => show(editor.held[0]!) }
+                : undefined
+            }
+          >
             <Text as="p">{themeMessage(t, editor.failure)}</Text>
             {(editor.failure.problems ?? []).map((problem) => (
               <Text as="p" variant="bodySm" key={`${problem.pointer}${problem.detail}`}>
@@ -373,7 +392,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
                   ? { path: settings.path, sectionId: themeSection.id, blockId: null }
                   : null
               }
-              disabled={editor.conflict}
+              held={editor.held}
               onChange={(settingId, value) =>
                 settings &&
                 themeSection &&
@@ -439,7 +458,8 @@ export function ThemeEditor(props: ThemeEditorProps) {
           <SettingsPanel
             document={selection ? documents[selection.path] : undefined}
             selection={selection}
-            disabled={editor.conflict}
+            // Still open after a conflict: what was typed last is only here, and may be copied.
+            held={editor.held}
             onChange={(settingId, value) =>
               selection &&
               editor.setSetting(selection.path, selection.sectionId, selection.blockId, settingId, value)

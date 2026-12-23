@@ -99,6 +99,7 @@ export function publicFileUrl(
   key: string,
   version?: string | null,
 ): string {
+  // slow-pattern: our own configuration, never a request.
   const address = `${config.publicBaseUrl.replace(/\/+$/, '')}/files/${storeId}/${key}`;
   return version ? `${address}?v=${version}` : address;
 }
