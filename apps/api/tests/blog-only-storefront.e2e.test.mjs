@@ -76,8 +76,9 @@ describe('a store over HTTP, with commerce off and on', () => {
     for (const path of [...COMMERCE, '/checkout/abc', '/account', '/account/login']) {
       assert.equal((await get(path)).status, 404, path);
     }
+    // Each built-in theme marks its page in its own way.
     for (const path of ['/products/linen-shirt', '/cart', '/account', '/checkout/abc']) {
-      assert.match(await (await get(path)).text(), /data-template="404"/, `${path} is themed`);
+      assert.match(await (await get(path)).text(), /data-template="404"|<body class="template-404"/, `${path} is themed`);
     }
     for (const path of CONTENT) {
       assert.doesNotMatch(await (await get(path)).text(), /(href="|<loc>)[^"<]*\/(cart|products|collections|account)\b/, path);
@@ -93,6 +94,17 @@ describe('a store over HTTP, with commerce off and on', () => {
     assert.equal(response.status, 303);
     assert.equal(response.headers.get('location'), '/pages/contact?posted=sent');
     assert.equal((await get('/pages/contact?posted=sent')).status, 200);
+  });
+
+  test('a form of 400 KB is told it is too long, in the reader’s language', async (t) => {
+    if (!cookie) return t.skip();
+    const response = await fetch(`${ORIGIN}/contact`, {
+      method: 'POST',
+      headers: { 'accept-language': 'fr' },
+      body: new URLSearchParams({ form_type: 'contact', email: 'reader@example.test', body: 'x'.repeat(400_000) }),
+    });
+    assert.equal(response.status, 413);
+    assert.match(await response.text(), /plus long que/);
   });
 
   test('on: the shop is back, and turning it off again beats the page cache', async (t) => {

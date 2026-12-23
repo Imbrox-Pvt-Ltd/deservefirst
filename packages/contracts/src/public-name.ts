@@ -8,7 +8,11 @@
  * Layer: contracts (pure functions; no React, no I/O).
  */
 
-const ADDRESS = /[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+/;
+/**
+ * Begins only where a word does. Begun at every letter, one long word is read
+ * once for each of them, and any visitor may type a name.
+ */
+const ADDRESS = /(?<![^\s@<>()])[^\s@<>()]+@[^\s@<>()]+\.[^\s@<>()]+/;
 
 export function containsEmail(value: string): boolean {
   return ADDRESS.test(value);

@@ -178,7 +178,7 @@ export function coreNavigation(handle: string): NavSection[] {
             { id: 'companies', modules: ['customers'], label: 'Companies', labelKey: 'nav.store.companies', path: storePaths.companies(handle), permission: 'customers.read' },
           ],
         },
-        { id: 'growth', modules: ['catalog', 'customers', 'inventory', 'orders'], label: 'Growth', labelKey: 'nav.store.growth', path: storePaths.growth(handle), permission: 'store.read', icon: 'growth', position: 35 },
+        { id: 'growth', modules: ['catalog', 'customers', 'inventory', 'orders'], label: 'Growth', labelKey: 'nav.store.growth', path: storePaths.growth(handle), permission: 'analytics.read', icon: 'growth', position: 35 },
         soon({
           id: 'discounts', modules: ['discounts'],
           label: 'Discounts',
@@ -212,6 +212,8 @@ export function coreNavigation(handle: string): NavSection[] {
               alsoAt: [storePaths.blogs(handle), storePaths.comments(handle)],
               permission: 'content.read',
             },
+            // Ours: the reference only emails what visitors send, and has no row for it.
+            { id: 'messages', modules: ['storefront'], label: 'Messages', labelKey: 'nav.store.messages', path: `/store/${handle}/messages`, permission: 'store.messages.read' },
           ],
         },
         soon({ id: 'markets', label: 'Markets', labelKey: 'nav.store.markets', path: storePaths.markets(handle), permission: 'store.read', icon: 'markets', position: 45 }),
@@ -228,7 +230,7 @@ export function coreNavigation(handle: string): NavSection[] {
           label: 'Analytics',
           labelKey: 'nav.store.analytics',
           path: storePaths.analytics(handle),
-          permission: 'store.read', position: 50,
+          permission: 'analytics.read', position: 50,
           icon: 'analytics',
         },
       ],
@@ -818,35 +820,37 @@ export interface SettingsNavRow {
   readonly icon: string;
   /** As `NavItem.modules`. */
   readonly modules?: readonly string[];
+  /** Any one of these opens the section for the person looking. */
+  readonly permissions: readonly string[];
 }
 
 /** The settings rail, in the order the reference product renders it. */
 export const SETTINGS_NAV: readonly SettingsNavRow[] = [
-  { id: 'general', label: 'General', labelKey: 'nav.settings.general', icon: 'general' },
-  { id: 'plan', label: 'Plan', labelKey: 'nav.settings.plan', icon: 'plan' },
-  { id: 'billing', label: 'Billing', labelKey: 'nav.settings.billing', icon: 'billing', modules: ['billing'] },
-  { id: 'payments', label: 'Payments', labelKey: 'nav.settings.payments', icon: 'payments', modules: ['payments'] },
-  { id: 'checkout', label: 'Checkout', labelKey: 'nav.settings.checkout', icon: 'checkout', modules: ['checkout'] },
-  { id: 'customer_accounts', label: 'Customer accounts', labelKey: 'nav.settings.customerAccounts', icon: 'customer-accounts', modules: ['customers'] },
-  { id: 'shipping', label: 'Shipping and delivery', labelKey: 'nav.settings.shipping', icon: 'shipping', modules: ['delivery'] },
-  { id: 'taxes', label: 'Taxes and duties', labelKey: 'nav.settings.taxes', icon: 'taxes', modules: ['checkout'] },
-  { id: 'locations', label: 'Locations', labelKey: 'nav.settings.locations', icon: 'locations', modules: ['inventory'] },
+  { id: 'general', label: 'General', labelKey: 'nav.settings.general', icon: 'general', permissions: ['store.settings.read'] },
+  { id: 'plan', label: 'Plan', labelKey: 'nav.settings.plan', icon: 'plan', permissions: ['store.settings.read'] },
+  { id: 'billing', label: 'Billing', labelKey: 'nav.settings.billing', icon: 'billing', modules: ['billing'], permissions: ['store.billing.read'] },
+  { id: 'payments', label: 'Payments', labelKey: 'nav.settings.payments', icon: 'payments', modules: ['payments'], permissions: ['payments.read'] },
+  { id: 'checkout', label: 'Checkout', labelKey: 'nav.settings.checkout', icon: 'checkout', modules: ['checkout'], permissions: ['store.settings.read'] },
+  { id: 'customer_accounts', label: 'Customer accounts', labelKey: 'nav.settings.customerAccounts', icon: 'customer-accounts', modules: ['customers'], permissions: ['store.settings.read'] },
+  { id: 'shipping', label: 'Shipping and delivery', labelKey: 'nav.settings.shipping', icon: 'shipping', modules: ['delivery'], permissions: ['delivery.read'] },
+  { id: 'taxes', label: 'Taxes and duties', labelKey: 'nav.settings.taxes', icon: 'taxes', modules: ['checkout'], permissions: ['store.settings.read'] },
+  { id: 'locations', label: 'Locations', labelKey: 'nav.settings.locations', icon: 'locations', modules: ['inventory'], permissions: ['inventory.read'] },
   // Five rows reuse a glyph this set already had, because the concept is the
   // same one — not because a shape was close enough.
-  { id: 'markets', label: 'Markets', labelKey: 'nav.settings.markets', icon: 'markets', modules: ['catalog'] },
-  { id: 'apps', label: 'Apps', labelKey: 'nav.settings.apps', icon: 'apps', modules: ['apps'] },
-  { id: 'sales_channels', label: 'Sales channels', labelKey: 'nav.settings.salesChannels', icon: 'sales', modules: ['catalog'] },
-  { id: 'domains', label: 'Domains', labelKey: 'nav.settings.domains', icon: 'domains', modules: ['storefront'] },
-  { id: 'customer_events', label: 'Customer events', labelKey: 'nav.settings.customerEvents', icon: 'customer-events' },
-  { id: 'notifications', label: 'Notifications', labelKey: 'nav.settings.notifications', icon: 'bell' },
-  { id: 'custom_data', label: 'Metafields and metaobjects', labelKey: 'nav.settings.customData', icon: 'metafields', modules: ['content'] },
-  { id: 'languages', label: 'Languages', labelKey: 'nav.settings.languages', icon: 'languages' },
-  { id: 'privacy', label: 'Customer privacy', labelKey: 'nav.settings.privacy', icon: 'privacy' },
-  { id: 'policies', label: 'Policies', labelKey: 'nav.settings.policies', icon: 'policies', modules: ['content'] },
+  { id: 'markets', label: 'Markets', labelKey: 'nav.settings.markets', icon: 'markets', modules: ['catalog'], permissions: ['store.settings.read'] },
+  { id: 'apps', label: 'Apps', labelKey: 'nav.settings.apps', icon: 'apps', modules: ['apps'], permissions: ['store.apps.manage'] },
+  { id: 'sales_channels', label: 'Sales channels', labelKey: 'nav.settings.salesChannels', icon: 'sales', modules: ['catalog'], permissions: ['store.settings.read'] },
+  { id: 'domains', label: 'Domains', labelKey: 'nav.settings.domains', icon: 'domains', modules: ['storefront'], permissions: ['store.domains.manage'] },
+  { id: 'customer_events', label: 'Customer events', labelKey: 'nav.settings.customerEvents', icon: 'customer-events', permissions: ['store.settings.read'] },
+  { id: 'notifications', label: 'Notifications', labelKey: 'nav.settings.notifications', icon: 'bell', permissions: ['store.webhooks.manage'] },
+  { id: 'custom_data', label: 'Metafields and metaobjects', labelKey: 'nav.settings.customData', icon: 'metafields', modules: ['content'], permissions: ['content.definitions.manage'] },
+  { id: 'languages', label: 'Languages', labelKey: 'nav.settings.languages', icon: 'languages', permissions: ['store.settings.read'] },
+  { id: 'privacy', label: 'Customer privacy', labelKey: 'nav.settings.privacy', icon: 'privacy', permissions: ['store.settings.read'] },
+  { id: 'policies', label: 'Policies', labelKey: 'nav.settings.policies', icon: 'policies', modules: ['content'], permissions: ['content.manage'] },
 ];
 
 /** The two organisation-scoped rows the overlay draws above the store's. */
 export const SETTINGS_ORG_NAV: readonly SettingsNavRow[] = [
-  { id: 'organization-details', label: 'Organization', labelKey: 'nav.settings.organizationDetails', icon: 'organization' },
-  { id: 'organization-account', label: 'Users', labelKey: 'nav.settings.organizationAccount', icon: 'team' },
+  { id: 'organization-details', label: 'Organization', labelKey: 'nav.settings.organizationDetails', icon: 'organization', permissions: ['store.staff.manage', 'organization.read', 'organization.manage', 'organization.users.read', 'organization.users.manage'] },
+  { id: 'organization-account', label: 'Users', labelKey: 'nav.settings.organizationAccount', icon: 'team', permissions: ['store.staff.manage', 'store.partners.manage', 'organization.users.read', 'organization.users.manage'] },
 ];

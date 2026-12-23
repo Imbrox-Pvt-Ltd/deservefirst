@@ -211,7 +211,7 @@ export const EN: Catalogue = {
   'articles.status.draft': 'Draft',
 
   // Messages
-  'messages.title': 'Contact messages',
+  'messages.title': 'Messages',
   'messages.singular': 'message',
   'messages.plural': 'messages',
   'messages.column.from': 'From',
@@ -219,10 +219,42 @@ export const EN: Catalogue = {
   'messages.column.status': 'Status',
   'messages.column.received': 'Received',
   'messages.filters.status': 'Status',
-  'messages.status.new': 'New',
+  'messages.status.new': 'Unread',
   'messages.status.read': 'Read',
   'messages.status.replied': 'Replied',
   'messages.status.spam': 'Spam',
+  // Contact messages: the menu row, one message, and what can be done with it
+  'nav.store.messages': 'Messages',
+  'nav.unread': '{count} unread',
+  'messages.detail.title': 'Message from {name}',
+  'messages.detail.page': 'Sent from the page {page}',
+  'messages.action.reply': 'Reply by email',
+  'messages.action.read': 'Mark as read',
+  'messages.action.unread': 'Mark as unread',
+  'messages.action.delete': 'Delete',
+  'messages.reply.subject': 'Re: your message',
+  'messages.delete.title': 'Delete this message?',
+  'messages.delete.body':
+    'This cannot be undone. The message and the sender’s details are erased here. An email you have already received stays in your mailbox.',
+  'messages.delete.cancel': 'Cancel',
+  'messages.failed': 'That change could not be saved. Try again.',
+  'messages.gone': 'This message has already been deleted.',
+  // Addresses left in a theme's sign-up form
+  'subscribers.title': 'Subscribers',
+  'subscribers.singular': 'subscriber',
+  'subscribers.plural': 'subscribers',
+  'subscribers.badge': 'Subscriber',
+  'subscribers.column.address': 'Address',
+  'subscribers.column.since': 'Subscribed',
+  'subscribers.column.page': 'Page',
+  'subscribers.export': 'Export as CSV',
+  'subscribers.export.failed': 'The file could not be made. Try again.',
+  'subscribers.exported': 'Last exported {when}',
+  'subscribers.exportedBy': 'Last exported {when} by {who}',
+  'subscribers.action.delete': 'Remove subscriber',
+  'subscribers.delete.title': 'Remove this subscriber?',
+  'subscribers.delete.body':
+    'This cannot be undone. The address is erased from your subscribers. Messages this person sent you are separate and stay until you delete them, and so does any file you have already exported.',
 
   // Discounts
   'discounts.title': 'Discounts',
@@ -916,7 +948,7 @@ export const EN: Catalogue = {
     'Messages the local transport captured instead of sending. Newest first.',
   'page.partnerLeads.sub': 'Merchants you have referred, and what came of them',
   'page.partnerOverview.sub': 'What this organisation is waiting on, and what it can reach',
-  'page.storePicker.sub': 'One organization, two business entities',
+  'page.storePicker.sub': 'The stores you can open',
   'auth.emailConfirmed.sub': 'Thanks — we know we can reach you.',
   'auth.resetPassword.sub': 'We will email you a link to set a new one.',
   'auth.setNewPassword.sub': 'Choose something you have not used here before.',
@@ -2237,6 +2269,14 @@ export const EN: Catalogue = {
   'themes.publish': 'Publish',
   'themes.onlyOne': 'Every theme on this store is live or there are no others yet.',
   'themes.loadFailed': 'Could not load themes',
+  'themes.stopped.title': 'Some pages can’t be shown',
+  'themes.stopped.body':
+    'With your live theme, visitors see the last working copy of the page, or an error if there isn’t one. Fix the file and the page comes back by itself.',
+  'themes.stopped.time': '{theme}: {template} took too long to render.',
+  'themes.stopped.memory': '{theme}: {template} used too much memory.',
+  'themes.stopped.size': '{theme}: {template} makes a page that is too large.',
+  'themes.stopped.crash': '{theme}: {template} stopped the page from being rendered.',
+  'themes.stopped.where': 'It was in {where}.',
   'themes.editor.openFailed': 'The editor could not open',
   'themes.editor.chooseSection': 'Choose a section on the left to configure it.',
   'themes.editor.noSchema.lead': 'This theme has no schema for',
@@ -2405,6 +2445,10 @@ export const EN: Catalogue = {
     'Content editor',
   'staff.role.content-editor.help':
     'Everything a blog author can do, and publishes and moderates comments.',
+  'staff.error.lastOwner':
+    'That person is the only owner of the organization. Make somebody else an owner first.',
+  'staff.error.lastAdministrator':
+    'That person is the only administrator of a store, so their access to it cannot be taken away.',
   'staff.error.notManager':
     'You do not manage the staff here.',
   'staff.error.role':
@@ -4069,6 +4113,7 @@ export const EN: Catalogue = {
   'permission.store.themes.read': 'View themes',
   'permission.store.themes.manage': 'Manage themes',
   'permission.store.messages.read': 'Read contact messages',
+  'permission.store.messages.manage': 'Delete messages and export subscribers',
   'permission.store.preferences.manage': 'Manage online store preferences',
   'permission.store.redirects.manage': 'Manage URL redirects',
   'permission.store.domains.manage': 'Manage domains',
@@ -4237,6 +4282,8 @@ export const EN: Catalogue = {
   'themes.error.setting.color': '“{setting}” takes a color.',
   'themes.error.setting.list': '“{setting}” takes a list.',
   'themes.error.setting.listMax': '“{setting}” takes {max} items at most.',
+  'error.csvColumns': 'The first row of that file names far more columns than its rows have.',
+  'themes.error.busy': 'The theme could not be checked just now. Try again in a moment.',
   'themes.error.install.none': 'Choose a theme’s ZIP file.',
   'themes.error.install.unreadable': 'That ZIP file could not be opened. Download it again, then retry.',
   'themes.error.install.not-a-theme': 'That file is not a theme that works here (problems: {count}).',

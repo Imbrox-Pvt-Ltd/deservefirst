@@ -28,9 +28,11 @@ import {
 } from '../src/theme.mjs';
 import { createMigration, generateMigration, markApplied, migrate, migrateStatus } from '../src/migrate.mjs';
 import { createOperator, promptPassword } from '../src/create-operator.mjs';
+import { runDeploymentDoctor } from '../src/deployment-doctor.mjs';
 import { runMailTest } from '../src/mail-test.mjs';
 import { composeRoutes, formatRoutes } from '../src/routes.mjs';
 import { seed } from '../src/seed.mjs';
+import { grantOwners, printOwners } from '../src/grant-owners.mjs';
 import { printUpgradeReport, upgradeStarterTheme } from '../src/upgrade-starter-theme.mjs';
 import { formatTimestampReport, reportTimestamps } from '../src/timestamps.mjs';
 import { moduleFiles } from '../src/scaffold.mjs';
@@ -97,7 +99,8 @@ ${cyan('platform')} — DeserveFirst module tooling
   ${cyan('module:new')} <name>     Scaffold the full Module Standard skeleton
   ${cyan('gen:entity')} <mod> <Name>  Wire an entity to the Entity Toolkit by declaration
   ${cyan('check')}                 Run the fitness suite (identical to CI)
-  ${cyan('doctor')} [module]       Validate a module against the Standard
+  ${cyan('doctor')}                Is this server ready for other people? Changes nothing
+  ${cyan('doctor')} <module>       Validate a module against the Standard
   ${cyan('test')}                  Run the test suite
   ${cyan('typecheck')}             Typecheck every project that has a tsconfig
   ${cyan('ci')}                    build + typecheck + check + test, exactly as CI runs it
@@ -123,6 +126,7 @@ ${cyan('platform')} — DeserveFirst module tooling
   ${cyan('theme:port')} <dir>    Rewrite another platform's names to ours [--dry-run]
   ${cyan('theme:upgrade-starter')}   Bring installed starter themes up to this checkout ${dim('(reports)')}  [--write] [--store=id]
   ${cyan('theme:default')}          Give the default theme to stores that have none ${dim('(reports)')}  [--write] [--store=handle]
+  ${cyan('owners:grant')}          Make early sign-ups owners of what they created ${dim('(reports)')}  [--write]
   ${cyan('docs:api')}              Regenerate the API reference from the declarations
   ${cyan('content:sanitise-bodies')} Clean rich-text bodies stored before the sanitiser existed
 
@@ -196,15 +200,11 @@ function check(args) {
 
 function doctor(name) {
   const modules = listModules(ROOT);
-  const targets = name ? [name] : modules;
+  const targets = [name];
 
-  if (name && !modules.includes(name)) {
+  if (!modules.includes(name)) {
     console.error(red(`No module "${name}". Known modules: ${modules.join(', ') || '(none yet)'}`));
     process.exit(1);
-  }
-  if (targets.length === 0) {
-    console.log(dim('No modules yet — run `platform module:new <name>` to create one.'));
-    return;
   }
 
   const report = runFitness(ROOT, { only: ['module-skeleton', 'file-headers', 'layer-law', 'module-boundaries'] });
@@ -341,7 +341,12 @@ switch (command) {
     check(args);
     break;
   case 'doctor':
-    doctor(args[0]);
+    if (args[0]) doctor(args[0]);
+    else {
+      const paint = { ok: green, info: dim, warning: yellow, problem: red };
+      const ready = await runDeploymentDoctor(ROOT, { colour: (level, text) => paint[level](text) });
+      process.exit(ready ? 0 : 1);
+    }
     break;
   case 'test':
     testSuite();
@@ -491,6 +496,19 @@ switch (command) {
       process.exit(report.some((entry) => entry.problem) ? 1 : 0);
     } catch (error) {
       console.error(red(`\ntheme:default failed: ${error.message}`));
+      process.exit(1);
+    }
+    break;
+  }
+  case 'owners:grant': {
+    try {
+      const wrong = args.find((a) => a !== '--write' && !a.startsWith('--url='));
+      if (wrong) throw new Error(`it does not know "${wrong}". It takes --write and --url=.`);
+      const url = args.find((a) => a.startsWith('--url='))?.slice('--url='.length);
+      printOwners(await grantOwners(ROOT, { url, write: args.includes('--write') }));
+      process.exit(0);
+    } catch (error) {
+      console.error(red(`\nowners:grant failed: ${error.message}`));
       process.exit(1);
     }
     break;

@@ -80,6 +80,15 @@ export class PagedResult<T = unknown> {
 export const pagedResult = <T>(connection: Connection<T>): PagedResult<T> =>
   new PagedResult(connection);
 
+/** A file sent as it is made, instead of an enveloped payload. */
+export class FileResult {
+  constructor(
+    readonly contentType: string,
+    readonly filename: string,
+    readonly pieces: AsyncIterable<string>,
+  ) {}
+}
+
 export interface ModuleController {
   /** Must match the manifest id: it namespaces the routes AND gates the module. */
   readonly moduleId: string;

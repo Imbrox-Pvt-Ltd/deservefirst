@@ -13,6 +13,11 @@
  * header still has this. Layer: domain.
  */
 
+import { setImmediate } from 'node:timers/promises';
+
+/** Work done before others are let in. */
+const TURN_MS = 8;
+
 const ELEMENTS = new Set(
   ('svg g defs symbol use title desc path rect circle ellipse line polyline polygon text tspan textPath ' +
     'image clipPath mask pattern marker linearGradient radialGradient stop style switch filter feBlend ' +
@@ -37,6 +42,21 @@ const decode = (value: string): string =>
 
 const encode = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const PIECE = 64 * 1024;
+
+/** A long run of text in pieces, none ending inside a character reference. */
+function* piecesOf(text: string): Generator<string> {
+  for (let from = 0; from < text.length; ) {
+    let to = from + PIECE;
+    if (to < text.length) {
+      const reference = text.lastIndexOf('&', to);
+      if (reference > from && to - reference < 32) to = reference;
+    }
+    yield text.slice(from, to);
+    from = to;
+  }
+}
 
 /** Same-document references only; a stylesheet is another way to fetch. */
 function safeCss(css: string): boolean {
@@ -69,16 +89,40 @@ const TOKEN = /<!--[\s\S]*?-->|<!\[CDATA\[([\s\S]*?)\]\]>|<\?[\s\S]*?\?>|<!docty
 
 /** The rebuilt document, or null when the source is not a well-formed SVG. */
 export function cleanSvg(source: string): CleanSvg | null {
+  const work = cleaning(source);
+  for (;;) {
+    const step = work.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** The same, letting everybody else go in between: a drawing may be 20 MB. */
+export async function cleanSvgInTurns(source: string): Promise<CleanSvg | null> {
+  const work = cleaning(source);
+  for (let since = performance.now(); ; ) {
+    const step = work.next();
+    if (step.done) return step.value;
+    if (performance.now() - since > TURN_MS) {
+      await setImmediate();
+      since = performance.now();
+    }
+  }
+}
+
+/** Yields after every piece of work small enough not to be noticed. */
+function* cleaning(source: string): Generator<void, CleanSvg | null> {
   const out: string[] = [];
   /** Open elements; `kept` is false for one being dropped with its children. */
   const stack: { readonly name: string; readonly kept: boolean }[] = [];
   let size: Pick<CleanSvg, 'width' | 'height'> | null = null;
   let style: string | null = null;
 
-  TOKEN.lastIndex = 0;
+  // Its own copy: it remembers where it is, and two drawings may take turns.
+  const token = new RegExp(TOKEN);
   const text = source.replace(/^\uFEFF/, '').trim();
-  while (TOKEN.lastIndex < text.length) {
-    const match = TOKEN.exec(text);
+  while (token.lastIndex < text.length) {
+    yield;
+    const match = tokenAt(token, text);
     if (!match) return null;
     const [whole, cdata, closing, opening, rawAttributes = '', selfClosing, characters] = match;
     const inside = stack.at(-1);
@@ -121,18 +165,31 @@ export function cleanSvg(source: string): CleanSvg | null {
       continue;
     }
 
-    const content = cdata ?? (characters === undefined ? null : decode(characters));
-    if (content === null || whole === '' || !live || stack.length === 0) {
+    const said = cdata ?? characters;
+    if (said === undefined || whole === '' || !live || stack.length === 0) {
       // Prose outside the root element is not an SVG.
       if (stack.length === 0 && characters !== undefined && characters.trim() !== '') return null;
       continue;
     }
-    if (style !== null) style += content;
-    else out.push(encode(content));
+    for (const piece of piecesOf(said)) {
+      yield;
+      const content = cdata === undefined ? decode(piece) : piece;
+      if (style !== null) style += content;
+      else out.push(encode(content));
+    }
   }
 
   if (size === null || stack.length > 0) return null;
   return { body: Buffer.from(out.join(''), 'utf8'), ...size };
+}
+
+/** An attribute list long enough to exhaust the engine is not a drawing. */
+function tokenAt(token: RegExp, text: string): RegExpExecArray | null {
+  try {
+    return token.exec(text);
+  } catch {
+    return null;
+  }
 }
 
 function sizeOf(attributes: Readonly<Record<string, string>>): Pick<CleanSvg, 'width' | 'height'> {

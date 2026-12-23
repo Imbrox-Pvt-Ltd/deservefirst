@@ -33,6 +33,7 @@ export const FOLIO_SHIPPED = {
   'locales/en.default.schema.json': [
     'e114a299cd29d49abdf37ae51efb2cbc7d5de479',
     '6acbd6a499de37b3c79d5b515ee32a6491196a36',
+    '58f11c2986a5590875cc44eb5a7664ae31eeba70',
   ],
   'locales/fr.json': [
     '6c9497e355f59f515bacf569a2d083ee1a9b7739',
@@ -43,6 +44,7 @@ export const FOLIO_SHIPPED = {
   'locales/fr.schema.json': [
     '3579dea3eaf6ad82c7e9e96103a9eb00f11d4b7a',
     '0853b3d86496a0104fe88aa4d3c7c8113d4fe644',
+    'd89836a6fc045b172038d4af6c816252993f00c3',
   ],
   'sections/announcement-bar.liquid': [
     '517301b2e59544a7ff96d63b53d8253c0d76e314',

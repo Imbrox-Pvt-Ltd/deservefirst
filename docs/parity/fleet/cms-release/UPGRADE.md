@@ -19,8 +19,8 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0014
-P migrate:status     # fourteen applied, none changed or missing
+P migrate            # applies 0003 to 0019; there is no 0015, 0016 or 0017
+P migrate:status     # sixteen applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
@@ -63,7 +63,7 @@ about since is public again, and one an operator switched off stays off.
   Until it is run, an older starter copy shows an empty Cart link even where
   selling is off. An unedited Folio home page loses its email sign-up, because
   nothing sends posts by email. A merchant can add the section back, and its
-  words now say what it does: the address joins the contact messages.
+  words now say what it does: the address is kept under Messages, Subscribers.
 
   **Comments become visible.** The older copies had no comment form. After the
   update, every blog whose comments are open or moderated shows one. The report
@@ -82,6 +82,21 @@ about since is public again, and one an operator switched off stays off.
 - **Authors.** 0013 takes every email address out of the author of posts and
   revisions. A person without a name is credited as the store until they add one
   under their name in the top bar, Your account.
+- **Messages.** What visitors write is now emailed to the store's contact
+  address, or to its owner, and read under Messages. Addresses left in a
+  sign-up form move to Subscribers there. Deleting a message and exporting
+  subscribers need a new permission, `store.messages.manage`. Roles that manage
+  staff get it; any other role that reads messages now only reads them.
+- **Owners.** Until now a person who signed up ran their store but did not own
+  their organization, so they could not open a second store or define a content
+  type. New sign-ups do. For the people already there, list them, read the list,
+  and only then apply it:
+  ```
+  P owners:grant             # lists who would own what, changes nothing
+  P owners:grant --write
+  ```
+  It widens what those people can do, so no migration runs it for you. Where it
+  is not certain who created an organization, it names the reason and leaves it.
 - **Staff who can enter no store.** Invitations used to let people in without a
   store. The upgrade gives nobody access. Open Settings, Users: they are marked
   "No store access yet", with Give access beside them.
@@ -104,9 +119,10 @@ about since is public again, and one an operator switched off stays off.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0014 on an empty database
+P migrate            # applies 0001 to 0019 on an empty database
 ```
 
+For a whole server, from nginx to backups, follow [LAUNCH.md](../../../LAUNCH.md).
 No marks and no `db:sync`. Pages, blogs, files and the online store are on.
 Commerce, apps and the developer tools are off until an operator releases them.
 A store created through the normal screens opens with the Folio theme and both
@@ -175,6 +191,11 @@ the API. A machine used for development now has to say so: `run dev` does.
   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   proxy_set_header X-Forwarded-Proto $scheme;
   ```
+
+  **Uploads.** A video may now be 1 GB, and nginx refuses anything over 1 MB
+  unless told: set `client_max_body_size 1100m;` for the admin. A video waits in
+  the temporary directory while it arrives. If the API runs as a service that
+  may not write there, set `STORAGE_SPOOL_DIR` to a folder it may write.
 
   Those headers are ignored from any other address, so a proxy that changes
   `Host` needs this setting before anything can be saved.

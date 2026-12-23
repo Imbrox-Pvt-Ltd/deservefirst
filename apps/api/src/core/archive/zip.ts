@@ -46,6 +46,10 @@ export interface ZipLimits {
   /** Uncompressed bytes for any single entry. */
   readonly maxEntryBytes: number;
   readonly maxEntries: number;
+  /** How many times its own size an archive may unpack to, once past `ratioFrom`. */
+  readonly maxRatio: number;
+  /** Unpacked bytes below which the ratio is not looked at: small files compress well. */
+  readonly ratioFrom: number;
 }
 
 export const DEFAULT_ZIP_LIMITS: ZipLimits = {
@@ -53,6 +57,9 @@ export const DEFAULT_ZIP_LIMITS: ZipLimits = {
   maxTotalBytes: 100 * 1024 * 1024,
   maxEntryBytes: 20 * 1024 * 1024,
   maxEntries: 5_000,
+  // Templates and scripts reach about twenty. Nothing a person made reaches this.
+  maxRatio: 200,
+  ratioFrom: 10 * 1024 * 1024,
 };
 
 export class ZipError extends Error {
@@ -128,7 +135,7 @@ export function readZip(buffer: Buffer, limits: ZipLimits = DEFAULT_ZIP_LIMITS):
   }
 
   let offset = buffer.readUInt32LE(end + 16);
-  const entries: ZipEntry[] = [];
+  const listed: (() => ZipEntry)[] = [];
   let total = 0;
 
   for (let index = 0; index < entryCount; index++) {
@@ -177,13 +184,27 @@ export function readZip(buffer: Buffer, limits: ZipLimits = DEFAULT_ZIP_LIMITS):
       throw new ZipError('too-large', 'This archive is larger than the limit once unpacked.');
     }
 
-    entries.push({
+    listed.push(() => ({
       path: name,
       contents: readEntry(buffer, localOffset, method, compressedSize, uncompressedSize, name, limits),
-    });
+    }));
   }
 
-  return entries;
+  /**
+   * Against the archive's own size, not each entry's compressed size.
+   *
+   * Entries may share one compressed body, so every entry can look ordinary
+   * while a few kilobytes unpack to the whole limit.
+   */
+  if (total > limits.ratioFrom && total > buffer.length * limits.maxRatio) {
+    throw new ZipError(
+      'too-large',
+      `This archive unpacks to more than ${limits.maxRatio} times its own size, so it was not opened.`,
+    );
+  }
+
+  // Only now is anything unpacked: the whole listing has been accepted.
+  return listed.map((read) => read());
 }
 
 function readEntry(

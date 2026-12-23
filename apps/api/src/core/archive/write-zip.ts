@@ -7,7 +7,8 @@
  * Layer: core.
  */
 
-import { crc32, deflateRawSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { crc32, deflateRaw } from 'node:zlib';
 
 import { ZipError, isSafeArchivePath } from './zip';
 
@@ -21,7 +22,10 @@ const DEFLATE = 8;
 /** 1 January 1980, the earliest date the format has. Fixed, so equal files make equal archives. */
 const DOS_DATE = 0x0021;
 
-export function writeZip(files: readonly ZipInput[]): Buffer {
+const compress = promisify(deflateRaw);
+
+/** Compressed off the main thread: a large theme takes seconds. */
+export async function writeZip(files: readonly ZipInput[]): Promise<Buffer> {
   if (files.length > 0xffff) throw new ZipError('too-many-entries', 'That is more files than one archive can hold.');
 
   const locals: Buffer[] = [];
@@ -32,7 +36,7 @@ export function writeZip(files: readonly ZipInput[]): Buffer {
     if (!isSafeArchivePath(file.path)) throw new ZipError('unsafe-path', `"${file.path}" is not a usable archive path.`);
     const name = Buffer.from(file.path, 'utf8');
     const raw = typeof file.contents === 'string' ? Buffer.from(file.contents, 'utf8') : file.contents;
-    const packed = deflateRawSync(raw);
+    const packed = await compress(raw);
 
     // The fields both headers share, from "version needed" to "extra length".
     const shared = Buffer.alloc(26);

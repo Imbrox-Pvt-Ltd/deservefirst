@@ -131,7 +131,7 @@ export const FR: Catalogue = {
   'messages.title': 'Messages',
   'messages.plural': 'messages',
   'messages.column.from': 'De',
-  'messages.status.new': 'Nouveau',
+  'messages.status.new': 'Non lu',
   'discounts.title': 'Réductions',
   'discounts.subtitle': 'Codes saisis par le client au paiement',
   'discounts.list.title': 'Vos codes',
@@ -756,7 +756,7 @@ export const FR: Catalogue = {
     'Messages que le transport local a capturés au lieu de les envoyer. Les plus récents d’abord.',
   'page.partnerLeads.sub': 'Marchands que vous avez recommandés, et ce qu’il en est advenu',
   'page.partnerOverview.sub': 'Ce que cette organisation attend, et ce qu’elle peut atteindre',
-  'page.storePicker.sub': 'Une organisation, deux entités commerciales',
+  'page.storePicker.sub': 'Les boutiques que vous pouvez ouvrir',
   'auth.emailConfirmed.sub': 'Merci — nous savons comment vous joindre.',
   'auth.resetPassword.sub': 'Nous vous enverrons un lien par courriel pour en choisir un nouveau.',
   'auth.setNewPassword.sub': 'Choisissez quelque chose que vous n’avez pas déjà utilisé ici.',
@@ -1873,6 +1873,14 @@ export const FR: Catalogue = {
   'themes.onlyOne':
     'Tous les thèmes de cette boutique sont en ligne, ou il n’y en a pas d’autres pour l’instant.',
   'themes.loadFailed': 'Impossible de charger les thèmes',
+  'themes.stopped.title': 'Certaines pages ne peuvent pas être affichées',
+  'themes.stopped.body':
+    'Avec votre thème en ligne, les visiteurs voient la dernière copie valide de la page ou, à défaut, une erreur. Corrigez le fichier et la page reviendra d’elle-même.',
+  'themes.stopped.time': '{theme} : le rendu de {template} a pris trop de temps.',
+  'themes.stopped.memory': '{theme} : {template} a utilisé trop de mémoire.',
+  'themes.stopped.size': '{theme} : {template} produit une page trop volumineuse.',
+  'themes.stopped.crash': '{theme} : {template} a empêché le rendu de la page.',
+  'themes.stopped.where': 'Le rendu en était à {where}.',
   'themes.editor.openFailed': 'L’éditeur n’a pas pu s’ouvrir',
   'themes.editor.chooseSection': 'Choisissez une section à gauche pour la configurer.',
   'themes.editor.noSchema.lead': 'Ce thème n’a pas de schéma pour',
@@ -2026,6 +2034,10 @@ export const FR: Catalogue = {
     'Éditeur de contenu',
   'staff.role.content-editor.help':
     'Tout ce que peut faire un auteur du blog, avec la publication et la modération des commentaires.',
+  'staff.error.lastOwner':
+    'Cette personne est la seule propriétaire de l’organisation. Donnez d’abord ce rôle à quelqu’un d’autre.',
+  'staff.error.lastAdministrator':
+    'Cette personne est la seule à administrer une boutique : son accès ne peut pas être retiré.',
   'staff.error.notManager':
     'Vous ne gérez pas l’équipe ici.',
   'staff.error.role':
@@ -2454,6 +2466,38 @@ export const FR: Catalogue = {
   'messages.status.read': 'Lu',
   'messages.status.replied': 'Répondu',
   'messages.status.spam': 'Indésirable',
+  // Messages de contact : la ligne du menu, un message, et ce qu’on peut en faire
+  'nav.store.messages': 'Messages',
+  'nav.unread': 'Non lus : {count}',
+  'messages.detail.title': 'Message de {name}',
+  'messages.detail.page': 'Envoyé depuis la page {page}',
+  'messages.action.reply': 'Répondre par e-mail',
+  'messages.action.read': 'Marquer comme lu',
+  'messages.action.unread': 'Marquer comme non lu',
+  'messages.action.delete': 'Supprimer',
+  'messages.reply.subject': 'Re : votre message',
+  'messages.delete.title': 'Supprimer ce message ?',
+  'messages.delete.body':
+    'Cette action est irréversible. Le message et les coordonnées de son auteur sont effacés ici. Un e-mail déjà reçu reste dans votre boîte.',
+  'messages.delete.cancel': 'Annuler',
+  'messages.failed': 'Cette modification n’a pas pu être enregistrée. Réessayez.',
+  'messages.gone': 'Ce message a déjà été supprimé.',
+  // Adresses laissées dans le formulaire d’inscription d’un thème
+  'subscribers.title': 'Abonnés',
+  'subscribers.singular': 'abonné',
+  'subscribers.plural': 'abonnés',
+  'subscribers.badge': 'Abonné',
+  'subscribers.column.address': 'Adresse',
+  'subscribers.column.since': 'Inscription',
+  'subscribers.column.page': 'Page',
+  'subscribers.export': 'Exporter en CSV',
+  'subscribers.export.failed': 'Le fichier n’a pas pu être créé. Réessayez.',
+  'subscribers.exported': 'Dernier export : {when}',
+  'subscribers.exportedBy': 'Dernier export : {when}, par {who}',
+  'subscribers.action.delete': 'Retirer l’abonné',
+  'subscribers.delete.title': 'Retirer cet abonné ?',
+  'subscribers.delete.body':
+    'Cette action est irréversible. L’adresse est effacée de vos abonnés. Les messages que cette personne vous a envoyés sont conservés à part jusqu’à ce que vous les supprimiez, comme les fichiers déjà exportés.',
 
   // Commandes — l’absence de valeur dans une cellule
   'orders.column.empty': '—',
@@ -3877,6 +3921,7 @@ export const FR: Catalogue = {
   'permission.store.themes.read': 'Voir les thèmes',
   'permission.store.themes.manage': 'Gérer les thèmes',
   'permission.store.messages.read': 'Lire les messages de contact',
+  'permission.store.messages.manage': 'Supprimer les messages et exporter les abonnés',
   'permission.store.preferences.manage': 'Gérer les préférences de la boutique en ligne',
   'permission.store.redirects.manage': 'Gérer les redirections d’URL',
   'permission.store.domains.manage': 'Gérer les domaines',
@@ -4045,6 +4090,8 @@ export const FR: Catalogue = {
   'themes.error.setting.color': '« {setting} » attend une couleur.',
   'themes.error.setting.list': '« {setting} » attend une liste.',
   'themes.error.setting.listMax': '« {setting} » accepte {max} éléments au maximum.',
+  'error.csvColumns': 'La première ligne de ce fichier annonce bien plus de colonnes que les autres lignes n’en contiennent.',
+  'themes.error.busy': 'Le thème n’a pas pu être vérifié pour l’instant. Réessayez dans un moment.',
   'themes.error.install.none': 'Choisissez le fichier ZIP d’un thème.',
   'themes.error.install.unreadable': 'Ce fichier ZIP n’a pas pu être ouvert. Téléchargez-le à nouveau, puis réessayez.',
   'themes.error.install.not-a-theme': 'Ce fichier n’est pas un thème utilisable ici (problèmes : {count}).',

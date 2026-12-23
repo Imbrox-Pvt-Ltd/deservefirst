@@ -8,6 +8,8 @@
 
 import { redirect } from 'next/navigation';
 
+import { storePaths } from '@deservefirst/contracts';
+
 import { AccountScreen, type AccountDto } from '../../components/account/AccountScreen';
 import { ErrorState } from '../../components/ErrorState';
 import { SessionUnreadable } from '../../components/SessionUnreadable';
@@ -26,5 +28,12 @@ export default async function AccountPage() {
   } catch (error) {
     return <ErrorState pageTitle="account.title" title="error.load" resource="account.title" {...refusal(error)} />;
   }
-  return <AccountScreen account={account} />;
+  const { storeId, stores } = read.session;
+  const store = stores.find((entry) => entry.id === storeId);
+  return (
+    <AccountScreen
+      account={account}
+      back={store ? { name: store.name, url: storePaths.root(store.handle) } : null}
+    />
+  );
 }

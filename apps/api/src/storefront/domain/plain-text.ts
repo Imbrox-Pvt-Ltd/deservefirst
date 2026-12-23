@@ -13,6 +13,8 @@
  * Layer: domain (pure).
  */
 
+import { replaceTags, stripTags } from '@deservefirst/contracts';
+
 /** Elements that end a line. Without a space there, two sentences run together. */
 const BOUNDARY =
   /<\/?(?:address|article|aside|blockquote|br|caption|dd|details|div|dl|dt|figcaption|figure|h[1-6]|hr|li|ol|p|pre|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)\b[^>]*>/gi;
@@ -34,7 +36,7 @@ function decoded(text: string): string {
 }
 
 export function plainText(html: string): string {
-  return decoded(html.replace(BOUNDARY, ' ').replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim();
+  return decoded(stripTags(replaceTags(html, BOUNDARY, ' '))).replace(/\s+/g, ' ').trim();
 }
 
 /**

@@ -29,7 +29,7 @@ import {
   type ResourceMatch,
   type SearchableType,
 } from '../domain';
-import { ThemeInstallError } from '../application';
+import { installThemeArchive, type ThemeInstaller } from './theme-archive';
 import { themeFailure } from './theme-library.controller';
 import type { EditorService, EditorSession, ThemeSchemas } from '../application';
 
@@ -63,13 +63,10 @@ export interface EditorServices {
   /** The records a list setting already names, in the order it names them. */
   resolveResources(type: SearchableType, handles: readonly string[]): Promise<readonly ResourceMatch[]>;
   /** Installs a theme from an archive. Never publishes it. */
-  installTheme(storeId: string, archive: Buffer, name?: string): Promise<unknown>;
+  installTheme: ThemeInstaller['installTheme'];
   /** Every theme on this store, live one first. */
   listThemes(storeId: string): Promise<readonly unknown[]>;
 }
-
-/** The largest archive an upload may be, before base64. The admin checks it first. */
-export const THEME_ARCHIVE_LIMIT_BYTES = 50 * 1024 * 1024;
 
 export function editorController(services: EditorServices): ModuleController {
   const run = async <T>(work: () => Promise<T>): Promise<T> => {
@@ -287,47 +284,13 @@ export function editorController(services: EditorServices): ModuleController {
        */
       bodyLimit: 70 * 1024 * 1024,
       handle: async (request: RouteRequest) => {
-        const encoded = String(request.body.archiveBase64 ?? '');
-        if (Buffer.byteLength(encoded, 'base64') >= THEME_ARCHIVE_LIMIT_BYTES) {
-          throw Object.assign(new Error('A theme archive must be smaller than 50 MB.'), {
-            status: 422,
-            code: 'archive_too_large',
-            reason: 'themes.error.tooLarge',
-          });
-        }
-        if (encoded === '') {
-          throw Object.assign(new Error('Attach a theme archive to install.'), {
-            status: 422,
-            code: 'validation_failed',
-            reason: 'themes.error.install.none',
-          });
-        }
-
-        try {
-          return await services.installTheme(
-            request.storeId,
-            Buffer.from(encoded, 'base64'),
-            request.body.name ? String(request.body.name) : undefined,
-          );
-        } catch (error) {
-          if (error instanceof ThemeInstallError) {
-            /**
-             * Every problem, not the first.
-             *
-             * Somebody packaging a theme wants the list — a conversation where
-             * each fix reveals the next complaint is how a developer gives up
-             * on a platform.
-             */
-            throw Object.assign(new Error(error.message), {
-              status: 422,
-              code: 'validation_failed',
-              reason: `themes.error.install.${error.code}`,
-              params: { count: error.problems.length },
-              problems: error.problems,
-            });
-          }
-          throw error;
-        }
+        const encoded = request.body.archiveBase64;
+        return installThemeArchive(
+          services,
+          request.storeId,
+          Buffer.from(typeof encoded === 'string' ? encoded : '', 'base64'),
+          request.body.name ? String(request.body.name) : undefined,
+        );
       },
     },
 

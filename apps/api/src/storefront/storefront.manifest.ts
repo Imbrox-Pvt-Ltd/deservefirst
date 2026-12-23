@@ -199,7 +199,7 @@ export const storefrontManifest: ModuleManifest = {
         { name: 'email', type: 'string', required: true, filterable: true, searchable: true },
         { name: 'name', type: 'string', searchable: true },
         { name: 'body', type: 'text', required: true, searchable: true },
-        { name: 'status', type: 'enum', values: ['new', 'read', 'replied', 'spam'], filterable: true, indexed: true },
+        { name: 'status', type: 'enum', values: ['new', 'read', 'replied', 'spam', 'subscribed'], filterable: true, indexed: true },
         /**
          * Where it came from. Not shown to anyone by default — it is here so a
          * merchant drowning in spam can see a pattern and we can act on it.
@@ -279,7 +279,14 @@ export const storefrontManifest: ModuleManifest = {
     {
       key: 'store.messages.read',
       label: 'Read contact messages',
-      description: 'See what customers sent through the storefront contact form.',
+      description: 'See what visitors sent through the storefront contact form, and mark it read or answered.',
+      categories: ['store'],
+    },
+    {
+      key: 'store.messages.manage',
+      label: 'Delete messages and export subscribers',
+      description:
+        'Delete contact messages for good, remove subscribers, and export the subscribers’ addresses as a file.',
       categories: ['store'],
     },
     {
@@ -376,6 +383,7 @@ export const storefrontManifest: ModuleManifest = {
     { path: '/store/:handle/redirects', screen: 'ListScreen', entity: 'UrlRedirect', permission: 'store.redirects.manage' },
     { path: '/store/:handle/preferences', screen: 'SettingsScreen', permission: 'store.preferences.manage' },
     { path: '/store/:handle/messages', screen: 'ListScreen', entity: 'ContactMessage', permission: 'store.messages.read' },
+    { path: '/store/:handle/messages/:id', screen: 'DetailScreen', entity: 'ContactMessage', permission: 'store.messages.read' },
     /**
      * Under `/settings/` rather than beside themes, matching the reference
      * product's own placement — a domain is a store-wide setting, and a

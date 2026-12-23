@@ -1,0 +1,529 @@
+# Launching the blog release on a server
+
+Follow the steps in order. Each one ends with something to see before you go on.
+Allow half a day, most of it waiting for DNS and the email provider.
+
+The examples use two made-up domains. Replace them everywhere with your own:
+
+| In this guide | What it is |
+|---|---|
+| `admin.example.com` | Where you and your writers sign in |
+| `example-shops.com` | The domain blogs live under: `my-blog.example-shops.com` |
+| `static.example-shops.com` | Where uploaded pictures come from |
+
+**Buy a separate domain for the blogs.** Do not use `blogs.example.com` beside
+`admin.example.com`. A theme can hold somebody else's JavaScript, and browsers
+trust everything under one domain a little more than they should.
+
+`static` works as a name because no blog can be called that. `assets` does too.
+
+## 1. What you need
+
+- **A server** with Linux (this guide uses Ubuntu or Debian), 4 GB of memory and
+  20 GB of free disk, more if people will upload videos. Building needs the memory; running needs about 1 GB.
+- **Node.js 22**, version 22.17 or later. Not 23 or 24.
+- **MariaDB 11** or MySQL 8. The release is tested on MariaDB 11.7.
+- **nginx**, and a TLS certificate for the three names below.
+- **An email provider** that gives you an SMTP server, a user name and a
+  password. It will also give you DNS records (SPF, DKIM): add them, or your
+  emails land in spam.
+- **Somewhere else for backups**: another machine or a storage bucket.
+
+You do **not** need Redis. Older notes and `REDIS_URL` mention it, and nothing in
+this release uses it.
+
+**Run one copy of each program.** Two copies of the API would each send the
+scheduled work, and each would count sign-in attempts on its own.
+
+## 2. Names and certificates
+
+Add these DNS records, all pointing at the server's address:
+
+```
+admin.example.com            A   203.0.113.20
+example-shops.com            A   203.0.113.20
+*.example-shops.com          A   203.0.113.20
+```
+
+The star covers every blog and `static`. A certificate for a star has to be
+proved through DNS, so use a certbot plugin for your DNS provider, or
+`--manual`, which does not renew by itself:
+
+```
+sudo certbot certonly --nginx -d admin.example.com
+sudo certbot certonly --dns-<provider> -d example-shops.com -d '*.example-shops.com'
+```
+
+*See:* `sudo certbot certificates` lists both.
+
+## 3. A user, folders and the code
+
+```
+sudo adduser --system --group --home /srv/blog blog
+sudo mkdir -p /srv/blog/releases /etc/blog /var/lib/blog/{files,themes,waiting} /var/backups/blog
+sudo chown -R blog:blog /srv/blog /var/lib/blog
+sudo chmod 700 /var/backups/blog
+sudo corepack enable
+```
+
+Every release gets a folder of its own, and `current` points at the one in use.
+What people write and upload lives in `/var/lib/blog`, so replacing the code
+never touches it. Use the address of your repository and the name of the release:
+
+```
+sudo -u blog -H bash
+cd /srv/blog/releases
+git clone <repository> 1
+cd 1
+git checkout <release>
+pnpm install --frozen-lockfile
+pnpm build
+ln -sfn /srv/blog/releases/1 /srv/blog/current
+exit
+```
+
+*See:* `pnpm build` ends without an error, and `/srv/blog/current/apps/web/.next`
+exists.
+
+## 4. The database
+
+Make a password and write it down for the next step:
+
+```
+openssl rand -hex 24
+```
+
+Then open the database as its administrator (`sudo mariadb`) and run:
+
+```sql
+CREATE DATABASE blog CHARACTER SET utf8mb4;
+CREATE USER 'blog'@'127.0.0.1' IDENTIFIED BY '<database password>';
+GRANT ALL ON blog.* TO 'blog'@'127.0.0.1';
+-- An empty place to practise restoring a backup. The blog itself never opens it.
+GRANT ALL ON blog_restore.* TO 'blog'@'127.0.0.1';
+```
+
+(On a server with MySQL the programs are called `mysql` and `mysqldump`; with
+MariaDB, `mariadb` and `mariadb-dump`. Use the pair you have, in step 10 too.)
+
+*See:* `mariadb -h 127.0.0.1 -u blog -p blog` asks for the password and opens.
+
+## 5. The settings
+
+One file holds them all, for both programs. Create `/etc/blog/platform.env`:
+
+<!-- launch:settings -->
+```
+# The database. The password in it may hold letters and digits only; anything
+# else would need percent-encoding.
+DATABASE_URL=mysql://blog:<database password>@127.0.0.1:3306/blog
+
+# Signs sessions, private links and waiting emails. Make it with:
+#   openssl rand -hex 32
+# Changing it later signs everybody out and loses emails still waiting.
+SESSION_SECRET=<session secret>
+
+# Two ports nobody outside the server can reach. nginx is the way in.
+API_PORT=4000
+WEB_PORT=5200
+API_URL=http://127.0.0.1:4000
+
+# nginx and the admin are both on this machine, and may say who a visitor is.
+TRUSTED_PROXIES=127.0.0.1
+
+# The names people use.
+WEB_PUBLIC_URL=https://admin.example.com
+DF_ADMIN_ORIGIN=https://admin.example.com
+DF_STOREFRONT_HOST=example-shops.com
+STORAGE_PUBLIC_URL=https://static.example-shops.com
+# Names that are not a blog. Keep the two for this machine.
+DF_PLATFORM_HOSTS=localhost,127.0.0.1,static.example-shops.com
+# What somebody is told when they connect a domain of their own (step 11).
+DF_DOMAIN_CNAME=example-shops.com
+DF_DOMAIN_IPV4=203.0.113.20
+
+# Where uploads and installed themes are kept. Outside the code's folder.
+STORAGE_ROOT=/var/lib/blog/files
+DF_THEME_ROOT=/var/lib/blog/themes
+# Where a video waits while it arrives. The service in step 7 may write nowhere
+# else, so without this line no video can be uploaded.
+STORAGE_SPOOL_DIR=/var/lib/blog/waiting
+# The most one video may be, in bytes. nginx has the same limit in step 8.
+STORAGE_MAX_VIDEO_BYTES=1073741824
+
+# Browsers refuse scripts a theme does not own.
+DF_CSP_ENFORCE=true
+
+# Email, as your provider gave it to you. For port 465 use SMTP_TLS=implicit.
+SMTP_HOST=smtp.example.net
+SMTP_PORT=587
+SMTP_TLS=starttls
+SMTP_USERNAME=<smtp user name>
+SMTP_PASSWORD=<smtp password>
+MAIL_FROM_EMAIL=no-reply@example.com
+MAIL_FROM_NAME="My Blog"
+```
+
+Leave `NODE_ENV` and `HOST` out. Without them both programs run in production
+mode and only this server can reach their ports.
+
+Only the service may read the file:
+
+```
+sudo chown root:blog /etc/blog/platform.env
+sudo chmod 640 /etc/blog/platform.env
+```
+
+From here on, `P` in a command stands for this. Define it once in each terminal:
+
+```
+P() { (cd /srv/blog/current && sudo -u blog node --env-file=/etc/blog/platform.env tools/platform-cli/bin/platform.mjs "$@"); }
+```
+
+*See:* `P doctor` prints a list. It changes nothing and never prints a password,
+so you can show it to somebody who helps you. At this point it should have one
+thing to fix, "Migrations: Not applied", and warnings that the programs and
+addresses do not answer yet.
+
+## 6. Create the tables
+
+```
+P migrate
+P module:states
+```
+
+*See:* `migrate` names each file it applied, and `P doctor` has nothing left to
+fix. `module:states` shows what blogs can use: `content`, `files` and
+`storefront`, with `platform` and `auth` that everything needs.
+
+**Leave the rest off.** Selling, apps and advertising are there and are not part
+of this launch. If you want one later, `P module:enable <name>` turns it on for
+everybody, and `P module:disable <name> --reason="..."` hides it again without
+losing anything. An operator can do the same at `/platform/modules`, and can
+give a module to a few chosen blogs first.
+
+Never run `P seed` or `P db:sync` here. They are for a developer's machine, and
+`seed` makes accounts whose password anybody can read.
+
+## 7. Keep the two programs running
+
+`/etc/systemd/system/blog-api.service`:
+
+```ini
+[Unit]
+Description=Blog API and public sites
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+User=blog
+WorkingDirectory=/srv/blog/current
+ExecStart=/usr/bin/env node --env-file=/etc/blog/platform.env apps/api/dist/main.js
+Restart=always
+RestartSec=3
+TimeoutStopSec=30
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/blog
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`/etc/systemd/system/blog-admin.service`:
+
+```ini
+[Unit]
+Description=Blog admin
+After=blog-api.service
+
+[Service]
+User=blog
+WorkingDirectory=/srv/blog/current/apps/web
+ExecStart=/usr/bin/env node --env-file=/etc/blog/platform.env start.mjs
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```
+sudo systemctl daemon-reload
+sudo systemctl enable --now blog-api blog-admin
+```
+
+*See:* `curl http://127.0.0.1:4000/health` answers `{"status":"ok",...}`, and
+`curl -I http://127.0.0.1:5200/lookup` answers `200`.
+
+After changing a setting: `sudo systemctl restart blog-api blog-admin`. Visitors
+get an error for the few seconds that takes.
+
+If you use something other than systemd, make it stop the whole process group of
+the admin. `start.mjs` starts a second process, which holds port 5200 and stays
+when only the first is stopped.
+
+## 8. nginx
+
+`/etc/nginx/conf.d/blog.conf`:
+
+```nginx
+# Said by nginx itself, so nothing a visitor writes in these is believed.
+proxy_set_header Host              $host;
+proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Forwarded-Host  $host;
+proxy_http_version 1.1;
+
+server {
+    listen 80 default_server;
+    return 301 https://$host$request_uri;
+}
+
+# The admin.
+server {
+    listen 443 ssl;
+    server_name admin.example.com;
+    ssl_certificate     /etc/letsencrypt/live/admin.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/admin.example.com/privkey.pem;
+
+    # A video may be 1 GB, any other file 20 MB. nginx allows 1 MB unless told.
+    client_max_body_size 1100m;
+    # A slow phone sending one.
+    client_body_timeout 120s;
+    proxy_read_timeout  120s;
+    proxy_send_timeout  120s;
+
+    location / {
+        proxy_pass http://127.0.0.1:5200;
+        proxy_request_buffering off;
+    }
+}
+
+# Every blog.
+server {
+    listen 443 ssl;
+    server_name example-shops.com *.example-shops.com;
+    ssl_certificate     /etc/letsencrypt/live/example-shops.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example-shops.com/privkey.pem;
+
+    # Comments and forms only.
+    client_max_body_size 1m;
+    location / { proxy_pass http://127.0.0.1:4000; }
+}
+
+# Uploaded pictures, and nothing else of the API.
+server {
+    listen 443 ssl;
+    server_name static.example-shops.com;
+    ssl_certificate     /etc/letsencrypt/live/example-shops.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example-shops.com/privkey.pem;
+
+    location /files/ {
+        limit_except GET { deny all; }
+        proxy_pass http://127.0.0.1:4000;
+    }
+    location / { return 404; }
+}
+```
+
+If you add a `proxy_set_header` inside a `server` or `location`, nginx forgets
+the ones at the top for that place: repeat them there.
+
+**Anybody who can open the admin can make an account and a blog.** If this
+launch is only for you, let only your addresses in, inside the admin's
+`location /`:
+
+```nginx
+        allow 198.51.100.7;
+        deny all;
+```
+
+Then `sudo nginx -t && sudo systemctl reload nginx`. In the firewall, open ports
+22, 80 and 443 only.
+
+*See:* `P doctor` now says "answers" for the admin, blog and file addresses.
+
+## 9. The first operator and the first post
+
+```
+P mail:test you@example.com
+P operator:create you@example.com
+```
+
+1. The test email arrives. If it does not, the command says which setting to check.
+2. The second command prints a link that works once, for 30 minutes. Open it and
+   choose a password. For a new link, run the command again.
+3. Sign in at `https://admin.example.com`, open `/create-store` and make the
+   blog. Its address will be `https://<handle>.example-shops.com`.
+4. **Content, Blog posts, Add blog post.** Write something, add a picture, set it
+   to Visible and save. An operator made in step 2 has no name yet, so the
+   post is signed with the name of the blog. To sign it yourself, add your name
+   first: your name in the top bar, then Your account.
+5. A new blog is private. **Online Store, Preferences, Open store** lets everybody in.
+
+*See:* open the blog's address in a private window, where you are not signed in.
+The post is there with its picture, and the address bar shows a lock.
+
+**Themes over about 1 MB cannot be uploaded in this release**, although the page
+says 50 MB. It answers "The server did not answer". Folio, the theme every blog
+starts with, is not affected.
+
+Turn on two-step sign-in for the operator at `/account/security`.
+
+## 10. Backups, and a restore you have tried
+
+Three things together are a backup: the database, `/var/lib/blog`, and
+`/etc/blog/platform.env`. Without the settings file's `SESSION_SECRET`, everybody
+signs in again and emails that were waiting are lost.
+
+Put the database password in `/etc/blog/backup.cnf` (`sudo chmod 600` it):
+
+```ini
+[client]
+host=127.0.0.1
+user=blog
+password=<database password>
+```
+
+`/usr/local/bin/blog-backup` (`sudo chmod 755` it). The database goes first, so
+that every file it names is already there when the files are copied:
+
+<!-- launch:backup -->
+```bash
+#!/bin/bash
+set -euo pipefail
+umask 077
+to=/var/backups/blog/$(date -u +%Y-%m-%dT%H%M%SZ)
+mkdir -p "$to.partial"
+mysqldump --defaults-extra-file=/etc/blog/backup.cnf --single-transaction --quick \
+  --no-tablespaces --default-character-set=utf8mb4 blog | gzip > "$to.partial/database.sql.gz"
+tar -czf "$to.partial/files.tar.gz" --exclude=./waiting -C /var/lib/blog .
+cp /etc/blog/platform.env "$to.partial/platform.env"
+# Only a finished backup gets the plain name.
+mv "$to.partial" "$to"
+# Two weeks of them.
+find /var/backups/blog -mindepth 1 -maxdepth 1 -type d -mtime +14 -exec rm -rf {} +
+echo "$to"
+```
+
+Run it every night from `/etc/cron.d/blog-backup`:
+
+```
+15 3 * * * root /usr/local/bin/blog-backup
+```
+
+**Copy the folder to another machine as well.** It holds passwords, so encrypt it
+or send it only where you trust. A backup on the server is lost with the server.
+
+### Try the restore now, and every few months
+
+This builds a second copy beside the real one and touches nothing of it. As root,
+with `B` set to the backup to try:
+
+<!-- launch:restore -->
+```bash
+set -euo pipefail
+R=/srv/blog/restore-test
+mkdir -p "$R/data"
+mysql --defaults-extra-file=/etc/blog/backup.cnf \
+  -e 'DROP DATABASE IF EXISTS blog_restore; CREATE DATABASE blog_restore CHARACTER SET utf8mb4'
+gunzip -c "$B/database.sql.gz" | mysql --defaults-extra-file=/etc/blog/backup.cnf blog_restore
+tar -xzf "$B/files.tar.gz" -C "$R/data"
+# The copy's own settings: another database, other folders, another port, and no email.
+sed -e 's#^\(DATABASE_URL=.*\)/blog$#\1/blog_restore#' -e "s#=/var/lib/blog/#=$R/data/#" \
+  -e 's#^API_PORT=.*#API_PORT=4100#' -e '/^SMTP_/d' "$B/platform.env" > "$R/platform.env"
+echo 'MAIL_TRANSPORT=disabled' >> "$R/platform.env"
+grep -q '/blog_restore$' "$R/platform.env"
+chown -R blog:blog "$R" && chmod 600 "$R/platform.env"
+```
+
+Email is off in the copy on purpose: it would send again whatever was waiting.
+Start it, and read a post from it by name:
+
+```
+cd /srv/blog/current
+sudo -u blog node --env-file=/srv/blog/restore-test/platform.env apps/api/dist/main.js &
+curl -H 'Host: my-blog.example-shops.com' http://127.0.0.1:4100/
+```
+
+*See:* the page of your blog, from the backup. Then stop the copy with `kill %1`
+and remove `/srv/blog/restore-test`.
+
+**When it is real**, on a new server: do steps 1 to 5, using the
+`platform.env` from the backup. Load `database.sql.gz` into the empty `blog`
+database, unpack `files.tar.gz` into `/var/lib/blog`, run
+`sudo chown -R blog:blog /var/lib/blog`, and go on at step 7. On the same server,
+stop both programs first, and drop and create `blog` before loading.
+
+## 11. A blog on a domain of its own (optional)
+
+Under Settings, Domains, the owner is told which DNS record to add. The server
+also needs a certificate for that name and an nginx `server` block like "Every
+blog" with it in `server_name`. That part is by hand for each domain.
+
+## 12. Updating
+
+Read the release's notes first. Then, with the new release's number for `2`:
+
+1. Put the code in `/srv/blog/releases/2` and build it, as in step 3, **without**
+   the `ln` line. The running blog does not notice.
+2. Ask the new code what it would need. It changes nothing:
+   ```
+   cd /srv/blog/releases/2
+   sudo -u blog node --env-file=/etc/blog/platform.env tools/platform-cli/bin/platform.mjs doctor
+   ```
+   Write down whether it says "Migrations: Not applied".
+3. `sudo systemctl stop blog-admin blog-api`, then `sudo blog-backup`. In this
+   order, so that nothing is written after the backup.
+4. `sudo ln -sfn /srv/blog/releases/2 /srv/blog/current`
+5. `P migrate`, then `sudo systemctl start blog-api blog-admin`
+6. `P doctor`, and look at a post and the admin.
+
+If this release was running before this guide existed, read
+[UPGRADE.md](parity/fleet/cms-release/UPGRADE.md) first: its first update has steps
+of its own.
+
+Keep the release before it, and the backup, until you are sure.
+
+## 13. Going back
+
+**If no migration ran** (step 2 above did not name one), the old code still fits:
+
+```
+sudo ln -sfn /srv/blog/releases/1 /srv/blog/current
+sudo systemctl restart blog-api blog-admin
+```
+
+**If one did**, the old code does not know the new tables. Stop both programs,
+restore the database from the backup made in step 3 as "When it is real"
+describes, point `current` back, and start. Whatever was written since the
+update is lost, so decide quickly. `P doctor` says "The database is newer than
+this code" if you forget the database.
+
+## 14. Watching it
+
+| Question | Where to look |
+|---|---|
+| Is it up? | Have a monitoring service open a blog's home page every minute. It needs nginx, the API and the database. `/health` on port 4000 says only that the API runs. |
+| Is everything set up right? | `P doctor`. It ends with an error code when something needs fixing, so a script can run it. |
+| What went wrong? | `sudo journalctl -u blog-api -u blog-admin --since "1 hour ago"` |
+| Who visited? | `/var/log/nginx/access.log` |
+| Does email work? | `P mail:test you@example.com` |
+| Is the disk filling? | `df -h`. Uploads, backups and old releases grow. |
+
+In the logs, `[error]` is a request that failed on our side. `Failed to start`
+names the setting that is wrong. `Refused a POST` in the admin's log means
+`WEB_PUBLIC_URL` is not the address people use.
+
+## 15. Before you tell anybody
+
+- [ ] `P doctor` has nothing to fix, and you have read each warning.
+- [ ] A post with a picture opens in a private window, on a phone too.
+- [ ] `http://` leads to `https://`.
+- [ ] "Forgot password" sends an email that arrives, and its link works.
+- [ ] A comment appears, or waits for you, as the blog's settings say.
+- [ ] `https://static.example-shops.com/` answers 404.
+- [ ] From another machine, `http://203.0.113.20:4000` and `:5200` do not answer.
+- [ ] After `sudo reboot`, everything comes back by itself.
+- [ ] Last night's backup exists, a copy is elsewhere, and you have restored one.

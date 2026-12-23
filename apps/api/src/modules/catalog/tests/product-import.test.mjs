@@ -133,6 +133,14 @@ test('an ambiguous comma is refused rather than guessed at', () => {
   assert.match(refused.error, /twelve-fifty/);
 });
 
+test('a price of 900,000 characters is refused at once', () => {
+  const started = performance.now();
+  assert.match(parsePriceAmount('x'.repeat(450_000) + '1' + 'x'.repeat(450_000)).error, /too long/);
+  assert.match(parsePriceAmount('1'.repeat(65)).error, /too long/);
+  assert.deepEqual(parsePriceAmount('$1299.00'), { amount: '1299.00' });
+  assert.ok(performance.now() - started < 500);
+});
+
 test('a negative price is refused, and a blank one says it is missing', () => {
   assert.match(parsePriceAmount('-9.00').error, /negative/);
   assert.match(parsePriceAmount('').error, /missing/);

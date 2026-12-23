@@ -9,6 +9,8 @@
 
 import type { Money, StoreId } from '@deservefirst/contracts';
 
+import { matchesPattern } from './bounded-pattern';
+
 export type MetafieldType =
   | 'single_line_text'
   | 'multi_line_text'
@@ -124,7 +126,7 @@ export function validateMetafieldValue(definition: MetafieldDefinition, value: u
       if (validation.maxLength !== undefined && text.length > validation.maxLength) {
         fail(`is longer than the ${validation.maxLength}-character limit`);
       }
-      if (validation.regex && !new RegExp(validation.regex).test(text)) {
+      if (validation.regex && !matchesPattern(validation.regex, text)) {
         fail(`does not match the required pattern`);
       }
       if (validation.choices && !validation.choices.includes(text)) {

@@ -101,7 +101,12 @@ export interface EntityListProps<T extends { id: string }> {
    * captured nav has no Blogs entry and inventing one would be drift —
    * `blogResource` says so, and this is how the reference reaches it.
    */
-  readonly secondaryActions?: readonly { readonly label: string; readonly href: string }[];
+  readonly secondaryActions?: readonly {
+    readonly label: string;
+    readonly href: string;
+    /** A file rather than a screen: the browser fetches it, once, and stays here. */
+    readonly download?: boolean;
+  }[];
   /** False where a row has no screen of its own, so it leads nowhere. */
   readonly rowsOpen?: boolean;
   /** Per-entity overrides for fields that need more than a default renderer. */
@@ -364,7 +369,11 @@ export function EntityList<T extends { id: string }>({
       }
       secondaryActions={(secondaryActions ?? []).map((action) => ({
         label: t(action.label),
-        onAction: () => router.push(`/store/${handle}/${action.href}`),
+        onAction: () => {
+          const to = `/store/${handle}/${action.href}`;
+          if (action.download) window.location.assign(to);
+          else router.push(to);
+        },
       }))}
       bulkActions={bulkActions}
       /**

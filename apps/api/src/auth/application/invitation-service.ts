@@ -30,6 +30,7 @@
  */
 
 import type { OrganizationId, UserId } from '@deservefirst/contracts';
+import { isValidEmail } from '@deservefirst/contracts';
 
 import { invitationTemplate, mailLanguage, type Mailer } from '../../core/mail';
 import {
@@ -115,13 +116,16 @@ export class InvitationService {
     choice: AccessChoice;
   }): Promise<InvitationMember> {
     const email = input.email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!isValidEmail(email)) {
       throw new InvitationError(
         'email',
         'Enter the email address to invite.',
         'staff.error.email',
       );
     }
+
+    // Said for what it is, before anything is written: no address would do.
+    this.mailer.assertEnabled();
 
     const secret = generateToken(32);
     const now = this.ports.now();

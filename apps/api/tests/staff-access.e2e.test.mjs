@@ -257,4 +257,58 @@ describe('a colleague, from the invitation to the removal', { concurrency: 1 }, 
     assert.equal((await accept(await linkFor(email))).status, 200);
     assert.deepEqual(await storesOf(await signIn(email)), [IN, US]);
   });
+
+  test('two owners removing each other at one moment leave exactly one', async (t) => {
+    if (!api) return t.skip();
+    const ownerRole = await roleNamed('Organization owner');
+    const give = (call, userId, body) =>
+      call('POST', `/auth/organization/members/${userId}/access`, body);
+    const pair = [];
+    for (const name of ['first', 'second']) {
+      const joined = await join(name, 'content-editor', [US]);
+      const given = await give(owner, joined.userId, { roleId: ownerRole.id, wholeOrganization: true });
+      assert.equal(given.status, 200, JSON.stringify(given));
+      pair.push(joined);
+    }
+    const [first, second] = pair;
+    const seed = await person('dev@acme.test');
+    // These two alone, or a third owner would be the reason either may go.
+    for (const other of (await owner('GET', '/auth/organization/users')).data.people) {
+      const theirs = other.organizationRoles.some((role) => role.name === 'Organization owner');
+      if (theirs && ![seed.userId, first.userId, second.userId].includes(other.userId)) {
+        await first.call('POST', `/auth/organization/members/${other.userId}/remove`);
+      }
+    }
+    assert.equal((await first.call('POST', `/auth/organization/members/${seed.userId}/access`, {
+      roleId: (await roleNamed('content-editor')).id, storeIds: [US, IN],
+    })).status, 200);
+
+    try {
+      // Held where a removal starts to write, so both have read the staff by then
+      // unless reading waits its turn. Without this they rarely meet.
+      const held = await pool.getConnection();
+      await held.beginTransaction();
+      await held.query('SELECT id FROM role_assignments WHERE user_id IN (?, ?) FOR UPDATE', [
+        first.userId, second.userId,
+      ]);
+      setTimeout(() => void held.commit().then(() => held.release()), 1000);
+      const answers = await Promise.all([
+        first.call('POST', `/auth/organization/members/${second.userId}/remove`),
+        second.call('POST', `/auth/organization/members/${first.userId}/remove`),
+      ]);
+      assert.equal(answers.filter(({ status }) => status === 200).length, 1, JSON.stringify(answers));
+      assert.ok(answers.every(({ status }) => status < 500), JSON.stringify(answers));
+    } finally {
+      // Whoever is left gives the seeded owner their organisation back.
+      for (const { call } of pair) {
+        await give(call, seed.userId, { roleId: ownerRole.id, wholeOrganization: true });
+      }
+    }
+    const left = await person('dev@acme.test');
+    assert.deepEqual(left.organizationRoles.map((role) => role.name), ['Organization owner']);
+    const { data } = await owner('GET', '/auth/organization/users');
+    const owners = data.people.filter((entry) => entry.organizationRoles.some((role) => role.name === 'Organization owner'));
+    assert.equal(owners.filter((entry) => pair.some(({ userId }) => userId === entry.userId)).length, 1);
+    for (const { userId } of pair) await owner('POST', `/auth/organization/members/${userId}/remove`);
+  });
 });

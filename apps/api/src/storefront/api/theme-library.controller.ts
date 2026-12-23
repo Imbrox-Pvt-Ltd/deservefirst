@@ -13,14 +13,26 @@ import {
   PublishError,
   isAlternateTemplateType,
   type AlternateTemplateType,
+  type RenderProblemReason,
   type TemplateDocument,
 } from '../domain';
+
+export interface ThemeRenderProblem {
+  readonly themeId: string;
+  readonly template: string;
+  /** The file and line, when known: often a snippet the template uses. */
+  readonly where: string | null;
+  readonly reason: RenderProblemReason;
+  readonly at: string;
+}
 
 export interface ThemeLibraryServices {
   library(storeId: string): {
     readonly [K in 'rename' | 'duplicate' | 'download' | 'remove']: ThemeLibraryService[K];
   };
   save(storeId: string, themeId: string): Promise<{ readonly versionRef: string }>;
+  /** Templates that were stopped for using more than one page may. */
+  renderProblems(storeId: string): Promise<readonly ThemeRenderProblem[]>;
   /** A link that shows this theme to whoever has it, for a limited time. */
   previewLink(storeId: string, themeId: string): Promise<string>;
   suffixes(storeId: string, type: AlternateTemplateType): Promise<readonly string[]>;
@@ -90,6 +102,12 @@ export function themeLibraryController(services: ThemeLibraryServices): ModuleCo
   const themeId = (request: RouteRequest) => request.params.themeId ?? '';
 
   return controller('storefront', [
+    {
+      method: 'GET',
+      path: '/editor/render-problems',
+      permission: 'store.themes.read',
+      handle: async (request) => ({ problems: await services.renderProblems(request.storeId) }),
+    },
     {
       method: 'PATCH',
       path: '/editor/themes/:themeId',

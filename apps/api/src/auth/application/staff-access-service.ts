@@ -4,7 +4,8 @@
  *
  * The rules are in `domain/store-access.ts`. This decides nothing about who may
  * do what; it reads the people involved, asks, writes the answer, and ends the
- * sessions of whoever has just lost a store.
+ * sessions of whoever has just lost a store. Reading, asking and writing happen
+ * under one lock, so two people acting on each other are answered in turn.
  * Layer: application.
  */
 
@@ -15,11 +16,13 @@ import {
   assertMayChange,
   decideAccess,
   hasOrganizationRole,
+  isOwnerRole,
   managesOrganization,
   managesStore,
   mayGive,
   reachesOrganization,
   seesOrganization,
+  succession,
   type AccessChoice,
   type HeldRole,
   type StaffSeat,
@@ -124,9 +127,17 @@ export class StaffAccessService {
               id,
               name: nameOf.get(id) ?? '',
               roles: seat.roles.filter((role) => role.storeId === id).map(label),
-              canChange: allows(() => assertMayChange(reader, seat, [id])),
+              canChange: allows(() => {
+                assertMayChange(reader, seat, [id]);
+                succession({ actor: reader, target: seat, seats, storeIds: [id], staysOwner: true });
+              }),
             })),
-          canChange: managed.length > 0 && allows(() => assertMayChange(reader, seat, seat.storeIds)),
+          canChange:
+            managed.length > 0 &&
+            allows(() => {
+              assertMayChange(reader, seat, seat.storeIds);
+              succession({ actor: reader, target: seat, seats, storeIds: seat.storeIds, staysOwner: false });
+            }),
         })),
       invitations: invitations
         .filter((entry) => all || entry.storeIds.some((id) => visible.has(id)))
@@ -152,7 +163,7 @@ export class StaffAccessService {
     choice: AccessChoice;
   }): Promise<void> {
     const lost = await this.ports.exclusively(input.organizationId, async (records) => {
-      const { actor, target } = await this.pair(records, input.actorId, input.userId);
+      const { actor, target, seats } = await this.pair(records, input.actorId, input.userId);
       const decided = decideAccess({
         actor,
         stores: await records.stores(),
@@ -162,7 +173,12 @@ export class StaffAccessService {
       });
       // Going from the whole organisation to some stores takes the others away.
       const replacesAll = decided.wholeOrganization || hasOrganizationRole(target);
-      assertMayChange(actor, target, replacesAll ? [...new Set([...target.storeIds, ...decided.storeIds])] : decided.storeIds);
+      const changed = replacesAll ? [...new Set([...target.storeIds, ...decided.storeIds])] : decided.storeIds;
+      assertMayChange(actor, target, changed);
+      const staysOwner = decided.wholeOrganization && isOwnerRole(decided.role);
+      await this.takeOver(records, actor, succession({
+        actor, target, seats, staysOwner, storeIds: staysOwner ? [] : changed,
+      }));
 
       const roleId = await records.storedRoleId(decided.role);
       await records.clearRoles(target.userId, decided.wholeOrganization ? 'everywhere' : 'organization');
@@ -196,7 +212,7 @@ export class StaffAccessService {
     storeId: string;
   }): Promise<{ sessionsEnded: number }> {
     await this.ports.exclusively(input.organizationId, async (records) => {
-      const { actor, target } = await this.pair(records, input.actorId, input.userId);
+      const { actor, target, seats } = await this.pair(records, input.actorId, input.userId);
       assertMayChange(actor, target, [input.storeId]);
       if (!target.storeIds.includes(input.storeId)) throw this.notHere();
       if (hasOrganizationRole(target)) {
@@ -206,6 +222,9 @@ export class StaffAccessService {
           'staff.error.holdsOrganization',
         );
       }
+      await this.takeOver(records, actor, succession({
+        actor, target, seats, staysOwner: false, storeIds: [input.storeId],
+      }));
       await records.clearRoles(target.userId, [input.storeId]);
       await records.endSeats(target.userId, [input.storeId]);
     });
@@ -219,11 +238,14 @@ export class StaffAccessService {
     userId: string;
   }): Promise<{ email: string; seatsRemoved: number; sessionsEnded: number }> {
     const target = await this.ports.exclusively(input.organizationId, async (records) => {
-      const pair = await this.pair(records, input.actorId, input.userId);
-      assertMayChange(pair.actor, pair.target, pair.target.storeIds);
-      await records.clearRoles(pair.target.userId, 'everywhere');
-      await records.endSeats(pair.target.userId, 'everywhere');
-      return pair.target;
+      const { actor, target: person, seats } = await this.pair(records, input.actorId, input.userId);
+      assertMayChange(actor, person, person.storeIds);
+      await this.takeOver(records, actor, succession({
+        actor, target: person, seats, staysOwner: false, storeIds: person.storeIds,
+      }));
+      await records.clearRoles(person.userId, 'everywhere');
+      await records.endSeats(person.userId, 'everywhere');
+      return person;
     });
     return {
       email: target.email,
@@ -232,21 +254,30 @@ export class StaffAccessService {
     };
   }
 
+  /** A seat in stores that would otherwise have nobody to run them. */
+  private async takeOver(records: StaffRecords, actor: StaffSeat, storeIds: readonly string[]): Promise<void> {
+    await records.addSeats(actor.userId, storeIds, {
+      status: 'active', invitedBy: actor.userId, invitationId: null,
+    });
+  }
+
   private async pair(
     records: StaffRecords,
     actorId: string,
     userId: string,
-  ): Promise<{ actor: StaffSeat | undefined; target: StaffSeat }> {
+  ): Promise<{ actor: StaffSeat; target: StaffSeat; seats: readonly StaffSeat[] }> {
     const seats = await records.seats();
     const actor = seats.find((seat) => seat.userId === actorId);
     const target = seats.find((seat) => seat.userId === userId);
     // Unknown, and known only to somebody else, are one answer.
-    const visible =
-      target &&
-      actor &&
-      (managesOrganization(actor) || target.storeIds.some((id) => managesStore(actor, id)));
-    if (!visible) throw this.notHere();
-    return { actor, target };
+    if (
+      !target ||
+      !actor ||
+      !(managesOrganization(actor) || target.storeIds.some((id) => managesStore(actor, id)))
+    ) {
+      throw this.notHere();
+    }
+    return { actor, target, seats };
   }
 
   private notHere(): AuthRuleError {

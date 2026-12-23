@@ -40,6 +40,7 @@ import { installTheme } from '../app/actions/themes';
 import { themeMessage } from '../lib/theme-messages';
 import { ActionMenu } from './theme-editor/ActionMenu';
 import { Glyph } from './theme-editor/glyphs';
+import { ThemeRenderProblems, type ThemeRenderProblem } from './ThemeRenderProblems';
 import { useStoreTime } from './StoreTime';
 import { useFormWork } from './platform/use-form-work';
 
@@ -54,6 +55,7 @@ export interface ThemeDto {
 export interface ThemeLibraryProps {
   readonly handle: string;
   readonly themes: readonly ThemeDto[];
+  readonly problems?: readonly ThemeRenderProblem[];
   /** Said first while visitors cannot see any of these themes. */
   readonly privacy?: ReactNode;
 }
@@ -71,7 +73,7 @@ interface Notice {
   readonly details?: readonly string[];
 }
 
-export function ThemeLibrary({ handle, themes, privacy }: ThemeLibraryProps) {
+export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLibraryProps) {
   const t = useTranslate();
   const when = useStoreTime();
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -291,6 +293,8 @@ export function ThemeLibrary({ handle, themes, privacy }: ThemeLibraryProps) {
             </BlockStack>
           </Banner>
         ) : null}
+
+        <ThemeRenderProblems problems={problems} themes={themes} />
 
         {live ? card(live) : null}
 

@@ -14,7 +14,7 @@
  * Layer: application.
  */
 
-import { parseCsv } from '../../core/entity-toolkit';
+import { csvCell, parseCsv } from '../../core/entity-toolkit';
 import type { RedirectRecord, SqlUrlRedirects } from '../infrastructure/sql-redirects';
 import { resolveLocalePath, type StoreLanguages } from '../domain/locale-path';
 import {
@@ -147,9 +147,7 @@ export class RedirectService {
    * is prefixed so it cannot be.
    */
   async exportCsv(): Promise<string> {
-    const cell = (value: string) =>
-      `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
-    const rows = (await this.redirects.list()).map((rule) => `${cell(rule.from)},${cell(rule.to)}`);
+    const rows = (await this.redirects.list()).map((rule) => `${csvCell(rule.from)},${csvCell(rule.to)}`);
     return `${['Redirect from,Redirect to', ...rows].join('\r\n')}\r\n`;
   }
 

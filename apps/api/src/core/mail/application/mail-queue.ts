@@ -75,6 +75,8 @@ export interface MailMessageRepository {
   markFailed(id: string, token: string, error: MailSendError, at: Date): Promise<boolean>;
   abandoned(at: Date): Promise<readonly { mail: QueuedMail; token: string; bodyStarted: boolean }[]>;
   removeFinishedBefore(at: Date): Promise<number>;
+  /** In whatever state it is. A worker that holds it finds its claim gone. */
+  remove(id: string): Promise<void>;
 }
 
 interface Sealer {
@@ -140,6 +142,10 @@ export class MailQueue implements MailTransport {
     );
     this.wake();
     return null;
+  }
+
+  forget(id: string): Promise<void> {
+    return this.messages.remove(id);
   }
 
   /** Starts delivering what is due. Returns at once. */

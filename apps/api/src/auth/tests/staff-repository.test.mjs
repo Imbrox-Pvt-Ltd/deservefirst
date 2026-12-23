@@ -110,6 +110,7 @@ test('the same person holding two roles is one staff row naming both', async () 
       status: 'active',
       joined_at: '2026-12-22T17:23:34.000Z',
       role_name: 'Store administrator',
+      role_system: 1,
     },
     {
       user_id: 'seed-user',
@@ -119,6 +120,7 @@ test('the same person holding two roles is one staff row naming both', async () 
       status: 'active',
       joined_at: '2026-12-22T17:23:34.000Z',
       role_name: 'Organization owner',
+      role_system: 1,
     },
   ]);
   const repository = new SqlStaffRepository(
@@ -134,6 +136,7 @@ test('the same person holding two roles is one staff row naming both', async () 
 
   assert.equal(staff.length, 1);
   assert.deepEqual(staff[0].roles, ['Store administrator', 'Organization owner']);
+  assert.deepEqual(staff[0].roleLabels.map((role) => role.system), [true, true]);
 });
 
 /**
