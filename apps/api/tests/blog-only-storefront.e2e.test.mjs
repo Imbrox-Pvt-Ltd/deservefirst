@@ -76,8 +76,9 @@ describe('a store over HTTP, with commerce off and on', () => {
     for (const path of [...COMMERCE, '/checkout/abc', '/account', '/account/login']) {
       assert.equal((await get(path)).status, 404, path);
     }
+    // Each built-in theme marks its page in its own way.
     for (const path of ['/products/linen-shirt', '/cart', '/account', '/checkout/abc']) {
-      assert.match(await (await get(path)).text(), /data-template="404"/, `${path} is themed`);
+      assert.match(await (await get(path)).text(), /data-template="404"|<body class="template-404"/, `${path} is themed`);
     }
     for (const path of CONTENT) {
       assert.doesNotMatch(await (await get(path)).text(), /(href="|<loc>)[^"<]*\/(cart|products|collections|account)\b/, path);

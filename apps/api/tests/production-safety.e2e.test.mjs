@@ -145,9 +145,9 @@ describe('a production API', { skip: SKIP }, () => {
   test('an invitation says nothing was sent, and invites nobody', async () => {
     const email = `invited-${randomUUID()}@example.test`;
     const list = async () =>
-      (await (await fetch(`${api.url}/${V}/auth/organization/invitations`, { headers: cookie })).json()).data;
-    const { roles } = await list();
-    const response = await post(api, '/auth/organization/invitations', { email, roleId: roles[0].id }, cookie);
+      (await (await fetch(`${api.url}/${V}/auth/organization/users`, { headers: cookie })).json()).data;
+    const role = (await list()).roles.find((entry) => entry.preset === 'blog-author');
+    const response = await post(api, '/auth/organization/invitations', { email, roleId: role.id, storeIds: [STORE] }, cookie);
     assert.equal(response.status, 422);
     const { errors } = await response.json();
     assert.equal(errors[0].reason, 'mail.error.disabled');

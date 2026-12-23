@@ -24,6 +24,8 @@ import type {
 } from '../application/staff-ports';
 import {
   READY_MADE_ROLES,
+  NOT_STORED,
+  notStoredId,
   presetHandle,
   presetOf,
   type HeldRole,
@@ -33,9 +35,6 @@ import {
 } from '../domain';
 
 type Row = Record<string, unknown>;
-
-/** Marks a ready-made role nobody in the organisation has been given yet. */
-const NOT_STORED = 'ready-made:';
 
 const permissionsOf = (raw: unknown): readonly string[] => {
   const list = typeof raw === 'string' ? (JSON.parse(raw || '[]') as unknown) : raw;
@@ -220,7 +219,7 @@ class OrganizationRecords implements StaffRecords {
     const used = new Set(rows.map((row) => String(row.handle ?? '')));
     const unused = READY_MADE_ROLES.filter(
       (role) => !used.has(presetHandle(role.preset)) && !roles.has(role.name.toLowerCase()),
-    ).map((role) => ({ ...role, id: `${NOT_STORED}${role.preset}`, system: false }));
+    ).map((role) => ({ ...role, id: notStoredId(role.preset), system: false }));
     return [...unused, ...roles.values()];
   }
 

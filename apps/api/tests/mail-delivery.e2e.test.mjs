@@ -142,22 +142,24 @@ describe('email, end to end', { skip: OWN_API_WANTED ? false : skipNote('mail de
     const switched = await call('/auth/switch-store', { storeId: 'seed-store-us' }, signedIn.cookie);
     const cookie = switched.cookie ?? signedIn.cookie;
     assert.equal(switched.status, 200, 'the seeded owner opens a store');
-    const roleId = (await call('/auth/organization/invitations', undefined, cookie)).body.data.roles[0].id;
+    const staff = async () => (await call('/auth/organization/users', undefined, cookie)).body.data;
+    const roleId = (await staff()).roles.find((role) => role.preset === 'blog-author').id;
+    const access = { roleId, storeIds: ['seed-store-us'] };
 
     const email = mine('guest');
-    assert.equal((await call('/auth/organization/invitations', { email, roleId }, cookie)).status, 201);
+    assert.equal((await call('/auth/organization/invitations', { email, ...access }, cookie)).status, 201);
     const token = linkIn(await mailTo(email), '/invitation');
     assert.equal((await call('/auth/invitations/accept', { token, password: PASSWORD })).status, 200);
 
     const refused = mine('gone');
     smtp.on = { rcpt: '550 5.1.1 no such user' };
-    assert.equal((await call('/auth/organization/invitations', { email: refused, roleId }, cookie)).status, 201);
+    assert.equal((await call('/auth/organization/invitations', { email: refused, ...access }, cookie)).status, 201);
     await until('withdrawn', async () => {
-      const { invitations } = (await call('/auth/organization/invitations', undefined, cookie)).body.data;
+      const { invitations } = await staff();
       return invitations.find((entry) => entry.email === refused)?.status === 'revoked';
     });
     smtp.on = {};
-    assert.equal((await call('/auth/organization/invitations', { email: refused, roleId }, cookie)).status, 201, 'and it can be tried again');
+    assert.equal((await call('/auth/organization/invitations', { email: refused, ...access }, cookie)).status, 201, 'and it can be tried again');
   });
 
   test('an operator, and nobody else, reads what became of each email, without what it said', async () => {

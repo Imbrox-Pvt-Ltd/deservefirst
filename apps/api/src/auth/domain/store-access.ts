@@ -126,7 +126,13 @@ export function decideAccess(input: {
     throw new AuthRuleError('storeIds', 'You do not manage the staff here.', 'staff.error.notManager');
   }
   // From this organisation's own list, so an id from anywhere else is no role.
-  const role = input.roles.find((entry) => entry.id === choice.roleId);
+  // A ready-made role gets its row when it is first given. A form opened before
+  // that still sends the id it had, and means the same role.
+  const role = input.roles.find(
+    (entry) =>
+      entry.id === choice.roleId ||
+      (entry.preset !== null && notStoredId(entry.preset) === choice.roleId),
+  );
   if (!role) {
     throw new AuthRuleError('roleId', 'Choose what this person will be able to do.', 'staff.error.role');
   }
@@ -255,6 +261,10 @@ export const READY_MADE_ROLES: readonly {
 ];
 
 export const presetHandle = (preset: string): string => `preset:${preset}`;
+
+/** The id of a ready-made role nobody in the organisation has been given yet. */
+export const NOT_STORED = 'ready-made:';
+export const notStoredId = (preset: string): string => `${NOT_STORED}${preset}`;
 
 /** The template a stored role came from, unless it has since been renamed. */
 export const presetOf = (handle: unknown, name: string): string | null =>
