@@ -41,14 +41,23 @@ const read = async (response) => {
   const text = await response.text();
   return { status: response.status, body: text ? JSON.parse(text) : null };
 };
+/** One operator asks for all of this in a minute, so it waits when told to. */
+async function ask(path, init) {
+  for (;;) {
+    const response = await fetch(`${BASE}/${V}${path}`, init);
+    if (response.status !== 429) return read(response);
+    await response.text();
+    await new Promise((done) => setTimeout(done, 1000 * Number(response.headers.get('retry-after') ?? 1)));
+  }
+}
 const as = (headers) => ({
-  get: (path) => fetch(`${BASE}/${V}${path}`, { headers }).then(read),
+  get: (path) => ask(path, { headers }),
   send: (method, path, body) =>
-    fetch(`${BASE}/${V}${path}`, {
+    ask(path, {
       method,
       headers: { 'content-type': 'application/json', ...headers },
       body: JSON.stringify(body ?? {}),
-    }).then(read),
+    }),
 });
 
 async function signIn(email, storeId) {
