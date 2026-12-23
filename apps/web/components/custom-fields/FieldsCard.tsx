@@ -13,13 +13,14 @@
 import { useMemo, useState } from 'react';
 
 import type { FieldOwner } from '@deservefirst/contracts';
-import { Banner, BlockStack, Card, Text, useTranslate } from '@deservefirst/ui';
+import { Banner, BlockStack, Button, Card, Text, useTranslate } from '@deservefirst/ui';
 
 import { readFieldForm } from '../../app/actions/custom-fields';
 import { attempt } from '../../lib/content-attempt';
 import {
   fieldLines, fieldName, withField, type EntryChoice, type FieldFormData, type FieldValues, type FileChoice,
 } from '../../lib/custom-field-form';
+import { useStoreTime } from '../StoreTime';
 import { FieldInput } from './FieldInput';
 
 /** Null when the fields could not be read; undefined from a caller that has none. */
@@ -32,6 +33,7 @@ export function useFieldData(owner: FieldOwner, given: FieldData) {
   const t = useTranslate();
   const [data, setData] = useState<FieldData>(given);
   const [kept, setKept] = useState<readonly string[]>([]);
+  const moment = useStoreTime();
   return {
     data,
     kept,
@@ -55,6 +57,7 @@ export function useFieldData(owner: FieldOwner, given: FieldData) {
     lines: (values: FieldValues | undefined) =>
       fieldLines(data, values, {
         yes: t('customField.yes'), no: t('customField.no'), missing: t('customField.entry.gone'),
+        moment: (iso) => moment(iso, { withTime: true }),
       }),
   };
 }
@@ -76,9 +79,15 @@ export function FieldsCard({
 }) {
   const t = useTranslate();
   const { data, kept, picked } = fields;
-  const entries = useMemo(() => byId(data?.entries ?? []), [data]);
+  const entries = useMemo(() => byId([...(data?.records ?? []), ...(data?.entries ?? [])]), [data]);
+  const [all, setAll] = useState(false);
   const files = useMemo(() => byId(data?.files ?? []), [data]);
   if (data === undefined || data?.definitions.length === 0) return null;
+  const definitions = data?.definitions ?? [];
+  const pinned = definitions.filter((field) => field.pinned);
+  // A refusal beside a field nobody can see would be no refusal at all.
+  const open = all || pinned.length === 0 || definitions.some((field) => !field.pinned && errorFor(`fields.${fieldName(field)}`));
+  const more = definitions.length - pinned.length;
 
   return (
     <Card>
@@ -90,7 +99,7 @@ export function FieldsCard({
             <Text as="p">{t('customField.kept.body', { fields: kept.join(', ') })}</Text>
           </Banner>
         ) : null}
-        {data?.definitions.map((field) => {
+        {(open ? [...pinned, ...definitions.filter((field) => !field.pinned)] : pinned).map((field) => {
           const name = fieldName(field);
           return (
             <FieldInput
@@ -107,6 +116,13 @@ export function FieldsCard({
             />
           );
         })}
+        {more > 0 && !open ? (
+          <div>
+            <Button size="slim" onClick={() => setAll(true)}>
+              {t(more === 1 ? 'customField.more.one' : 'customField.more.many', { count: more })}
+            </Button>
+          </div>
+        ) : null}
       </BlockStack>
     </Card>
   );
