@@ -127,6 +127,7 @@ import {
   type StorefrontSurface,
   templateDrop,
   validateSubmission,
+  asSent,
   type LinklistRow,
   type PageType,
   type RouteMatch,
@@ -885,7 +886,6 @@ export class StorefrontHandler {
         ),
       locale,
       host: normaliseHost(input.host),
-      refuse: (status, key, headers) => this.said(store, locale, status, key, headers),
       render,
       done: () => this.redirectAfterPost(address, 'commented'),
     });
@@ -1444,7 +1444,31 @@ export class StorefrontHandler {
       };
     }
 
+    if (path === '/contact') return this.contactPage(store, route);
     return page;
+  }
+
+  /**
+   * Where a visitor finds the contact form.
+   *
+   * `/contact` is where the form is SENT, so it is what the address bar says
+   * above a refused message. Opening that address again was a 404; it is now
+   * the page with the form, or the home page of a site that has none.
+   */
+  private async contactPage(store: ResolvedStore, route: LocaleRoute): Promise<StorefrontResponse> {
+    const { defaultLocale } = await this.languagesOf(store);
+    const data = translatedData(store.data, route.locale || defaultLocale, defaultLocale);
+    const page = await data.pageByHandle((await store.data.contactPageHandle?.()) ?? 'contact');
+    return {
+      status: 302,
+      headers: {
+        ...SECURITY_HEADERS,
+        location: asSent(`${route.prefix}${page ? `/pages/${page.handle}` : '/'}`),
+        'cache-control': 'no-store',
+      },
+      body: '',
+      cacheKey: null,
+    };
   }
 
   /**
@@ -1541,12 +1565,22 @@ export class StorefrontHandler {
      * must still be able to send the corrected one. What a flood of invalid
      * posts costs is bounded by the per-address storefront limit in `main.ts`.
      */
-    const busy = await this.overBudget(
-      store,
-      locale,
+    const decision = await this.options.submissionLimit?.(
       `storefront:${store.storeId}:submit:${input.clientIp ?? 'unknown'}`,
     );
-    if (busy) return busy;
+    if (decision && !decision.allowed) {
+      // On the page, with the message still in the box: nothing was sent, and
+      // a reload sends it once there is room again.
+      const spoken = locale !== '' ? locale : (await this.languagesOf(store)).defaultLocale;
+      const page = await this.rerenderWithErrors(
+        store,
+        input,
+        path,
+        [{ field: 'form', message: shopperMessage(spoken, 'storefront.error.tooMany') }],
+        429,
+      );
+      return withHeader(page, 'retry-after', String(Math.max(1, decision.retryAfterSeconds)));
+    }
 
     try {
       return await this.perform(store, admitted.formType, admitted.fields, path);
@@ -1696,6 +1730,8 @@ export class StorefrontHandler {
     input: StorefrontRequestInput,
     path: string,
     errors: readonly { field: string; message: string }[],
+    /** 422: understood, and not acted on. */
+    status = 422,
   ): Promise<StorefrontResponse> {
     const languages = looksLocalised(path) ? await this.languagesOf(store) : null;
     const route = languages ? resolveLocalePath(path, languages) : undefined;
@@ -1709,9 +1745,8 @@ export class StorefrontHandler {
 
     return {
       ...page,
-      // 422: understood, and not acted on. And never cached — it holds one
-      // person's typing.
-      status: 422,
+      // Never cached: it holds one person's typing.
+      status,
       headers: { ...page.headers, 'cache-control': 'no-store' },
       cacheKey: null,
     };
