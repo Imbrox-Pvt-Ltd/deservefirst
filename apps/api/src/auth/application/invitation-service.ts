@@ -115,6 +115,8 @@ export class InvitationError extends Error {
   constructor(
     readonly field: string,
     detail: string,
+    /** The catalogue key, for the refusals an invited person reads. */
+    readonly reason?: string,
   ) {
     super(detail);
     this.name = 'InvitationError';
@@ -377,7 +379,7 @@ export class InvitationService {
     const found = await this.tokenFor(token);
     const membership = await this.ports.findMembershipByUser(found.userId);
     if (!membership || membership.status !== 'pending') {
-      throw new InvitationError('token', 'That invitation is no longer open.');
+      throw new InvitationError('token', 'That invitation is no longer open.', 'invitation.error.closed');
     }
 
     return {
@@ -394,13 +396,13 @@ export class InvitationService {
   private async tokenFor(token: string) {
     const found = await this.ports.findToken(hashToken(token));
     if (!found || found.purpose !== 'invitation') {
-      throw new InvitationError('token', 'That invitation link is not valid.');
+      throw new InvitationError('token', 'That invitation link is not valid.', 'invitation.error.invalid');
     }
     if (found.status !== 'pending') {
-      throw new InvitationError('token', 'That invitation has already been used.');
+      throw new InvitationError('token', 'That invitation has already been used.', 'invitation.error.used');
     }
     if (found.expiresAt.getTime() <= this.ports.now().getTime()) {
-      throw new InvitationError('token', 'That invitation has expired. Ask for a new one.');
+      throw new InvitationError('token', 'That invitation has expired. Ask for a new one.', 'invitation.error.expired');
     }
     return found;
   }
@@ -425,7 +427,7 @@ export class InvitationService {
     const needsPassword = !(await this.ports.hasPassword(found.userId));
     if (needsPassword) {
       if (!password) {
-        throw new InvitationError('password', 'Choose a password so you can sign in.');
+        throw new InvitationError('password', 'Choose a password so you can sign in.', 'invitation.error.password');
       }
       const email = (await this.ports.emailOf(found.userId)) ?? '';
       const policy = checkPasswordPolicy(password, { email });
@@ -439,9 +441,9 @@ export class InvitationService {
     }
 
     const membership = await this.ports.findMembershipByUser(found.userId);
-    if (!membership) throw new InvitationError('token', 'That invitation is no longer open.');
+    if (!membership) throw new InvitationError('token', 'That invitation is no longer open.', 'invitation.error.closed');
     if (membership.status !== 'pending') {
-      throw new InvitationError('token', 'That invitation was withdrawn.');
+      throw new InvitationError('token', 'That invitation was withdrawn.', 'invitation.error.withdrawn');
     }
 
     await this.ports.setMembershipStatus(membership.id, 'active');

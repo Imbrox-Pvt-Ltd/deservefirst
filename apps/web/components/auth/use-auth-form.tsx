@@ -1,0 +1,53 @@
+'use client';
+
+/**
+ * Web · components/auth/use-auth-form.tsx
+ * What every signed-out form does when its answer is "no".
+ *
+ * The message is said in the reader's language. When trying again may work, the
+ * form's own button says so: it already sends exactly what is on the screen, so
+ * a second button beside it would only be a second way to press it.
+ * Layer: web.
+ */
+
+import { useState } from 'react';
+
+import { Banner, useTranslate } from '@deservefirst/ui';
+
+import type { AuthRefusal } from '../../lib/auth-call';
+
+type Refused = Omit<AuthRefusal, 'ok'>;
+
+export function useAuthForm(onRetryable?: () => void) {
+  const t = useTranslate();
+  const [refused, setRefused] = useState<Refused | null>(null);
+
+  return {
+    /** Asks, and answers null after showing why when it was refused. */
+    async ask<T extends { readonly ok: boolean }>(
+      call: () => Promise<T | AuthRefusal>,
+    ): Promise<Exclude<T, { ok: false }> | null> {
+      let answer: T | AuthRefusal;
+      try {
+        answer = await call();
+      } catch {
+        // The browser could not reach this site at all.
+        answer = { ok: false, error: 'error.unreachable', retry: true };
+      }
+      if (answer.ok) {
+        setRefused(null);
+        return answer as Exclude<T, { ok: false }>;
+      }
+      const no = answer as AuthRefusal;
+      setRefused(no);
+      // A password is not left lying in a form nobody may come back to.
+      if (no.retry) onRetryable?.();
+      return null;
+    },
+    /** Something this screen can see is wrong before asking anybody. */
+    refuse: (error: string, params?: Refused['params']) => setRefused({ error, params }),
+    clear: () => setRefused(null),
+    banner: refused ? <Banner tone="critical">{t(refused.error, refused.params)}</Banner> : null,
+    submitLabel: (key: string) => t(refused?.retry ? 'platform.retry' : key),
+  };
+}

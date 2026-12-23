@@ -109,7 +109,7 @@ export class AuthController {
         if (lookup.next === 'signup') {
           // Deliberately the same message the password step gives, so a
           // one-shot caller cannot use this path to enumerate addresses.
-          throw new AuthenticationError('Incorrect email or password.');
+          throw new AuthenticationError('Incorrect email or password.', 'auth.error.credentials');
         }
 
         const outcome = await this.service.submitPassword({

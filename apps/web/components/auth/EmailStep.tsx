@@ -14,12 +14,13 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { isValidEmail } from '@deservefirst/contracts';
-import { AuthShell, Banner, BlockStack, Button, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
+import { AuthShell, BlockStack, Button, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { lookupEmail } from '../../app/actions/auth';
 import type { FlowIntent } from '../../lib/auth-flow';
 import type { SignInMethod } from '../../lib/sign-in-methods';
 import { SignInAlternatives } from '../SignInAlternatives';
+import { useAuthForm } from './use-auth-form';
 
 const BRAND = themeMeta.platformName;
 
@@ -37,15 +38,11 @@ export function EmailStep({
   const router = useRouter();
   const t = useTranslate();
   const [email, setEmail] = useState(initialEmail);
-  const [error, setError] = useState<string | null>(null);
 
+  const form = useAuthForm();
   const { pending, run } = useAction(async () => {
-    const result = await lookupEmail(email, returnPath, intent);
-    if (!result.ok) {
-      setError(result.error ?? t('state.actionFailed'));
-      return;
-    }
-    setError(null);
+    const result = await form.ask(() => lookupEmail(email, returnPath, intent));
+    if (!result) return;
     // The server decided the step; go to the URL that renders it.
     router.push(result.nextUrl ?? '/lookup');
   });
@@ -67,15 +64,15 @@ export function EmailStep({
            * did not — so a typo cost a round trip to be told off.
            */
           if (!isValidEmail(email)) {
-            setError(t('state.email.invalid'));
+            form.refuse('state.email.invalid');
             return;
           }
-          setError(null);
+          form.clear();
           void run();
         }}
       >
         <BlockStack gap="400">
-          {error ? <Banner tone="critical">{error}</Banner> : null}
+          {form.banner}
 
           <TextField
             label={t('auth.field.email')}
@@ -92,7 +89,7 @@ export function EmailStep({
            * a greyed-out form.
            */}
           <Button submit variant="primary" size="large" fullWidth loading={pending}>
-            Continue with email
+            {form.submitLabel('auth.continueWithEmail')}
           </Button>
         </BlockStack>
       </form>

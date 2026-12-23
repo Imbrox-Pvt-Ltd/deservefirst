@@ -13,8 +13,7 @@
  * Layer: web.
  */
 
-const API_VERSION = '2026-01';
-const BASE_URL = process.env.API_URL ?? 'http://127.0.0.1:4000';
+import { askAuth, type AuthRefusal } from './auth-call';
 
 export type FlowStep = 'lookup' | 'password' | 'signup' | 'mfa' | 'store-select' | 'complete';
 export type FlowIntent = 'store' | 'partner';
@@ -26,19 +25,16 @@ export interface AuthFlow {
   readonly email: string | null;
 }
 
-/** Null for an unknown or expired rid — "start again" is the honest answer. */
-export async function readFlow(rid: string): Promise<AuthFlow | null> {
-  try {
-    const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/flow/${encodeURIComponent(rid)}`, {
-      cache: 'no-store',
-    });
-    if (!response.ok) return null;
-
-    const body = await response.json();
-    return (body?.data ?? null) as AuthFlow | null;
-  } catch {
-    return null;
-  }
+/**
+ * Null for an unknown or expired rid — "start again" is the honest answer.
+ *
+ * A refusal when nobody could say. That used to be null too, so one busy moment
+ * threw away a sign-in that was still good.
+ */
+export async function readFlow(rid: string): Promise<AuthFlow | AuthRefusal | null> {
+  const answer = await askAuth<AuthFlow | null>(`/auth/flow/${encodeURIComponent(rid)}`, { method: 'GET' });
+  if (answer.ok) return answer.data ?? null;
+  return answer.retry ? answer : null;
 }
 
 /**

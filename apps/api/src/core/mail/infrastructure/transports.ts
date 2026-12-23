@@ -53,8 +53,9 @@ export function createMailTransport(
   if (config.env === 'production' && !hasHost) {
     throw new MailConfigError(
       'Email is not configured. Set SMTP_HOST, or set MAIL_TRANSPORT=disabled to run without ' +
-        'email: password resets, invitations and confirmations are then refused. An unset NODE_ENV ' +
-        'counts as production.',
+        'email: password resets, invitations and confirmations are then refused. On your own machine, ' +
+        'start with `pnpm --filter @deservefirst/api run dev` instead, or set NODE_ENV=development: ' +
+        'unset means production.',
     );
   }
   if (asked !== '' && asked !== 'smtp' && asked !== 'memory') {

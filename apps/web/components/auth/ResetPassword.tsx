@@ -13,9 +13,10 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { AuthShell, Banner, BlockStack, Button, Link, PasswordStrength, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
+import { AuthShell, BlockStack, Button, Link, PasswordStrength, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { resetPassword } from '../../app/actions/auth';
+import { useAuthForm } from './use-auth-form';
 
 const BRAND = themeMeta.platformName;
 const MIN_PASSWORD = 8;
@@ -24,16 +25,11 @@ export function ResetPassword({ token }: { token: string }) {
   const router = useRouter();
   const t = useTranslate();
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
+  const form = useAuthForm(() => setPassword(''));
   const { pending, run } = useAction(async () => {
-    const result = await resetPassword({ token, password });
-    if (!result.ok) {
-      setError(result.error ?? t('state.actionFailed'));
-      return;
-    }
-    setDone(true);
+    if (await form.ask(() => resetPassword({ token, password }))) setDone(true);
   });
 
   if (done) {
@@ -45,7 +41,7 @@ export function ResetPassword({ token }: { token: string }) {
         pageNote={t('auth.needHelp.store')}
       >
         <Button variant="primary" size="large" fullWidth onClick={() => router.push('/lookup')}>
-          Sign in
+          {t('auth.goToSignIn')}
         </Button>
       </AuthShell>
     );
@@ -59,7 +55,7 @@ export function ResetPassword({ token }: { token: string }) {
         subtitle="auth.linkIncomplete.sub"
         pageNote={t('auth.needHelp.store')}
       >
-        <Link url="/forgot-password">Ask for a new link</Link>
+        <Link url="/forgot-password">{t('auth.askNewLink')}</Link>
       </AuthShell>
     );
   }
@@ -72,7 +68,7 @@ export function ResetPassword({ token }: { token: string }) {
       pageNote={t('auth.needHelp.store')}
       footer={
         <Text as="span" variant="bodySm" tone="subdued">
-          Changing your password signs you out everywhere else.
+          {t('auth.signsOutElsewhere')}
         </Text>
       }
     >
@@ -80,15 +76,15 @@ export function ResetPassword({ token }: { token: string }) {
         onSubmit={(event) => {
           event.preventDefault();
           if (password.length < MIN_PASSWORD) {
-            setError(t('state.password.tooShort', { min: MIN_PASSWORD }));
+            form.refuse('state.password.tooShort', { min: MIN_PASSWORD });
             return;
           }
-          setError(null);
+          form.clear();
           void run();
         }}
       >
         <BlockStack gap="400">
-          {error ? <Banner tone="critical">{error}</Banner> : null}
+          {form.banner}
 
           <BlockStack gap="200">
             <TextField
@@ -104,7 +100,7 @@ export function ResetPassword({ token }: { token: string }) {
           </BlockStack>
 
           <Button submit variant="primary" size="large" fullWidth loading={pending}>
-            Change password
+            {form.submitLabel('auth.changePassword')}
           </Button>
         </BlockStack>
       </form>

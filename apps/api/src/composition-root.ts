@@ -3397,8 +3397,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         library: () => themeWorkbench.library(),
         save: (_storeId, themeId) => themeWorkbench.save(themeId),
         suffixes: (_storeId, type) => themeWorkbench.suffixes(type),
-        previewLink: async (storeId, themeId) =>
-          (await previewFor(storeId, themeId, 'templates/index.json', undefined, false)).url ?? '',
+        previewLink: async (storeId, themeId) => {
+          // Refuses a theme this store does not have, rather than sign a link to nothing.
+          await editorServices.sessionFor(storeId, themeId);
+          return (await previewFor(storeId, themeId, 'templates/index.json', undefined, false)).url ?? '';
+        },
         createTemplate: async (storeId, themeId, input) => {
           const { session } = await editorServices.sessionFor(storeId, themeId);
           return editorService.createTemplate(session, input);
@@ -3472,9 +3475,10 @@ export function resolveSessionSecret(env: string): string {
   // The development default is in this file, so setting it is not setting one.
   if (env === 'production' && (!configured || configured === development)) {
     throw new Error(
-      'SESSION_SECRET is not set. Sessions, previews and file links are signed with it, so the ' +
-        'platform will not start in production without one. An unset NODE_ENV counts as ' +
-        'production; on your own machine, set NODE_ENV=development.',
+      'SESSION_SECRET is not set. It signs sessions, previews and file links, so production does not ' +
+        'start without it. Set it to the output of `openssl rand -hex 32`. On your own machine, ' +
+        'start with `pnpm --filter @deservefirst/api run dev` instead, or set NODE_ENV=development: ' +
+        'unset means production.',
     );
   }
 

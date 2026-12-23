@@ -119,7 +119,12 @@ function recorder(name) {
 }
 
 const say = (key, params) => (params && Object.keys(params).length > 0 ? `${key} ${JSON.stringify(params)}` : key);
-const kit = { useTranslate: () => say, Layout: Object.assign(recorder('Layout'), { Section: recorder('Section') }) };
+const kit = {
+  useTranslate: () => say,
+  useAction: (run) => ({ pending: false, run }),
+  themeMeta: { platformName: 'Platform' },
+  Layout: Object.assign(recorder('Layout'), { Section: recorder('Section') }),
+};
 
 export const navigations = [];
 const router = Object.fromEntries(
@@ -135,7 +140,10 @@ const standIns = {
     notFound() { throw new Error('notFound'); },
   },
   'next/cache': { revalidatePath: (path) => void navigations.push(`revalidate ${path}`) },
-  'next/headers': { cookies: async () => ({ get: () => undefined }) },
+  'next/headers': {
+    cookies: async () => ({ get: () => undefined, set: () => {}, delete: (name) => void navigations.push(`forget ${name}`) }),
+    headers: async () => new Headers({ 'accept-language': 'fr-CA' }),
+  },
   'next/link': { __esModule: true, default: recorder('Link') },
 };
 

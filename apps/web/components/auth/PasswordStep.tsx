@@ -15,9 +15,10 @@ import { useRouter } from 'next/navigation';
 import { storePickerUrl } from '../../lib/auth-entry';
 import { useState } from 'react';
 
-import { AuthShell, Banner, BlockStack, Button, Link, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
+import { AuthShell, BlockStack, Button, Link, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { signIn } from '../../app/actions/auth';
+import { useAuthForm } from './use-auth-form';
 
 const BRAND = themeMeta.platformName;
 
@@ -33,15 +34,11 @@ export function PasswordStep({
   const router = useRouter();
   const t = useTranslate();
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
 
+  const form = useAuthForm(() => setPassword(''));
   const { pending, run } = useAction(async () => {
-    const result = await signIn(email, password, rid);
-    if (!result.ok) {
-      setError(result.error ?? t('state.actionFailed'));
-      return;
-    }
-    setError(null);
+    const result = await form.ask(() => signIn(email, password, rid));
+    if (!result) return;
 
     /**
      * The server decides. A two-step challenge is not something this screen
@@ -77,15 +74,15 @@ export function PasswordStep({
         onSubmit={(event) => {
           event.preventDefault();
           if (!password) {
-            setError(t('state.password.required'));
+            form.refuse('state.password.required');
             return;
           }
-          setError(null);
+          form.clear();
           void run();
         }}
       >
         <BlockStack gap="400">
-          {error ? <Banner tone="critical">{error}</Banner> : null}
+          {form.banner}
 
           {/**
            * A real field, so a password manager can see which account this
@@ -104,19 +101,19 @@ export function PasswordStep({
           />
 
           <Button submit variant="primary" size="large" fullWidth loading={pending}>
-            Log in
+            {form.submitLabel('auth.login')}
           </Button>
 
           <div style={{ textAlign: 'center' }}>
             {/* Carries the address across, so nobody types it twice. */}
             <Link url={`/forgot-password?email=${encodeURIComponent(email)}`}>
-              Forgot password?
+              {t('auth.forgotPassword')}
             </Link>
           </div>
 
           <div style={{ textAlign: 'center' }}>
             {/* A link, not a handler: a different address is a new flow. */}
-            <Link url="/lookup">Use a different email</Link>
+            <Link url="/lookup">{t('auth.differentEmail')}</Link>
           </div>
         </BlockStack>
       </form>

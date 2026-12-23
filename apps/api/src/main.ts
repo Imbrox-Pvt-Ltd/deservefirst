@@ -4236,11 +4236,11 @@ async function start(): Promise<void> {
     // Same treatment as InvitationError, and for the same reason: the message
     // was written for the reader, not looked up from a rule table.
     if (name === 'InvitationError' || name === 'RoleRuleError') {
-      const rule = error as { field?: string };
+      const rule = error as { field?: string; reason?: string };
       return reply
         .status(422)
         .send(
-          failure([apiError('validation_failed', 'Refused', message, rule.field)], { requestId }),
+          failure([apiError('validation_failed', 'Refused', message, rule.field, rule.reason)], { requestId }),
         );
     }
 

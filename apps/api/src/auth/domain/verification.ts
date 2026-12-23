@@ -56,7 +56,10 @@ export const TOKEN_TTL_SECONDS: Readonly<Record<TokenPurpose, number>> = {
 
 export class VerificationError extends Error {
   readonly status = 400;
-  constructor(detail: string) {
+  constructor(
+    detail: string,
+    readonly reason?: string,
+  ) {
     super(detail);
     this.name = 'VerificationError';
   }

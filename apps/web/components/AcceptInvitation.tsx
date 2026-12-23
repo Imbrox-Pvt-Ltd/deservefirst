@@ -19,9 +19,10 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import { AuthShell, Banner, BlockStack, Button, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { AuthShell, BlockStack, Button, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { acceptInvitation } from '../app/actions/auth';
+import { useAuthForm } from './auth/use-auth-form';
 
 export function AcceptInvitation({
   token,
@@ -41,8 +42,11 @@ export function AcceptInvitation({
   const t = useTranslate();
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const form = useAuthForm(() => {
+    setPassword('');
+    setConfirm('');
+  });
 
   /**
    * Checked here as well as on the server, because this one cannot be checked
@@ -53,18 +57,14 @@ export function AcceptInvitation({
 
   const submit = () =>
     startTransition(async () => {
-      setError(null);
+      form.clear();
       if (needsPassword && password !== confirm) {
-        setError(t('state.password.mismatch'));
+        form.refuse('state.password.mismatch');
         return;
       }
 
-      const result = await acceptInvitation(token, needsPassword ? password : undefined);
-      if (!result.ok) {
-        setError(result.error ?? t('state.actionFailed'));
-        return;
-      }
-      router.push('/lookup');
+      const joined = await form.ask(() => acceptInvitation(token, needsPassword ? password : undefined));
+      if (joined) router.push('/lookup');
     });
 
   return (
@@ -87,15 +87,11 @@ export function AcceptInvitation({
       pageNote={t('auth.needHelp.inviter')}
     >
       <BlockStack gap="400">
-        {error ? (
-          <Banner tone="critical" title={t('state.actionFailed')} onDismiss={() => setError(null)}>
-            <Text as="p">{error}</Text>
-          </Banner>
-        ) : null}
+        {form.banner}
 
         {email ? (
           <Text as="p" variant="bodyMd" tone="subdued">
-            {`This invitation is for ${email}.`}
+            {t('invitation.for', { email })}
           </Text>
         ) : null}
 
@@ -117,7 +113,7 @@ export function AcceptInvitation({
               autoComplete="new-password"
               disabled={pending}
               onChange={setConfirm}
-              error={mismatch ? 'Those two passwords are not the same.' : undefined}
+              error={mismatch ? t('state.password.mismatch') : undefined}
             />
           </>
         ) : (
@@ -127,8 +123,7 @@ export function AcceptInvitation({
               * Asking them to pick a new one would be a screen that changes a
               * credential they did not come here to change.
               */}
-            You already have an account, so there is nothing to set up — accepting adds this
-            organization to it.
+            {t('invitation.haveAccount')}
           </Text>
         )}
 
@@ -140,7 +135,7 @@ export function AcceptInvitation({
           disabled={needsPassword && (password === '' || confirm === '')}
           onClick={submit}
         >
-          {needsPassword ? 'Set password and join' : 'Accept invitation'}
+          {form.submitLabel(needsPassword ? 'invitation.setPassword' : 'invitation.accept')}
         </Button>
       </BlockStack>
     </AuthShell>

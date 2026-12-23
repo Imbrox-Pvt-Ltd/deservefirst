@@ -10,6 +10,7 @@
  */
 
 import { apiFetch, refusal } from '../../lib/api';
+import { askAuth, type AuthRefusal } from '../../lib/auth-call';
 
 export interface EmailRequest {
   readonly ok: boolean;
@@ -30,8 +31,9 @@ async function ask(path: string, body: object): Promise<EmailRequest> {
  * The API answers alike for an address it knows and one it does not, failures
  * included, so passing its refusal on tells nobody which addresses exist.
  */
-export async function requestResetLink(email: string): Promise<EmailRequest> {
-  return ask('/auth/forgot-password', { email });
+export async function requestResetLink(email: string): Promise<{ ok: true } | AuthRefusal> {
+  const answer = await askAuth('/auth/forgot-password', { body: { email } });
+  return answer.ok ? { ok: true } : answer;
 }
 
 export async function resendConfirmation(): Promise<EmailRequest> {
