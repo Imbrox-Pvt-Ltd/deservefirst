@@ -48,20 +48,23 @@ export function TypeSettingsCard({
   const pages = value.hasPages && value.onStorefront;
   const moved = pages && publishesPages(saved) && value.address !== null && value.address !== saved.address;
 
+  /** What each setting is called, and what it does. */
+  const say = (setting: string, more = '') => t(`contentType.${setting}${more}`);
+
   /** One of this type's own fields, or none. */
   const field = (
-    name: 'seoTitleKey' | 'seoDescriptionKey' | 'thumbnailKey',
+    setting: 'seoTitleKey' | 'seoDescriptionKey' | 'thumbnailKey',
     fits: (field: MetaobjectFieldDto) => boolean,
   ) => (
     <Select
-      label={t(`contentType.${name}`)}
-      helpText={t(`contentType.${name}.help`)}
-      value={value[name] ?? ''}
+      label={say(setting)}
+      helpText={say(setting, '.help')}
+      value={value[setting] ?? ''}
       disabled={disabled}
-      error={errorFor(name)}
-      onChange={(key) => set({ [name]: key || null })}
+      error={errorFor(setting)}
+      onChange={(key) => set({ [setting]: key || null })}
       options={[
-        { value: '', label: t(`contentType.${name}.none`) },
+        { value: '', label: say(setting, '.none') },
         ...fields.filter(fits).map((one) => ({ value: one.key, label: one.name })),
       ]}
     />

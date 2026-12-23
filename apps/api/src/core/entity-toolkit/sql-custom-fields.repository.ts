@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { QueryExecutor } from '../list-engine';
 import { postgresDialect, type SqlDialect } from '../list-engine/dialect';
-import { Query, now } from '../query';
+import { Query, and, as, col, compare, count, isNull, now } from '../query';
 import { requireStoreContext } from '../tenant-context';
 
 const TABLE = 'metafield_definitions';
@@ -113,6 +113,12 @@ export class SqlFieldDefinitionRepository {
       .get();
     // Sorted here: where null stands in an order differs between databases. The sort keeps ties as they came.
     return rows.map(toDefinition).sort((a, b) => (a.position ?? UNMOVED) - (b.position ?? UNMOVED));
+  }
+
+  /** The fields that were deleted, whose values may still be there. */
+  async deleted(ownerEntity: string): Promise<readonly StoredFieldDefinition[]> {
+    const rows = await this.table().where('owner_entity', ownerEntity).whereNotNull('deleted_at').orderBy('deleted_at', 'DESC').get();
+    return rows.map(toDefinition);
   }
 
   /** Puts these in the order given. One that is not here, or is another owner's, moves nothing. */
@@ -282,6 +288,25 @@ export class SqlFieldValueRepository {
         update: ['definition_id', 'value_type', 'value'],
       },
     );
+  }
+
+  /** How many records that still exist hold a value, by definition id. */
+  async held(): Promise<ReadonlyMap<string, number>> {
+    requireStoreContext(`${this.tableName}.values`);
+    const owners = this.tableName.replace(/_metafields$/, '');
+    const rows = await this.query
+      .table<Row>(this.tableName, { alias: 'm' })
+      .select(as(col('m.definition_id'), 'definition_id'), as(count(), 'n'))
+      .join(owners, and(compare(col('o.id'), '=', col('m.owner_id')), compare(col('o.store_id'), '=', col('m.store_id')), isNull(col('o.deleted_at'))), 'o')
+      .whereNotNull('m.definition_id')
+      .groupBy('m.definition_id')
+      .get();
+    return new Map(rows.map((row) => [String(row.definition_id), Number(row.n)]));
+  }
+
+  /** Every value of one field, in every record. */
+  async erase(definitionId: string): Promise<void> {
+    await this.table().where('definition_id', definitionId).delete();
   }
 
   /** Absent, not empty: a theme asks whether the field is there. */

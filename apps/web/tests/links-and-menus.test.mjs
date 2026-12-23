@@ -162,3 +162,16 @@ test('a press outside closes it, one inside does not, and nothing covers the pag
   await act(() => document.emit('pointerdown', { target: document.body }));
   assert.ok(!text().includes('New page'));
 });
+
+test('of two rows one inside the other, only the nearer is current', async () => {
+  const { composeNavigation } = await import('@deservefirst/contracts');
+  const type = { section: 'primary', parentId: 'content', position: -1, item: { id: 'recipes', label: 'Recipes', path: `/store/shop/content/metaobjects/r1`, permission: 'content.read' } };
+  const currentAt = (pathname) =>
+    [...renderToStaticMarkup(element(AdminFrame, {
+      brandName: 'B', sections: composeNavigation('shop', [type], new Set(['store.read', 'content.read'])), pathname, store: { handle: 'shop', name: 'Acme' }, stores: [], createOptions: [],
+      searchTerm: '', onNavigate() {}, onSearch() {}, onSwitchStore() {}, onSignOut() {}, children: null,
+    })).matchAll(/<a[^>]*href="([^"]*)"[^>]*aria-current="page"|<a[^>]*aria-current="page"[^>]*href="([^"]*)"/g)].map(([, a, b]) => a ?? b);
+  const list = `/store/shop/content/metaobjects`;
+  assert.deepEqual(currentAt(`${list}/r1/entries/e1`), [`${list}/r1`]);
+  assert.deepEqual(currentAt(`${list}/other`), [list]);
+});

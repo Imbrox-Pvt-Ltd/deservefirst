@@ -16,6 +16,7 @@ import {
   type RecordFields,
   type WithFields,
 } from './custom-field-values';
+import { heldByOthers } from './custom-field-service';
 import { addedReferences, referenceProblem, type ReferenceLookups } from './field-references';
 import {
   CONTENT_TYPE_LIMITS,
@@ -134,6 +135,10 @@ export interface EntryRepository {
   softDeleteAllOf(definitionId: string): Promise<void>;
   /** Marks entries whose date has come, and answers with the ones it marked. */
   claimNewlyVisible(now: Date): Promise<readonly MetaobjectEntry[]>;
+  /** How many entries of a type hold something under this key. */
+  countHolding(definitionId: string, key: string): Promise<number>;
+  /** Takes the key out of every entry of the type, and out of their saved versions. */
+  eraseValues(definitionId: string, key: string): Promise<void>;
   insert(entry: MetaobjectEntry): Promise<MetaobjectEntry>;
   update(entry: MetaobjectEntry, expectedVersion: number): Promise<MetaobjectEntry>;
   softDelete(id: string): Promise<void>;
@@ -1216,6 +1221,34 @@ export class MetaobjectService {
       createRedirects: patch.createRedirects !== false,
     });
     return saved;
+  }
+
+  /** Fields taken off a type, and how many entries still hold a value in each. */
+  async hiddenFields(id: string) {
+    const { hiddenFields } = await this.getDefinition(id);
+    return Promise.all(
+      hiddenFields.map(async ({ key, name, type }) => ({ key, name, type, records: await this.entries.countHolding(id, key) })),
+    );
+  }
+
+  /**
+   * Destroys what a removed field still holds. Asked with the number of entries
+   * somebody was shown. No theme and no index sees a hidden field, so neither is told.
+   */
+  async eraseHiddenField(id: string, key: string, recordsSeen: number): Promise<void> {
+    const definition = await this.getDefinition(id);
+    if (!definition.hiddenFields.some((field) => field.key === key)) throw new ContentNotFoundError('removed field', key);
+    const count = await this.entries.countHolding(id, key);
+    if (count !== recordsSeen) throw heldByOthers(count);
+
+    // The values first: a field still listed can be erased again, one no longer listed cannot.
+    await this.entries.eraseValues(id, key);
+    await this.definitions.update(
+      { ...definition, hiddenFields: definition.hiddenFields.filter((field) => field.key !== key), version: definition.version + 1 },
+      definition.version,
+    );
+    // A save that began before the field left the list may have written its value back.
+    await this.entries.eraseValues(id, key);
   }
 
   /**
