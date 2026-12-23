@@ -13,7 +13,6 @@ import {
   entryPath,
   entryTranslationKey,
   publishesPages,
-  sanitiseRichText,
 } from '@deservefirst/contracts';
 
 import {
@@ -21,6 +20,7 @@ import {
   readTranslations,
   writeSeo,
   writeTranslations,
+  type PublishRight,
   type SeoFields,
   type SeoPort,
   type EntityTranslations,
@@ -28,7 +28,16 @@ import {
   type TranslationPort,
   type TranslationSubject,
 } from '../../../core/entity-toolkit';
-import { ContentInvariantError, entryDisplayName, holdsWords, type MetaobjectDefinition, type MetaobjectEntry } from '../domain';
+import {
+  checkedValue,
+  ContentInvariantError,
+  entryDisplayName,
+  holdsWords,
+  translationTarget,
+  valueCheck,
+  type MetaobjectDefinition,
+  type MetaobjectEntry,
+} from '../domain';
 import { CONTENT_EVENTS } from '../events';
 import { entryIdentity, typeIdentity } from './content-type-ports';
 import type { MetaobjectService } from './index';
@@ -78,8 +87,9 @@ export class EntryPageService {
     return readSeo(this.parts.entries.seo, id);
   }
 
-  async saveEntrySeo(id: string, fields: SeoFields): Promise<SeoFields> {
-    await this.metaobjects.getEntry(id);
+  async saveEntrySeo(id: string, fields: SeoFields, actor: PublishRight): Promise<SeoFields> {
+    const { entry } = await this.metaobjects.getEntry(id);
+    this.metaobjects.assertMayChange(entry, actor);
     return writeSeo(this.parts.entries.seo, id, fields, 'entries');
   }
 
@@ -88,8 +98,9 @@ export class EntryPageService {
     return readSeo(this.parts.types.seo, id);
   }
 
-  async saveTypeSeo(id: string, fields: SeoFields): Promise<SeoFields> {
+  async saveTypeSeo(id: string, fields: SeoFields, actor: PublishRight): Promise<SeoFields> {
     await this.metaobjects.getDefinition(id);
+    await this.metaobjects.assertMayChangeType(id, actor);
     return writeSeo(this.parts.types.seo, id, fields, 'content types');
   }
 
@@ -100,14 +111,24 @@ export class EntryPageService {
     return readTranslations(this.entrySubject(definition, entry), id, locale);
   }
 
-  async saveEntryTranslations(id: string, locale: string, sent: Readonly<Record<string, string>>): Promise<EntityTranslations> {
+  async saveEntryTranslations(
+    id: string,
+    locale: string,
+    sent: Readonly<Record<string, string>>,
+    actor: PublishRight,
+  ): Promise<EntityTranslations> {
     const { definition, entry } = await this.metaobjects.getEntry(id);
-    const rich = new Set(definition.fields.filter(({ type }) => type === 'rich_text').map(({ key }) => entryTranslationKey(key)));
+    this.metaobjects.assertMayChange(entry, actor);
+    // Cleaned as the original is: it is printed in the same place, by the same theme.
+    const targets = new Map(definition.fields.map((field) => [entryTranslationKey(field.key), translationTarget(field)]));
+    // One allowance of time for the whole save, however many fields it holds.
+    const check = valueCheck();
     const values = Object.fromEntries(
-      Object.entries(sent).map(([field, value]) => [
-        field,
-        field === 'handle' ? this.slugify(value) : rich.has(field) ? sanitiseRichText(value, 'staffContent').html : value,
-      ]),
+      Object.entries(sent).map(([field, value]) => {
+        const target = targets.get(field);
+        const clean = target && holdsWords(target.type) ? (checkedValue(target, value, check) ?? '') : value;
+        return [field, field === 'handle' ? this.slugify(value) : clean];
+      }),
     );
     const before = await this.parts.entries.translations.forOwner(id, locale);
     const saved = await writeTranslations(this.entrySubject(definition, entry), id, locale, values);
@@ -130,8 +151,14 @@ export class EntryPageService {
     return readTranslations(this.typeSubject(await this.metaobjects.getDefinition(id)), id, locale);
   }
 
-  async saveTypeTranslations(id: string, locale: string, values: Readonly<Record<string, string>>): Promise<EntityTranslations> {
+  async saveTypeTranslations(
+    id: string,
+    locale: string,
+    values: Readonly<Record<string, string>>,
+    actor: PublishRight,
+  ): Promise<EntityTranslations> {
     const definition = await this.metaobjects.getDefinition(id);
+    await this.metaobjects.assertMayChangeType(id, actor);
     const saved = await writeTranslations(this.typeSubject(definition), id, locale, values);
     await this.emit(CONTENT_EVENTS.definitionUpdated, typeIdentity(definition));
     return saved;

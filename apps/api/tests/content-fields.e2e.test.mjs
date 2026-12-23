@@ -152,6 +152,16 @@ test('a field is defined, filled, versioned, shown and withdrawn', { skip: !OWN_
     assert.deepEqual([await fill(editor, 12), await define(editor)], [200, 403]);
     assert.deepEqual([await fill(reader, 13), await define(reader)], [403, 403]);
     assert.equal((await reader('GET', `/content/custom-fields/article/${made.id}`)).status, 200);
+    // Arranging and erasing belong to whoever defines the fields.
+    for (const say of [author, editor, reader]) {
+      for (const call of [
+        ['PUT', '/content/custom-fields/article/order', { ids: [] }],
+        ['GET', '/content/hidden-fields/article'],
+        ['DELETE', `/content/hidden-fields/article/${minutes.id}?records=1`],
+        ['GET', `/content/metaobject-definitions/${ann.definitionId}/hidden-fields`],
+        ['DELETE', `/content/metaobject-definitions/${ann.definitionId}/hidden-fields/name?records=1`],
+      ]) assert.equal((await say(...call)).status, 403, `${call[0]} ${call[1]}`);
+    }
   });
 
   await t.test('a restore brings back what still exists, and names what it left', async () => {

@@ -29,11 +29,13 @@ export interface HiddenFieldDto {
 }
 
 export function HiddenFields({
-  from, fields, disabled = false, onBringBack,
+  from, fields, disabled = false, held = false, onBringBack,
 }: {
   readonly from: { readonly owner: FieldOwner } | { readonly contentTypeId: string };
   readonly fields: readonly HiddenFieldDto[];
   readonly disabled?: boolean;
+  /** Erasing takes a right this person does not have. */
+  readonly held?: boolean;
   /** Puts the field back on the form it was taken from. Absent where adding it again does that. */
   onBringBack?(key: string): void;
 }) {
@@ -62,7 +64,7 @@ export function HiddenFields({
                   {t('hiddenField.back')}
                 </Button>
               ) : null}
-              <Button size="slim" tone="critical" disabled={disabled} accessibilityLabel={`${t('hiddenField.erase')}: ${field.name}`} onClick={() => setAsked(field)}>
+              <Button size="slim" tone="critical" disabled={disabled || held} accessibilityLabel={`${t('hiddenField.erase')}: ${field.name}`} onClick={() => setAsked(field)}>
                 {t('hiddenField.erase')}
               </Button>
             </InlineStack>

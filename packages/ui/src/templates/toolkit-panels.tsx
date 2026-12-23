@@ -217,7 +217,15 @@ export function TranslationsPanel({
 }: {
   locales: readonly { value: string; label: string }[];
   activeLocale: string;
-  entries: readonly { field: string; label: string; source: string; value: string; outdated: boolean }[];
+  entries: readonly {
+    field: string;
+    label: string;
+    source: string;
+    value: string;
+    outdated: boolean;
+    /** Draws the field, for words a single line cannot hold. */
+    input?: ReactNode;
+  }[];
   onLocaleChange(locale: string): void;
   onChange(field: string, value: string): void;
   /** The words cannot be changed. Another language can still be read. */
@@ -252,14 +260,16 @@ export function TranslationsPanel({
                 {entry.source}
               </Text>
             </Box>
-            <TextField
-              label={entry.label}
-              labelHidden
-              autoComplete="off"
-              value={entry.value}
-              disabled={disabled}
-              onChange={(value) => onChange(entry.field, value)}
-            />
+            {entry.input ?? (
+              <TextField
+                label={entry.label}
+                labelHidden
+                autoComplete="off"
+                value={entry.value}
+                disabled={disabled}
+                onChange={(value) => onChange(entry.field, value)}
+              />
+            )}
           </BlockStack>
         ))}
         {children}

@@ -25,7 +25,7 @@
  * Layer: domain (pure).
  */
 
-import { handleize } from '../handles';
+import { handleNamed } from '../handles';
 import type { DropContext, DropFactory } from './define';
 
 /**
@@ -111,7 +111,7 @@ export function lookupDrop<Row>(
      */
     if (RESERVED.has(key)) return undefined;
 
-    const handle = handleize(key);
+    const handle = handleNamed(key);
     if (handle === '') return null;
 
     if (built.has(handle)) return built.get(handle);

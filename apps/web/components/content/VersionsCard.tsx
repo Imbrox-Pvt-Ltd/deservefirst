@@ -2,9 +2,9 @@
 
 /**
  * Web · components/content/VersionsCard.tsx
- * The saved versions of a page or a post: look at one, put it back.
+ * The saved versions of a page, a post or an entry: look at one, put it back.
  *
- * One card for both, so a restore looks and promises the same everywhere: the
+ * One card for all, so a restore looks and promises the same everywhere: the
  * words come back, and the address, the visibility and the date stay.
  * Layer: web.
  */
@@ -15,8 +15,9 @@ import { formatStoreTime } from '@deservefirst/contracts';
 import { Badge, BlockStack, Box, Button, Card, InlineStack, Text, useTranslate } from '@deservefirst/ui';
 
 import type { SavedRevision, StoreClock } from '../../lib/content-admin';
+import { sameValues, type FieldValues } from '../../lib/custom-field-form';
 
-const numberOf = (version: SavedRevision): number => version.postVersion ?? version.pageVersion ?? 0;
+const numberOf = (version: SavedRevision): number => version.postVersion ?? version.pageVersion ?? version.entryVersion ?? 0;
 
 export function VersionsCard({
   current,
@@ -31,7 +32,10 @@ export function VersionsCard({
    * The words the record holds now. Compared, rather than its version number:
    * hiding or scheduling moves that number and leaves no version behind.
    */
-  current: { readonly title: string; readonly body: string; readonly excerpt?: string | null };
+  current:
+    | { readonly title: string; readonly body: string; readonly excerpt?: string | null }
+    /** An entry: all of its words are in its fields. */
+    | { readonly fields: FieldValues };
   versions: readonly SavedRevision[];
   /** What a restore does not touch, said before it is pressed. */
   note: string;
@@ -45,11 +49,12 @@ export function VersionsCard({
   const t = useTranslate();
   /** Which version is expanded for a look before anybody restores it. */
   const [open, setOpen] = useState<string | null>(null);
-  const held = versions.find(
-    (version) =>
-      version.title === current.title &&
-      version.body === current.body &&
-      (version.excerpt ?? '') === (current.excerpt ?? ''),
+  const held = versions.find((version) =>
+    'title' in current
+      ? version.title === current.title &&
+        version.body === current.body &&
+        (version.excerpt ?? '') === (current.excerpt ?? '')
+      : sameValues(version.fields ?? {}, current.fields),
   );
 
   return (
@@ -94,7 +99,7 @@ export function VersionsCard({
                   {/* The stored markup, shown as markup: rendering it would
                       hide the very changes somebody is choosing between. */}
                   <Text as="p" variant="bodySm">{version.title}</Text>
-                  {[version.excerpt ?? '', version.body || t('page.versions.empty.body'), ...(fieldLines?.(version) ?? [])]
+                  {[...(version.entryVersion === undefined ? [version.excerpt ?? '', version.body || t('page.versions.empty.body')] : []), ...(fieldLines?.(version) ?? [])]
                     .filter((text) => text !== '')
                     .map((text, index) => (
                       <pre

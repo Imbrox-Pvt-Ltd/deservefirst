@@ -15,6 +15,8 @@
  * Layer: contracts (pure).
  */
 
+import { ORDINARY_TEXT_MAX } from './text-limits';
+
 const HEX_COLOUR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const RGB_COLOUR = /^rgb\( ?(\d{1,3}) ?, ?(\d{1,3}) ?, ?(\d{1,3}) ?\)$/i;
 const ALIGNMENTS = new Set(['left', 'center', 'right', 'justify']);
@@ -230,6 +232,9 @@ export function parseVideoEmbed(src: string): string | null {
  * a Shorts link, an embed address, or the whole iframe snippet.
  */
 export function videoEmbedFrom(input: string): string | null {
+  // Longer than any snippet, and the pattern below would be slow on it.
+  if (input.length > ORDINARY_TEXT_MAX) return null;
+  // slow-pattern: ORDINARY_TEXT_MAX, checked above.
   const snippet = /<iframe\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']/i.exec(input);
   const raw = (snippet?.[1] ?? input).trim().replace(/&amp;/g, '&');
   const address = raw.startsWith('//') ? `https:${raw}` : raw;

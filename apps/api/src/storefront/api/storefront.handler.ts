@@ -36,6 +36,9 @@ import {
   resolveThemeSettings,
   cacheKeyFor,
   commentTargetOf,
+  handleInPath,
+  properPath,
+  sameEscapes,
   type CommentTarget,
   canonicalPath,
   cartDrop,
@@ -800,7 +803,8 @@ export class StorefrontHandler {
     }
   }
 
-  async handle(input: StorefrontRequestInput): Promise<StorefrontResponse> {
+  async handle(asked: StorefrontRequestInput): Promise<StorefrontResponse> {
+    const input = { ...asked, path: sameEscapes(asked.path) };
     if (!['GET', 'HEAD', 'POST'].includes(input.method)) {
       return text(405, 'Method not allowed', { allow: 'GET, HEAD, POST' });
     }
@@ -1662,6 +1666,13 @@ export class StorefrontHandler {
         // merchant may still redirect it, to a feed that exists for one.
         text(404, 'Not found')
       : await this.renderPage(store, input, path, undefined, route);
+    /**
+     * The same letters spelled another way are not a second address. Sent on
+     * only from a page that exists, so a merchant's own rule for the old
+     * spelling still answers first and in one step.
+     */
+    const proper = page.status === 200 ? properPath(path) : null;
+    if (proper !== null) return sentTo(`${route.prefix}${proper}${input.query === '' ? '' : `?${input.query}`}`, 301);
     if (page.status !== 404) return page;
 
     const table = await this.redirectsOf(store, input);
@@ -2333,7 +2344,7 @@ export class StorefrontHandler {
       const asked = `${askedBase}/${match.handle}`;
       const canonical = `${base}/${here ?? addressed.sourceHandle}`;
       if (canonical !== asked) {
-        const moved = `${prefix}${canonical}${tagged}`;
+        const moved = asSent(`${prefix}${canonical}${tagged}`);
         return {
           status: 301,
           headers: {
@@ -2581,7 +2592,7 @@ export class StorefrontHandler {
       headers: {
         ...SECURITY_HEADERS,
         'content-type': 'text/html; charset=utf-8',
-        link: `<${canonical}>; rel="canonical"`,
+        link: `<${asSent(canonical)}>; rel="canonical"`,
         /**
          * A filtered view is not a page of its own (§37.6).
          *
@@ -3185,7 +3196,7 @@ export class StorefrontHandler {
        * ENGLISH canonical: correct-looking code, one shape written and another
        * read, found by reading the rendered head rather than the diff.
        */
-      canonical_url: `https://${shop.domain}${localeState.prefix}${canonicalPath(match)}${pageSuffixFor(match, page)}`,
+      canonical_url: asSent(`https://${shop.domain}${localeState.prefix}${canonicalPath(match)}${pageSuffixFor(match, page)}`),
       /**
        * Empty here and filled per page below, the same shape `page_title` has.
        *
@@ -3380,12 +3391,12 @@ export class StorefrontHandler {
     /** The blog a page belongs to, as a breadcrumb and a feed name it. */
     const blogCrumb = (blog: { title: string; handle: string }) => ({
       name: blog.title,
-      url: `https://${shop.domain}${localeState.prefix}/blogs/${blog.handle}`,
+      url: `https://${shop.domain}${localeState.prefix}${asSent(`/blogs/${blog.handle}`)}`,
     });
 
     const listCrumb = (type: ContentTypeRow) => ({
       name: listTitleOf(type),
-      url: `https://${shop.domain}${localeState.prefix}${contentTypePath(type.settings.address ?? '')}`,
+      url: `https://${shop.domain}${localeState.prefix}${asSent(contentTypePath(type.settings.address ?? ''))}`,
     });
 
     switch (match.pageType) {
@@ -4272,6 +4283,7 @@ export class StorefrontHandler {
      * spent, so a shopper who mistypes their address does not also lose their
      * budget for the retry.
      */
+    // slow-pattern: the request is refused above FORM_TEXT_MAX characters, or EMAIL_MAX for an email.
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
       return this.said(store, locale, 422, 'storefront.error.emailRequired');
     }
@@ -4667,7 +4679,7 @@ export class StorefrontHandler {
     const handle =
       route.prefix === '' ? blog.handle : (addressed?.handles[locale] ?? addressed?.sourceHandle ?? blog.handle);
     const origin = `https://${store.primaryHost ?? shop.domain}`;
-    const pagePath = `${route.prefix}${canonicalPath({ ...match, handle })}`;
+    const pagePath = `${route.prefix}${asSent(canonicalPath({ ...match, handle }))}`;
 
     const articles = (await data.feedArticles?.(blog.id, FEED_LIMIT)) ?? [];
     const document = {
@@ -4686,7 +4698,7 @@ export class StorefrontHandler {
         id: `https://${shop.domain}/blogs/${blog.id}/${article.id}${
           route.prefix === '' ? '' : `?locale=${locale}`
         }`,
-        url: `${origin}${route.prefix}/blogs/${handle}/${article.handle}`,
+        url: `${origin}${pagePath}/${asSent(article.handle)}`,
         title: article.title,
         author: article.author ?? null,
         summary: article.excerpt ?? null,
@@ -4716,7 +4728,7 @@ export class StorefrontHandler {
     if (!type) return this.movedFeed(store, input, route, 'pages');
 
     const origin = `https://${store.primaryHost ?? shop.domain}`;
-    const pageUrl = `${origin}${route.prefix}${contentTypePath(type.settings.address ?? '')}`;
+    const pageUrl = `${origin}${route.prefix}${asSent(contentTypePath(type.settings.address ?? ''))}`;
     // Ids are the platform's own, for the reason a post's are.
     const idOf = (rest: string) =>
       `https://${shop.domain}/pages/${type.id}${rest}${route.prefix === '' ? '' : `?locale=${locale}`}`;
@@ -4732,7 +4744,7 @@ export class StorefrontHandler {
       entries: await Promise.all(
         entries.map(async (entry) => ({
           id: idOf(`/${entry.id}`),
-          url: `${pageUrl}/${entry.handle}`,
+          url: `${pageUrl}/${asSent(entry.handle)}`,
           title: entry.name,
           author: null,
           summary: entryListing(type, entry).description || null,
@@ -4759,7 +4771,7 @@ export class StorefrontHandler {
       route.prefix === '' ? null : await redirectFor(table, `${route.prefix}${page}`, '', live.translated);
     const moved = localised ?? (await redirectFor(table, page, '', live.own));
     const last = moved === null ? null : new RegExp(`^(?:/[a-z]{2,3}(?:-[a-z0-9]+)?)?/${under}/([^/?#]+)$`, 'i').exec(moved)?.[1];
-    if (!last || (under === 'pages' && !(await store.data.contentTypeAt(last)))) return text(404, 'Not found');
+    if (!last || (under === 'pages' && !(await store.data.contentTypeAt(handleInPath(last))))) return text(404, 'Not found');
     return {
       status: 301,
       headers: {

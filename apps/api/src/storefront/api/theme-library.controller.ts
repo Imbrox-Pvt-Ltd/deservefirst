@@ -35,7 +35,7 @@ export interface ThemeLibraryServices {
   renderProblems(storeId: string): Promise<readonly ThemeRenderProblem[]>;
   /** A link that shows this theme to whoever has it, for a limited time. */
   previewLink(storeId: string, themeId: string): Promise<string>;
-  suffixes(storeId: string, type: AlternateTemplateType): Promise<readonly string[]>;
+  suffixes(storeId: string, type: AlternateTemplateType | 'metaobject', contentType?: string): Promise<readonly string[]>;
   createTemplate(
     storeId: string,
     themeId: string,
@@ -168,8 +168,10 @@ export function themeLibraryController(services: ThemeLibraryServices): ModuleCo
       path: '/editor/templates',
       permission: 'store.themes.read',
       handle: async (request) => {
-        const type = kindFrom(request.query.get('type'));
-        return { type, suffixes: await services.suffixes(request.storeId, type) };
+        const asked = request.query.get('type');
+        const type = asked === 'metaobject' ? asked : kindFrom(asked);
+        const contentType = request.query.get('contentType') ?? undefined;
+        return { type, suffixes: await services.suffixes(request.storeId, type, contentType) };
       },
     },
     {

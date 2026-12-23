@@ -170,16 +170,27 @@ export function templateSuffixFrom(name: string): string | null {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+/, '')
     .slice(0, 40)
+    // slow-pattern: cut to 40 characters above.
     .replace(/-+$/, '');
   return suffix === '' ? null : suffix;
 }
 
-/** The suffixes a theme offers for one kind of record, in name order. */
-export function suffixesFor(type: AlternateTemplateType, paths: Iterable<string>): readonly string[] {
+/**
+ * The suffixes a theme offers for one kind of record, in name order.
+ *
+ * An entry may use its content type's own (`metaobject/recipe.wide`) or those
+ * for any type (`metaobject.wide`), which is also the order a page looks in.
+ */
+export function suffixesFor(
+  type: AlternateTemplateType | 'metaobject',
+  paths: Iterable<string>,
+  contentType?: string,
+): readonly string[] {
+  const names = contentType ? [type, `${type}/${contentType}`] : [type];
   const suffixes = new Set<string>();
   for (const path of paths) {
-    const match = /^templates\/([\w-]+)\.([\w-]+)\.(?:json|liquid)$/.exec(path);
-    if (match?.[1] === type && match[2]) suffixes.add(match[2]);
+    const match = /^templates\/([\w-]+(?:\/[\w-]+)?)\.([\w-]+)\.(?:json|liquid)$/.exec(path);
+    if (match?.[1] && names.includes(match[1]) && match[2]) suffixes.add(match[2]);
   }
   return [...suffixes].sort();
 }

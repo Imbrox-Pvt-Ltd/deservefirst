@@ -582,6 +582,10 @@ export const FR: Catalogue = {
   'state.code.recovery': 'Saisissez un code de récupération.',
   'state.code.rejected': 'Ce code n’a pas été accepté.',
   'state.name.required': 'Saisissez le nom que les marchands verront.',
+  'partner.error.createStore':
+    'Seul un propriétaire ou un administrateur de ce partenaire peut créer une boutique.',
+  'partner.error.notActive':
+    'Ce compte partenaire n’est pas actif : il ne peut pas créer de boutique.',
   'state.agreement.required': 'Acceptez l’entente de partenariat pour continuer.',
   'state.notFoundInStore': 'introuvable dans cette boutique',
   'state.extension.loadFailed': 'Cette extension n’a pas pu être chargée.',
@@ -676,7 +680,7 @@ export const FR: Catalogue = {
   'metaobject.displayName.help':
     'La valeur de ce champ identifie une entrée dans les listes.',
   'metaobject.locked.note':
-    'Un champ existant ne peut pas changer de format, et un nouveau champ ne peut pas être obligatoire dès le départ : des entrées deviendraient impossibles à enregistrer. Ajoutez-le facultatif, remplissez-le, puis rendez-le obligatoire.',
+    'Un champ ne peut changer de format que si toutes les valeurs déjà enregistrées conviennent au nouveau. Un nouveau champ ne peut pas être obligatoire dès le départ, car des entrées deviendraient impossibles à enregistrer : ajoutez-le facultatif, remplissez-le, puis rendez-le obligatoire.',
   'metaobject.fields': 'Champs',
   'metaobject.field.add': 'Ajouter un champ',
   'metaobject.field.name': 'Nom',
@@ -1478,7 +1482,9 @@ export const FR: Catalogue = {
   'themes.editor.removeBlockLong': 'Supprimer le bloc',
   'themes.editor.noSettings': 'Il n’y a rien à configurer ici.',
   'themes.editor.select': 'Sélectionnez une section ou un bloc pour le modifier. Vous pouvez aussi cliquer dessus dans l’aperçu.',
-  'themes.editor.conflictBody': 'Votre dernière modification n’a pas été appliquée. Rechargez pour voir la dernière version, puis refaites-la.',
+  'themes.editor.conflictBody': 'Votre dernière modification n’a pas été appliquée et se trouve toujours dans son champ. Copiez-la, rechargez pour voir la dernière version, puis refaites-la.',
+  'themes.editor.held': 'Certains réglages ne sont pas enregistrés. Ce que vous avez saisi y est toujours, avec la raison sous chacun.',
+  'themes.editor.heldShow': 'Afficher le premier',
   'themes.editor.reload': 'Recharger l’éditeur',
   'themes.editor.unreadableBody': 'Ces éléments ne sont pas configurables car leur schéma n’est pas valide : {names}. Le reste du thème fonctionne.',
   'themes.editor.noPreview': 'Ce modèle ne peut pas être prévisualisé',
@@ -3843,6 +3849,15 @@ export const FR: Catalogue = {
   // Contenu — aperçu, versions des articles, consultation seule
   'cms.preview': 'Aperçu',
   'cms.preview.saved': 'Aperçu de la version enregistrée',
+  // Ce que lit une personne sans droit de publication devant un contenu public.
+  'content.live.live':
+    'Ce contenu est en ligne : seule une personne autorisée à publier peut le modifier ou le supprimer. Vous pouvez le dupliquer et modifier la copie.',
+  'content.live.scheduled':
+    'Ce contenu sera mis en ligne automatiquement : seule une personne autorisée à publier peut le modifier ou le supprimer.',
+  'content.live.always':
+    'Ce contenu est en ligne dès son enregistrement : seule une personne autorisée à publier peut le modifier.',
+  'content.live.file':
+    'Ce fichier est affiché sur votre site : seule une personne autorisée à publier peut le modifier ou le supprimer.',
   'cms.readOnly.title': 'Vous pouvez consulter ce contenu, mais pas le modifier',
   'cms.readOnly.body':
     'Demandez à la personne qui gère les rôles de cette boutique l’autorisation de modifier le contenu.',
@@ -3917,12 +3932,17 @@ export const FR: Catalogue = {
   'metaobject.fieldType.file_reference': 'Fichier',
   'metaobject.fieldType.metaobject_reference': 'Entrée',
   'metaobject.fieldType.list.metaobject_reference': 'Liste d’entrées',
+  'contentType.held.title': 'Certaines modifications demandent le droit de publier',
+  'contentType.held.still':
+    'Vous pouvez toujours ajouter des champs, les réordonner et modifier leurs descriptions et leurs règles. Le reste, comme la suppression du type ou d’un champ, revient à une personne autorisée à publier.',
   'contentType.settings': 'Paramètres',
   'contentType.onStorefront': 'Afficher sur la boutique en ligne',
   'contentType.onStorefront.help': 'Les thèmes peuvent lire les entrées publiées, donc les visiteurs peuvent les voir. Désactivé, toutes les entrées restent privées.',
   'contentType.hasPages': 'Donner une page à chaque entrée',
   'contentType.hasPages.help': 'Les visiteurs peuvent ouvrir chaque entrée publiée, et une page les liste toutes.',
   'contentType.hasPages.private': 'Les pages restent fermées tant que ce type n’est pas affiché sur la boutique en ligne.',
+  'cms.redirect.tooLong': 'Aucune redirection n’est possible ici, car une adresse de plus de {max} caractères est trop longue. Les liens vers l’ancienne adresse cesseront de fonctionner.',
+  'cms.address.mixed': 'Un mot mélange ici des lettres latines et des lettres semblables d’un autre alphabet. C’est permis, mais difficile à retaper de mémoire.',
   'contentType.address': 'Adresse',
   'contentType.address.help': 'La liste se trouve à {path}, et chaque entrée en dessous.',
   'contentType.address.redirect': 'Rediriger les anciennes adresses',
@@ -4080,7 +4100,7 @@ export const FR: Catalogue = {
   'fieldRule.listMin': 'Nombre minimal de valeurs dans la liste',
   'fieldRule.listMax': 'Nombre maximal de valeurs dans la liste',
   'fieldRule.precision': 'Chiffres après la virgule',
-  'fieldRule.pattern': 'Modèle',
+  'fieldRule.pattern': 'Motif',
   'fieldRule.pattern.help': 'Une expression régulière, cherchée n’importe où dans le texte. Utilisez ^ et $ pour le texte entier : ^[A-Z]{3}$ correspond à trois majuscules.',
   'fieldRule.choices': 'Choix',
   'fieldRule.choices.help': 'Un par ligne, {max} au plus. On ne peut alors choisir que l’un d’eux.',
@@ -4361,7 +4381,7 @@ export const FR: Catalogue = {
   'content.error.displayName': 'Choisissez l’un des champs de ce type comme nom de ses entrées.',
   'content.error.setting': '« {setting} » ne peut pas être enregistré avec cette valeur.',
   'content.error.settingField': 'Choisissez un champ de ce type, du bon format, à la place de « {key} ».',
-  'content.error.typeAddress': 'L’adresse peut contenir des lettres minuscules, des chiffres et des traits d’union simples, {max} caractères au plus.',
+  'content.error.typeAddress': 'L’adresse peut contenir des lettres minuscules, des chiffres et des traits d’union simples : {max} caractères au plus, ou environ un tiers dans une écriture comme le japonais.',
   'content.error.typeAddressMissing': 'Il faut une adresse pour que les entrées aient des pages. Indiquez-la, ou désactivez les pages.',
   'content.error.pageAddressTaken': 'L’adresse « {address} » est déjà utilisée par le type de contenu « {name} ». Choisissez-en une autre.',
   'content.error.noEntryPages': 'Les entrées de « {type} » n’ont pas de page à prévisualiser. Activez d’abord les pages de ce type de contenu.',
@@ -4371,6 +4391,7 @@ export const FR: Catalogue = {
   'content.error.fieldLimit': 'Un type de contenu peut avoir {max} champs.',
   'content.error.typeInUse': 'Ce type compte maintenant {count} entrées. Rechargez la page pour les voir avant de le supprimer.',
   'content.error.fieldTypeInUse': 'Le format de « {field} » ne peut pas changer : ce type a encore des entrées ({count}).',
+  'content.error.fieldValuesDoNotFit': 'Rien n’a été modifié. Entrées dont la valeur dans « {field} » ne convient pas au nouveau format : {count}.',
   'content.error.fieldRequiredLate': '« {field} » ne peut pas encore être obligatoire : des entrées existent sans ce champ ({count}). Ajoutez-le comme facultatif, remplissez-le, puis rendez-le obligatoire.',
   'content.error.valueRequired': 'Remplissez « {field} ».',
   'content.error.wholeNumber': '« {field} » doit être un nombre entier.',
@@ -4489,4 +4510,15 @@ export const FR: Catalogue = {
   'bulkEdit.set.title': 'Modifier un champ des éléments sélectionnés ({count})',
   'bulkEdit.set.clear': 'Vider ce champ',
   'bulkEdit.set.help': 'Tous les éléments sélectionnés reçoivent cette valeur. Sans valeur, le champ est vidé.',
+
+  // Entrées des types de contenu : leur éditeur.
+  'entryEditor.handle.help': 'Les thèmes retrouvent cette entrée grâce à son identifiant.',
+  'entryEditor.copy': 'Copie de {name}',
+  'entryEditor.versions.note':
+    'La restauration ne rétablit que les champs. L’entrée conserve son adresse web, sa visibilité, sa date et son modèle. La version que vous quittez est conservée, vous pourrez donc y revenir.',
+  'entryEditor.translations.none':
+    'Cette boutique publie uniquement en {language}. Ajoutez une autre langue dans les paramètres pour traduire cette entrée.',
+  'entryEditor.keepAsDraft': 'Enregistrer mon texte dans un nouveau brouillon',
+  'entryEditor.hide.title': 'Masquer cette entrée ?',
+  'entryEditor.hide.action': 'Masquer et enregistrer',
 };

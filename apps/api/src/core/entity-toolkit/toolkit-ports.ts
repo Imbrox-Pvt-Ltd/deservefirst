@@ -11,7 +11,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import type { UserId } from '@deservefirst/contracts';
+import { freeHandle, handleFrom, type UserId } from '@deservefirst/contracts';
 
 import type { EventBus } from '../event-bus/event-bus';
 import { disambiguateHandle, slugifyHandle } from './base-entity';
@@ -59,6 +59,8 @@ export interface ToolkitPortsOptions {
    */
   readonly ownerTable?: string;
   readonly now?: () => Date;
+  /** Addresses keep the letters of every script; see `handles.ts` in contracts. Products do not yet. */
+  readonly anyScript?: boolean;
 }
 
 /**
@@ -85,8 +87,8 @@ export function createToolkitPorts(options: ToolkitPortsOptions): ToolkitPorts {
   const query = new Query(options.executor, dialect, { storeScopedTables: [table] });
 
   return {
-    slugify: slugifyHandle,
-    disambiguate: disambiguateHandle,
+    slugify: options.anyScript ? (text) => handleFrom(text) : slugifyHandle,
+    disambiguate: options.anyScript ? (base, taken) => freeHandle(base, taken) : disambiguateHandle,
     newId: () => randomUUID(),
     now,
 

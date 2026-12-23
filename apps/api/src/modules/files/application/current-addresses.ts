@@ -22,6 +22,7 @@ export async function withCurrentVersions(text: string, storeId: string, version
   const versions = await versionsOf(ids);
   // `storeId` is already known to be an identifier: an id was just found under it.
   return text.replace(
+    // pattern-from: a store id we made.
     new RegExp(`(/files/${storeId}/files/([0-9a-f-]{36})-[A-Za-z0-9._-]*\\?v=)[0-9a-f]+`, 'g'),
     (address, before: string, id: string) => (versions.has(id) ? `${before}${versions.get(id)}` : address),
   );

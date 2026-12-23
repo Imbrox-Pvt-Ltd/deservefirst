@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { chmod, mkdtemp, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { ROOT } from '../../../apps/api/tests/stack.mjs';
-import { checkFolder, checkSettings, inspectDeployment, runDeploymentDoctor, sameSite } from '../src/deployment-doctor.mjs';
+import { checkFolder, checkSettings, connectionsAllowed, inspectDeployment, runDeploymentDoctor, sameSite } from '../src/deployment-doctor.mjs';
 import { migrate } from '../src/migrate.mjs';
 
 const require = createRequire(import.meta.url);
@@ -154,6 +154,30 @@ test('the folder uploads wait in must be writable and hold the largest video', a
   assert.equal(said.level, 'problem', 'and the whole check asks about it');
 });
 
+test('a database that allows fewer connections than the API opens is worth a warning', () => {
+  assert.equal(connectionsAllowed(27, 151, 0).level, 'ok');
+  assert.equal(connectionsAllowed(27, 37, 0).level, 'ok');
+  assert.match(connectionsAllowed(27, 30, 0).detail, /up to 27, .* allows 30\. .* Raise max_connections to 37 /);
+  const one = connectionsAllowed(27, 151, 20);
+  assert.equal(one.level, 'warning');
+  assert.match(one.detail, /allows 20\. .* Raise max_user_connections to 37 /);
+});
+
+test('every database pool the API opens has a limit, and all of them are counted', () => {
+  const calls = globSync('apps/api/src/**/*.ts', { cwd: ROOT }).flatMap((file) =>
+    [...readFileSync(join(ROOT, file), 'utf8').matchAll(/await createMysqlPool\(([^;]*)\);/g)].map(([, given]) => [
+      file.split('/').pop(), ...(given.match(/\b[A-Z_]+_CONNECTIONS\b/g) ?? ['no limit']),
+    ].join(' ')),
+  );
+  // One more pool here is one more to count in `mostConnections`.
+  assert.deepEqual(calls.sort(), [
+    'composition-root.ts RENDER_THREAD_CONNECTIONS API_CONNECTIONS',
+    'shard-directory-store.ts DIRECTORY_CONNECTIONS',
+  ]);
+  const { mostConnections } = require(join(ROOT, 'apps/api/dist/core/database/mysql-executor.js'));
+  assert.equal(mostConnections(4), 27);
+});
+
 test('the database is read and left as it was', { skip: process.env.DATABASE_URL ? false : 'set DATABASE_URL' }, async (t) => {
   const { createMysqlPool } = require(join(ROOT, 'apps/api/dist/core/database/mysql-executor.js'));
   const address = new URL(process.env.DATABASE_URL);
@@ -177,6 +201,7 @@ test('the database is read and left as it was', { skip: process.env.DATABASE_URL
       .join('\n');
 
   assert.match(await says('Migrations'), /^problem Not applied: 0001/);
+  assert.match(await says('Database connections'), /^(ok|warning) The API opens up to \d+, and the database allows \d+/);
   assert.equal((await pool.query('SHOW TABLES'))[0].length, 0, 'an empty database is still empty');
 
   await migrate(ROOT, { url });

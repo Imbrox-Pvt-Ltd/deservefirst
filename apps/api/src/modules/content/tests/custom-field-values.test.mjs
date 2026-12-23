@@ -220,7 +220,7 @@ test('a page: a field alone makes a version, a stale save stores nothing, a rest
   assert.deepEqual(await service.fieldsOf('p1'), { 'custom.line': 'first' });
 });
 
-test('an entry’s rich text is cleaned, and its address must be one a reader can follow', () => {
+test('an entry’s rich text is cleaned, and its address must be one a reader can follow', async () => {
   const type = {
     id: 't', type: 'person', name: 'Person', description: null, displayNameKey: null, version: 1,
     fields: [
@@ -228,12 +228,12 @@ test('an entry’s rich text is cleaned, and its address must be one a reader ca
       { key: 'site', name: 'Site', type: 'url', required: false, description: null },
     ],
   };
-  const clean = checkedEntryValues(type, { bio: '<p>Hi<script>x()</script></p>', site: 'https://a.test' });
+  const clean = await checkedEntryValues(type, { bio: '<p>Hi<script>x()</script></p>', site: 'https://a.test' });
   assert.equal(clean.bio.includes('script'), false);
   assert.equal(clean.site, 'https://a.test');
 
-  assert.doesNotThrow(() => checkedEntryValues(type, { site: 'mailto:a@b.test' }));
-  assert.throws(() => checkedEntryValues(type, { site: 'javascript:alert(1)' }), (error) =>
+  await assert.doesNotReject( checkedEntryValues(type, { site: 'mailto:a@b.test' }));
+  await assert.rejects(checkedEntryValues(type, { site: 'javascript:alert(1)' }), (error) =>
     error.reason === 'customField.error.url' && error.field === 'values.site');
 });
 

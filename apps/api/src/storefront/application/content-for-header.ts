@@ -27,6 +27,9 @@
  * Layer: application.
  */
 
+import { stripTags } from '@deservefirst/contracts';
+
+
 import { escapeHtml } from '../engine';
 import { renderThemeGlobal, type ThemeGlobalFacts } from '../domain/theme-global';
 
@@ -133,6 +136,7 @@ export function withTitleFallback(html: string, title: string, shopName: string)
    * still better than dropping it: browsers recover, and a title in an odd
    * place is read while a missing one is not.
    */
+  // slow-pattern: a page we rendered, at most LARGEST_PAGE, on a render thread that is stopped when it takes too long.
   const head = /<head[^>]*>/i.exec(html);
   if (!head) return tag + html;
 
@@ -151,7 +155,7 @@ export function withTitleFallback(html: string, title: string, shopName: string)
  * "the produ".
  */
 export function summarise(text: string, limit = 160): string {
-  const clean = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  const clean = stripTags(text, ' ').replace(/\s+/g, ' ').trim();
   if (clean.length <= limit) return clean;
   const cut = clean.slice(0, limit);
   const lastSpace = cut.lastIndexOf(' ');

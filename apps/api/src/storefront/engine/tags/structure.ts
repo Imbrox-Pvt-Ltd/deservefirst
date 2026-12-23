@@ -43,6 +43,7 @@ const paginateTag: TagDefinition = {
      * to nothing: the body iterated an empty list and the page rendered no
      * products, with no error anywhere.
      */
+    // slow-pattern: on a render thread, which is stopped when a page takes too long.
     const match = /^(.+?)\s+by\s+(\S+)\s*$/.exec(args.trim());
     const expression = (match?.[1] ?? args).trim();
 

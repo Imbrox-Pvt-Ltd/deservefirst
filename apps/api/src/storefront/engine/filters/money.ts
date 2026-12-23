@@ -49,6 +49,7 @@ const PLACEHOLDERS: Readonly<
  */
 function group(whole: string, separator: string): string {
   if (separator === '') return whole;
+  // slow-pattern: on a render thread, which is stopped when a page takes too long.
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, separator);
 }
 

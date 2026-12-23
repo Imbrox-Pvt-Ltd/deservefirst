@@ -9,6 +9,9 @@
  * Layer: domain (pure).
  */
 
+import { handleInPath } from './handle-in-path';
+import { asSent } from './redirects';
+
 /** The post a comment URL is about, with any language prefix already removed. */
 export interface CommentTarget {
   readonly blogHandle: string;
@@ -19,8 +22,8 @@ export interface CommentTarget {
 export function commentTargetOf(path: string): CommentTarget | null {
   const match = /^\/blogs\/([^/]+)\/([^/]+)\/comments\/?$/.exec(path);
   if (!match) return null;
-  const [, blogHandle, articleHandle] = match as unknown as [string, string, string];
-  return { blogHandle, articleHandle, articlePath: `/blogs/${blogHandle}/${articleHandle}` };
+  const [blogHandle, articleHandle] = [match[1]!, match[2]!].map(handleInPath) as [string, string];
+  return { blogHandle, articleHandle, articlePath: asSent(`/blogs/${blogHandle}/${articleHandle}`) };
 }
 
 /**

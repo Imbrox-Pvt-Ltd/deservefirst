@@ -136,5 +136,6 @@ export function renderRobots(options: RobotsOptions = {}): string {
   }
 
   // A single trailing newline, however the branches above left things.
+  // slow-pattern: no two empty lines are joined above.
   return `${lines.join('\n').replace(/\n+$/, '')}\n`;
 }

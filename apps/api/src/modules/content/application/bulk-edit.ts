@@ -7,7 +7,7 @@
  * Layer: application.
  */
 
-import { StaleWriteError } from '../../../core/entity-toolkit';
+import { assertMayChangeLive, mayPublish, StaleWriteError, type Reach } from '../../../core/entity-toolkit';
 import { ContentInvariantError, shownValues } from '../domain';
 import { publishNotAllowed, type Actor, type BlogPostService } from './blog-post-service';
 import { eachOf, type BulkResult } from './bulk';
@@ -25,6 +25,9 @@ export interface BulkEdit {
   readonly value?: unknown;
 }
 
+/** Whether they may publish is always stated, never assumed. */
+type BulkActor = Actor & { readonly canPublish: boolean };
+
 export interface BulkEditServices {
   readonly metaobjects: MetaobjectService;
   readonly blogPosts: BlogPostService;
@@ -32,7 +35,7 @@ export interface BulkEditServices {
   readonly now?: () => Date;
 }
 
-export async function bulkEdit(services: BulkEditServices, edit: BulkEdit, actor: Actor): Promise<BulkResult> {
+export async function bulkEdit(services: BulkEditServices, edit: BulkEdit, actor: BulkActor): Promise<BulkResult> {
   const versions = new Map(edit.items.map(({ id, version }) => [id, version]));
   const field = edit.field?.trim() ?? '';
   if (edit.action === 'set' && field === '') {
@@ -49,11 +52,15 @@ function assertSeen(name: string, id: string, seen: number, now: number): void {
   if (seen !== now) throw new StaleWriteError(name, id, seen, now);
 }
 
-const actions: Record<BulkEdit['kind'], (services: BulkEditServices, edit: BulkEdit, field: string, actor: Actor) => Act> = {
+/** What readers see, or will by itself, takes the right to publish. Entries ask this of themselves. */
+const assertMayChange = (actor: BulkActor, reach: Reach): void =>
+  assertMayChangeLive(actor, reach);
+
+const actions: Record<BulkEdit['kind'], (services: BulkEditServices, edit: BulkEdit, field: string, actor: BulkActor) => Act> = {
   entry: ({ metaobjects, now }, { action, value }, field, actor) => async (id, version) => {
     const { definition, entry } = await metaobjects.getEntry(id);
     assertSeen('MetaobjectEntry', id, version, entry.version);
-    if (action === 'delete') return metaobjects.deleteEntry(id);
+    if (action === 'delete') return metaobjects.deleteEntry(id, actor);
     if (action === 'publish' && metaobjects.isLive(entry)) return;
     if (action === 'hide' && entry.status === 'draft') return;
     await metaobjects.updateEntry(
@@ -69,6 +76,7 @@ const actions: Record<BulkEdit['kind'], (services: BulkEditServices, edit: BulkE
   article: ({ blogPosts, now }, { action, value }, field, actor) => async (id, version) => {
     const post = await blogPosts.get(id);
     assertSeen('BlogPost', id, version, post.version);
+    assertMayChange(actor, blogPosts.isLive(post) ? 'live' : post.status === 'published' ? 'scheduled' : 'draft');
     if (action === 'delete') return blogPosts.delete(id);
     if (action === 'publish' && blogPosts.isLive(post)) return;
     if (action === 'hide' && post.status === 'draft') return;
@@ -78,13 +86,14 @@ const actions: Record<BulkEdit['kind'], (services: BulkEditServices, edit: BulkE
   page: ({ pages }, { action, value }, field, actor) => async (id, version) => {
     const page = await pages.get(id);
     assertSeen('Page', id, version, page.version);
+    assertMayChange(actor, page.status === 'published' ? 'live' : page.scheduledAt ? 'scheduled' : 'draft');
     if (action === 'delete') return pages.delete(id);
     if (action === 'set') {
       await pages.update(id, version, { fields: { [field]: value ?? null } }, actor.userId, actor);
       return;
     }
     // A page's status has a route of its own, which asks for this before the service is reached.
-    if (actor.canPublish === false) throw publishNotAllowed();
+    if (!mayPublish(actor)) throw publishNotAllowed();
     const status = action === 'publish' ? 'published' : 'draft';
     if (page.status !== status) await pages.setStatus(id, version, status);
     // A scheduled page is a draft already. Hiding it means it stays hidden.

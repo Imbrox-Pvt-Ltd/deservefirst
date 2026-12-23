@@ -24,6 +24,7 @@ import { Query, col, compare, exists, jsonHas, jsonWithout, now } from '../../..
 import { randomUUID } from 'node:crypto';
 import type { PageRevision } from '../application';
 import { snapshotFrom } from './field-snapshot';
+import { changeFieldTypes, whileTypeStands } from './sql-field-type-change';
 import { requireStoreContext } from '../../../core/tenant-context';
 import type { ListRefinement, QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
@@ -34,7 +35,9 @@ import {
   metaobjectEntryResource,
   pageResource,
 } from '../contracts';
+import { StaleWriteError } from '../../../core/entity-toolkit';
 import type {
+  FieldTypeChange,
   Policy,
   PolicyKind,
   Menu,
@@ -452,6 +455,17 @@ export class SqlDefinitionRepository
     };
   }
 
+  /** The same write as `update`, as a part of somebody's transaction. */
+  async updateWithin(tx: Query, entity: MetaobjectDefinition, expectedVersion: number): Promise<void> {
+    const affected = await tx
+      .table(this.tableName)
+      .where('id', entity.id)
+      .where('version', expectedVersion)
+      .whereNull('deleted_at')
+      .update({ ...(this.toColumns(entity) as Record<string, never>), version: entity.version, updated_at: now() });
+    if (affected === 0) throw new StaleWriteError(this.resource.name, entity.id, expectedVersion, entity.version);
+  }
+
   async count(): Promise<number> {
     return this.adapter.table(this.tableName).whereNull('deleted_at').count();
   }
@@ -547,6 +561,43 @@ export class SqlEntryRepository
     };
   }
 
+  /** Tables an entry is written together with. */
+  private get withItsType(): Query {
+    return new Query(this.executor, this.dialect, { storeScopedTables: [this.tableName, 'metaobject_definitions'] });
+  }
+
+  override async insert(entry: MetaobjectEntry, checkedAgainst: readonly MetaobjectFieldDefinition[] = []): Promise<MetaobjectEntry> {
+    return whileTypeStands(this.withItsType, entry, checkedAgainst, async (tx) => {
+      await tx.table(this.tableName).insert([{ id: entry.id, ...(this.toColumns(entry) as Record<string, never>), version: entry.version }]);
+      return entry;
+    });
+  }
+
+  override async update(
+    entry: MetaobjectEntry,
+    expectedVersion: number,
+    checkedAgainst: readonly MetaobjectFieldDefinition[] = [],
+  ): Promise<MetaobjectEntry> {
+    return whileTypeStands(this.withItsType, entry, checkedAgainst, async (tx) => {
+      const affected = await tx
+        .table(this.tableName)
+        .where('id', entry.id)
+        .where('version', expectedVersion)
+        .whereNull('deleted_at')
+        .update({ ...(this.toColumns(entry) as Record<string, never>), version: entry.version, updated_at: now() });
+      if (affected === 0) throw new StaleWriteError(this.resource.name, entry.id, expectedVersion, entry.version);
+      return entry;
+    });
+  }
+
+  async changeFieldTypes(next: MetaobjectDefinition, expectedVersion: number, changes: readonly FieldTypeChange[]) {
+    const types = new SqlDefinitionRepository(this.executor, this.dialect);
+    return changeFieldTypes(this.withItsType, next, changes, {
+      toEntry: (row) => this.toDomain(row as EntryRow),
+      writeType: (tx) => types.updateWithin(tx, next, expectedVersion),
+    });
+  }
+
   /**
    * Entries of one type. The definition filter is applied here rather than left
    * to the caller: an entry list that accidentally spanned two types would
@@ -568,6 +619,13 @@ export class SqlEntryRepository
       .where('definition_id', definitionId)
       .whereNull('deleted_at')
       .count();
+  }
+
+  async reachOf(definitionId: string, at: Date): Promise<'live' | 'scheduled' | 'draft'> {
+    const published = () =>
+      this.adapter.table(this.tableName).where('definition_id', definitionId).where('status', 'published').whereNull('deleted_at');
+    const [all, toCome] = await Promise.all([published().count(), published().where('published_at', '>', at).count()]);
+    return all > toCome ? 'live' : toCome > 0 ? 'scheduled' : 'draft';
   }
 
   /** This store's entries among these ids. A deleted one is not among them. */
@@ -621,30 +679,6 @@ export class SqlEntryRepository
       .update({ deleted_at: now(), handle: null });
   }
 
-  /** One row at a time, and only while nobody else has, as posts are claimed. */
-  async claimNewlyVisible(at: Date, limit = 200): Promise<readonly MetaobjectEntry[]> {
-    const rows = await this.adapter
-      .table<EntryRow>(this.tableName)
-      .where('status', 'published')
-      .whereNull('announced_at')
-      .whereNotNull('published_at')
-      .where('published_at', '<=', at)
-      .whereNull('deleted_at')
-      .orderBy('published_at', 'ASC')
-      .limit(limit)
-      .get();
-    const claimed: MetaobjectEntry[] = [];
-    for (const row of rows) {
-      const affected = await this.adapter
-        .table(this.tableName)
-        .where('id', row.id)
-        .whereNull('announced_at')
-        .update({ announced_at: at });
-      if (affected > 0) claimed.push(this.toDomain(row));
-    }
-    return claimed;
-  }
-
   async countHolding(definitionId: string, key: string): Promise<number> {
     return this.adapter
       .table(this.tableName)
@@ -672,6 +706,30 @@ export class SqlEntryRepository
       .update(gone);
   }
 
+  /** One row at a time, and only while nobody else has, as posts are claimed. */
+  async claimNewlyVisible(at: Date, limit = 200): Promise<readonly MetaobjectEntry[]> {
+    const rows = await this.adapter
+      .table<EntryRow>(this.tableName)
+      .where('status', 'published')
+      .whereNull('announced_at')
+      .whereNotNull('published_at')
+      .where('published_at', '<=', at)
+      .whereNull('deleted_at')
+      .orderBy('published_at', 'ASC')
+      .limit(limit)
+      .get();
+    const claimed: MetaobjectEntry[] = [];
+    for (const row of rows) {
+      const affected = await this.adapter
+        .table(this.tableName)
+        .where('id', row.id)
+        .whereNull('announced_at')
+        .update({ announced_at: at });
+      if (affected > 0) claimed.push(this.toDomain(row));
+    }
+    return claimed;
+  }
+
   async softDeleteAllOf(definitionId: string): Promise<void> {
     await this.adapter
       .table(this.tableName)
@@ -686,6 +744,7 @@ export * from './sql-field-lists';
 export * from './sql-seo.repository';
 export * from './sql-blog.repository';
 export * from './sql-blog-post-parts.repository';
+export * from './sql-entry-revisions.repository';
 export * from './sql-blog-addresses.repository';
 export * from './sql-comment.repository';
 export * from './comment-ip-hash';

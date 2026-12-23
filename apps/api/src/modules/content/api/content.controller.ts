@@ -23,7 +23,7 @@ import type {
 } from '../application';
 import { entryReferences, referenceLabels } from '../application';
 import { acceptOnly, fieldReader, fieldValuesFrom, listOf, refusePageStatus } from './accept';
-import { actorOf, blogRoutes, previewLink, yesNo, type BlogServices } from './blog.routes';
+import { actorOf, blogRoutes, listingFrom, previewLink, yesNo, type BlogServices } from './blog.routes';
 import { customFieldRoutes, type RecordLookup } from './custom-field.routes';
 import { entryHistoryRoutes } from './entry-history.routes';
 import { entryImportRoutes } from './entry-import.routes';
@@ -45,7 +45,7 @@ import {
   type MetaobjectEntry,
   type Page,
 } from '../domain';
-import { type FieldOwner, parseListQuery, storefrontPaths, RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
+import { entryPath, type FieldOwner, parseListQuery, publishesPages, storefrontPaths, RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
 
 export interface EntryUse {
   readonly kind: string;
@@ -565,7 +565,7 @@ export function contentController(services: ContentServices): ModuleController {
             displayNameKey: body.displayNameKey as string | null | undefined,
             settings: settingsFrom(body.settings),
             createRedirects: yesNo(body, 'createRedirects'),
-          }),
+          }, actorOf(request)),
         );
       },
     },
@@ -576,7 +576,7 @@ export function contentController(services: ContentServices): ModuleController {
       permission: 'content.definitions.manage',
       handle: async (request) => {
         const seen = request.query.get('entries');
-        await metaobjects.deleteDefinition(request.params.id!, seen !== null && /^\d+$/.test(seen) ? Number(seen) : -1);
+        await metaobjects.deleteDefinition(request.params.id!, seen !== null && /^\d+$/.test(seen) ? Number(seen) : -1, actorOf(request));
         return { deleted: true };
       },
     },
@@ -589,7 +589,10 @@ export function contentController(services: ContentServices): ModuleController {
       handle: async (request) => {
         const typeId = request.params.id!;
         const { query, ...narrowed } = await services.fieldLists.refine({ kind: 'entry', typeId }, parseListQuery(request.query));
-        const { definition, entries, total } = await metaobjects.listEntries(typeId, query, narrowed);
+        const [{ definition, entries, total }, reach] = await Promise.all([
+          metaobjects.listEntries(typeId, query, narrowed),
+          metaobjects.reachOfType(typeId),
+        ]);
         return {
           definition: toDefinitionDto(definition),
           entries: entries.nodes.map((entry) => toEntryDto(definition, entry)),
@@ -598,6 +601,8 @@ export function contentController(services: ContentServices): ModuleController {
           ...(entries.totalCount === undefined ? {} : { matching: entries.totalCount }),
           /** Of the whole type, whatever the list was narrowed to. */
           total,
+          /** `live` or `scheduled` when readers have entries of it, or will: some changes then take the right to publish. */
+          reach,
         };
       },
     },
@@ -614,9 +619,15 @@ export function contentController(services: ContentServices): ModuleController {
           file: fileLabel,
           records: (kind, ids) => services.recordLabels.named(kind, ids),
         }, fieldReader(request));
+        const { settings } = definition;
         return {
           definition: toDefinitionDto(definition),
           entry: toEntryDto(definition, entry),
+          /** Where readers see it now, or null when they do not. */
+          previewUrl:
+            publishesPages(settings) && metaobjects.isLive(entry) && services.storefrontUrlFor
+              ? await services.storefrontUrlFor(request.storeId as string, entryPath(settings.address, entry.handle))
+              : null,
           ...named,
         };
       },
@@ -633,6 +644,7 @@ export function contentController(services: ContentServices): ModuleController {
           definitionId: String(body.definitionId ?? ''),
           handle: body.handle === undefined ? undefined : String(body.handle),
           values: fieldValuesFrom(body.values, 'values') ?? {},
+          seo: listingFrom(body.seo),
           ...(await visibilityOf(request)),
         }, actorOf(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
@@ -658,6 +670,7 @@ export function contentController(services: ContentServices): ModuleController {
         const entry = await metaobjects.updateEntry(request.params.id!, expectedVersion(request), {
           values: fieldValuesFrom(body.values, 'values'),
           handle: body.handle === undefined ? undefined : String(body.handle),
+          seo: listingFrom(body.seo),
           createRedirect: yesNo(body, 'createRedirect'),
           ...(await visibilityOf(request)),
         }, actorOf(request));
@@ -669,12 +682,12 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/metaobjects/:id',
       permission: 'content.manage',
       handle: async (request) => {
-        await metaobjects.deleteEntry(request.params.id!);
+        await metaobjects.deleteEntry(request.params.id!, actorOf(request));
         return { deleted: true };
       },
     },
     ...entryIndexRoutes(services),
-    ...entryHistoryRoutes(services),
+    ...entryHistoryRoutes(services, toEntryDto, async (request) => (await visibilityOf(request)).templateSuffix),
     ...entryImportRoutes(services),
     ...entryPageRoutes(services),
   ]);

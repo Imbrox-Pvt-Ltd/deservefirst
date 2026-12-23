@@ -32,6 +32,23 @@ test('a megabyte of Japanese is saved whole', async () => {
   assert.equal(asked[0].body.body, body);
 });
 
+test('a field with a name of the merchant’s own may be as long as the API lets it', async () => {
+  const story = 'a'.repeat(1_000_000);
+  const fields = (story) => ({ story });
+  const patch = (story) => ({ values: { story } });
+  for (const [kind, ofStory, ...args] of [
+    ['entry', patch, target], ['entry', patch, null], ['entryCopy', patch, 'e1'],
+    ['translations', fields, 'blog_posts', 'p1', 'fr'], ['policyTranslations', fields, 'refund', 'fr'],
+  ]) {
+    api(({ method }) => (method === 'GET' ? null : { id: 'e1' }));
+    assert.equal((await saveLongText('shop', kind, ...args, ofStory(story), null)).ok, true, kind);
+    assert.equal(asked.find(({ method }) => method !== 'GET').body.values.story, story, kind);
+    api(({ method }) => (method === 'GET' ? null : { id: 'e1' }));
+    assert.equal((await saveLongText('shop', kind, ...args, ofStory(story.repeat(2)), null)).reason, 'error.textTooLong', kind);
+    assert.equal(asked.length, 0, kind);
+  }
+});
+
 test('the route stops at its own limit, and runs only what it names', async () => {
   api(() => ({}));
   assert.equal((await send('x'.repeat(3 * 1024 * 1024))).status, 413);

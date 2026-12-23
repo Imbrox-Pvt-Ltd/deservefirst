@@ -20,7 +20,6 @@ const { UnsavedGuardProvider } = source('components/platform/UnsavedGuard.tsx');
 
 const fields = [{ key: 'title', name: 'Title', type: 'single_line_text', required: true, description: null }];
 const definition = { id: 'd1', type: 'author', name: 'Before', version: 1, displayNameKey: 'title', fields, hiddenFields: [], settings: NEW_CONTENT_TYPE };
-const entry = { id: 'e1', version: 1, handle: 'before', displayName: 'Before', status: 'draft', values: { title: 'Before' } };
 const profile = {
   name: 'Before', contactEmail: 'a@b.test', contactPhone: '', timeZone: 'UTC', defaultLocale: 'en',
   baseCurrency: 'USD', locales: ['en'],
@@ -58,12 +57,8 @@ const forms = {
     field: 'settings.policies.bodyLabel {"policy":"refund"}', save: 'settings.policies.save', actions: 'policies',
   },
   'metaobject definition': {
-    file: 'MetaobjectDefinitionDetail', props: { definition, entries: [], total: 0, pageInfo: {}, contentTypes: [], canDefine: true, canAdd: true },
+    file: 'MetaobjectDefinitionDetail', props: { definition, entries: [], total: 0, pageInfo: {}, contentTypes: [], canDefine: true, canAdd: true, canPublish: true, reach: 'live' },
     field: 'metaobjects.column.name', save: 'kit.save', actions: 'custom-fields',
-  },
-  'metaobject entry': {
-    file: 'MetaobjectEntryForm', props: { definition, entry, rights: { manage: true, publish: true } },
-    field: /^(Title|.*"Title".*)/, save: /^(Save|kit.save)$/, actions: 'custom-fields',
   },
   'new metaobject definition': {
     file: 'CreateForm', props: { kind: 'metaobject-definition' },

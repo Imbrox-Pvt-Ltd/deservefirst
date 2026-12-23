@@ -16,6 +16,7 @@ import { mysqlDialect } from '../dist/core/list-engine/dialect.js';
 import { Query } from '../dist/core/query/index.js';
 import { entriesOf, entryAt, typeAt, typeNamed } from '../dist/storefront/infrastructure/sql-content-types.js';
 import { publishedEntries } from '../dist/storefront/infrastructure/sql-custom-data.js';
+import { inviteAuthor, inviteWith } from './colleagues.mjs';
 import { forgetContentTypes, OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
 
 const HERE = 'seed-store-us';
@@ -58,21 +59,6 @@ const ok = async (call, ...asked) => {
   return answer.data;
 };
 
-const inviteAuthor = async () => {
-  const email = `author-${run}@staff.test`;
-  const { roles } = await ok(owner, 'GET', '/auth/organization/users');
-  const role = roles.find(({ preset }) => preset === 'blog-author');
-  assert.ok(role, `no author among ${roles.map(({ name }) => name).join(', ')}`);
-  await ok(owner, 'POST', '/auth/organization/invitations', { email, roleId: role.id, storeIds: [HERE] });
-  const { messages } = await ok(owner, 'GET', '/dev/mail?limit=100');
-  const mail = messages.find(({ to }) => JSON.stringify(to).includes(email));
-  const token = /token=([A-Za-z0-9_-]+)/.exec(JSON.stringify(mail))[1];
-  await ok((...asked) => ask(null, ...asked), 'POST', '/auth/invitations/accept', {
-    token, password: PASSWORD, firstName: 'Ada', lastName: 'Writer', locale: 'en',
-  });
-  return signIn(email, HERE);
-};
-
 let made = 0;
 const newType = (more = {}, call = owner) =>
   ok(call, 'POST', '/content/metaobject-definitions', {
@@ -90,7 +76,8 @@ before(async () => {
   pool = await createMysqlPool(api.database);
   query = new Query(new MysqlExecutor({ pool }), mysqlDialect, { storeScopedTables: [] });
   owner = await signIn('dev@acme.test', HERE);
-  author = await inviteAuthor();
+  const { email } = await inviteAuthor(owner, { ask: (method, path, body, call) => ok(call, method, path, body), storeId: HERE, run });
+  author = await signIn(email, HERE);
 });
 
 after(async () => {
@@ -114,7 +101,10 @@ test('an author writes an entry and only an editor shows it to visitors', { skip
   const live = await ok(owner, 'PATCH', path, { version: entry.version, status: 'published' });
   assert.equal(await seen(entry.id), true);
   assert.equal((await author('PATCH', path, { version: live.version, status: 'draft' })).status, 403);
-  await ok(author, 'PATCH', path, { version: live.version, values: { name: 'Better pie' } });
+  const reworded = { version: live.version, values: { name: 'Better pie' } };
+  const kept = await author('PATCH', path, reworded);
+  assert.deepEqual([kept.status, kept.error.reason], [403, 'content.live.live']);
+  await ok(owner, 'PATCH', path, reworded);
   assert.equal(await seen(entry.id), true);
 });
 
@@ -200,7 +190,8 @@ test('deleting frees the names, needs the right count, and reaches no other stor
     assert.deepEqual([refused.status, refused.error.reason, refused.error.params.count], [422, 'content.error.typeInUse', 1]);
   }
 
-  await ok(author, 'DELETE', `/content/metaobjects/${entry.id}`);
+  assert.equal((await author('DELETE', `/content/metaobjects/${entry.id}`)).error.reason, 'content.live.live');
+  await ok(owner, 'DELETE', `/content/metaobjects/${entry.id}`);
   assert.deepEqual(await publishedEntries(query, HERE, [entry.id]), []);
   assert.equal((await newEntry(type.id, 'Pie')).handle, entry.handle);
 
@@ -227,4 +218,54 @@ test('an author prepares an entry’s page, and what belongs to the type is not 
     ['POST', `${entryPath}/preview-link`, {}], ['GET', `${entryPath}/seo`], ['PATCH', `${entryPath}/seo`, seo],
     ['GET', `${entryPath}/translations`], ['GET', `${typePath}/seo`], ['PATCH', `${typePath}/seo`, seo], ['GET', `${typePath}/translations`],
   ]) assert.equal((await elsewhere(method, path, body)).status, 404, `${method} ${path}`);
+});
+
+test('somebody who manages types and may not publish leaves alone what visitors see of one', { skip }, async () => {
+  const role = await ok(owner, 'POST', '/auth/organization/roles', {
+    name: `Types ${run}`, permissions: ['store.read', 'content.read', 'content.manage', 'content.definitions.manage'],
+  });
+  const people = { ask: (method, path, body, call) => ok(call, method, path, body), storeId: HERE, run, as: 'types' };
+  const manager = await signIn((await inviteWith(owner, role.id, people)).email, HERE);
+
+  const field = (key, more = {}) => ({ key, name: key, type: 'single_line_text', ...more });
+  for (const [when, reason] of [[{}, 'content.live.always'], [{ publishedAt: '2099-01-01T00:00:00Z' }, 'content.live.scheduled']]) {
+    const type = await newType({ fields: ['name', 'note', 'old'].map((key) => field(key)), settings: { hasPages: true, onStorefront: true, address: `held-${run}-${made}` } }, manager);
+    const path = `/content/metaobject-definitions/${type.id}`;
+    const read = async () => ok(owner, 'GET', `${path}/detail`);
+    const change = async (patch, call = manager) => call('PATCH', path, { version: (await read()).version, ...patch });
+    const entry = await newEntry(type.id, 'Pie', { values: { name: 'Pie', note: 'n', old: 'x' } }, manager);
+    // Drafts alone: the type is theirs to change.
+    await ok(manager, 'PATCH', path, { version: 1, settings: { listTitle: 'Dishes' } });
+    assert.equal((await ok(manager, 'GET', `${path}/entries`)).reach, 'draft');
+    await ok(owner, 'PATCH', `/content/metaobjects/${entry.id}`, { version: 1, status: 'published', ...when });
+    const kept = [field('name'), field('note')];
+    assert.equal((await change({ fields: kept }, owner)).status, 200);
+    assert.equal((await ok(manager, 'GET', `${path}/entries`)).reach, reason.endsWith('always') ? 'live' : 'scheduled');
+
+    const before = await read();
+    const refusals = [
+      ...[
+        { settings: { hasPages: false } }, { settings: { onStorefront: false } }, { settings: { address: `moved-${run}` } },
+        { settings: { listTemplateSuffix: 'wide' } }, { name: 'Dish' },
+        { fields: [field('name')] }, { fields: [field('name'), field('note', { type: 'multi_line_text' })] },
+        { fields: [...kept, field('old', { type: 'multi_line_text' })] },
+      ].map((patch) => ['PATCH', path, { version: before.version, ...patch }]),
+      ['DELETE', `${path}?entries=1`], ['DELETE', `${path}/hidden-fields/old?records=1`],
+      ['PATCH', `${path}/seo`, { title: 'Dishes' }],
+      ['PATCH', `${path}/translations`, { locale: 'fr', values: { listTitle: 'Plats' } }],
+    ];
+    for (const asked of refusals) {
+      const answer = await manager(...asked);
+      assert.deepEqual([answer.status, answer.error?.reason], [403, reason], JSON.stringify(asked));
+    }
+    assert.deepEqual(await read(), before);
+
+    // What leaves the published entries as they are needs no more than the one permission.
+    const free = await change({ fields: [field('note', { description: 'Hint' }), field('name', { rules: { maxLength: 90 } }), field('extra')] });
+    assert.equal(free.status, 200, JSON.stringify(free.error));
+
+    assert.equal((await change({ fields: [field('name'), field('note', { type: 'multi_line_text' })] }, owner)).status, 200);
+    await ok(owner, 'DELETE', `${path}/hidden-fields/old?records=1`);
+    await ok(owner, 'DELETE', `${path}?entries=1`);
+  }
 });

@@ -739,6 +739,8 @@ export const EN: Catalogue = {
   'state.code.recovery': 'Enter a recovery code.',
   'state.code.rejected': 'That code was not accepted.',
   'state.name.required': 'Enter the name merchants will see.',
+  'partner.error.createStore': 'Only an owner or administrator of this partner can create a store.',
+  'partner.error.notActive': 'This partner account is not active, so it cannot create stores.',
   'state.agreement.required': 'Accept the partner agreement to continue.',
   'state.notFoundInStore': 'not found in this store',
   'state.extension.loadFailed': 'This extension could not be loaded.',
@@ -865,7 +867,7 @@ export const EN: Catalogue = {
   'metaobject.displayName': 'Entries are named by',
   'metaobject.displayName.help': 'Which field’s value identifies an entry in lists.',
   'metaobject.locked.note':
-    'Existing fields cannot be retyped, and a new field cannot start out required — that would leave entries nobody can save. Add it optional, fill it in, then require it.',
+    'A field can change kind only when every value entries already hold fits the new one. A new field cannot start out required, because that would leave entries nobody can save: add it optional, fill it in, then require it.',
   'metaobject.fields': 'Fields',
   'metaobject.field.add': 'Add field',
   'metaobject.field.name': 'Name',
@@ -2206,7 +2208,9 @@ export const EN: Catalogue = {
   'themes.editor.removeBlockLong': 'Remove block',
   'themes.editor.noSettings': 'There is nothing to configure here.',
   'themes.editor.select': 'Select a section or block to change it. You can also click it in the preview.',
-  'themes.editor.conflictBody': 'Your last change was not applied. Reload to see the latest version, then make it again.',
+  'themes.editor.conflictBody': 'Your last change was not applied, and is still in its field. Copy it, reload to see the latest version, then make it again.',
+  'themes.editor.held': 'Some settings are not saved. What you typed is still in them, with the reason below each one.',
+  'themes.editor.heldShow': 'Show the first one',
   'themes.editor.reload': 'Reload the editor',
   'themes.editor.unreadableBody': 'These cannot be configured because their schema is not valid: {names}. The rest of the theme works.',
   'themes.editor.noPreview': 'This template cannot be previewed',
@@ -4046,6 +4050,15 @@ export const EN: Catalogue = {
   // Content — preview, post versions, looking without changing
   'cms.preview': 'Preview',
   'cms.preview.saved': 'Preview saved version',
+  // What somebody without the right to publish is told about something public.
+  'content.live.live':
+    'This is live on your site, so only somebody who may publish can change or delete it. You can duplicate it and edit the copy.',
+  'content.live.scheduled':
+    'This will go live by itself, so only somebody who may publish can change or delete it.',
+  'content.live.always':
+    'This is on your site as soon as it is saved, so only somebody who may publish can change it.',
+  'content.live.file':
+    'This file is shown on your site, so only somebody who may publish can change or delete it.',
   'cms.readOnly.title': 'You can view this, but not change it',
   'cms.readOnly.body': 'Ask whoever manages roles in this store for permission to edit content.',
   'article.versions.note':
@@ -4109,12 +4122,17 @@ export const EN: Catalogue = {
   'metaobject.fieldType.file_reference': 'File',
   'metaobject.fieldType.metaobject_reference': 'Entry',
   'metaobject.fieldType.list.metaobject_reference': 'List of entries',
+  'contentType.held.title': 'Some changes here need the right to publish',
+  'contentType.held.still':
+    'You can still add fields, reorder them, and change their descriptions and rules. The rest, and deleting the type or a field, is for somebody who may publish.',
   'contentType.settings': 'Settings',
   'contentType.onStorefront': 'Show on the online store',
   'contentType.onStorefront.help': 'Themes can read published entries, so visitors can see them. Off keeps every entry private.',
   'contentType.hasPages': 'Give each entry its own page',
   'contentType.hasPages.help': 'Every published entry can be opened by visitors, and one page lists them all.',
   'contentType.hasPages.private': 'The pages stay closed while this type is not shown on the online store.',
+  'cms.redirect.tooLong': 'No redirect can be left here, because an address of more than {max} characters is too long for one. Links to the old address stop working.',
+  'cms.address.mixed': 'One word here mixes Latin letters with similar ones from another alphabet. That is allowed, but hard to type from memory.',
   'contentType.address': 'Address',
   'contentType.address.help': 'The list is at {path}, and each entry below it.',
   'contentType.address.redirect': 'Redirect the old addresses',
@@ -4553,7 +4571,7 @@ export const EN: Catalogue = {
   'content.error.displayName': 'Choose one of this type’s own fields as the name of its entries.',
   'content.error.setting': '“{setting}” cannot be saved with that value.',
   'content.error.settingField': 'Choose one of this type’s own fields of the right kind instead of “{key}”.',
-  'content.error.typeAddress': 'The address can hold lowercase letters, digits and single hyphens, up to {max} characters.',
+  'content.error.typeAddress': 'The address can hold lowercase letters, digits and single hyphens, up to {max} characters, or about a third of that in scripts such as Japanese.',
   'content.error.typeAddressMissing': 'Entries with pages need an address. Fill it in, or turn pages off.',
   'content.error.pageAddressTaken': 'The address “{address}” is already used by the content type “{name}”. Choose another one.',
   'content.error.noEntryPages': 'Entries of “{type}” have no page to preview. Turn on pages for this content type first.',
@@ -4563,6 +4581,7 @@ export const EN: Catalogue = {
   'content.error.fieldLimit': 'A content type can have {max} fields.',
   'content.error.typeInUse': 'This type now has {count} entries. Reload the page to see them before you delete it.',
   'content.error.fieldTypeInUse': 'The kind of “{field}” cannot change: this type still has entries ({count}).',
+  'content.error.fieldValuesDoNotFit': 'Nothing was changed. Entries with a value in “{field}” that does not fit the new kind: {count}.',
   'content.error.fieldRequiredLate': '“{field}” cannot be required yet: entries exist without it ({count}). Add it as optional, fill it in, then require it.',
   'content.error.valueRequired': 'Fill in “{field}”.',
   'content.error.wholeNumber': '“{field}” must be a whole number.',
@@ -4681,4 +4700,15 @@ export const EN: Catalogue = {
   'bulkEdit.set.title': 'Change a field on the selected items ({count})',
   'bulkEdit.set.clear': 'Empty this field',
   'bulkEdit.set.help': 'Every selected item gets this value. With no value, the field is emptied.',
+
+  // Entries of content types: their editor.
+  'entryEditor.handle.help': 'Themes find this entry by its handle.',
+  'entryEditor.copy': 'Copy of {name}',
+  'entryEditor.versions.note':
+    'Restoring brings back the fields only. The entry keeps its web address, its visibility, its date and its template. The version you leave is kept, so you can go back again.',
+  'entryEditor.translations.none':
+    'This store publishes in {language} only. Add another language in Settings to translate this entry.',
+  'entryEditor.keepAsDraft': 'Save my text as a new draft',
+  'entryEditor.hide.title': 'Hide this entry?',
+  'entryEditor.hide.action': 'Hide and save',
 };

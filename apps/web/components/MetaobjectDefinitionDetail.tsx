@@ -20,6 +20,7 @@ import { deleteContentType } from '../app/actions/content-types';
 import { saveContentType } from '../app/actions/custom-fields';
 import { attempt } from '../lib/content-attempt';
 import { isSavedRow, newRow, rulePlace, savedRow, settingPlace, settingsPatch, type FieldRow } from '../lib/content-type-form';
+import type { LockedReach } from '../lib/content-admin';
 import type {
   MetaobjectDefinitionDto,
   MetaobjectEntryDto,
@@ -61,6 +62,9 @@ export interface MetaobjectDefinitionDetailProps {
   /** Whether this person may change the fields, and whether they may write entries. */
   readonly canDefine: boolean;
   readonly canAdd: boolean;
+  /** Whether readers have entries of it, or will, and whether this person may decide what readers see. */
+  readonly reach: Exclude<LockedReach, 'always'> | 'draft';
+  readonly canPublish: boolean;
   /** Every content type here, for a field that points at an entry. */
   readonly contentTypes: readonly { readonly id: string; readonly name: string }[];
   /** Fields that were taken away and still hold values. */
@@ -77,6 +81,8 @@ export function MetaobjectDefinitionDetail({
   hidden = [],
   canDefine,
   canAdd,
+  reach,
+  canPublish,
 }: MetaobjectDefinitionDetailProps) {
   const router = useRouter();
   const go = useGuardedPush();
@@ -97,6 +103,9 @@ export function MetaobjectDefinitionDetail({
   const here = `/store/${handle}/content/metaobjects`;
   const fixed = pending || !canDefine;
   const locked = total > 0;
+  /** What readers see of it stays as it is. A type with live entries has no draft, so it is `always`. */
+  const held = canDefine && !canPublish && reach !== 'draft' ? (reach === 'live' ? 'always' : reach) : null;
+  const fixedForReaders = fixed || held !== null;
   const dirty =
     name !== definition.name ||
     displayKey !== (definition.displayNameKey ?? '') ||
@@ -173,7 +182,7 @@ export function MetaobjectDefinitionDetail({
         ...(canAdd
           ? [{ content: t('metaobject.entry.add'), onAction: () => go(`${here}/${definition.id}/entries/new`) }]
           : []),
-        ...(canDefine ? [{ content: t('metaobject.type.delete'), onAction: () => setDeleting(true) }] : []),
+        ...(canDefine ? [{ content: t('metaobject.type.delete'), disabled: held !== null, onAction: () => setDeleting(true) }] : []),
       ]}
     >
       <BlockStack gap="400">
@@ -184,6 +193,12 @@ export function MetaobjectDefinitionDetail({
         ) : null}
 
         {canDefine ? null : <ReadOnlyNote />}
+        {held ? (
+          <Banner tone="info" title={t('contentType.held.title')}>
+            <Text as="p">{t(`content.live.${held}`)}</Text>
+            <Text as="p">{t('contentType.held.still')}</Text>
+          </Banner>
+        ) : null}
         {locked ? (
           <Banner tone="info" title={t(total === 1 ? 'metaobject.entriesUsing.one' : 'metaobject.entriesUsing.many', { count: total })}>
             <Text as="p">{t('metaobject.locked.note')}</Text>
@@ -198,7 +213,7 @@ export function MetaobjectDefinitionDetail({
                 value={name}
                 autoComplete="off"
                 onChange={setName}
-                disabled={fixed}
+                disabled={fixedForReaders}
               />
               <Select
                 label={t('metaobject.displayName')}
@@ -215,7 +230,7 @@ export function MetaobjectDefinitionDetail({
                   .map((field) => ({ label: field.name, value: field.key }))}
                 value={displayKey}
                 onChange={setDisplayKey}
-                disabled={fixed}
+                disabled={fixedForReaders}
                 helpText={t('metaobject.displayName.help')}
               />
             </BlockStack>
@@ -227,7 +242,7 @@ export function MetaobjectDefinitionDetail({
           fields={fields}
           saved={definition.settings}
           value={settings}
-          disabled={fixed}
+          disabled={fixedForReaders}
           redirects={redirects}
           onChange={setSettings}
           onRedirects={setRedirects}
@@ -260,6 +275,8 @@ export function MetaobjectDefinitionDetail({
               field={field}
               saved={saved}
               locked={locked}
+              held={held !== null}
+              shown={definition.fields.some(({ key }) => isSavedRow({ row, saved, field }, key))}
               disabled={fixed}
               first={index === 0}
               last={index === rows.length - 1}
@@ -277,6 +294,7 @@ export function MetaobjectDefinitionDetail({
             from={{ contentTypeId: definition.id }}
             fields={hidden.filter(({ key }) => !fields.some((field) => field.key === key))}
             disabled={pending}
+            held={held !== null}
             onBringBack={(key) => {
               const field = definition.hiddenFields.find((one) => one.key === key);
               if (field) putBack(field);

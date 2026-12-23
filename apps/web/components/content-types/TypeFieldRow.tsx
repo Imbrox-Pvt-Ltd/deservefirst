@@ -20,13 +20,17 @@ import type { MetaobjectFieldDto } from '../../lib/types';
 import { RuleInputs } from '../custom-fields/RuleInputs';
 
 export function TypeFieldRow({
-  field, saved, locked, disabled, first, last, contentTypes, onChange, onMove, onRemove, errorFor,
+  field, saved, locked, held = false, shown = false, disabled, first, last, contentTypes, onChange, onMove, onRemove, errorFor,
 }: {
   readonly field: MetaobjectFieldDto;
   /** Whether it is stored already, so its key is fixed. */
   readonly saved: boolean;
   /** Whether entries exist, so its kind is fixed too. */
   readonly locked: boolean;
+  /** Whether what readers see of the type is not this person's to change. */
+  readonly held?: boolean;
+  /** Whether it is part of the type now, so readers have it. One just put back is not. */
+  readonly shown?: boolean;
   readonly disabled: boolean;
   readonly first: boolean;
   readonly last: boolean;
@@ -40,13 +44,14 @@ export function TypeFieldRow({
   const [asked, setAsked] = useState(false);
   const open = asked || Object.keys(field.rules ?? {}).some((rule) => errorFor(rule as FieldRuleName));
   const { name } = field;
+  const fixed = disabled || (held && shown);
 
   return (
     <Box padding="400" borderBlockEndWidth="025" borderColor="border">
       <BlockStack gap="300">
         <InlineStack gap="300" blockAlign="start">
           <Box minWidth="240px">
-            <TextField label={t('metaobject.field.name')} value={name} autoComplete="off" disabled={disabled} onChange={(value) => onChange({ name: value })} />
+            <TextField label={t('metaobject.field.name')} value={name} autoComplete="off" disabled={fixed} onChange={(value) => onChange({ name: value })} />
           </Box>
           <Box minWidth="200px">
             <TextField
@@ -65,7 +70,8 @@ export function TypeFieldRow({
               label={t('metaobjects.column.type')}
               options={CUSTOM_FIELD_TYPES.map((value) => ({ label: t(`metaobject.fieldType.${value}`), value }))}
               value={field.type}
-              disabled={disabled || (locked && saved)}
+              // Another kind rewrites what every entry holds, one put back included.
+              disabled={disabled || (held && saved)}
               // Rules belong to a kind, so they go with it.
               onChange={(value) => onChange({ type: value as CustomFieldType, rules: undefined, filterable: undefined, uniqueValues: undefined })}
             />
@@ -99,7 +105,7 @@ export function TypeFieldRow({
           </Button>
           <Button size="slim" disabled={disabled || first} accessibilityLabel={t('customField.entry.up', { name })} onClick={() => onMove(-1)}>↑</Button>
           <Button size="slim" disabled={disabled || last} accessibilityLabel={t('customField.entry.down', { name })} onClick={() => onMove(1)}>↓</Button>
-          <Button size="slim" tone="critical" disabled={disabled || (first && last)} accessibilityLabel={t('customField.entry.remove', { name })} onClick={onRemove}>
+          <Button size="slim" disabled={fixed || (first && last)} accessibilityLabel={t('customField.entry.remove', { name })} onClick={onRemove}>
             {t('contentType.field.remove')}
           </Button>
         </InlineStack>

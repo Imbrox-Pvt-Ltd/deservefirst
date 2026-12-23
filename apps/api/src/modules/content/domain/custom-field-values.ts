@@ -22,7 +22,7 @@ import {
   type CustomFieldType,
 } from '@deservefirst/contracts';
 
-import { patternTime, type PatternTime } from '../../../core/entity-toolkit';
+import { inTurns, patternTime, type PatternTime } from '../../../core/entity-toolkit';
 import { calendarDate, instantOf } from './field-dates';
 import { assertKeepsRules, assertListLength } from './field-rules';
 import { isFollowable } from './followable-url';
@@ -52,9 +52,11 @@ export const fieldTarget = (field: CustomFieldDefinition): ValueTarget => ({
 /** What everything checked in one save shares. */
 export interface ValueCheck {
   readonly time: PatternTime;
+  /** Asked between fields, so that a save of many long texts does not hold everybody up. */
+  readonly turn: () => Promise<void>;
 }
 
-export const valueCheck = (): ValueCheck => ({ time: patternTime() });
+export const valueCheck = (): ValueCheck => ({ time: patternTime(), turn: inTurns() });
 
 /** Kinds kept as JSON: a list, and one value of several parts. */
 const isStructured = (type: CustomFieldType): boolean =>

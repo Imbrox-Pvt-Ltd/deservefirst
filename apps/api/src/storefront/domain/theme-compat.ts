@@ -160,6 +160,7 @@ export function findForeignNames(
 
   const lineAt = (index: number): number => source.slice(0, index).split('\n').length;
 
+  // slow-pattern: a theme file, read on a render thread that is stopped when it takes too long.
   for (const tag of source.matchAll(/\{[{%]([\s\S]*?)[%}]\}/g)) {
     const body = tag[1] as string;
     const offset = tag.index as number;
@@ -178,8 +179,11 @@ export function findForeignNames(
     // A filter is only a filter after a pipe; an object only at a reference
     // position. Matching the bare word anywhere would rename a string literal
     // that happens to contain it.
+    // pattern-from: our own map of names, escaped.
     scan(map.filters, 'filter', (name) => new RegExp(`\\|\\s*${escapeRegex(name)}\\b`));
+    // pattern-from: our own map of names, escaped.
     scan(map.objects, 'object', (name) => new RegExp(`\\b${escapeRegex(name)}\\b`));
+    // pattern-from: our own map of names, escaped.
     scan(map.tags, 'tag', (name) => new RegExp(`^\\s*-?\\s*${escapeRegex(name)}\\b`));
   }
 
@@ -196,11 +200,13 @@ export function findForeignNames(
 export function portTemplate(source: string, map: CompatMap): { source: string; changes: number } {
   let changes = 0;
 
+  // slow-pattern: only the command line rewrites a theme.
   const ported = source.replace(/\{[{%][\s\S]*?[%}]\}/g, (tag) => {
     let body = tag;
 
     for (const [foreign, replacement] of Object.entries(map.filters)) {
       body = body.replace(
+        // pattern-from: our own map of names, escaped.
         new RegExp(`(\\|\\s*)${escapeRegex(foreign)}\\b`, 'g'),
         (_whole, pipe: string) => {
           changes++;
@@ -210,6 +216,7 @@ export function portTemplate(source: string, map: CompatMap): { source: string; 
     }
 
     for (const [foreign, replacement] of Object.entries(map.objects)) {
+      // pattern-from: our own map of names, escaped.
       body = body.replace(new RegExp(`\\b${escapeRegex(foreign)}\\b`, 'g'), () => {
         changes++;
         return replacement;
@@ -218,6 +225,7 @@ export function portTemplate(source: string, map: CompatMap): { source: string; 
 
     for (const [foreign, replacement] of Object.entries(map.tags)) {
       body = body.replace(
+        // pattern-from: our own map of names, escaped.
         new RegExp(`(\\{%-?\\s*)${escapeRegex(foreign)}\\b`, 'g'),
         (_whole, open: string) => {
           changes++;

@@ -12,7 +12,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import type { PartnerId, StoreId, UserId } from '@deservefirst/contracts';
+import type { OrganizationId, PartnerId, StoreId, UserId } from '@deservefirst/contracts';
 
 import { IdentityRuleError } from '../domain/identity';
 import {
@@ -33,6 +33,7 @@ import {
   type PartnerStaff,
   type PartnerStoreLink,
 } from '../domain/partner';
+import type { Query } from '../../core/query';
 import type { SqlPartnerRepository } from '../infrastructure/partner.repository';
 
 export class PartnerConflictError extends Error {
@@ -45,7 +46,11 @@ export class PartnerConflictError extends Error {
 
 export class PartnerAccessError extends Error {
   readonly status = 403;
-  constructor(detail: string) {
+  constructor(
+    detail: string,
+    /** The catalogue key a screen says it with. */
+    readonly reason?: string,
+  ) {
     super(detail);
     this.name = 'PartnerAccessError';
   }
@@ -63,6 +68,17 @@ export interface PartnerServicePorts {
    * full access and the partner would quietly not have it.
    */
   readonly allStorePermissions: () => readonly string[];
+  /** Makes an organisation, and this person its owner, in the given transaction. */
+  readonly foundOrganization: (
+    tx: Query,
+    input: { name: string; ownerUserId: UserId },
+  ) => Promise<OrganizationId>;
+  /** Takes every seat, role and session somebody has in an organisation. */
+  readonly leaveOrganization: (input: {
+    organizationId: OrganizationId;
+    actorId: UserId;
+    userId: UserId;
+  }) => Promise<void>;
   readonly now?: () => Date;
 }
 
@@ -150,6 +166,38 @@ export class PartnerService {
     return partner;
   }
 
+  /**
+   * Where a store this person builds for the partner belongs, and who owns it.
+   *
+   * The partner's own organisation, never the one the person is looking at: that
+   * may be their employer's, and holding a partner seat says nothing about what
+   * they may do there. Only a seat that may create stores gets an answer.
+   */
+  async homeForNewStore(
+    partnerId: PartnerId,
+    actingUserId: UserId,
+  ): Promise<{ organizationId: OrganizationId; ownerUserId: UserId }> {
+    const member = await this.seat(partnerId, actingUserId);
+    if (!ROLE_GRANTS[member.role].includes('partner.stores.create')) {
+      throw new PartnerAccessError(
+        'Only an owner or administrator of this partner can create a store.',
+        'partner.error.createStore',
+      );
+    }
+    const partner = await this.ports.partners.findById(partnerId);
+    if (partner?.status !== 'active') {
+      throw new PartnerAccessError(
+        'This partner account is not active, so it cannot create stores.',
+        'partner.error.notActive',
+      );
+    }
+    const { name, ownerUserId } = partner;
+    const organizationId = await this.ports.partners.ensureOrganization(partnerId, (tx) =>
+      this.ports.foundOrganization(tx, { name, ownerUserId }),
+    );
+    return { organizationId, ownerUserId };
+  }
+
   async update(
     partnerId: PartnerId,
     actingUserId: UserId,
@@ -219,6 +267,12 @@ export class PartnerService {
     if (!target) throw new IdentityRuleError('staffId', 'is not a member of this partner');
 
     assertCanRemoveStaff(partner, target);
+    // The stores first: if this fails they are still on the team, and removing
+    // them again finishes it. The other way round leaves the way in open.
+    const organizationId = await this.ports.partners.organizationOf(partnerId);
+    if (organizationId) {
+      await this.ports.leaveOrganization({ organizationId, actorId: actingUserId, userId: target.userId });
+    }
     await this.ports.partners.saveStaff({ ...target, status: 'removed' });
   }
 
