@@ -24,6 +24,8 @@
  * Layer: domain (pure).
  */
 
+import { openingOf, plainText } from './plain-text';
+
 /**
  * How long a description may be before it is cut.
  *
@@ -33,35 +35,6 @@
  * stops mid-syllable.
  */
 const MAX_LENGTH = 160;
-
-/**
- * Plain text from a rich-text field.
- *
- * Deliberately not a parser. A description is authored in the admin's editor
- * and stored as a small fragment; running it through a DOM to extract a
- * sentence would be a dependency and a startup cost for something a regular
- * expression handles. The failure mode of getting this slightly wrong is a
- * description with a stray character in it, not a broken page.
- *
- * Entities are decoded for the five that matter, because `&amp;` in a meta
- * description is what a search result then displays, character for character.
- */
-function plainText(html: string): string {
-  return html
-    // A block boundary is a word boundary: without this, "<p>One</p><p>Two</p>"
-    // becomes "OneTwo".
-    .replace(/<\/(p|div|li|h[1-6]|br)>/gi, ' ')
-    .replace(/<br\s*\/?>/gi, ' ')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 /**
  * A meta description from whatever the page has, or an empty string.
@@ -83,19 +56,7 @@ export function metaDescriptionFrom(
 
     const text = plainText(candidate);
     if (text === '') continue;
-    if (text.length <= MAX_LENGTH) return text;
-
-    /**
-     * Cut at a space, not at a character.
-     *
-     * `slice(0, 160)` lands mid-word about six times in seven, and "Soft and
-     * breathab…" is worse than a shorter sentence. If there is no space to fall
-     * back to — one long word — the hard cut is taken rather than returning
-     * something longer than asked for.
-     */
-    const cut = text.slice(0, MAX_LENGTH);
-    const lastSpace = cut.lastIndexOf(' ');
-    return `${(lastSpace > MAX_LENGTH / 2 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+    return openingOf(text, MAX_LENGTH);
   }
 
   return '';
