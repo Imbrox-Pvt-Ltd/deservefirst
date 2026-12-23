@@ -13,12 +13,12 @@ import {
   type FieldReader,
   type FieldSnapshot,
   type FieldValues,
+  type PreparedFields,
   type RecordFields,
   type WithFields,
 } from './custom-field-values';
 import {
   CONTENT_TYPE_LIMITS,
-  entryFieldKey,
   holdsEntries,
   NEW_CONTENT_TYPE,
   publishesPages,
@@ -82,9 +82,10 @@ import {
   type Page,
 } from '../domain';
 
+import type { ListRefinement } from '../../../core/list-engine';
 import { CONTENT_EVENTS } from '../events';
 import { publishNotAllowed, type Actor } from './blog-post-service';
-import { entryIdentity, NO_EXTRAS, type EntryExtras } from './content-type-ports';
+import { entryIdentity, NO_EXTRAS, NO_INDEX, type EntryExtras, type FieldIndex } from './content-type-ports';
 import { cleanTranslatedBody } from './body';
 import { eachOf, type BulkResult } from './bulk';
 
@@ -126,7 +127,7 @@ export interface EntryRepository {
   withIds(ids: readonly string[]): Promise<readonly MetaobjectEntry[]>;
   newestOf(definitionId: string, limit: number, handle?: string): Promise<readonly MetaobjectEntry[]>;
   takenHandlesFor(definitionId: string, prefix: string): Promise<ReadonlySet<string>>;
-  listFor(definitionId: string, query: ListQuery): Promise<Connection<MetaobjectEntry>>;
+  listFor(definitionId: string, query: ListQuery, narrowed?: Omit<ListRefinement, 'query'>): Promise<Connection<MetaobjectEntry>>;
   countFor(definitionId: string): Promise<number>;
   softDeleteAllOf(definitionId: string): Promise<void>;
   insert(entry: MetaobjectEntry): Promise<MetaobjectEntry>;
@@ -272,6 +273,7 @@ export class PageService {
     private readonly recordRedirect?: (from: string, to: string) => Promise<void>,
     /** The store's own fields on its pages. */
     private readonly fields?: RecordFields,
+    private readonly index: FieldIndex = NO_INDEX,
   ) {}
 
   /** What a page holds in the store's own fields, by `namespace.key`. */
@@ -419,9 +421,12 @@ export class PageService {
 
     assertPageValid(page);
     const fields = await this.fields?.prepare(null, input.fields, reader);
-    const saved = await this.repository.insert(page);
-    if (fields) await this.fields!.write(saved.id, fields);
-    if (copyFieldsFrom) await this.fields?.copy(copyFieldsFrom, saved.id);
+    const saved = await this.index.saving({ kind: 'page' }, page.id, async () => {
+      const inserted = await this.repository.insert(page);
+      if (fields) await this.fields!.write(page.id, fields);
+      if (copyFieldsFrom) await this.fields?.copy(copyFieldsFrom, page.id);
+      return inserted;
+    });
     // The first version. Without it, restoring the earliest edit would have
     // nothing to go back TO — the state the page was created in.
     await this.snapshot(saved, 'saved', null, author);
@@ -535,8 +540,7 @@ export class PageService {
     assertPageValid(next);
     assertHasContentToShow(shown(next), shown(current));
     const fields = await this.fields?.prepare(id, patch.fields, reader);
-    const saved = await this.repository.update(next, expectedVersion);
-    if (fields) await this.fields!.write(id, fields);
+    const saved = await this.stored(next, expectedVersion, fields);
 
     /**
      * A handle change leaves a redirect behind.
@@ -635,6 +639,15 @@ export class PageService {
     }
   }
 
+  /** The page, its own fields and what lists know of them, or none of the three. */
+  private stored(next: Page, expectedVersion: number, fields: PreparedFields | undefined): Promise<Page> {
+    return this.index.saving({ kind: 'page' }, next.id, async () => {
+      const saved = await this.repository.update(next, expectedVersion);
+      if (fields) await this.fields!.write(next.id, fields);
+      return saved;
+    });
+  }
+
   /** The saved versions of a page, newest first. */
   async revisionsFor(id: string, limit = 25): Promise<readonly WithFields<PageRevision>[]> {
     await this.get(id);
@@ -675,8 +688,7 @@ export class PageService {
     assertPageValid(next);
     assertHasContentToShow(shown(next), shown(page));
     const fields = await this.fields?.prepareRestore(id, revision.customFields, reader);
-    const saved = await this.repository.update(next, page.version);
-    if (fields) await this.fields!.write(id, fields);
+    const saved = await this.stored(next, page.version, fields);
     await this.snapshot(saved, 'restored', revision.pageVersion, author);
     await this.toolkit.recordTimeline({
       ownerId: saved.id,
@@ -828,7 +840,7 @@ export class PageService {
 
   async delete(id: string): Promise<void> {
     const page = await this.get(id);
-    await this.repository.softDelete(id);
+    await this.index.removing({ kind: 'page' }, id, () => this.repository.softDelete(id));
     await this.toolkit.emit(CONTENT_EVENTS.pageDeleted, {
       pageId: id,
       handle: page.handle,
@@ -1133,7 +1145,7 @@ export class MetaobjectService {
     assertFieldCount(definition.fields, 0);
     await this.assertSettings(definition, null);
     await this.assertTargetsHere(definition.fields, []);
-    const saved = await this.definitions.insert(definition);
+    const saved = await this.extras.index.typeChanged(definition.id, () => this.definitions.insert(definition));
     await this.toolkit.emit(CONTENT_EVENTS.definitionCreated, typeIdentity(saved));
     return saved;
   }
@@ -1187,8 +1199,7 @@ export class MetaobjectService {
     assertDefinitionValid(next);
     await this.assertSettings(next, current);
     await this.assertTargetsHere(next.fields, current.fields);
-    const saved = await this.definitions.update(next, expectedVersion);
-    await this.extras.index.typeChanged(id);
+    const saved = await this.extras.index.typeChanged(id, () => this.definitions.update(next, expectedVersion));
     await this.toolkit.emit(CONTENT_EVENTS.definitionUpdated, {
       ...typeIdentity(saved),
       previousAddress: current.settings.address,
@@ -1210,10 +1221,10 @@ export class MetaobjectService {
     if (count !== entriesSeen) {
       throw new ContentInvariantError('entries', `this type has ${count} entries`, 'content.error.typeInUse', { count });
     }
-    // The type first: without it no entry of it can be read, by anybody.
-    await this.definitions.softDelete(id);
-    await this.entries.softDeleteAllOf(id);
-    await this.extras.index.typeChanged(id);
+    await this.extras.index.typeChanged(id, async () => {
+      await this.definitions.softDelete(id);
+      await this.entries.softDeleteAllOf(id);
+    });
     await this.toolkit.emit(CONTENT_EVENTS.definitionDeleted, {
       ...typeIdentity(definition),
       hadPages: publishesPages(definition.settings),
@@ -1254,10 +1265,11 @@ export class MetaobjectService {
   async listEntries(
     definitionId: string,
     query: ListQuery,
+    narrowed?: Omit<ListRefinement, 'query'>,
   ): Promise<{ definition: MetaobjectDefinition; entries: Connection<MetaobjectEntry>; total: number }> {
     const definition = await this.getDefinition(definitionId);
     const [entries, total] = await Promise.all([
-      this.entries.listFor(definitionId, query),
+      this.entries.listFor(definitionId, query, narrowed),
       this.entries.countFor(definitionId),
     ]);
     return { definition, entries, total };
@@ -1341,7 +1353,7 @@ export class MetaobjectService {
       handle: this.toolkit.disambiguate(base, await this.entries.takenHandlesFor(definition.id, base)),
     });
 
-    const saved = await this.store(definition, entry, () => this.entries.insert(entry));
+    const saved = await this.store(entry, () => this.entries.insert(entry));
     await this.toolkit.emit(CONTENT_EVENTS.entryCreated, entryIdentity(definition, saved));
     if (this.isLive(saved)) await this.toolkit.emit(CONTENT_EVENTS.entryPublished, entryIdentity(definition, saved));
     return saved;
@@ -1371,7 +1383,7 @@ export class MetaobjectService {
 
     // Taking an entry down must work whatever an earlier version let it hold.
     if (patch.values) await this.assertReferencesHere(definition, next.values, entry.values, actor);
-    const saved = await this.store(definition, next, () => this.entries.update(next, expectedVersion));
+    const saved = await this.store(next, () => this.entries.update(next, expectedVersion));
 
     const wasVisible = this.isLive(entry);
     const what = entryIdentity(definition, saved);
@@ -1386,19 +1398,8 @@ export class MetaobjectService {
   }
 
   /** Every way an entry is stored: with its index, and then as a version. */
-  private async store(
-    definition: MetaobjectDefinition,
-    entry: MetaobjectEntry,
-    write: () => Promise<MetaobjectEntry>,
-  ): Promise<MetaobjectEntry> {
-    const fields = definition.fields.map((field) => ({
-      fieldKey: entryFieldKey(definition.id, field.key),
-      type: field.type,
-      value: entry.values[field.key] ?? null,
-      filterable: field.filterable === true,
-      uniqueValues: field.uniqueValues === true,
-    }));
-    const saved = await this.extras.index.saving({ kind: 'entry', id: entry.id }, fields, write);
+  private async store(entry: MetaobjectEntry, write: () => Promise<MetaobjectEntry>): Promise<MetaobjectEntry> {
+    const saved = await this.extras.index.saving({ kind: 'entry', typeId: entry.definitionId }, entry.id, write);
     await this.extras.history.record(saved, 'saved', saved.authorName);
     return saved;
   }
@@ -1436,8 +1437,7 @@ export class MetaobjectService {
 
   async deleteEntry(id: string): Promise<void> {
     const { definition, entry } = await this.getEntry(id);
-    await this.entries.softDelete(id);
-    await this.extras.index.clear([id]);
+    await this.extras.index.removing({ kind: 'entry', typeId: definition.id }, id, () => this.entries.softDelete(id));
     await this.toolkit.emit(CONTENT_EVENTS.entryDeleted, {
       ...entryIdentity(definition, entry),
       wasVisible: this.isLive(entry),
@@ -1520,6 +1520,7 @@ function changeOf(field: string, from: unknown, to: unknown) {
   return from === to ? null : { field, from, to };
 }
 export * from './content-type-ports';
+export * from './bulk-edit';
 export * from './menu-blog-service';
 export * from './blog-post-service';
 export * from './custom-field-service';

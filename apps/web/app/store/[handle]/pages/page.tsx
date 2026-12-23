@@ -10,6 +10,7 @@ import { ContentIndex, type ContentRow } from '../../../../components/content/Co
 import { ErrorState } from '../../../../components/ErrorState';
 import { apiFetch, refusal, withSearch, withTotal } from '../../../../lib/api';
 import { contentRights } from '../../../../lib/content-admin-read';
+import { editableFields, fieldListOf } from '../../../../lib/field-lists-read';
 import { storeClock } from '../../../../lib/store-clock';
 import { listQueryFrom } from '../../../../lib/stores';
 
@@ -49,10 +50,12 @@ export default async function PagesPage({
   const query = listQueryFrom(await searchParams, VIEWS);
 
   try {
-    const [response, clock, rights] = await Promise.all([
+    const [response, clock, rights, list, fields] = await Promise.all([
       apiFetch<ContentRow[]>(withSearch('/content/pages', withTotal(query))),
       storeClock(),
       contentRights(),
+      fieldListOf('page'),
+      editableFields('page'),
     ]);
 
     return (
@@ -65,6 +68,8 @@ export default async function PagesPage({
         clock={clock}
         now={Date.now()}
         rights={rights}
+        list={list}
+        fields={fields}
         connection={{
           nodes: response.data,
           totalCount: response.meta.pagination?.totalCount,

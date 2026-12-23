@@ -82,6 +82,14 @@ export const contentManifest: ModuleManifest = {
       tenantScoped: true,
       maxAttempts: 3,
     },
+    {
+      /** What lists know of the fields, for records from before a field was one to filter by. */
+      key: 'content.index-build',
+      label: 'Build content lists',
+      schedule: '* * * * *',
+      tenantScoped: true,
+      maxAttempts: 3,
+    },
   ],
 
   capabilities: ['entities', 'resources', 'routes', 'navigation', 'permissions', 'events', 'search', 'dashboards', 'seo', 'jobs'],

@@ -15,7 +15,7 @@ import type { ReactNode } from 'react';
 import { appLink } from '../components/app-link';
 import { BlockStack, Button, ButtonGroup, Card, EmptySearchResult, IndexFilters, IndexTable, Page, Pagination, Text, useIndexResourceState } from '../primitives';
 
-import type { Connection, SavedView } from '@deservefirst/contracts';
+import type { Connection, FilterToken, SavedView } from '@deservefirst/contracts';
 
 import type { ListState } from './use-list-state';
 import { nameOfRow } from './row-name';
@@ -83,6 +83,10 @@ export interface ListScreenProps<T extends { id: string }> {
     readonly options: readonly { label: string; value: string }[];
     onSelect(value: string): void;
   }[];
+  /** More ways to narrow or sort, under the search. They write to the address too. */
+  readonly tools?: ReactNode;
+  /** What the chip of a condition set there says. Null for one it does not know. */
+  readonly filterLabel?: (filter: FilterToken) => string | null;
 }
 
 export function ListScreen<T extends { id: string }>({
@@ -101,6 +105,8 @@ export function ListScreen<T extends { id: string }>({
   rowHref,
   emptyState,
   filterChoices = [],
+  tools,
+  filterLabel,
 }: ListScreenProps<T>) {
   const t = useTranslate();
   const rows = connection.nodes;
@@ -131,9 +137,9 @@ export function ListScreen<T extends { id: string }>({
    * said Active. The URL still holds the wire token; only the chip changes.
    */
   const appliedFilters = state.query.filters.map((filter) => ({
-    key: filter.field,
-    label: appliedFilterLabel(filter, filterChoices),
-    onRemove: () => state.removeFilter(filter.field),
+    key: `${filter.field}${filter.operator}`,
+    label: filterLabel?.(filter) ?? appliedFilterLabel(filter, filterChoices),
+    onRemove: () => state.removeFilter(filter.field, filter.operator),
   }));
 
   /**
@@ -189,6 +195,7 @@ export function ListScreen<T extends { id: string }>({
             onSelect={(index) => state.selectView(views[index]?.id ?? null)}
             loading={loading}
           />
+          {tools}
 
           <IndexTable
             resourceName={resourceName}

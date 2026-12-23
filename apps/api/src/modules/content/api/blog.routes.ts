@@ -12,13 +12,14 @@
  * Layer: api.
  */
 
-import { parseListQuery, RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
+import { parseListQuery, RICH_TEXT_REQUEST_BYTES, type ListQuery } from '@deservefirst/contracts';
 
 import {
   pagedResult,
   type RouteDefinition,
   type RouteRequest,
 } from '../../../core/http/controller';
+import type { ListRefinement } from '../../../core/list-engine';
 import { seoRoutes } from '../../../core/http/seo-routes';
 import { translationRoutes } from '../../../core/http/translation-routes';
 import {
@@ -38,10 +39,25 @@ import {
   publishMoment,
   type Blog,
 } from '../domain';
+import type { IndexScope } from '../application/content-type-ports';
+import type { IndexedField } from '../domain/field-index';
 import { acceptOnly, fieldReader, fieldValuesFrom } from './accept';
+
+export interface FieldListPort {
+  refine(scope: IndexScope, query: ListQuery): Promise<ListRefinement>;
+  state(scope: IndexScope): Promise<{
+    readonly fields: readonly IndexedField[];
+    readonly ready: boolean;
+    readonly done: number;
+    readonly total: number;
+    readonly repeated: number;
+  }>;
+}
 
 export interface BlogServices {
   readonly blogPosts: BlogPostService;
+  /** Lists narrowed and sorted by the store's own fields. */
+  readonly fieldLists: FieldListPort;
   readonly blogs: BlogService;
   readonly storefrontUrlFor?: (storeId: string, path: string) => Promise<string | null>;
   /** A signed, short-lived link to one record as it was last saved. */
@@ -154,7 +170,7 @@ export function yesNo(body: Record<string, unknown>, field: string): boolean | u
 }
 
 export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
-  const { blogPosts, blogs } = services;
+  const { blogPosts, blogs, fieldLists } = services;
 
   const postInput = async (request: RouteRequest, more: readonly string[] = []): Promise<BlogPostInput> => {
     const { body } = request;
@@ -241,7 +257,8 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
       path: '/blog_posts',
       permission: 'content.read',
       handle: async (request) => {
-        const page = await blogPosts.listRecords(parseListQuery(request.query));
+        const { query, ...narrowed } = await fieldLists.refine({ kind: 'article' }, parseListQuery(request.query));
+        const page = await blogPosts.listRecords(query, narrowed);
         return pagedResult({ ...page, nodes: page.nodes.map(toPostDto) });
       },
     },

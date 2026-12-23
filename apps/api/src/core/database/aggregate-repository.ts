@@ -24,7 +24,7 @@ import {
 } from '@deservefirst/contracts';
 
 import { StaleWriteError } from '../entity-toolkit';
-import { ListEngine, type QueryExecutor } from '../list-engine';
+import { ListEngine, type QueryExecutor, type SortThrough } from '../list-engine';
 import { type SqlDialect } from '../list-engine/dialect';
 import { Query, add, col, contains, now, type Condition } from '../query';
 import { requireStoreContext } from '../tenant-context';
@@ -103,10 +103,11 @@ export abstract class SqlAggregateRepository<
     return row ? this.toDomain(row) : null;
   }
 
-  /** `conditions` are a subclass's own, for a filter that is not a column. */
+  /** `conditions` and `through` are a subclass's own, for what is not a column. */
   async list(
     query: ListQuery,
     conditions: readonly Condition[] = [],
+    through?: SortThrough,
   ): Promise<Connection<TDomain>> {
     const connection = await this.listEngine.list<TRow>({
       resource: this.resource,
@@ -114,6 +115,7 @@ export abstract class SqlAggregateRepository<
       query,
       dialect: this.dialect,
       conditions,
+      ...(through ? { through } : {}),
     });
     return { ...connection, nodes: connection.nodes.map((row) => this.toDomain(row)) };
   }

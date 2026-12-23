@@ -25,7 +25,7 @@ import { randomUUID } from 'node:crypto';
 import type { PageRevision } from '../application';
 import { snapshotFrom } from './field-snapshot';
 import { requireStoreContext } from '../../../core/tenant-context';
-import type { QueryExecutor } from '../../../core/list-engine';
+import type { ListRefinement, QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
 import {
   policyResource,
@@ -553,14 +553,13 @@ export class SqlEntryRepository
    * render each row's values against the wrong field definitions, which looks
    * like corrupted data rather than a bad query.
    */
-  async listFor(definitionId: string, query: ListQuery): Promise<Connection<MetaobjectEntry>> {
-    return this.list({
-      ...query,
-      filters: [
-        ...(query.filters ?? []),
-        { field: 'definitionId', operator: ':', value: definitionId },
-      ],
-    });
+  async listFor(
+    definitionId: string,
+    query: ListQuery,
+    narrowed: Omit<ListRefinement, 'query'> = {},
+  ): Promise<Connection<MetaobjectEntry>> {
+    const filters = [...(query.filters ?? []), { field: 'definitionId', operator: ':', value: definitionId } as const];
+    return this.list({ ...query, filters }, narrowed.conditions, narrowed.through);
   }
 
   async countFor(definitionId: string): Promise<number> {
@@ -631,6 +630,8 @@ export class SqlEntryRepository
   }
 }
 
+export * from './sql-field-index';
+export * from './sql-field-lists';
 export * from './sql-seo.repository';
 export * from './sql-blog.repository';
 export * from './sql-blog-post-parts.repository';

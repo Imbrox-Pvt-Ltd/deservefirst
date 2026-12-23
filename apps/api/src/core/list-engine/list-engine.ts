@@ -13,6 +13,7 @@ import { cursorFor } from './cursor';
 import type { Condition } from '../query';
 import { type SqlDialect, postgresDialect } from './dialect';
 import { compileCountQuery, compileListQuery } from './query-compiler';
+import { listThrough, type SortThrough } from './sort-through';
 
 export interface QueryExecutor {
   query<T = Record<string, unknown>>(sql: string, parameters: readonly unknown[]): Promise<T[]>;
@@ -33,7 +34,12 @@ export interface ListRequest {
    * the count, and never replace the tenant predicate.
    */
   readonly conditions?: readonly Condition[];
+  /** Sorted by a value kept in another table, in place of `query.sort`. */
+  readonly through?: SortThrough;
 }
+
+/** A question a declaration cannot answer, turned into conditions by the module that can. */
+export type ListRefinement = Pick<ListRequest, 'query' | 'conditions' | 'through'>;
 
 export class ListEngine {
   constructor(private readonly executor: QueryExecutor) {}
@@ -59,6 +65,12 @@ export class ListEngine {
       dialect: request.dialect ?? postgresDialect,
       conditions: request.conditions ?? [],
     };
+
+    if (request.through) {
+      const page = await listThrough<T>(this.executor, options, request.through);
+      if (!request.withTotalCount && !request.query.withTotalCount) return page;
+      return { ...page, totalCount: await this.count({ ...options, query: { ...request.query, sort: null } }) };
+    }
 
     const compiled = compileListQuery(options);
     const rows = await this.executor.query<T>(compiled.sql, compiled.parameters);

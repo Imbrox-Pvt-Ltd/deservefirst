@@ -154,8 +154,8 @@ test('the index is given every save to wrap, and what it refuses is not stored',
   const { service, type, rows, events } = shop({
     index: {
       ...NO_EXTRAS.index,
-      saving: async (owner, fields, write) => {
-        wrapped.push([owner.kind, fields.map(({ fieldKey, value }) => [fieldKey.split('.')[1], value])]);
+      saving: async (scope, ownerId, write) => {
+        wrapped.push([scope, ownerId]);
         if (refusing) throw new Error('taken');
         return write();
       },
@@ -163,7 +163,7 @@ test('the index is given every save to wrap, and what it refuses is not stored',
   });
   const { id: definitionId } = await type();
   const entry = await service.createEntry({ definitionId, values: { name: 'Pie' } });
-  assert.deepEqual(wrapped, [['entry', [['name', 'Pie'], ['note', null]]]]);
+  assert.deepEqual(wrapped, [[{ kind: 'entry', typeId: definitionId }, entry.id]]);
   refusing = true;
   const told = events.length;
   await assert.rejects(service.updateEntry(entry.id, 1, { values: { name: 'Cake' } }), /taken/);

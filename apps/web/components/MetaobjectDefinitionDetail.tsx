@@ -139,6 +139,7 @@ export function MetaobjectDefinitionDetail({
         onAction: save,
       }}
       secondaryActions={[
+        { content: t('fieldList.open'), onAction: () => go(`${here}/${definition.id}/entries`) },
         ...(canAdd
           ? [{ content: t('metaobject.entry.add'), onAction: () => go(`${here}/${definition.id}/entries/new`) }]
           : []),

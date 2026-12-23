@@ -91,6 +91,7 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
   private limitTo: number | null = null;
   private offsetBy: number | null = null;
   private distinctRows = false;
+  private held: 'update' | 'share' | null = null;
   /** The tenant this query is confined to, if its table is scoped. */
   private scope: { readonly column: string; readonly value: string } | null = null;
 
@@ -263,6 +264,21 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
     return this;
   }
 
+  /**
+   * Keeps the rows from changing until the transaction ends, and reads them as
+   * they are now rather than as they were when it began.
+   */
+  forUpdate(): this {
+    this.held = 'update';
+    return this;
+  }
+
+  /** The same, for any number of transactions at once. */
+  forShare(): this {
+    this.held = 'share';
+    return this;
+  }
+
   // --- compiling ----------------------------------------------------------
 
   /**
@@ -355,6 +371,8 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
      */
     if (this.limitTo !== null) sql += ` LIMIT ${context.bind.add(this.limitTo)}`;
     if (this.offsetBy !== null) sql += ` OFFSET ${context.bind.add(this.offsetBy)}`;
+    // Both engines want it last.
+    if (this.held) sql += ` ${this.held === 'update' ? 'FOR UPDATE' : this.dialect.shareLock}`;
 
     return sql;
   }

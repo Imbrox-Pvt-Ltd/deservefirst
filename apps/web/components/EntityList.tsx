@@ -15,7 +15,7 @@ import { Badge, BlockStack, Button, Text } from '@deservefirst/ui';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, type ReactNode } from 'react';
 
-import type { Connection, SavedView } from '@deservefirst/contracts';
+import type { Connection, FilterToken, SavedView } from '@deservefirst/contracts';
 import {
   enumLabel,
   listIsNarrowed,
@@ -141,6 +141,11 @@ export interface EntityListProps<T extends { id: string }> {
    * identically in every locale (**B67-003**).
    */
   readonly statusNamespaces?: Readonly<Record<string, string>>;
+  /** The first cell is the link to its row, though other cells are drawn here. */
+  readonly rowsLink?: boolean;
+  /** See `ListScreen`. */
+  readonly tools?: ReactNode;
+  readonly filterLabel?: (filter: FilterToken) => string | null;
 }
 
 /**
@@ -251,6 +256,9 @@ export function EntityList<T extends { id: string }>({
   facets,
   statusNamespaces = {},
   rowsOpen = true,
+  rowsLink = false,
+  tools,
+  filterLabel,
 }: EntityListProps<T>) {
   const t = useTranslate();
   const router = useRouter();
@@ -364,6 +372,8 @@ export function EntityList<T extends { id: string }>({
       views={views}
       state={state}
       filterChoices={filterChoices}
+      tools={tools}
+      filterLabel={filterLabel}
       primaryAction={
         createLabel ? { label: t(createLabel), onAction: () => router.push(`${base}/new`) } : undefined
       }
@@ -394,7 +404,7 @@ export function EntityList<T extends { id: string }>({
         ? {
             // A screen that draws its own cells puts its own link in one, and a
             // link inside a link is two answers to one click.
-            rowHref: columns.some((column) => renderers[column.field])
+            rowHref: !rowsLink && columns.some((column) => renderers[column.field])
               ? undefined
               : (row: T) => `${base}/${row.id}`,
             onRowClick: (row: T) => router.push(`${base}/${row.id}`),
