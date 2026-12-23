@@ -260,9 +260,18 @@ sudo systemctl enable --now blog-api blog-admin
 After changing a setting: `sudo systemctl restart blog-api blog-admin`. Visitors
 get an error for the few seconds that takes.
 
-The admin is two processes. They stop together, and if one fails the other ends
-too, so any supervisor that restarts `start.mjs` is enough. Give it 30 seconds to
-stop: an upload in progress is given 20 to finish.
+A stop takes a second or two when nobody is busy, and never more than 25. New
+requests are refused at once, and nginx answers 502 for them. Pages, uploads and
+jobs under way get 15 seconds to finish; then they are cut off, and nothing of
+them is kept half-written. That is why `TimeoutStopSec` is 30: less, and systemd
+ends the API before it has closed its database connections. A large video takes
+longer than 15 seconds to arrive, whatever nginx allows, so update when nobody is
+uploading. If the API had to leave by force, `journalctl -u blog-api` says what it
+was waiting for, on a line with `[stop]`.
+
+The admin is two processes. They stop together, within 20 seconds, and if one
+fails the other ends too, so any supervisor that restarts `start.mjs` is enough.
+Give both services 30 seconds to stop, whichever supervisor you use.
 
 ## 8. nginx
 

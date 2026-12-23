@@ -219,3 +219,23 @@ test('an attempt ceiling this scheduler cannot honour is REFUSED at registration
   }
   assert.deepEqual(runner.registered, [], 'nothing was registered');
 });
+
+test('stopping waits for the job under way, and begins no other', { timeout: 10_000 }, async () => {
+  const runner = new JobRunner(ports());
+  const ran = [];
+  let finish;
+  const long = new Promise((resolve) => { finish = resolve; });
+  const job = (key, run) => ({ key, label: key, schedule: '* * * * *', maxAttempts: 3, run });
+  runner.register(job('long', async () => { ran.push('begun'); await long; ran.push('ended'); }));
+  runner.register(job('next', async () => { ran.push('next'); }));
+
+  runner.start(5);
+  while (ran.length === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+  let stopped = false;
+  const stopping = runner.stop().then(() => { stopped = true; });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(stopped, false, 'a job is still at work');
+  finish();
+  await stopping;
+  assert.deepEqual(ran, ['begun', 'ended']);
+});
