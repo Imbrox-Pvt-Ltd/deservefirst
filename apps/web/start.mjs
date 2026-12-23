@@ -80,9 +80,13 @@ const child = spawn(
       ...process.env,
       API_URL: apiUrl,
       PORT: String(port),
-      ...(loopback
-        ? { NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --dns-result-order=ipv4first`.trim() }
-        : {}),
+      NODE_OPTIONS: [
+        process.env.NODE_OPTIONS,
+        `--require=${JSON.stringify(join(here, 'slow-uploads.cjs'))}`,
+        loopback ? '--dns-result-order=ipv4first' : null,
+      ]
+        .filter(Boolean)
+        .join(' '),
     },
   },
 );

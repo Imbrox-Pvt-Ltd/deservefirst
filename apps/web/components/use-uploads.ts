@@ -12,7 +12,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { MediaFailure } from '../lib/media';
+import { sizeRefusal, type FileLimitsDto, type MediaFailure } from '../lib/media';
 import type { FileDto } from '../lib/types';
 import { uploadFileBytes } from '../lib/upload-file';
 
@@ -30,7 +30,7 @@ export interface Upload {
 
 export function useUploads(options: {
   readonly handle: string;
-  readonly maxBytes: number;
+  readonly limits: Pick<FileLimitsDto, 'maxBytes' | 'maxVideoBytes'>;
   /** Called once per file that arrived. */
   readonly onUploaded: (file: FileDto) => void;
 }) {
@@ -71,18 +71,12 @@ export function useUploads(options: {
   }, [uploads, change]);
 
   const add = useCallback((files: readonly File[]) => {
-    const { maxBytes } = latest.current;
+    const { limits } = latest.current;
     const added = files.map((file, index): Upload => {
       const failure: Upload['failure'] =
         index >= MAX_FILES_AT_ONCE
           ? { error: '', reason: 'files.upload.tooMany', params: { count: MAX_FILES_AT_ONCE } }
-          : file.size > maxBytes
-            ? {
-                error: '',
-                reason: 'files.error.tooLarge',
-                params: { megabytes: Math.floor(maxBytes / 1024 / 1024) },
-              }
-            : undefined;
+          : (sizeRefusal(file, limits) ?? undefined);
       return { key: nextKey.current++, file, progress: 0, state: failure ? 'failed' : 'waiting', failure };
     });
     // A new batch replaces the finished rows of the last one, never its failures.
