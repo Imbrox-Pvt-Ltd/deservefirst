@@ -74,6 +74,8 @@ export async function startOwnApi(suffix, extra = {}) {
     url,
     port,
     database,
+    /** The last of what the process printed. */
+    output: () => output,
     async stop() {
       if (api.exitCode !== null) return;
       const gone = new Promise((resolve) => api.once('exit', resolve));
