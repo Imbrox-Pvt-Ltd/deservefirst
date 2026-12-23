@@ -4,13 +4,13 @@
 
   Layer: theme (seed fixture).
 {% endcomment %}
-<h1>{{ collection.title }}</h1>
+<h1>{{ collection.title | escape }}</h1>
 <div class="collection-description">{{ collection.description }}</div>
 
 <ul class="product-grid">
   {% for product in collection.products %}
     <li class="product-card">
-      <a href="{{ product.url }}">{{ product.title }}</a>
+      <a href="{{ product.url | escape }}">{{ product.title | escape }}</a>
       <span class="product-card-price">{{ product.price | money }}</span>
     </li>
   {% else %}

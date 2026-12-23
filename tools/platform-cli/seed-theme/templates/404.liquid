@@ -9,5 +9,5 @@
   Layer: theme (seed fixture).
 {% endcomment %}
 <h1>Not found</h1>
-<p class="not-found">There is nothing at <code>{{ request.path }}</code>.</p>
-<p><a href="{{ routes.root_url }}">Back to {{ shop.name }}</a></p>
+<p class="not-found">There is nothing at <code>{{ request.path | escape }}</code>.</p>
+<p><a href="{{ routes.root_url }}">Back to {{ shop.name | escape }}</a></p>

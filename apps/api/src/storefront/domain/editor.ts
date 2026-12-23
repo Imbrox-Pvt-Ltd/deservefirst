@@ -25,13 +25,17 @@
  * Layer: domain (pure).
  */
 
+import { sanitiseRichText } from '@deservefirst/contracts';
+
+import { documentKindOf, serialiseDocument } from './editor-documents';
 import {
   assertSettingValid,
   defaultValueFor,
   isInputSetting,
   type SettingDefinition,
 } from './settings-schema';
-import { allowedOnTemplate, blockCapacity, type SectionSchema } from './section-schema';
+import { allowedInGroup, allowedOnTemplate, blockCapacity, type SectionSchema } from './section-schema';
+import { safeUrl } from './safe-url';
 import type { TemplateSection } from './template-resolution';
 
 export class EditorError extends Error {
@@ -41,6 +45,7 @@ export class EditorError extends Error {
       | 'conflict'
       | 'invalid'
       | 'limit_reached'
+      | 'exists'
       | 'not_allowed_here',
     message: string,
   ) {
@@ -61,6 +66,8 @@ export interface TemplateDocument {
   readonly templatePath: string;
   readonly sections: readonly TemplateSection[];
   readonly version: number;
+  /** The rest of the file: a layout, a group's kind. Carried, never edited. */
+  readonly extra?: Readonly<Record<string, unknown>>;
 }
 
 /** The theme's declarations, needed to validate anything. */
@@ -73,6 +80,10 @@ export type EditorAction =
   | { readonly kind: 'move_section'; readonly sectionId: string; readonly toIndex: number }
   | { readonly kind: 'add_section'; readonly sectionType: string; readonly atIndex?: number; readonly presetName?: string }
   | { readonly kind: 'remove_section'; readonly sectionId: string }
+  | { readonly kind: 'duplicate_section'; readonly sectionId: string }
+  | { readonly kind: 'toggle_block'; readonly sectionId: string; readonly blockId: string; readonly disabled: boolean }
+  /** Puts back an earlier state of the whole document, which is what undo is. */
+  | { readonly kind: 'restore'; readonly sections: readonly TemplateSection[] }
   | { readonly kind: 'toggle_section'; readonly sectionId: string; readonly disabled: boolean }
   | { readonly kind: 'update_settings'; readonly sectionId: string; readonly settings: Readonly<Record<string, unknown>> }
   | { readonly kind: 'add_block'; readonly sectionId: string; readonly blockType: string; readonly atIndex?: number }
@@ -148,23 +159,8 @@ function applyToSections(
        * `product` and renders nothing anywhere else; letting a merchant add it
        * to the homepage produces an empty band they cannot diagnose.
        */
-      const templateName = templateNameOf(document.templatePath);
-      if (!allowedOnTemplate(schema, templateName)) {
-        throw new EditorError(
-          'not_allowed_here',
-          `"${schema.name}" cannot be used on the ${templateName} template`,
-        );
-      }
-
-      if (schema.limit !== undefined) {
-        const existing = sections.filter((section) => section.type === action.sectionType).length;
-        if (existing >= schema.limit) {
-          throw new EditorError(
-            'limit_reached',
-            `This template already has the most "${schema.name}" sections it allows (${schema.limit})`,
-          );
-        }
-      }
+      assertPlaceable(document, schema);
+      assertRoomFor(schema, action.sectionType, sections);
 
       const preset = action.presetName
         ? schema.presets?.find((entry) => entry.name === action.presetName)
@@ -197,6 +193,39 @@ function applyToSections(
       sections.splice(at, 1);
       return sections;
     }
+
+    case 'duplicate_section': {
+      const at = indexOf(action.sectionId);
+      const original = sections[at] as TemplateSection;
+      const schema = schemas.schemaFor(original.type);
+      if (schema) assertRoomFor(schema, original.type, sections);
+      sections.splice(at + 1, 0, {
+        ...original,
+        id: uniqueSectionId(original.type, sections, newId),
+        // New ids: two blocks with one id are one block to everything that
+        // looks a block up.
+        blocks: original.blocks.map((block) => ({ ...block, id: newId() })),
+      });
+      return sections;
+    }
+
+    case 'toggle_block': {
+      const at = indexOf(action.sectionId);
+      const section = sections[at] as TemplateSection;
+      if (!section.blocks.some((block) => block.id === action.blockId)) {
+        throw new EditorError('not_found', `No block "${action.blockId}" in that section`);
+      }
+      sections[at] = {
+        ...section,
+        blocks: section.blocks.map((block) =>
+          block.id === action.blockId ? { ...block, disabled: action.disabled === true } : block,
+        ),
+      };
+      return sections;
+    }
+
+    case 'restore':
+      return restored(document, action.sections, schemas);
 
     case 'toggle_section': {
       const at = indexOf(action.sectionId);
@@ -326,7 +355,9 @@ function mergeValidated(
     const setting = declared.get(id);
     if (!setting) continue;
     assertValueAllowed(setting, value, where);
-    merged[id] = value;
+    // The theme prints these without escaping, so they are cleaned going in.
+    merged[id] =
+      typeof value === 'string' && RICH_TEXT.has(setting.type) ? sanitiseRichText(value).html : value;
   }
   return merged;
 }
@@ -386,6 +417,20 @@ function assertValueAllowed(setting: SettingDefinition, value: unknown, where: s
       }
       return;
     }
+
+    case 'url':
+      // An address that runs code would run it for every visitor who follows it.
+      if (typeof value === 'string' && value !== '' && safeUrl(value) === '') {
+        throw new EditorError('invalid', `"${setting.id}" takes a web address, an email or a phone link`);
+      }
+      return;
+
+    case 'color':
+      // Printed inside a stylesheet, where a bracket ends the rule.
+      if (typeof value === 'string' && /[<>{};"'\\]/.test(value)) {
+        throw new EditorError('invalid', `"${setting.id}" takes a color`);
+      }
+      return;
 
     case 'product_list':
     case 'collection_list':
@@ -450,30 +495,96 @@ export function templateNameOf(path: string): string {
 }
 
 /** The document as the JSON a theme file holds. */
-export function serialiseTemplate(document: TemplateDocument): string {
-  const sections: Record<string, unknown> = {};
-  for (const section of document.sections) {
-    const entry: Record<string, unknown> = { type: section.type, settings: section.settings };
-    if (section.blocks.length > 0) {
-      entry.blocks = Object.fromEntries(
-        section.blocks.map((block) => [block.id, { type: block.type, settings: block.settings }]),
-      );
-      entry.block_order = section.blocks.map((block) => block.id);
-    }
-    if (section.disabled) entry.disabled = true;
-    sections[section.id] = entry;
-  }
+export const serialiseTemplate: (document: TemplateDocument) => string = serialiseDocument;
 
-  /**
-   * `order` is written explicitly, always.
-   *
-   * JSON object key order is not guaranteed by the spec, and every tool that
-   * rewrites the file may change it. A template whose sections silently
-   * reordered on save would be a bug nobody could reproduce.
-   */
-  return `${JSON.stringify(
-    { sections, order: document.sections.map((section) => section.id) },
-    null,
-    2,
-  )}\n`;
+/** Setting types whose value is markup. */
+const RICH_TEXT: ReadonlySet<string> = new Set(['richtext', 'inline_richtext']);
+
+/** Refuses a section where its own schema says it does not belong. */
+function assertPlaceable(document: TemplateDocument, schema: SectionSchema): void {
+  switch (documentKindOf(document.templatePath)) {
+    case 'group': {
+      const group = String(document.extra?.type ?? '');
+      if (allowedInGroup(schema, group)) return;
+      throw new EditorError('not_allowed_here', `"${schema.name}" cannot be used in the ${group}`);
+    }
+    case 'settings':
+      throw new EditorError('not_allowed_here', 'Theme settings do not hold sections');
+    default: {
+      const templateName = templateNameOf(document.templatePath);
+      if (allowedOnTemplate(schema, templateName)) return;
+      throw new EditorError(
+        'not_allowed_here',
+        `"${schema.name}" cannot be used on the ${templateName} template`,
+      );
+    }
+  }
+}
+
+function assertRoomFor(
+  schema: SectionSchema,
+  type: string,
+  sections: readonly TemplateSection[],
+): void {
+  if (schema.limit === undefined) return;
+  if (sections.filter((section) => section.type === type).length < schema.limit) return;
+  throw new EditorError(
+    'limit_reached',
+    `This template already has the most "${schema.name}" sections it allows (${schema.limit})`,
+  );
+}
+
+/**
+ * An earlier state, checked before it replaces the current one.
+ *
+ * It comes back from a browser, so it is input like any other: every section
+ * must be one the theme has or the document already holds, and every setting
+ * passes the same checks as an edit.
+ */
+function restored(
+  document: TemplateDocument,
+  sections: unknown,
+  schemas: SchemaLookup,
+): readonly TemplateSection[] {
+  const refuse = (reason: string): never => {
+    throw new EditorError('invalid', `That earlier version cannot be restored: ${reason}`);
+  };
+  if (!Array.isArray(sections)) return refuse('it is not a list of sections');
+
+  const present = new Set(document.sections.map((section) => section.type));
+  const ids = new Set<string>();
+  const named = (value: unknown): string =>
+    typeof value === 'string' && /^[\w:.-]{1,100}$/.test(value) ? value : refuse('a name is unusable');
+  const values = (value: unknown): Record<string, unknown> =>
+    value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+
+  return (sections as readonly Partial<TemplateSection>[]).map((entry) => {
+    const id = named(entry?.id);
+    const type = named(entry?.type);
+    if (ids.has(id)) refuse(`two sections are called "${id}"`);
+    ids.add(id);
+
+    const schema = schemas.schemaFor(type);
+    if (!schema && !present.has(type)) refuse(`this theme has no "${type}" section`);
+
+    const blocks = Array.isArray(entry.blocks) ? entry.blocks : [];
+    return {
+      id,
+      type,
+      disabled: entry.disabled === true,
+      settings: mergeValidated({}, values(entry.settings), schema?.settings, type),
+      blocks: blocks.map((block) => {
+        const blockType = named(block?.type);
+        const definition = schema?.blocks?.find((candidate) => candidate.type === blockType);
+        return {
+          id: named(block?.id),
+          type: blockType,
+          settings: mergeValidated({}, values(block?.settings), definition?.settings, blockType),
+          ...(block?.disabled === true ? { disabled: true } : {}),
+        };
+      }),
+    };
+  });
 }

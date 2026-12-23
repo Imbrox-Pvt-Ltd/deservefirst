@@ -147,7 +147,7 @@ export class SqlThemeRepository implements ThemeRepository {
   }
 
   /** The four columns a `ThemeRecord` is built from. */
-  private static readonly COLUMNS = ['id', 'name', 'role', 'source_ref'] as const;
+  private static readonly COLUMNS = ['id', 'name', 'role', 'source_ref', 'updated_at'] as const;
 
   private toRecord(row: Row): ThemeRecord {
     return {
@@ -155,6 +155,7 @@ export class SqlThemeRepository implements ThemeRepository {
       name: String(row.name),
       role: String(row.role) as ThemeRecord['role'],
       versionRef: String(row.source_ref),
+      ...(row.updated_at ? { updatedAt: new Date(row.updated_at as string).toISOString() } : {}),
     };
   }
 
@@ -259,6 +260,39 @@ export class SqlThemeRepository implements ThemeRepository {
         updated_at: at,
       },
     ]);
+  }
+
+  /** Changes one theme that is not live, or says that none was changed. */
+  private async change(themeId: string, values: Record<string, unknown>): Promise<boolean> {
+    const affected = await this.themes()
+      .where('id', themeId)
+      .whereNull('deleted_at')
+      .update({ ...values, updated_at: new Date(), version: add(col('version'), 1) });
+    return affected > 0;
+  }
+
+  async rename(themeId: string, name: string): Promise<boolean> {
+    return this.change(themeId, { name });
+  }
+
+  /** Saves without publishing: new files, same role. */
+  async pointTo(themeId: string, versionRef: string): Promise<boolean> {
+    return this.change(themeId, { source_ref: versionRef });
+  }
+
+  /**
+   * Deletes a theme, unless it is the live one.
+   *
+   * The role is part of the statement and not only checked before it: a
+   * publish between the check and the delete would take the site down.
+   */
+  async remove(themeId: string): Promise<boolean> {
+    const affected = await this.themes()
+      .where('id', themeId)
+      .where('role', '!=', 'main')
+      .whereNull('deleted_at')
+      .update({ deleted_at: new Date(), version: add(col('version'), 1) });
+    return affected > 0;
   }
 
   async history(themeId: string): Promise<readonly { versionRef: string; publishedAt: string }[]> {

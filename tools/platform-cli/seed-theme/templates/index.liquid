@@ -10,9 +10,9 @@
 
   Layer: theme (seed fixture).
 {% endcomment %}
-<h1>{{ shop.name }}</h1>
+<h1>{{ shop.name | escape }}</h1>
 
-<p class="shop-description">{{ shop.description | default: 'A development store, seeded by `platform seed`.' }}</p>
+<p class="shop-description">{{ shop.description | default: 'A development store, seeded by `platform seed`.' | escape }}</p>
 
 <ul class="shop-facts">
   <li data-fact="products">{{ shop.products_count }} products</li>
@@ -20,4 +20,4 @@
   <li data-fact="currency">{{ shop.currency }}</li>
 </ul>
 
-<p><a href="{{ routes.collections_url }}">Browse the collections</a></p>
+{% if routes.collections_url %}<p><a href="{{ routes.collections_url }}">Browse the collections</a></p>{% endif %}

@@ -2,7 +2,8 @@
   Starter theme · snippets/comments.liquid
   A post's comments, and the form that adds one.
 
-  Comment names and bodies arrive already escaped, so nothing here filters them.
+  Comment names and bodies arrive already escaped. `escape_once` keeps a name
+  safe either way without showing a reader the entities.
 
   Layer: theme (seed fixture).
 {% endcomment %}
@@ -13,14 +14,14 @@
   {% paginate article.comments by 20 %}
     {% for comment in article.comments %}
       <article class="comment" id="{{ comment.id }}">
-        <p class="comment-meta">{{ comment.author }} · <time datetime="{{ comment.created_at }}">{{ comment.created_at | date: '%Y-%m-%d' }}</time></p>
+        <p class="comment-meta">{{ comment.author | escape_once }} · <time datetime="{{ comment.created_at }}">{{ comment.created_at | date: '%Y-%m-%d' }}</time></p>
         <div class="comment-content">{{ comment.content }}</div>
       </article>
     {% endfor %}
     {% if paginate.pages > 1 %}
       <nav class="comment-pages">
-        {% if paginate.previous %}<a rel="prev" href="{{ paginate.previous.url }}">{{ 'blogs.comments.previous' | t }}</a>{% endif %}
-        {% if paginate.next %}<a rel="next" href="{{ paginate.next.url }}">{{ 'blogs.comments.next' | t }}</a>{% endif %}
+        {% if paginate.previous %}<a rel="prev" href="{{ paginate.previous.url | escape }}">{{ 'blogs.comments.previous' | t }}</a>{% endif %}
+        {% if paginate.next %}<a rel="next" href="{{ paginate.next.url | escape }}">{{ 'blogs.comments.next' | t }}</a>{% endif %}
       </nav>
     {% endif %}
   {% endpaginate %}
@@ -32,15 +33,15 @@
     {% endif %}
     {% if form.errors %}
       <ul class="form-errors" role="alert">
-        {% for field in form.errors %}<li>{{ form.errors.messages[field] }}</li>{% endfor %}
+        {% for field in form.errors %}<li>{{ form.errors.messages[field] | escape_once }}</li>{% endfor %}
       </ul>
     {% endif %}
     <p><label for="comment-author">{{ 'blogs.comments.name' | t }}</label>
-      <input id="comment-author" name="comment[author]" type="text" maxlength="100" autocomplete="name" required value="{{ form.author }}"></p>
+      <input id="comment-author" name="comment[author]" type="text" maxlength="100" autocomplete="name" required value="{{ form.author | escape_once }}"></p>
     <p><label for="comment-email">{{ 'blogs.comments.email' | t }}</label>
-      <input id="comment-email" name="comment[email]" type="email" maxlength="254" autocomplete="email" required value="{{ form.email }}"></p>
+      <input id="comment-email" name="comment[email]" type="email" maxlength="254" autocomplete="email" required value="{{ form.email | escape_once }}"></p>
     <p><label for="comment-body">{{ 'blogs.comments.body' | t }}</label>
-      <textarea id="comment-body" name="comment[body]" rows="5" maxlength="5000" required>{{ form.body }}</textarea></p>
+      <textarea id="comment-body" name="comment[body]" rows="5" maxlength="5000" required>{{ form.body | escape_once }}</textarea></p>
     {% if article.moderated? %}<p>{{ 'blogs.comments.moderated' | t }}</p>{% endif %}
     <button type="submit">{{ 'blogs.comments.post' | t }}</button>
   {% endform %}

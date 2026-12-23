@@ -1,0 +1,84 @@
+/**
+ * Web · lib/theme-messages.ts
+ * What a refused theme change says, in the reader's language.
+ *
+ * The API answers with a code and an English sentence. The code picks a
+ * translated sentence; the API's own is used only where none exists.
+ * Layer: web.
+ */
+
+import type { Translator } from '@deservefirst/ui';
+
+const KEYS: Readonly<Record<string, string>> = {
+  unreachable: 'themes.error.unreachable',
+  not_found: 'themes.error.notFound',
+  name_required: 'themes.error.nameRequired',
+  name_too_long: 'themes.error.nameTooLong',
+  theme_is_live: 'themes.error.isLive',
+  archive_too_large: 'themes.error.tooLarge',
+  would_break: 'themes.error.wouldBreak',
+  nothing_to_publish: 'themes.error.nothingToSave',
+  exists: 'themes.error.templateExists',
+  invalid: 'themes.error.invalid',
+  limit_reached: 'themes.error.limit',
+  not_allowed_here: 'themes.error.notHere',
+  conflict: 'themes.editor.conflictBody',
+  forbidden: 'themes.error.forbidden',
+};
+
+export function themeMessage(
+  t: Translator,
+  result: { readonly code?: string; readonly error?: string },
+): string {
+  const key = result.code ? KEYS[result.code] : undefined;
+  return key ? t(key) : (result.error ?? t('themes.error.generic'));
+}
+
+const TYPE_KEYS: Readonly<Record<string, string>> = {
+  index: 'index',
+  product: 'product',
+  collection: 'collection',
+  'list-collections': 'listCollections',
+  gift_card: 'giftCard',
+  page: 'page',
+  cart: 'cart',
+  blog: 'blog',
+  article: 'article',
+  search: 'search',
+  password: 'password',
+  '404': 'notFound',
+};
+
+/** `templates/page.contact.json` as its kind and its alternate name. */
+export function readTemplatePath(path: string): {
+  readonly type: string;
+  readonly suffix: string | null;
+  readonly code: boolean;
+} {
+  const file = path.replace(/^templates\//, '');
+  const [type = '', ...rest] = file.replace(/\.(json|liquid)$/, '').split('.');
+  return { type, suffix: rest.length ? rest.join('.') : null, code: file.endsWith('.liquid') };
+}
+
+export function templateTypeLabel(t: Translator, type: string): string {
+  const key = TYPE_KEYS[type];
+  if (key) return t(`themes.editor.type.${key}`);
+  const words = type.replace(/[-_/]/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** A kind with alternates says which is the default; one without does not. */
+export function templateLabel(t: Translator, path: string, all: readonly string[]): string {
+  const { type, suffix, code } = readTemplatePath(path);
+  const kind = templateTypeLabel(t, type);
+  const alternates = all.some((other) => {
+    const read = readTemplatePath(other);
+    return read.type === type && read.suffix !== null;
+  });
+  const name = suffix
+    ? t('themes.editor.template.alternate', { type: kind, name: suffix.replace(/-/g, ' ') })
+    : alternates
+      ? t('themes.editor.template.default', { type: kind })
+      : kind;
+  return code ? t('themes.editor.template.code', { name }) : name;
+}

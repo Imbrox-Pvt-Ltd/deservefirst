@@ -22,11 +22,11 @@
 </head>
 <body data-template="{{ template.name }}">
   <header class="site-header">
-    <a class="site-name" href="{{ routes.root_url }}">{{ shop.name }}</a>
+    <a class="site-name" href="{{ routes.root_url }}">{{ shop.name | escape }}</a>
     <nav class="site-nav">
-      <a href="{{ routes.collections_url }}">Collections</a>
+      {% if routes.collections_url %}<a href="{{ routes.collections_url }}">Collections</a>{% endif %}
       <a href="{{ routes.search_url }}">Search</a>
-      <a href="{{ routes.cart_url }}">Cart</a>
+      {% if routes.cart_url %}<a href="{{ routes.cart_url }}">Cart</a>{% endif %}
     </nav>
   </header>
 
@@ -35,7 +35,7 @@
   </main>
 
   <footer class="site-footer">
-    <p>{{ shop.name }} — {{ shop.currency }}</p>
+    <p>{{ shop.name | escape }} — {{ shop.currency }}</p>
   </footer>
 </body>
 </html>

@@ -31,3 +31,4 @@ export * from './theme-file-usage';
 export * from './blog-address-moves';
 export * from './sql-preferences';
 export * from './storefront-comments';
+export * from './theme-workbench';

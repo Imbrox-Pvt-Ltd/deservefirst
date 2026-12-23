@@ -155,6 +155,7 @@ const EN: Catalogue = {
   'storefront.comment.field.email': 'Email',
   'storefront.comment.field.body': 'Comment',
   'storefront.comment.field.form': 'Form',
+  'storefront.error.previewExpired': 'This preview link has expired. Open the preview again from the admin.',
 };
 
 const FR: Catalogue = {
@@ -277,6 +278,8 @@ const FR: Catalogue = {
   'storefront.comment.field.email': 'Courriel',
   'storefront.comment.field.body': 'Commentaire',
   'storefront.comment.field.form': 'Formulaire',
+  'storefront.error.previewExpired':
+    'Ce lien d’aperçu a expiré. Ouvrez de nouveau l’aperçu depuis l’interface d’administration.',
 };
 
 const CATALOGUES: Readonly<Record<string, Catalogue>> = { en: EN, fr: FR };

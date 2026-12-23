@@ -4,11 +4,11 @@
 
   Layer: theme (seed fixture).
 {% endcomment %}
-<h1>{{ page_title | default: 'Collections' }}</h1>
+<h1>{{ page_title | default: 'Collections' | escape }}</h1>
 
 <ul class="collection-grid">
   {% for collection in collections %}
-    <li class="collection-card"><a href="{{ collection.url }}">{{ collection.title }}</a></li>
+    <li class="collection-card"><a href="{{ collection.url | escape }}">{{ collection.title | escape }}</a></li>
   {% else %}
     <li class="collection-grid-empty">No collections yet.</li>
   {% endfor %}

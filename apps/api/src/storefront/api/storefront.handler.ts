@@ -60,6 +60,7 @@ import {
   createLookupBudget,
   MAX_LOOKUPS_PER_RENDER,
   DEFAULT_PRIORITY,
+  contentLookup,
   lookupDrop,
   matchRoute,
   alternateLocaleLinks,
@@ -127,6 +128,10 @@ import {
   type RouteMatch,
 } from '../domain';
 import {
+  keepInPreview,
+  previewScript,
+  withPreviewScript,
+  type ThemePreview,
   PageRenderer,
   translatedData,
   dataForSurface,
@@ -315,6 +320,18 @@ export interface StorefrontOptions {
   readonly surfaceFor?: (storeId: string) => Promise<StorefrontSurface>;
   /** The home page's search listing and the sharing image, per store. */
   readonly preferencesFor?: (storeId: string) => Promise<StorefrontPreferences>;
+  /**
+   * The unpublished theme this request may see, when its link proves it may.
+   *
+   * `'expired'` for a link that no longer opens anything: showing the live site
+   * instead would let a merchant approve the wrong theme.
+   */
+  readonly previewFor?: (
+    storeId: string,
+    query: string,
+  ) => Promise<ThemePreview | 'expired' | null>;
+  /** The id prefix a section's wrapper carries, so the preview can find one. */
+  readonly sectionIdPrefix?: string;
   /** Section failures explain themselves in the markup. Never in production. */
   readonly explainFailures?: boolean;
   /**
@@ -936,6 +953,55 @@ export class StorefrontHandler {
     return this.submit(store, input, route.locale, route);
   }
 
+  /** One page of a theme that is not live, for whoever holds its link. */
+  private async servePreview(
+    store: ResolvedStore,
+    input: StorefrontRequestInput,
+    preview: ThemePreview,
+  ): Promise<StorefrontResponse> {
+    const response = await this.serve(
+      {
+        ...store,
+        theme: preview.theme,
+        themeVersion: preview.versionRef,
+        // A site that has not opened yet is exactly when a theme is previewed.
+        closed: false,
+        preview: {
+          suffix: preview.suffix,
+          // The page's own assets are asked for without the page's query, so
+          // the proof travels in the version each asset URL already carries.
+          assetVersion: `${preview.token}.${preview.versionRef}`,
+        },
+      },
+      { ...input, designMode: preview.designMode },
+    );
+
+    const isPage = String(response.headers['content-type'] ?? '').startsWith('text/html');
+    const { location } = response.headers;
+    if (!isPage && !location) return { ...response, cacheKey: null };
+
+    return {
+      ...response,
+      headers: {
+        ...response.headers,
+        ...(location ? { location: keepInPreview(location, preview) } : {}),
+        'cache-control': 'private, no-store',
+        'x-robots-tag': 'noindex, nofollow',
+      },
+      body: isPage
+        ? withPreviewScript(
+            String(response.body),
+            previewScript({
+              preview,
+              nonce: response.nonce ?? null,
+              sectionIdPrefix: this.options.sectionIdPrefix ?? '',
+            }),
+          )
+        : response.body,
+      cacheKey: null,
+    };
+  }
+
   /**
    * The cache, wrapped around `serve`.
    *
@@ -948,6 +1014,14 @@ export class StorefrontHandler {
     store: ResolvedStore,
     input: StorefrontRequestInput,
   ): Promise<StorefrontResponse> {
+    const preview = (await this.options.previewFor?.(store.storeId, input.query)) ?? null;
+    if (preview === 'expired') {
+      return this.said(store, '', 403, 'storefront.error.previewExpired', {
+        'cache-control': 'no-store',
+      });
+    }
+    if (preview) return this.servePreview(store, input, preview);
+
     const cache = this.options.pageCache;
     // The editor's preview must never be served from a cache: a merchant
     // dragging a section expects to see the result, not a page from a minute ago.
@@ -1311,17 +1385,16 @@ export class StorefrontHandler {
     route?: LocaleRoute,
   ): Promise<StorefrontResponse> {
     const fields = input.form ?? {};
-    const posted = input.path.split('?')[0] ?? '/';
     /**
-     * Where the visitor was, which is not always where the form posts.
+     * The page the form was ON, which is where its answer is shown.
      *
-     * The contact forms post to `/contact`. Nothing renders there, so both a
-     * sent message and a refused one used to answer with a 404 page.
+     * A form posts to an action such as `/contact`, in any language, and that is
+     * an address with no page behind it: a sent message and a refused one both
+     * used to answer with a 404.
      */
-    const path =
-      canonicalPathOf(route?.path ?? posted) === '/contact'
-        ? (safeReturnPath(fields.return_to, '/').split('?')[0] ?? '/')
-        : posted;
+    const posted = canonicalPathOf(input.path);
+    const isEndpoint = canonicalPathOf(route?.path ?? posted) === '/contact';
+    const path = safeReturnPath(fields.return_to, isEndpoint ? '/' : posted).split('?')[0] ?? '/';
 
     const admitted = admitSubmission({
       formType: String(fields.form_type ?? ''),
@@ -1437,7 +1510,7 @@ export class StorefrontHandler {
           name: (fields.name ?? '').trim() || null,
           body: (fields.body ?? '').trim(),
         });
-        return this.redirectAfterPost(path, 'sent');
+        return this.redirectAfterPost(path, formType === 'customer' ? 'subscribed' : 'sent');
       }
 
       default:
@@ -1640,7 +1713,7 @@ export class StorefrontHandler {
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
       ...assetBases(publicOrigin),
-      assetVersion: store.themeVersion ?? undefined,
+      assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       // The THEME's own wording, in the same language as the shop's
       // (**B52-005**) — `t` filters resolved from `locales/fr.json` when there
       // is one, and from the theme's default when there is not.
@@ -1892,8 +1965,9 @@ export class StorefrontHandler {
 
     const page = await renderer.render({
       pageType,
-      // The template a merchant chose for this record; a 404 has no record.
-      suffix: found ? suffix : null,
+      // A preview names its own; otherwise the one a merchant chose for this
+      // record. A 404 has no record.
+      suffix: store.preview?.suffix ?? (found ? suffix : null),
       scope: {
         ...scope,
         content_for_header: renderContentForHeader({
@@ -2320,7 +2394,7 @@ export class StorefrontHandler {
     locale = 'en',
   ): Promise<Record<string, string>> {
     const key = `${store.themeVersion ?? store.storeId}::${locale}`;
-    const cached = this.translations.get(key);
+    const cached = store.preview ? undefined : this.translations.get(key);
     if (cached) return cached;
 
     let loaded: Record<string, string> = {};
@@ -2336,7 +2410,7 @@ export class StorefrontHandler {
       loaded = {};
     }
 
-    this.translations.set(key, loaded);
+    if (!store.preview) this.translations.set(key, loaded);
     return loaded;
   }
 
@@ -2349,7 +2423,7 @@ export class StorefrontHandler {
    */
   private async settingsFor(store: ResolvedStore): Promise<Record<string, unknown>> {
     const key = store.themeVersion ?? store.storeId;
-    const cached = this.settings.get(key);
+    const cached = store.preview ? undefined : this.settings.get(key);
     if (cached) return cached;
 
     let loaded: Record<string, unknown> = {};
@@ -2367,7 +2441,7 @@ export class StorefrontHandler {
       loaded = {};
     }
 
-    this.settings.set(key, loaded);
+    if (!store.preview) this.settings.set(key, loaded);
     return loaded;
   }
 
@@ -2653,6 +2727,27 @@ export class StorefrontHandler {
        * built yet.
        */
       current_tags: null,
+      /** Content by handle, so any page can list posts or quote a page. */
+      blogs: contentLookup(
+        { kind: 'blog', load: (handle) => data.blogByHandle(handle), factory: blogDrop, budget },
+        drops,
+      ),
+      pages: contentLookup(
+        { kind: 'page', load: (handle) => data.pageByHandle(handle), factory: pageDrop, budget },
+        drops,
+      ),
+      articles: contentLookup(
+        {
+          kind: 'article',
+          load: async (key) => {
+            const [blog, post] = key.split('/');
+            return blog && post ? data.articleByHandle(blog, post) : null;
+          },
+          factory: articleDrop,
+          budget,
+        },
+        drops,
+      ),
       all_products: lookupDrop(
         {
           load: (handle) => syncOf(data.productByHandle(handle)),
@@ -3059,7 +3154,7 @@ export class StorefrontHandler {
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
       ...assetBases(recommendationOrigin),
-      assetVersion: store.themeVersion ?? undefined,
+      assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       rootPath: route?.prefix ?? '',
       translations: await this.translationsFor(store, locale),
     });
@@ -3138,7 +3233,7 @@ export class StorefrontHandler {
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
       ...assetBases(originOf(input, shop.domain)),
-      assetVersion: store.themeVersion ?? undefined,
+      assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       rootPath: route?.prefix ?? '',
       translations: await this.translationsFor(store, locale),
     });
@@ -3234,7 +3329,7 @@ export class StorefrontHandler {
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
       ...assetBases(originOf(input, shop.domain)),
-      assetVersion: store.themeVersion ?? undefined,
+      assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       rootPath: route?.prefix ?? '',
       translations: await this.translationsFor(store, locale),
     });

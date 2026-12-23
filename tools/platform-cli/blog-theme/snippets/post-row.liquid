@@ -1,0 +1,23 @@
+{% comment %}
+  Folio · snippets/post-row.liquid
+  One post in a list. Parameters: article, heading (tag name), show_excerpt, show_author, lead.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+<article class="post-row{% if lead %} post-row--lead{% endif %}">
+  <p class="post-row__meta">
+    {%- render 'date', date: article.published_at -%}
+    {%- if show_author and article.author != blank -%}<span class="post-row__author">{{ article.author | escape }}</span>{%- endif -%}
+  </p>
+  <div class="post-row__body">
+    <{{ heading | default: 'h3' }} class="post-row__title"><a href="{{ article.url | escape }}">{{ article.title | escape }}</a></{{ heading | default: 'h3' }}>
+    {%- if show_excerpt -%}
+      {%- assign summary = article.summary | truncatewords: 34 -%}
+      {%- if summary != blank %}<p class="post-row__excerpt">{{ summary | escape }}</p>{% endif -%}
+    {%- endif -%}
+  </div>
+  {%- if article.image %}
+  <a class="post-row__image" href="{{ article.url | escape }}" tabindex="-1" aria-hidden="true">
+    {{ article.image | image_url: width: 800 | image_tag: widths: '320, 480, 800', sizes: '(min-width: 750px) 280px, 100vw', loading: 'lazy', alt: '' }}
+  </a>
+  {%- endif %}
+</article>

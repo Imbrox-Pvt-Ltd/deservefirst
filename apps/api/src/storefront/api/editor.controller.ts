@@ -19,31 +19,37 @@
 
 import { controller, type ModuleController, type RouteRequest } from '../../core/http/controller';
 import {
-  EditorError,
   isSearchableType,
+  THEME_SETTINGS_PATH,
+  documentKindOf,
   parseHandles,
+  templateNameOf,
   SEARCHABLE_TYPES,
   type EditRequest,
   type ResourceMatch,
   type SearchableType,
 } from '../domain';
 import { ThemeInstallError } from '../application';
+import { themeFailure } from './theme-library.controller';
 import type { EditorService, EditorSession, ThemeSchemas } from '../application';
 
 export interface EditorServices {
   readonly editor: EditorService;
   /** The theme a store is editing, and its parsed schemas. */
-  sessionFor(storeId: string, themeId?: string): Promise<{
+  sessionFor(storeId: string, themeId?: string, locale?: string): Promise<{
     session: EditorSession;
     schemas: ThemeSchemas;
+    theme: { readonly name: string; readonly role: string };
     templates: readonly string[];
+    /** Header and footer files, with the names the theme gives them. */
+    groups: readonly { readonly path: string; readonly name: string; readonly type: string }[];
     /**
      * Where the preview frame points, or why there is nowhere to point it.
      *
      * Async because a template that names a record needs one — see
      * `domain/preview`.
      */
-    previewUrl: (templatePath: string) => Promise<{
+    previewUrl: (templatePath: string, resource?: string) => Promise<{
       url: string | null;
       needs: string | null;
       previewable: boolean;
@@ -60,44 +66,15 @@ export interface EditorServices {
   listThemes(storeId: string): Promise<readonly unknown[]>;
 }
 
-/** Turns an editor refusal into the status it deserves. */
-function statusFor(error: EditorError): number {
-  switch (error.code) {
-    case 'conflict':
-      return 409;
-    case 'not_found':
-      return 404;
-    // A limit or a placement rule is the theme's own constraint, not a
-    // malformed request — 422 says "understood, and not allowed".
-    case 'limit_reached':
-    case 'not_allowed_here':
-    case 'invalid':
-      return 422;
-    default:
-      return 400;
-  }
-}
+/** The largest archive an upload may be, before base64. The admin checks it first. */
+export const THEME_ARCHIVE_LIMIT_BYTES = 50 * 1024 * 1024;
 
 export function editorController(services: EditorServices): ModuleController {
   const run = async <T>(work: () => Promise<T>): Promise<T> => {
     try {
       return await work();
     } catch (error) {
-      if (error instanceof EditorError) {
-        // The code travels to the client, because a conflict needs a different
-        // response from a validation failure — one means reload, the other
-        // means fix the value.
-        // `status`, not `statusCode` — the transport's error handler reads the
-        // former, and an error carrying only the latter is served as a 500 with
-        // its message replaced. Which meant this careful mapping never reached
-        // anyone: a merchant whose colleague saved first got "an unexpected
-        // error occurred" instead of "reload and try again".
-        throw Object.assign(new Error(error.message), {
-          status: statusFor(error),
-          code: error.code,
-        });
-      }
-      throw error;
+      throw themeFailure(error);
     }
   };
 
@@ -108,9 +85,8 @@ export function editorController(services: EditorServices): ModuleController {
       permission: 'store.themes.read',
       handle: async (request: RouteRequest) => {
         const themeId = request.query.get('theme') ?? undefined;
-        const { session, schemas, templates, previewUrl } = await services.sessionFor(
-          request.storeId,
-          themeId,
+        const { session, schemas, theme, templates, groups, previewUrl } = await run(() =>
+          services.sessionFor(request.storeId, themeId, request.query.get('locale') ?? undefined),
         );
 
         /**
@@ -126,11 +102,24 @@ export function editorController(services: EditorServices): ModuleController {
           templates[0] ??
           'templates/index.json';
 
-        const document = await run(() => services.editor.open(session, templatePath));
         const pending = await services.editor.pendingFiles(session);
+        /**
+         * A Liquid template is the page itself, with no sections to arrange. It
+         * is listed and previewed like any other, and says it is code.
+         */
+        const editable = documentKindOf(templatePath) !== null;
+        const document = editable
+          ? await run(() => services.editor.open(session, templatePath))
+          : { sections: [], version: 0 };
+        const group = groups.find((entry) => entry.path === templatePath);
 
         return {
           themeId: session.themeId,
+          themeName: theme.name,
+          live: theme.role === 'main',
+          editable,
+          groups,
+          themeSettingsPath: THEME_SETTINGS_PATH,
           templatePath,
           templates,
           sections: document.sections,
@@ -143,14 +132,17 @@ export function editorController(services: EditorServices): ModuleController {
            * connection. A theme's schemas are a few hundred kilobytes at most.
            */
           schemas: Object.fromEntries(
-            templates.length > 0
-              ? document.sections.map((section) => [section.type, schemas.schemaFor(section.type)])
-              : [],
+            document.sections.map((section) => [section.type, schemas.schemaFor(section.type)]),
           ),
-          addable: schemas.addable(templateNameOf(templatePath)),
+          addable: group
+            ? schemas.addableToGroup(group.type)
+            : editable && templatePath !== THEME_SETTINGS_PATH
+              ? schemas.addable(templateNameOf(templatePath))
+              : [],
           unusable: schemas.unusable(),
-          preview: await previewUrl(templatePath),
+          preview: await previewUrl(templatePath, request.query.get('resource') ?? undefined),
           hasUnsavedChanges: pending.length > 0,
+          unsaved: pending.map((file) => file.path),
         };
       },
     },
@@ -207,9 +199,12 @@ export function editorController(services: EditorServices): ModuleController {
       path: '/editor/edit',
       permission: 'store.themes.manage',
       handle: async (request: RouteRequest) => {
-        const { session, schemas } = await services.sessionFor(
-          request.storeId,
-          String(request.body.themeId ?? ''),
+        const { session, schemas } = await run(() =>
+          services.sessionFor(
+            request.storeId,
+            String(request.body.themeId ?? ''),
+            request.body.locale ? String(request.body.locale) : undefined,
+          ),
         );
 
         const templatePath = String(request.body.templatePath ?? '');
@@ -222,7 +217,14 @@ export function editorController(services: EditorServices): ModuleController {
           services.editor.edit(session, templatePath, edit, schemas),
         );
 
-        return { sections: document.sections, version: document.version };
+        return {
+          sections: document.sections,
+          version: document.version,
+          // A section just added is one the browser has no form for yet.
+          schemas: Object.fromEntries(
+            document.sections.map((section) => [section.type, schemas.schemaFor(section.type)]),
+          ),
+        };
       },
     },
 
@@ -231,9 +233,8 @@ export function editorController(services: EditorServices): ModuleController {
       path: '/editor/draft',
       permission: 'store.themes.manage',
       handle: async (request: RouteRequest) => {
-        const { session } = await services.sessionFor(
-          request.storeId,
-          request.query.get('theme') ?? undefined,
+        const { session } = await run(() =>
+          services.sessionFor(request.storeId, request.query.get('theme') ?? undefined),
         );
         await services.editor.discard(session, request.query.get('template') ?? '');
         return { discarded: true };
@@ -276,15 +277,21 @@ export function editorController(services: EditorServices): ModuleController {
       /**
        * The one route on the platform that receives a file.
        *
-       * 32 MB of JSON, which is roughly a 24 MB archive once base64 is
-       * accounted for — comfortably above a large theme with its images, and
-       * far below what `DEFAULT_ZIP_LIMITS` will unpack. The archive is bounded
+       * 70 MB of JSON carries a 50 MB archive once base64 is accounted for, with
+       * room for the refusal to be ours: a body the transport turns away never
+       * reaches the message that names the limit. The archive is bounded
        * twice on purpose: this stops a body arriving, and the reader stops one
        * that declares more than it sent.
        */
-      bodyLimit: 32 * 1024 * 1024,
+      bodyLimit: 70 * 1024 * 1024,
       handle: async (request: RouteRequest) => {
         const encoded = String(request.body.archiveBase64 ?? '');
+        if (Buffer.byteLength(encoded, 'base64') >= THEME_ARCHIVE_LIMIT_BYTES) {
+          throw Object.assign(new Error('A theme archive must be smaller than 50 MB.'), {
+            status: 422,
+            code: 'archive_too_large',
+          });
+        }
         if (encoded === '') {
           throw Object.assign(new Error('Attach a theme archive to install.'), {
             status: 422,
@@ -330,15 +337,9 @@ export function editorController(services: EditorServices): ModuleController {
          * it live. Kept as its own call rather than a flag on save, so a
          * merchant cannot publish by accident while tidying up.
          */
-        await services.publish(request.storeId, String(request.body.themeId ?? ''));
+        await run(() => services.publish(request.storeId, String(request.body.themeId ?? '')));
         return { published: true };
       },
     },
   ]);
-}
-
-/** `templates/product.wholesale.json` → `product`. */
-function templateNameOf(path: string): string {
-  const file = path.split('/').pop() ?? '';
-  return file.replace(/\.(json|liquid)$/, '').split('.')[0] ?? '';
 }

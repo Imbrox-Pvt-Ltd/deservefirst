@@ -482,6 +482,8 @@ export interface ResolvedStore {
    * minutes, because publishing a change produces different URLs.
    */
   readonly themeVersion?: string | null;
+  /** Set while an unpublished theme is being previewed, and never otherwise. */
+  readonly preview?: { readonly suffix: string | null; readonly assetVersion: string };
 }
 
 /**

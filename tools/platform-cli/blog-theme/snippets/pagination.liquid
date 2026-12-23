@@ -1,0 +1,24 @@
+{% comment %}
+  Folio · snippets/pagination.liquid
+  Previous, numbered and next links. Parameters: paginate.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- if paginate.pages > 1 %}
+<nav class="pagination" aria-label="{{ 'general.pagination.label' | t }}">
+  {%- if paginate.previous %}<a rel="prev" href="{{ paginate.previous.url | escape }}">{{ 'general.pagination.previous' | t }}</a>{% endif %}
+  <ol>
+    {%- for part in paginate.parts %}
+    <li>
+      {%- if part.is_link -%}
+        <a href="{{ part.url | escape }}" aria-label="{{ 'general.pagination.page' | t: page: part.title }}">{{ part.title }}</a>
+      {%- elsif part.title == '…' -%}
+        <span>…</span>
+      {%- else -%}
+        <span aria-current="page">{{ part.title }}</span>
+      {%- endif -%}
+    </li>
+    {%- endfor %}
+  </ol>
+  {%- if paginate.next %}<a rel="next" href="{{ paginate.next.url | escape }}">{{ 'general.pagination.next' | t }}</a>{% endif %}
+</nav>
+{%- endif %}

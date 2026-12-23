@@ -131,6 +131,8 @@ export interface TemplateSection {
     readonly id: string;
     readonly type: string;
     readonly settings: Readonly<Record<string, unknown>>;
+    /** Hidden by the merchant. Kept in the file, so its settings survive. */
+    readonly disabled?: boolean;
   }[];
   readonly disabled: boolean;
 }
@@ -236,16 +238,17 @@ function parseBlocks(
   const defined = blocks as Record<string, unknown>;
   const order = Array.isArray(blockOrder) ? blockOrder.map(String) : Object.keys(defined);
 
-  const parsed: { id: string; type: string; settings: Record<string, unknown> }[] = [];
+  const parsed: { id: string; type: string; settings: Record<string, unknown>; disabled?: boolean }[] = [];
   for (const id of order) {
     const raw = defined[id];
     if (!raw || typeof raw !== 'object') continue;
-    const entry = raw as { type?: unknown; settings?: unknown };
+    const entry = raw as { type?: unknown; settings?: unknown; disabled?: unknown };
     if (typeof entry.type !== 'string') continue;
     parsed.push({
       id,
       type: entry.type,
       settings: (entry.settings as Record<string, unknown>) ?? {},
+      ...(entry.disabled === true ? { disabled: true } : {}),
     });
   }
   return parsed;

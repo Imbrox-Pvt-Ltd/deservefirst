@@ -1,0 +1,149 @@
+{
+  "general": {
+    "accessibility": {
+      "skip": "Skip to content",
+      "new_window": "(opens in a new window)"
+    },
+    "meta": {
+      "tagged": "tagged {{ tags }}",
+      "page": "page {{ page }}"
+    },
+    "menu": {
+      "toggle": "Menu",
+      "main": "Main menu",
+      "home": "Home",
+      "overview": "All of {{ title }}"
+    },
+    "language": {
+      "label": "Language",
+      "submit": "Change language"
+    },
+    "pagination": {
+      "label": "Pages",
+      "previous": "Previous page",
+      "next": "Next page",
+      "page": "Page {{ page }}"
+    },
+    "search": {
+      "title": "Search",
+      "title_for": "Search: {{ terms }}",
+      "label": "Search this site",
+      "placeholder": "What are you looking for?",
+      "submit": "Search",
+      "results": {
+        "one": "1 result for “{{ terms }}”",
+        "other": "{{ count }} results for “{{ terms }}”",
+        "zero": "Nothing found for “{{ terms }}”. Try fewer or different words."
+      },
+      "kinds": {
+        "article": "Post",
+        "page": "Page",
+        "product": "Product"
+      }
+    }
+  },
+  "dates": {
+    "long": "{{ month }} {{ day }}, {{ year }}",
+    "months": {
+      "m1": "January",
+      "m2": "February",
+      "m3": "March",
+      "m4": "April",
+      "m5": "May",
+      "m6": "June",
+      "m7": "July",
+      "m8": "August",
+      "m9": "September",
+      "m10": "October",
+      "m11": "November",
+      "m12": "December"
+    }
+  },
+  "sections": {
+    "featured_posts": {
+      "heading": "Latest posts",
+      "view_all": "All posts"
+    }
+  },
+  "blog": {
+    "feed": "Follow this blog by feed",
+    "filter": "Filter by tag",
+    "all_posts": "All posts",
+    "empty": "No posts yet. New writing will appear here.",
+    "empty_tag": "No posts with this tag."
+  },
+  "article": {
+    "by": "By {{ author }}",
+    "tags": "Tags",
+    "more": "More posts",
+    "previous": "Older post",
+    "next": "Newer post",
+    "share": {
+      "heading": "Share",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "email": "Email"
+    }
+  },
+  "comments": {
+    "heading": "Comments",
+    "count": {
+      "one": "1 comment",
+      "other": "{{ count }} comments"
+    },
+    "leave": "Leave a comment",
+    "body": "Comment",
+    "submit": "Post comment",
+    "email_private": "(never published)",
+    "moderated": "Comments are reviewed before they appear.",
+    "success": "Your comment was posted.",
+    "success_moderated": "Thank you. Your comment will appear once it has been reviewed."
+  },
+  "forms": {
+    "name": "Name",
+    "email": "Email address",
+    "message": "Message",
+    "optional": "(optional)",
+    "error_heading": "Please check the following:",
+    "errors": {
+      "email": "Enter a valid email address.",
+      "author": "Enter your name.",
+      "body": "Write a message."
+    },
+    "contact": {
+      "submit": "Send message",
+      "success": "Your message was sent. We will reply by email."
+    }
+  },
+  "newsletter": {
+    "heading": "Get new posts by email",
+    "text": "Leave your address and we will write when there is something new.",
+    "placeholder": "you@example.com",
+    "submit": "Subscribe",
+    "success": "Thank you, your address was received.",
+    "message": "Newsletter sign-up"
+  },
+  "not_found": {
+    "title": "This page does not exist",
+    "text": "The address may be mistyped, or the page may have moved. Search for it here:",
+    "home": "Go to the home page"
+  },
+  "password": {
+    "title": "Opening soon",
+    "text": "This site is not open yet. Please come back later."
+  },
+  "products": {
+    "collections": "Collections",
+    "empty": "Nothing here yet.",
+    "option": "Option",
+    "quantity": "Quantity",
+    "add": "Add to cart"
+  },
+  "cart": {
+    "title": "Cart",
+    "empty": "Your cart is empty.",
+    "total": "Total",
+    "update": "Update cart",
+    "checkout": "Check out"
+  }
+}

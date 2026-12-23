@@ -31,6 +31,7 @@ import {
   searchThemeResources,
   type ResourceMatch,
 } from '../../app/actions/theme-resources';
+import { PICKER_KEYS } from './ResourcePicker';
 
 /** Which record a list setting is a list OF. */
 const ELEMENT_TYPE: Readonly<Record<string, string>> = {
@@ -64,6 +65,7 @@ export function ResourceListPicker({
 }: ResourceListPickerProps) {
   const t = useTranslate();
   const element = ELEMENT_TYPE[type] ?? 'product';
+  const keys = PICKER_KEYS[element] ?? 'themes.picker.product';
 
   const [chosen, setChosen] = useState<readonly ResourceMatch[]>([]);
   const [open, setOpen] = useState(false);
@@ -144,8 +146,9 @@ export function ResourceListPicker({
           {label}
         </Text>
         <Text as="span" variant="bodyXs" tone="subdued">
-          {value.length}
-          {limit !== undefined ? ` of ${limit}` : ''}
+          {limit === undefined
+            ? value.length
+            : t('themes.picker.of', { count: value.length, limit })}
         </Text>
       </InlineStack>
 
@@ -159,7 +162,7 @@ export function ResourceListPicker({
         <InlineStack gap="200" blockAlign="center">
           <Spinner size="small" />
           <Text as="span" variant="bodySm" tone="subdued">
-            Loading…
+            {t('themes.picker.loading')}
           </Text>
         </InlineStack>
       )}
@@ -189,7 +192,7 @@ export function ResourceListPicker({
                   size="slim"
                   disabled={disabled || index === 0}
                   onClick={() => move(index, -1)}
-                  accessibilityLabel={`Move ${match.title} earlier`}
+                  accessibilityLabel={t('themes.picker.earlier', { name: match.title })}
                 >
                   ↑
                 </Button>
@@ -197,7 +200,7 @@ export function ResourceListPicker({
                   size="slim"
                   disabled={disabled || index === chosen.length - 1}
                   onClick={() => move(index, 1)}
-                  accessibilityLabel={`Move ${match.title} later`}
+                  accessibilityLabel={t('themes.picker.later', { name: match.title })}
                 >
                   ↓
                 </Button>
@@ -207,7 +210,7 @@ export function ResourceListPicker({
                   variant="tertiary"
                   disabled={disabled}
                   onClick={() => onChange(value.filter((_, at) => at !== index))}
-                  accessibilityLabel={`Remove ${match.title}`}
+                  accessibilityLabel={t('themes.picker.remove', { name: match.title })}
                 >
                   {t('themes.remove')}
                 </Button>
@@ -219,11 +222,11 @@ export function ResourceListPicker({
 
       <InlineStack gap="200">
         <Button disabled={disabled || full} onClick={() => setOpen((current) => !current)}>
-          {open ? 'Close' : `Add ${element}`}
+          {open ? t('themes.picker.close') : t(`${keys}.add`)}
         </Button>
         {full && (
           <Text as="span" variant="bodySm" tone="subdued">
-            This section takes {limit}.
+            {t('themes.picker.full', { limit })}
           </Text>
         )}
       </InlineStack>
@@ -232,12 +235,10 @@ export function ResourceListPicker({
         <Box background="surfaceSecondary" padding="300" borderRadius="200">
           <BlockStack gap="200">
             <TextField
-              label={t('themes.editor.search', {
-                noun: t(element === 'collection' ? 'themes.editor.noun.collections' : 'themes.editor.noun.products'),
-              })}
+              label={t(`${keys}.search`)}
               labelHidden
               autoComplete="off"
-              placeholder={`Search ${element}s by name or handle`}
+              placeholder={t(`${keys}.search`)}
               value={term}
               onChange={setTerm}
             />
@@ -246,7 +247,7 @@ export function ResourceListPicker({
 
             {!searching && matches.length === 0 && (
               <Text as="p" variant="bodySm" tone="subdued">
-                {term === '' ? `This store has no ${element}s yet.` : `Nothing matches “${term}”.`}
+                {term === '' ? t(`${keys}.none`) : t(`${keys}.noMatch`, { term })}
               </Text>
             )}
 

@@ -1,0 +1,101 @@
+[
+  {
+    "name": "theme_info",
+    "theme_name": "Folio",
+    "theme_version": "1.0.0",
+    "theme_author": "DeserveFirst",
+    "theme_documentation_url": "",
+    "theme_support_url": ""
+  },
+  {
+    "name": "t:theme.colors",
+    "settings": [
+      {
+        "type": "color",
+        "id": "color_background",
+        "label": "t:theme.color_background",
+        "default": "#ffffff"
+      },
+      {
+        "type": "color",
+        "id": "color_text",
+        "label": "t:theme.color_text",
+        "default": "#17202e"
+      },
+      {
+        "type": "color",
+        "id": "color_accent",
+        "label": "t:theme.color_accent",
+        "default": "#0a6650"
+      },
+      {
+        "type": "color",
+        "id": "color_on_accent",
+        "label": "t:theme.color_on_accent",
+        "default": "#ffffff"
+      }
+    ]
+  },
+  {
+    "name": "t:theme.typography",
+    "settings": [
+      {
+        "type": "select",
+        "id": "heading_font",
+        "label": "t:theme.heading_font",
+        "default": "serif",
+        "options": [
+          {
+            "value": "serif",
+            "label": "t:options.serif"
+          },
+          {
+            "value": "sans",
+            "label": "t:options.sans"
+          }
+        ]
+      },
+      {
+        "type": "select",
+        "id": "body_font",
+        "label": "t:theme.body_font",
+        "default": "sans",
+        "options": [
+          {
+            "value": "serif",
+            "label": "t:options.serif"
+          },
+          {
+            "value": "sans",
+            "label": "t:options.sans"
+          }
+        ]
+      },
+      {
+        "type": "range",
+        "id": "text_size",
+        "label": "t:theme.text_size",
+        "min": 15,
+        "max": 22,
+        "step": 1,
+        "unit": "px",
+        "default": 18
+      }
+    ]
+  },
+  {
+    "name": "t:theme.layout",
+    "settings": [
+      {
+        "type": "range",
+        "id": "page_width",
+        "label": "t:theme.page_width",
+        "min": 900,
+        "max": 1400,
+        "step": 20,
+        "unit": "px",
+        "default": 1080
+      }
+    ]
+  }
+]

@@ -1,0 +1,27 @@
+{% comment %}
+  Folio · sections/main-product.liquid
+  One product. The form to buy it exists only where there is a cart.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- assign variants = product.variants -%}
+<div class="wrap wrap--text product">
+  <h1>{{ product.title | escape }}</h1>
+  <p class="product__price">{{ product.price | money }}</p>
+  {%- if routes.cart_url and variants.size > 0 %}
+  {%- form 'product', product, class: 'form' %}
+    <p class="field"><label for="product-variant">{{ 'products.option' | t }}</label>
+      <select id="product-variant" name="id">
+        {%- for variant in variants %}
+        <option value="{{ variant.id }}"{% unless variant.available %} disabled{% endunless %}>{{ variant.title | escape }}</option>
+        {%- endfor %}
+      </select></p>
+    <p class="field"><label for="product-quantity">{{ 'products.quantity' | t }}</label>
+      <input id="product-quantity" type="number" name="quantity" value="1" min="1"></p>
+    <p><button type="submit">{{ 'products.add' | t }}</button></p>
+  {%- endform %}
+  {%- endif %}
+  <div class="rte">{{ product.description }}</div>
+</div>
+{% schema %}
+{ "name": "t:sections.main_product", "tag": "section", "class": "section section--main", "limit": 1, "enabled_on": { "templates": ["product"] }, "settings": [] }
+{% endschema %}

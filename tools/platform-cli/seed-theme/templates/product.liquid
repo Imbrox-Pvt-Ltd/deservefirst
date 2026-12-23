@@ -9,14 +9,14 @@
   Layer: theme (seed fixture).
 {% endcomment %}
 <article class="product">
-  <h1>{{ product.title }}</h1>
+  <h1>{{ product.title | escape }}</h1>
   <p class="product-price" data-price="{{ product.price }}">{{ product.price | money }}</p>
-  <p class="product-vendor">{{ product.vendor }}</p>
+  <p class="product-vendor">{{ product.vendor | escape }}</p>
 
   <div class="product-description">{{ product.description }}</div>
 
   <form method="post" action="{{ routes.cart_add_url }}">
-    <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id | default: product.id }}">
+    <input type="hidden" name="id" value="{{ product.selected_or_first_available_variant.id | default: product.id | escape }}">
     <label>Quantity <input type="number" name="quantity" value="1" min="1"></label>
     <button type="submit">Add to cart</button>
   </form>

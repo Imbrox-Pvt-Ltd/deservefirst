@@ -16,10 +16,10 @@
 </form>
 
 {% if search.performed %}
-  <p class="search-count">{{ search.results_count }} results for “{{ search.terms }}”</p>
+  <p class="search-count">{{ search.results_count }} results for “{{ search.terms | escape }}”</p>
   <ul class="search-results">
     {% for item in search.results %}
-      <li class="search-result"><a href="{{ item.url }}">{{ item.title | escape }}</a></li>
+      <li class="search-result"><a href="{{ item.url | escape }}">{{ item.title | escape }}</a></li>
     {% else %}
       <li class="search-results-empty">Nothing matched.</li>
     {% endfor %}

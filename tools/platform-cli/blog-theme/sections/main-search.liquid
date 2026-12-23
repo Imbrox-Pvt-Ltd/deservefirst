@@ -1,0 +1,48 @@
+{% comment %}
+  Folio · sections/main-search.liquid
+  Search across posts and pages, and products where the site sells any.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- assign results = search.results -%}
+<div class="wrap search">
+  <h1>{{ 'general.search.title' | t }}</h1>
+  <form class="search__form" action="{{ routes.search_url }}" method="get" role="search">
+    <label class="visually-hidden" for="search-q">{{ 'general.search.label' | t }}</label>
+    <input id="search-q" type="search" name="q" value="{{ search.terms | escape }}" placeholder="{{ 'general.search.placeholder' | t | escape }}">
+    <button type="submit">{{ 'general.search.submit' | t }}</button>
+  </form>
+  {%- if search.performed %}
+  <p class="search__count" role="status">{{ 'general.search.results' | t: count: search.results_count, terms: search.terms | escape }}</p>
+  {%- assign page_size = section.settings.page_size %}
+  {% paginate results by page_size %}
+  <ul class="search__results">
+    {%- for item in results %}
+    {%- if item.object_type == 'product' and routes.collections_url == nil %}{% continue %}{% endif %}
+    <li>
+      <h2><a href="{{ item.url | escape }}">{{ item.title | escape }}</a></h2>
+      <p class="search__kind">
+        {%- case item.object_type -%}
+          {%- when 'article' -%}{{ 'general.search.kinds.article' | t }} · {% render 'date', date: item.published_at %}
+          {%- when 'page' -%}{{ 'general.search.kinds.page' | t }}
+          {%- else -%}{{ 'general.search.kinds.product' | t }}
+        {%- endcase -%}
+      </p>
+    </li>
+    {%- endfor %}
+  </ul>
+  {% render 'pagination', paginate: paginate %}
+  {% endpaginate %}
+  {%- endif %}
+</div>
+{% schema %}
+{
+  "name": "t:sections.main_search",
+  "tag": "section",
+  "class": "section section--main",
+  "limit": 1,
+  "enabled_on": { "templates": ["search"] },
+  "settings": [
+    { "type": "range", "id": "page_size", "label": "t:settings.results_per_page", "min": 5, "max": 50, "step": 5, "default": 20 }
+  ]
+}
+{% endschema %}

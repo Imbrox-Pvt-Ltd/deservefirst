@@ -1,0 +1,48 @@
+{% comment %}
+  Folio · sections/main-blog.liquid
+  A blog's posts, newest first, with its tags as filters.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- assign posts = blog.articles -%}
+{%- assign tags = blog.all_tags -%}
+<div class="wrap blog">
+  <h1>{{ blog.title | escape }}</h1>
+  {%- if section.settings.show_tags and tags.size > 0 %}
+  <nav class="tags" aria-label="{{ 'blog.filter' | t }}">
+    <ul>
+      <li><a href="{{ blog.url | escape }}"{% unless current_tags %} aria-current="page"{% endunless %}>{{ 'blog.all_posts' | t }}</a></li>
+      {%- for tag in tags %}
+      <li><a href="{{ blog.url | escape }}/tagged/{{ tag | handle }}"{% if current_tags contains tag %} aria-current="page"{% endif %}>{{ tag | escape }}</a></li>
+      {%- endfor %}
+    </ul>
+  </nav>
+  {%- endif %}
+  {%- assign page_size = section.settings.page_size %}
+  {% paginate posts by page_size %}
+    {%- for article in posts %}
+      {% render 'post-row', article: article, heading: 'h2', show_excerpt: section.settings.show_excerpt, show_author: section.settings.show_author %}
+    {%- else %}
+      <p class="empty">{% if current_tags %}{{ 'blog.empty_tag' | t }}{% else %}{{ 'blog.empty' | t }}{% endif %}</p>
+    {%- endfor %}
+    {% render 'pagination', paginate: paginate %}
+  {% endpaginate %}
+  {%- if section.settings.show_feed %}
+  <p class="blog__feed"><a href="{{ blog.url | escape }}.atom" type="application/atom+xml">{{ 'blog.feed' | t }}</a></p>
+  {%- endif %}
+</div>
+{% schema %}
+{
+  "name": "t:sections.main_blog",
+  "tag": "section",
+  "class": "section section--main",
+  "limit": 1,
+  "enabled_on": { "templates": ["blog"] },
+  "settings": [
+    { "type": "range", "id": "page_size", "label": "t:settings.page_size", "min": 2, "max": 50, "step": 1, "default": 10 },
+    { "type": "checkbox", "id": "show_tags", "label": "t:settings.show_tags", "default": true },
+    { "type": "checkbox", "id": "show_feed", "label": "t:settings.show_feed", "default": true },
+    { "type": "checkbox", "id": "show_excerpt", "label": "t:settings.show_excerpt", "default": true },
+    { "type": "checkbox", "id": "show_author", "label": "t:settings.show_author", "default": true }
+  ]
+}
+{% endschema %}

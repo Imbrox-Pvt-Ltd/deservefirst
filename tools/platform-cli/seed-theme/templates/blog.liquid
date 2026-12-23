@@ -8,7 +8,7 @@
 
 <ul class="article-list">
   {% for article in blog.articles %}
-    <li class="article-card"><a href="{{ article.url }}">{{ article.title | escape }}</a></li>
+    <li class="article-card"><a href="{{ article.url | escape }}">{{ article.title | escape }}</a></li>
   {% else %}
     <li class="article-list-empty">Nothing published yet.</li>
   {% endfor %}

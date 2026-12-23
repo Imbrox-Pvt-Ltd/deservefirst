@@ -1,0 +1,12 @@
+{% comment %}
+  Folio · snippets/date.liquid
+  One date, with the month named in the reader's language. Parameters: date.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- if date != blank -%}
+{%- assign month_key = date | date: '%-m' | prepend: 'dates.months.m' -%}
+{%- assign month = month_key | t -%}
+{%- assign day = date | date: '%-d' -%}
+{%- assign year = date | date: '%Y' -%}
+<time datetime="{{ date | escape }}">{{ 'dates.long' | t: day: day, month: month, year: year }}</time>
+{%- endif -%}

@@ -1,0 +1,29 @@
+{% comment %}
+  Folio · sections/contact-form.liquid
+  Name, email and a message, sent to the site's inbox.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+<div class="wrap wrap--text contact-form">
+  {%- if section.settings.heading != blank %}<h2>{{ section.settings.heading | escape }}</h2>{% endif %}
+  {%- form 'contact', class: 'form' %}
+    {%- if form.type == 'contact' %}{%- assign success = 'forms.contact.success' | t %}{% render 'form-status', form: form, success: success, id: section.id %}{% endif %}
+    <p class="field"><label for="{{ section.id }}-name">{{ 'forms.name' | t }} <span class="field__hint">{{ 'forms.optional' | t }}</span></label>
+      <input id="{{ section.id }}-name" type="text" name="name" autocomplete="name"></p>
+    <p class="field"><label for="{{ section.id }}-email">{{ 'forms.email' | t }}</label>
+      <input id="{{ section.id }}-email" type="email" name="email" autocomplete="email" required value="{% if form.type == 'contact' and form.errors %}{{ form.email | escape_once }}{% endif %}"></p>
+    <p class="field"><label for="{{ section.id }}-body">{{ 'forms.message' | t }}</label>
+      <textarea id="{{ section.id }}-body" name="body" rows="7" required>{% if form.type == 'contact' and form.errors %}{{ form.body | escape_once }}{% endif %}</textarea></p>
+    <p><button type="submit">{{ 'forms.contact.submit' | t }}</button></p>
+  {%- endform %}
+</div>
+{% schema %}
+{
+  "name": "t:sections.contact_form",
+  "tag": "section",
+  "class": "section",
+  "limit": 1,
+  "disabled_on": { "groups": ["header", "footer"] },
+  "settings": [{ "type": "text", "id": "heading", "label": "t:settings.heading" }],
+  "presets": [{ "name": "t:sections.contact_form" }]
+}
+{% endschema %}

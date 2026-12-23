@@ -29,6 +29,7 @@ export interface ThemeRecord {
   readonly role: ThemeRole;
   /** The immutable version this theme currently serves. */
   readonly versionRef: string;
+  readonly updatedAt?: string;
 }
 
 export class PublishError extends Error {

@@ -328,6 +328,8 @@ export class PageRenderer {
     failures: SectionFailure[],
   ): Promise<string> {
     const rendered: string[] = [];
+    // Only the editor needs to know which markup is which block.
+    const editing = (scope.request as { design_mode?: unknown } | undefined)?.design_mode === true;
 
     for (const [index, section] of sections.entries()) {
       // A disabled section is one the merchant switched off in the editor. It
@@ -381,8 +383,10 @@ export class PageRenderer {
                * not "this section has no settings" — see `domain/section-defaults`.
                */
               settings: this.resolveSettings(withDefaults(meta.defaults.settings, section.settings)),
-              blocks: section.blocks.map((block, position) => ({
+              ...(editing ? { editor_attributes: `data-section-id="${escapeAttribute(section.id)}"` } : {}),
+              blocks: section.blocks.filter((block) => block.disabled !== true).map((block, position) => ({
                 ...block,
+                ...(editing ? { editor_attributes: `data-block-id="${escapeAttribute(block.id)}"` } : {}),
                 settings: this.resolveSettings(
                   withDefaults(meta.defaults.blocks[block.type] ?? {}, block.settings),
                 ),
@@ -463,4 +467,9 @@ export class PageRenderer {
       failures,
     };
   }
+}
+
+/** An id from a theme file, as the value of an attribute. */
+function escapeAttribute(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }

@@ -54,6 +54,7 @@ import { billingManifest } from './billing/billing.manifest';
 import {
   domainsController,
   editorController,
+  themeLibraryController,
   messagesController,
   preferencesController,
   redirectsController,
@@ -143,6 +144,7 @@ export function describePlatform(): {
       billingController(unused),
       messagesController(unused),
       editorController(unused),
+      themeLibraryController(unused),
       domainsController(unused),
       preferencesController(unused),
       redirectsController(unused),

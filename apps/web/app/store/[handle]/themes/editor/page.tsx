@@ -2,34 +2,49 @@
  * Web · app/store/[handle]/themes/editor/page.tsx
  * The theme editor.
  *
- * A server component that fetches the draft and the theme's schemas, then hands
- * them to the client editor. Which theme and template are being edited live in
- * the URL (§24) — so a merchant can send a colleague a link to the exact thing
- * they are looking at, and a reload lands back in the same place.
+ * Reads the template, the header and footer around it, and the theme settings,
+ * then hands them to the client editor. The theme, template and sample record
+ * live in the URL (§24), so a link opens the same thing for a colleague.
  * Layer: web.
  */
 
 import { ErrorState } from '../../../../../components/ErrorState';
+import type { PreviewTarget } from '../../../../../components/theme-editor/PreviewPane';
 import { ThemeEditor } from '../../../../../components/theme-editor/ThemeEditor';
+import type {
+  AddableSection,
+  EditorSection,
+  OpenDocument,
+  Schemas,
+} from '../../../../../components/theme-editor/types';
 import { apiFetch, refusal } from '../../../../../lib/api';
+import { currentSession } from '../../../../../lib/stores';
+import { readTemplatePath } from '../../../../../lib/theme-messages';
 
 interface EditorPayload {
   readonly themeId: string;
+  readonly themeName: string;
+  readonly live: boolean;
+  readonly editable: boolean;
+  readonly groups: readonly {
+    readonly path: string;
+    readonly name: string;
+    readonly type: string;
+  }[];
+  readonly themeSettingsPath: string;
   readonly templatePath: string;
   readonly templates: readonly string[];
-  readonly sections: readonly never[];
+  readonly sections: readonly EditorSection[];
   readonly version: number;
-  readonly schemas: Readonly<Record<string, never>>;
-  readonly addable: readonly { type: string; name: string }[];
-  /** Where the preview points, or why there is nowhere to point it. */
-  readonly preview: {
-    readonly url: string | null;
-    readonly needs: string | null;
-    readonly previewable: boolean;
-  };
-  readonly unusable?: readonly { type: string; reason: string }[];
-  readonly hasUnsavedChanges: boolean;
+  readonly schemas: Schemas;
+  readonly addable: readonly AddableSection[];
+  readonly preview: PreviewTarget;
+  readonly unusable: readonly { readonly type: string }[];
+  readonly unsaved: readonly string[];
 }
+
+/** Template kinds that show one record, and so can be previewed with another. */
+const SAMPLE_TYPES = ['product', 'collection', 'page', 'blog', 'article'];
 
 export default async function ThemeEditorPage({
   params,
@@ -40,14 +55,57 @@ export default async function ThemeEditorPage({
 }) {
   const { handle } = await params;
   const query = await searchParams;
+  const session = await currentSession().catch(() => null);
 
-  const search = new URLSearchParams();
-  if (query.theme) search.set('theme', query.theme);
-  if (query.template) search.set('template', query.template);
+  const read = async (theme?: string, template?: string, resource?: string) => {
+    const search = new URLSearchParams({ locale: session?.locale ?? 'en' });
+    if (theme) search.set('theme', theme);
+    if (template) search.set('template', template);
+    if (resource) search.set('resource', resource);
+    return (await apiFetch<EditorPayload>(`/storefront/editor?${search.toString()}`)).data;
+  };
+  const opened = (
+    { templatePath: path, sections, version, schemas, addable }: EditorPayload,
+    kind: OpenDocument['kind'],
+    name = '',
+  ): OpenDocument => ({ path, name, kind, sections, version, schemas, addable });
 
   try {
-    const response = await apiFetch<EditorPayload>(`/storefront/editor?${search.toString()}`);
-    return <ThemeEditor storeHandle={handle} {...response.data} />;
+    const main = await read(query.theme, query.template, query.resource);
+    const [settings, ...groups] = await Promise.all([
+      read(main.themeId, main.themeSettingsPath),
+      ...main.groups.map((group) => read(main.themeId, group.path)),
+    ]);
+    const around = (above: boolean) =>
+      main.groups.flatMap((group, index) =>
+        (group.type === 'header') === above ? [opened(groups[index]!, 'group', group.name)] : [],
+      );
+    const { type } = readTemplatePath(main.templatePath);
+
+    return (
+      <ThemeEditor
+        // Another template or sample is another page: nothing carries over.
+        key={`${main.themeId}|${main.templatePath}|${query.resource ?? ''}`}
+        storeHandle={handle}
+        themeId={main.themeId}
+        themeName={main.themeName}
+        live={main.live}
+        editable={main.editable}
+        templatePath={main.templatePath}
+        templates={main.templates}
+        documents={[
+          ...around(true),
+          ...(main.editable ? [opened(main, 'template')] : []),
+          ...around(false),
+          opened(settings, 'settings'),
+        ]}
+        preview={main.preview}
+        sampleType={SAMPLE_TYPES.includes(type) ? type : null}
+        sample={query.resource ?? null}
+        unusable={main.unusable}
+        unsaved={main.unsaved}
+      />
+    );
   } catch (error) {
     return (
       <ErrorState

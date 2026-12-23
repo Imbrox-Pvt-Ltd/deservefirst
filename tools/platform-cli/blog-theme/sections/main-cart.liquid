@@ -1,0 +1,29 @@
+{% comment %}
+  Folio · sections/main-cart.liquid
+  The cart. Reached only where there is one.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+<div class="wrap wrap--text cart">
+  <h1>{{ 'cart.title' | t }}</h1>
+  {%- if cart.item_count > 0 %}
+  <form action="{{ routes.cart_url }}" method="post">
+    <ul class="product-list">
+      {%- for item in cart.items %}
+      <li>
+        <span>{{ item.title | escape }}</span>
+        <label class="visually-hidden" for="line-{{ forloop.index }}">{{ 'products.quantity' | t }}</label>
+        <input id="line-{{ forloop.index }}" type="number" name="updates[]" value="{{ item.quantity }}" min="0">
+        <span>{{ item.final_line_price | money }}</span>
+      </li>
+      {%- endfor %}
+    </ul>
+    <p>{{ 'cart.total' | t }} <strong>{{ cart.total_price | money }}</strong></p>
+    <p><button type="submit" name="update">{{ 'cart.update' | t }}</button> <button type="submit" name="checkout">{{ 'cart.checkout' | t }}</button></p>
+  </form>
+  {%- else %}
+  <p class="empty">{{ 'cart.empty' | t }}</p>
+  {%- endif %}
+</div>
+{% schema %}
+{ "name": "t:sections.main_cart", "tag": "section", "class": "section section--main", "limit": 1, "enabled_on": { "templates": ["cart"] }, "settings": [] }
+{% endschema %}

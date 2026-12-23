@@ -28,6 +28,7 @@ import {
 import { createMigration, generateMigration, markApplied, migrate, migrateStatus } from '../src/migrate.mjs';
 import { composeRoutes, formatRoutes } from '../src/routes.mjs';
 import { seed } from '../src/seed.mjs';
+import { printUpgradeReport, upgradeStarterTheme } from '../src/upgrade-starter-theme.mjs';
 import { formatTimestampReport, reportTimestamps } from '../src/timestamps.mjs';
 import { moduleFiles } from '../src/scaffold.mjs';
 import { generateEntity } from '../src/gen-entity.mjs';
@@ -115,6 +116,7 @@ ${cyan('platform')} — DeserveFirst module tooling
   ${cyan('theme:properties')} <dir>  Which properties it reads that no drop declares
   ${cyan('storefront:objects')}      The object reference, generated from the drops
   ${cyan('theme:port')} <dir>    Rewrite another platform's names to ours [--dry-run]
+  ${cyan('theme:upgrade-starter')}   Bring installed starter themes up to this checkout ${dim('(reports)')}  [--write] [--store=id]
   ${cyan('docs:api')}              Regenerate the API reference from the declarations
   ${cyan('content:sanitise-bodies')} Clean rich-text bodies stored before the sanitiser existed
 
@@ -466,6 +468,19 @@ switch (command) {
       process.exit(0);
     } catch (error) {
       console.error(red(`\nstorefront:objects failed: ${error.message}`));
+      process.exit(1);
+    }
+    break;
+  }
+  case 'theme:upgrade-starter': {
+    try {
+      const write = args.includes('--write');
+      const option = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+      const report = await upgradeStarterTheme(ROOT, { url: option('url'), store: option('store'), write });
+      printUpgradeReport(report, write);
+      process.exit(report.some((entry) => entry.problem) ? 1 : 0);
+    } catch (error) {
+      console.error(red(`\ntheme:upgrade-starter failed: ${error.message}`));
       process.exit(1);
     }
     break;

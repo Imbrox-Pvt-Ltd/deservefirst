@@ -1,0 +1,28 @@
+{% comment %}
+  Folio · sections/newsletter.liquid
+  An invitation to subscribe.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+{%- assign heading = 'newsletter.heading' | t %}
+{%- assign words = 'newsletter.text' | t %}
+<div class="wrap newsletter">
+  <div>
+    <h2>{{ section.settings.heading | default: heading | escape }}</h2>
+    <div class="rte">{{ section.settings.text | default: words }}</div>
+  </div>
+  {% render 'newsletter-form', id: section.id %}
+</div>
+{% schema %}
+{
+  "name": "t:sections.newsletter",
+  "tag": "section",
+  "class": "section section--rule",
+  "limit": 1,
+  "disabled_on": { "groups": ["header"] },
+  "settings": [
+    { "type": "text", "id": "heading", "label": "t:settings.heading" },
+    { "type": "richtext", "id": "text", "label": "t:settings.text" }
+  ],
+  "presets": [{ "name": "t:sections.newsletter" }]
+}
+{% endschema %}

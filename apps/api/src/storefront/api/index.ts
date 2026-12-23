@@ -9,6 +9,7 @@ export * from './storefront-ports';
 export * from './storefront.handler';
 
 export * from './editor.controller';
+export * from './theme-library.controller';
 
 export * from './messages.controller';
 

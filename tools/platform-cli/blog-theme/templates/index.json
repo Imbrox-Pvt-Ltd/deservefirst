@@ -1,0 +1,37 @@
+{
+  "sections": {
+    "intro": {
+      "type": "rich-text",
+      "settings": {},
+      "blocks": {
+        "heading": {
+          "type": "heading",
+          "settings": {
+            "level": "h1"
+          }
+        },
+        "text": {
+          "type": "text",
+          "settings": {}
+        }
+      },
+      "block_order": [
+        "heading",
+        "text"
+      ]
+    },
+    "posts": {
+      "type": "featured-posts",
+      "settings": {}
+    },
+    "newsletter": {
+      "type": "newsletter",
+      "settings": {}
+    }
+  },
+  "order": [
+    "intro",
+    "posts",
+    "newsletter"
+  ]
+}

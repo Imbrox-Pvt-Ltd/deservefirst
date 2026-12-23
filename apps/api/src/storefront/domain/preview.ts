@@ -25,6 +25,7 @@
 // The one definition of what a template file is called. A second copy here
 // drifted from this one the moment either gained a suffix rule.
 import { templateNameOf } from './editor';
+import { documentKindOf } from './editor-documents';
 
 /** Templates that answer at a fixed path, needing no record. */
 const FIXED_PATHS: Readonly<Record<string, string>> = {
@@ -49,7 +50,7 @@ const HANDLE_PREFIXES: Readonly<Record<string, string>> = {
   blog: '/blogs',
 };
 
-export type ResourceKind = 'product' | 'collection' | 'page' | 'blog';
+export type ResourceKind = 'product' | 'collection' | 'page' | 'blog' | 'article';
 
 export interface PreviewTarget {
   /** The storefront path to render, or null when one cannot be chosen. */
@@ -71,6 +72,11 @@ export function previewTargetFor(
   templatePath: string,
   sampleHandle?: string | null,
 ): PreviewTarget {
+  // A header, a footer and the theme's colours are on every page; the home page
+  // is the one every store has.
+  const kind = documentKindOf(templatePath);
+  if (kind === 'group' || kind === 'settings') return { path: '/', needs: null, previewable: true };
+
   const name = templateNameOf(templatePath);
 
   /**
@@ -93,14 +99,11 @@ export function previewTargetFor(
     return { path: `${prefix}/${sampleHandle}`, needs: null, previewable: true };
   }
 
-  /**
-   * An article lives under its blog, which needs two handles. Until the caller
-   * can supply both, previewing the blog itself is closer than the home page.
-   */
+  // A post lives under its blog, so its sample is `blog-handle/post-handle`.
   if (name === 'article') {
-    return sampleHandle
+    return sampleHandle?.includes('/')
       ? { path: `/blogs/${sampleHandle}`, needs: null, previewable: true }
-      : { path: null, needs: 'blog', previewable: true };
+      : { path: null, needs: 'article', previewable: true };
   }
 
   // An unrecognised template is not guessed at. The home page would render a
@@ -148,9 +151,17 @@ export function previewUrlFor(input: {
   readonly origin: string;
   readonly path: string;
   readonly themeId: string;
+  /** Proves the link was issued. Without it the live theme is shown. */
+  readonly token?: string;
+  /** The alternate template to show the record with. */
+  readonly suffix?: string | null;
+  /** False for a link to look at, rather than a frame to edit in. */
+  readonly designMode?: boolean;
 }): string {
   const url = new URL(input.path, input.origin);
   url.searchParams.set('preview_theme_id', input.themeId);
-  url.searchParams.set('design_mode', '1');
+  if (input.token) url.searchParams.set('preview_token', input.token);
+  if (input.suffix) url.searchParams.set('view', input.suffix);
+  if (input.designMode !== false) url.searchParams.set('design_mode', '1');
   return url.toString();
 }

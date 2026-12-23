@@ -14,13 +14,13 @@
 {% else %}
   <ul class="cart-items">
     {% for item in cart.items %}
-      <li class="cart-item" data-key="{{ item.key }}">
-        <a href="{{ item.url }}">{{ item.title }}</a>
+      <li class="cart-item" data-key="{{ item.key | escape }}">
+        <a href="{{ item.url | escape }}">{{ item.title | escape }}</a>
         <span class="cart-item-quantity">{{ item.quantity }}</span>
         <span class="cart-item-price">{{ item.line_price | money }}</span>
 
         <form method="post" action="{{ routes.cart_change_url }}">
-          <input type="hidden" name="id" value="{{ item.key }}">
+          <input type="hidden" name="id" value="{{ item.key | escape }}">
           <input type="number" name="quantity" value="{{ item.quantity }}" min="0">
           <button type="submit">Update</button>
         </form>

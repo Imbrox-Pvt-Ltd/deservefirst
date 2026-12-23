@@ -1,0 +1,64 @@
+{% comment %}
+  Folio · layout/theme.liquid
+  The document every page is rendered into: head tags, header group, page, footer group.
+  Layer: theme (first-party blog theme).
+{% endcomment %}
+<!doctype html>
+<html lang="{{ request.locale | default: 'en' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  {%- liquid
+    assign heading = page_title
+    case request.page_type
+      when 'search'
+        assign heading = 'general.search.title' | t
+        if search.performed
+          assign heading = 'general.search.title_for' | t: terms: search.terms
+        endif
+      when '404'
+        assign heading = 'not_found.title' | t
+      when 'cart'
+        assign heading = 'cart.title' | t
+      when 'list-collections'
+        assign heading = 'products.collections' | t
+    endcase
+  -%}
+  {%- capture title -%}
+    {{ heading | default: shop.name }}
+    {%- if current_tags %} – {{ 'general.meta.tagged' | t: tags: current_tags | join: ', ' }}{% endif -%}
+    {%- if current_page > 1 %} – {{ 'general.meta.page' | t: page: current_page }}{% endif -%}
+    {%- unless heading contains shop.name or heading == blank %} – {{ shop.name }}{% endunless -%}
+  {%- endcapture %}
+  <title>{{ title | strip | escape }}</title>
+  {%- assign description = page_description | default: shop.description %}
+  {%- if description != blank %}
+  <meta name="description" content="{{ description | escape }}">
+  <meta property="og:description" content="{{ description | escape }}">
+  {%- endif %}
+  <link rel="canonical" href="{{ canonical_url | escape }}">
+  {%- if page_noindex or page_nofollow %}
+  <meta name="robots" content="{% if page_noindex %}noindex{% else %}index{% endif %}, {% if page_nofollow %}nofollow{% else %}follow{% endif %}">
+  {%- endif %}
+  <meta property="og:site_name" content="{{ shop.name | escape }}">
+  <meta property="og:title" content="{{ heading | default: shop.name | escape }}">
+  <meta property="og:type" content="{% if request.page_type == 'article' %}article{% else %}website{% endif %}">
+  <meta property="og:url" content="{{ canonical_url | escape }}">
+  {%- if request.page_type == 'article' and article.image %}
+  <meta property="og:image" content="{{ article.image | image_url: width: 1200 | escape }}">
+  {%- endif %}
+  <meta name="theme-color" content="{{ settings.color_background | default: '#ffffff' | escape }}">
+  {% render 'theme-styles' %}
+  <link rel="stylesheet" href="{{ 'theme.css' | asset_url }}">
+  <script src="{{ 'theme.js' | asset_url }}" defer></script>
+  {{ content_for_header }}
+</head>
+<body class="template-{{ request.page_type | default: 'index' | handle }}">
+  <a class="skip-link" href="#main">{{ 'general.accessibility.skip' | t }}</a>
+  {% sections 'header-group' %}
+  <main id="main" tabindex="-1">
+    {{ content_for_layout }}
+  </main>
+  {% sections 'footer-group' %}
+</body>
+</html>

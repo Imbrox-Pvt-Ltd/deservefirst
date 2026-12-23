@@ -37,6 +37,7 @@ import { CATALOG_EVENTS } from './modules/catalog/events';
 import { CONTENT_EVENTS } from './modules/content/events';
 import {
   FilesystemThemeSource,
+  ThemeWorkbench,
   FilesystemThemeVersionStore,
   MemoryPageCache,
   NodeDnsProbe,
@@ -64,8 +65,16 @@ import {
   translatedData,
   ThemeInstallService,
   ThemeSchemas,
+  baseVersionOf,
 } from './storefront/application';
-import { PublishError } from './storefront/domain';
+import {
+  EditorError,
+  PublishError,
+  TEMPLATE_MODULES,
+  documentKindOf,
+  suffixOf,
+  templatesInOrder,
+} from './storefront/domain';
 import {
   domainsController,
   editorController,
@@ -73,6 +82,7 @@ import {
   preferencesController,
   redirectsController,
   StorefrontHandler,
+  themeLibraryController,
 } from './storefront/api';
 import { functionsManifest } from './functions/functions.manifest';
 import { FunctionRegistry } from './functions/application';
@@ -134,6 +144,7 @@ import {
 } from './core';
 import { PartnerService } from './auth/application/partner-service';
 import { StoreProvisioningService } from './auth/application/store-provisioning';
+import { AUTH_EVENTS } from './auth/contracts';
 import { SqlPartnerRepository } from './auth/infrastructure/partner.repository';
 import { partnerController } from './auth/api/partner.controller';
 import { storeProfileController } from './auth/api/store-profile.controller';
@@ -1721,6 +1732,36 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     ),
   );
 
+  /** Previews, the theme library, and the theme a new store opens with. */
+  const themeWorkbench = new ThemeWorkbench({
+    executor,
+    dialect,
+    versions: themeVersions,
+    drafts,
+    editor: editorService,
+    sourceFor: themeSourceFor,
+    secret: sessionSecret,
+    defaultTheme: {
+      name: 'Folio',
+      source: new FilesystemThemeSource(
+        resolveFromInstall(process.env.DF_DEFAULT_THEME ?? 'tools/platform-cli/blog-theme'),
+      ),
+    },
+    announce: async (event) => {
+      await events.emit(event.type, event.payload);
+    },
+  });
+
+  /**
+   * A new store is a working website at once.
+   *
+   * The bus waits for this before the store is answered for, and a failure here
+   * is logged rather than losing the store that was just created.
+   */
+  events.subscribe<{ storeId: string }>('storefront', AUTH_EVENTS.tenantCreated, async ({ payload }) => {
+    await withRequestContext(storefrontContext(payload.storeId), () => themeWorkbench.provideDefault());
+  });
+
   /**
    * The names another platform uses, and ours.
    *
@@ -1767,6 +1808,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     storeId: string,
     themeId: string,
     templatePath: string,
+    resource?: string,
+    designMode = true,
   ): Promise<{ url: string | null; needs: string | null; previewable: boolean }> => {
     const target = previewTargetFor(templatePath);
 
@@ -1780,7 +1823,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         target.needs as never,
         '',
       );
-      const sample = matches[0]?.handle ?? null;
+      // One a visitor could open; a draft would preview as a missing page.
+      const sample = resource ?? matches.find((match) => match.published)?.handle ?? null;
       const resolved = previewTargetFor(templatePath, sample);
       path = resolved.path;
       if (path === null) return { url: null, needs: target.needs, previewable: true };
@@ -1801,32 +1845,69 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         }),
         path,
         themeId,
+        token: themeWorkbench.previewToken(storeId, themeId),
+        suffix: suffixOf(templatePath),
+        designMode,
       }),
       needs: null,
       previewable: true,
     };
   };
 
+  /**
+   * The page templates a merchant may open, in the order they are offered.
+   *
+   * A store with no catalogue has no product page to design, so those templates
+   * are left out rather than opened onto a page that answers 404.
+   */
+  const templatesFor = async (storeId: string, manifest: Iterable<string>) => {
+    const off = new Set<string>();
+    for (const moduleId of new Set(Object.values(TEMPLATE_MODULES))) {
+      const on =
+        (registry.get(moduleId)?.enabled ?? false) &&
+        (await moduleState.isEnabledForStore(storeId as never, moduleId));
+      if (!on) off.add(moduleId);
+    }
+    return templatesInOrder(manifest, (type) => !off.has(TEMPLATE_MODULES[type] ?? ''));
+  };
+
   const editorServices = {
     editor: editorService,
 
-    sessionFor: async (storeId: string, themeId?: string) => {
+    sessionFor: async (storeId: string, themeId?: string, locale?: string) => {
       const repository = new SqlThemeRepository(executor, dialect, () => randomUUID());
       const themes = await withRequestContext(storefrontContext(storeId), () => repository.all());
 
       const theme = themeId
         ? themes.find((entry) => entry.id === themeId)
         : (themes.find((entry) => entry.role === 'main') ?? themes[0]);
-      if (!theme) throw new Error('This store has no theme to edit.');
+      if (!theme) throw new EditorError('not_found', 'This store has no such theme to edit.');
 
       const source = themeSourceFor(theme);
-      const schemas = await ThemeSchemas.read(source);
-      const manifest = await source.manifest();
+      const schemas = await ThemeSchemas.read(source, locale);
+      // A template created here and not saved yet is a template all the same.
+      const unsaved = await withRequestContext(storefrontContext(storeId), () => drafts.pending(theme.id));
+      const manifest = new Set([...(await source.manifest()), ...unsaved]);
+      const groups = await Promise.all(
+        [...manifest]
+          .filter((path) => documentKindOf(path) === 'group')
+          .sort()
+          .map(async (path) => {
+            const file = JSON.parse((await source.read(path)) ?? '{}') as { name?: string; type?: string };
+            return {
+              path,
+              type: file.type ?? '',
+              name: schemas.label(file.name ?? path.replace(/^sections\/|\.json$/g, '')),
+            };
+          }),
+      );
 
       return {
-        session: { themeId: theme.id, source },
+        session: { themeId: theme.id, source, baseVersion: baseVersionOf(theme.versionRef) },
         schemas,
-        templates: [...manifest].filter((path) => path.startsWith('templates/')).sort(),
+        theme: { name: theme.name, role: theme.role },
+        groups,
+        templates: await templatesFor(storeId, manifest),
         /**
          * Where the preview frame points, for the template being edited.
          *
@@ -1842,9 +1923,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
          * is missing rather than falling back to the home page, which renders a
          * different template.
          */
-        previewUrl: (templatePath: string) =>
+        previewUrl: (templatePath: string, resource?: string) =>
           withRequestContext(storefrontContext(storeId), () =>
-            previewFor(storeId, theme.id, templatePath),
+            previewFor(storeId, theme.id, templatePath, resource),
           ),
       };
     },
@@ -1896,7 +1977,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       await withRequestContext(storefrontContext(storeId), async () => {
         const repository = new SqlThemeRepository(executor, dialect, () => randomUUID());
         const theme = (await repository.all()).find((entry) => entry.id === themeId);
-        if (!theme) throw new Error('That theme no longer exists.');
+        if (!theme) throw new PublishError('not_found', 'That theme no longer exists.');
 
         const publisher = new PublishService(repository, themeVersions, drafts, async (event) => {
           await events.emit(event.type, event.payload);
@@ -1918,7 +1999,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           await publisher.publish({ themeId: theme.id, source: themeSourceFor(theme) });
         } catch (error) {
           if (error instanceof PublishError && error.code === 'nothing_to_publish') {
-            await publisher.makeLive(theme.id);
+            await publisher.makeLive(theme.id, themeSourceFor(theme));
             return;
           }
           throw error;
@@ -2277,6 +2358,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     ),
     {
       isOpen: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, 'storefront'),
+      previewFor: (storeId, query) => themeWorkbench.previewFor(storeId, query),
+      sectionIdPrefix: compatMap.sectionWrapper?.idPrefix ?? '',
+
       // A section failure explains itself in the markup outside production,
       // where it is exactly what a theme developer needs and exactly what a
       // customer must never see.
@@ -3210,6 +3294,17 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       }),
       preferencesController({ preferencesFor }),
       editorController(editorServices as never),
+      themeLibraryController({
+        library: () => themeWorkbench.library(),
+        save: (_storeId, themeId) => themeWorkbench.save(themeId),
+        suffixes: (_storeId, type) => themeWorkbench.suffixes(type),
+        previewLink: async (storeId, themeId) =>
+          (await previewFor(storeId, themeId, 'templates/index.json', undefined, false)).url ?? '',
+        createTemplate: async (storeId, themeId, input) => {
+          const { session } = await editorServices.sessionFor(storeId, themeId);
+          return editorService.createTemplate(session, input);
+        },
+      }),
       domainsController({ domains: domainServiceFor } as never),
       billingController({ billing: billingService }),
       /**

@@ -91,10 +91,10 @@ const AREA_TYPES = new Set(['textarea', 'richtext', 'html', 'liquid']);
  * value named beside it, which is honest about there being nothing to browse.
  */
 const PICKER_TYPES: Readonly<Record<string, string>> = {
-  image_picker: 'Image URL',
-  video: 'Video URL',
-  font_picker: 'Font family',
-  metaobject: 'Entry handle',
+  image_picker: 'themes.editor.imageUrl',
+  video: 'themes.editor.videoUrl',
+  font_picker: 'themes.editor.fontFamily',
+  metaobject: 'themes.editor.entryHandle',
 };
 
 const LIST_TYPES = new Set(['product_list', 'collection_list', 'metaobject_list']);
@@ -229,7 +229,7 @@ export function SettingInput({ setting, value, onChange, disabled }: SettingInpu
             value={/^#[0-9a-fA-F]{6}$/.test(current) ? current : '#000000'}
             onChange={(event) => onChange(event.target.value)}
             disabled={disabled}
-            aria-label={`${label} colour`}
+            aria-label={t('themes.editor.colorOf', { label })}
             style={{ width: 40, height: 34, padding: 0, border: '1px solid #c9cccf', borderRadius: 6 }}
           />
           <Box width="100%">
@@ -335,8 +335,9 @@ export function SettingInput({ setting, value, onChange, disabled }: SettingInpu
     );
   }
 
-  const pickerLabel = PICKER_TYPES[setting.type];
-  if (pickerLabel) {
+  const pickerKey = PICKER_TYPES[setting.type];
+  if (pickerKey) {
+    const pickerLabel = t(pickerKey);
     return (
       <BlockStack gap="100">
         <TextField
