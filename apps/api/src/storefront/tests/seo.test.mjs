@@ -33,6 +33,8 @@ import {
 
 // -------------------------------------------------------------- redirects
 
+const nothingLive = async () => false;
+
 test('a renamed handle sends the old link to the new one', () => {
   const { table } = compileRedirects([{ from: '/products/old-name', to: '/products/new-name' }]);
   assert.equal(table.resolve('/products/old-name'), '/products/new-name');
@@ -118,20 +120,20 @@ test('two rules for one path are refused rather than raced', () => {
   assert.match(rejected[0].reason, /already redirects/);
 });
 
-test('a redirect keeps the campaign parameters it was given', () => {
+test('a redirect keeps the campaign parameters it was given', async () => {
   // Dropping them loses the attribution the merchant is paying for.
   const { table } = compileRedirects([{ from: '/old', to: '/new' }]);
-  assert.equal(redirectFor(table, '/old', 'utm_source=newsletter'), '/new?utm_source=newsletter');
+  assert.equal(await redirectFor(table, '/old', 'utm_source=newsletter', nothingLive), '/new?utm_source=newsletter');
 });
 
-test('nothing a visitor brings changes an address on another site', () => {
+test('nothing a visitor brings changes an address on another site', async () => {
   const { table } = compileRedirects([
     { from: '/old', to: 'https://partner.test' },
     { from: '/older', to: '/old' },
   ]);
   for (const query of ['x=1', '@evil.test', '.evil.test/', 'to=https://evil.test', '%0d%0aLocation:%20x']) {
-    assert.equal(redirectFor(table, '/old', query), 'https://partner.test/');
-    assert.equal(redirectFor(table, '/older', query), 'https://partner.test/');
+    assert.equal(await redirectFor(table, '/old', query, nothingLive), 'https://partner.test/');
+    assert.equal(await redirectFor(table, '/older', query, nothingLive), 'https://partner.test/');
   }
 });
 
@@ -147,9 +149,9 @@ test('a full address to this very store is a path, so its loop is still a loop',
   assert.equal(table.resolve('/d'), '/evil.test');
 });
 
-test('the target’s own parameters win over the incoming ones', () => {
+test('the target’s own parameters win over the incoming ones', async () => {
   const { table } = compileRedirects([{ from: '/old', to: '/new?variant=2' }]);
-  assert.equal(redirectFor(table, '/old', 'variant=1'), '/new?variant=2');
+  assert.equal(await redirectFor(table, '/old', 'variant=1', nothingLive), '/new?variant=2');
 });
 
 // ---------------------------------------------------------------- sitemap

@@ -139,6 +139,7 @@ import {
   type ThemePreview,
   PageRenderer,
   linklistsScope,
+  isPathLive,
   translatedData,
   dataForSurface,
   renderContentForHeader,
@@ -1391,8 +1392,12 @@ export class StorefrontHandler {
      * on the URL it was written for, which is the shape this whole run of
      * batches has been about.
      */
-    const localised = route.prefix === '' ? null : redirectFor(table, `${route.prefix}${path}`, input.query);
-    const destination = localised ?? redirectFor(table, path, input.query);
+    const { translated, own } = await this.livePages(store, route);
+    const localised =
+      route.prefix === ''
+        ? null
+        : await redirectFor(table, `${route.prefix}${path}`, input.query, translated);
+    const destination = localised ?? (await redirectFor(table, path, input.query, own));
 
     if (destination !== null) {
       return {
@@ -3980,6 +3985,23 @@ export class StorefrontHandler {
   }
 
   /**
+   * How a redirect asks whether an address on its way is a page already.
+   *
+   * `translated` reads a path that names its language; `own` one written for
+   * the shop as a whole, which this visitor would read in theirs.
+   */
+  private async livePages(store: ResolvedStore, route: LocaleRoute) {
+    const languages = await this.languagesOf(store);
+    const asking = (fallback: string) => async (path: string) =>
+      (
+        await isPathLive(path, languages, (locale) =>
+          translatedData(store.data, locale || fallback || languages.defaultLocale, languages.defaultLocale),
+        )
+      ).live;
+    return { translated: asking(''), own: asking(route.locale) };
+  }
+
+  /**
    * `/blogs/{blog}.atom`: the newest live posts, whole, with the excerpt as the
    * summary.
    *
@@ -4001,8 +4023,10 @@ export class StorefrontHandler {
     if (!blog) {
       const page = route.path.replace(/\.atom\/?$/i, '');
       const table = await this.redirectsOf(store, input);
-      const localised = route.prefix === '' ? null : table.resolve(`${route.prefix}${page}`);
-      const moved = localised ?? table.resolve(page);
+      const live = await this.livePages(store, route);
+      const localised =
+        route.prefix === '' ? null : await redirectFor(table, `${route.prefix}${page}`, '', live.translated);
+      const moved = localised ?? (await redirectFor(table, page, '', live.own));
       // Only onto another blog. A rule sending an old blog to a page has no
       // feed at the other end.
       if (moved === null || !/^(?:\/[a-z]{2,3}(?:-[a-z0-9]+)?)?\/blogs\/[^/?#]+$/i.test(moved)) {
