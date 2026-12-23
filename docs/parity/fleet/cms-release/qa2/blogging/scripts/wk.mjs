@@ -1,0 +1,2 @@
+import { run, log, body, shot } from './lib.mjs';
+await run(async(p)=>{ await p.goto('https://localhost:6443/lookup'); await p.locator('input[type=email]').fill('maya@bakery-blog.test'); await p.keyboard.press('Enter'); await p.waitForTimeout(2500); log(p.url()); await p.locator('input[type=password]').fill('Sourdough-2026!'); await p.keyboard.press('Enter'); await p.waitForTimeout(3500); log(p.url(),(await body(p,'body')).slice(0,200)); },{engine:'webkit',save:'wk',ignoreHTTPSErrors:true});

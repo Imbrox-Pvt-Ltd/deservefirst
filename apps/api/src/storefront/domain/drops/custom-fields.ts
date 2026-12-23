@@ -21,6 +21,7 @@ import { partsOf, printsAs } from './field-values';
 import { metafieldDrop, type MetafieldRow, type MetafieldTree } from './media';
 import { FOLLOWED_LOADERS, type FollowedKind } from '../entry-loaders';
 import { FOLLOWED_REFERENCES } from '../followed-references';
+import { storeMoment } from '../store-moment';
 
 export interface EntryRow {
   readonly id: string;
@@ -53,11 +54,6 @@ export interface LibraryFileRow {
   readonly height: number | null;
 }
 
-const isoOrNull = (value: Date | string | null | undefined): string | null => {
-  const date = value ? new Date(value) : null;
-  return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
-};
-
 export const entrySystemDrop = defineDrop<EntryRow>('metaobject_system', {
   id: (entry) => entry.id,
   handle: (entry) => entry.handle,
@@ -66,8 +62,8 @@ export const entrySystemDrop = defineDrop<EntryRow>('metaobject_system', {
   template_suffix: (entry) => entry.templateSuffix ?? null,
   /** Ours, with the two dates: a list of any type can title and date its entries. */
   name: (entry) => entry.name,
-  published_at: (entry) => isoOrNull(entry.publishedAt),
-  updated_at: (entry) => isoOrNull(entry.updatedAt),
+  published_at: (entry, context) => storeMoment(entry.publishedAt, context.timeZone),
+  updated_at: (entry, context) => storeMoment(entry.updatedAt, context.timeZone),
 });
 
 /** A file that is not a picture. A picture is an `image`, as it is anywhere else. */

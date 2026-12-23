@@ -73,6 +73,16 @@ export function withField(form: FieldValues, name: string, value: unknown): Fiel
   return ordered(Object.entries(isEmpty(value) ? rest : { ...rest, [name]: value }));
 }
 
+/** Each field under a name of its own, `null` for an empty one, so an emptied field is a change too. */
+export const fieldsApart = (names: readonly string[], values: FieldValues, prefix = ''): Record<string, unknown> =>
+  Object.fromEntries(names.map((name) => [prefix + name, values[name] ?? null]));
+
+/** The fields with the given ones put back. */
+export const fieldsBack = (values: FieldValues, apart: FieldValues, prefix = ''): FieldValues =>
+  Object.entries(apart)
+    .filter(([name]) => name.startsWith(prefix))
+    .reduce((all, [name, value]) => withField(all, name.slice(prefix.length), value), values);
+
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 /** What a save sends: the fields that changed, null for one that was emptied. */

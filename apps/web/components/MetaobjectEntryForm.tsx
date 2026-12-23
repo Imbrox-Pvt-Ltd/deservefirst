@@ -20,7 +20,7 @@ import { deleteEntry } from '../app/actions/content-types';
 import { saveEntryForm } from '../app/actions/custom-fields';
 import type { ContentRights } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
-import { fieldForm, withField, type EntryChoice, type FieldValues, type FileChoice } from '../lib/custom-field-form';
+import { fieldForm, fieldsApart, fieldsBack, withField, type EntryChoice, type FieldValues, type FileChoice } from '../lib/custom-field-form';
 import { saveLongText } from '../lib/save-long-text';
 import type { FileUsageDto } from '../lib/media';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../lib/types';
@@ -28,7 +28,8 @@ import { ConfirmDelete } from './content/ConfirmDelete';
 import { ReadOnlyNote, useRefusalText, type Refusal } from './content/SaveFrame';
 import { FieldInput } from './custom-fields/FieldInput';
 import { UsageList } from './FileParts';
-import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useDeviceDraft } from './platform/DeviceDraft';
+import { useGuardedPush } from './platform/UnsavedGuard';
 
 export interface MetaobjectEntryFormProps {
   readonly handle: string;
@@ -55,7 +56,16 @@ export function MetaobjectEntryForm({ handle, definition, entry, rights, usedIn 
   const [picked, setPicked] = useState<{ entries: readonly EntryChoice[]; files: readonly FileChoice[] }>({ entries: [], files: [] });
   const entryNames = useMemo(() => byId([...entries, ...picked.entries]), [entries, picked]);
   const fileNames = useMemo(() => byId([...files, ...picked.files]), [files, picked]);
-  useUnsavedChanges(JSON.stringify(values) !== JSON.stringify(stored));
+  const keys = useMemo(() => definition.fields.map(({ key }) => key), [definition.fields]);
+  const { offer, forget } = useDeviceDraft<Record<string, unknown>>({
+    kind: 'entry',
+    // A new entry has no id, and its text is only right for its own type.
+    record: entry?.id ?? `new ${definition.id}`,
+    base: useMemo(() => fieldsApart(keys, stored), [keys, stored]),
+    form: useMemo(() => fieldsApart(keys, values), [keys, values]),
+    rich: useMemo(() => definition.fields.filter(({ type }) => type === 'rich_text').map(({ key }) => key), [definition.fields]),
+    onRestore: (restored) => setValues((current) => fieldsBack(current, restored)),
+  });
   const t = useTranslate();
   const refusalText = useRefusalText();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
@@ -73,6 +83,7 @@ export function MetaobjectEntryForm({ handle, definition, entry, rights, usedIn 
       );
       setRefusal(result.ok ? null : result);
       if (!result.ok) return;
+      forget();
       router.push(entry ? backPath : `${backPath}/entries/${result.data?.id}`);
       router.refresh();
     });
@@ -108,6 +119,7 @@ export function MetaobjectEntryForm({ handle, definition, entry, rights, usedIn 
       }
     >
       <BlockStack gap="400">
+        {offer}
         {rights.manage ? null : <ReadOnlyNote />}
         {refusal ? (
           <Banner

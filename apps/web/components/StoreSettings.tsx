@@ -97,7 +97,7 @@ export interface StoreSettingsProps {
   readonly customData?: CustomData;
   readonly domains: readonly DomainDto[];
   /** The hostname this store always answers on, whatever else is connected. */
-  readonly platformHost: string;
+  readonly platformHost: string | null;
   /** Shown under the store name in the rail, as the reference does. */
   readonly storeDomain?: string;
   readonly hiddenSections: readonly string[];

@@ -101,6 +101,8 @@ will not run on this platform, before you wire it up.
 | `HOST` | `127.0.0.1` | The address the API and the admin listen on. The API takes one that other machines can reach only with `NODE_ENV=production`. |
 | `DF_THEME_ROOT` | `theme` | Where theme directories live. Relative to the **install root** (the directory holding `pnpm-workspace.yaml`), not to the working directory — `pnpm --filter` starts the process in `apps/api`, and a relative path resolved from there found no theme and answered "This theme is incomplete" on every request. |
 | `DF_STOREFRONT_HOST` | `stores.deservefirst.example` | The suffix under which a store answers on its own **platform subdomain**, `<handle>.<suffix>`. Set it to `localhost` to reach the seeded stores by handle at `http://acme-us.localhost:<port>/` as well as through their seeded domain row. Read by both the resolver and the theme editor's preview, so they cannot disagree. |
+| `DF_PUBLIC_SITE_URL` | — | The operator's own site, linked from the page of an address with no store. Unset, there is no link. |
+| `DF_SUPPORT_EMAIL` | — | Who a stranger or a suspended store may write to. Unset, no address is shown. |
 | `DF_STOREFRONT_SCHEME` | `https` | Scheme for preview and canonical URLs. `http` in development. |
 | `DF_STOREFRONT_PORT` | — | Port for those URLs, when it is not the default for the scheme. |
 

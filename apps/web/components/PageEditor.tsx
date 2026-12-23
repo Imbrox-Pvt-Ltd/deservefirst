@@ -42,7 +42,9 @@ import { useAfterSave } from './content/use-after-save';
 import { contentWasEdited } from './content/use-fresh-list';
 import { VisibilityCard } from './content/VisibilityCard';
 import { FieldsCard, useFieldData, type FieldData } from './custom-fields/FieldsCard';
-import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
+import { useKeptForm } from './custom-fields/use-kept-form';
+import { useDeviceDraft } from './platform/DeviceDraft';
+import { useLeave } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
 interface PageForm {
@@ -64,6 +66,8 @@ const formOf = (page: PageDto | null, listing: ListingForm, timeZone: string): P
   listing,
   fields: fieldForm(page?.fields),
 });
+
+const RICH = ['body'];
 
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
 
@@ -120,9 +124,15 @@ export function PageEditor({
 
   const locked = pending || !rights.manage;
   const dirty = differs(form, base);
-  useUnsavedChanges(dirty);
   const leave = useLeave();
   const set = (patch: Partial<PageForm>) => setForm((current) => ({ ...current, ...patch }));
+  const { withRestored, ...kept } = useKeptForm(own, base, form, RICH);
+  const { offer } = useDeviceDraft<Record<string, unknown>>({
+    kind: 'page',
+    record: record?.id ?? null,
+    ...kept,
+    onRestore: (restored) => setForm((current) => withRestored(current, restored)),
+  });
   const live = record?.status === 'published';
 
   const errorFor = (field: string): string | undefined => {
@@ -258,6 +268,7 @@ export function PageEditor({
           setTimeout(() => window.location.reload());
         }}
       >
+        {offer}
         <Layout>
           <Layout.Section>
             <BlockStack gap="400">

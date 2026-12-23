@@ -96,6 +96,27 @@ test('an entry and the list of its type each have a page, in this store only', {
   assert.equal((await ask(there, `/pages/${address}/${pie.handle}`)).status, 404);
 });
 
+test('a scheduled entry is on kept pages the moment it is due', { skip }, async () => {
+  const type = await typeOf(`due_${run}`, 'Due', RECIPE);
+  const due = Date.now() + 6000;
+  const cake = await entryOf(type, { name: 'Punctual cake' }, { publishedAt: new Date(due).toISOString() });
+  const list = `/pages/${type.settings.address}`;
+  const own = `${list}/${cake.handle}`;
+  let kept = false;
+  // Asked throughout, so the list is kept while the entry is still hidden.
+  while (Date.now() < due - 500) {
+    const page = await visit(list);
+    assert.doesNotMatch(page.body, /Punctual cake/);
+    assert.equal((await visit(own)).status, 404);
+    kept ||= page.headers['x-cache'] === 'hit';
+    await new Promise((done) => setTimeout(done, 400));
+  }
+  assert.ok(kept, 'the list was kept, or this proves nothing');
+  await new Promise((done) => setTimeout(done, due + 1200 - Date.now()));
+  assert.match((await visit(list)).body, /Punctual cake/);
+  assert.equal((await visit(own)).status, 200);
+});
+
 test('a page is right on the very next visit after a change', { skip }, async () => {
   const type = await typeOf(`fresh_${run}`, 'Fresh', RECIPE);
   const { address } = type.settings;
