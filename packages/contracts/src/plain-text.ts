@@ -30,6 +30,7 @@ export function withParagraphs(html: string): string {
   let out = '';
   let from = 0;
   let depth = 0;
+  // pattern-from: our own list of element names.
   for (const tag of text.slice(0, end).matchAll(new RegExp(`<(/?)(${BLOCKS})(?=[\\s/>])[^>]*>`, 'gi'))) {
     const closes = tag[1] === '/';
     if (depth === 0) {
