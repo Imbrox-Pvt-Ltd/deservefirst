@@ -13,8 +13,9 @@ import { ErrorState } from '../../../../../../components/ErrorState';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import type { PostRecord, SavedRevision } from '../../../../../../lib/content-admin';
 import {
-  allBlogs, alternateTemplates, contentRights, staffAuthors, storeClock, usedTags,
+  allBlogs, alternateTemplates, contentRights, staffAuthors, usedTags,
 } from '../../../../../../lib/content-admin-read';
+import { storeClock } from '../../../../../../lib/store-clock';
 import type { BlogPostSeoDto, ProductTranslationsDto } from '../../../../../../lib/types';
 
 export default async function BlogPostDetail({

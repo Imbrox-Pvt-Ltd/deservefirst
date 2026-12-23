@@ -12,7 +12,8 @@ import { ContentIndex, type ContentRow } from '../../../../../components/content
 import type { DeclaredFilter } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../../lib/api';
-import { allBlogs, contentRights, storeClock, usedTags } from '../../../../../lib/content-admin-read';
+import { allBlogs, contentRights, usedTags } from '../../../../../lib/content-admin-read';
+import { storeClock } from '../../../../../lib/store-clock';
 import { listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [

@@ -7,18 +7,11 @@
  * Layer: web/lib (server).
  */
 
-import { cache } from 'react';
-
-import { usableTimeZone } from '@deservefirst/contracts';
-
-import { ApiError, apiFetch } from './api';
+import { apiFetch } from './api';
 import {
-  contentRightsFrom, type BlogRecord, type ContentRights, type PostAuthor, type StoreClock,
+  contentRightsFrom, type BlogRecord, type ContentRights, type PostAuthor,
 } from './content-admin';
-import { currentSession } from './stores';
-
-/** Asked by the clock and by the rights below: one read per screen. */
-const session = cache(currentSession);
+import { screenSession } from './store-clock';
 
 async function orElse<T>(path: string, fallback: T): Promise<T> {
   try {
@@ -28,30 +21,9 @@ async function orElse<T>(path: string, fallback: T): Promise<T> {
   }
 }
 
-/**
- * The store's clock.
- *
- * UTC only when this person may not read the store's settings; every screen
- * names the zone it used. Any other failure is thrown: a form that opened on
- * the wrong zone would schedule at the wrong hour.
- */
-export async function storeClock(): Promise<StoreClock> {
-  const [person, profile] = await Promise.all([
-    session(),
-    apiFetch<{ timeZone?: string }>('/auth/store-profile').then(
-      ({ data }) => data,
-      (error: unknown) => {
-        if (error instanceof ApiError && error.status === 403) return null;
-        throw error;
-      },
-    ),
-  ]);
-  return { timeZone: usableTimeZone(profile?.timeZone), locale: person?.locale ?? 'en' };
-}
-
 /** Nothing at all when the session cannot be read. */
 export const contentRights = async (): Promise<ContentRights> =>
-  contentRightsFrom((await session())?.permissions);
+  contentRightsFrom((await screenSession())?.permissions);
 
 /** The live theme's other templates for one kind of record. */
 export async function alternateTemplates(kind: 'article' | 'blog' | 'page'): Promise<readonly string[]> {

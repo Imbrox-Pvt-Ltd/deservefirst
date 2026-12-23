@@ -10,7 +10,8 @@ import { ErrorState } from '../../../../../components/ErrorState';
 import { PageEditor } from '../../../../../components/PageEditor';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
 import type { PageHistoryEntry, SavedRevision } from '../../../../../lib/content-admin';
-import { alternateTemplates, contentRights, storeClock } from '../../../../../lib/content-admin-read';
+import { alternateTemplates, contentRights } from '../../../../../lib/content-admin-read';
+import { storeClock } from '../../../../../lib/store-clock';
 import type { PageDto, PageSeoDto, ProductTranslationsDto } from '../../../../../lib/types';
 
 export default async function PageDetail({
