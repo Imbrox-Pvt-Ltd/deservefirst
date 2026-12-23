@@ -1,0 +1,128 @@
+/**
+ * apps/api · tests/content-fields.e2e.test.mjs
+ * A store's own fields, from the definition to the page a visitor reads.
+ *
+ * Over HTTP on a real database, because the parts that matter most are between
+ * the layers: the version two people compete for, what a restore writes, and a
+ * page that must forget an entry the moment it is taken down.
+ * Layer: tests.
+ */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { askerOf, before, merchantOf } from './hostile-theme.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+
+const HOST = 'acme-us.localhost';
+const HERE = 'seed-store-us';
+const THERE = 'seed-store-in';
+const run = Date.now().toString(36);
+
+const SHOW = `<i id="own">{% assign f = article.metafields.f_${run} %}[{{ f.minutes.value | plus: 1 }}][{{ f.secret.value }}]
+[{{ f.author.value.name.value }}][{{ f.author.value.system.handle }}][{% for p in f.people.value %}{{ p.name.value }};{% endfor %}{{ f.people.value.count }}]</i>`;
+
+test('a field is defined, filled, versioned, shown and withdrawn', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: 300_000 }, async (t) => {
+  const api = await startOwnApi('fields');
+  t.after(() => api.stop());
+  const ask = askerOf(api);
+  const here = await merchantOf(ask, { storeId: HERE });
+  const there = await merchantOf(ask, { storeId: THERE });
+  const okAs = ({ admin }) => async (...call) => {
+    const answer = await admin(...call);
+    assert.ok(answer.status < 300, `${call[0]} ${call[1]}: ${answer.text.slice(0, 400)}`);
+    return answer.data;
+  };
+  const ok = okAs(here);
+  const listed = (data) => (Array.isArray(data) ? data : (data.nodes ?? data.items));
+
+  const contentType = (say) =>
+    say('POST', '/content/metaobject-definitions', {
+      type: `person_${run}`, name: 'Person', displayNameKey: 'name',
+      fields: [{ key: 'name', name: 'Name', type: 'single_line_text', required: true, description: null }],
+    });
+  const person = await contentType(ok);
+  const entry = async (say, definitionId, name) => {
+    const made = await say('POST', '/content/metaobjects', { definitionId, values: { name } });
+    return say('PATCH', `/content/metaobjects/${made.id}`, { version: made.version, status: 'published' });
+  };
+  const ann = await entry(ok, person.id, 'Ann');
+  const bob = await entry(ok, person.id, 'Bob');
+  const foreign = await entry(okAs(there), (await contentType(okAs(there))).id, 'Foreigner');
+
+  const define = (key, type, more = {}) =>
+    ok('POST', '/content/field-definitions', { owner: 'article', namespace: `f_${run}`, key, name: key, type, onStorefront: true, ...more });
+  const minutes = await define('minutes', 'integer');
+  await define('secret', 'single_line_text', { onStorefront: false });
+  await define('author', 'metaobject_reference', { contentTypeId: person.id });
+  await define('people', 'list.metaobject_reference', { contentTypeId: person.id });
+  const f = (values) => Object.fromEntries(Object.entries(values).map(([key, value]) => [`f_${run}.${key}`, value]));
+
+  const blog = listed(await ok('GET', '/content/blogs'))[0];
+  const made = await ok('POST', '/content/blog_posts', {
+    blogId: blog.id, title: `Fields ${run}`, body: '<p>Words</p>', status: 'published',
+    fields: f({ minutes: 4, secret: 'costprice', author: ann.id, people: [bob.id, ann.id] }),
+  });
+  const path = `/content/blog_posts/${made.id}`;
+  const now = () => ok('GET', `${path}/detail`);
+  const save = async (fields) => here.admin('PATCH', path, { version: (await now()).version, fields: f(fields) });
+
+  await ok('PUT', '/storefront/access', { state: 'open' });
+  await here.wear({ 'sections/main-article.liquid': before(SHOW) });
+  const page = async () => {
+    const answer = await ask(HOST, `/blogs/${blog.handle}/${(await now()).handle}`);
+    assert.equal(answer.status, 200);
+    return /<i id="own">([\s\S]*?)<\/i>/.exec(answer.body)[1].replace(/\s+/g, '');
+  };
+
+  await t.test('a page shows public fields and what they point at, and nothing private', async () => {
+    assert.equal(await page(), `[5][][Ann][${ann.handle}][Bob;Ann;2]`);
+  });
+
+  await t.test('only this store’s own entries, of the right type, may be chosen', async () => {
+    for (const id of [foreign.id, 'no-such-entry']) {
+      const refused = await save({ author: id });
+      assert.equal(refused.status, 422, refused.text);
+      assert.equal(refused.errors[0].pointer, `fields.f_${run}.author`);
+    }
+    const list = await here.admin('GET', `/content/metaobject-definitions/${foreign.definitionId}/choices?search=`);
+    assert.equal(list.status, 404);
+    const seen = await there.admin('GET', `/content/custom-fields/article/${made.id}`);
+    assert.ok(!seen.text.includes('costprice'));
+  });
+
+  await t.test('two people cannot overwrite each other', async () => {
+    const { version } = await now();
+    assert.equal((await here.admin('PATCH', path, { version, fields: f({ minutes: 6 }) })).status, 200);
+    assert.equal((await here.admin('PATCH', path, { version, fields: f({ minutes: 9 }) })).status, 409);
+    assert.match(await page(), /^\[7\]/, 'the first one stands, and the page shows it at once');
+  });
+
+  await t.test('an entry taken down is gone from the next page, and says where it was used', async () => {
+    const used = await ok('GET', `/content/metaobjects/${ann.id}/usage`);
+    assert.deepEqual(used.map(({ kind, id }) => [kind, id]), [['post', made.id]]);
+    const down = await ok('PATCH', `/content/metaobjects/${ann.id}`, { version: ann.version, status: 'draft' });
+    assert.equal(await page(), '[7][][][][Bob;1]');
+    await ok('PATCH', `/content/metaobjects/${ann.id}`, { version: down.version, status: 'published' });
+    assert.match(await page(), /\[Ann\]/);
+  });
+
+  await t.test('a restore brings back what still exists, and names what it left', async () => {
+    const first = (await ok('GET', `${path}/revisions`)).at(-1);
+    await ok('DELETE', `/content/field-definitions/${minutes.id}`);
+    assert.equal((await save({ author: bob.id, secret: 'changed' })).status, 200);
+    await ok('DELETE', `/content/metaobjects/${ann.id}`).catch(() => undefined);
+    const restored = await ok('POST', `${path}/revisions/${first.id}/restore`, { version: (await now()).version });
+    const { fields } = await now();
+    assert.equal(fields[`f_${run}.secret`], 'costprice');
+    assert.equal(fields[`f_${run}.minutes`], undefined);
+    assert.equal(fields[`f_${run}.author`], bob.id);
+    assert.deepEqual([...restored.fieldsKept].sort(), ['author', 'people']);
+  });
+
+  await t.test('a field turned private leaves the page at once', async () => {
+    const people = listed(await ok('GET', '/content/field-definitions?owner=article')).find(({ key }) => key === 'people');
+    await ok('PATCH', `/content/field-definitions/${people.id}`, { version: people.version, onStorefront: false });
+    assert.match(await page(), /\[\]$/);
+  });
+});
