@@ -59,6 +59,16 @@ test('deleting asks first, and a refusal keeps the message on screen', async () 
   assert.equal(navigations.at(-1), 'push /store/journal/messages');
 });
 
+test('a subscriber is an address to remove, with nothing to read or answer', async () => {
+  api(() => ({}));
+  leave = await mount(screen({ status: 'subscribed', name: null }));
+  assert.deepEqual(writes(), []);
+  assert.deepEqual(all('Button').map((props) => props.children), ['subscribers.action.delete']);
+  await act(() => button('subscribers.action.delete').onClick());
+  await act(() => one('Modal', (props) => props.open).primaryAction.onAction());
+  assert.equal(navigations.at(-1), 'push /store/journal/messages?savedViewId=subscribers');
+});
+
 test('an answer goes to the visitor, whatever their address holds', () => {
   assert.equal(replyLink('ada@visitor.test', 'Re: hi & you'), 'mailto:ada@visitor.test?subject=Re%3A%20hi%20%26%20you');
   const sly = new URL(replyLink('a@b.test?bcc=victim@x.test&body=x', 's'));

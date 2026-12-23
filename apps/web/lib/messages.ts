@@ -4,7 +4,12 @@
  * Layer: web/lib (pure).
  */
 
-export type MessageStatus = 'new' | 'read' | 'replied' | 'spam';
+/** `subscribed` is an address left in a sign-up form: a subscriber, not a message. */
+export type MessageStatus = 'new' | 'read' | 'replied' | 'spam' | 'subscribed';
+
+/** The tab, and the address that opens it. */
+export const SUBSCRIBERS = 'subscribers';
+export const subscribersPath = (handle: string): string => `/store/${handle}/messages?savedViewId=${SUBSCRIBERS}`;
 
 export interface MessageDto {
   readonly id: string;

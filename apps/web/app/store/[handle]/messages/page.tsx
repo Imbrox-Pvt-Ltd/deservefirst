@@ -9,6 +9,9 @@
  * The views matter more than usual here. A single undifferentiated list of
  * everything ever received is one people stop opening, so "New" leads — a
  * message inbox is only useful if it can be emptied.
+ *
+ * Addresses left in a theme's sign-up form have a tab of their own. They are
+ * people to write to, not messages to answer, so no other tab shows them.
  * Layer: web.
  */
 
@@ -16,9 +19,10 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
+import { SubscribersNote } from '../../../../components/SubscribersNote';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 import { storeClock } from '../../../../lib/content-admin-read';
-import { messageStart, messageTime, type MessageDto } from '../../../../lib/messages';
+import { messageStart, messageTime, SUBSCRIBERS, type MessageDto } from '../../../../lib/messages';
 import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
@@ -28,6 +32,12 @@ const COLUMNS = [
   { field: 'body', label: 'messages.column.body', defaultVisible: true },
   { field: 'status', label: 'messages.column.status', defaultVisible: true },
   { field: 'createdAt', label: 'messages.column.received', defaultVisible: true },
+];
+
+const SUBSCRIBER_COLUMNS = [
+  { field: 'email', label: 'subscribers.column.address', defaultVisible: true },
+  { field: 'createdAt', label: 'subscribers.column.since', defaultVisible: true },
+  { field: 'sourcePath', label: 'subscribers.column.page', defaultVisible: true },
 ];
 
 /**
@@ -84,7 +94,27 @@ const VIEWS: SavedView[] = [
     shared: true,
     position: 2,
   },
+  {
+    id: SUBSCRIBERS,
+    entity: 'ContactMessage',
+    name: 'subscribers.title',
+    query: '',
+    sort: { field: 'createdAt', direction: 'desc' },
+    columns: [],
+    shared: true,
+    position: 3,
+  },
 ];
+
+/** Costs its own line and never the list. */
+async function lastExport(): Promise<{ at: string; by: string | null } | null> {
+  try {
+    const path = '/storefront/contact-messages/subscribers/last-export';
+    return (await apiFetch<{ lastExport: { at: string; by: string | null } | null }>(path)).data.lastExport;
+  } catch {
+    return null;
+  }
+}
 
 export default async function MessagesPage({
   params,
@@ -94,17 +124,23 @@ export default async function MessagesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle } = await params;
-  const query = listQueryFrom(await searchParams, VIEWS);
+  const asked = await searchParams;
+  const query = listQueryFrom(asked, VIEWS);
+  const subscribers = query.get('savedViewId') === SUBSCRIBERS;
+  // Whatever else was typed, a tab shows its own kind and never the other.
+  query.set('query', `${query.get('query') ?? ''} status:${subscribers ? '' : '!'}subscribed`.trim());
 
   try {
-    const [response, clock] = await Promise.all([
+    const [response, clock, exported] = await Promise.all([
       apiFetch<MessageDto[]>(withSearch('/storefront/contact-messages', query)),
       storeClock(),
+      subscribers ? lastExport() : null,
     ]);
 
     // The store's own filter values (**B40-008**). A failure here costs the
     // chooser, not the list.
     const facets = await facetsFor('/storefront/contact-messages');
+    const statuses = facets.status?.filter((value) => value !== 'subscribed');
 
     const connection = {
       // `EntityList` prints a value as it is given: the whole message, and a
@@ -122,6 +158,26 @@ export default async function MessagesPage({
       },
     } satisfies Connection<{ id: string } & Record<string, unknown>>;
 
+    if (subscribers) {
+      return (
+        <SubscribersNote
+          failed={asked.export === 'failed'}
+          exported={exported ? { at: messageTime(exported.at, clock, true), by: exported.by } : null}
+        >
+          <EntityList
+            title="messages.title"
+            handle={handle}
+            urlSegment="messages"
+            resourceName={{ singular: 'subscribers.singular', plural: 'subscribers.plural' }}
+            columns={SUBSCRIBER_COLUMNS}
+            connection={connection}
+            views={VIEWS}
+            secondaryActions={[{ label: 'subscribers.export', href: 'messages/export', download: true }]}
+          />
+        </SubscribersNote>
+      );
+    }
+
     return (
       <EntityList
         title="messages.title"
@@ -130,7 +186,7 @@ export default async function MessagesPage({
         resourceName={{ singular: 'messages.singular', plural: 'messages.plural' }}
         columns={COLUMNS}
         filters={FILTERS}
-        facets={facets}
+        facets={statuses ? { ...facets, status: statuses } : facets}
         connection={connection}
         views={VIEWS}
         statusNamespaces={{ status: 'messages.status' }}

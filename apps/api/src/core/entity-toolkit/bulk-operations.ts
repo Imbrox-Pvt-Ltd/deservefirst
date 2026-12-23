@@ -1,6 +1,6 @@
 /**
  * Core · entity-toolkit/bulk-operations.ts
- * Reading a CSV a merchant hands us.
+ * Reading a CSV a merchant hands us, and writing one cell of the ones we give.
  *
  * **B43-005, resolved.** This file used to describe three features: CSV import,
  * CSV export, and a background bulk-operation runner with progress. Two of them
@@ -25,6 +25,16 @@
  * lines.
  * Layer: core.
  */
+
+/**
+ * One quoted cell, safe to open in a spreadsheet.
+ *
+ * A cell that starts like a formula is run as one, and what is in it may be a
+ * stranger's. The apostrophe makes it text.
+ */
+export function csvCell(value: string): string {
+  return `"${(/^[=+\-@\t\r\n＝＋－＠]/.test(value) ? `'${value}` : value).replace(/"/g, '""')}"`;
+}
 
 /**
  * Parses one CSV line, honouring quoted fields containing commas and quotes.

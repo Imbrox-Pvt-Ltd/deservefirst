@@ -11,6 +11,7 @@ import { listenHost, platformEnv } from '@deservefirst/config';
 
 import { discardRest, errorStatusOf, streamedBody } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, mailboxExists, type MailStatus } from './core/mail';
+import { Readable } from 'node:stream';
 import { createHash, randomUUID } from 'node:crypto';
 
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
@@ -22,6 +23,7 @@ import {
   bindResources,
   failure,
   GenericReader,
+  FileResult,
   PagedResult,
   availabilityForStore,
   moduleAccessFor,
@@ -4146,6 +4148,14 @@ async function start(): Promise<void> {
             context,
             storeId: context.storeId as StoreId,
           });
+
+          if (payload instanceof FileResult) {
+            return reply
+              .type(payload.contentType)
+              .header('content-disposition', `attachment; filename="${payload.filename}"`)
+              .header('x-content-type-options', 'nosniff')
+              .send(Readable.from(payload.pieces));
+          }
 
           const body =
             payload instanceof PagedResult

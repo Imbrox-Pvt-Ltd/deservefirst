@@ -22,20 +22,30 @@ export class SqlMessageStatus {
     return this.query.table('contact_messages').where('status', 'new').whereNull('deleted_at').count();
   }
 
-  /** Stored since a moment, whatever became of them. */
+  /** Messages stored since a moment, whatever became of them. */
   storedSince(at: Date): Promise<number> {
-    return this.query.table('contact_messages').where('created_at', '>=', at).count();
+    return this.query.table('contact_messages').where('created_at', '>=', at).where('status', '<>', 'subscribed').count();
   }
 
   /**
    * The row goes, not a flag on it: this is what a person wrote, with their
    * address. Looked up first, so an id from another store cannot take back its
    * email; the email goes before the row, so a failure can be tried again.
+   *
+   * A subscriber is an address, so every sign-up it ever made goes with it.
    */
   async remove(id: string): Promise<{ id: string }> {
     const mine = () => this.query.table('contact_messages').where('id', id);
-    if (!(await mine().select('id').first())) throw missing();
+    const row = await mine().select('status', 'email').first();
+    if (!row) throw missing();
     await this.forgetEmail(id);
+    if (row.status === 'subscribed') {
+      await this.query
+        .table('contact_messages')
+        .where('email', String(row.email))
+        .where('status', 'subscribed')
+        .delete();
+    }
     await mine().delete();
     return { id };
   }
@@ -59,6 +69,8 @@ export class SqlMessageStatus {
     const affected = await this.query
       .table('contact_messages')
       .where('id', id)
+      // A subscriber has no message to read or answer.
+      .where('status', '<>', 'subscribed')
       .update({
         status,
         updated_at: now(),

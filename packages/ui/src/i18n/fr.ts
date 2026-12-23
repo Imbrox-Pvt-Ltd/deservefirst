@@ -2329,6 +2329,22 @@ export const FR: Catalogue = {
   'messages.delete.cancel': 'Annuler',
   'messages.failed': 'Cette modification n’a pas pu être enregistrée. Réessayez.',
   'messages.gone': 'Ce message a déjà été supprimé.',
+  // Adresses laissées dans le formulaire d’inscription d’un thème
+  'subscribers.title': 'Abonnés',
+  'subscribers.singular': 'abonné',
+  'subscribers.plural': 'abonnés',
+  'subscribers.badge': 'Abonné',
+  'subscribers.column.address': 'Adresse',
+  'subscribers.column.since': 'Inscription',
+  'subscribers.column.page': 'Page',
+  'subscribers.export': 'Exporter en CSV',
+  'subscribers.export.failed': 'Le fichier n’a pas pu être créé. Réessayez.',
+  'subscribers.exported': 'Dernier export : {when}',
+  'subscribers.exportedBy': 'Dernier export : {when}, par {who}',
+  'subscribers.action.delete': 'Retirer l’abonné',
+  'subscribers.delete.title': 'Retirer cet abonné ?',
+  'subscribers.delete.body':
+    'Cette action est irréversible. L’adresse est effacée de vos abonnés. Les messages que cette personne vous a envoyés sont conservés à part jusqu’à ce que vous les supprimiez, comme les fichiers déjà exportés.',
 
   // Commandes — l’absence de valeur dans une cellule
   'orders.column.empty': '—',

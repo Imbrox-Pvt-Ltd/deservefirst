@@ -50,6 +50,7 @@ import {
   SqlEditorResources,
   SqlMenuTargets,
   SqlMessageStatus,
+  SqlSubscribers,
   SqlStorefrontCheckout,
   SqlStorefrontData,
   SqlStorefrontSubmissions,
@@ -3451,7 +3452,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
             },
           }),
       }),
-      messagesController(contactMessages as never),
+      messagesController(
+        contactMessages as never,
+        new SqlSubscribers(
+          query,
+          createToolkitPorts({ executor, events, dialect, ownerEntity: 'Store', ownerTable: 'stores' }),
+        ),
+      ),
       /**
        * Where old links lead. The route, the permission and the event have been
        * declared since the storefront was built; nothing served them, so the

@@ -12,7 +12,8 @@ export interface ContactMessageSummary {
   readonly email: string;
   readonly name: string | null;
   readonly body: string;
-  readonly status: 'new' | 'read' | 'replied' | 'spam';
+  /** `subscribed` is an address left in a sign-up form, not a message. */
+  readonly status: 'new' | 'read' | 'replied' | 'spam' | 'subscribed';
   readonly createdAt: string;
 }
 
@@ -38,7 +39,7 @@ export const contactMessageResource: ResourceDefinition = {
     {
       name: 'status',
       type: 'enum',
-      values: ['new', 'read', 'replied', 'spam'],
+      values: ['new', 'read', 'replied', 'spam', 'subscribed'],
       filterable: true,
       sortable: true,
       indexed: true,

@@ -143,7 +143,7 @@ export function describePlatform(): {
       catalogAdoptionController(unused),
       appsController(unused),
       billingController(unused),
-      messagesController(unused),
+      messagesController(unused, unused),
       editorController(unused),
       themeLibraryController(unused),
       domainsController(unused),

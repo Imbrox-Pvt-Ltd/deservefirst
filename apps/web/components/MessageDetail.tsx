@@ -5,7 +5,8 @@
  * One contact message: who wrote, when, from which page, and what they said.
  *
  * What a visitor typed is only ever text here, never markup. An answer is
- * written in the reader's own mail program.
+ * written in the reader's own mail program. A subscriber is shown here too: an
+ * address, when and where it was left, and the way to remove it for good.
  * Layer: web.
  */
 
@@ -16,7 +17,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 
 import { deleteMessage, markMessage, type MessageResult } from '../app/actions/messages';
-import { replyLink, type MessageDto } from '../lib/messages';
+import { replyLink, subscribersPath, type MessageDto } from '../lib/messages';
 
 export function MessageDetail({
   handle,
@@ -33,7 +34,8 @@ export function MessageDetail({
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
-  const list = `/store/${handle}/messages`;
+  const subscriber = message.status === 'subscribed';
+  const list = subscriber ? subscribersPath(handle) : `/store/${handle}/messages`;
 
   /** A write that got no answer is a refusal too; the message stays on screen. */
   const attempt = (write: Promise<MessageResult>): Promise<MessageResult> =>
@@ -62,8 +64,12 @@ export function MessageDetail({
 
   return (
     <Page
-      title={t('messages.detail.title', { name: message.name ?? message.email })}
-      titleMetadata={<Badge tone={status === 'new' ? 'attention' : undefined}>{enumLabel(t, 'messages.status', status)}</Badge>}
+      title={subscriber ? message.email : t('messages.detail.title', { name: message.name ?? message.email })}
+      titleMetadata={
+        <Badge tone={status === 'new' ? 'attention' : undefined}>
+          {subscriber ? t('subscribers.badge') : enumLabel(t, 'messages.status', status)}
+        </Badge>
+      }
       backAction={{ url: list }}
     >
       <BlockStack gap="400">
@@ -87,12 +93,16 @@ export function MessageDetail({
                 </Text>
               ) : null}
             </div>
-            <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.body}</div>
+            {subscriber ? null : (
+              <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.body}</div>
+            )}
             <InlineStack gap="200">
-              <Button variant="primary" url={replyLink(message.email, t('messages.reply.subject'))}>
-                {t('messages.action.reply')}
-              </Button>
-              {status === 'new' ? (
+              {subscriber ? null : (
+                <Button variant="primary" url={replyLink(message.email, t('messages.reply.subject'))}>
+                  {t('messages.action.reply')}
+                </Button>
+              )}
+              {subscriber ? null : status === 'new' ? (
                 <Button
                   disabled={pending}
                   onClick={() => run(() => markMessage(handle, message.id, 'read'), () => setStatus('read'))}
@@ -109,7 +119,7 @@ export function MessageDetail({
                 </Button>
               )}
               <Button tone="critical" disabled={pending} onClick={() => setConfirming(true)}>
-                {t('messages.action.delete')}
+                {t(subscriber ? 'subscribers.action.delete' : 'messages.action.delete')}
               </Button>
             </InlineStack>
           </BlockStack>
@@ -119,17 +129,17 @@ export function MessageDetail({
       <Modal
         open={confirming}
         destructive
-        title={t('messages.delete.title')}
+        title={t(subscriber ? 'subscribers.delete.title' : 'messages.delete.title')}
         onClose={() => setConfirming(false)}
         secondaryAction={{ content: t('messages.delete.cancel'), onAction: () => setConfirming(false) }}
         primaryAction={{
-          content: t('messages.action.delete'),
+          content: t(subscriber ? 'subscribers.action.delete' : 'messages.action.delete'),
           loading: pending,
           disabled: pending,
           onAction: () => run(() => deleteMessage(handle, message.id), () => router.push(list)),
         }}
       >
-        <Text as="p">{t('messages.delete.body')}</Text>
+        <Text as="p">{t(subscriber ? 'subscribers.delete.body' : 'messages.delete.body')}</Text>
       </Modal>
     </Page>
   );

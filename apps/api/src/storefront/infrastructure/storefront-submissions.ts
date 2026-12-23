@@ -242,6 +242,9 @@ export class SqlStorefrontSubmissions implements StorefrontSubmissions {
 
     const now = new Date();
     const email = plain(input.email);
+    const sourcePath = input.sourcePath ? shortened(plain(input.sourcePath)) : null;
+    if (input.signUp) return this.subscribe(email.toLowerCase(), plain(input.body), sourcePath, now);
+
     const name = input.name === null ? null : shortened(plain(input.name));
     const body = plain(input.body);
 
@@ -263,7 +266,6 @@ export class SqlStorefrontSubmissions implements StorefrontSubmissions {
     if (earlier) return;
 
     const id = this.newId();
-    const sourcePath = input.sourcePath ? shortened(plain(input.sourcePath)) : null;
     try {
       await this.query.table('contact_messages').insert([
         {
@@ -284,9 +286,41 @@ export class SqlStorefrontSubmissions implements StorefrontSubmissions {
       throw error;
     }
 
-    if (input.signUp) return;
     // Never the visitor's concern: their message is stored and is in the admin.
     await this.contactNotice?.({ id, email, name, body, sourcePath, at: now });
+  }
+
+  /**
+   * One address is one subscriber, however often it signs up. Asked first for
+   * the ones stored before subscribers had a handle of their own; the handle
+   * settles two sign-ups that arrive together.
+   */
+  private async subscribe(email: string, body: string, sourcePath: string | null, now: Date): Promise<void> {
+    const known = await this.query
+      .table('contact_messages')
+      .select('id')
+      .where('email', email)
+      .where('status', 'subscribed')
+      .first();
+    if (known) return;
+    try {
+      await this.query.table('contact_messages').insert([
+        {
+          id: this.newId(),
+          handle: `subscriber-${createHash('sha256').update(email).digest('hex').slice(0, 40)}`,
+          email,
+          name: null,
+          body,
+          source_path: sourcePath,
+          status: 'subscribed',
+          version: 1,
+          created_at: now,
+          updated_at: now,
+        },
+      ]);
+    } catch (error) {
+      if (!isDuplicate(error)) throw error;
+    }
   }
 }
 

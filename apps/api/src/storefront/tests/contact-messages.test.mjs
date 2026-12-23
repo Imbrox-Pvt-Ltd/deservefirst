@@ -10,6 +10,7 @@
 
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, test } from 'node:test';
 
 import { ROOT, skipNote, worktreeDatabase } from '../../../tests/stack.mjs';
@@ -18,11 +19,12 @@ import {
 } from '../../../dist/core/mail/index.js';
 import { startFakeSmtp } from '../../core/mail/tests/fake-smtp.mjs';
 import { createMysqlPool, MysqlExecutor } from '../../../dist/core/database/mysql-executor.js';
+import { createToolkitPorts } from '../../../dist/core/entity-toolkit/index.js';
 import { mysqlDialect } from '../../../dist/core/list-engine/dialect.js';
 import { Query } from '../../../dist/core/query/index.js';
 import { storefrontContext, withRequestContext } from '../../../dist/core/tenant-context/index.js';
 import { CONTACT_EMAILS_PER_HOUR, sendContactNotice } from '../../../dist/storefront/application/index.js';
-import { SqlMessageStatus, SqlStorefrontSubmissions } from '../../../dist/storefront/infrastructure/index.js';
+import { SqlMessageStatus, SqlStorefrontSubmissions, SqlSubscribers } from '../../../dist/storefront/infrastructure/index.js';
 
 const SECRET_WORDS = 'my-private-question';
 const HOUR = 60 * 60 * 1000;
@@ -41,7 +43,7 @@ describe('a contact message', { skip: database ? false : skipNote?.('DATABASE_UR
     await dbSync(ROOT, { url: database, seededNext: true });
     pool = await createMysqlPool(database);
     executor = new MysqlExecutor({ pool });
-    query = new Query(executor, mysqlDialect, { storeScopedTables: ['contact_messages'] });
+    query = new Query(executor, mysqlDialect, { storeScopedTables: ['contact_messages', 'stores_timeline'] });
   });
   after(async () => {
     await server?.close();
@@ -52,6 +54,7 @@ describe('a contact message', { skip: database ? false : skipNote?.('DATABASE_UR
     server = await startFakeSmtp();
     await pool.query('DELETE FROM mail_messages');
     await pool.query('DELETE FROM contact_messages');
+    await pool.query('DELETE FROM stores_timeline');
     logs.length = 0;
     store = {
       name: 'Journal', handle: 'journal', contactEmail: 'hello@journal.test', ownerEmail: 'owner@journal.test',
@@ -144,11 +147,6 @@ describe('a contact message', { skip: database ? false : skipNote?.('DATABASE_UR
     const { headers, body } = read(server.messages[0]);
     assert.match(headers, /^To: owner@journal\.test$/m);
     assert.ok(body.includes('Nouveau message pour Journal') && body.includes('répondez à cet e-mail'), body);
-  });
-
-  test('a sign-up to the contact list is kept and not emailed', async () => {
-    await shop().write({ signUp: true });
-    assert.deepEqual([(await stored()).length, (await queued()).length], [1, 0]);
   });
 
   test('cannot add a header or markup, whatever is typed', async () => {
@@ -254,5 +252,92 @@ describe('a contact message', { skip: database ? false : skipNote?.('DATABASE_UR
     await delivered();
     assert.equal(server.messages.length, 0);
     assert.equal((await queued()).length, 0);
+  });
+
+  const subscribers = () =>
+    new SqlSubscribers(query, createToolkitPorts({
+      executor, events: { emit: async () => {} }, dialect: mysqlDialect, ownerEntity: 'Store', ownerTable: 'stores',
+    }));
+  const file = async (storeId, language = 'en') => {
+    const pieces = await inStore(storeId, () => subscribers().export(storefrontContext(storeId), language));
+    const read = [];
+    // Outside the request's scope, as it is when the file is being sent.
+    for await (const piece of pieces) read.push(piece);
+    return read;
+  };
+
+  test('a sign-up is a subscriber once, and not a message: no email, not unread, no part of a flood', async () => {
+    const { write, messages } = shop();
+    const signUp = { signUp: true, name: null, body: 'Joined' };
+    await Promise.all([write({ ...signUp, email: 'Ada@visitor.test' }), write(signUp)]);
+    await write({ ...signUp, body: 'Joined again' });
+    const rows = await stored();
+    assert.deepEqual(
+      rows.map((row) => [row.status, row.email, row.source_path]),
+      [['subscribed', 'ada@visitor.test', '/pages/contact']],
+    );
+    assert.equal((await queued()).length, 0);
+    assert.equal(await inStore('store_1', () => messages.unread()), 0);
+    assert.equal(await inStore('store_1', () => messages.storedSince(new Date(0))), 0);
+    await assert.rejects(inStore('store_1', () => messages.setStatus(rows[0].id, 'read')), (error) => error.status === 404);
+  });
+
+  test('sign-ups stored as messages become subscribers, one for an address, and none is lost', async () => {
+    const add = (id, storeId, email, body, at, name = null) =>
+      pool.query(
+        'INSERT INTO contact_messages (id, store_id, email, name, body, status, version, created_at) VALUES (?,?,?,?,?,?,1,?)',
+        [id, storeId, email, name, body, 'new', new Date(at)],
+      );
+    await add('b', 's1', 'ada@visitor.test', 'Inscription à la newsletter', 2000);
+    await add('a', 's1', 'Ada@visitor.test', 'Newsletter sign-up', 1000);
+    await add('c', 's1', 'ada@visitor.test', 'Newsletter sign-up', 3000);
+    await add('d', 's2', 'ada@visitor.test', 'Newsletter sign-up', 4000);
+    await add('e', 's1', 'ada@visitor.test', 'Newsletter sign-up, how do I leave?', 5000);
+    await add('f', 's1', 'bob@visitor.test', 'Newsletter sign-up', 6000, 'Bob');
+    const sql = readFileSync(`${ROOT}/migrations/0018_contact_messages_subscribers.sql`, 'utf8').replace(/^--.*$/gm, '');
+    for (const statement of sql.split(';').filter((part) => part.trim())) await pool.query(statement);
+
+    const rows = await stored();
+    assert.equal(rows.length, 6, 'no row is removed');
+    const seen = (status) => rows.filter((row) => row.status === status && !row.deleted_at).map((row) => row.id);
+    assert.deepEqual(seen('subscribed'), ['a', 'd'], 'the first of each address, in each store');
+    assert.deepEqual(seen('new'), ['e', 'f'], 'words somebody wrote stay messages');
+
+    const { messages, write } = shop(new DisabledTransport(), 's1');
+    await write({ signUp: true, email: 'ada@visitor.test' });
+    assert.equal((await stored()).length, 6, 'signing up again adds nothing');
+    await inStore('s1', () => messages.remove('a'));
+    assert.deepEqual((await stored()).map((row) => row.id), ['d', 'e', 'f'], 'every sign-up of the address is erased');
+  });
+
+  test('the export is this store’s, in pieces, safe in a spreadsheet and recorded first', async () => {
+    const many = Array.from({ length: 1201 }, (_, n) => [
+      `s${n}`, 'store_1', n === 0 ? '=cmd|x@y.test' : `p${n}@x.test`, 'x', 'subscribed', n === 1 ? '/a,"b"' : null, 1,
+      // Many share a moment, so a page can end between two of them.
+      new Date(1_700_000_000_000 + Math.floor(n / 400) * 1000),
+    ]);
+    await pool.query(
+      'INSERT INTO contact_messages (id, store_id, email, body, status, source_path, version, created_at) VALUES ?', [many],
+    );
+    await shop(new DisabledTransport(), 'store_2').write({ signUp: true, email: 'other@store.test' });
+    await shop(new DisabledTransport()).write();
+
+    const pieces = await file('store_1');
+    assert.equal(pieces.length, 4, 'a heading and three pages');
+    const lines = pieces.join('').trimEnd().split('\r\n');
+    assert.equal(lines[0], '\uFEFF"Email","Subscribed (UTC)","Page"');
+    assert.equal(new Set(lines.slice(1).map((line) => line.split(',')[0])).size, 1201);
+    const text = lines.join('\n');
+    assert.ok(text.includes(`"'=cmd|x@y.test"`) && text.includes('"/a,""b"""'));
+    assert.ok(!text.includes('other@store.test') && !text.includes(SECRET_WORDS) && !text.includes('ada@'));
+    assert.match((await file('store_1', 'fr'))[0], /Adresse e-mail/);
+
+    const [history] = await pool.query('SELECT store_id, owner_id FROM stores_timeline');
+    assert.deepEqual(history.map((row) => [row.store_id, row.owner_id]), [['store_1', 'store_1'], ['store_1', 'store_1']]);
+    assert.ok(await inStore('store_1', () => subscribers().lastExport('store_1')));
+    assert.equal(await inStore('store_2', () => subscribers().lastExport('store_2')), null);
+
+    const unrecorded = new SqlSubscribers(query, { recordTimeline: async () => { throw new Error('full'); } });
+    await assert.rejects(inStore('store_1', () => unrecorded.export(storefrontContext('store_1'), 'en')), /full/);
   });
 });

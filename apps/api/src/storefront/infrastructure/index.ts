@@ -14,6 +14,7 @@ export * from './sql-store-resolver';
 export * from './storefront-submissions';
 
 export * from './message-status';
+export * from './subscribers';
 
 export * from './theme-versions';
 

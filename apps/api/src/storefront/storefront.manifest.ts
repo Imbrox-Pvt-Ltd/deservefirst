@@ -199,7 +199,7 @@ export const storefrontManifest: ModuleManifest = {
         { name: 'email', type: 'string', required: true, filterable: true, searchable: true },
         { name: 'name', type: 'string', searchable: true },
         { name: 'body', type: 'text', required: true, searchable: true },
-        { name: 'status', type: 'enum', values: ['new', 'read', 'replied', 'spam'], filterable: true, indexed: true },
+        { name: 'status', type: 'enum', values: ['new', 'read', 'replied', 'spam', 'subscribed'], filterable: true, indexed: true },
         /**
          * Where it came from. Not shown to anyone by default — it is here so a
          * merchant drowning in spam can see a pattern and we can act on it.

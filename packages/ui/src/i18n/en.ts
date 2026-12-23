@@ -241,6 +241,22 @@ export const EN: Catalogue = {
   'messages.delete.cancel': 'Cancel',
   'messages.failed': 'That change could not be saved. Try again.',
   'messages.gone': 'This message has already been deleted.',
+  // Addresses left in a theme's sign-up form
+  'subscribers.title': 'Subscribers',
+  'subscribers.singular': 'subscriber',
+  'subscribers.plural': 'subscribers',
+  'subscribers.badge': 'Subscriber',
+  'subscribers.column.address': 'Address',
+  'subscribers.column.since': 'Subscribed',
+  'subscribers.column.page': 'Page',
+  'subscribers.export': 'Export as CSV',
+  'subscribers.export.failed': 'The file could not be made. Try again.',
+  'subscribers.exported': 'Last exported {when}',
+  'subscribers.exportedBy': 'Last exported {when} by {who}',
+  'subscribers.action.delete': 'Remove subscriber',
+  'subscribers.delete.title': 'Remove this subscriber?',
+  'subscribers.delete.body':
+    'This cannot be undone. The address is erased from your subscribers. Messages this person sent you are separate and stay until you delete them, and so does any file you have already exported.',
 
   // Discounts
   'discounts.title': 'Discounts',

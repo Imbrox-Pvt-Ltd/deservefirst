@@ -193,6 +193,9 @@ Set up a store with Content and Files on and every commerce module off.
 | NV-20 | B | With email off or failing, the message is still stored and shown | OURS |
 | NV-21 | S | The same message sent twice within ten minutes is one. After ten messages in an hour, one notice replaces the single emails | OURS |
 | NV-22 | B | Deleting a message removes its row and any email still waiting. No store can read, change or delete another's | OURS |
+| NV-23 | S | A theme's email sign-up is under Subscribers in Messages: once per address, with no email and no unread count. Sign-ups stored before are there too | OURS; SC makes a customer of each |
+| NV-24 | B | The subscribers export holds this store's addresses only, opens in a spreadsheet without running a cell, and is written in the store's history | OURS |
+| NV-25 | B | Removing a subscriber erases every sign-up of that address | OURS |
 
 ## 10. media
 
