@@ -75,6 +75,9 @@ export interface RenderContext {
   /** Reads the raw bytes of a theme file, for `inline_asset_content`. */
   readonly readAsset?: (path: string) => string | null;
 
+  /** Told the last page of each list the theme pages through. */
+  readonly paged?: (lastPage: number) => void;
+
   /** The routes a theme links to, exposed to it as `routes.*`. */
   readonly routes: Readonly<Record<string, string>>;
 

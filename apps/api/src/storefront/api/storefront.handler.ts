@@ -1729,11 +1729,32 @@ export class StorefrontHandler {
      * batches has been about.
      */
     const { translated, own } = await this.livePages(store, route);
-    const localised =
-      route.prefix === ''
-        ? null
-        : await redirectFor(table, `${route.prefix}${path}`, input.query, translated);
-    const destination = localised ?? (await redirectFor(table, path, input.query, own));
+    const movedTo = async (address: string) => {
+      const inLanguage =
+        route.prefix === ''
+          ? null
+          : await redirectFor(table, `${route.prefix}${address}`, input.query, translated);
+      return { inLanguage, to: inLanguage ?? (await redirectFor(table, address, input.query, own)) };
+    };
+    let { inLanguage: localised, to: destination } = await movedTo(path);
+    /**
+     * A blog narrowed to a tag moves with its blog and stays narrowed. Only onto
+     * another blog, and only from one that is gone: a tag nobody used on a blog
+     * that is here is simply not a page.
+     */
+    // slow-pattern: one address, and each part ends at a slash.
+    const [, blog, tagged] = /^(\/blogs\/[^/]+)(\/tagged\/.+)$/.exec(path) ?? [];
+    if (destination === null && blog && tagged && !(await own(blog))) {
+      const moved = await movedTo(blog);
+      const [address = '', query] = (moved.to ?? '').split('?');
+      if (/^(?:\/[^/]+)?\/blogs\/[^/#]+$/.test(address)) {
+        localised = moved.inLanguage;
+        destination = `${address}${asSent(tagged)}${query === undefined ? '' : `?${query}`}`;
+      }
+    } else if (destination !== null && new URLSearchParams(input.query).has('page') && (await own(path))) {
+      // The list is here and only shorter. A rule for its address is asleep.
+      destination = null;
+    }
 
     if (destination !== null) {
       return {
@@ -2221,6 +2242,8 @@ export class StorefrontHandler {
      * language, no prefix, no alternates.
      */
     route?: LocaleRoute,
+    /** Drawn once already: its list ends before the page that was asked for. */
+    pastTheEnd = false,
   ): Promise<StorefrontResponse> {
     const elsewhere = await this.elsewhere(store, { kind: 'page', input, path, formState, route });
     if (elsewhere) return elsewhere;
@@ -2293,7 +2316,10 @@ export class StorefrontHandler {
      */
     const publicOrigin = originOf(input, shop.domain);
 
+    /** Where the longest list on the page ends. The theme says how many a page holds. */
+    let lastPage = 0;
     const engineContext: RenderContext = defaultContext({
+      paged: (last) => { lastPage = Math.max(lastPage, last); },
       currency: shop.currency as never,
       timeZone: shop.timeZone,
       ...assetBases(publicOrigin),
@@ -2426,10 +2452,12 @@ export class StorefrontHandler {
 
     // Built before the engine, because the drops become its globals.
     // The store with its catalogue already in this language — see above.
-    const { scope, found, suffix, contentType } = await this.scopeFor(
+    const scoped = await this.scopeFor(
       { ...store, data }, match, drops, budget, shop, input, access, view, personal,
       { locale, prefix, languages },
     );
+    const { scope, suffix, contentType } = scoped;
+    const found = scoped.found && !pastTheEnd;
     // Whatever was asked for is not here, so the tab must not say only whose site it is.
     if (!found) scope.page_title = shopperMessage(locale, 'storefront.pageNotFound');
 
@@ -2592,6 +2620,15 @@ export class StorefrontHandler {
         }),
       },
     });
+
+    /**
+     * `?page=999` shows the last page, which would then be one page under any
+     * number of addresses, each naming itself canonical. Entry lists know their
+     * length beforehand; of these only the theme knows how many a page holds.
+     */
+    if (found && lastPage > 0 && listPage > lastPage && ['blog', 'collection'].includes(match.pageType)) {
+      return this.renderPage(store, input, path, formState, route, true);
+    }
 
     if (!page.templatePath) {
       // The theme has no template for this page type at all.
@@ -4856,6 +4893,7 @@ export class StorefrontHandler {
     const languages = languagesOf(shop);
     const body = renderRobots({
       closed: store.closed ?? false,
+      surface: surfaceOf(store),
       sitemaps: store.closed ? [] : [`https://${store.primaryHost ?? shop.domain}/sitemap.xml`],
       localePrefixes: languages.locales
         .filter((locale) => locale !== languages.defaultLocale)

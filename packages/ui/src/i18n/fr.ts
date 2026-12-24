@@ -4691,6 +4691,7 @@ export const FR: Catalogue = {
   // --- refusals of the blog-only screens, and disconnecting a domain ---
   'seo.error.title': 'Ce titre pour les moteurs de recherche est trop long. Utilisez {max} caractères au maximum.',
   'seo.error.description': 'Cette description pour les moteurs de recherche est trop longue. Utilisez {max} caractères au maximum.',
+  'seo.error.unknownField': 'Une fiche de recherche n’a pas de champ « {field} ».',
   'seo.error.canonical': 'L’adresse canonique doit être complète et commencer par https:// ou http://.',
   'security.error.alreadyOn': 'La double authentification est déjà activée.',
   'security.error.notOn': 'La double authentification n’est pas activée.',

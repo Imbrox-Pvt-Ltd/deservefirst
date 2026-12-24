@@ -4880,6 +4880,7 @@ export const EN: Catalogue = {
   // --- refusals of the blog-only screens, and disconnecting a domain ---
   'seo.error.title': 'That search title is too long. Use {max} characters or fewer.',
   'seo.error.description': 'That search description is too long. Use {max} characters or fewer.',
+  'seo.error.unknownField': 'A search listing has no field “{field}”.',
   'seo.error.canonical': 'A canonical address must be complete, starting with https:// or http://.',
   'security.error.alreadyOn': 'Two-step authentication is already on.',
   'security.error.notOn': 'Two-step authentication is not on.',

@@ -324,3 +324,12 @@ test('renderJsonLd output survives a round trip', () => {
   const json = renderJsonLd({ '@type': 'Product', name: 'Tea & Coffee <br>' });
   assert.equal(JSON.parse(json).name, 'Tea & Coffee <br>');
 });
+
+test('robots.txt of a store without commerce names no cart, checkout or order', () => {
+  const none = { content: true, catalog: false, cart: false, checkout: false, giftCards: false, accounts: false };
+  const blog = renderRobots({ surface: none, localePrefixes: ['/fr-fr'] });
+  assert.doesNotMatch(blog, /cart|checkout|orders|account|filter|sort_by/);
+  assert.match(blog, /Disallow: \/search\n[\s\S]*Disallow: \/fr-fr\/search\n/);
+  assert.match(renderRobots({ surface: { ...none, cart: true, checkout: true } }), /\/cart\n[\s\S]*\/checkouts\nDisallow: \/orders\n/);
+  assert.match(renderRobots({}), /Disallow: \/cart\n/);
+});

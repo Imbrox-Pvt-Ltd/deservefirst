@@ -62,6 +62,7 @@ const paginateTag: TagDefinition = {
     const steps = stepsOf(expression, context);
     const { items, total, currentPage, size } = await pageShown(steps, pageSize, asked, context);
     const offset = (currentPage - 1) * size;
+    context.render.paged?.(Math.max(1, Math.ceil(total / Math.max(1, size))));
 
     const basePath = String(context.get('request.path') ?? '/');
 
