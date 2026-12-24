@@ -6,6 +6,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterEach, beforeEach, test } from 'node:test';
@@ -24,6 +25,8 @@ const store = (id, name) => ({ id, handle: id, name, status: 'active', timeZone:
 const session = (storeId, stores = [store('a', 'Shop A'), store('b', 'Shop B')]) => ({
   userId: 'u', storeId, locale: 'en', permissions: ['content.manage', 'content.publish', 'content.definitions.manage'], stores,
 });
+const { SETTINGS_NAV } = source('../../packages/contracts/src/index.ts');
+const ALL_RIGHTS = [...new Set([...SETTINGS_NAV.flatMap((row) => row.permissions), 'content.publish', 'store.staff.manage'])];
 const PATH = '/store/a/content/articles/r1?tab=x';
 const ENTER = `/enter/a?returnPath=${encodeURIComponent(PATH)}`;
 const DOCUMENT = { 'sec-fetch-dest': 'document', accept: 'text/html,*/*' };
@@ -31,7 +34,8 @@ const kept = { headers: next.headers, cookies: next.cookies };
 
 function request(entries, jar = {}) {
   const set = [];
-  next.headers = async () => new Headers({ 'x-df-path': PATH, ...entries });
+  const one = new Headers({ 'x-df-path': PATH, ...entries });
+  next.headers = async () => one;
   next.cookies = async () => ({
     get: (name) => (name in jar ? { name, value: jar[name] } : undefined),
     set: (name, value, options) => { jar[name] = value; set.push({ name, value, options }); },
@@ -124,9 +128,9 @@ test('no page with a form is drawn with the rights of the other store', async ()
 test('the store changes while a page is being drawn: kept as well', async () => {
   const { keepOpen } = source('lib/keep-open.tsx');
   const { ErrorState } = source('components/ErrorState.tsx');
-  const { apiFetch } = source('lib/api.ts');
+  const { apiFetch, refusal } = source('lib/api.ts');
   const ask = async () => element('p', null, (await apiFetch('/content/pages')).data);
-  for (const page of [() => element(ErrorState, { message: 'error.otherStore' }), ask]) {
+  for (const page of [() => ask().catch((error) => element(ErrorState, refusal(error))), ask]) {
     api(({ path }) => {
       if (path === '/auth/session') return session('a');
       throw refuse(409, { code: 'conflict', reason: 'error.otherStore' });
@@ -194,4 +198,97 @@ test('a page with nothing on it enters its store by leaving, once', async () => 
   leave = await mount(element(ErrorState, { pageTitle: 'a', title: 'b', message: 'error.otherStore' }));
   assert.deepEqual(went, [ENTER, ENTER]);
   globalThis.window.location = before;
+});
+
+const root = new URL('../app/store/[handle]/', import.meta.url);
+const text = (file) => readFileSync(new URL(file.split('/').map(encodeURIComponent).join('/'), root), 'utf8');
+const PAGES = readdirSync(root, { recursive: true }).filter((file) => file.endsWith('page.tsx') && !file.includes('zz-'));
+const props = (section = ['policies']) => ({
+  params: Promise.resolve({ handle: 'a', id: 'r1', entryId: 'e1', section }), searchParams: Promise.resolve({}),
+});
+const other = () => refuse(409, { code: 'conflict', reason: 'error.otherStore' });
+const outcome = (drawing) => drawing.then((drawn) => ({ drawn }), (error) => ({ error }));
+
+test('every page, however it meets the refusal: the form stays when the store is taken away while it is drawn', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const kept = PAGES.filter((file) => /export default keepOpen\(/.test(text(file)));
+  assert.ok(kept.length > 20);
+  const wrong = [];
+  for (const file of kept) {
+    const sections = file.includes('[[...section]]') ? [['general'], ['policies'], ['custom_data', 'article', 'metafields', 'create'], ['organization-account'], ['domains']] : [undefined];
+    for (const section of sections) {
+      request({});
+      const everything = { ...session('a'), permissions: ALL_RIGHTS };
+      api(({ path }) => { if (path === '/auth/session') return everything; throw other(); });
+      const { drawn, error } = await outcome(source(`app/store/[handle]/${file}`).default(props(section)));
+      const read = asked.some(({ path }) => path !== '/auth/session');
+      if (read && (error || drawn.type !== KeepScreen || drawn.props.elsewhere?.id !== 'a' || drawn.props.refused || drawn.props.screen)) {
+        wrong.push(`${file} ${section ?? ''} ${error?.redirectTo ?? error ?? ''}`);
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test('a part left out because of it counts too', async () => {
+  const { keepOpen } = source('lib/keep-open.tsx');
+  const { apiFetch } = source('lib/api.ts');
+  api(({ path }) => { if (path === '/auth/session') return session('a'); throw other(); });
+  const drawn = await keepOpen(async () => element('form', null, await apiFetch('/content/tags').catch(() => 'none')))({});
+  assert.deepEqual(drawn.props.elsewhere, { id: 'a', name: 'Shop A' });
+});
+
+test('a real refusal in the same drawing still takes the place of the form', async () => {
+  const { keepOpen } = source('lib/keep-open.tsx');
+  const { apiFetch, refusal } = source('lib/api.ts');
+  const { ErrorState } = source('components/ErrorState.tsx');
+  const { SectionNotAvailable } = source('components/SectionNotAvailable.tsx');
+  const { SessionUnreadable } = source('components/SessionUnreadable.tsx');
+  const no = refuse(403, { code: 'forbidden', reason: 'access.denied.permissionMissing' });
+  api(({ path }) => {
+    if (path === '/auth/session') return session('a');
+    throw path === '/content/pages' ? no : other();
+  });
+  const failed = async () => refusal(await apiFetch('/content/pages').catch((error) => error));
+  const both = (answer) => keepOpen(async () => { await apiFetch('/content/tags').catch(() => null); return answer(); })({});
+
+  const state = await both(async () => element(ErrorState, { pageTitle: 'a', title: 'b', ...(await failed()) }));
+  assert.equal(state.props.screen.type, ErrorState);
+  assert.equal(state.props.elsewhere, undefined);
+  const own = await both(async () => element(KeepScreen, { refused: true, instead: element(ErrorState, { pageTitle: 'a', title: 'b', ...(await failed()) }) }));
+  assert.equal(own.props.refused, true);
+  assert.equal(own.props.elsewhere, undefined);
+  assert.equal((await both(() => element(SectionNotAvailable, { titleKey: 'a' }))).props.screen.type, SectionNotAvailable);
+  for (const digest of ['NEXT_HTTP_ERROR_FALLBACK;404', 'NEXT_REDIRECT;replace;/lookup;307;']) {
+    await assert.rejects(both(() => { throw Object.assign(new Error('next'), { digest }); }), (error) => error.digest === digest);
+  }
+  await assert.rejects(both(() => apiFetch('/content/pages')), (error) => error.status === 403);
+  // Nobody answered is not a refusal, and the other store is the better sentence.
+  const busy = Object.assign(new Error('busy'), { status: 503 });
+  assert.equal((await both(() => element(SessionUnreadable, { error: busy }))).props.elsewhere.id, 'a');
+});
+
+test('two requests answered at the same moment never see each other\u2019s note', async () => {
+  const { keepOpen } = source('lib/keep-open.tsx');
+  const { apiFetch } = source('lib/api.ts');
+  const own = new AsyncLocalStorage();
+  next.headers = async () => own.getStore();
+  const tick = (n) => new Promise((done) => setTimeout(done, n));
+  api(({ path }) => { if (path === '/auth/session') return session('a'); if (path.startsWith('/taken')) throw other(); return []; });
+  // The same headers in each, as two tabs of one person send them.
+  const ask = (path, before, after) => own.run(new Headers({ 'x-df-path': PATH }), () => keepOpen(async () => {
+    await tick(before);
+    await apiFetch(path).catch(() => null);
+    await tick(after);
+    return element('form');
+  })({}));
+  const drawn = await Promise.all(Array.from({ length: 24 }, (_, n) => ask(n % 2 ? '/taken' : '/fine', n % 5, (n * 3) % 7)));
+  drawn.forEach(({ props: said }, n) => {
+    assert.equal(said.elsewhere?.id, n % 2 ? 'a' : undefined, `request ${n}`);
+    assert.equal(said.screen?.type, n % 2 ? undefined : 'form', `request ${n}`);
+  });
+  const { noteStoreTaken, wasStoreTaken } = source('lib/store-taken.ts');
+  next.headers = async () => { throw new Error('outside a request'); };
+  await noteStoreTaken();
+  assert.equal(await wasStoreTaken(), false);
 });
