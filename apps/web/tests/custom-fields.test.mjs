@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-import { act, all, api, asked, element, mount, one, refuse, source } from './mount.mjs';
+import { act, all, api, asked, element, mount, one, refuse, source, window } from './mount.mjs';
 
 const { fieldForm, fieldsPatch, withField } = source('lib/custom-field-form.ts');
 const { customDataView } = source('lib/custom-data-paths.ts');
@@ -82,11 +82,47 @@ for (const [kind, screen] of Object.entries(screens)) {
   });
 }
 
-test('every field says who can see it', async () => {
+test('a private field says so', async () => {
   api(answer);
   leave = await mount(screens.post());
-  assert.equal(field('minutes').helpText, 'customField.seen.public');
+  assert.equal(field('minutes').helpText, '');
   assert.equal(field('note').helpText, 'For us. customField.seen.private');
+});
+
+for (const [kind, screen] of Object.entries(screens)) {
+  test(`${kind}: whoever may define fields is shown where, also while there are none`, async () => {
+    api(answer);
+    const none = { ...data, definitions: [] };
+    const card = () => all('Card', ({ title }) => title === 'customField.title');
+    const add = () => card().flatMap(({ actions }) => (actions ? [actions.props.url] : []));
+    const draw = (rights, fields) => {
+      const drawn = screen();
+      return element(drawn.type, { ...drawn.props, fields, rights: { manage: true, publish: true, ...rights } });
+    };
+    for (const fields of [none, data]) {
+      leave = await mount(draw({ define: true }, fields));
+      assert.deepEqual(add(), [`/store/shop/settings/custom_data/${kind === 'post' ? 'article' : kind}/metafields/create`]);
+      await leave();
+      leave = await mount(draw({}, fields));
+      assert.deepEqual(add(), []);
+      assert.equal(card().length, fields === none ? 0 : 1);
+      await leave();
+    }
+  });
+}
+
+test('an entry can be made while one is chosen, and is there on the way back', async () => {
+  let made = [];
+  api((call) => (call.path.includes('/choices') ? made : answer(call)));
+  leave = await mount(screens.post());
+  await act(() => button('authors: customField.add.entry').onClick());
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  const add = one('Link', ({ children }) => children === 'customField.picker.add');
+  assert.deepEqual([add.url, add.external], ['/store/shop/content/metaobjects/people/entries/new', true]);
+  made = [{ id: 'cid', name: 'Cid', status: 'draft' }];
+  await act(() => window.emit('focus'));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  assert.equal(button('customField.picker.choose {"name":"Cid"}').disabled, false);
 });
 
 test('entries are added to a list, put in order and taken out', async () => {

@@ -15,7 +15,7 @@ import type { FieldInputProps } from './FieldInput';
 import { GROWS, ItemButtons, Said } from './field-parts';
 import { ValueInput } from './ValueInput';
 
-export function ListInput({ field, value, disabled, error, helpText, onChange }: FieldInputProps & { readonly helpText: string }) {
+export function ListInput({ field, value, labelHidden, disabled, error, helpText, onChange }: FieldInputProps & { readonly helpText: string }) {
   const t = useTranslate();
   const items: readonly unknown[] = Array.isArray(value) ? value : [];
   const rows = useRef<HTMLDivElement>(null);
@@ -31,7 +31,7 @@ export function ListInput({ field, value, disabled, error, helpText, onChange }:
   return (
     <div role="group" aria-label={field.name}>
       <BlockStack gap="200">
-        <Text as="p">{field.name}</Text>
+        {labelHidden ? null : <Text as="p">{field.name}</Text>}
         <div ref={rows} style={{ display: 'grid', gap: 8 }}>
           {items.map((item, at) => {
             const name = t('customField.list.item', { name: field.name, position: at + 1 });

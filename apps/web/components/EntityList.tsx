@@ -111,6 +111,10 @@ export interface EntityListProps<T extends { id: string }> {
   }[];
   /** False where a row has no screen of its own, so it leads nowhere. */
   readonly rowsOpen?: boolean;
+  /** The part of a row's screens it opens, such as `entries`. Absent opens the row itself. */
+  readonly rowPart?: string;
+  /** The list this one is under. Its words are a key or a name somebody typed. */
+  readonly backAction?: { readonly label: string; readonly url: string };
   /** Per-entity overrides for fields that need more than a default renderer. */
   readonly renderers?: Readonly<Record<string, (row: T) => ReactNode>>;
   /** What a selection can do. Absent means no selection column at all. */
@@ -262,6 +266,8 @@ export function EntityList<T extends { id: string }>({
   facets,
   statusNamespaces = {},
   rowsOpen = true,
+  rowPart,
+  backAction,
   rowsLink = false,
   tools,
   filterLabel,
@@ -285,6 +291,8 @@ export function EntityList<T extends { id: string }>({
       columns.map((column) => ({
         id: column.field,
         sortable: column.sortable,
+        // A picture before the title does not name anything.
+        names: column.field !== 'image',
         /**
          * Run through the translator, like the view tabs in `ListScreen`.
          *
@@ -360,6 +368,7 @@ export function EntityList<T extends { id: string }>({
   const filtered = listIsNarrowed(state.query, views);
 
   const base = `/store/${handle}/${urlSegment}`;
+  const rowPath = ({ id }: T) => `${base}/${id}${rowPart ? `/${rowPart}` : ''}`;
 
   /**
    * Resolved once, read three times (**B82-029**).
@@ -384,6 +393,7 @@ export function EntityList<T extends { id: string }>({
       viewActions={viewActions}
       moreActions={moreActions}
       filterLabel={filterLabel}
+      backAction={backAction ? { content: t(backAction.label), url: backAction.url } : undefined}
       primaryAction={
         createLabel ? { label: t(createLabel), onAction: () => router.push(`${base}/new`) } : undefined
       }
@@ -416,8 +426,8 @@ export function EntityList<T extends { id: string }>({
             // link inside a link is two answers to one click.
             rowHref: !rowsLink && columns.some((column) => renderers[column.field])
               ? undefined
-              : (row: T) => `${base}/${row.id}`,
-            onRowClick: (row: T) => router.push(`${base}/${row.id}`),
+              : rowPath,
+            onRowClick: (row: T) => router.push(rowPath(row)),
           }
         : {})}
       emptyState={

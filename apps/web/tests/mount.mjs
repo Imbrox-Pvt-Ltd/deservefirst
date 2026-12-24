@@ -128,12 +128,17 @@ function recorder(name) {
 
 // A name with what it is about reads as in English: labels are found by it.
 const say = (key, params) => key === 'kit.about' ? `${params.name}: ${params.value}` : (params && Object.keys(params).length > 0 ? `${key} ${JSON.stringify(params)}` : key);
+/** What was said to have worked, newest last. */
+export const toasts = [];
 const kit = {
+  toast: (words) => void toasts.push(words),
   useTranslate: () => say,
   useLocale: () => 'fr-CA',
   useListState: () => ({ query: { filters: [], sort: null, text: '', columns: [] } }),
   createTranslator: () => say,
   useAction: (run) => ({ pending: false, run }),
+  // Not a component: a stand-in with hooks in it must not run inside a memo.
+  composeNavigation: () => [],
   themeMeta: { platformName: 'Platform' },
   color: (token) => token,
   Layout: Object.assign(recorder('Layout'), { Section: recorder('Section') }),
@@ -255,6 +260,16 @@ export function one(name, matches) {
   if (found.length !== 1) throw new Error(`${found.length} of ${name}, wanted one`);
   return found[0];
 }
+
+/** What a plain element here was given, read where React keeps it. */
+export function given(matches) {
+  const below = (node) => node.childNodes.flatMap((child) => [child, ...below(child)]);
+  return below(document.body).map((node) => node[Object.keys(node).find((key) => key.startsWith('__reactProps'))]).find((props) => props && matches(props));
+}
+
+/** Moves a row with the arrow keys of its handle. `label` is all of what the handle says. */
+export const arrow = (label, key) =>
+  act(() => given((props) => props['aria-label'] === label).onKeyDown({ key, preventDefault() {} }));
 
 /** Does something as a person would, and waits for everything it sets off. */
 export const act = (run) =>

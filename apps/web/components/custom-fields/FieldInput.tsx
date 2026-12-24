@@ -4,9 +4,8 @@
  * Web · components/custom-fields/FieldInput.tsx
  * One of the store's own fields, drawn as what it holds.
  *
- * Every field says who can see it and what its rules ask. A private one is
- * marked, because the same form holds both and the difference is not visible
- * any other way.
+ * Every field says what its rules ask, and a private one says so, because the
+ * same form holds both and the difference is not visible any other way.
  * Layer: web.
  */
 
@@ -27,6 +26,8 @@ export interface FieldInputProps {
     readonly rules?: FieldRules;
   };
   readonly value: unknown;
+  /** Its name stands beside it already, so here it is only heard. */
+  readonly labelHidden?: boolean;
   /** Names for what it can point at: entries, pages, posts and blogs together. */
   readonly entries: ReadonlyMap<string, EntryChoice>;
   readonly files: ReadonlyMap<string, FileChoice>;
@@ -41,10 +42,7 @@ export function FieldInput(props: FieldInputProps) {
   const { field, value, disabled, error, onChange } = props;
   const t = useTranslate();
   const hints = useRuleHints();
-  const seen =
-    field.onStorefront === undefined
-      ? null
-      : t(field.onStorefront ? 'customField.seen.public' : 'customField.seen.private');
+  const seen = field.onStorefront === false ? t('customField.seen.private') : null;
   const helpText = [field.description, hints(field.type, field.rules), seen].filter(Boolean).join(' ');
 
   if (pointsAt(field.type) !== null) return <ReferenceInput {...props} helpText={helpText} />;
@@ -53,6 +51,7 @@ export function FieldInput(props: FieldInputProps) {
     <ValueInput
       kind={field.type}
       label={field.name}
+      labelHidden={props.labelHidden}
       value={value}
       rules={field.rules}
       disabled={disabled}

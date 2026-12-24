@@ -4,6 +4,8 @@
  * Layer: web/tests.
  */
 
+import { one } from './mount.mjs';
+
 const field = (key, name, type, more = {}) => ({ key, name, type, required: false, description: null, ...more });
 
 export const definition = {
@@ -25,9 +27,5 @@ export const props = {
   clock: { timeZone: 'America/New_York', locale: 'en' }, rights: { manage: true, publish: true },
 };
 
-/** A plain element here rather than one of the kit's, so its handler is read where React keeps it. */
-export const choose = (value) => {
-  const below = (node) => node.childNodes.flatMap((child) => [child, ...below(child)]);
-  const held = (node) => node[Object.keys(node).find((key) => key.startsWith('__reactProps'))];
-  return below(document.body).map(held).find((given) => given?.name === 'cms-visibility' && given.value === value).onChange();
-};
+/** Active or draft, as the control names them. */
+export const choose = (status) => one('Select', ({ label }) => label === 'metaobject.status.title').onChange(status);

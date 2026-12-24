@@ -98,7 +98,7 @@ const LISTED = ['BlogPostEditor.tsx', 'PageEditor.tsx', 'BlogDetail.tsx', 'Metao
 const SAMPLES = {
   tags: [['summer', 'soup'], /summer, soup/],
   image: [{ fileId: 'f1', url: 'https://a.example/soup.png', alt: 'A bowl' }, /A bowl https:\/\/a\.example\/soup\.png/],
-  visibility: [{ state: 'visible', at: '2026-01-02T10:00' }, /page\.visibility\.visible \(2026-01-02 10:00\)/],
+  visibility: [{ state: 'visible', at: '2026-01-02T10:00' }, /(page\.visibility\.visible|metaobject\.status\.published) \(2026-01-02 10:00\)/],
   blogId: ['b2', /Recipes/],
   authorUserId: ['ann', /Ann Lee/],
   commentPolicy: ['open', /cms\.comments\.open/],

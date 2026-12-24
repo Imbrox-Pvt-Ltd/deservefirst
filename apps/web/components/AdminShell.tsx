@@ -27,17 +27,21 @@ import {
 
 import {
   AdminFrame, BlockStack, Button, composeNavigation, Text, useTranslate, type ContributedNavItem,
+  type SearchGroupOfHits,
 } from '@deservefirst/ui';
 
 import { readNavigation } from '../app/actions/content-admin';
+import { lookUpInStore } from '../app/actions/store-lookup';
 import { attempt } from '../lib/content-attempt';
 import { leaveAccount } from '../lib/leave-account';
 import { CREATE_FORMS } from '../lib/create-forms';
+import { searchKindsFor } from '../lib/store-search';
 
 import type { StoreNavigation } from '../lib/navigation-read';
 import type { NavigationDto } from '../lib/types';
 import { NotForThisStore } from './NotForThisStore';
 import { UnsavedGuardProvider, useLeave } from './platform/UnsavedGuard';
+import { useAlerts, type Waiting } from './use-alerts';
 
 export interface AdminShellProps {
   readonly handle: string;
@@ -51,8 +55,12 @@ export interface AdminShellProps {
   readonly access: readonly StoreModuleAccess[];
   /** What waits behind a menu row, by the row's id. */
   readonly counts?: Readonly<Record<string, number>>;
+  /** What the alerts tell about. */
+  readonly waiting?: Waiting;
   readonly children: ReactNode;
 }
+
+const NOTHING_WAITS: Waiting = { messages: 0, comments: 0 };
 
 /** The guard sits outside the shell because the rail is one of the ways out. */
 export function AdminShell(props: AdminShellProps) {
@@ -72,6 +80,7 @@ function Shell({
   permissions,
   access: givenAccess,
   counts,
+  waiting = NOTHING_WAITS,
   children,
 }: AdminShellProps) {
   const router = useRouter();
@@ -144,6 +153,24 @@ function Shell({
       }));
   }, [handle, permissions, access]);
 
+  const t = useTranslate();
+  const { alerts, markRead } = useAlerts(handle, waiting);
+  const kinds = useMemo(
+    () => searchKindsFor(availableModuleIds(access), permissions)
+      .map(({ id, labelKey }) => ({ id, label: t(labelKey) })),
+    [access, permissions, t],
+  );
+  const lookUp = useCallback(
+    async (term: string, kind: string | null): Promise<readonly SearchGroupOfHits[]> =>
+      (await lookUpInStore(handle, term, kind)).map((group) => ({
+        id: group.id,
+        label: t(group.labelKey),
+        failed: group.failed,
+        hits: group.hits.map(({ id, title, url }) => ({ id, title, path: url })),
+      })),
+    [handle, t],
+  );
+
   const missing = unavailableScreen(handle, pathname, access);
 
   /** Every way out through the chrome, so unsaved work is asked about once. */
@@ -155,7 +182,6 @@ function Shell({
   return (
     <AdminFrame
       brandName={branding.platformName}
-      release={branding.release}
       sections={sections}
       counts={counts}
       navNotice={navigationUnread && !read ? <UnreadMenu onRead={setRead} /> : undefined}
@@ -168,6 +194,10 @@ function Shell({
       // Elsewhere `query` is a list's own filter, not something typed up here.
       searchTerm={pathname === storePaths.search(handle) ? (searchParams.get('query') ?? '') : ''}
       onNavigate={go}
+      alerts={alerts}
+      onAlertsRead={markRead}
+      searchKinds={kinds}
+      onLookUp={lookUp}
       onSearch={(term) =>
         go(`${storePaths.search(handle)}?${new URLSearchParams({ query: term.trim() }).toString()}`)
       }

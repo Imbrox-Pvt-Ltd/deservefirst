@@ -154,6 +154,8 @@ export interface ContentRights {
   readonly manage: boolean;
   /** Decide what readers see, and when. */
   readonly publish: boolean;
+  /** Decide which fields records have. */
+  readonly define?: boolean;
   /** Set for one record only: readers have it, and this person may not publish. */
   readonly locked?: LockedReach;
 }
@@ -169,7 +171,11 @@ export const rightsOver = (rights: ContentRights, reach: LockedReach | 'draft'):
 
 export const contentRightsFrom = (permissions: readonly string[] = []): ContentRights => {
   const manage = permissions.includes('content.manage');
-  return { manage, publish: manage && permissions.includes('content.publish') };
+  return {
+    manage,
+    publish: manage && permissions.includes('content.publish'),
+    ...(permissions.includes('content.definitions.manage') ? { define: true } : {}),
+  };
 };
 
 /** One saved version of a page's, a post's or an entry's content. */

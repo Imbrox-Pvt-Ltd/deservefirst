@@ -23,8 +23,8 @@ const view = (id: string, name: string, query: string, position: number): SavedV
 });
 const VIEWS: SavedView[] = [
   view('all', 'pages.views.all', '', 0),
-  view('published', 'page.visibility.visible', 'status:published', 1),
-  view('draft', 'page.visibility.hidden', 'status:draft', 2),
+  view('published', 'metaobject.status.published', 'status:published', 1),
+  view('draft', 'metaobject.status.draft', 'status:draft', 2),
 ];
 
 export default keepOpen(async function EntriesPage({ params, searchParams }: {

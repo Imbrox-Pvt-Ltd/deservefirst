@@ -62,7 +62,7 @@ export function withKeys(rows: readonly NewFieldRow[]): readonly NewFieldRow[] {
 
 /** The first field that can name an entry. */
 export const namingKey = (rows: readonly FieldRow[]): string | null =>
-  rows.find(({ field: { type } }) => pointsAt(type) === null && !isListKind(type))?.field.key ?? null;
+  rows.find(({ field: { type } }) => canName(type))?.field.key ?? null;
 
 /** Why a new type cannot be saved yet, as a key of the catalogue. The API asks all of it again. */
 export function whyNot(
@@ -81,3 +81,27 @@ export function whyNot(
   }
   return null;
 }
+
+/**
+ * A field named somewhere else, such as the one that names entries, after the
+ * rows changed. Its key follows a rename; one that is only taken off the form
+ * keeps its key, because it can still be put back.
+ */
+export function followKey(key: string | null, before: readonly FieldRow[], after: readonly FieldRow[]): string | null {
+  const was = before.find(({ field }) => field.key === key);
+  if (!was) return key;
+  return after.find(({ row }) => row === was.row)?.field.key ?? (was.saved ? key : null);
+}
+
+/** The same, for every setting that names a field. */
+export const followKeys = (
+  settings: ContentTypeSettings, before: readonly FieldRow[], after: readonly FieldRow[],
+): ContentTypeSettings => ({
+  ...settings,
+  seoTitleKey: followKey(settings.seoTitleKey, before, after),
+  seoDescriptionKey: followKey(settings.seoDescriptionKey, before, after),
+  thumbnailKey: followKey(settings.thumbnailKey, before, after),
+});
+
+/** Whether a field's value can name an entry. */
+export const canName = (type: string): boolean => pointsAt(type) === null && !isListKind(type);

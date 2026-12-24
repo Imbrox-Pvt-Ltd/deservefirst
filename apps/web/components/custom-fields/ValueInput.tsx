@@ -67,6 +67,7 @@ export function ValueInput({ kind, label, labelHidden, value, rules = {}, disabl
       return (
         <RichTextEditor
           label={label}
+          labelHidden={labelHidden}
           value={text}
           disabled={disabled}
           error={error}

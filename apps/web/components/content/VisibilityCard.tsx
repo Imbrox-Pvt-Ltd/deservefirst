@@ -6,17 +6,17 @@
  *
  * A scheduled record is hidden until its date, so the date sits beside Hidden
  * with a way to edit it and a way to remove it. The date is on the STORE's
- * clock and the zone is named beside it: two people in two countries scheduling
- * one shop have to mean the same morning.
+ * clock, and the zone is named beside it.
  * Layer: web.
  */
 
 import { useState } from 'react';
 
-import { formatStoreTime, instantFromStoreTime, nextHalfHour } from '@deservefirst/contracts';
-import { BlockStack, Button, Card, InlineStack, Modal, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { formatStoreTime, instantFromStoreTime } from '@deservefirst/contracts';
+import { BlockStack, Button, Card, InlineStack, Text, useTranslate } from '@deservefirst/ui';
 
 import type { StoreClock, VisibilityValue } from '../../lib/content-admin';
+import { ScheduleDialog } from './ScheduleDialog';
 
 export function VisibilityCard({
   value,
@@ -38,25 +38,10 @@ export function VisibilityCard({
   words: 'articles.visibility' | 'page.visibility';
 }) {
   const t = useTranslate();
-  const [draft, setDraft] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | undefined>();
+  const [asking, setAsking] = useState(false);
 
   const spoken = (at: string) =>
     formatStoreTime(instantFromStoreTime(at, clock.timeZone), { ...clock, withTime: true });
-
-  const open = () => {
-    setProblem(undefined);
-    setDraft(value.at !== '' ? value.at : nextHalfHour(Date.now(), clock.timeZone));
-  };
-
-  const accept = () => {
-    const instant = instantFromStoreTime(draft ?? '', clock.timeZone);
-    if (!instant) return setProblem(t('cms.schedule.invalid'));
-    const future = new Date(instant).getTime() > Date.now();
-    if (!future && !allowPast) return setProblem(t('cms.schedule.past'));
-    onChange({ state: future ? 'hidden' : 'visible', at: draft! });
-    setDraft(null);
-  };
 
   const scheduled = value.at !== '';
 
@@ -93,7 +78,7 @@ export function VisibilityCard({
           ))}
 
           <InlineStack gap="200">
-            <Button size="slim" disabled={disabled} onClick={open}>
+            <Button size="slim" disabled={disabled} onClick={() => setAsking(true)}>
               {t(scheduled ? 'cms.schedule.edit' : 'cms.schedule.set')}
             </Button>
             {scheduled && value.state === 'hidden' ? (
@@ -120,26 +105,18 @@ export function VisibilityCard({
         </BlockStack>
       </fieldset>
 
-      <Modal
-        open={draft !== null}
-        title={t('cms.schedule.set')}
-        onClose={() => setDraft(null)}
-        primaryAction={{ content: t('cms.schedule.accept'), onAction: accept }}
-        secondaryAction={{ content: t('cms.cancel'), onAction: () => setDraft(null) }}
-      >
-        <TextField
-          label={t('cms.schedule.field')}
-          type="datetime-local"
-          autoComplete="off"
-          value={draft ?? ''}
-          onChange={(next) => {
-            setDraft(next);
-            setProblem(undefined);
+      {asking ? (
+        <ScheduleDialog
+          at={value.at}
+          clock={clock}
+          allowPast={allowPast}
+          onClose={() => setAsking(false)}
+          onAccept={(next) => {
+            setAsking(false);
+            onChange(next);
           }}
-          helpText={t('cms.schedule.zone', { zone: clock.timeZone })}
-          error={problem}
         />
-      </Modal>
+      ) : null}
     </Card>
   );
 }

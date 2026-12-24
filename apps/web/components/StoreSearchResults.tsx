@@ -11,14 +11,7 @@
 
 import { BlockStack, Card, Link, Page, Text, useTranslate } from '@deservefirst/ui';
 
-export interface SearchGroup {
-  readonly id: string;
-  readonly labelKey: string;
-  readonly failed: boolean;
-  readonly hits: readonly { readonly id: string; readonly title: string; readonly url: string }[];
-  /** The full list with the same words, when there is more to see. */
-  readonly moreUrl: string | null;
-}
+import type { SearchGroup } from '../lib/store-lookup';
 
 export function StoreSearchResults({
   term,
@@ -51,11 +44,8 @@ export function StoreSearchResults({
           </Card>
         ) : null}
         {shown.map((group) => (
-          <Card key={group.id}>
+          <Card key={group.id} title={t(group.labelKey)}>
             <BlockStack gap="200">
-              <Text as="h2" variant="headingMd">
-                {t(group.labelKey)}
-              </Text>
               {group.failed ? (
                 <Text as="p" tone="critical">
                   {t('search.failed')}
