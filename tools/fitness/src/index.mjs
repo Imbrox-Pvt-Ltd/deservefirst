@@ -21,6 +21,7 @@ import {
 import { permissionRules } from './permissions.mjs';
 import { migrationNumbers } from './migrations.mjs';
 import { moduleSkeleton, noDeclarationBesideSource, runtimeIsPinned } from './structure.mjs';
+import { upgradeRules } from './upgrades.mjs';
 import { webRules } from './web.mjs';
 import { docsRules } from './docs.mjs';
 
@@ -41,6 +42,7 @@ const RULES = [
   addressIsReadInOnePlace,
   ...routeRules,
   ...permissionRules,
+  ...upgradeRules,
   ...webRules,
   ...docsRules,
 ];
