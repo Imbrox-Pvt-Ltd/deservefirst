@@ -4649,6 +4649,7 @@ export const FR: Catalogue = {
   'hiddenField.erase.title': 'Effacer les valeurs de « {name} » ?',
   'hiddenField.erase.body': 'Elles sont aussi retirées des versions enregistrées précédentes. Cette action est irréversible.',
   'contentType.field.rules': 'Description et validation',
+  'customField.validation': 'Validation',
   'contentType.fields.help': 'Faites glisser un champ pour le déplacer. L’astérisque rend un champ obligatoire.',
   'contentType.fieldOptions': 'Options des champs',
   'contentType.options': 'Options du type de contenu',
