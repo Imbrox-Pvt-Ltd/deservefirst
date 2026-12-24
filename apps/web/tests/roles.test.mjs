@@ -5,6 +5,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 
 import { act, all, api, asked, element, mount, one, source } from './mount.mjs';
@@ -84,4 +85,11 @@ test('an address names a role, a new one or a copy; an unknown one is none', () 
   assert.deepEqual(roleAt(['new'], [role]), { role: null, copyOf: null });
   assert.equal(roleAt(['new', 'r1'], [role]).copyOf, role);
   assert.equal(roleAt(['gone'], [role]), undefined);
+});
+
+test('the box of an area stands beside what opens the area, not inside it', () => {
+  const written = readFileSync(new URL('../components/staff/PermissionTree.tsx', import.meta.url), 'utf8');
+  const summary = written.slice(written.indexOf('<summary>'), written.indexOf('</summary>'));
+  assert.ok(summary.includes('df-permissions__title'));
+  assert.ok(!summary.includes('<Checkbox'), 'a screen reader takes a summary as one button');
 });

@@ -136,7 +136,7 @@ export function RoleEditor({ handle, overview, view, canManage }: {
 
       {role && !locked ? (
         <div>
-          <Button variant="critical" disabled={pending} onClick={() => setAsking(true)}>{t('roles.delete')}</Button>
+          <Button tone="critical" disabled={pending} onClick={() => setAsking(true)}>{t('roles.delete')}</Button>
         </div>
       ) : null}
       <Modal

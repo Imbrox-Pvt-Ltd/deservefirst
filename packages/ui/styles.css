@@ -3031,8 +3031,9 @@ select.df-input {
 .df-setrow--go:focus-visible { outline: 2px solid var(--df-focus-ring); outline-offset: -2px; }
 /* The permission tree of a role. */
 .df-permissions { margin: 0 -16px -16px; }
-.df-permissions details { border-block-start: 1px solid var(--df-border); }
-.df-permissions summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; cursor: pointer; list-style: none; }
+.df-permissions__group { position: relative; border-block-start: 1px solid var(--df-border); }
+.df-permissions__group > :first-child { position: absolute; inset-block-start: 0; inset-inline-start: 16px; z-index: 1; justify-content: center; min-height: 44px; }
+.df-permissions summary { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px 0 46px; cursor: pointer; list-style: none; }
 .df-permissions summary::-webkit-details-marker { display: none; }
 .df-permissions summary::after {
   content: ''; flex-shrink: 0; width: 7px; height: 7px; margin-inline-start: 4px;

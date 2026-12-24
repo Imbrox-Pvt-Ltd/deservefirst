@@ -71,35 +71,38 @@ export function PermissionTree({ overview, saved, value, disabled, onChange }: {
           const all = free.length > 0 && free.every((key) => chosen.has(key));
           return (
             // Keyed by the search too: what it finds is shown open, and what somebody opened stays so.
-            <details key={term === '' ? id : `${id}?`} open={term !== '' || keys.some((key) => saved.includes(key))}>
-              <summary>
-                <Checkbox
-                  label={t('roles.group.all', { group: title })}
-                  labelHidden
-                  checked={on === keys.length || all}
-                  indeterminate={on > 0 && on < keys.length}
-                  disabled={free.length === 0}
-                  onChange={() => put(free, !all)}
-                />
-                <span className="df-permissions__title">{title}</span>
-                <span className="df-permissions__count">
-                  <span aria-hidden="true">{on}/{keys.length}</span>
-                  <span className="df-visually-hidden">{t('roles.group.count', { on, all: keys.length })}</span>
-                </span>
-              </summary>
-              <div className="df-permissions__rows">
-                {found.map((entry) => (
-                  <Checkbox
-                    key={entry.key}
-                    label={permissionLabel(t, entry)}
-                    helpText={disabled || mayGive(entry.key) ? undefined : t('roles.notYours')}
-                    checked={chosen.has(entry.key)}
-                    disabled={!open(entry.key)}
-                    onChange={(ticked) => put([entry.key], ticked)}
-                  />
-                ))}
-              </div>
-            </details>
+            <div key={term === '' ? id : `${id}?`} className="df-permissions__group">
+              {/* Beside the summary, not in it: a screen reader takes a summary as one button. */}
+              <Checkbox
+                label={t('roles.group.all', { group: title })}
+                labelHidden
+                checked={on === keys.length || all}
+                indeterminate={on > 0 && on < keys.length}
+                disabled={free.length === 0}
+                onChange={() => put(free, !all)}
+              />
+              <details open={term !== '' || keys.some((key) => saved.includes(key))}>
+                <summary>
+                  <span className="df-permissions__title">{title}</span>
+                  <span className="df-permissions__count">
+                    <span aria-hidden="true">{on}/{keys.length}</span>
+                    <span className="df-visually-hidden">{t('roles.group.count', { on, all: keys.length })}</span>
+                  </span>
+                </summary>
+                <div className="df-permissions__rows">
+                  {found.map((entry) => (
+                    <Checkbox
+                      key={entry.key}
+                      label={permissionLabel(t, entry)}
+                      helpText={disabled || mayGive(entry.key) ? undefined : t('roles.notYours')}
+                      checked={chosen.has(entry.key)}
+                      disabled={!open(entry.key)}
+                      onChange={(ticked) => put([entry.key], ticked)}
+                    />
+                  ))}
+                </div>
+              </details>
+            </div>
           );
         })}
       </div>
