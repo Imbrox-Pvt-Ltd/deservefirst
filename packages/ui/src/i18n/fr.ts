@@ -110,7 +110,7 @@ export const FR: Catalogue = {
   'organization.roles.title': 'Rôles',
   'organization.roles.create': 'Créer un rôle',
   'organization.roles.delete': 'Supprimer',
-  'organization.roles.delete.title': 'Supprimer le rôle « {name} » ?',
+  'organization.roles.delete.title': 'Supprimer le rôle « {name} » ?',
   'organization.roles.delete.body': 'Il ne pourra plus être attribué à personne. Cette action est irréversible.',
   'organization.roles.builtIn': 'Intégré',
   'richtext.toolbar': 'Mise en forme',
@@ -726,8 +726,8 @@ export const FR: Catalogue = {
   // (**B77-002**). Rien ici ne s’accorde avec la personne qui lit.
   'auth.twoStep.sub.recovery': 'Saisissez un des codes de récupération que vous avez conservés.',
   'auth.twoStep.sub.app': 'Saisissez le code à six chiffres de votre application d’authentification.',
-  'auth.partnerStart': 'Comment souhaitez-vous démarrer comme partenaire ?',
-  'auth.storeStart': 'Que voulez-vous faire en premier ?',
+  'auth.partnerStart': 'Comment souhaitez-vous démarrer comme partenaire ?',
+  'auth.storeStart': 'Que voulez-vous faire en premier ?',
 
   // Les autres méthodes de connexion (**B82-036**, **B82-038**). Deux clés : le
   // verbe s’accorde avec le nombre de méthodes nommées.
@@ -810,7 +810,7 @@ export const FR: Catalogue = {
   'variants.willBeRemoved.one': '{count} variante sera retirée',
   'variants.willBeRemoved.many': '{count} variantes seront retirées',
   'auth.continueTo': 'Continuer vers {brand}',
-  'partner.focus.question': 'Quel est votre axe principal comme partenaire {brand} ?',
+  'partner.focus.question': 'Quel est votre axe principal comme partenaire {brand} ?',
   'page.storeHome.welcome': 'Bienvenue chez {name}',
   'company.theirReference': 'Leur référence : {reference}',
   'page.newOfType': 'Nouvelle entrée : {name}',
@@ -2013,10 +2013,10 @@ export const FR: Catalogue = {
   'partnerStart.signedInAs': 'Connecté en tant que {email}.',
   'createOrg.back': 'Retour',
   'createOrg.next': 'Suivant',
-  'createOrg.notOwner': 'Vous n’êtes ni propriétaire ni responsable de l’entreprise ?',
+  'createOrg.notOwner': 'Vous n’êtes ni propriétaire ni responsable de l’entreprise ?',
   'createOrg.joinTeam': 'Rejoindre une équipe existante',
   'createOrg.focus': 'Activité principale',
-  'createOrg.location': 'Où se situe votre entreprise ?',
+  'createOrg.location': 'Où se situe votre entreprise ?',
   'createOrg.country': 'Pays/région',
   'createOrg.state': 'État ou région',
   'createOrg.contact': 'Ajoutez les coordonnées de votre entreprise',
@@ -2760,7 +2760,7 @@ export const FR: Catalogue = {
   'team.role.member.means': 'Lecture seule dans chaque boutique cliente',
   'team.owner.transfer': 'Transférez la propriété pour changer',
   'team.remove': 'Retirer',
-  'team.remove.title': 'Retirer {name} de cette équipe ?',
+  'team.remove.title': 'Retirer {name} de cette équipe ?',
   'team.remove.body':
     'Cette personne perd immédiatement l’accès à cette organisation partenaire et à toutes ses boutiques.',
   'team.remove.cancel': 'Annuler',
@@ -3315,7 +3315,7 @@ export const FR: Catalogue = {
 
   // La note sous chaque carte de connexion (**B82-028**).
   'auth.needHelp.store':
-    'Besoin d’aide ? Communiquez avec la personne propriétaire ou responsable de la boutique.',
+    'Besoin d’aide ? Communiquez avec la personne propriétaire ou responsable de la boutique.',
   /**
    * Aucun participe ne s’accorde avec la personne qui lit (**B77-002**, et la
    * même règle que `organization.users.removed.body` plus haut) : « la personne
@@ -3323,7 +3323,7 @@ export const FR: Catalogue = {
    * « votre session est déjà ouverte » plutôt que « vous êtes déjà connecté·e ».
    */
   'auth.needHelp.inviter':
-    'Besoin d’aide ? Communiquez avec la personne à l’origine de votre invitation.',
+    'Besoin d’aide ? Communiquez avec la personne à l’origine de votre invitation.',
   'auth.signedIn': 'Votre session est déjà ouverte.',
   'auth.logOut': 'Se déconnecter',
   'partnerStart.create': 'Créer et configurer une nouvelle organisation partenaire',
@@ -3672,7 +3672,7 @@ export const FR: Catalogue = {
   'platform.users.plural': 'utilisateurs',
   'platform.users.operator': 'Opérateur',
   'platform.users.you': 'Vous',
-  'platform.signup.title': 'Qui peut créer un compte ?',
+  'platform.signup.title': 'Qui peut créer un compte ?',
   'platform.signup.save': 'Enregistrer',
   'platform.signup.now.anyone': 'Nouveaux comptes : tout le monde',
   'platform.signup.now.invited': 'Nouveaux comptes : sur invitation',
@@ -3723,7 +3723,7 @@ export const FR: Catalogue = {
   'platform.stores.module.given': '{store} a maintenant accès à {module}.',
   'platform.stores.module.remove': 'Retirer l’accès',
   'platform.stores.module.remove.name': 'Retirer à {store} l’accès à {module}',
-  'platform.stores.module.remove.title': 'Retirer {module} à {store} ?',
+  'platform.stores.module.remove.title': 'Retirer {module} à {store} ?',
   'platform.stores.module.remove.body':
     '{store} perd l’accès à {module} dès maintenant : les écrans d’administration et ce qui s’affiche dans la boutique en ligne. Les données restent, et les autres boutiques gardent leur accès.',
   'platform.stores.module.taken': '{store} n’a plus accès à {module}.',
@@ -3748,13 +3748,13 @@ export const FR: Catalogue = {
   'platform.reactivate': 'Réactiver',
   'platform.cancel': 'Annuler',
   'platform.tenancy.reason.help': 'Conservé dans l’historique des opérateurs. Ni les marchands ni les visiteurs ne le voient.',
-  'platform.stores.suspend.title': 'Suspendre {name} ?',
+  'platform.stores.suspend.title': 'Suspendre {name} ?',
   'platform.stores.suspend.body': 'Sa boutique en ligne et son administration s’arrêtent immédiatement, pour toutes les personnes qui y travaillent. Rien n’est supprimé.',
-  'platform.stores.reactivate.title': 'Réactiver {name} ?',
+  'platform.stores.reactivate.title': 'Réactiver {name} ?',
   'platform.stores.reactivate.body': 'Sa boutique en ligne et son administration rouvrent immédiatement.',
-  'platform.users.suspend.title': 'Suspendre {name} ?',
+  'platform.users.suspend.title': 'Suspendre {name} ?',
   'platform.users.suspend.body': 'Cette personne est déconnectée partout et ne peut plus se connecter. Ses boutiques restent ouvertes.',
-  'platform.users.reactivate.title': 'Réactiver {name} ?',
+  'platform.users.reactivate.title': 'Réactiver {name} ?',
   'platform.users.reactivate.body': 'Cette personne peut de nouveau se connecter. Les sessions fermées le restent.',
   'platform.refusal.reasonRequired': 'Indiquez un motif.',
   'platform.refusal.reasonTooLong': 'Limitez le motif à {max} caractères.',
@@ -3783,7 +3783,7 @@ export const FR: Catalogue = {
   'auth.field.verification': 'Code d’authentification',
   'auth.signup.email.title': 'Créez votre compte',
   'auth.signup.email.sub': 'Commencez par votre adresse e-mail. Elle vous servira à vous connecter à {brand}.',
-  'auth.haveAccount': 'Vous avez déjà un compte ?',
+  'auth.haveAccount': 'Vous avez déjà un compte ?',
   'auth.login.do': 'Se connecter',
   'store.create.title': 'Créez votre boutique',
   'auth.signup.store.title': 'Créez votre compte',
@@ -3792,7 +3792,7 @@ export const FR: Catalogue = {
   'auth.signup.partner.sub': 'Votre compte vous permettra de devenir partenaire de {brand}.',
   'auth.invitedOnly.title': 'Les comptes se font sur invitation',
   'auth.invitedOnly.body': 'Vous ne pouvez pas vous inscrire ici de vous-même. Si quelqu’un vous a invité, ouvrez le lien de l’e-mail reçu. Si vous avez déjà un compte, connectez-vous.',
-  'auth.invitedOnly.who': 'Pas encore d’invitation ? Demandez-en une à une personne qui gère les utilisateurs d’une boutique ou d’une organisation sur {brand}.',
+  'auth.invitedOnly.who': 'Pas encore d’invitation ? Demandez-en une à une personne qui gère les utilisateurs d’une boutique ou d’une organisation sur {brand}.',
   'auth.invitedOnly.note': 'Les nouveaux comptes se font sur invitation. Si vous avez été invité, ouvrez d’abord le lien reçu par e-mail.',
   'store.start.post': 'Écrire un article de blog',
   'store.start.page': 'Créer une page',
@@ -3899,9 +3899,9 @@ export const FR: Catalogue = {
   'auth.continueWithEmail': 'Continuer avec l’e-mail',
   'auth.useAuthenticator': 'Utiliser plutôt votre application d’authentification',
   'auth.useRecoveryCode': 'Utiliser un code de récupération',
-  'auth.forgotPassword': 'Mot de passe oublié ?',
+  'auth.forgotPassword': 'Mot de passe oublié ?',
   'auth.changeEmail.long': 'Modifier l’adresse',
-  'auth.newHere': 'Nouveau sur {brand} ?',
+  'auth.newHere': 'Nouveau sur {brand} ?',
   'auth.getStarted': 'Commencer',
   'auth.mfa.title': 'Consultez votre application d’authentification',
   'auth.mfa.title.recovery': 'Utiliser un code de récupération',
@@ -3946,7 +3946,7 @@ export const FR: Catalogue = {
   'platform.retrying': 'Nouvel essai…',
   // --- blog and page screens (the shared form, lists and bulk actions) ---
   'cms.cancel': 'Annuler',
-  'platform.leave.title': 'Quitter sans enregistrer ?',
+  'platform.leave.title': 'Quitter sans enregistrer ?',
   'platform.leave.body': 'Vos modifications sur cette page n’ont pas été enregistrées.',
   'platform.leave.stay': 'Continuer la modification',
   'platform.leave.confirm': 'Quitter sans enregistrer',
@@ -4112,11 +4112,11 @@ export const FR: Catalogue = {
     'Ces modules en dépendent : {names}. La modification est refusée tant que l’un d’eux est ouvert à une boutique qui perdrait l’accès : modifiez-les d’abord.',
   'platform.impact.dependents.none': 'Aucun autre module n’en dépend.',
   'platform.confirm.cancel': 'Annuler',
-  'platform.confirm.off': 'Désactiver {name} ?',
+  'platform.confirm.off': 'Désactiver {name} ?',
   'platform.confirm.off.action': 'Désactiver',
-  'platform.confirm.selected': 'Réserver {name} aux boutiques choisies ?',
+  'platform.confirm.selected': 'Réserver {name} aux boutiques choisies ?',
   'platform.confirm.selected.action': 'Enregistrer la diffusion',
-  'platform.confirm.public': 'Ouvrir {name} à toutes les boutiques ?',
+  'platform.confirm.public': 'Ouvrir {name} à toutes les boutiques ?',
   'platform.confirm.public.action': 'Ouvrir à toutes les boutiques',
   'platform.picker.title': 'Boutiques choisies',
   'platform.picker.pending': 'Boutiques à ajouter à l’enregistrement',
@@ -5092,7 +5092,7 @@ export const FR: Catalogue = {
   'partner.picker.role.owner': 'Ce compte est à vous',
   'partner.picker.role.admin': 'Vous êtes administrateur',
   'partner.picker.role.member': 'Vous êtes membre',
-  'partner.overview.next': 'Et maintenant ?',
+  'partner.overview.next': 'Et maintenant ?',
   'partnerStores.gone': 'Cette boutique n’existe plus',
   'partnerStores.status.pending': 'En attente du propriétaire',
   'partnerStores.status.active': 'Actif',
@@ -5155,7 +5155,7 @@ export const FR: Catalogue = {
   'auth.confirm.password': 'Saisissez le mot de passe choisi à l’inscription. Il montre que le compte est bien le vôtre.',
   'auth.confirm.wrongPassword': 'Ce n’est pas le mot de passe de ce compte.',
   'auth.confirm.notYou':
-    'Vous ne vous êtes pas inscrit ? Quelqu’un d’autre a donc utilisé votre adresse e-mail. Ne la confirmez pas. Pour utiliser cette adresse vous-même, choisissez votre propre mot de passe : le sien ne fonctionnera plus.',
+    'Vous ne vous êtes pas inscrit ? Quelqu’un d’autre a donc utilisé votre adresse e-mail. Ne la confirmez pas. Pour utiliser cette adresse vous-même, choisissez votre propre mot de passe : le sien ne fonctionnera plus.',
   'auth.confirm.takeBack': 'Choisir mon propre mot de passe',
   'auth.choice.title': 'Ce compte contient déjà quelque chose',
   'auth.choice.why':
@@ -5164,7 +5164,7 @@ export const FR: Catalogue = {
   'auth.choice.people.none': 'Personne d’autre n’y a accès',
   'auth.choice.people.one': '1 autre personne y a accès',
   'auth.choice.people.many': '{count} autres personnes y ont accès',
-  'auth.choice.question': 'Est-ce vous qui avez créé cela ?',
+  'auth.choice.question': 'Est-ce vous qui avez créé cela ?',
   'auth.choice.keep': 'C’est à moi, je le garde',
   'auth.choice.keep.help':
     'Vous continuez avec ce compte et votre nouveau mot de passe. Tous les appareils sont déconnectés et les codes en deux étapes sont désactivés : configurez-les à nouveau. L’accès des autres personnes, des partenaires et des applications est suspendu jusqu’à ce que vous l’ayez vérifié à la page suivante. Les invitations pas encore acceptées sont annulées.',

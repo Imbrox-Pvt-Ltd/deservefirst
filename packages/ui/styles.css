@@ -3203,7 +3203,7 @@ select.df-input {
   margin-block-end: 28px; color: var(--df-inverse-text); font-family: var(--df-font-sans);
   font-size: 18px; font-weight: 600; line-height: 24px;
 }
-.df-auth__foot a, .df-auth__foot a:hover { color: var(--df-inverse-text) !important; text-decoration: underline; }
+.df-auth__foot :is(a, button), .df-auth__foot :is(a, button):hover { color: var(--df-inverse-text) !important; text-decoration: underline; }
 .df-auth__out {
   min-height: 32px; padding: 4px 10px; border: 0; border-radius: 8px; background: none; color: inherit;
   font: inherit; text-decoration: underline; cursor: pointer;
