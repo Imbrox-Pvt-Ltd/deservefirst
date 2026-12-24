@@ -10,6 +10,7 @@
 
 import { EMAIL_MAX } from './text-limits';
 import { isValidEmail } from './email';
+import { withoutInvisible } from './handles';
 
 export const PARTNER_FOCUSES = ['build-stores', 'build-apps', 'build-themes', 'services', 'other'] as const;
 export type PartnerFocus = (typeof PARTNER_FOCUSES)[number];
@@ -97,11 +98,15 @@ export function regionsOf(country: string | null, locale = 'en'): readonly { val
     .sort((one, other) => one.label.localeCompare(other.label, locale));
 }
 
-/** A profile address: https, a real host, and no name or password hidden in it. */
-export function profileLink(value: string): string | null {
+/** Whose addresses each link may lead to, and those under them. */
+const PROFILE_SITES = { linkedinUrl: ['linkedin.com'], facebookUrl: ['facebook.com', 'fb.com'] } as const;
+
+/** A profile address: https, on that site by its host name, and no name or password hidden in it. */
+export function profileLink(field: keyof typeof PROFILE_SITES, value: string): string | null {
   try {
     const url = new URL(value.trim());
-    const plain = url.protocol === 'https:' && url.hostname.includes('.') && !url.username && !url.password;
+    const onSite = PROFILE_SITES[field].some((site) => url.hostname === site || url.hostname.endsWith(`.${site}`));
+    const plain = url.protocol === 'https:' && onSite && !url.username && !url.password;
     return plain ? url.href : null;
   } catch {
     return null;
@@ -119,19 +124,23 @@ export interface PartnerProfileProblem {
   readonly params?: Readonly<Record<string, number>>;
 }
 
-/** Trims every part, and makes an empty one null. Only the parts that were sent. */
+/**
+ * Trims every part, takes out what nobody sees (a number copied from a phone
+ * often has a direction mark around it), and makes an empty one null. Only
+ * the parts that were sent.
+ */
 export function cleanPartnerProfile(sent: Readonly<Record<string, unknown>>): Partial<PartnerProfile> {
   const clean: Record<string, string | null> = {};
   for (const field of PARTNER_PROFILE_FIELDS) {
     if (!Object.hasOwn(sent, field) || sent[field] === undefined) continue;
     const value = sent[field];
     // Anything but text becomes something its rule refuses.
-    const text = value === null ? '' : typeof value === 'string' ? value.trim() : '\u0000';
+    const text = value === null ? '' : typeof value === 'string' ? withoutInvisible(value).trim() : '\u0000';
     clean[field] = text === '' ? null : text;
   }
   for (const field of ['linkedinUrl', 'facebookUrl'] as const) {
     const value = clean[field];
-    if (value) clean[field] = profileLink(value) ?? value;
+    if (value) clean[field] = profileLink(field, value) ?? value;
   }
   return clean as Partial<PartnerProfile>;
 }
@@ -154,8 +163,8 @@ export function partnerProfileProblem(profile: PartnerProfile): PartnerProfilePr
     if (value === null) continue;
     const max = PARTNER_PROFILE_MAX[field];
     if (value.length > max) return problem(field, 'partner.error.tooLong', { max });
-    // One line of text each: nothing that ends a line or hides in one.
-    if (/[\u0000-\u001f\u007f\u2028\u2029]/.test(value)) return problem(field, 'partner.error.characters');
+    // One line of text each: nothing that ends a line or steers a screen.
+    if (/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(value)) return problem(field, 'partner.error.characters');
   }
   const { focus, countryCode, region, contactEmail, phone, linkedinUrl, facebookUrl } = profile;
   if (focus && !PARTNER_FOCUSES.includes(focus)) return problem('focus', 'partner.error.focus');
@@ -168,7 +177,7 @@ export function partnerProfileProblem(profile: PartnerProfile): PartnerProfilePr
   if (phone && (!PHONE.test(phone) || phone.replace(/\D/g, '').length < 5)) {
     return problem('phone', 'partner.error.phone');
   }
-  if (linkedinUrl && !profileLink(linkedinUrl)) return problem('linkedinUrl', 'partner.error.link');
-  if (facebookUrl && !profileLink(facebookUrl)) return problem('facebookUrl', 'partner.error.link');
+  if (linkedinUrl && !profileLink('linkedinUrl', linkedinUrl)) return problem('linkedinUrl', 'partner.error.linkedin');
+  if (facebookUrl && !profileLink('facebookUrl', facebookUrl)) return problem('facebookUrl', 'partner.error.facebook');
   return null;
 }

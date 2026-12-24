@@ -2110,7 +2110,8 @@ export const FR: Catalogue = {
   'partner.error.email': 'Saisissez une adresse e-mail comme nom@exemple.com.',
   'partner.error.phone':
     'Saisissez un numéro de téléphone en chiffres, par exemple +1 555 010 0199.',
-  'partner.error.link': 'Saisissez une adresse qui commence par https://.',
+  'partner.error.linkedin': 'Saisissez une adresse de linkedin.com qui commence par https://.',
+  'partner.error.facebook': 'Saisissez une adresse de facebook.com ou fb.com qui commence par https://.',
   'partner.error.changed':
     'Quelqu’un a modifié ces paramètres pendant votre saisie. Copiez ce dont vous avez besoin, puis rechargez la page.',
   'partnerStart.signedInAs': 'Connecté en tant que {email}.',

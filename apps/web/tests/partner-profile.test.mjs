@@ -8,8 +8,10 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-import { EMPTY_PARTNER_PROFILE, partnerProfileProblem, regionsOf } from '@deservefirst/contracts';
+import { cleanPartnerProfile, EMPTY_PARTNER_PROFILE, partnerProfileProblem, regionsOf } from '@deservefirst/contracts';
 
+import { EN } from '../../../packages/ui/src/i18n/en.ts';
+import { FR } from '../../../packages/ui/src/i18n/fr.ts';
 import { act, all, element, mount, navigations, one, source, text, toasts } from './mount.mjs';
 
 const actions = source('app/actions/partner-profile.ts');
@@ -47,6 +49,36 @@ test('a region is asked for by list where the list is known', () => {
   assert.equal(wrong({ countryCode: 'CA', region: 'Bretagne' }), 'region');
   assert.equal(wrong({ region: 'QC' }), 'region');
   assert.equal(wrong({ phone: '+33 (0)1 55 01 01 99' }), null);
+});
+
+const refusal = (part) => partnerProfileProblem({ ...EMPTY_PARTNER_PROFILE, ...cleanPartnerProfile(part) })?.reason ?? null;
+
+test('what nobody sees is taken out of a line of text, and a control character is refused', () => {
+  const hidden = '\u202e\u2066\u200b\ufeff\u00ad\u{e0041}';
+  for (const field of ['jobTitle', 'address1', 'address2', 'city', 'postalCode', 'region']) {
+    assert.deepEqual(cleanPartnerProfile({ [field]: ` ${hidden}Mont${hidden}réal ` }), { [field]: 'Montréal' });
+    assert.deepEqual(cleanPartnerProfile({ [field]: hidden }), { [field]: null });
+  }
+  assert.equal(refusal({ phone: '\u202a+1 514 555 0199\u202c' }), null, 'a number copied from a phone');
+  assert.equal(refusal({ city: 'Mont\u0085réal' }), 'partner.error.characters');
+  assert.deepEqual(cleanPartnerProfile({ city: 'المدينة 東京 Łódź' }), { city: 'المدينة 東京 Łódź' });
+});
+
+test('a profile link leads to its own site, by the name of the host', () => {
+  for (const [field, good, reason] of [
+    ['linkedinUrl', ['https://linkedin.com/in/x', 'https://www.linkedin.com/company/x', 'https://CA.LinkedIn.com/in/x'], 'partner.error.linkedin'],
+    ['facebookUrl', ['https://facebook.com/x', 'https://m.facebook.com/x', 'https://fb.com/x', 'https://www.fb.com/x'], 'partner.error.facebook'],
+  ]) {
+    for (const link of good) assert.equal(refusal({ [field]: link }), null, link);
+    const site = new URL(good[0]).hostname;
+    for (const link of [
+      'https://evil.test/', 'https://127.0.0.1/', 'https://169.254.169.254/latest', `http://${site}/x`, `https://${site}.evil.test/`,
+      `https://evil${site}/`, `https://evil.test/${site}`, `https://evil.test/?${site}`, `https://${site}@evil.test/`,
+      `https://evil.test#.${site}`, `https://evil.test\\.${site}`, `https://me:secret@${site}/`, 'javascript:alert(1)', site,
+    ]) assert.equal(refusal({ [field]: link }), reason, link);
+    assert.ok(EN[reason] && FR[reason] && EN[reason] !== FR[reason]);
+  }
+  assert.equal(refusal({ linkedinUrl: 'https://facebook.com/x' }), 'partner.error.linkedin');
 });
 
 const STORED = {
