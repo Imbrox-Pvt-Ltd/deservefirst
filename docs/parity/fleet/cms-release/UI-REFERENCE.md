@@ -166,6 +166,8 @@ Words. Where our word and SC's differ and both are in this table, use SC's label
 | D4 | Card headings | Through the kit (`title` of Card, sections of DetailScreen), never by hand |
 | D5 | Partner frame | Stays as captured |
 | D6 | Leaving with unsaved text | SC keeps the person on the page and shakes the save bar (VERIFIED [save-bar]). Ours asks and lets them leave without saving. Ours stays: tested, and it offers more |
+| D8 | A blog's two redirect boxes | SC ticks neither (VERIFIED, REFERENCE.md section 4). Ours stay ticked (db308ff4), so old links keep working |
+| D9 | Status words | Entries: Active / Draft, new ones start Active in the form for a person who may publish; API, import and duplicate keep their default. Pages and posts: Visible / Hidden |
 | D7 | Marks of recognition | Colours, icons, logo, art and texts are ours. A detail that serves only as the reference's recognisable mark is not imitated |
 
 [cl-new-look]: https://changelog.shopify.com/posts/see-the-shopify-admin-s-new-look
