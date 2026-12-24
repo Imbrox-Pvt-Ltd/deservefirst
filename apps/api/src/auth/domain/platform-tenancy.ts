@@ -14,10 +14,11 @@
 import type { Store, User } from './identity';
 
 export type StoreStatus = Store['status'];
-export type UserStatus = User['status'];
+/** `invited`: an address somebody wrote to, who has not signed in yet. */
+export type UserStatus = User['status'] | 'invited';
 
 export const STORE_STATUSES: readonly StoreStatus[] = ['active', 'paused', 'closed'];
-export const USER_STATUSES: readonly UserStatus[] = ['active', 'suspended', 'closed'];
+export const USER_STATUSES: readonly UserStatus[] = ['active', 'invited', 'suspended', 'closed'];
 
 /** Holding this is what lets somebody undo a suspension, so one must remain. */
 export const USER_MANAGEMENT_PERMISSION = 'platform.users.manage';

@@ -2,7 +2,7 @@
 
 /**
  * Web · app/actions/content-admin.ts
- * Every write the blog and page screens make.
+ * Every write the blog, page and entry screens make.
  *
  * Each answers with the refusal's own key, its values and the field it is
  * about, so a form can say what to fix, beside the thing to fix, in the
@@ -21,8 +21,10 @@ import { menuItemsLeadingTo, type LinkedMenu, type MenuLinkKind } from '../../li
 import type {
   BlogRecord, ContentResult, ListingForm, PageHistoryEntry, PostRecord, SavedRevision,
 } from '../../lib/content-admin';
+import type { EntryNames } from '../../lib/custom-field-form';
+import { entryVersion, type EntryRevision } from '../../lib/entry-versions';
 import { currentSession } from '../../lib/stores';
-import type { PageDto, ProductTranslationsDto } from '../../lib/types';
+import type { MetaobjectEntryDto, PageDto, ProductTranslationsDto } from '../../lib/types';
 
 /** An ended session is answered like a store that was never chosen, so ask. */
 async function signedOut(error: ApiError): Promise<boolean> {
@@ -303,6 +305,76 @@ export async function bulkPages(
   }
 }
 
+// --- entries -----------------------------------------------------------------
+
+export async function saveEntry(
+  handle: string,
+  target: { readonly id: string; readonly version: number } | null,
+  patch: Readonly<Record<string, unknown>>,
+  listing: ListingForm | null,
+): Promise<ContentResult<MetaobjectEntryDto>> {
+  const elsewhere = target ? null : await otherStore(handle);
+  if (elsewhere) return elsewhere;
+  try {
+    const saved = target
+      ? await send<MetaobjectEntryDto>(`/content/metaobjects/${target.id}`, 'PATCH', { version: target.version, ...patch })
+      : await send<MetaobjectEntryDto>('/content/metaobjects', 'POST', patch);
+    return await withListing(saved, '/content/metaobjects', listing);
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+/** `name` is what the copy is called, in the reader's language. */
+export async function duplicateEntry(id: string, name: string): Promise<ContentResult<MetaobjectEntryDto>> {
+  try {
+    return { ok: true, data: await send<MetaobjectEntryDto>(`/content/metaobjects/${id}/duplicate`, 'POST', { name }) };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+/** What somebody typed over an entry they may no longer change, as a draft of its own. */
+export async function copyTypedEntry(
+  handle: string,
+  id: string,
+  typed: Readonly<Record<string, unknown>>,
+): Promise<ContentResult<MetaobjectEntryDto>> {
+  const elsewhere = await otherStore(handle);
+  if (elsewhere) return elsewhere;
+  try {
+    return { ok: true, data: await send<MetaobjectEntryDto>(`/content/metaobjects/${id}/duplicate`, 'POST', typed) };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+/** The server decides what comes back: never the address, the visibility or the date. */
+export async function restoreEntry(
+  id: string,
+  revisionId: string,
+): Promise<ContentResult<MetaobjectEntryDto & { readonly fieldsKept: readonly string[] }>> {
+  try {
+    const data = await send<MetaobjectEntryDto & { readonly fieldsKept: readonly string[] }>(
+      `/content/metaobjects/${id}/revisions/${revisionId}/restore`,
+      'POST',
+    );
+    return { ok: true, data };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+/** Names for what an entry points at, after something other than the form changed it. */
+export async function readEntryNames(id: string): Promise<ContentResult<EntryNames>> {
+  try {
+    const { data } = await apiFetch<EntryNames>(`/content/metaobjects/${id}/detail`);
+    return { ok: true, data: { entries: data.entries, files: data.files, records: data.records } };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
 // --- before a delete ---------------------------------------------------------
 
 /** The menu items that lead to these records. Null when the menus cannot be read. */
@@ -328,14 +400,16 @@ export interface AfterSave {
 }
 
 export async function readAfterSave(
-  kind: 'pages' | 'blog_posts',
+  kind: 'pages' | 'blog_posts' | 'metaobjects',
   id: string,
   link: boolean,
 ): Promise<ContentResult<AfterSave>> {
   const path = `/content/${kind}/${id}`;
   try {
     const [revisions, history, record] = await Promise.all([
-      apiFetch<readonly SavedRevision[]>(`${path}/revisions`),
+      kind === 'metaobjects'
+        ? apiFetch<readonly EntryRevision[]>(`${path}/revisions`).then(({ data }) => ({ data: data.map(entryVersion) }))
+        : apiFetch<readonly SavedRevision[]>(`${path}/revisions`),
       kind === 'pages' ? apiFetch<readonly PageHistoryEntry[]>(`${path}/history`) : null,
       link ? apiFetch<{ previewUrl?: string | null }>(`${path}/detail`) : null,
     ]);
@@ -354,7 +428,7 @@ export async function readAfterSave(
 
 /** One record in another of the store's languages, saved beside a form that may be unsaved. */
 export async function saveTranslations(
-  kind: 'pages' | 'blog_posts' | 'blogs' | 'menus',
+  kind: 'pages' | 'blog_posts' | 'blogs' | 'menus' | 'metaobjects',
   id: string,
   locale: string,
   values: Record<string, string>,
@@ -374,7 +448,7 @@ export async function saveTranslations(
 
 /** The same, read. A language that is not named is the store's first other one. */
 export async function readTranslations(
-  kind: 'menus',
+  kind: 'menus' | 'metaobjects',
   id: string,
   locale: string,
 ): Promise<ContentResult<ProductTranslationsDto>> {

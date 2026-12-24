@@ -23,7 +23,7 @@ afterEach(() => leave());
 
 const open = async (over = {}, more = {}) => {
   leave = await mount(element(source('components/MetaobjectDefinitionDetail.tsx').MetaobjectDefinitionDetail, {
-    handle: 'shop', definition: { ...definition, ...over }, entries: [], total: 0, contentTypes: [], canDefine: true, canAdd: true,
+    handle: 'shop', definition: { ...definition, ...over }, entries: [], total: 0, contentTypes: [], canDefine: true, canAdd: true, canPublish: true, reach: 'live',
     pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null }, ...more,
   }));
 };
@@ -82,4 +82,54 @@ test('moving an address says what happens to the old one, and lets it be decline
   // Nobody could open them, so there is nothing to redirect.
   await act(() => named('Checkbox', 'contentType.hasPages').onChange(false));
   assert.equal(redirect(), undefined);
+});
+
+test('while readers have entries, somebody who may not publish sees why the type is fixed before touching it', async () => {
+  api(() => definition);
+  const hidden = [{ key: 'old', name: 'old', type: 'single_line_text', records: 1, published: 1 }];
+  const settings = { ...NEW_CONTENT_TYPE, hasPages: true, address: 'recipes' };
+  const more = { ...definition, settings, hiddenFields: [field('old', 'single_line_text')] };
+  const fixed = () => ({
+    delete: one('Page').secondaryActions.find(({ content }) => content === 'metaobject.type.delete').disabled,
+    name: named('TextField', 'metaobjects.column.name').disabled,
+    title: named('Select', 'metaobject.displayName').disabled,
+    pages: named('Checkbox', 'contentType.hasPages').disabled,
+    themes: named('Checkbox', 'contentType.onStorefront').disabled,
+    address: named('TextField', 'contentType.address').disabled,
+    kind: all('Select', ({ label }) => label === 'metaobjects.column.type')[0].disabled,
+    fieldName: all('TextField', ({ label }) => label === 'metaobject.field.name')[0].disabled,
+    remove: one('Button', (props) => props.accessibilityLabel === 'customField.entry.remove {"name":"photo"}').disabled,
+    back: one('Button', (props) => props.accessibilityLabel === 'hiddenField.back.named {"name":"old"}').disabled,
+    erase: one('Button', (props) => props.accessibilityLabel === 'hiddenField.erase: old').disabled,
+  });
+  const said = () => all('Text').map(({ children }) => children);
+  for (const [reach, sentence] of [['live', 'content.live.always'], ['scheduled', 'content.live.scheduled']]) {
+    await open(more, { total: 2, reach, canPublish: false, hidden });
+    assert.deepEqual([...new Set(Object.values(fixed()))], [true], JSON.stringify(fixed()));
+    assert.ok(said().includes(sentence));
+    await leave();
+  }
+  for (const rights of [{ reach: 'live', canPublish: true }, { reach: 'draft', canPublish: false }]) {
+    await open(more, { total: 2, hidden, ...rights });
+    assert.ok(Object.values(fixed()).every((is) => !is), JSON.stringify(fixed()));
+    assert.ok(!said().some((words) => String(words).startsWith('content.live.')));
+    await leave();
+  }
+});
+
+test('and they can still add a field, take that one away again, move fields and write notes', async () => {
+  api(() => definition);
+  await open({ hiddenFields: [field('old', 'single_line_text')] }, {
+    total: 2, reach: 'live', canPublish: false, hidden: [{ key: 'old', name: 'old', type: 'single_line_text', records: 1, published: 0 }],
+  });
+  const press = (label) => act(() => one('Button', (props) => props.accessibilityLabel === label).onClick());
+  await press('hiddenField.back.named {"name":"old"}');
+  await press('customField.entry.remove {"name":"old"}');
+  await act(() => one('Button', (props) => props.children === 'metaobject.field.add').onClick());
+  await act(() => all('TextField', ({ label }) => label === 'metaobject.field.name').at(-1).onChange('Time'));
+  await press('customField.entry.up {"name":"photo"}');
+  await press('photo: contentType.field.rules');
+  await act(() => named('TextField', 'customField.description').onChange('Square'));
+  await save();
+  assert.deepEqual(sent().fields.map(({ name, description }) => [name, description]), [['photo', 'Square'], ['name', null], ['servings', null], ['Time', null]]);
 });

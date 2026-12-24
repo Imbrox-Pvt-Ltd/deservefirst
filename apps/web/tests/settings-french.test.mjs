@@ -12,6 +12,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { afterEach, test } from 'node:test';
 
+import { NEW_CONTENT_TYPE } from '@deservefirst/contracts';
+
 import { EN } from '../../../packages/ui/src/i18n/en.ts';
 import { FR } from '../../../packages/ui/src/i18n/fr.ts';
 import { act, all, api, element, mount, source } from './mount.mjs';
@@ -42,7 +44,9 @@ const customData = (view) => ({
 
 const screens = {
   'new definition': ['CreateForm', { kind: 'metaobject-definition' }],
-  entry: ['MetaobjectEntryForm', { definition, rights: { manage: true, publish: true } }],
+  entry: ['MetaobjectEntryForm', {
+    definition: { ...definition, settings: NEW_CONTENT_TYPE }, clock: { timeZone: 'UTC', locale: 'fr' }, rights: { manage: true, publish: true },
+  }],
   'custom data': ['CustomDataSettings', { data: customData(null) }],
   'custom fields': ['CustomDataSettings', { data: customData({ owner: 'article', field: null }) }],
   'new custom field': ['CustomDataSettings', { data: customData({ owner: 'article', field: 'create' }) }],

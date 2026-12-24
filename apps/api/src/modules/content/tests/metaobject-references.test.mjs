@@ -10,6 +10,8 @@ import { NEW_CONTENT_TYPE } from '@deservefirst/contracts';
 
 import { MetaobjectService } from '../../../../dist/modules/content/application/index.js';
 
+const EDITOR = { userId: 'editor', canPublish: true, canSeeFiles: true };
+
 const definition = {
   id: 'def', type: 'author', name: 'Author', description: null, displayNameKey: 'name', version: 1,
   hiddenFields: [], settings: NEW_CONTENT_TYPE,
@@ -45,28 +47,28 @@ const refused = (field) => (error) =>
 
 test('an entry takes this store’s own file and entry', async () => {
   const { service } = serviceWith();
-  const made = await service.createEntry({ definitionId: 'def', values: { name: 'B', photo: 'file-here', editor: 'entry-here' } });
+  const made = await service.createEntry({ definitionId: 'def', values: { name: 'B', photo: 'file-here', editor: 'entry-here' } }, EDITOR);
   assert.equal(made.values.photo, 'file-here');
 });
 
 test('another store’s file or entry is refused on create and on update, and nothing is stored', async () => {
   const { service, rows } = serviceWith();
-  await assert.rejects(service.createEntry({ definitionId: 'def', values: { name: 'B', photo: 'file-there' } }), refused('Photo'));
-  await assert.rejects(service.createEntry({ definitionId: 'def', values: { name: 'B', editor: 'entry-there' } }), refused('Editor'));
-  await assert.rejects(service.updateEntry('entry-here', 1, { values: { name: 'A', photo: 'file-there' } }), refused('Photo'));
+  await assert.rejects(service.createEntry({ definitionId: 'def', values: { name: 'B', photo: 'file-there' } }, EDITOR), refused('Photo'));
+  await assert.rejects(service.createEntry({ definitionId: 'def', values: { name: 'B', editor: 'entry-there' } }, EDITOR), refused('Editor'));
+  await assert.rejects(service.updateEntry('entry-here', 1, { values: { name: 'A', photo: 'file-there' } }, EDITOR), refused('Photo'));
   assert.equal(rows.size, 2);
   assert.equal(rows.get('entry-here').values.photo, undefined);
 });
 
 test('a reference the entry already holds does not stop the rest being edited', async () => {
   const { service } = serviceWith({ photo: 'file-deleted-since' });
-  const saved = await service.updateEntry('entry-here', 1, { values: { name: 'Renamed', photo: 'file-deleted-since' } });
+  const saved = await service.updateEntry('entry-here', 1, { values: { name: 'Renamed', photo: 'file-deleted-since' } }, EDITOR);
   assert.equal(saved.values.name, 'Renamed');
 });
 
 test('an entry of another type is refused, and every one of a list is asked about', async () => {
   const { service } = serviceWith();
-  const make = (values) => service.createEntry({ definitionId: 'def', values: { name: 'B', ...values } });
+  const make = (values) => service.createEntry({ definitionId: 'def', values: { name: 'B', ...values } }, EDITOR);
   await assert.rejects(make({ editor: 'of-another-type' }), refused('Editor'));
   await assert.rejects(make({ team: ['entry-here', 'entry-there'] }), refused('Team'));
   assert.deepEqual((await make({ team: ['entry-here'] })).values.team, ['entry-here']);

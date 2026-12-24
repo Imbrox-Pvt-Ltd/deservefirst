@@ -20,6 +20,9 @@ import test from 'node:test';
 import { EMPTY_SEO } from '../../../../dist/core/entity-toolkit/index.js';
 import { BlogPostService } from '../../../../dist/modules/content/application/index.js';
 
+/** Everybody who writes says whether they may publish. */
+const PUBLISHER = { userId: null, canPublish: true };
+
 const POST = {
   id: 'bp_1',
   blogId: 'blg_1',
@@ -69,7 +72,7 @@ const service = (port) =>
 
 test('a saved listing is stored against the post', async () => {
   const port = seoPort();
-  const saved = await service(port).saveSeo(POST.id, fields());
+  const saved = await service(port).saveSeo(POST.id, fields(), PUBLISHER);
 
   assert.equal(saved.title, 'How to care for linen so it lasts');
   assert.equal(
@@ -93,13 +96,13 @@ test('a post that is not this store’s is refused before its listing is touched
   const blog = service(port);
 
   await assert.rejects(() => blog.seoFor('bp_somebody_else'));
-  await assert.rejects(() => blog.saveSeo('bp_somebody_else', fields()));
+  await assert.rejects(() => blog.saveSeo('bp_somebody_else', fields(), PUBLISHER));
   assert.equal(port.rows.size, 0, 'nothing was written for a post we do not own');
 });
 
 test('a service with nowhere to save REFUSES rather than reporting success', async () => {
   await assert.rejects(
-    () => service(undefined).saveSeo(POST.id, fields()),
+    () => service(undefined).saveSeo(POST.id, fields(), PUBLISHER),
     (error) => error.status === 500,
   );
 });

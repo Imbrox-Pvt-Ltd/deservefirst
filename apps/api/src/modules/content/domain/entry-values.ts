@@ -23,6 +23,18 @@ export const entryTarget = (field: MetaobjectFieldDefinition): ValueTarget => ({
 });
 
 /**
+ * The same field in another language: no longer than it may be, and cleaned the same way.
+ *
+ * Its choices and its pattern describe the original, which is also what filters
+ * compare: « Facile » is a good translation of the choice "Easy".
+ * Nor is there a least length: Japanese says in two letters what English says in ten.
+ */
+export const translationTarget = (field: MetaobjectFieldDefinition): ValueTarget => ({
+  ...entryTarget(field),
+  rules: { maxLength: field.rules?.maxLength },
+});
+
+/**
  * An entry's values as they will be stored: known fields only, each of its own
  * kind, nothing for one left empty.
  *

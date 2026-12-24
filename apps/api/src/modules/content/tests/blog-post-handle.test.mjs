@@ -14,6 +14,9 @@ import test from 'node:test';
 
 import { BlogPostService } from '../../../../dist/modules/content/application/index.js';
 
+/** Everybody who writes says whether they may publish. */
+const PUBLISHER = { userId: null, canPublish: true };
+
 const BLOG = { id: 'blg_1', title: 'News', handle: 'news', commentPolicy: 'moderated', version: 1 };
 
 function postStore(initial = []) {
@@ -47,8 +50,8 @@ test('a second post with the same title gets a free handle instead of colliding'
   const posts = postStore();
   const service = new BlogPostService(posts, blogs);
 
-  const first = await service.create({ title: 'Live probe CMS', body: '<p>one</p>' });
-  const second = await service.create({ title: 'Live probe CMS', body: '<p>two</p>' });
+  const first = await service.create({ title: 'Live probe CMS', body: '<p>one</p>' }, PUBLISHER);
+  const second = await service.create({ title: 'Live probe CMS', body: '<p>two</p>' }, PUBLISHER);
 
   assert.equal(first.handle, 'live-probe-cms');
   assert.equal(second.handle, 'live-probe-cms-2');
@@ -76,7 +79,7 @@ test('an explicit handle already in use is suffixed rather than refused by the d
     title: 'Another title',
     handle: 'live-probe-cms',
     body: '<p>two</p>',
-  });
+  }, PUBLISHER);
 
   assert.equal(created.handle, 'live-probe-cms-2');
 });
@@ -89,7 +92,7 @@ test('a free handle is kept exactly as asked', async () => {
     title: 'Care notes',
     handle: 'care-notes',
     body: '<p>ok</p>',
-  });
+  }, PUBLISHER);
 
   assert.equal(created.handle, 'care-notes');
 });

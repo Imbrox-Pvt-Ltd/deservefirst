@@ -640,6 +640,13 @@ export class SqlEntryRepository
       .count();
   }
 
+  async reachOf(definitionId: string, at: Date): Promise<'live' | 'scheduled' | 'draft'> {
+    const published = () =>
+      this.adapter.table(this.tableName).where('definition_id', definitionId).where('status', 'published').whereNull('deleted_at');
+    const [all, toCome] = await Promise.all([published().count(), published().where('published_at', '>', at).count()]);
+    return all > toCome ? 'live' : toCome > 0 ? 'scheduled' : 'draft';
+  }
+
   /** This store's entries among these ids. A deleted one is not among them. */
   async withIds(ids: readonly string[]): Promise<readonly MetaobjectEntry[]> {
     if (ids.length === 0) return [];
@@ -691,6 +698,40 @@ export class SqlEntryRepository
       .update({ deleted_at: now(), handle: null });
   }
 
+  async countHolding(definitionId: string, key: string): Promise<number> {
+    return this.holding(definitionId, key).count();
+  }
+
+  async countPublishedHolding(definitionId: string, key: string): Promise<number> {
+    return this.holding(definitionId, key).where('status', 'published').count();
+  }
+
+  private holding(definitionId: string, key: string) {
+    return this.adapter
+      .table(this.tableName)
+      .where('definition_id', definitionId)
+      .whereNull('deleted_at')
+      .whereCondition(jsonHas('values', key));
+  }
+
+  /** Deleted entries too: they are kept, and so is what they hold. The versions stay, for open editors. */
+  async eraseValues(definitionId: string, key: string): Promise<void> {
+    const gone = { values: jsonWithout('values', key) };
+    await this.adapter.table(this.tableName).where('definition_id', definitionId).whereCondition(jsonHas('values', key)).update(gone);
+
+    const query = new Query(this.executor, this.dialect, { storeScopedTables: [this.tableName, 'metaobject_entry_revisions'] });
+    const itsEntry = query
+      .table(this.tableName)
+      .select('id')
+      .whereCondition(compare(col(`${this.tableName}.id`), '=', col('metaobject_entry_revisions.entry_id')))
+      .where('definition_id', definitionId);
+    await query
+      .table('metaobject_entry_revisions')
+      .whereCondition(jsonHas('values', key))
+      .whereCondition(exists(itsEntry))
+      .update(gone);
+  }
+
   /** One row at a time, and only while nobody else has, as posts are claimed. */
   async claimNewlyVisible(at: Date, limit = 200): Promise<readonly MetaobjectEntry[]> {
     const rows = await this.adapter
@@ -715,33 +756,6 @@ export class SqlEntryRepository
     return claimed;
   }
 
-  async countHolding(definitionId: string, key: string): Promise<number> {
-    return this.adapter
-      .table(this.tableName)
-      .where('definition_id', definitionId)
-      .whereNull('deleted_at')
-      .whereCondition(jsonHas('values', key))
-      .count();
-  }
-
-  /** Deleted entries too: they are kept, and so is what they hold. The versions stay, for open editors. */
-  async eraseValues(definitionId: string, key: string): Promise<void> {
-    const gone = { values: jsonWithout('values', key) };
-    await this.adapter.table(this.tableName).where('definition_id', definitionId).whereCondition(jsonHas('values', key)).update(gone);
-
-    const query = new Query(this.executor, this.dialect, { storeScopedTables: [this.tableName, 'metaobject_entry_revisions'] });
-    const itsEntry = query
-      .table(this.tableName)
-      .select('id')
-      .whereCondition(compare(col(`${this.tableName}.id`), '=', col('metaobject_entry_revisions.entry_id')))
-      .where('definition_id', definitionId);
-    await query
-      .table('metaobject_entry_revisions')
-      .whereCondition(jsonHas('values', key))
-      .whereCondition(exists(itsEntry))
-      .update(gone);
-  }
-
   async softDeleteAllOf(definitionId: string): Promise<void> {
     await this.adapter
       .table(this.tableName)
@@ -754,6 +768,7 @@ export class SqlEntryRepository
 export * from './sql-seo.repository';
 export * from './sql-blog.repository';
 export * from './sql-blog-post-parts.repository';
+export * from './sql-entry-revisions.repository';
 export * from './sql-earlier-handles';
 export * from './sql-blog-addresses.repository';
 export * from './sql-comment.repository';

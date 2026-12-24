@@ -164,7 +164,8 @@ import {
   ModuleStateService,
   MysqlExecutor,
   watchWrites,
-  QueryGuard,
+  guardFor,
+  isolationLog,
   RateLimiter,
   rateLimitBuckets,
   SettingsService,
@@ -220,6 +221,7 @@ import { appMonitoringController, appsController } from './apps/api';
 import { catalogController } from './modules/catalog/api/catalog.controller';
 import { catalogMetrics } from './modules/catalog/api/catalog.metrics';
 import { contentMetrics } from './modules/content/api/content.metrics';
+import { isolationFindings } from './core/platform/isolation-findings';
 import { setupSteps } from './core/platform/setup-guide';
 import { customersMetrics } from './modules/customers/api/customers.metrics';
 import { inventoryMetrics } from './modules/inventory/api/inventory.metrics';
@@ -263,8 +265,9 @@ import {
   SqlBlogRepository,
   SqlBlogPostAddresses,
   SqlBlogPostRevisions,
-  SqlPageAddresses,
+  SqlEntryRevisions,
   SqlHeldFieldValues,
+  SqlPageAddresses,
   SqlRecordLabels,
   SqlBlogPostTags,
   SqlEarlierHandles,
@@ -664,13 +667,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
 
   // 3. Every statement passes the guard. Applied at the executor so no
   //    repository can bypass it; enforcing only where the database cannot.
-  const guard = new QueryGuard({
+  const production = config.env === 'production';
+  const guard = guardFor({
+    production,
+    dialect,
     storeScopedTables: registry.storeScopedTables(),
-    enforce: !dialect.enforcesRowLevelSecurity,
-    onViolation: (error) => {
-      // eslint-disable-next-line no-console
-      console.error('[isolation]', error.message);
-    },
+    onViolation: isolationLog(production ? { keep: isolationFindings(pool, dialect) } : {}),
   });
   /**
    * Every write is also told to the public site, which forgets what it kept of
@@ -1068,6 +1070,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     },
   });
 
+  const storePermissions = () =>
+    registry
+      .permissions()
+      .filter((entry) => isStoreGrantable(entry.item))
+      .map((entry) => entry.item.key);
   const ownerPermissions = () =>
     registry
       .permissions()
@@ -1560,6 +1567,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       .whereNull('m.deleted_at')
       .whereNull('u.deleted_at');
 
+  const staffName = async (userId: string): Promise<string | null> => {
+    const row = await staffHere().where('u.id', userId).first();
+    return row ? personName(row) : null;
+  };
+
   const blogPostService = new BlogPostService(
     blogPostRecords,
     blogRecords,
@@ -1576,10 +1588,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       comments: commentService,
       fields: recordFields.article,
       staff: {
-        nameOf: async (userId) => {
-          const row = await staffHere().where('u.id', userId).first();
-          return row ? personName(row) : null;
-        },
+        nameOf: staffName,
         list: async () =>
           (await staffHere().orderBy('u.first_name', 'ASC').limit(250).get()).map((row) => ({
             authorName: personName(row),
@@ -1613,6 +1622,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const fileHere = async (fileId: string): Promise<boolean> => (await libraryFile(fileId)) !== null;
   const metaobjectService = new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere, {
     ...NO_EXTRAS,
+    history: new SqlEntryRevisions(executor, dialect),
+    nameOf: staffName,
+    seo: entryParts.seo,
     addresses: pageAddresses,
     languages: {
       outdated: async (owner, id, fields) => {
@@ -1622,7 +1634,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   }, {
     file: libraryFile,
     records: (kind, ids) => recordLabels.named(kind, ids),
-  });  const entryPageService = new EntryPageService(
+  });
+  const entryPageService = new EntryPageService(
     metaobjectService,
     { entries: entryParts, types: typeParts },
     localesHere,
@@ -1630,7 +1643,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     metaobjectToolkit.emit,
     metaobjectToolkit.slugify,
   );
-
 
   /**
    * What a store trades in.
@@ -3011,7 +3023,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     });
   }
 
-  const staffRecords = new SqlStaffAccessRepository(query);
+  const staffRecords = new SqlStaffAccessRepository(query, storePermissions);
   /** Permissions that reach past any one store, into the organisation's own settings. */
   const isOrganizationOnly = (key: string): boolean => {
     const declared = registry.permissions().filter((entry) => entry.item.key === key);
@@ -3279,11 +3291,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
        * merchant's own store role, and handing them out with a store would be
        * an escalation.
        */
-      storePermissions: () =>
-        registry
-          .permissions()
-          .filter((entry) => isStoreGrantable(entry.item))
-          .map((entry) => entry.item.key),
+      storePermissions,
       ownerPermissions,
       recordPartnerStore: async (partnerId, storeId) => {
         await partnerService.recordCreatedStore(partnerId as never, storeId);

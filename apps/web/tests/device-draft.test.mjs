@@ -26,8 +26,8 @@ let unmount;
 const RICH = ['body'];
 const BASE = { title: 'Saved', body: '<p>Saved</p>' };
 
-function Form({ record = 'r1', base = BASE, now = base }) {
-  form = useDeviceDraft({ kind: 'post', record, base, form: now, rich: RICH, onRestore: (fields) => { restored = fields; } });
+function Form({ record = 'r1', base = BASE, now = base, locked }) {
+  form = useDeviceDraft({ kind: 'post', record, base, form: now, rich: RICH, locked, onRestore: (fields) => { restored = fields; } });
   leave = useLeave();
   return form.offer;
 }
@@ -199,6 +199,15 @@ test('a full or missing store costs the safety net, never the form', async () =>
   window.emit('pagehide');
 });
 
+test('a post published meanwhile gives its writer the words to copy, not to put back', async () => {
+  await write('<p>Typed</p>');
+  await open({ locked: true });
+  assert.equal(offers().length, 1);
+  assert.equal(all('Button', (props) => props.children === 'unsaved.device.restore').length, 0);
+  assert.ok(button('unsaved.device.copy'));
+  assert.equal(all('Text', (props) => props.children === 'unsaved.device.locked').length, 1);
+});
+
 test('in a full store the oldest kept text makes room', async () => {
   const at = (hours) => new Date(Date.now() - hours * 3600e3).toISOString();
   const other = (id, hours) => kept.set(
@@ -327,4 +336,17 @@ test('saving own fields deletes what was kept, though the form is taken apart on
   await act(() => turn({ now: typed }));
   await new Promise((done) => setTimeout(done, 560));
   assert.equal(kept.size, 0, 'nothing was typed since, so nothing is written again');
+});
+
+test('a reference put back is not called deleted: its name is still to come', async () => {
+  const { useFieldData } = source('components/custom-fields/FieldsCard.tsx');
+  const given = { definitions: DEFINITIONS, values: {}, entries: [{ id: 'p1', name: 'Known', status: 'published' }], files: [] };
+  let own;
+  function Fields() {
+    own = useFieldData('article', given);
+    return null;
+  }
+  unmount = await mount(element(Fields));
+  await act(() => own.putBack({ 'custom.related': ['p1', 'p2'], 'custom.subtitle': 'Text' }));
+  assert.deepEqual(own.data.entries.map(({ id, name }) => [id, name]), [['p1', 'Known'], ['p2', 'customField.entry.nameToCome']]);
 });

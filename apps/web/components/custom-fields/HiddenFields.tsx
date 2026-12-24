@@ -26,14 +26,18 @@ export interface HiddenFieldDto {
   readonly name: string;
   readonly type: string;
   readonly records: number;
+  /** Those of them readers have or will have, and would see it in again at once. */
+  readonly published?: number;
 }
 
 export function HiddenFields({
-  from, fields, disabled = false, onBringBack,
+  from, fields, disabled = false, held = false, onBringBack,
 }: {
   readonly from: { readonly owner: FieldOwner } | { readonly contentTypeId: string };
   readonly fields: readonly HiddenFieldDto[];
   readonly disabled?: boolean;
+  /** Changing what readers see takes a right this person does not have. */
+  readonly held?: boolean;
   /** Puts the field back on the form it was taken from. Absent where adding it again does that. */
   onBringBack?(key: string): void;
 }) {
@@ -58,11 +62,11 @@ export function HiddenFields({
             </InlineStack>
             <InlineStack gap="200">
               {onBringBack ? (
-                <Button size="slim" disabled={disabled} accessibilityLabel={t('hiddenField.back.named', { name: field.name })} onClick={() => onBringBack(field.key)}>
+                <Button size="slim" disabled={disabled || (held && Boolean(field.published))} accessibilityLabel={t('hiddenField.back.named', { name: field.name })} onClick={() => onBringBack(field.key)}>
                   {t('hiddenField.back')}
                 </Button>
               ) : null}
-              <Button size="slim" tone="critical" disabled={disabled} accessibilityLabel={`${t('hiddenField.erase')}: ${field.name}`} onClick={() => setAsked(field)}>
+              <Button size="slim" tone="critical" disabled={disabled || held} accessibilityLabel={`${t('hiddenField.erase')}: ${field.name}`} onClick={() => setAsked(field)}>
                 {t('hiddenField.erase')}
               </Button>
             </InlineStack>

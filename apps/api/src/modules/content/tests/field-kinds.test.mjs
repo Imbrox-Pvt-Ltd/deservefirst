@@ -13,6 +13,8 @@ import {
   assertDefinitionValid, assertSettingsValid, checkedValue, entryFieldsFrom, fieldRulesFrom, fieldTypeOf, readFieldValue, valueTypeOf,
 } from '../../../../dist/modules/content/domain/index.js';
 
+const EDITOR = { userId: 'editor', canPublish: true, canSeeFiles: true };
+
 const target = (type, rules) => ({ name: 'F', type, pointer: 'values.f', rules });
 const kept = (type, value, rules) => {
   const stored = checkedValue(target(type, rules), value);
@@ -147,7 +149,7 @@ test('a field points only at records of this store, of the kinds it takes', asyn
     page: ['article-here', 'page-there'], posts: [['article-here', 'article-there']], blog: ['page-here'],
     any: [{ kind: 'page', id: 'blog-here' }, { kind: 'entry', id: 'bob' }, { kind: 'file', id: 'gif' }], pages: [[{ kind: 'entry', id: 'ann' }]],
   };
-  const save = (values) => entries.createEntry({ definitionId: 'def', values });
+  const save = (values) => entries.createEntry({ definitionId: 'def', values }, EDITOR);
   const asOwn = (values) => own.prepare('p1', Object.fromEntries(Object.entries(values).map(([key, value]) => [`custom.${key}`, value])));
   for (const run of [save, asOwn]) {
     await run(good);

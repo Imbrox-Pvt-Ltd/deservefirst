@@ -223,6 +223,14 @@ test('the database is read and left as it was', { skip: process.env.DATABASE_URL
   await pool.query('INSERT INTO `platform_settings` (`id`, `handle`, `setting_key`, `value`) VALUES (?, ?, ?, ?)', ['set_1', 'auth.signup', 'auth.signup', '{"v":"invited"}']);
   assert.match(await says('New accounts'), /^ok Invited people only/);
   assert.equal(await says('Accounts'), '');
+  assert.match(await says('Stores kept apart'), /^ok No query/);
+  for (const [id, found] of [
+    ['new', { table: 'orders', place: 'Orders.find (orders.js:7)', refused: false, at: new Date().toISOString() }],
+    ['old', { table: 'pages', place: 'Pages.find (pages.js:7)', refused: true, at: '2020-01-01T00:00:00.000Z' }],
+  ]) {
+    await pool.query('INSERT INTO `platform_settings` (`id`, `handle`, `setting_key`, `value`) VALUES (?, ?, ?, ?)', [id, `isolation.${id}`, `isolation.${id}`, JSON.stringify({ v: found })]);
+  }
+  assert.match(await says('Stores kept apart'), /^warning Orders\.find \(orders\.js:7\) asked for "orders" .*It ran[^\n]*$/);
   await pool.query("INSERT INTO `users` (`id`, `email`) VALUES ('u1', 'dev@acme.test')");
   assert.match(await says('Accounts'), /^problem /);
 

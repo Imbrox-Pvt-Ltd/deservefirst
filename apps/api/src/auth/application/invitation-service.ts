@@ -41,6 +41,7 @@ import {
   managesStore,
   nearestAdminLocale,
   type AccessChoice,
+  type StaffSeat,
 } from '../domain';
 import {
   checkPasswordPolicy,
@@ -94,6 +95,20 @@ const refuse = {
   withdrawn: () =>
     new InvitationError('token', 'That invitation was withdrawn.', 'invitation.error.withdrawn'),
 };
+
+const notWaiting = () =>
+  new InvitationError(
+    'membershipId',
+    'That invitation is no longer waiting for an answer.',
+    'staff.error.notWaiting',
+  );
+
+/** Whoever runs every store it opens may withdraw it or send it again. */
+const answersFor = (actor: StaffSeat | undefined, invitation: InvitationMember): boolean =>
+  actor !== undefined &&
+  (managesOrganization(actor) ||
+    (invitation.storeIds.length > 0 &&
+      invitation.storeIds.every((id) => managesStore(actor, id))));
 
 export class InvitationService {
   constructor(
@@ -160,6 +175,7 @@ export class InvitationService {
 
       const userId = account?.id ?? (await records.createAccount(email)).id;
       const roleId = await records.storedRoleId(decided.role);
+      await records.replaceUndelivered(userId);
       // Whatever an earlier stay left behind must not add to this one.
       await records.clearRoles(userId, 'everywhere');
       for (const storeId of decided.wholeOrganization ? [null] : decided.storeIds) {
@@ -176,7 +192,7 @@ export class InvitationService {
         tokenHash: hashToken(secret),
         expiresAt,
       });
-      return { ...decided, membershipId: membershipId!, userId, name: account?.name ?? null };
+      return { ...decided, roleId, membershipId: membershipId!, userId, name: account?.name ?? null };
     });
 
     /**
@@ -218,7 +234,7 @@ export class InvitationService {
         `WARN [Invitations] ${invited.membershipId} was not emailed: ${error instanceof Error ? error.name : 'unknown error'}`,
       );
       await this.ports.exclusively(input.organizationId, (records) =>
-        records.closeInvitation(invited.membershipId),
+        records.closeInvitation(invited.membershipId, 'undelivered'),
       );
       throw new InvitationError(
         'email',
@@ -233,6 +249,7 @@ export class InvitationService {
       email,
       name: invited.name,
       status: 'pending',
+      roleId: invited.roleId,
       roleName: invited.role.name,
       rolePreset: invited.role.preset,
       roleSystem: invited.role.system,
@@ -243,15 +260,54 @@ export class InvitationService {
     };
   }
 
-  /** The mail server refused it for good, so nobody was invited. */
+  /** The mail server refused it for good, so nobody was reached. Listed as that, to be corrected. */
   async emailFailed(organizationId: OrganizationId, membershipId: string): Promise<void> {
     await this.ports.exclusively(organizationId, async (records) => {
       const waiting = (await records.invitations()).some(
         (entry) => entry.membershipId === membershipId && entry.status === 'pending',
       );
       // Withdrawn or accepted meanwhile: that decision stands.
-      if (waiting) await records.closeInvitation(membershipId);
+      if (waiting) await records.closeInvitation(membershipId, 'undelivered');
     });
+  }
+
+  /**
+   * Sends an invitation that never arrived again, to the address as corrected.
+   *
+   * The access is the one chosen the first time and is decided afresh, so it
+   * cannot give more than the person sending it now may give.
+   */
+  async resend(input: {
+    organizationId: OrganizationId;
+    invitedBy: UserId;
+    membershipId: string;
+    email: string;
+  }): Promise<InvitationMember> {
+    const records = this.ports.records(input.organizationId);
+    const failed = (await records.invitations()).find(
+      (entry) => entry.membershipId === input.membershipId,
+    );
+    const actor = (await records.seats()).find((seat) => seat.userId === input.invitedBy);
+    if (!failed || !failed.roleId || failed.status !== 'undelivered' || !answersFor(actor, failed)) {
+      throw notWaiting();
+    }
+    const sent = await this.invite({
+      organizationId: input.organizationId,
+      invitedBy: input.invitedBy,
+      email: input.email,
+      choice: {
+        roleId: failed.roleId,
+        storeIds: failed.wholeOrganization ? [] : failed.storeIds,
+        wholeOrganization: failed.wholeOrganization,
+      },
+    });
+    if (sent.userId !== failed.userId) {
+      await this.ports.exclusively(input.organizationId, async (fresh) => {
+        await fresh.replaceUndelivered(failed.userId);
+        await fresh.clearRoles(failed.userId, 'everywhere');
+      });
+    }
+    return sent;
   }
 
   /** Withdraws an invitation: its seats, the role beside them, and the link. */
@@ -265,18 +321,7 @@ export class InvitationService {
       const found = (await records.invitations()).find(
         (entry) => entry.membershipId === input.membershipId,
       );
-      const theirs =
-        actor &&
-        found &&
-        (managesOrganization(actor) ||
-          (found.storeIds.length > 0 && found.storeIds.every((id) => managesStore(actor, id))));
-      if (!theirs || found.status !== 'pending') {
-        throw new InvitationError(
-          'membershipId',
-          'That invitation is no longer waiting for an answer.',
-          'staff.error.notWaiting',
-        );
-      }
+      if (!found || found.status === 'revoked' || !answersFor(actor, found)) throw notWaiting();
       await records.closeInvitation(input.membershipId);
     });
   }

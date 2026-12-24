@@ -21,7 +21,7 @@ export interface OutOfDate {
   readonly again: () => void;
 }
 
-export function useAfterSave(kind: 'pages' | 'blog_posts', initial: AfterSave) {
+export function useAfterSave(kind: 'pages' | 'blog_posts' | 'metaobjects', initial: AfterSave) {
   const [shown, setShown] = useState(initial);
   const [outOfDate, setOutOfDate] = useState<OutOfDate | null>(null);
   const turn = useRef(0);

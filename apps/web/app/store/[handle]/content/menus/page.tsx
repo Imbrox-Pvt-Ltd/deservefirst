@@ -58,7 +58,7 @@ export default async function MenusPage({
         columns={COLUMNS}
         connection={connection}
         views={VIEWS}
-        createLabel={permissions.includes('content.manage') ? 'menus.add' : undefined}
+        createLabel={permissions.includes('content.publish') ? 'menus.add' : undefined}
         // The reference opens redirects from here rather than from the rail.
         secondaryActions={
           permissions.includes('store.redirects.manage')

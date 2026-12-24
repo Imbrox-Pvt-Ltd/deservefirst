@@ -20,6 +20,7 @@ import { attempt } from '../../lib/content-attempt';
 import {
   fieldLines, fieldName, withField, type EntryChoice, type FieldFormData, type FieldValues, type FileChoice,
 } from '../../lib/custom-field-form';
+import { namesToCome, valuePart } from '../../lib/entry-draft';
 import { useStoreTime } from '../StoreTime';
 import { FieldInput } from './FieldInput';
 
@@ -34,6 +35,12 @@ export function useFieldData(owner: FieldOwner, given: FieldData) {
   const [data, setData] = useState<FieldData>(given);
   const [kept, setKept] = useState<readonly string[]>([]);
   const moment = useStoreTime();
+  /** Whether something put back is still waiting for its name. */
+  const [unnamed, setUnnamed] = useState(false);
+  const read = async (id: string) => {
+    const result = await attempt(() => readFieldForm(owner, id));
+    if (result.data) setData(result.data);
+  };
   return {
     data,
     kept,
@@ -50,10 +57,28 @@ export function useFieldData(owner: FieldOwner, given: FieldData) {
     /** After a restore: names for what came back, and the fields that did not. */
     restored: async (id: string, fieldsKept: readonly string[] = []) => {
       setKept(fieldsKept);
-      const result = await attempt(() => readFieldForm(owner, id));
-      if (result.data) setData(result.data);
+      await read(id);
     },
-    saved: () => setKept([]),
+    /** Text put back from this device holds ids alone; the names are read after the next save. */
+    putBack: (values: FieldValues) => {
+      if (!data) return;
+      const known = new Set([...data.entries, ...(data.records ?? []), ...data.files].map(({ id }) => id));
+      const toCome = namesToCome(
+        data.definitions.map((field) => ({ key: fieldName(field), type: field.type })),
+        Object.fromEntries(Object.entries(values).map(([name, value]) => [valuePart(name), value])),
+        (id) => known.has(id),
+        t('customField.entry.nameToCome'),
+      );
+      if (toCome.entries.length + toCome.files.length === 0) return;
+      setUnnamed(true);
+      setData({ ...data, entries: [...data.entries, ...toCome.entries], files: [...data.files, ...toCome.files] });
+    },
+    saved: (id: string) => {
+      setKept([]);
+      if (!unnamed) return;
+      setUnnamed(false);
+      void read(id);
+    },
     lines: (values: FieldValues | undefined) =>
       fieldLines(data, values, {
         yes: t('customField.yes'), no: t('customField.no'), missing: t('customField.entry.gone'),

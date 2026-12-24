@@ -1488,10 +1488,14 @@ export const EN: Catalogue = {
   'organization.invitations.role': 'Can act as',
   'organization.invitations.send': 'Send invitation',
   'organization.invitations.sent.body':
-    'An email is on its way to {email}. They become a colleague once they accept. If the address refuses it, the invitation is withdrawn.',
+    'An email is on its way to {email}. They become a colleague once they accept. If the address refuses it, the list below says so and you can correct it.',
   'organization.invitations.cannot': 'Your seat cannot invite people.',
   'organization.invitations.invited': 'Invited',
   'organization.invitations.withdrawn': 'Withdrawn',
+  'organization.invitations.undelivered': 'Not delivered',
+  'organization.invitations.undelivered.body':
+    'The email came back from {email}, so nobody was invited. Check the address and send it again.',
+  'organization.invitations.correct': 'Correct and send again',
   'organization.invitations.withdraw': 'Withdraw',
   'organization.invitations.invitedBy': 'invited by {name}',
 
@@ -2535,11 +2539,15 @@ export const EN: Catalogue = {
   'staff.role.blog-author':
     'Blog author',
   'staff.role.blog-author.help':
-    'Writes and edits pages and posts, and adds images. Cannot publish, or decide on comments.',
+    'Writes and edits drafts of pages and posts, and adds images. Cannot publish, change anything already on the site, or decide on comments.',
   'staff.role.content-editor':
     'Content editor',
   'staff.role.content-editor.help':
-    'Everything a blog author can do, and publishes and moderates comments.',
+    'Everything a blog author can do, and publishes, edits what is on the site, including menus, blogs and policies, and decides on comments.',
+  'staff.role.store-administrator':
+    'Store administrator',
+  'staff.role.store-administrator.help':
+    'Runs the chosen stores: content, design, settings, apps and their people. Has no say over the organization, its other stores or its billing.',
   'staff.error.lastOwner':
     'That person is the only owner of the organization. Make somebody else an owner first.',
   'staff.error.lastAdministrator':
@@ -2699,6 +2707,7 @@ export const EN: Catalogue = {
   'webhooks.field.url.help': 'Must be https and reachable from the internet.',
   'webhooks.error.notAUrl': 'Enter a full web address, starting with https://.',
   'webhooks.error.notHttps': 'Use an address that starts with https://.',
+  'webhooks.error.deliveryGone': 'This delivery is no longer in the list. Reload the page.',
   'webhooks.error.internalAddress':
     'This address is on this server or a private network. Use one that can be reached from the internet.',
   'auth.reset.sent': 'If that address has an account, a reset link is on its way.',
@@ -2891,7 +2900,6 @@ export const EN: Catalogue = {
   'settings.policies.body.help':
     'Emptying this removes the policy from your site.',
   'settings.policies.save': 'Save',
-  'settings.policies.readOnly': 'Your seat can read policies but not change them.',
 
   // The two residuals the analyst named.
   'organization.noEntity': 'No entity',
@@ -2925,12 +2933,8 @@ export const EN: Catalogue = {
   'team.owner.transfer': 'Transfer ownership to change',
   'team.remove': 'Remove',
   'team.add.title': 'Add someone',
-  'team.add.help':
-    'Their role here applies in every client store, up to whatever each merchant granted the agency — never beyond it.',
-  'team.add.action': 'Add',
-  'team.field.userId': 'User ID',
-  'team.field.userId.help': 'They need an account already.',
   'team.field.role': 'Role',
+  'team.add.help': 'Adding people to a partner account is not available yet.',
   // `EntityList` rendered a boolean column as `Yes` / `No` in every locale.
   'common.yes': 'Yes',
   'common.no': 'No',
@@ -3619,9 +3623,11 @@ export const EN: Catalogue = {
   'platform.storeStatus.paused': 'Suspended',
   'platform.storeStatus.closed': 'Closed',
   'platform.userStatus.active': 'Active',
+  'platform.userStatus.invited': 'Invited',
   'platform.userStatus.suspended': 'Suspended',
   'platform.userStatus.closed': 'Closed',
   'platform.membershipStatus.pending': 'Invited',
+  'platform.membershipStatus.undelivered': 'Invitation not delivered',
   'platform.membershipStatus.revoked': 'Removed',
   'platform.domainStatus.verified': 'Verified',
   'platform.domainStatus.pending': 'Pending',
@@ -3876,6 +3882,7 @@ export const EN: Catalogue = {
   'unsaved.device.title': 'Unsaved text from {when}',
   'unsaved.device.body': 'It was kept on this device when this form was closed without saving. Put it back to go on from there. Nothing is saved until you save.',
   'unsaved.device.behind': 'This has been saved or changed since, so the text is not put back over it. Copy it if you still need it.',
+  'unsaved.device.locked': 'You may not change this any more, so the text is not put back. Copy it if you still need it.',
   'unsaved.device.partly': 'Part of it has been saved or changed since. That part is not put back, but you can copy it.',
   'unsaved.device.restore': 'Put it back',
   'unsaved.device.copy': 'Copy the text',
@@ -4193,6 +4200,17 @@ export const EN: Catalogue = {
   // Content — preview, post versions, looking without changing
   'cms.preview': 'Preview',
   'cms.preview.saved': 'Preview saved version',
+  // What somebody without the right to publish is told about something public.
+  'content.live.live':
+    'This is live on your site, so only somebody who may publish can change or delete it. You can duplicate it and edit the copy.',
+  'content.live.scheduled':
+    'This will go live by itself, so only somebody who may publish can change or delete it.',
+  'content.live.always':
+    'This is on your site as soon as it is saved, so only somebody who may publish can change it.',
+  'content.live.file':
+    'This file is shown on your site, so only somebody who may publish can change or delete it.',
+  'files.delete.kept':
+    'Files that will be kept: {count}',
   'cms.readOnly.title': 'You can view this, but not change it',
   'cms.readOnly.body': 'Ask whoever manages roles in this store for permission to edit content.',
   'article.versions.note':
@@ -4256,6 +4274,9 @@ export const EN: Catalogue = {
   'metaobject.fieldType.file_reference': 'File',
   'metaobject.fieldType.metaobject_reference': 'Entry',
   'metaobject.fieldType.list.metaobject_reference': 'List of entries',
+  'contentType.held.title': 'Some changes here need the right to publish',
+  'contentType.held.still':
+    'You can still add fields, reorder them, and change their descriptions and rules. The rest is for somebody who may publish: so is deleting the type or a field, and putting back a field that published or scheduled entries still hold values in.',
   'contentType.settings': 'Settings',
   'contentType.onStorefront': 'Show on the online store',
   'contentType.onStorefront.help': 'Themes can read published entries, so visitors can see them. Off keeps every entry private.',
@@ -4526,6 +4547,7 @@ export const EN: Catalogue = {
   'customField.file.unknown': 'A file that was deleted, or that you cannot see.',
   'customField.entry.noType':
     'Choose this field’s content type first, on the content type’s own page.',
+  'customField.entry.nameToCome': 'Chosen earlier. Its name appears once you save.',
   'customField.entry.gone': 'Something that was deleted',
   'customField.entry.up': 'Move {name} up',
   'customField.entry.down': 'Move {name} down',
@@ -4787,4 +4809,14 @@ export const EN: Catalogue = {
   'domains.disconnect.verified': 'Visitors who use this address will no longer reach your store. Its other addresses keep working.',
   'domains.disconnect.pending': 'This address does not lead to your store yet, so nothing changes for visitors.',
   'domains.disconnect.again': 'To connect it again, you will have to add a new DNS record.',
+  // Entries of content types: their editor.
+  'entryEditor.handle.help': 'Themes find this entry by its handle.',
+  'entryEditor.copy': 'Copy of {name}',
+  'entryEditor.versions.note':
+    'Restoring brings back the fields only. The entry keeps its web address, its visibility, its date and its template. The version you leave is kept, so you can go back again.',
+  'entryEditor.translations.none':
+    'This store publishes in {language} only. Add another language in Settings to translate this entry.',
+  'entryEditor.keepAsDraft': 'Save my text as a new draft',
+  'entryEditor.hide.title': 'Hide this entry?',
+  'entryEditor.hide.action': 'Hide and save',
 };

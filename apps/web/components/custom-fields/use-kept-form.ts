@@ -37,5 +37,7 @@ export function useKeptForm<F extends { readonly fields: FieldValues }>(
       const plain = Object.fromEntries(Object.entries(restored).filter(([name]) => !name.startsWith(OWN)));
       return { ...current, ...plain, fields: fieldsBack(current.fields, restored, OWN) };
     },
+    /** Says of each reference put back that its name is still to come. */
+    nameLater: (restored: Readonly<Record<string, unknown>>) => own.putBack(fieldsBack({}, restored, OWN)),
   };
 }

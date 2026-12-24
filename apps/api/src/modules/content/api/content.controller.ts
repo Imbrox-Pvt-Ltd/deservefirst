@@ -11,6 +11,7 @@
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
 import { seoRoutes } from '../../../core/http/seo-routes';
 import { translationRoutes } from '../../../core/http/translation-routes';
+import { publishRight } from '../../../core/entity-toolkit';
 import type {
   CustomFieldService,
   EntryPageService,
@@ -23,7 +24,7 @@ import type {
 } from '../application';
 import { entryReferences, referenceLabels } from '../application';
 import { acceptOnly, fieldReader, fieldValuesFrom, listOf, refusePageStatus } from './accept';
-import { actorOf, blogRoutes, previewLink, yesNo, type BlogServices } from './blog.routes';
+import { actorOf, blogRoutes, listingFrom, previewLink, yesNo, type BlogServices } from './blog.routes';
 import { customFieldRoutes, type RecordLookup } from './custom-field.routes';
 import { entryHistoryRoutes } from './entry-history.routes';
 import { entryImportRoutes } from './entry-import.routes';
@@ -45,7 +46,7 @@ import {
   type MetaobjectEntry,
   type Page,
 } from '../domain';
-import { type FieldOwner, parseListQuery, storefrontPaths, RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
+import { entryPath, type FieldOwner, parseListQuery, publishesPages, storefrontPaths, RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
 
 export interface EntryUse {
   readonly kind: string;
@@ -204,7 +205,7 @@ export function contentController(services: ContentServices): ModuleController {
         return { title: page.title, description: page.body, url: `/pages/${page.handle}` };
       },
       read: (_request, id) => pages.seoFor(id),
-      write: (_request, id, fields) => pages.saveSeo(id, fields),
+      write: (request, id, fields) => pages.saveSeo(id, fields, publishRight(request.context)),
     }),
     /**
      * This page in the store's other languages (**B53-005**).
@@ -219,7 +220,8 @@ export function contentController(services: ContentServices): ModuleController {
       readPermission: 'content.read',
       writePermission: 'content.manage',
       read: (_request, id, locale) => pages.translationsFor(id, locale),
-      write: (_request, id, locale, values, revisions) => pages.saveTranslations(id, locale, values, revisions),
+      write: (request, id, locale, values, revisions) =>
+        pages.saveTranslations(id, locale, values, publishRight(request.context), revisions),
     }),
     {
       /**
@@ -261,7 +263,9 @@ export function contentController(services: ContentServices): ModuleController {
           (await services.timeZoneFor?.(request.storeId as string)) ?? 'UTC',
           'scheduledAt',
         );
-        return onePage(await pages.schedule(request.params.id!, expectedVersion(request), at));
+        return onePage(
+          await pages.schedule(request.params.id!, expectedVersion(request), at, publishRight(request.context)),
+        );
       },
     },
     {
@@ -289,7 +293,7 @@ export function contentController(services: ContentServices): ModuleController {
           request.params.id!,
           request.params.revisionId!,
           request.context.userId,
-          fieldReader(request),
+          actorOf(request),
         );
         return { ...restored, fields: await pages.fieldsOf(restored.id) };
       },
@@ -327,7 +331,7 @@ export function contentController(services: ContentServices): ModuleController {
         return services.policies.save(kind, {
           title: body.title === undefined ? undefined : String(body.title),
           body: body.body === undefined ? undefined : String(body.body),
-        });
+        }, publishRight(request.context));
       },
     },
 
@@ -344,8 +348,8 @@ export function contentController(services: ContentServices): ModuleController {
       readPermission: 'content.read',
       writePermission: 'content.manage',
       read: (_request, kind, locale) => services.policies.translationsFor(kind, locale),
-      write: (_request, kind, locale, values, revisions) =>
-        services.policies.saveTranslations(kind, locale, values, revisions),
+      write: (request, kind, locale, values, revisions) =>
+        services.policies.saveTranslations(kind, locale, values, publishRight(request.context), revisions),
     }),
 
     // --- menus ---------------------------------------------------------------
@@ -354,7 +358,8 @@ export function contentController(services: ContentServices): ModuleController {
       readPermission: 'content.read',
       writePermission: 'content.manage',
       read: (_request, id, locale) => services.menus.translationsFor(id, locale),
-      write: (_request, id, locale, values, revisions) => services.menus.saveTranslations(id, locale, values, revisions),
+      write: (request, id, locale, values, revisions) =>
+        services.menus.saveTranslations(id, locale, values, publishRight(request.context), revisions),
     }),
     {
       method: 'GET',
@@ -374,7 +379,7 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/menus/:id',
       permission: 'content.manage',
       handle: async (request) => {
-        await services.menus.remove(request.params.id!);
+        await services.menus.remove(request.params.id!, publishRight(request.context));
         return { id: request.params.id! };
       },
     },
@@ -390,7 +395,7 @@ export function contentController(services: ContentServices): ModuleController {
           title: String(body.title ?? ''),
           handle: String(body.handle ?? ''),
           items: menuItems(body.items),
-        });
+        }, publishRight(request.context));
       },
     },
     {
@@ -404,7 +409,7 @@ export function contentController(services: ContentServices): ModuleController {
           title: body.title === undefined ? undefined : String(body.title),
           handle: body.handle === undefined ? undefined : String(body.handle),
           items: menuItems(body.items),
-        });
+        }, publishRight(request.context));
       },
     },
 
@@ -459,7 +464,7 @@ export function contentController(services: ContentServices): ModuleController {
             fields: fieldValuesFrom(body.fields),
           },
           request.context.userId,
-          fieldReader(request),
+          actorOf(request),
         );
 
         /**
@@ -490,7 +495,11 @@ export function contentController(services: ContentServices): ModuleController {
           throw publishNotAllowed();
         }
         const { ids } = request.body;
-        return pages.bulk(action, Array.isArray(ids) ? ids.map(String) : []);
+        return pages.bulk(
+          action,
+          Array.isArray(ids) ? ids.map(String) : [],
+          publishRight(request.context),
+        );
       },
     },
     {
@@ -498,7 +507,7 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/pages/:id',
       permission: 'content.manage',
       handle: async (request) => {
-        await pages.delete(request.params.id!);
+        await pages.delete(request.params.id!, publishRight(request.context));
         return { deleted: true };
       },
     },
@@ -517,7 +526,12 @@ export function contentController(services: ContentServices): ModuleController {
           );
         }
         return onePage(
-          await pages.setStatus(request.params.id!, expectedVersion(request), status),
+          await pages.setStatus(
+            request.params.id!,
+            expectedVersion(request),
+            status,
+            publishRight(request.context),
+          ),
         );
       },
     },
@@ -565,7 +579,7 @@ export function contentController(services: ContentServices): ModuleController {
             displayNameKey: body.displayNameKey as string | null | undefined,
             settings: settingsFrom(body.settings),
             createRedirects: yesNo(body, 'createRedirects'),
-          }),
+          }, actorOf(request)),
         );
       },
     },
@@ -576,7 +590,7 @@ export function contentController(services: ContentServices): ModuleController {
       permission: 'content.definitions.manage',
       handle: async (request) => {
         const seen = request.query.get('entries');
-        await metaobjects.deleteDefinition(request.params.id!, seen !== null && /^\d+$/.test(seen) ? Number(seen) : -1);
+        await metaobjects.deleteDefinition(request.params.id!, seen !== null && /^\d+$/.test(seen) ? Number(seen) : -1, actorOf(request));
         return { deleted: true };
       },
     },
@@ -587,16 +601,18 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/metaobject-definitions/:id/entries',
       permission: 'content.read',
       handle: async (request) => {
-        const { definition, entries, total } = await metaobjects.listEntries(
-          request.params.id!,
-          parseListQuery(request.query),
-        );
+        const [{ definition, entries, total }, reach] = await Promise.all([
+          metaobjects.listEntries(request.params.id!, parseListQuery(request.query)),
+          metaobjects.reachOfType(request.params.id!),
+        ]);
         return {
           definition: toDefinitionDto(definition),
           entries: entries.nodes.map((entry) => toEntryDto(definition, entry)),
           pageInfo: entries.pageInfo,
           /** Of the whole type, whatever the list was narrowed to. */
           total,
+          /** `live` or `scheduled` when readers have entries of it, or will: some changes then take the right to publish. */
+          reach,
         };
       },
     },
@@ -613,9 +629,15 @@ export function contentController(services: ContentServices): ModuleController {
           file: fileLabel,
           records: (kind, ids) => services.recordLabels.named(kind, ids),
         }, fieldReader(request));
+        const { settings } = definition;
         return {
           definition: toDefinitionDto(definition),
           entry: toEntryDto(definition, entry),
+          /** Where readers see it now, or null when they do not. */
+          previewUrl:
+            publishesPages(settings) && metaobjects.isLive(entry) && services.storefrontUrlFor
+              ? await services.storefrontUrlFor(request.storeId as string, entryPath(settings.address, entry.handle))
+              : null,
           ...named,
         };
       },
@@ -632,6 +654,7 @@ export function contentController(services: ContentServices): ModuleController {
           definitionId: String(body.definitionId ?? ''),
           handle: body.handle === undefined ? undefined : String(body.handle),
           values: fieldValuesFrom(body.values, 'values') ?? {},
+          seo: listingFrom(body.seo),
           ...(await visibilityOf(request)),
         }, actorOf(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
@@ -657,6 +680,7 @@ export function contentController(services: ContentServices): ModuleController {
         const entry = await metaobjects.updateEntry(request.params.id!, expectedVersion(request), {
           values: fieldValuesFrom(body.values, 'values'),
           handle: body.handle === undefined ? undefined : String(body.handle),
+          seo: listingFrom(body.seo),
           createRedirect: yesNo(body, 'createRedirect'),
           ...(await visibilityOf(request)),
         }, actorOf(request));
@@ -668,12 +692,12 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/metaobjects/:id',
       permission: 'content.manage',
       handle: async (request) => {
-        await metaobjects.deleteEntry(request.params.id!);
+        await metaobjects.deleteEntry(request.params.id!, actorOf(request));
         return { deleted: true };
       },
     },
     ...entryIndexRoutes(services),
-    ...entryHistoryRoutes(services),
+    ...entryHistoryRoutes(services, toEntryDto, async (request) => (await visibilityOf(request)).templateSuffix),
     ...entryImportRoutes(services),
     ...entryPageRoutes(services),
   ]);

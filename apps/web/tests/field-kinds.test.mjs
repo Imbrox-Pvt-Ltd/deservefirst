@@ -127,7 +127,7 @@ const type = {
 };
 const openType = async (more = {}) => {
   leave = await mount(element(source('components/MetaobjectDefinitionDetail.tsx').MetaobjectDefinitionDetail, {
-    handle: 'shop', definition: type, entries: [], total: 2, contentTypes: [], canDefine: true, canAdd: true,
+    handle: 'shop', definition: type, entries: [], total: 2, contentTypes: [], canDefine: true, canAdd: true, canPublish: true, reach: 'live',
     hidden: [{ key: 'old', name: 'old', type: 'single_line_text', records: 2 }],
     pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null }, ...more,
   }));

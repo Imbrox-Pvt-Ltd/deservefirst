@@ -19,6 +19,7 @@ import {
   type RouteDefinition,
   type RouteRequest,
 } from '../../../core/http/controller';
+import { publishRight } from '../../../core/entity-toolkit';
 import { seoRoutes } from '../../../core/http/seo-routes';
 import { translationRoutes } from '../../../core/http/translation-routes';
 import {
@@ -107,7 +108,7 @@ const toBlogDto = (blog: Blog, seo: { title: string | null; description: string 
 
 export const actorOf = (request: RouteRequest): Actor => ({
   userId: request.context.userId,
-  canPublish: request.context.permissions.includes('content.publish'),
+  ...publishRight(request.context),
   ...fieldReader(request),
 });
 
@@ -123,7 +124,7 @@ const POST_FIELDS = [
 ];
 const BLOG_FIELDS = ['title', 'handle', 'commentPolicy', 'templateSuffix', 'seo', 'fields'];
 
-function listingFrom(value: unknown): BlogInput['seo'] {
+export function listingFrom(value: unknown): BlogInput['seo'] {
   if (value === undefined) return undefined;
   if (typeof value !== 'object' || value === null) {
     throw new ContentInvariantError('seo', 'must hold a title and a description', 'content.field.unknown', { field: 'seo' });
@@ -340,7 +341,7 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
       path: '/blog_posts/:id',
       permission: 'content.manage',
       handle: async (request) => {
-        await blogPosts.delete(request.params.id!);
+        await blogPosts.delete(request.params.id!, actorOf(request));
         return { deleted: true };
       },
     },
@@ -405,7 +406,7 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
         };
       },
       read: (_request, id) => blogPosts.seoFor(id),
-      write: (_request, id, fields) => blogPosts.saveSeo(id, fields),
+      write: (request, id, fields) => blogPosts.saveSeo(id, fields, actorOf(request)),
     }),
     /** This post in the store's other languages (**B53-005**). */
     ...translationRoutes({
@@ -413,7 +414,8 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
       readPermission: 'content.read',
       writePermission: 'content.manage',
       read: (_request, id, locale) => blogPosts.translationsFor(id, locale),
-      write: (_request, id, locale, values, revisions) => blogPosts.saveTranslations(id, locale, values, revisions),
+      write: (request, id, locale, values, revisions) =>
+        blogPosts.saveTranslations(id, locale, values, actorOf(request), revisions),
     }),
 
     // --- blogs ---------------------------------------------------------------
@@ -445,22 +447,23 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
       status: 201,
       handle: async (request) => {
         const input = blogInput(request);
-        return oneBlog(await blogs.create({ ...input, title: input.title ?? '' }, fieldReader(request)));
+        return oneBlog(await blogs.create({ ...input, title: input.title ?? '' }, actorOf(request)));
       },
     },
     {
       method: 'PATCH',
       path: '/blogs/:id',
       permission: 'content.manage',
-      handle: async (request) =>
-        oneBlog(
+      handle: async (request) => {
+        return oneBlog(
           await blogs.update(
             request.params.id!,
             versionOf(request),
             blogInput(request, ['version', 'createRedirect', 'createPostRedirects']),
-            fieldReader(request),
+            actorOf(request),
           ),
-        ),
+        );
+      },
     },
     {
       /**
@@ -471,9 +474,11 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
       path: '/blogs/:id',
       permission: 'content.manage',
       handle: async (request) => {
-        await blogs.delete(request.params.id!, {
-          moveTo: request.query.get('moveTo')?.trim() || undefined,
-        });
+        await blogs.delete(
+          request.params.id!,
+          { moveTo: request.query.get('moveTo')?.trim() || undefined },
+          publishRight(request.context),
+        );
         return { deleted: true };
       },
     },
@@ -486,7 +491,8 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
         return { title: blog.title, description: '', url: `/blogs/${blog.handle}` };
       },
       read: (_request, id) => blogs.seoFor(id),
-      write: (_request, id, fields) => blogs.saveSeo(id, fields),
+      write: (request, id, fields) =>
+        blogs.saveSeo(id, fields, publishRight(request.context)),
     }),
     /** This blog in the store's other languages (**B55-005**). */
     ...translationRoutes({
@@ -494,7 +500,8 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
       readPermission: 'content.read',
       writePermission: 'content.manage',
       read: (_request, id, locale) => blogs.translationsFor(id, locale),
-      write: (_request, id, locale, values, revisions) => blogs.saveTranslations(id, locale, values, revisions),
+      write: (request, id, locale, values, revisions) =>
+        blogs.saveTranslations(id, locale, values, publishRight(request.context), revisions),
     }),
   ];
 }

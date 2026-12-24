@@ -17,6 +17,7 @@
 
 import type { EntityDeclaration, ResourceDefinition } from '@deservefirst/contracts';
 
+import type { Reach } from '../../../core/entity-toolkit';
 import { resolveToolkit } from '../../../core/entity-toolkit/toolkit';
 import { Query, asText, col, escapeLikeTerm, like, or, type Condition } from '../../../core/query';
 import type { QueryExecutor } from '../../../core/list-engine';
@@ -51,9 +52,21 @@ interface Place {
 export interface UsageSpec {
   readonly kind: UsageKind;
   readonly table: string;
-  readonly title: string;
+  /** The columns a record is named by: the first that is not empty is shown. */
+  readonly titles: readonly string[];
   readonly parent: string | null;
   readonly places: readonly Place[];
+  /** What says whether readers see the record, when it can be a draft. */
+  readonly state?: readonly string[];
+}
+
+/** Anything that is not known to be hidden is taken as shown. */
+function reachOf(row: Readonly<Record<string, unknown>>): Reach {
+  const later = (value: unknown) =>
+    value !== null && value !== undefined && new Date(value as string | Date).getTime() > Date.now();
+  if (row.status === 'draft') return row.scheduled_at ? 'scheduled' : 'draft';
+  if (row.status === undefined) return 'always';
+  return later(row.published_at) ? 'scheduled' : 'live';
 }
 
 const snake = (name: string): string => name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
@@ -62,7 +75,7 @@ const snake = (name: string): string => name.replace(/[A-Z]/g, (letter) => `_${l
 export const PREFERENCES_USAGE: UsageSpec = {
   kind: 'preferences',
   table: 'storefront_preferences',
-  title: 'home_title',
+  titles: ['home_title'],
   parent: null,
   places: [
     {
@@ -117,9 +130,12 @@ export function usageSpecsFrom(
     specs.push({
       kind: kind ?? 'other',
       table: entity.tableName,
-      title: ['title', 'name', 'handle'].find(has) ?? 'id',
+      titles: ['title', 'name', 'displayName', 'handle'].filter(has).map(snake),
       parent: has('blogId') ? 'blog_id' : entity.name === 'MetaobjectEntry' ? 'definition_id' : null,
       places,
+      ...(has('status')
+        ? { state: ['status', 'publishedAt', 'scheduledAt'].filter(has).map(snake) }
+        : {}),
     });
   }
   return specs;
@@ -205,7 +221,7 @@ export class SqlFileUsageSource implements UsageSource {
       const query = this.query
         .forStore(storeId)
         .table<Record<string, unknown>>(this.spec.table)
-        .select(...new Set(['id', this.spec.title, ...(this.spec.parent ? [this.spec.parent] : [])]))
+        .select(...new Set(['id', ...this.spec.titles, ...(this.spec.parent ? [this.spec.parent] : []), ...(this.spec.state ?? [])]))
         .whereIn('id', ids.slice(from, from + BATCH))
         .whereNull('deleted_at');
       for (const row of await query.get()) {
@@ -214,7 +230,8 @@ export class SqlFileUsageSource implements UsageSource {
             kind: this.kind,
             id: String(row.id),
             parentId: this.spec.parent ? String(row[this.spec.parent] ?? '') || null : null,
-            title: String(row[this.spec.title] ?? ''),
+            title: String(this.spec.titles.map((column) => row[column]).find(Boolean) ?? ''),
+            reach: reachOf(row),
             file,
           });
         }

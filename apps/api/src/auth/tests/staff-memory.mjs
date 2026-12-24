@@ -111,14 +111,22 @@ export function staffMemory(over = {}) {
       state.memberships.some((m) => m.userId === userId && m.status === 'pending'),
     invitations: async () =>
       state.memberships
-        .filter((m) => m.status === 'pending')
-        .map((m) => ({ membershipId: m.id, userId: m.userId, status: 'pending', storeIds: [m.storeId] })),
-    closeInvitation: async (membershipId) => {
+        .filter((m) => m.status === 'pending' || m.status === 'undelivered')
+        .map((m) => ({
+          membershipId: m.id, userId: m.userId, status: m.status, storeIds: [m.storeId], wholeOrganization: false,
+          roleId: state.assignments.find((entry) => entry.userId === m.userId)?.roleId ?? null,
+        })),
+    closeInvitation: async (membershipId, as = 'revoked') => {
       const { userId, link } = state.memberships.find((m) => m.id === membershipId);
-      for (const seat of open({ id: link, userId })) seat.status = 'revoked';
-      await records.clearRoles(userId, 'everywhere');
+      for (const seat of open({ id: link, userId })) seat.status = as;
+      if (as === 'revoked') await records.clearRoles(userId, 'everywhere');
       const token = state.tokens.find((entry) => entry.id === link);
       if (token?.status === 'pending') token.status = 'revoked';
+    },
+    replaceUndelivered: async (userId) => {
+      for (const seat of state.memberships) {
+        if (seat.userId === userId && seat.status === 'undelivered') seat.status = 'ended';
+      }
     },
     saveLink: async (link) => void state.tokens.push({ ...link, purpose: 'invitation', status: 'pending' }),
     spendLink: async (id) => {

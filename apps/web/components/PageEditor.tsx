@@ -25,7 +25,7 @@ import {
   deletePage, duplicatePage, restorePage, type PageVisibilityChange,
 } from '../app/actions/content-admin';
 import {
-  contentToShow, listingForm, pageVisibility, plainText, REDIRECT_CHOICE_READY,
+  contentToShow, listingForm, pageVisibility, plainText, REDIRECT_CHOICE_READY, rightsOver,
   type ContentRights, type ListingForm, type PageHistoryEntry, type SavedRevision, type StoreClock, type VisibilityValue,
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
@@ -90,7 +90,7 @@ export function PageEditor({
   translations,
   templates,
   clock,
-  rights,
+  rights: given,
   history,
   revisions,
   fields,
@@ -122,17 +122,24 @@ export function PageEditor({
   const [deleting, setDeleting] = useState(false);
 
   const own = useFieldData('page', fields);
-
+  const rights = rightsOver(
+    given,
+    record?.status === 'published' ? 'live' : record?.scheduledAt ? 'scheduled' : 'draft',
+  );
   const locked = pending || !rights.manage;
   const dirty = differs(form, base);
   const leave = useLeave();
   const set = (patch: Partial<PageForm>) => setForm((current) => ({ ...current, ...patch }));
-  const { withRestored, ...kept } = useKeptForm(own, base, form, RICH);
+  const { withRestored, nameLater, ...kept } = useKeptForm(own, base, form, RICH);
   const { offer } = useDeviceDraft<Record<string, unknown>>({
     kind: 'page',
     record: record?.id ?? null,
     ...kept,
-    onRestore: (restored) => setForm((current) => withRestored(current, restored)),
+    locked: !rights.manage,
+    onRestore: (restored) => {
+      setForm((current) => withRestored(current, restored));
+      nameLater(restored);
+    },
   });
   const live = record?.status === 'published';
 
@@ -182,7 +189,7 @@ export function PageEditor({
       if (!result.ok || !result.data) return setRefusal(result);
 
       setRemoved(result.data.removedFromBody ?? []);
-      own.saved();
+      own.saved(result.data.id);
       settle(formOf(result.data, form.listing, clock.timeZone));
       contentWasEdited();
       // Still pending until the saved page's own screen is there, so nothing is typed into this one.
@@ -240,9 +247,11 @@ export function PageEditor({
                     url: `${storePaths.page(handle, record.id)}/preview`,
                     external: true,
                   }]),
+              ...(given.manage
+                ? [{ content: t('page.duplicate'), onAction: duplicate, disabled: pending }]
+                : []),
               ...(rights.manage
                 ? [
-                    { content: t('page.duplicate'), onAction: duplicate, disabled: pending },
                     { content: t('cms.page.delete'), destructive: true, onAction: () => setDeleting(true), disabled: pending },
                   ]
                 : []),
@@ -257,6 +266,7 @@ export function PageEditor({
         outOfDate={after.outOfDate}
         removed={removed}
         readOnly={!rights.manage}
+        locked={rights.locked}
         onSave={save}
         onDiscard={() => {
           setForm(base);
