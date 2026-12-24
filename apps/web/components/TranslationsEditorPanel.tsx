@@ -22,6 +22,7 @@
  * Layer: web.
  */
 
+import { isRichTextBlank } from '@deservefirst/contracts';
 import {
   Banner,
   BlockStack,
@@ -280,6 +281,11 @@ export function TranslationsEditorPanel({
               : explain(result),
         );
         return;
+      }
+      // The answer is what is stored now. Words that are not in it were not saved, whatever it calls itself.
+      const stored = textsOf(result.data);
+      if (sent.some(({ field }) => !isRichTextBlank(values[field] ?? '') && !stored[field])) {
+        return setError(t('product.translations.failed'));
       }
       setStale(false);
       // Typed while it was being saved: that is not stored yet.
