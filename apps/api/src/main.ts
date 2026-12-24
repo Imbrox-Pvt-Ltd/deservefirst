@@ -1286,7 +1286,13 @@ async function start(): Promise<void> {
     const context = await contextFor(request as never);
     const body = (request.body ?? {}) as Record<string, unknown>;
 
-    await platform.verification.requestPasswordReset(String(body.email ?? ''));
+    const email = String(body.email ?? '');
+    await platform.verification.admitPasswordReset(email);
+    // Not waited for: looking an address up, and writing to it, take longer for
+    // one that exists, and the clock would say what the answer does not.
+    void platform.verification.requestPasswordReset(email).catch((error: unknown) => {
+      console.error('[auth] a password reset was not started', error);
+    });
     return success(
       { sent: true, message: 'If that address has an account, a reset link is on its way.' },
       { requestId: context.requestId },

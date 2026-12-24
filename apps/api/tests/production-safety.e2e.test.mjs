@@ -217,9 +217,14 @@ describe('a production API', { skip: SKIP }, () => {
 /** The same steps where they are meant to work, or the test above proves nothing. */
 async function takeOver(api) {
   assert.equal((await post(api, '/auth/forgot-password', { email: OPERATOR })).status, 200);
-  const mailbox = await fetch(`${api.url}/${V}/dev/mail?limit=50`);
-  if (mailbox.status !== 200) return false;
-  const token = /reset-password\?token=([\w-]+)/.exec(JSON.stringify(await mailbox.json()))?.[1];
+  let token;
+  // The letter follows the answer.
+  for (let tries = 0; !token && tries < 40; tries++) {
+    const mailbox = await fetch(`${api.url}/${V}/dev/mail?limit=50`);
+    if (mailbox.status !== 200) return false;
+    token = /reset-password\?token=([\w-]+)/.exec(JSON.stringify(await mailbox.json()))?.[1];
+    if (!token) await new Promise((resolve) => setTimeout(resolve, 50));
+  }
   assert.ok(token);
   return (await post(api, '/auth/reset-password', { token, password: 'a-new-passphrase-entirely' })).status === 200;
 }

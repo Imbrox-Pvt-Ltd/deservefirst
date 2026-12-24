@@ -2634,6 +2634,8 @@ export const EN: Catalogue = {
   'auth.reset.sent': 'If that address has an account, a reset link is on its way.',
   'banner.email.why': 'Confirming {email} is how you can reset your password later.',
   'mail.error.disabled': 'Email is turned off on this platform, so nothing was sent.',
+  'mail.error.tooMany':
+    'Several emails were already sent to this address. Look in its inbox and spam folder, or try again in {minutes} min.',
   'webhooks.deliveries.title': 'Recent deliveries',
   'webhooks.deliveries.empty': 'Nothing has been sent yet.',
   'webhooks.deliveries.singular': 'delivery',

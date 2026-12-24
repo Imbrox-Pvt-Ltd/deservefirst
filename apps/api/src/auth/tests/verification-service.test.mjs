@@ -18,8 +18,8 @@ import { hashToken } from '../../../dist/auth/domain/index.js';
 
 const NOW = new Date('2026-08-07T12:00:00Z');
 
-function harness({ users = [{ id: 'u1', email: 'ada@example.test' }] } = {}) {
-  const state = { tokens: [], passwords: {}, verified: {}, revoked: [], audits: [], ids: 0 };
+function harness({ users = [{ id: 'u1', email: 'ada@example.test' }], wait = 0 } = {}) {
+  const state = { tokens: [], passwords: {}, verified: {}, revoked: [], audits: [], counted: [], ids: 0 };
 
   const repo = {
     async create(token) { state.tokens.push({ ...token }); },
@@ -54,6 +54,7 @@ function harness({ users = [{ id: 'u1', email: 'ada@example.test' }] } = {}) {
     now: () => NOW,
     baseUrl: () => 'https://accounts.example.test',
     brandName: () => 'DeserveFirst',
+    mailWait: async (purpose, email) => { state.counted.push(`${purpose} ${email}`); return wait; },
     revokeAllSessions: async (userId) => { state.revoked.push(userId); return 3; },
     audit: async (event) => { state.audits.push(event); },
   });
@@ -99,19 +100,36 @@ test('an unknown address is still audited, without a user id', async () => {
   assert.equal(event.userId, null);
 });
 
-test('asking twice leaves exactly one live link', async () => {
+test('asking again does not end the link somebody already has', async () => {
   const h = harness();
   await h.service.requestPasswordReset('ada@example.test');
   const first = h.linkToken();
   await h.service.requestPasswordReset('ada@example.test');
 
-  // Otherwise a mailbox accumulates working keys.
-  const live = h.state.tokens.filter((t) => t.status === 'pending');
-  assert.equal(live.length, 1);
-  await assert.rejects(
-    () => h.service.resetPassword({ token: first, password: 'a-perfectly-fine-passphrase' }),
-    /no longer valid/,
-  );
+  // Anybody can ask for a reset of anybody, and would keep the owner out.
+  await h.service.resetPassword({ token: first, password: 'a-perfectly-fine-passphrase' });
+  assert.ok(h.state.passwords.u1);
+});
+
+test('a second confirmation ends the first, which only its owner can ask for', async () => {
+  const h = harness();
+  await h.service.sendVerification('u1');
+  await h.service.sendVerification('u1');
+  assert.deepEqual(h.state.tokens.map((token) => token.status), ['revoked', 'pending']);
+});
+
+test('an address that was written to too often is left alone, known or not', async () => {
+  const h = harness({ wait: 90 });
+  const refusal = { reason: 'mail.error.tooMany', params: { minutes: 2 } };
+  await assert.rejects(h.service.admitPasswordReset(' Ada@Example.test '), refusal);
+  await assert.rejects(h.service.admitPasswordReset('nobody@example.test'), refusal);
+  await assert.rejects(h.service.sendVerification('u1'), refusal);
+  // By the address itself, however it was typed.
+  assert.deepEqual(h.state.counted, [
+    'password-reset ada@example.test', 'password-reset nobody@example.test', 'email-verification ada@example.test',
+  ]);
+  assert.equal(h.mailer.recent().length, 0);
+  assert.equal(h.state.tokens.length, 0);
 });
 
 test('a reset link burns on use', async () => {
