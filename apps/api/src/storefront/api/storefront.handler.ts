@@ -1751,9 +1751,6 @@ export class StorefrontHandler {
         localised = moved.inLanguage;
         destination = `${address}${asSent(tagged)}${query === undefined ? '' : `?${query}`}`;
       }
-    } else if (destination !== null && new URLSearchParams(input.query).has('page') && (await own(path))) {
-      // The list is here and only shorter. A rule for its address is asleep.
-      destination = null;
     }
 
     if (destination !== null) {
@@ -2242,8 +2239,6 @@ export class StorefrontHandler {
      * language, no prefix, no alternates.
      */
     route?: LocaleRoute,
-    /** Drawn once already: its list ends before the page that was asked for. */
-    pastTheEnd = false,
   ): Promise<StorefrontResponse> {
     const elsewhere = await this.elsewhere(store, { kind: 'page', input, path, formState, route });
     if (elsewhere) return elsewhere;
@@ -2316,10 +2311,7 @@ export class StorefrontHandler {
      */
     const publicOrigin = originOf(input, shop.domain);
 
-    /** Where the longest list on the page ends. The theme says how many a page holds. */
-    let lastPage = 0;
     const engineContext: RenderContext = defaultContext({
-      paged: (last) => { lastPage = Math.max(lastPage, last); },
       currency: shop.currency as never,
       timeZone: shop.timeZone,
       ...assetBases(publicOrigin),
@@ -2452,12 +2444,10 @@ export class StorefrontHandler {
 
     // Built before the engine, because the drops become its globals.
     // The store with its catalogue already in this language — see above.
-    const scoped = await this.scopeFor(
+    const { scope, found, suffix, contentType } = await this.scopeFor(
       { ...store, data }, match, drops, budget, shop, input, access, view, personal,
       { locale, prefix, languages },
     );
-    const { scope, suffix, contentType } = scoped;
-    const found = scoped.found && !pastTheEnd;
     // Whatever was asked for is not here, so the tab must not say only whose site it is.
     if (!found) scope.page_title = shopperMessage(locale, 'storefront.pageNotFound');
 
@@ -2620,15 +2610,6 @@ export class StorefrontHandler {
         }),
       },
     });
-
-    /**
-     * `?page=999` shows the last page, which would then be one page under any
-     * number of addresses, each naming itself canonical. Entry lists know their
-     * length beforehand; of these only the theme knows how many a page holds.
-     */
-    if (found && lastPage > 0 && listPage > lastPage && ['blog', 'collection'].includes(match.pageType)) {
-      return this.renderPage(store, input, path, formState, route, true);
-    }
 
     if (!page.templatePath) {
       // The theme has no template for this page type at all.
@@ -3711,12 +3692,9 @@ export class StorefrontHandler {
 
         const suffix = type.settings.listTemplateSuffix;
         const asPage = await this.drawnAsPage(store, match, type.type, suffix);
-        const wanted = { order: type.settings.order, limit: ENTRIES_PER_PAGE, offset: (page - 1) * ENTRIES_PER_PAGE };
-        // Every page of a list answers, and the one after the last does not: an
-        // endless row of empty pages is what a crawler follows for ever.
-        const { entries, total } =
-          asPage || page > 1 ? await data.entriesOf(type.id, wanted) : { entries: [], total: 0 };
-        if (page > 1 && page > (asPage ? Math.ceil(total / ENTRIES_PER_PAGE) : total)) return { scope: base, found: false };
+        const wanted = { order: type.settings.order, limit: ENTRIES_PER_PAGE, offset: (Math.min(page, 1_000_000) - 1) * ENTRIES_PER_PAGE };
+        // A theme's own list template reads the page itself.
+        const { entries, total } = asPage ? await data.entriesOf(type.id, wanted) : { entries: [], total: 0 };
 
         const seo = await withSeo('metaobject_definitions', type.id, { title: listTitleOf(type), description: '' });
         return {
@@ -3731,6 +3709,8 @@ export class StorefrontHandler {
                     listPage(type, { entries, page, pages: Math.ceil(total / ENTRIES_PER_PAGE) }, localeState.prefix, {
                       previous: shopperMessage(activeLocale, 'storefront.list.previous'),
                       next: shopperMessage(activeLocale, 'storefront.list.next'),
+                      first: shopperMessage(activeLocale, 'storefront.list.first'),
+                      empty: shopperMessage(activeLocale, 'storefront.list.empty'),
                     }),
                     drops,
                   ),

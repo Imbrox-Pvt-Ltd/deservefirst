@@ -101,13 +101,13 @@ test('a loop gives fifty, and the merchant is told only when a theme reads to th
   assert.equal(few.budget.cut, false);
 });
 
-test('paging reads one page, a hundred at most, and past the end shows the last', async () => {
+test('paging reads one page, a hundred at most, and past the end shows none', async () => {
   const { render, calls, budget } = store([typeRow('recipe')], many('recipe', 230));
   const list = (by) => `{% paginate metaobjects.recipe.values by ${by} %}{{ metaobjects.recipe.values.size }} {{ metaobjects.recipe.values.first.title.value }} {{ paginate.pages }} {{ paginate.items }} {{ paginate.current_page }}{% endpaginate %}`;
   assert.equal(await render(list(24), { page: 2 }), '24 T24 10 230 2');
   assert.deepEqual(calls.filter(([name]) => name === 'list').map(([, , slice]) => [slice.limit, slice.offset]), [[24, 24]]);
   assert.equal(await render(list(250)), '100 T0 3 230 1');
-  assert.equal(await render(list(100), { page: 9999 }), '30 T200 3 230 3');
+  assert.equal(await render(list(100), { page: 9999 }), '0  3 230 9999');
   assert.equal(budget.cut, false);
 });
 

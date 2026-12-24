@@ -147,6 +147,8 @@ const EN: Catalogue = {
   'storefront.error.noRequests': 'This store cannot take requests yet.',
   'storefront.error.emailRequired': 'A valid email address is required to send this request.',
   'storefront.error.requestEmpty': 'There is nothing in this request to send.',
+  'storefront.list.empty': 'Nothing has been published here yet.',
+  'storefront.list.first': 'Back to the first page',
   'storefront.list.previous': 'Previous page',
   'storefront.list.next': 'Next page',
   'storefront.value.yes': 'Yes',
@@ -323,6 +325,8 @@ const FR: Catalogue = {
   'storefront.error.emailRequired':
     'Une adresse e-mail valide est requise pour envoyer cette demande.',
   'storefront.error.requestEmpty': 'Cette demande ne contient rien à envoyer.',
+  'storefront.list.empty': 'Rien n’a encore été publié ici.',
+  'storefront.list.first': 'Retour à la première page',
   'storefront.list.previous': 'Page précédente',
   'storefront.list.next': 'Page suivante',
   'storefront.value.yes': 'Oui',

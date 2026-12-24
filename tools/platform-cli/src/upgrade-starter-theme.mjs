@@ -70,6 +70,7 @@ export const SHIPPED = {
     'c7d17e3ec5636980561131c141c42bccc098dbcc',
     'b400bce510d5c25eeaff44cf1840c4372f3969fc',
     '695fd7071179cfca9d964443f3fbb919cea9f938',
+    '68f9d7a04684622b6c8abd64ce816b5b2a8e0362',
   ],
   'locales/fr.json': [
     '23479bb80e69c332a846b3691f129fdaf3cbeb6e',
@@ -77,9 +78,14 @@ export const SHIPPED = {
     '674776f5b9733fc18790a363dc6eddbe57a92c29',
     '303c73ffff9aa676db2586a797bb00455326ebe7',
     '6035369cb44743f93da07971bcefb3ab8621c0eb',
+    'eb0adfe52c2b26b13322c77ad428e2776c63d0bc',
   ],
-  'snippets/comments.liquid': ['136bdf327e8a70319e8925cb49ad1bd1b9e09470'],
+  'snippets/comments.liquid': [
+    '136bdf327e8a70319e8925cb49ad1bd1b9e09470',
+    '04986823393b3b77ce1993584486da99670cc0db',
+  ],
   'snippets/form-messages.liquid': ['cf88edb105f13b42c9580ddf13d74f4754382be8'],
+  'snippets/pagination.liquid': ['336365d29c1e48bbfc057fb4c5af02e677de2254'],
   'snippets/post-card.liquid': ['e58a83d805bad51052e919e35f55621fc55a39aa'],
   'templates/404.liquid': [
     'e4c174ce947da3084b79d5d6f6d0c26e28e8d439',

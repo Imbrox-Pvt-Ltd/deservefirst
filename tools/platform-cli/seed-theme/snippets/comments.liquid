@@ -18,7 +18,7 @@
         <div class="comment-content">{{ comment.content }}</div>
       </article>
     {% endfor %}
-    {% if paginate.pages > 1 %}
+    {% if paginate.previous or paginate.next %}
       <nav class="comment-pages">
         {% if paginate.previous %}<a rel="prev" href="{{ paginate.previous.url | escape }}">{{ 'blogs.comments.previous' | t }}</a>{% endif %}
         {% if paginate.next %}<a rel="next" href="{{ paginate.next.url | escape }}">{{ 'blogs.comments.next' | t }}</a>{% endif %}
