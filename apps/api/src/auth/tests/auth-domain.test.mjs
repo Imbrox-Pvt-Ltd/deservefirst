@@ -167,6 +167,12 @@ test('a login flow may only move along declared steps', () => {
 test('device labels are readable', () => {
   assert.equal(describeDevice(null), 'Unknown device');
   assert.match(describeDevice('Mozilla/5.0 (Macintosh) Chrome/120.0'), /Chrome on macOS/);
+  // Each of these carries the name of another as well.
+  const phone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15';
+  assert.equal(describeDevice(`${phone} Version/18.1 Mobile/15E148 Safari/604.1`), 'Safari on iOS');
+  assert.equal(describeDevice(`${phone} CriOS/131.0 Mobile/15E148 Safari/604.1`), 'Chrome on iOS');
+  assert.equal(describeDevice('Mozilla/5.0 (Linux; Android 15) Chrome/131.0 Mobile Safari/537.36'), 'Chrome on Android');
+  assert.equal(describeDevice('Mozilla/5.0 (Windows NT 10.0) Chrome/131.0 Safari/537.36 Edg/131.0'), 'Edge on Windows');
 });
 
 // --- identity rules ---------------------------------------------------------

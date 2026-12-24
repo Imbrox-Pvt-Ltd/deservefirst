@@ -12,6 +12,7 @@ import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
 import { DatabaseAddressError, isDatabaseUnavailable } from './core/database';
 import { actingAs } from './core/lasting-access';
+import { credentialOf } from './core/tenant-context/credential';
 import {
   BusyError, LARGE_BODY_BYTES, LargeBodies, OPENED_STORE_HEADER, OtherStoreError, WORTH_A_TURN,
   answerBrokenRequest, assertTextFits, brokenOff, discardRest, endIfTooSlow, errorStatusOf, inTurn,
@@ -1741,8 +1742,9 @@ async function start(): Promise<void> {
   });
 
   /** Asks a signed-in person's password. An unlocked computer is no place to guess it. */
+  const passwordAgainBucket = (userId: string) => `auth:password-again:${userId}`;
   const withPasswordAgain = async <T>(userId: string, work: () => Promise<T>): Promise<T> => {
-    const bucket = `auth:password-again:${userId}`;
+    const bucket = passwordAgainBucket(userId);
     await platform.rateLimiter.enforce(bucket, rateLimitBuckets.passwordAgain);
     const result = await work();
     await platform.rateLimiter.refund(bucket, rateLimitBuckets.passwordAgain);
@@ -1773,6 +1775,57 @@ async function start(): Promise<void> {
     return success(result, { requestId: context.requestId });
   });
 
+
+  /**
+   * Where this person is signed in, and a new password while signed in.
+   *
+   * `requireUser` lets in nobody but a person with a session, so there is one.
+   */
+  const ownSession = (context: RequestContext) => ({
+    userId: context.userId as UserId,
+    sessionId: (credentialOf(context) as { readonly sessionId: string }).sessionId,
+  });
+
+  app.get(`/${API_VERSION}/auth/sessions`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const { userId, sessionId } = ownSession(context);
+    return success(await platform.devices.list(userId, sessionId), { requestId: context.requestId });
+  });
+
+  app.post(`/${API_VERSION}/auth/sessions/:id/revoke`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const { userId, sessionId } = ownSession(context);
+    const { id } = request.params as { id: string };
+    await actingAs(context, () => platform.devices.signOut(userId, sessionId, id));
+    return success({ revoked: true }, { requestId: context.requestId });
+  });
+
+  app.post(`/${API_VERSION}/auth/sessions/revoke-others`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const { userId, sessionId } = ownSession(context);
+    const revoked = await actingAs(context, () => platform.devices.signOutOthers(userId, sessionId));
+    return success({ revoked }, { requestId: context.requestId });
+  });
+
+  app.post(`/${API_VERSION}/auth/me/password`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const text = (key: string) => (typeof body[key] === 'string' ? body[key] : '');
+
+    const changed = await actingAs(context, () =>
+      platform.devices.changePassword(
+        { ...ownSession(context), current: text('currentPassword'), next: text('newPassword') },
+        // Never given back, also when it was right: each change sends a letter.
+        () => platform.rateLimiter.enforce(passwordAgainBucket(context.userId as string), rateLimitBuckets.passwordAgain),
+      ),
+    );
+    setSessionCookie(reply, platform.sealSession(changed.sessionId), changed.expiresAt);
+    return success({ revoked: changed.revoked }, { requestId: context.requestId });
+  });
 
   /**
    * Creating a store.
