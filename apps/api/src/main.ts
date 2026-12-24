@@ -67,7 +67,7 @@ import {
   type MetaobjectEntry,
   type Page,
 } from './modules/content/domain';
-import { bootstrap, newRequestId } from './composition-root';
+import { bootstrap } from './composition-root';
 import { generateOpenApi } from './describe';
 import { openSessionCookie } from './auth/infrastructure';
 import { AuthController, deviceLabelFor, platformTenancyRoutes, signupPolicyRoutes } from './auth/api';
@@ -76,6 +76,7 @@ import { partnerPermissionsFor, reasonFor, sentenceFor } from './auth/domain';
 import { FINISH_MS, endsWithin, gracefulStop } from './core/graceful-stop';
 import { askedAddress, askedText, matchedRoute, namesAnotherHost } from './core/http/asked-address';
 import { OpenRequests } from './core/http/open-requests';
+import { requestIdFrom } from './core/http/request-id';
 import { assertRouteIsNamed, isAdminApi, modulesBehind, type MountedFor } from './core/http/route-modules';
 import { rateLimitBuckets } from './core/rate-limit/rate-limiter';
 import { queryCost } from './core/rate-limit/query-cost';
@@ -429,8 +430,8 @@ async function start(): Promise<void> {
     };
 
     const base = {
-      requestId: header('x-request-id') ?? request.id ?? newRequestId(),
-      correlationId: header('x-correlation-id') ?? request.id ?? newRequestId(),
+      requestId: requestIdFrom(request.headers['x-request-id'], request.id),
+      correlationId: requestIdFrom(request.headers['x-correlation-id'], request.id),
       actorType: 'user' as const,
       businessEntityId: null,
       partnerId: null,
@@ -4392,7 +4393,7 @@ async function start(): Promise<void> {
   // --- error shape ----------------------------------------------------------
 
   app.setErrorHandler((error: unknown, request, reply) => {
-    const requestId = (request.headers['x-request-id'] as string) ?? request.id;
+    const requestId = requestIdFrom(request.headers['x-request-id'], request.id);
     const status = errorStatusOf(error);
     const name = (error as { name?: string }).name ?? 'Error';
     const message = (error as { message?: string }).message ?? 'Unknown error';
