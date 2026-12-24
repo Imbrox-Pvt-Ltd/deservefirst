@@ -2293,6 +2293,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      locale,
       timeZone: shop.timeZone,
       ...assetBases(publicOrigin),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
@@ -3885,6 +3886,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      locale,
       timeZone: shop.timeZone,
       ...assetBases(recommendationOrigin),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
@@ -3975,6 +3977,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      locale,
       timeZone: shop.timeZone,
       ...assetBases(originOf(input, shop.domain)),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
@@ -4082,6 +4085,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      locale,
       timeZone: shop.timeZone,
       ...assetBases(originOf(input, shop.domain)),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
