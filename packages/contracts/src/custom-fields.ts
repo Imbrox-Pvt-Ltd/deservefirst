@@ -100,9 +100,10 @@ export function fieldKeyFrom(name: string): string {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^[^a-z]+|_+$/g, '')
+    // One underscore at most, wherever there is one.
+    .replace(/^[^a-z]+|_$/g, '')
     .slice(0, CUSTOM_FIELD_LIMITS.identifier)
-    .replace(/_+$/g, '');
+    .replace(/_$/, '');
 }
 
 /** A definition as every screen and the API pass it. */

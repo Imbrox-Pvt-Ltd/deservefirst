@@ -4810,6 +4810,7 @@ export class StorefrontHandler {
     const localised =
       route.prefix === '' ? null : await redirectFor(table, `${route.prefix}${page}`, '', live.translated);
     const moved = localised ?? (await redirectFor(table, page, '', live.own));
+    // pattern-from: one of the two words named above.
     const last = moved === null ? null : new RegExp(`^(?:/[a-z]{2,3}(?:-[a-z0-9]+)?)?/${under}/([^/?#]+)$`, 'i').exec(moved)?.[1];
     if (!last || (under === 'pages' && !(await store.data.contentTypeAt(handleInPath(last))))) return text(404, 'Not found');
     return {

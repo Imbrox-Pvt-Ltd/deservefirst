@@ -1683,6 +1683,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       const found = new Map<string, readonly string[]>();
       if (!(await moduleState.isEnabledForStore(storeId as StoreId, 'files'))) return found;
       const library = new SqlFileRepository(executor, storeId, dialect);
+      // slow-pattern: our own configuration, never a request.
       const origin = storageConfig.publicBaseUrl.replace(/\/+$/, '');
       const here = `/files/${storeId}/`;
       for (const name of names) {
