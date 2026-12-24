@@ -51,7 +51,6 @@ export const SHIPPED = {
     '5088d4a306f3870c704f5237d3d6dbb7b51ee92c',
   ],
   'config/settings_data.json': [
-    'd13ef875eb86707c05efc97ee96b070d5032f7f8',
     '6ff14ca75295b4550592921e83808ef656a378b0',
   ],
   'config/settings_schema.json': [
