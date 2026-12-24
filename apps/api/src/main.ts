@@ -39,7 +39,7 @@ import {
   success,
   withRequestContext,
 } from './core';
-import { boundaryOf, cookieValue, listsOf, parseMultipartAll, requestTokenFrom } from './storefront/domain';
+import { boundaryOf, cookieValue, listsOf, parseMultipartAll, requestTokenFrom, scriptPolicyWarning } from './storefront/domain';
 import { preferredLocale, ResponseEncoder } from './storefront/api';
 import { renderLimitPage, shopperMessage } from './storefront/application';
 import { AccessDeniedError, denialDetail } from './auth/application';
@@ -276,6 +276,8 @@ async function start(): Promise<void> {
         'sign-in limit. Set it to the addresses of both.',
     );
   }
+  const openToScripts = scriptPolicyWarning(process.env);
+  if (platformEnv(process.env.NODE_ENV) === 'production' && openToScripts) console.warn(openToScripts);
   /** What a browser is shown before any store or theme is known. */
   const brokenPage = (status: number, acceptLanguage: string | null): string => {
     const locale = preferredLocale(acceptLanguage);
