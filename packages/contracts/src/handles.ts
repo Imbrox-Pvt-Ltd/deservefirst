@@ -39,6 +39,8 @@ const OTHER = '(?![\\p{Script=Latin}\\p{Default_Ignorable_Code_Point}0-9\\u02b0-
 // pattern-from: OTHER, written above. So are the next two.
 const HAS_OTHER = new RegExp(OTHER, 'u');
 const INVISIBLE = /\p{Default_Ignorable_Code_Point}+/gu;
+/** Without the characters nobody sees: zero width, direction marks, tag letters. */
+export const withoutInvisible = (text: string): string => text.replace(INVISIBLE, '');
 /** Accents, except on a letter that is kept, where й is not и. */
 // pattern-from: OTHER.
 const LATIN_MARKS = new RegExp(`((?:${OTHER})\\p{M}+)|[\\u0300-\\u036f]+`, 'gu');
@@ -66,7 +68,7 @@ export function handleFrom(text: string, limit: number = HANDLE_LENGTH): string 
   const latin = text.replace(/[øØđĐðÐłŁæÆœŒßẞþÞıİ]/g, (letter) => NOT_COMPOSED[letter]!).replace(/[\u00b5\u2126]/g, ' ');
   const simple = simplified(latin);
   // Joiners and direction marks inside a word of another script part nothing.
-  const visible = HAS_OTHER.test(simple) ? simple.replace(INVISIBLE, '') : simple;
+  const visible = HAS_OTHER.test(simple) ? withoutInvisible(simple) : simple;
   const handle = visible
     .replace(LATIN_MARKS, (_, kept?: string) => kept ?? '')
     .toLowerCase()

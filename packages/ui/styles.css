@@ -2090,6 +2090,11 @@ html.df-scheme-dark .dfp-main .df-card {
 }
 
 /* A screen in no frame: its heading stands over its cards, not at the window's edge. */
+/* Also behind a notice that stands above the page. */
+body:has(.df-alone) {
+  background: var(--df-surface);
+}
+
 .df-alone {
   min-height: 100dvh;
   background: var(--df-surface);

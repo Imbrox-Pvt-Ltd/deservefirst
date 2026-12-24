@@ -2098,7 +2098,8 @@ export const EN: Catalogue = {
   'partner.error.region': 'Choose a state or region of this country.',
   'partner.error.email': 'Enter an email address like name@example.com.',
   'partner.error.phone': 'Enter a phone number with digits, such as +1 555 010 0199.',
-  'partner.error.link': 'Enter an address that starts with https://.',
+  'partner.error.linkedin': 'Enter an address on linkedin.com that starts with https://.',
+  'partner.error.facebook': 'Enter an address on facebook.com or fb.com that starts with https://.',
   'partner.error.changed':
     'Somebody changed these settings while you were typing. Copy what you need, then reload the page.',
   'partnerStart.signedInAs': 'Logged in as {email}.',

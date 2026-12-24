@@ -83,6 +83,8 @@ describe('a partner organization', { concurrency: 1 }, () => {
       ['countryCode', 'ZZ'], ['countryCode', 'Canada'], ['region', 'CA'], ['contactEmail', 'not-an-address'],
       ['phone', 'call me'], ['phone', '----- ()'], ['jobTitle', 'x'.repeat(101)], ['city', 'a\nb'], ['city', { a: 1 }],
       ['focus', 'spying'], ['linkedinUrl', 'http://www.linkedin.com/x'], ['linkedinUrl', 'javascript:alert(1)'],
+      ['city', 'a\u0085b'],
+      ['linkedinUrl', 'https://127.0.0.1/'], ['linkedinUrl', 'https://linkedin.com.evil.test/'], ['facebookUrl', 'https://evilfacebook.com/'],
       ['facebookUrl', 'https://me:secret@facebook.com/'], ['facebookUrl', `https://facebook.com/${'x'.repeat(255)}`],
     ]) {
       const answer = await owner('PATCH', `/partners/${id}`, { profile: { [field]: value }, version: before.data.version });
@@ -95,6 +97,22 @@ describe('a partner organization', { concurrency: 1 }, () => {
     assert.equal(moved.reason, 'partner.error.region');
     assert.equal((await owner('POST', '/partners', { name: 'x'.repeat(300) })).status, 422);
     assert.deepEqual((await owner('GET', `/partners/${id}`)).data, before.data);
+  });
+
+  test('keeps no character nobody sees, and still reads one kept before', async (t) => {
+    if (!api) return t.skip();
+    const older = { city: 'La\u202eval', linkedin_url: 'https://old.example/me' };
+    const made = await owner('POST', '/partners', { name: 'Kept', profile: { city: 'Mont\u200bréal\u202e' } });
+    const read = async () => (await owner('GET', `/partners/${made.data.id}`)).data;
+    assert.equal((await read()).profile.city, 'Montréal');
+    await pool.query('UPDATE partners SET city = ?, linkedin_url = ? WHERE id = ?', [older.city, older.linkedin_url, made.data.id]);
+    const { profile, version } = await read();
+    assert.deepEqual([profile.city, profile.linkedinUrl], [older.city, older.linkedin_url]);
+    // The free website is a web address and nothing else.
+    for (const websiteUrl of ['javascript:alert(1)', 'data:text/html,x', 'ftp://example.com/']) {
+      assert.equal((await owner('PATCH', `/partners/${made.data.id}`, { websiteUrl, version })).status, 422, websiteUrl);
+    }
+    assert.equal((await owner('PATCH', `/partners/${made.data.id}`, { websiteUrl: 'http://example.com/', version })).status, 200);
   });
 
   test('is changed by its owner, and by nobody who read it before that', async (t) => {
