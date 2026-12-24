@@ -15,6 +15,7 @@ import { useId } from 'react';
 
 import { Banner, BlockStack, Text, useLocale, useTranslate } from '@deservefirst/ui';
 
+import { formatMerchantDate } from '../../app/format-merchant-date';
 import type { AddressChoice as Choice, HeldThings } from '../../app/actions/confirm-address';
 
 const CHOICES = ['keep', 'fresh'] as const;
@@ -36,7 +37,7 @@ export function AddressChoice({
   const t = useTranslate();
   const id = useId();
   // UTC, so the server and the browser write the same day.
-  const day = new Intl.DateTimeFormat(useLocale(), { dateStyle: 'long', timeZone: 'UTC' });
+  const locale = useLocale();
 
   return (
     <BlockStack gap="300">
@@ -47,7 +48,7 @@ export function AddressChoice({
             <Text as="p" key={index}>
               <strong>{store.name}</strong>
               <br />
-              {t('auth.choice.made', { date: day.format(new Date(store.createdAt)) })}
+              {t('auth.choice.made', { date: formatMerchantDate(store.createdAt, locale, { timeZone: 'UTC' }) ?? '' })}
               {' · '}
               {t(peopleKey(store.otherPeople), { count: store.otherPeople })}
             </Text>
