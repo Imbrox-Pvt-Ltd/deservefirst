@@ -319,9 +319,13 @@ export class SqlWebhookDeliveryRepository implements WebhookDeliveryRepository {
     });
   }
 
-  async findById(id: string) {
-    const row = await this.acrossStores().where('id', id).first();
-    return row ? this.toDomain(row) : null;
+  async findInStore(storeId: StoreId, id: string): Promise<WebhookDelivery | null> {
+    const row = await this.query
+      .forStore(storeId as unknown as string)
+      .table<DeliveryRow>('webhook_deliveries')
+      .where('id', id)
+      .first();
+    return row ? this.toDomain(row).delivery : null;
   }
 
   /**

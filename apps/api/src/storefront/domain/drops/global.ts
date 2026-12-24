@@ -16,8 +16,10 @@
  */
 
 import { defineDrop, dropList, type DropFactory, pending, type DropContext } from './define';
-import { policyDrop, type PolicyRow } from './content';
 import { asSent } from '../redirects';
+import {
+  articleDrop, blogDrop, policyDrop, type ArticleRow, type BlogRow, type PolicyRow,
+} from './content';
 import { safeUrl } from '../safe-url';
 import { escapeVisitorText } from '../comment-form';
 
@@ -80,6 +82,8 @@ export interface LinkRow {
 
 export interface LinklistRow {
   readonly handle: string;
+  /** What it was called before; a theme may still say so. */
+  readonly earlier?: readonly string[];
   readonly title: string;
   readonly links: readonly LinkRow[];
 }
@@ -226,6 +230,22 @@ export const shopDrop = defineDrop<ShopRow>('shop', {
    */
   money_format: (shop) => moneyFormatFor(shop.currency),
   money_with_currency_format: (shop) => `${moneyFormatFor(shop.currency)} ${shop.currency}`,
+
+  /**
+   * Ours, not SC's: the newest posts of every blog, for a home page nobody has
+   * chosen a blog for. A theme that guessed a handle went empty at a rename.
+   */
+  newest_articles: async (_shop, context) => {
+    const load = context.load.newestArticles as
+      | (() => Promise<readonly ArticleRow[]>)
+      | undefined;
+    return dropList(articleDrop, (await load?.()) ?? [], context);
+  },
+  /** The store's blogs, the first made first. Ours too. */
+  blogs: async (_shop, context) => {
+    const load = context.load.allBlogs as (() => Promise<readonly BlogRow[]>) | undefined;
+    return dropList(blogDrop, (await load?.()) ?? [], context);
+  },
 
   products_count: (_shop, context) =>
     (context.load.productCount as (() => number) | undefined)?.() ?? 0,

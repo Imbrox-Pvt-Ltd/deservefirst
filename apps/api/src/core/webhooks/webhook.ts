@@ -71,6 +71,17 @@ export class WebhookError extends Error {
   }
 }
 
+/** Another store's delivery is answered like one that never was. */
+export class DeliveryNotFoundError extends Error {
+  readonly status = 404;
+  readonly code = 'not_found';
+  readonly reason = 'webhooks.error.deliveryGone';
+  constructor() {
+    super('This delivery is no longer in the list. Reload the page.');
+    this.name = 'DeliveryNotFoundError';
+  }
+}
+
 /** Give up after this many attempts and dead-letter the delivery. */
 export const MAX_ATTEMPTS = 6;
 

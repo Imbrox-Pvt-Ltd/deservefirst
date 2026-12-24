@@ -144,7 +144,7 @@ test('each field is translated as what it is, and only what was typed is sent', 
     entries: [
       { field: 'handle', source: 'ann', value: '', outdated: false },
       { field: 'values.name', source: 'Ann', value: 'Anne', outdated: true },
-      { field: 'values.bio', source: '<p>Bakes &amp; writes</p>', value: '', outdated: false },
+      { field: 'values.bio', source: '<p>Bakes &amp; writes</p>', value: '', outdated: false, revision: 'r0' },
     ],
   };
   api(() => words);
@@ -152,11 +152,11 @@ test('each field is translated as what it is, and only what was typed is sent', 
   const shown = one('TranslationsPanel').entries;
   assert.deepEqual(shown.map(({ label }) => label), ['article.field.handle', 'Name', 'Bio']);
   assert.deepEqual(shown.map(({ input }) => Boolean(input)), [false, false, true]);
-  assert.equal(shown[2].source, 'Bakes & writes');
+  assert.deepEqual([shown[2].source, shown[2].rich], ['<p>Bakes &amp; writes</p>', true]);
   await act(() => shown[2].input.props.onChange('<p>Pain</p>'));
   await press('product.translations.save');
   assert.deepEqual(writes().map(({ path, body }) => [path, body]), [
-    ['/content/metaobjects/e/translations', { locale: 'fr', values: { 'values.bio': '<p>Pain</p>' } }],
+    ['/content/metaobjects/e/translations', { locale: 'fr', values: { 'values.bio': '<p>Pain</p>' }, revisions: { 'values.bio': 'r0' } }],
   ]);
 });
 

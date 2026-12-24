@@ -28,6 +28,7 @@ import {
   publicName,
   publishesPages,
   sanitiseRichText,
+  withParagraphs,
   type Connection,
   type ContentToShow,
   type ContentTypeSettings,
@@ -51,6 +52,7 @@ import {
   type EntityTranslations,
   type PublishRight,
   type Reach,
+  type TranslationRevisions,
   type SeoFields,
   type SeoPort,
   type StoreLocalesPort,
@@ -110,6 +112,7 @@ import { movedKeys, restoredValues, sameValue, valuesMoved, versionValues } from
 import { cleanTranslatedBody, cleanTranslatedHandle } from './body';
 import { mergeListing } from './menu-blog-service';
 import { eachOf, type BulkResult } from './bulk';
+import { rememberHandle, type EarlierHandlesPort } from './earlier-handles';
 
 export { type BulkResult } from './bulk';
 
@@ -319,6 +322,7 @@ export class PageService {
     private readonly fields?: RecordFields,
     /** Content types answer under `/pages` too, and two things cannot share an address. */
     private readonly types?: PageAddresses,
+    private readonly earlier?: EarlierHandlesPort,
   ) {}
 
   private async wantedHandle(wanted: string): Promise<WantedHandle> {
@@ -366,6 +370,7 @@ export class PageService {
     locale: string,
     values: Readonly<Record<string, string>>,
     right: PublishRight,
+    revisions?: TranslationRevisions,
   ): Promise<EntityTranslations> {
     const page = await this.get(id);
     const address = (cleanTranslatedHandle(values).handle ?? values.handle ?? '').trim();
@@ -381,7 +386,7 @@ export class PageService {
       ...values,
       ...cleanTranslatedBody(values),
       ...cleanTranslatedHandle(values),
-    });
+    }, revisions);
     await this.announceEdit(page);
 
     const was = before.handle?.value?.trim() ?? '';
@@ -604,6 +609,10 @@ export class PageService {
     const write = (address: string) => this.repository.update({ ...next, handle: address }, expectedVersion);
     const saved = await (wanted ? writeNamed(wanted, write) : write(handle));
     if (fields) await this.fields!.write(id, fields);
+
+    if (saved.handle !== current.handle) {
+      await rememberHandle(this.earlier, right, { kind: 'page', was: current.handle, subjectId: id });
+    }
 
     /**
      * A handle change leaves a redirect behind.
@@ -972,6 +981,16 @@ export const POLICY_TRANSLATABLE_FIELDS: readonly string[] = policyResource.fiel
   .filter((field) => field.translatable)
   .map((field) => field.name);
 
+/** Both sides of the panel as they are read, whenever they were written. */
+const inParagraphs = (translations: EntityTranslations): EntityTranslations => ({
+  ...translations,
+  entries: translations.entries.map((entry) =>
+    entry.field === 'body'
+      ? { ...entry, source: withParagraphs(entry.source), value: withParagraphs(entry.value) }
+      : entry,
+  ),
+});
+
 export class PolicyService {
   constructor(
     private readonly repository: {
@@ -1001,7 +1020,7 @@ export class PolicyService {
    */
   async translationsFor(kind: string, locale?: string | null): Promise<EntityTranslations> {
     const policy = await this.written(kind);
-    return readTranslations(this.translationSubject(policy), policy.id, locale);
+    return inParagraphs(await readTranslations(this.translationSubject(policy), policy.id, locale));
   }
 
   async saveTranslations(
@@ -1009,10 +1028,17 @@ export class PolicyService {
     locale: string,
     values: Readonly<Record<string, string>>,
     right: PublishRight,
+    revisions?: TranslationRevisions,
   ): Promise<EntityTranslations> {
     assertMayChangeLive(right, 'always');
     const policy = await this.written(kind);
-    return writeTranslations(this.translationSubject(policy), policy.id, locale, values);
+    const cleaned = cleanTranslatedBody(values);
+    return inParagraphs(
+      await writeTranslations(this.translationSubject(policy), policy.id, locale, {
+        ...values,
+        ...(cleaned.body === undefined ? {} : { body: withParagraphs(cleaned.body) }),
+      }, revisions),
+    );
   }
 
   /**
@@ -1090,6 +1116,8 @@ export class PolicyService {
       const policy: Policy = existing ?? { ...blankPolicy(kind), id: '', version: 0 };
       return {
         ...policy,
+        // Typed as plain text before policies had an editor.
+        body: withParagraphs(policy.body),
         published: isPolicyPublished(policy),
         purpose: POLICY_SHAPES[kind].purpose,
       };
@@ -1114,7 +1142,10 @@ export class PolicyService {
       ...base,
       title: input.title === undefined ? base.title : input.title.trim(),
       // A policy is rendered by the theme the same way a page is.
-      body: input.body === undefined ? base.body : sanitiseRichText(input.body).html,
+      body:
+        input.body === undefined
+          ? base.body
+          : withParagraphs(sanitiseRichText(input.body, 'staffContent').html),
     };
 
     assertPolicyValid(next);

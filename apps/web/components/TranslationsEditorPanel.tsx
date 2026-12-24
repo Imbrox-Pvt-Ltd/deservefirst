@@ -35,7 +35,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { ProductTranslationsDto } from '../lib/types';
 import type { ActionResult } from '../app/actions/products';
-import { plainText } from '../lib/content-admin';
 import { ImageChooser } from './content/ImageChooser';
 import { useLanguageName } from './LanguageNames';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
@@ -48,7 +47,9 @@ export interface TranslationsEditorPanelProps {
   save(
     locale: string,
     values: Record<string, string>,
-  ): Promise<ActionResult<ProductTranslationsDto>>;
+    /** What was read, so that a change somebody else made meanwhile is not written over. */
+    revisions?: Record<string, string>,
+  ): Promise<ActionResult<ProductTranslationsDto> & { readonly field?: string }>;
   /** Renders a field's label; the entity decides what its own fields are called. */
   labelFor(field: string): string;
   /**
@@ -186,19 +187,28 @@ export function TranslationsEditorPanel({
       setNote(null);
       if (!languages.locale) return;
 
+      const sent = languages.entries.filter(
+        ({ field }) => !changedOnly || (values[field] ?? '') !== (saved[field] ?? ''),
+      );
+      const revisions = sent.flatMap(({ field, revision: was }) => (was ? [[field, was] as const] : []));
       const result = await save(
         languages.locale,
-        Object.fromEntries(
-          languages.entries
-            .map((entry) => [entry.field, values[entry.field] ?? ''] as const)
-            .filter(([field, value]) => !changedOnly || value !== (saved[field] ?? '')),
-        ),
+        Object.fromEntries(sent.map(({ field }) => [field, values[field] ?? ''])),
+        revisions.length > 0 ? Object.fromEntries(revisions) : undefined,
       );
       if (!result.ok || !result.data) {
         // A field the record no longer has: somebody else saved it meanwhile.
         const moved = result.conflict || result.reason === 'translation.field.notTranslatable';
         setStale(Boolean(moved));
-        setError(moved ? t('translation.stale') : explain(result));
+        const field = result.field?.replace(/^values\./, '');
+        const named = field && languages.entries.some((entry) => entry.field === field);
+        setError(
+          moved
+            ? t('translation.stale')
+            : named
+              ? t('translation.refused', { field: labelFor(field), reason: explain(result) })
+              : explain(result),
+        );
         return;
       }
       setStale(false);
@@ -267,6 +277,7 @@ export function TranslationsEditorPanel({
       <RichTextEditor
         key={languages.locale}
         {...shared}
+        labelHidden
         renderImagePicker={({ onSelect, onClose }) => <ImageChooser onSelect={onSelect} onClose={onClose} />}
       />
     );
@@ -280,7 +291,8 @@ export function TranslationsEditorPanel({
         entries={languages.entries.map((entry) => ({
           field: entry.field,
           label: labelFor(entry.field),
-          source: kindOf?.(entry.field) === 'rich' ? plainText(entry.source) : entry.source,
+          source: entry.source,
+          rich: kindOf?.(entry.field) === 'rich',
           input: inputFor(entry.field),
           value: values[entry.field] ?? '',
           outdated: entry.outdated,

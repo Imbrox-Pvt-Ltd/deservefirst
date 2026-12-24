@@ -19,8 +19,8 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0031; there is no 0015, 0016 or 0017
-P migrate:status     # twenty-eight applied, none changed or missing
+P migrate            # applies 0003 to 0032; there is no 0015, 0016 or 0017
+P migrate:status     # twenty-nine applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
@@ -136,7 +136,7 @@ about since is public again, and one an operator switched off stays off.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0031 on an empty database
+P migrate            # applies 0001 to 0032 on an empty database
 ```
 
 For a whole server, from nginx to backups, follow [LAUNCH.md](../../../LAUNCH.md).

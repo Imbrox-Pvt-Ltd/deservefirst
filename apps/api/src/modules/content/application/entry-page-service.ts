@@ -26,6 +26,7 @@ import {
   type EntityTranslations,
   type StoreLocalesPort,
   type TranslationPort,
+  type TranslationRevisions,
   type TranslationSubject,
 } from '../../../core/entity-toolkit';
 import {
@@ -116,6 +117,7 @@ export class EntryPageService {
     locale: string,
     sent: Readonly<Record<string, string>>,
     actor: PublishRight,
+    revisions?: TranslationRevisions,
   ): Promise<EntityTranslations> {
     const { definition, entry } = await this.metaobjects.getEntry(id);
     this.metaobjects.assertMayChange(entry, actor);
@@ -131,7 +133,7 @@ export class EntryPageService {
       }),
     );
     const before = await this.parts.entries.translations.forOwner(id, locale);
-    const saved = await writeTranslations(this.entrySubject(definition, entry), id, locale, values);
+    const saved = await writeTranslations(this.entrySubject(definition, entry), id, locale, values, revisions);
     await this.emit(CONTENT_EVENTS.entryUpdated, {
       ...entryIdentity(definition, entry),
       previousHandle: entry.handle,
@@ -156,10 +158,11 @@ export class EntryPageService {
     locale: string,
     values: Readonly<Record<string, string>>,
     actor: PublishRight,
+    revisions?: TranslationRevisions,
   ): Promise<EntityTranslations> {
     const definition = await this.metaobjects.getDefinition(id);
     await this.metaobjects.assertMayChangeType(id, actor);
-    const saved = await writeTranslations(this.typeSubject(definition), id, locale, values);
+    const saved = await writeTranslations(this.typeSubject(definition), id, locale, values, revisions);
     await this.emit(CONTENT_EVENTS.definitionUpdated, typeIdentity(definition));
     return saved;
   }

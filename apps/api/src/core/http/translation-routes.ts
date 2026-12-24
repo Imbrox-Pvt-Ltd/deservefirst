@@ -15,7 +15,7 @@
  */
 
 import { RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
-import type { EntityTranslations } from '../entity-toolkit/translation-panel';
+import type { EntityTranslations, TranslationRevisions } from '../entity-toolkit/translation-panel';
 import type { RouteDefinition, RouteRequest } from './controller';
 
 export interface TranslationRouteConfig {
@@ -46,6 +46,7 @@ export interface TranslationRouteConfig {
     id: string,
     locale: string,
     values: Readonly<Record<string, string>>,
+    revisions?: TranslationRevisions,
   ): Promise<EntityTranslations>;
 }
 
@@ -56,8 +57,7 @@ export interface TranslationRouteConfig {
  * empty value is how a merchant CLEARS a translation — losing it here would
  * turn "delete this" into "leave it alone", silently.
  */
-const valuesFrom = (body: Readonly<Record<string, unknown>>): Record<string, string> => {
-  const posted = body.values;
+const textsIn = (posted: unknown): Record<string, string> => {
   if (!posted || typeof posted !== 'object' || Array.isArray(posted)) return {};
 
   return Object.fromEntries(
@@ -92,7 +92,8 @@ export function translationRoutes(config: TranslationRouteConfig): RouteDefiniti
           request,
           request.params[config.param ?? 'id']!,
           String(request.body.locale ?? ''),
-          valuesFrom(request.body),
+          textsIn(request.body.values),
+          textsIn(request.body.revisions),
         ),
     },
   ];

@@ -414,8 +414,8 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
       readPermission: 'content.read',
       writePermission: 'content.manage',
       read: (_request, id, locale) => blogPosts.translationsFor(id, locale),
-      write: (request, id, locale, values) =>
-        blogPosts.saveTranslations(id, locale, values, actorOf(request)),
+      write: (request, id, locale, values, revisions) =>
+        blogPosts.saveTranslations(id, locale, values, actorOf(request), revisions),
     }),
 
     // --- blogs ---------------------------------------------------------------
@@ -500,8 +500,8 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
       readPermission: 'content.read',
       writePermission: 'content.manage',
       read: (_request, id, locale) => blogs.translationsFor(id, locale),
-      write: (request, id, locale, values) =>
-        blogs.saveTranslations(id, locale, values, publishRight(request.context)),
+      write: (request, id, locale, values, revisions) =>
+        blogs.saveTranslations(id, locale, values, publishRight(request.context), revisions),
     }),
   ];
 }

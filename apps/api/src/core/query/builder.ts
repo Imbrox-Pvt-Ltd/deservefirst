@@ -94,6 +94,7 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
   private sharedLock = false;
   /** The tenant this query is confined to, if its table is scoped. */
   private scope: { readonly column: string; readonly value: string } | null = null;
+  private joinScope: ((table: string) => { readonly column: string; readonly value: string } | null) | null = null;
 
   constructor(
     private readonly runner: QueryRunner,
@@ -139,6 +140,22 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
     this.scope = { column, value };
     this.where(column, value);
     return this;
+  }
+
+  /**
+   * Confines what is joined, by the same rule as the table it is joined to.
+   *
+   * Called by `Query.table()`. In the ON and not the WHERE, so that a left join
+   * still answers for the row that has nothing on the other side.
+   */
+  joinsScopedBy(scopeOf: (table: string) => { readonly column: string; readonly value: string } | null): this {
+    this.joinScope = scopeOf;
+    return this;
+  }
+
+  private confined(table: string, on: Condition, alias: string | undefined): Condition {
+    const scope = this.joinScope?.(table);
+    return scope ? and(compare(col(`${alias ?? table}.${scope.column}`), '=', scope.value), on) : on;
   }
 
   // --- shaping ------------------------------------------------------------
@@ -192,12 +209,12 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
   }
 
   join(table: string, on: Condition, alias?: string): this {
-    this.joins.push({ kind: 'INNER', table, alias, on });
+    this.joins.push({ kind: 'INNER', table, alias, on: this.confined(table, on, alias) });
     return this;
   }
 
   leftJoin(table: string, on: Condition, alias?: string): this {
-    this.joins.push({ kind: 'LEFT', table, alias, on });
+    this.joins.push({ kind: 'LEFT', table, alias, on: this.confined(table, on, alias) });
     return this;
   }
 
@@ -296,8 +313,13 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
    * is positional — the outer and inner lists would interleave in the wrong
    * order. Sharing the context means there is one binder and one order, which
    * is the same guarantee the top-level statement already has.
+   *
+   * Only the binder is shared. A bare column is this statement's own: under the
+   * outer one's alias, the tenant predicate confined the outer table a second
+   * time and this one not at all.
    */
-  compileInto(context: CompileContext): string {
+  compileInto(outer: CompileContext): string {
+    const context: CompileContext = { ...outer, qualify: this.qualify };
 
     // Compiled in the order the finished statement reads. This ordering IS the
     // guarantee that bind order matches textual order.
