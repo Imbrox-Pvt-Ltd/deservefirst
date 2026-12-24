@@ -31,6 +31,7 @@ import { apiFetch } from '../../../lib/api';
 import { storeNavigation, type StoreNavigation } from '../../../lib/navigation-read';
 import { isNoAnswer } from '../../../lib/unreachable';
 import { unreadMessages } from '../../../lib/unread-messages';
+import { waitingComments } from '../../../lib/waiting-comments';
 import { readSession } from '../../../lib/stores';
 
 export default async function StoreLayout({
@@ -126,6 +127,11 @@ export default async function StoreLayout({
     navigationUnread = isNoAnswer(error);
   }
 
+  const [messages, comments] = await Promise.all([
+    unreadMessages(session.permissions),
+    waitingComments(session.permissions),
+  ]);
+
   const shell = (
     <AdminShell
       handle={handle}
@@ -137,7 +143,8 @@ export default async function StoreLayout({
       // cannot open is not shown to them at all.
       permissions={session.permissions}
       access={navigation.access}
-      counts={{ messages: await unreadMessages(session.permissions) }}
+      counts={{ messages }}
+      waiting={{ messages, comments }}
     >
       {/* Above the screen rather than inside it, so it is on every page until
           it is dealt with, and no screen has to remember to render it. */}

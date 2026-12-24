@@ -291,6 +291,8 @@ export function EntityList<T extends { id: string }>({
       columns.map((column) => ({
         id: column.field,
         sortable: column.sortable,
+        // A picture before the title does not name anything.
+        names: column.field !== 'image',
         /**
          * Run through the translator, like the view tabs in `ListScreen`.
          *

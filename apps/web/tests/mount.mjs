@@ -137,6 +137,8 @@ const kit = {
   useListState: () => ({ query: { filters: [], sort: null, text: '', columns: [] } }),
   createTranslator: () => say,
   useAction: (run) => ({ pending: false, run }),
+  // Not a component: a stand-in with hooks in it must not run inside a memo.
+  composeNavigation: () => [],
   themeMeta: { platformName: 'Platform' },
   color: (token) => token,
   Layout: Object.assign(recorder('Layout'), { Section: recorder('Section') }),
