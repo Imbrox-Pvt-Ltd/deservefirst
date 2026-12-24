@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 
-import { act, all, api, element, mount, one, source, window } from './mount.mjs';
+import { act, all, api, element, mount, one, source, toasts, window } from './mount.mjs';
 
 const { DraftsOf } = source('components/platform/DeviceDraft.tsx');
 const { UnsavedGuardProvider } = source('components/platform/UnsavedGuard.tsx');
@@ -115,6 +115,21 @@ test('after a reload everything may go back, except over new typing or by a read
   assert.deepEqual(sortDraft(draft, saved, { body: 'New typing' }), { safe: {}, behind: { body: 'Mine' } });
   assert.deepEqual(sortDraft(draft, saved, saved, true), { safe: {}, behind: { body: 'Mine' } });
   assert.deepEqual(sortDraft({ ...draft, reloaded: false }, saved, saved), { safe: {}, behind: { body: 'Mine' } });
+});
+
+test('a saved policy is said once it is saved, and not when it was refused', async () => {
+  toasts.length = 0;
+  await open(policy('refund'));
+  await press('settings.policies.write');
+  await act(() => editor('refund').onChange('<p>Mine</p>'));
+  answer = { ok: false, conflict: true, reason: 'state.staleWrite' };
+  await press('settings.policies.save');
+  await settled();
+  assert.deepEqual(toasts, []);
+  answer = { ok: true, data: { title: 'refund', body: '<p>Mine</p>', version: 2 } };
+  await press('settings.policies.save');
+  await settled();
+  assert.deepEqual(toasts, ['state.saved']);
 });
 
 test('a colleague’s version read again beside my typing does not become the one I name', async () => {

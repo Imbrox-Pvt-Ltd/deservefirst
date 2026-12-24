@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 
-import { act, all, api, asked, element, mount, one, source } from './mount.mjs';
+import { act, all, api, asked, element, mount, one, source, toasts } from './mount.mjs';
 
 const { permissionGroups, withItsView } = source('lib/permission-groups.ts');
 const { roleAt } = source('lib/roles.ts');
@@ -78,6 +78,17 @@ test('deleting asks first, and a refusal is said on the screen that is still the
   await act(() => one('Modal').primaryAction.onAction());
   assert.equal(asked.at(-1).path, '/auth/organization/roles/r1/delete');
   assert.equal(one('Banner').children, 'organization.roles.error.inUse {"count":2}');
+});
+
+test('a made role is said once it is made, and not when it was refused', async () => {
+  toasts.length = 0;
+  await open({ role: null, copyOf: role });
+  api(() => { throw { status: 422, refused: { code: 'invalid', detail: 'x', reason: 'organization.roles.error.gone' } }; });
+  await save();
+  assert.deepEqual(toasts, []);
+  api(() => ({ id: 'r2' }));
+  await save();
+  assert.deepEqual(toasts, ['state.saved']);
 });
 
 test('an address names a role, a new one or a copy; an unknown one is none', () => {
