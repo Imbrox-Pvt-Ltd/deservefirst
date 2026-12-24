@@ -100,12 +100,21 @@ describe('used once', { skip: SKIP, concurrency: 1, timeout: 1_500_000 }, () => 
     const [row] = await rows('SELECT recovery_code_hashes AS codes FROM users WHERE id = ?', [person.id]);
     return (typeof row.codes === 'string' ? JSON.parse(row.codes) : row.codes).length;
   };
+  const opened = new Set();
+  /** The link in a letter not read before. It may be sent after the answer. */
   const tokenTo = async (email, path) => {
-    const { data } = ok(await ask(owner, 'GET', '/dev/mail?limit=100'));
-    const letter = data.messages.map((entry) => JSON.stringify(entry))
-      .find((text) => text.includes(email) && text.includes(`${path}?token=`));
-    assert.ok(letter, `no ${path} letter to ${email}`);
-    return /token=([A-Za-z0-9_-]+)/.exec(letter)[1];
+    for (const until = Date.now() + 15_000; Date.now() < until; await new Promise((resolve) => setTimeout(resolve, 100))) {
+      const { data } = ok(await ask(owner, 'GET', '/dev/mail?limit=100'));
+      const token = data.messages.map((entry) => JSON.stringify(entry))
+        .filter((text) => text.includes(email) && text.includes(`${path}?token=`))
+        .map((text) => /token=([A-Za-z0-9_-]+)/.exec(text)[1])
+        .find((found) => !opened.has(found));
+      if (token) {
+        opened.add(token);
+        return token;
+      }
+    }
+    return assert.fail(`no new ${path} letter to ${email}`);
   };
 
   before(async () => {
@@ -271,10 +280,12 @@ describe('used once', { skip: SKIP, concurrency: 1, timeout: 1_500_000 }, () => 
 
   // -------------------------------------------------------------- mailed links
 
+  /** Somebody new each round: one address is not sent letters without end. */
+  const nameOf = (what, round) => `${what}-${round.replace(' ', '-')}`;
+
   test('a confirmation link confirms once', async () => {
-    const person = await signUp('confirmation');
     await rounds(async (round) => {
-      ok(await post('/auth/resend-verification', {}, person.cookie));
+      const person = await signUp(nameOf('confirmation', round));
       const token = await tokenTo(person.email, '/verify-email');
       const answers = await times(5, () => post('/auth/verify-email', { token }, person.cookie));
       assert.deepEqual(statuses(answers), [200, 400, 400, 400, 400], round);
@@ -283,9 +294,9 @@ describe('used once', { skip: SKIP, concurrency: 1, timeout: 1_500_000 }, () => 
   });
 
   test('a reset link sets one password', async () => {
-    const person = await signUp('reset');
-    ok(await post('/auth/verify-email', { token: await tokenTo(person.email, '/verify-email') }, person.cookie));
     await rounds(async (round) => {
+      const person = await signUp(nameOf('reset', round));
+      ok(await post('/auth/verify-email', { token: await tokenTo(person.email, '/verify-email') }, person.cookie));
       ok(await post('/auth/forgot-password', { email: person.email }));
       const token = await tokenTo(person.email, '/reset-password');
       const password = (n) => `another-passphrase-${n}`;
@@ -301,7 +312,7 @@ describe('used once', { skip: SKIP, concurrency: 1, timeout: 1_500_000 }, () => 
     const { data } = ok(await ask(owner, 'GET', '/auth/organization/users'));
     const roleId = data.roles.find((role) => role.preset === 'content-editor').id;
     await rounds(async (round) => {
-      const email = `hired-${round.replace(' ', '-')}-${run}@builder.test`;
+      const email = `${nameOf('hired', round)}-${run}@builder.test`;
       ok(await post('/auth/organization/invitations', { email, roleId, storeIds: [US] }, owner));
       const token = await tokenTo(email, '/invitation');
       const answers = await times(5, (n) =>
