@@ -9,6 +9,9 @@
 export * from './primitives';
 export * from './navigation';
 export * from './components/icons';
+export { useWindowTitle } from './components/window-title';
+export type { FrameAlert } from './components/AlertsPanel';
+export type { SearchGroupOfHits } from './components/SearchDialog';
 export * from './components/AdminFrame';
 export * from './components/PartnerFrame';
 export * from './components/StreamedContent';
@@ -19,6 +22,7 @@ export * from './theme/tokens';
 export * from './theme/color-scheme';
 export * from './theme/ColorSchemeProvider';
 export * from './templates/use-list-state';
+export * from './templates/own-views';
 export * from './templates/ListScreen';
 export * from './templates/DetailScreen';
 export * from './templates/CreateScreen';

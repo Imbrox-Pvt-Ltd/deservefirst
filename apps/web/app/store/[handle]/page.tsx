@@ -26,14 +26,12 @@ export default keepOpen(async function StoreHome({ params }: { params: Promise<{
   const session = read.kind === 'session' ? read.session : null;
   const store = session?.stores.find((entry) => entry.handle === handle);
 
-  let widgets: DashboardWidgetDto[] = [];
+  let widgets: DashboardWidgetDto[] | null = null;
   try {
     const response = await apiFetch<DashboardWidgetDto[]>('/platform/dashboard/home');
     widgets = response.data;
   } catch {
-    // An empty dashboard is still a usable admin; the nav is the point of this
-    // screen for a merchant who is on their way somewhere else.
-    widgets = [];
+    // The rest of the admin works without it; the screen says that it could not be read.
   }
 
   const may = (permission: string) => session?.permissions.includes(permission) ?? false;
