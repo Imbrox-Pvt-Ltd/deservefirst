@@ -98,6 +98,7 @@ import {
   PublishError,
   TEMPLATE_MODULES,
   documentKindOf,
+  readThemeJson,
   suffixOf,
   templatesInOrder,
 } from './storefront/domain';
@@ -2402,7 +2403,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           .filter((path) => documentKindOf(path) === 'group')
           .sort()
           .map(async (path) => {
-            const file = JSON.parse((await source.read(path)) ?? '{}') as { name?: string; type?: string };
+            const file = readThemeJson((await source.read(path)) ?? '{}') as { name?: string; type?: string };
             return {
               path,
               type: file.type ?? '',

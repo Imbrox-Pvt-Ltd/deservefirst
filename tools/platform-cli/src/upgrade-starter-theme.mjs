@@ -229,9 +229,13 @@ function withMissingWords(own, current) {
     return mine;
   };
   try {
-    const words = JSON.parse(String(own));
+    // A translation file may hold comments, and is saved without them.
+    const { readThemeJson } = require(
+      join(import.meta.dirname, '../../../apps/api/dist/storefront/domain/index.js'),
+    );
+    const words = readThemeJson(String(own));
     if (!isGroup(words)) return null;
-    const filled = fill(words, JSON.parse(String(current)));
+    const filled = fill(words, readThemeJson(String(current)));
     return added ? Buffer.from(`${JSON.stringify(filled, null, 2)}\n`) : null;
   } catch {
     return null;

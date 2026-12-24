@@ -36,7 +36,7 @@ test('each file is named with its line and its reason, whether a page uses it or
     'snippets/c.liquid': '{% sparkle %}',
     'snippets/d.liquid': '{% assign %}',
     'snippets/e.liquid': '{% form "contact" %}',
-    'templates/page.json': '{\n  "sections": {},\n}',
+    'templates/page.json': '{\n  "sections": {}\n  "order": []\n}',
     'assets/other.liquid': '{% if',
     'assets/theme.json': '{',
   }), [

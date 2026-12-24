@@ -51,6 +51,15 @@ test('an edited translation keeps its words and gains only the missing ones', ()
   assert.deepEqual([plan.merged, plan.edited], [['locales/fr.json'], ['locales/en.default.json']]);
 });
 
+test('an edited translation with a comment in it gains the missing words too', () => {
+  const plan = planUpgrade(
+    new Map([['templates/x.liquid', edited], ['locales/fr.json', Buffer.from('/* top */ { "a": "à // moi", }')]]),
+    new Map([['locales/fr.json', Buffer.from('{ "a": "x", "b": "neuf" }')]]),
+  );
+  assert.deepEqual(plan.merged, ['locales/fr.json']);
+  assert.deepEqual(JSON.parse(plan.files.get('locales/fr.json')), { a: 'à // moi', b: 'neuf' });
+});
+
 test('a comment form that was not there before is reported, one that was is not', () => {
   const form = Buffer.from("{% form 'new_comment', article %}{% endform %}");
   const withForm = Buffer.from(`${HEADER}{% render 'comments' %}`);

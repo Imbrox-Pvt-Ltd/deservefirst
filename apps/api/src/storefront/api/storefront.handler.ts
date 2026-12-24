@@ -193,7 +193,7 @@ import {
   imageUrl,
 } from '../engine';
 import { SETTING_RECORDS, SettingRecords } from '../application/setting-records';
-import { contentTypeDrop, entryLoaders, metaobjectsDrop, referenceBudget, resolveLinkSettings, type ThemeProblem } from '../domain';
+import { contentTypeDrop, entryLoaders, metaobjectsDrop, referenceBudget, readThemeJson, resolveLinkSettings, type ThemeProblem } from '../domain';
 import { randomUUID } from 'node:crypto';
 
 import { contentTypePath } from '@deservefirst/contracts';
@@ -3017,7 +3017,7 @@ export class StorefrontHandler {
       const file = localeFileFor(await store.theme.list('locales'), locale);
       if (file) {
         const contents = await store.theme.read(`locales/${file}`);
-        if (contents) loaded = flattenTranslations(JSON.parse(contents));
+        if (contents) loaded = flattenTranslations(readThemeJson(contents));
       }
     } catch {
       // Malformed JSON in one locale file must not take the storefront down.
@@ -3046,7 +3046,7 @@ export class StorefrontHandler {
       const contents = await store.theme.read('config/settings_data.json');
       if (contents) {
         loaded = resolveLinkSettings(
-          resolveColorSettings(resolveThemeSettings(JSON.parse(contents))),
+          resolveColorSettings(resolveThemeSettings(readThemeJson(contents))),
           this.options.linkSchemes ?? [],
         );
       }

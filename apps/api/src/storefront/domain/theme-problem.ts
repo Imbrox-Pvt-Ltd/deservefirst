@@ -8,6 +8,8 @@
  * Layer: domain (pure).
  */
 
+import { ThemeJsonError, readThemeJson } from './theme-json';
+
 export interface ThemeProblem {
   readonly file: string;
   readonly line: number | null;
@@ -82,16 +84,15 @@ export function readThemeProblem(message: string, file: string, unreadable: bool
 /** What is wrong with a JSON file of a theme, or null. */
 export function jsonProblem(file: string, source: string): ThemeProblem | null {
   try {
-    JSON.parse(source);
+    readThemeJson(source);
     return null;
   } catch (error) {
-    const said = (error as Error).message;
-    const position = /at position (\d+)/.exec(said)?.[1];
+    if (!(error instanceof ThemeJsonError)) throw error;
     return {
       file,
-      line: position === undefined ? null : source.slice(0, Number(position)).split('\n').length,
+      line: error.line,
       kind: 'syntax',
-      reason: `it is not valid JSON (${quoted(said)})`,
+      reason: `it is not valid JSON (${quoted(error.message)})`,
       key: 'themes.problem.json',
       params: {},
     };
