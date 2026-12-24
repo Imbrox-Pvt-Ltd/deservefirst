@@ -877,6 +877,8 @@ const NOT_COPY_ON_A_SCREEN = new Set([
   'taxSource',
   // Layout the order breakdown uses: `columns="1fr auto"`.
   'columns',
+  // Where typed text is kept on the device: `keep={`menu:${id}`}`.
+  'keep',
 ]);
 
 test('a finished screen declares its words under EVERY name, not just the known ones', () => {
@@ -2211,7 +2213,6 @@ test('every labelKey a component declares has an entry in BOTH catalogues', () =
     'products.status.draft',
     'products.archive.action',
     'page.visibility.publish',
-    'stores.type.clientTransfer',
     'nav.partner.stores',
     'nav.section.apps',
   ]) {

@@ -19,23 +19,28 @@ import {
   BlockStack, Card, Layout, Page, Select, TextField, useTranslate,
 } from '@deservefirst/ui';
 
-import { deleteBlog, saveBlog, saveTranslations } from '../app/actions/content-admin';
+import { deleteBlog, readListing, readTranslations, saveBlog, saveTranslations } from '../app/actions/content-admin';
 import { readBlogTranslations } from '../app/actions/content-editing';
 import {
-  listingForm, REDIRECT_CHOICE_READY, type BlogRecord, type ContentRights, type ListingForm,
+  changedListing, listingForm, REDIRECT_CHOICE_READY, type BlogRecord, type ContentRights, type ListingForm,
   rightsOver,
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
 import { fieldForm, fieldsPatch, type FieldValues } from '../lib/custom-field-form';
+import { tellForm, type KeptLabels } from '../lib/kept-words';
+import type { Part } from '../lib/part-read';
 import type { PageSeoDto, ProductTranslationsDto } from '../lib/types';
+import { useListing } from '../lib/use-listing';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
 import { SearchListingCard } from './content/SearchListingCard';
 import { TemplateCard } from './content/TemplateCard';
 import { contentWasEdited } from './content/use-fresh-list';
 import { FieldsCard, useFieldData, type FieldData } from './custom-fields/FieldsCard';
-import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useKeptForm } from './custom-fields/use-kept-form';
+import { DraftOffersPlace, useDeviceDraft } from './platform/DeviceDraft';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
+import { UnreadPart } from './UnreadPart';
 
 interface BlogForm {
   readonly title: string;
@@ -46,6 +51,15 @@ interface BlogForm {
   readonly fields: FieldValues;
 }
 
+const LABELS: KeptLabels<BlogForm> = {
+  title: 'blogs.field.title',
+  handle: 'blogs.field.handle',
+  commentPolicy: 'cms.comments.label',
+  templateSuffix: 'cms.template.label',
+};
+
+/** None of a blog's own; the store's rich fields are added to it. */
+const RICH: readonly string[] = [];
 /** What a changed address starts from, as on a post, a page and an entry: old links keep working. */
 const BOTH_REDIRECTED = { blog: true, posts: true };
 
@@ -63,11 +77,12 @@ export function BlogDetail({
   blog,
   seo,
   templates,
-  translations,
+  translations: givenTranslations,
   rights: given,
   others = [],
   postCount = null,
   fields,
+  unread = [],
 }: {
   handle: string;
   /** Null for a blog nobody has saved yet. */
@@ -82,6 +97,8 @@ export function BlogDetail({
   postCount?: number | null;
   /** The store's own fields for a blog. */
   fields?: FieldData;
+  /** What could not be read, and is said to be missing instead of drawn empty. */
+  unread?: readonly Part[];
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -90,16 +107,34 @@ export function BlogDetail({
   const [record, setRecord] = useState(blog);
   const [base, setBase] = useState(() => formOf(blog, listingForm(seo ?? blog?.seo)));
   const [form, setForm] = useState(base);
+  const [translations, setTranslations] = useState(givenTranslations);
+  const listing = useListing(blog === null, seo, (stored) => {
+    setBase((current) => ({ ...current, listing: stored }));
+    setForm((current) => ({ ...current, listing: stored }));
+  });
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [moveTo, setMoveTo] = useState('');
   const [redirects, setRedirects] = useState(BOTH_REDIRECTED);
 
-  const own = useFieldData('blog', fields);
+  const own = useFieldData('blog', fields, record?.id);
   const rights = rightsOver(given, 'always');
   const locked = pending || !rights.manage;
   const dirty = JSON.stringify(form) !== JSON.stringify(base);
-  useUnsavedChanges(dirty);
+  const { withRestored, nameLater, ...kept } = useKeptForm(own, base, form, RICH, tellForm<BlogForm>(t, LABELS, {
+    commentPolicy: (policy: string) => t(`cms.comments.${policy}`),
+  }));
+  const { offer, reload, held } = useDeviceDraft<Record<string, unknown>>({
+    kind: 'blog',
+    record: record?.id ?? null,
+    ...kept,
+    locked: !rights.manage,
+    waiting: !listing.known || own.data === null,
+    onRestore: (restored) => {
+      setForm((current) => withRestored(current, restored));
+      nameLater(restored);
+    },
+  });
   const list = `/store/${handle}/content/blogs`;
   const set = (patch: Partial<BlogForm>) => setForm((current) => ({ ...current, ...patch }));
   const errorFor = (field: string) =>
@@ -122,15 +157,15 @@ export function BlogDetail({
         ? { createRedirect: redirects.blog, createPostRedirects: redirects.posts }
         : {}),
     };
-    const listing = JSON.stringify(form.listing) !== JSON.stringify(base.listing) ? form.listing : null;
+    const listed = changedListing(form.listing, base.listing);
 
     startTransition(async () => {
       const result = await attempt(() => saveBlog(
         handle,
         record ? { id: record.id, version: record.version } : null,
         patch,
-        listing,
-      ));
+        listed,
+      ), !record);
       if (result.data) setRecord(result.data);
       if (!result.ok || !result.data) return setRefusal(result);
 
@@ -166,12 +201,10 @@ export function BlogDetail({
           setForm(base);
           setRefusal(null);
         }}
-        onReload={() => {
-          // Put back first: they were just told, and pressed Reload.
-          setForm(base);
-          setTimeout(() => window.location.reload());
-        }}
+        onReload={reload}
       >
+        {offer}
+        <DraftOffersPlace />
         <Layout>
           <Layout.Section>
             <BlockStack gap="400">
@@ -186,33 +219,38 @@ export function BlogDetail({
                   error={errorFor('title')}
                 />
               </Card>
-              <SearchListingCard
-                value={form.listing}
-                onChange={(listing) => set({ listing })}
-                address={form.handle}
-                onAddress={(next) => set({ handle: next })}
-                savedAddress={record ? base.handle : ''}
-                wasLive={record !== null}
-                path={storefrontPaths.blog('')}
-                fallbackTitle={form.title}
-                fallbackDescription=""
-                descriptionAdvice={160}
-                redirectNote={
-                  postCount
-                    ? t(postCount === 1 ? 'cms.redirect.blog.one' : 'cms.redirect.blog.many', { count: postCount })
-                    : t('cms.redirect.blog')
-                }
-                redirects={[
-                  { labelKey: 'cms.redirect.one', checked: redirects.blog, onChange: (next) => setRedirects({ ...redirects, blog: next }) },
-                  { labelKey: 'cms.redirect.posts', checked: redirects.posts, onChange: (next) => setRedirects({ ...redirects, posts: next }) },
-                ]}
-                disabled={locked}
-                readOnly={!rights.manage}
-                errorFor={errorFor}
-              />
+              {listing.known ? (
+                <SearchListingCard
+                  value={form.listing}
+                  onChange={(listing) => set({ listing })}
+                  address={form.handle}
+                  onAddress={(next) => set({ handle: next })}
+                  savedAddress={record ? base.handle : ''}
+                  wasLive={record !== null}
+                  path={storefrontPaths.blog('')}
+                  fallbackTitle={form.title}
+                  fallbackDescription=""
+                  descriptionAdvice={160}
+                  redirectNote={
+                    postCount
+                      ? t(postCount === 1 ? 'cms.redirect.blog.one' : 'cms.redirect.blog.many', { count: postCount })
+                      : t('cms.redirect.blog')
+                  }
+                  redirects={[
+                    { labelKey: 'cms.redirect.one', checked: redirects.blog, onChange: (next) => setRedirects({ ...redirects, blog: next }) },
+                    { labelKey: 'cms.redirect.posts', checked: redirects.posts, onChange: (next) => setRedirects({ ...redirects, posts: next }) },
+                  ]}
+                  disabled={locked}
+                  readOnly={!rights.manage}
+                  errorFor={errorFor}
+                />
+              ) : (
+                <UnreadPart title={t('page.seo.title')} kept={held} read={() => readListing('blogs', record!.id)} onRead={listing.take} />
+              )}
               <FieldsCard
                 handle={handle}
                 fields={own}
+                held={held}
                 value={form.fields}
                 disabled={locked}
                 onChange={(fields) => set({ fields })}
@@ -228,6 +266,13 @@ export function BlogDetail({
                   labelFor={(field) => t(`blogs.field.${field}`)}
                   read={(locale) => attempt(() => readBlogTranslations(record!.id, locale))}
                   save={(locale, values, revisions) => attempt(() => saveTranslations('blogs', record!.id, locale, values, revisions))}
+                />
+              ) : unread.includes('translations') && record ? (
+                <UnreadPart
+                  title={t('product.translations.title')}
+                  keep={`blog:${record.id}`}
+                  read={() => readTranslations('blogs', record.id)}
+                  onRead={setTranslations}
                 />
               ) : null}
             </BlockStack>

@@ -2,14 +2,14 @@
  * Web · app/verify-email/page.tsx
  * The destination of a confirmation email.
  *
- * REDEEMED ON THE SERVER, during this render, rather than by a button the
- * reader has to press. The link IS the consent — they already clicked it in
- * their mail client — and a second "confirm" step only exists to be abandoned.
+ * REDEEMED ON THE SERVER, during this render, when it is opened in the browser
+ * that signed up: the session there shows it is the same person, and a second
+ * "confirm" step would only exist to be abandoned.
  *
- * The consequence is that a mail client which pre-fetches links will burn the
- * token. That is acceptable here and would not be for a destructive action:
- * the worst case is somebody arriving at an already-verified address, which is
- * the outcome they wanted anyway.
+ * ANYWHERE ELSE IT ASKS FOR THE PASSWORD. The link proves whose mailbox it is
+ * and not who signed up, and those are two people when somebody typed an
+ * address that is not theirs. A mail client that fetches links ahead has no
+ * session either, so it no longer spends the link.
  *
  * **B82-028.** The route redeems; `VerifyEmailScreen` says the words. This file
  * cannot call `useTranslate` — it is a page, not a component — which is why its
@@ -20,7 +20,8 @@
 
 import { AuthNoAnswer } from '../../components/auth/AuthNoAnswer';
 import { VerifyEmailScreen } from '../../components/auth/VerifyEmailScreen';
-import { verifyEmail } from '../actions/auth';
+import { ConfirmWithPassword } from '../../components/auth/ConfirmWithPassword';
+import { confirmAddress } from '../actions/confirm-address';
 import { platformName } from '../../lib/brand';
 
 export default async function VerifyEmailPage({
@@ -37,8 +38,12 @@ export default async function VerifyEmailPage({
    * exactly this — the route was writing its own English beside it.
    */
   const result = token
-    ? await verifyEmail(token)
+    ? await confirmAddress({ token })
     : { ok: false as const, error: 'auth.linkIncomplete.sub', retry: false };
+
+  if (!result.ok && result.error === 'auth.confirm.password') {
+    return <ConfirmWithPassword token={token} brandName={platformName} />;
+  }
 
   if (!result.ok && result.retry) return <AuthNoAnswer title="auth.confirmEmail" refusal={result} />;
 

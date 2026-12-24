@@ -36,7 +36,8 @@ export type PartnerAccessLevel = 'full' | 'limited';
  * owner answers there is no access at all. There is no state in which a partner
  * has arranged its own way in.
  */
-export type PartnerLinkStatus = 'pending' | 'active' | 'revoked';
+/** `paused`: granted once, and waiting for the store's owner to look at it (`AccessReviewService`). */
+export type PartnerLinkStatus = 'pending' | 'active' | 'paused' | 'revoked';
 
 /** What a member of the partner's own staff may do, inside the partner. */
 export type PartnerRole = 'owner' | 'admin' | 'member';
@@ -90,6 +91,8 @@ export interface PartnerStoreLink {
    * label.
    */
   readonly createdByPartner: boolean;
+  /** Set where links are listed: the partner's owner also owns the store's organisation. */
+  readonly partnerOwnsStore?: boolean;
   readonly requestedAt: Date;
   readonly decidedAt: Date | null;
   readonly revokedReason: string | null;
@@ -171,7 +174,8 @@ const LINK_TRANSITIONS: Record<PartnerLinkStatus, readonly PartnerLinkStatus[]> 
   // wants them back grants a NEW link with a level chosen now — rather than an
   // old grant, made under forgotten circumstances, springing back to life.
   pending: ['active', 'revoked'],
-  active: ['revoked'],
+  active: ['paused', 'revoked'],
+  paused: ['active', 'revoked'],
   revoked: [],
 };
 
@@ -181,6 +185,23 @@ export function assertLinkTransition(from: PartnerLinkStatus, to: PartnerLinkSta
     throw new IdentityRuleError('status', `a partner link cannot go from ${from} to ${to}`);
   }
 }
+
+/**
+ * A link as it is shown, when the store never left the partner.
+ *
+ * "Hand to client" used to rewrite the link and nothing else: the partner still
+ * owned the store and their screens stopped counting it. What was written then
+ * stays; what is said about it is who owns the store.
+ */
+export const asOwned = (link: PartnerStoreLink): PartnerStoreLink => ({
+  ...link,
+  partnerOwnsStore: true,
+  createdByPartner: true,
+  status: 'active',
+  accessLevel: 'full',
+  permissions: [],
+  revokedReason: null,
+});
 
 export function assertLinkValid(link: PartnerStoreLink): void {
   // Only an ACTIVE link is a grant. A pending one is a request, and a request
@@ -210,7 +231,7 @@ export function assertLinkValid(link: PartnerStoreLink): void {
  * makes development stores usable. Everything else waits for the owner.
  */
 export function linkGrantsAccess(link: PartnerStoreLink): boolean {
-  if (link.status === 'revoked') return false;
+  if (link.status === 'revoked' || link.status === 'paused') return false;
   if (link.createdByPartner) return true;
   return link.status === 'active';
 }
@@ -302,7 +323,7 @@ export function canTransferStore(
   if (!link.createdByPartner) {
     return { ok: false, reason: 'This store was not created by the partner.' };
   }
-  if (link.status === 'revoked') {
+  if (!linkGrantsAccess(link)) {
     return { ok: false, reason: 'The partner no longer has access to this store.' };
   }
   if (member.role === 'member') {

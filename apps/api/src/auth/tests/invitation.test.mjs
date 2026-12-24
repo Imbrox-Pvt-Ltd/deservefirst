@@ -30,10 +30,11 @@ import {
 import { hashToken } from '../../../dist/auth/domain/credentials.js';
 import { isOrganizationOnly, staffMemory } from './staff-memory.mjs';
 
-const build = ({ sendFails = false, off = false } = {}) => {
+const build = ({ sendFails = false, off = false, wait = 0 } = {}) => {
   const memory = staffMemory();
   const { state } = memory;
   state.sent = [];
+  state.audits = [];
   const user = (id) => state.users.find((entry) => entry.id === id);
   const service = new InvitationService(
     {
@@ -42,10 +43,11 @@ const build = ({ sendFails = false, off = false } = {}) => {
       now: () => new Date('2026-08-09T10:00:00Z'),
       baseUrl: () => 'http://localhost:5200',
       brandName: () => 'DeserveFirst',
+      mailWait: async () => wait,
       organizationName: async () => 'Acme Group',
       findToken: async (hash) => state.tokens.find((token) => token.tokenHash === hash) ?? null,
       displayName: async () => 'Dev User',
-      hasPassword: async (id) => Boolean(user(id).password),
+      audit: async (event) => void state.audits.push(event),
       emailOf: async (id) => user(id).email,
       localeOf: async (id) => user(id).locale ?? null,
       isOrganizationOnly,
@@ -307,4 +309,69 @@ test('the token is stored only as a hash — the link itself is never persisted'
   const token = emailedToken(state);
   assert.equal(state.tokens[0].tokenHash, hashToken(token));
   assert.doesNotMatch(JSON.stringify(state.tokens), new RegExp(token));
+});
+
+test('a password set before the address was confirmed is not the invited person’s', async () => {
+  const { service, invite, state, seatsOf, rolesOf } = build();
+  state.users.push({ id: 'stranger', email: 'new@acme.test', name: 'Not Them', password: 'theirs' });
+  await invite();
+  const token = emailedToken(state);
+
+  const preview = await service.preview(token);
+  assert.deepEqual([preview.needsPassword, preview.startsAfresh], [true, true]);
+  await assert.rejects(service.accept({ token }), refusedWith('invitation.error.password'));
+  await assert.rejects(service.accept({ token, password: 'short' }), refusedWith('password.error.tooShort'));
+  assert.equal(state.users.find((user) => user.id === 'stranger').password, 'theirs', 'a refusal changes nothing');
+
+  await service.accept({ token, password: PASSWORD, firstName: 'New', lastName: 'Person' });
+  const now = state.users.find((user) => user.email === 'new@acme.test');
+  assert.notEqual(now.id, 'stranger');
+  assert.equal(now.name, 'New Person');
+  assert.deepEqual([seatsOf(now.id), rolesOf(now.id)], [['us'], ['author@us']]);
+  assert.deepEqual([seatsOf('stranger'), rolesOf('stranger')], [[], []]);
+  assert.deepEqual(state.audits.map(({ action, metadata }) => [action, metadata.earlierUserId]),
+    [['auth.account.set_aside', 'stranger']]);
+});
+
+test('an invited person whose unconfirmed account holds a store chooses what becomes of it', async () => {
+  for (const choice of ['keep', 'fresh']) {
+    const { service, invite, state, seatsOf } = build();
+    const holds = { stores: [{ name: 'My blog', createdAt: '2026-01-02T00:00:00.000Z', otherPeople: 0 }], companies: [] };
+    state.users.push({ id: 'earlier', email: 'new@acme.test', name: null, password: 'theirs', holds });
+    await invite();
+    const token = emailedToken(state);
+    assert.deepEqual((await service.preview(token)).holds, holds);
+
+    await assert.rejects(service.accept({ token, password: PASSWORD }), refusedWith('auth.choice.needed'));
+    assert.equal((await service.accept({ token, password: PASSWORD, choice })).toReview, choice === 'keep');
+    const now = state.users.find((user) => user.email === 'new@acme.test');
+    assert.equal(now.id === 'earlier', choice === 'keep');
+    assert.deepEqual(seatsOf(now.id), ['us']);
+    assert.equal(state.audits[0].action, choice === 'keep' ? 'auth.account.kept' : 'auth.account.set_aside');
+  }
+});
+
+test('an account that another link settles meanwhile is read again, not lost', async () => {
+  const { service, invite, state, storage } = build();
+  state.users.push({ id: 'stranger', email: 'new@acme.test', name: null, password: 'theirs' });
+  await invite();
+  const token = emailedToken(state);
+  const { exclusively } = storage;
+  let between = () => storage.records().settleAccount('stranger', { passwordHash: 'by the other link' });
+  service.ports.exclusively = async (id, body) => {
+    await between?.();
+    between = null;
+    return exclusively(id, body);
+  };
+  await service.accept({ token, password: PASSWORD });
+  const now = state.users.find((user) => user.email === 'new@acme.test');
+  assert.equal(now.password, 'by the other link', 'the first link’s password stands');
+  assert.equal(state.memberships.at(-1).status, 'active');
+});
+
+test('an address that was invited too often is not written to, and nobody is added', async () => {
+  const { state, invite } = build({ wait: 1700 });
+  const before = JSON.stringify(state);
+  await assert.rejects(invite(), { reason: 'mail.error.tooMany', params: { minutes: 29 } });
+  assert.equal(JSON.stringify(state), before);
 });

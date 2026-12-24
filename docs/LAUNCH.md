@@ -21,7 +21,7 @@ trust everything under one domain a little more than they should.
 
 - **A server** with Linux (this guide uses Ubuntu or Debian), 4 GB of memory and
   20 GB of free disk, more if people will upload videos. Building needs the memory, and so do busy
-  moments: the API alone can take close to 1 GB while many people upload.
+  moments: the API alone can take more than 1.2 GB while many people upload.
 - **Node.js 22**, version 22.17 or later. Not 23 or 24.
 - **MariaDB 11** or MySQL 8. The release is tested on MariaDB 11.7.
 - **nginx**, and a TLS certificate for the three names below.
@@ -255,7 +255,7 @@ ExecStart=/usr/bin/env node --max-old-space-size=1024 --env-file=/etc/blog/platf
 Restart=always
 RestartSec=3
 TimeoutStopSec=30
-MemoryMax=1500M
+MemoryMax=2000M
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/var/lib/blog
@@ -291,10 +291,19 @@ sudo systemctl enable --now blog-api blog-admin
 *See:* `curl http://127.0.0.1:4000/health` answers `{"status":"ok",...}`, and
 `curl -I http://127.0.0.1:5200/lookup` answers `200`.
 
-**Memory of the API.** It rests at 100 to 300 MB and reached 944 MB in our
-heaviest upload test, which ran on macOS and not on Linux. `MemoryMax` ends and
-restarts it before it can take the memory of the database. Keep it well above
-`--max-old-space-size`: a file being uploaded is held outside that number. If
+**Memory of the API.** It rests at 100 to 300 MB. Two heavy moments, measured on
+macOS and not on Linux: 944 MB while many pictures were uploaded, and 1,245 MB
+with five themes of 43 MB at once. Plan for the whole process, not for the
+JavaScript heap: with the five themes the heap stayed at 44 MB, because a file
+being uploaded is held outside it. So `--max-old-space-size` does not limit
+uploads; `MemoryMax` does. It ends and restarts the API before that can take
+the memory of the database. 2000M is a limit and not a reservation, and it is
+for a server with 4 GB: the other 2 GB are for the admin, the database, nginx
+and the system. This guide gives those no limit of their own; if you set a
+larger `innodb_buffer_pool_size` than the 128 MB it starts with, count that in.
+Linux may need more or less than macOS, so after the first large uploads look at
+the real figure: `systemctl show blog-api -p MemoryPeak`, or `-p MemoryCurrent`
+where the system is too old to know the peak. If
 `journalctl -u blog-api` names `oom-kill`, give the server more memory and raise
 `MemoryMax`.
 
@@ -604,6 +613,41 @@ names its code, the table and the statement, with `?` for every value: what
 people wrote, their addresses and password hashes are not in it. `Failed to start`
 names the setting that is wrong. `Refused a POST` in the admin's log means
 `WEB_PUBLIC_URL` is not the address people use.
+
+**Somebody chose "start fresh" and wants their blog back.** A person who never
+confirmed their email address is asked, when they follow a link from us, whether
+to keep what is in the account or start fresh. Starting fresh closes the earlier
+account with its blogs in it. There is no button to undo that, so do it by hand,
+and only when you are sure who is asking: whoever you give a blog to can read
+and change everything in it. Ask for something only its writer knows, by phone or
+in person, and make a backup first (step 9). Then, in `sudo mariadb blog`, with
+their address for `writer@example.com`:
+
+```sql
+SELECT u.id, u.status, u.created_at, s.name AS blog, s.handle
+FROM users u
+LEFT JOIN memberships m ON m.user_id = u.id AND m.status = 'active' AND m.deleted_at IS NULL
+LEFT JOIN stores s ON s.id = m.store_id
+WHERE u.email = 'writer@example.com'
+   OR (u.status = 'closed' AND u.secondary_email = 'writer@example.com');
+```
+
+The `closed` row is the earlier account, the `active` one is theirs now. Put both
+ids in below. If they already work in the same company with the new account, end
+that access under Settings, Users first.
+
+<!-- launch:hand-over -->
+```sql
+START TRANSACTION;
+UPDATE memberships SET user_id = '<their id now>', invited_by = NULL
+WHERE user_id = '<closed id>' AND status = 'active' AND deleted_at IS NULL;
+UPDATE role_assignments SET user_id = '<their id now>' WHERE user_id = '<closed id>';
+COMMIT;
+```
+
+*See:* after signing out and in again, they find the blog. Go through Settings,
+Users and Apps with them: whoever had access before still has it. A partner
+account is not moved by this.
 
 ## 15. Before you tell anybody
 

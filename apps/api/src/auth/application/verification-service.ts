@@ -26,29 +26,30 @@ import {
   hashPassword,
   hashToken,
   IdentityRuleError,
+  nearestAdminLocale,
   normalizeEmail,
   redemptionMessage,
   checkRedeemable,
+  startsAfresh,
   TOKEN_TTL_SECONDS,
   VerificationError,
   verificationUrl,
+  verifyPassword,
+  type AccountStanding,
+  type AddressChoice,
+  type HeldThings,
   type TokenPurpose,
   type VerificationToken,
 } from '../domain';
+import { refuseWait } from '../domain/mail-limit';
+import type { ProvenAccount } from './staff-ports';
 
 export interface VerificationTokenRepository {
   create(token: VerificationToken): Promise<void>;
   findByHash(tokenHash: string): Promise<VerificationToken | null>;
-  /**
-   * Burns a token, reporting how many rows it burned.
-   *
-   * The count exists because the write used to be unverifiable: it went through
-   * `query()`, which returns rows, so on MySQL a no-op was indistinguishable
-   * from success — and this is the single-use guarantee on a password reset.
-   * Callers may still ignore it; what matters is that it is answerable.
-   */
-  markUsed(id: string, at: Date): Promise<number>;
   revokeOutstanding(userId: UserId, purpose: TokenPurpose): Promise<number>;
+  /** Spends the link and confirms the address, both or neither. False when it was spent. */
+  confirmAddress(link: { id: string; userId: UserId; at: Date }): Promise<boolean>;
 }
 
 export interface Addressee {
@@ -61,8 +62,23 @@ export interface Addressee {
 export interface VerificationIdentity {
   findUserByEmail(email: string): Promise<Addressee | null>;
   findUserById(id: UserId): Promise<Addressee | null>;
-  updatePasswordHash(userId: UserId, passwordHash: string): Promise<void>;
-  markEmailVerified(userId: UserId, at: Date): Promise<void>;
+  passwordHashFor(userId: UserId): Promise<string | null>;
+  standingOf(userId: UserId): Promise<AccountStanding | null>;
+  /** What an unconfirmed account holds, or null when nothing has to be chosen. */
+  heldBy(userId: UserId): Promise<HeldThings | null>;
+  /**
+   * The new password, the spent link, the ended sessions and, on an address
+   * nobody had confirmed, what its owner chose: all of it or nothing. Null when the
+   * link was used, or its account settled by another link, a moment earlier.
+   */
+  resetPassword(link: {
+    id: string;
+    userId: UserId;
+    passwordHash: string;
+    locale: string | null;
+    choice: AddressChoice | null;
+    at: Date;
+  }): Promise<(ProvenAccount & { sessionsRevoked: number }) | null>;
 }
 
 export interface VerificationPorts {
@@ -71,7 +87,8 @@ export interface VerificationPorts {
   /** Where links point — the accounts host, absolute. */
   baseUrl(): string;
   brandName(): string;
-  revokeAllSessions(userId: UserId): Promise<number>;
+  /** Counts one mail to this address: 0 when it may be sent, else the seconds to wait. */
+  mailWait(purpose: TokenPurpose, email: string): Promise<number>;
   audit(event: {
     action: string;
     userId: UserId | null;
@@ -89,14 +106,16 @@ export class VerificationService {
   ) {}
 
   /**
-   * Mints a token, retires any earlier one, and sends the email.
+   * Mints a token and sends the email.
    *
-   * Retiring first is what stops a mailbox accumulating working keys: asking
-   * twice should leave one live link, not two.
+   * A newer confirmation retires the earlier ones. A newer reset does not:
+   * anybody can ask for one, and could keep ending the link its owner is about
+   * to follow. Few can be open at once, because they are few per address and
+   * short-lived.
    */
   private async issue(user: Addressee, purpose: TokenPurpose): Promise<void> {
     const { id: userId, email } = user;
-    await this.tokens.revokeOutstanding(userId, purpose);
+    if (purpose !== 'password-reset') await this.tokens.revokeOutstanding(userId, purpose);
 
     const now = this.ports.now();
     const expiresAt = expiryFor(purpose, now);
@@ -148,6 +167,7 @@ export class VerificationService {
     const user = await this.identity.findUserById(userId);
     if (!user) throw new VerificationError('No such account.');
 
+    refuseWait(await this.ports.mailWait('email-verification', normalizeEmail(user.email)));
     await this.issue(user, 'email-verification');
     await this.ports.audit({
       action: 'auth.email_verification.sent',
@@ -158,10 +178,21 @@ export class VerificationService {
   }
 
   /**
+   * Whether a reset may be asked for: email is on, and this address was not
+   * sent too much already. Counted for unknown addresses too, so the answer
+   * says nothing about which exist.
+   */
+  async admitPasswordReset(rawEmail: string): Promise<void> {
+    this.mailer.assertEnabled();
+    refuseWait(await this.ports.mailWait('password-reset', normalizeEmail(rawEmail)));
+  }
+
+  /**
    * Starts a reset. Says nothing about whether the address exists.
    *
    * Returns void rather than a result, so a caller cannot accidentally branch
-   * on something that would leak the answer.
+   * on something that would leak the answer. Who asked is answered before this
+   * is done, because a known address takes longer.
    */
   async requestPasswordReset(rawEmail: string): Promise<void> {
     // Before the lookup, so the answer is the same for every address.
@@ -222,14 +253,44 @@ export class VerificationService {
     return found;
   }
 
-  async verifyEmail(token: string): Promise<{ userId: UserId }> {
-    const found = await this.redeem(token, 'email-verification');
-    const now = this.ports.now();
+  /**
+   * Confirms an address for whoever signed up with it.
+   *
+   * THE LINK ALONE IS NOT ENOUGH. Anybody can sign up with somebody else's
+   * address, and the letter then reaches a person who never did: opening it
+   * would confirm a stranger's password for them. So the one who follows it has
+   * to be the one who signed up, shown by that account's session in this
+   * browser or by its password. The mailbox's owner has neither, and a password
+   * reset gives them the address without the stranger (`domain/address-proof`).
+   */
+  async verifyEmail(input: {
+    token: string;
+    /** Whoever is signed in where the link was opened. */
+    signedInAs?: UserId | null;
+    password?: string;
+  }): Promise<{ userId: UserId }> {
+    const found = await this.redeem(input.token, 'email-verification');
 
-    // Burned before the effect, so a torn write leaves an unusable token rather
-    // than a reusable one.
-    await this.tokens.markUsed(found.id, now);
-    await this.identity.markEmailVerified(found.userId, now);
+    if (input.signedInAs !== found.userId) {
+      if (!input.password) {
+        throw new ConfirmationNeedsOwnerError(
+          'Enter the password you chose when you signed up.',
+          'auth.confirm.password',
+        );
+      }
+      const hash = await this.identity.passwordHashFor(found.userId);
+      if (!hash || !(await verifyPassword(input.password, hash))) {
+        throw new ConfirmationNeedsOwnerError(
+          'That is not the password of this account.',
+          'auth.confirm.wrongPassword',
+        );
+      }
+    }
+
+    const now = this.ports.now();
+    if (!(await this.tokens.confirmAddress({ id: found.id, userId: found.userId, at: now }))) {
+      throw new VerificationError(redemptionMessage('used'), 'auth.link.used');
+    }
 
     await this.ports.audit({
       action: 'auth.email_verification.completed',
@@ -241,34 +302,69 @@ export class VerificationService {
     return { userId: found.userId };
   }
 
-  async resetPassword(input: { token: string; password: string }): Promise<{ userId: UserId }> {
+  /** What a reset link will do, without spending it. Only its holder can ask. */
+  async previewReset(token: string): Promise<{ startsAfresh: boolean; holds: HeldThings | null }> {
+    const found = await this.redeem(token, 'password-reset');
+    const standing = await this.identity.standingOf(found.userId);
+    if (!standing) throw notValid();
+    return { startsAfresh: startsAfresh(standing), holds: await this.identity.heldBy(found.userId) };
+  }
+
+  /**
+   * Every session goes, and every sign-in left half way.
+   *
+   * Somebody resetting a password is locked out or compromised. In the second
+   * case an attacker holds a live session, and leaving it alive makes the
+   * whole reset theatre.
+   */
+  async resetPassword(input: {
+    token: string;
+    password: string;
+    /** The language the page was read in, kept only by an account that starts here. */
+    locale?: string | null;
+    /** What becomes of an unconfirmed account that holds something. */
+    choice?: AddressChoice | null;
+  }): Promise<{ userId: UserId; toReview: boolean }> {
     const found = await this.redeem(input.token, 'password-reset');
     const user = await this.identity.findUserById(found.userId);
-    if (!user) throw new VerificationError('That link is not valid. Ask for a new one.', 'auth.link.invalid');
+    if (!user) throw notValid();
 
     const policy = checkPasswordPolicy(input.password, { email: user.email });
     if (!policy.ok) throw new IdentityRuleError('password', policy.problems.join('; '));
 
-    const now = this.ports.now();
-    await this.tokens.markUsed(found.id, now);
-    await this.identity.updatePasswordHash(found.userId, await hashPassword(input.password));
+    const settled = await this.identity.resetPassword({
+      id: found.id,
+      userId: found.userId,
+      passwordHash: await hashPassword(input.password),
+      locale: nearestAdminLocale(input.locale),
+      choice: input.choice ?? null,
+      at: this.ports.now(),
+    });
+    if (!settled) throw new VerificationError(redemptionMessage('used'), 'auth.link.used');
 
-    /**
-     * Every other session goes.
-     *
-     * Somebody resetting a password is locked out or compromised. In the second
-     * case an attacker holds a live session, and leaving it alive makes the
-     * whole reset theatre.
-     */
-    const revoked = await this.ports.revokeAllSessions(found.userId);
-
+    if (settled.replaced || settled.kept) {
+      await this.ports.audit({
+        action: settled.kept ? 'auth.account.kept' : 'auth.account.set_aside',
+        userId: settled.userId as UserId,
+        severity: 'warning',
+        metadata: { earlierUserId: found.userId, by: 'password-reset' },
+      });
+    }
     await this.ports.audit({
       action: 'auth.password_reset.completed',
-      userId: found.userId,
+      userId: settled.userId as UserId,
       severity: 'warning',
-      metadata: { sessionsRevoked: revoked },
+      metadata: { sessionsRevoked: settled.sessionsRevoked },
     });
 
-    return { userId: found.userId };
+    return { userId: settled.userId as UserId, toReview: settled.toReview };
   }
+}
+
+const notValid = () =>
+  new VerificationError('That link is not valid. Ask for a new one.', 'auth.link.invalid');
+
+/** The link is good, and whoever holds it has not shown the account is theirs. */
+export class ConfirmationNeedsOwnerError extends VerificationError {
+  override readonly status = 403;
 }

@@ -14,6 +14,7 @@ import { revalidatePath } from 'next/cache';
 import { storePaths } from '@deservefirst/contracts';
 
 import { ApiError, apiFetch } from '../../lib/api';
+import { UnreachableError } from '../../lib/unreachable';
 import type { MenuDetailDto, MenuDto, MenuItemDto, MenuLinkTargetDto } from '../../lib/types';
 
 export interface MenuInput {
@@ -36,7 +37,7 @@ function refused(error: unknown): Refused {
     if (error.code === 'conflict') return { ok: false, error: 'menu.error.stale' };
     return { ok: false, error: error.message };
   }
-  return { ok: false, error: 'error.unknown' };
+  return { ok: false, error: error instanceof UnreachableError ? error.reason : 'error.unknown' };
 }
 
 /** Saves, or creates when there is no id yet; answers with the menu as stored. */

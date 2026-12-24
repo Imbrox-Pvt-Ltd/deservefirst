@@ -23,27 +23,34 @@ import type {
 } from '../../lib/content-admin';
 import type { EntryNames } from '../../lib/custom-field-form';
 import { entryVersion, type EntryRevision } from '../../lib/entry-versions';
-import { currentSession } from '../../lib/stores';
-import type { MetaobjectEntryDto, PageDto, ProductTranslationsDto } from '../../lib/types';
+import { storeNavigation, type StoreNavigation } from '../../lib/navigation-read';
+import { readSession } from '../../lib/stores';
+import type { BlogPostSeoDto, MetaobjectEntryDto, PageDto, ProductTranslationsDto } from '../../lib/types';
 
-/** An ended session is answered like a store that was never chosen, so ask. */
-async function signedOut(error: ApiError): Promise<boolean> {
-  if (error.status === 401) return true;
-  if (error.code !== 'validation_failed' || error.reason || error.pointer) return false;
-  return apiFetch<unknown>('/auth/session').then(({ data }) => data === null, () => false);
+/**
+ * An ended session is answered like a store that was never chosen, so ask.
+ * When that has no answer either, the server is busy, and nobody is signed out.
+ */
+async function aboutTheSession(error: ApiError): Promise<Pick<ContentResult<never>, 'reason' | 'params'>> {
+  if (error.status === 401) return { reason: 'cms.save.signedOut' };
+  if (error.code !== 'validation_failed' || error.pointer) return {};
+  const read = await readSession();
+  if (read.kind === 'signedOut') return { reason: 'cms.save.signedOut' };
+  if (read.kind === 'session') return {};
+  return read.error instanceof ApiError && read.error.reason
+    ? { reason: read.error.reason, params: read.error.params }
+    : { reason: 'cms.save.unreachable' };
 }
 
 async function refused(error: unknown): Promise<ContentResult<never>> {
   // Not the API's envelope: it could not be reached, or something in between answered.
   if (!(error instanceof ApiError)) return { ok: false, reason: 'cms.save.unreachable' };
-  const reason =
-    error.reason ??
-    ((await signedOut(error)) ? 'cms.save.signedOut' : error.status >= 500 ? 'cms.save.serverError' : undefined);
+  const { reason, params } = error.reason ? error : await aboutTheSession(error);
   return {
     ok: false,
     error: error.message,
-    reason,
-    params: error.params,
+    reason: reason ?? (error.status >= 500 ? 'cms.save.serverError' : undefined),
+    params: params ?? error.params,
     field: error.pointer,
     conflict: error.code === 'conflict',
   };
@@ -51,10 +58,16 @@ async function refused(error: unknown): Promise<ContentResult<never>> {
 
 /**
  * A new record goes to the store the session is on, and signing in again in
- * another tab can change which one that is. Creating is refused until they agree.
+ * another tab can change which one that is. Creating is refused until they agree,
+ * and while nobody can say.
  */
 async function otherStore(handle: string): Promise<ContentResult<never> | null> {
-  const session = await currentSession();
+  const read = await readSession();
+  // Nothing was sent, so nothing about it is uncertain.
+  if (read.kind === 'failed') {
+    return read.error instanceof ApiError ? refused(read.error) : { ok: false, reason: 'error.unreachable' };
+  }
+  const session = read.kind === 'session' ? read.session : null;
   const current = session?.stores.find((store) => store.id === session.storeId);
   return current && current.handle !== handle ? { ok: false, reason: 'cms.save.otherStore' } : null;
 }
@@ -70,19 +83,16 @@ async function send<T>(path: string, method: string, body?: unknown): Promise<T>
 
 const orNull = (text: string): string | null => (text.trim() === '' ? null : text.trim());
 
-const listingBody = (listing: ListingForm) => ({
-  title: orNull(listing.title),
-  description: orNull(listing.description),
-  canonicalUrl: orNull(listing.canonicalUrl),
-  noIndex: listing.noIndex,
-  noFollow: listing.noFollow,
-});
+const listingBody = (listing: Partial<ListingForm>) =>
+  Object.fromEntries(
+    Object.entries(listing).map(([name, value]) => [name, typeof value === 'string' ? orNull(value) : value]),
+  );
 
-/** The record, then its listing. The listing never costs the record. */
+/** The record, then the fields of its listing that were changed. The listing never costs the record. */
 async function withListing<T extends { readonly id: string }>(
   saved: T,
   path: string,
-  listing: ListingForm | null,
+  listing: Partial<ListingForm> | null,
 ): Promise<ContentResult<T>> {
   if (!listing) return { ok: true, data: saved };
   try {
@@ -100,7 +110,7 @@ export async function savePost(
   handle: string,
   target: { readonly id: string; readonly version: number } | null,
   patch: Readonly<Record<string, unknown>>,
-  listing: ListingForm | null,
+  listing: Partial<ListingForm> | null,
 ): Promise<ContentResult<PostRecord>> {
   const elsewhere = target ? null : await otherStore(handle);
   if (elsewhere) return elsewhere;
@@ -175,7 +185,7 @@ export async function saveBlog(
   handle: string,
   target: { readonly id: string; readonly version: number } | null,
   patch: Readonly<Record<string, unknown>>,
-  listing: ListingForm | null,
+  listing: Partial<ListingForm> | null,
 ): Promise<ContentResult<BlogRecord>> {
   const elsewhere = target ? null : await otherStore(handle);
   if (elsewhere) return elsewhere;
@@ -220,7 +230,7 @@ export async function savePageRecord(
   handle: string,
   target: { readonly id: string; readonly version: number } | null,
   patch: Readonly<Record<string, unknown>>,
-  listing: ListingForm | null,
+  listing: Partial<ListingForm> | null,
   visibility: PageVisibilityChange | null,
 ): Promise<ContentResult<SavedPage>> {
   const elsewhere = target ? null : await otherStore(handle);
@@ -311,7 +321,7 @@ export async function saveEntry(
   handle: string,
   target: { readonly id: string; readonly version: number } | null,
   patch: Readonly<Record<string, unknown>>,
-  listing: ListingForm | null,
+  listing: Partial<ListingForm> | null,
 ): Promise<ContentResult<MetaobjectEntryDto>> {
   const elsewhere = target ? null : await otherStore(handle);
   if (elsewhere) return elsewhere;
@@ -426,6 +436,27 @@ export async function readAfterSave(
   }
 }
 
+/** A record's listing alone, for a screen that opened without it. */
+export async function readListing(
+  kind: 'pages' | 'blog_posts' | 'blogs' | 'metaobjects',
+  id: string,
+): Promise<ContentResult<BlogPostSeoDto>> {
+  try {
+    return { ok: true, data: (await apiFetch<BlogPostSeoDto>(`/content/${kind}/${id}/seo`)).data };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+/** The menu alone, for a frame that was drawn without it. */
+export async function readNavigation(): Promise<ContentResult<StoreNavigation>> {
+  try {
+    return { ok: true, data: await storeNavigation() };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
 /** One record in another of the store's languages, saved beside a form that may be unsaved. */
 export async function saveTranslations(
   kind: 'pages' | 'blog_posts' | 'blogs' | 'menus' | 'metaobjects',
@@ -448,13 +479,13 @@ export async function saveTranslations(
 
 /** The same, read. A language that is not named is the store's first other one. */
 export async function readTranslations(
-  kind: 'menus' | 'metaobjects',
+  kind: 'pages' | 'blog_posts' | 'blogs' | 'menus' | 'metaobjects',
   id: string,
-  locale: string,
+  locale?: string,
 ): Promise<ContentResult<ProductTranslationsDto>> {
   try {
     const { data } = await apiFetch<ProductTranslationsDto>(
-      `/content/${kind}/${id}/translations?${new URLSearchParams({ locale }).toString()}`,
+      `/content/${kind}/${id}/translations${locale ? `?locale=${encodeURIComponent(locale)}` : ''}`,
     );
     return { ok: true, data };
   } catch (error) {

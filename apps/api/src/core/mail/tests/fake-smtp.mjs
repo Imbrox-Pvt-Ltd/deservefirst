@@ -38,8 +38,9 @@ export function certificateFor(name) {
  * @param options.on          answers by step: greeting, starttls, auth, mail,
  *                            rcpt, data, partway, body. A function is asked
  *                            each time and may return undefined for the usual.
+ * @param options.address     where it listens
  */
-export async function startFakeSmtp({ certificate, implicit = false, login, on = {}, port = 0 } = {}) {
+export async function startFakeSmtp({ certificate, implicit = false, login, on = {}, port = 0, address = '127.0.0.1' } = {}) {
   const server = { messages: [], commands: [], connections: 0, on };
   const sockets = new Set();
   const context = certificate ? createSecureContext(certificate) : null;
@@ -131,7 +132,7 @@ export async function startFakeSmtp({ certificate, implicit = false, login, on =
     server.connections += 1;
     serve(implicit ? secured(socket) : socket, implicit, true);
   });
-  await new Promise((resolve) => listener.listen(port, '127.0.0.1', resolve));
+  await new Promise((resolve) => listener.listen(port, address, resolve));
 
   return Object.assign(server, {
     port: listener.address().port,
@@ -140,6 +141,19 @@ export async function startFakeSmtp({ certificate, implicit = false, login, on =
       await new Promise((resolve) => listener.close(resolve));
     },
   });
+}
+
+/** Waits for the server to be reached, and says so when it never is. */
+export async function within(ms, what, happening) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`The fake mail server waited ${ms} ms: ${what}.`)), ms);
+  });
+  try {
+    return await Promise.race([happening, late]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** One part of a message, decoded. */

@@ -8,12 +8,15 @@ import { notFound } from 'next/navigation';
 
 import { settingsPaths, storePaths } from '@deservefirst/contracts';
 
+import { KeepScreen } from '../../../../../../components/KeepScreen';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { MenuEditor } from '../../../../../../components/MenuEditor';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import { contentRightsFrom, rightsOver } from '../../../../../../lib/content-admin';
+import { partReader } from '../../../../../../lib/part-read';
 import { currentSession } from '../../../../../../lib/stores';
 import type { MenuDetailDto, ProductTranslationsDto } from '../../../../../../lib/types';
+import { isNoAnswer } from '../../../../../../lib/unreachable';
 
 export default async function MenuDetail({
   params,
@@ -22,36 +25,45 @@ export default async function MenuDetail({
 }) {
   const { handle, id } = await params;
 
+  const parts = partReader();
   try {
     const [response, session, translations] = await Promise.all([
       apiFetch<MenuDetailDto>(`/content/menus/${id}/detail`),
       currentSession(),
       // Worth showing, never worth blocking an edit for.
-      apiFetch<ProductTranslationsDto>(`/content/menus/${id}/translations`)
-        .then(({ data }) => data)
-        .catch(() => null),
+      parts.read<ProductTranslationsDto>('translations', `/content/menus/${id}/translations`),
     ]);
     const may = (permission: string) => session?.permissions.includes(permission) ?? false;
     const rights = rightsOver(contentRightsFrom(session?.permissions), 'always');
     return (
-      <MenuEditor
-        handle={handle}
-        menu={response.data}
-        canManage={rights.manage}
-        locked={rights.locked}
-        translations={translations}
-        languagesUrl={may('store.settings.read') ? settingsPaths.general(handle) : undefined}
+      <KeepScreen
+        screen={
+          <MenuEditor
+            handle={handle}
+            menu={response.data}
+            canManage={rights.manage}
+            locked={rights.locked}
+            translations={translations}
+            languagesUrl={may('store.settings.read') ? settingsPaths.general(handle) : undefined}
+            unread={parts.unread}
+          />
+        }
       />
     );
   } catch (error) {
     if (isNotFound(error)) notFound();
     return (
-      <ErrorState
-        pageTitle="nav.store.menus"
-        title="error.load"
-        resource="error.resource.menu"
-        {...refusal(error)}
-        backUrl={storePaths.menus(handle)}
+      <KeepScreen
+        refused={!isNoAnswer(error)}
+        instead={
+          <ErrorState
+            pageTitle="nav.store.menus"
+            title="error.load"
+            resource="error.resource.menu"
+            {...refusal(error)}
+            backUrl={storePaths.menus(handle)}
+          />
+        }
       />
     );
   }

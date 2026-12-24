@@ -22,6 +22,7 @@ import {
 } from '../../lib/custom-field-form';
 import { namesToCome, valuePart } from '../../lib/entry-draft';
 import { useStoreTime } from '../StoreTime';
+import { UnreadPart } from '../UnreadPart';
 import { FieldInput } from './FieldInput';
 
 /** Null when the fields could not be read; undefined from a caller that has none. */
@@ -30,7 +31,8 @@ export type FieldData = FieldFormData | null | undefined;
 const byId = <T extends { readonly id: string }>(list: readonly T[]) => new Map(list.map((item) => [item.id, item]));
 
 /** What an editor keeps beside its form: the definitions, and names for what they point at. */
-export function useFieldData(owner: FieldOwner, given: FieldData) {
+/** `id`: the record's, or nothing for a new one. */
+export function useFieldData(owner: FieldOwner, given: FieldData, id?: string) {
   const t = useTranslate();
   const [data, setData] = useState<FieldData>(given);
   const [kept, setKept] = useState<readonly string[]>([]);
@@ -44,6 +46,9 @@ export function useFieldData(owner: FieldOwner, given: FieldData) {
   return {
     data,
     kept,
+    /** Asks for the fields a screen opened without. */
+    readAgain: () => readFieldForm(owner, id),
+    take: (next: FieldFormData) => setData(next),
     picked: ({ entry, file }: { entry?: EntryChoice; file?: FileChoice }) =>
       setData((current) =>
         current
@@ -94,6 +99,7 @@ export function FieldsCard({
   disabled,
   onChange,
   errorFor,
+  held = false,
 }: {
   readonly handle: string;
   readonly fields: ReturnType<typeof useFieldData>;
@@ -101,6 +107,8 @@ export function FieldsCard({
   readonly disabled: boolean;
   onChange(value: FieldValues): void;
   errorFor(field: string): string | undefined;
+  /** Text for this form is kept on the device, and waits for the fields. */
+  readonly held?: boolean;
 }) {
   const t = useTranslate();
   const { data, kept, picked } = fields;
@@ -108,7 +116,10 @@ export function FieldsCard({
   const [all, setAll] = useState(false);
   const files = useMemo(() => byId(data?.files ?? []), [data]);
   if (data === undefined || data?.definitions.length === 0) return null;
-  const definitions = data?.definitions ?? [];
+  if (data === null) {
+    return <UnreadPart title={t('customField.title')} kept={held} read={fields.readAgain} onRead={fields.take} />;
+  }
+  const definitions = data.definitions;
   const pinned = definitions.filter((field) => field.pinned);
   // A refusal beside a field nobody can see would be no refusal at all.
   const open = all || pinned.length === 0 || definitions.some((field) => !field.pinned && errorFor(`fields.${fieldName(field)}`));
@@ -118,7 +129,6 @@ export function FieldsCard({
     <Card>
       <BlockStack gap="400">
         <Text as="h2" variant="headingSm">{t('customField.title')}</Text>
-        {data === null ? <Text as="p">{t('customField.unread.record')}</Text> : null}
         {kept.length > 0 ? (
           <Banner tone="warning" title={t('customField.kept.title')}>
             <Text as="p">{t('customField.kept.body', { fields: kept.join(', ') })}</Text>

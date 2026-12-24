@@ -50,12 +50,15 @@ test('the post and page routes show the error in place of an editor', async () =
   ]) {
     const draw = source(route).default;
     api(signedIn(inStore('Asia/Kolkata')));
-    assert.equal((await draw({ params })).type, editor);
+    assert.equal((await draw({ params })).props.screen.type, editor);
     api(signedIn(() => { throw tooMany(); }));
     const drawn = await draw({ params });
-    assert.equal(drawn.type, ErrorState);
-    assert.equal(drawn.props.message, 'error.rateLimited');
+    assert.equal(drawn.props.screen, undefined);
+    assert.equal(drawn.props.instead.type, ErrorState);
+    assert.equal(drawn.props.instead.props.message, 'error.rateLimited');
   }
+  // The other parts of the last page have still to hear their own refusal.
+  await new Promise((resolve) => setTimeout(resolve, 100));
 });
 
 test('a read is tried once more after the pause the API asked for', async () => {

@@ -2,7 +2,7 @@
  * Web · lib/content-admin-read.ts
  * What the blog and page routes read besides the record itself.
  *
- * Every one of these costs its own control and never the screen: a writer who
+ * Except for the rights, every one of these costs its own control and never the screen: a writer who
  * may not read themes still gets to fix a typo.
  * Layer: web/lib (server).
  */
@@ -14,7 +14,7 @@ import {
   contentRightsFrom, type BlogRecord, type ContentRights, type PostAuthor,
 } from './content-admin';
 import type { FieldFormData } from './custom-field-form';
-import { screenSession } from './store-clock';
+import { currentSession } from './stores';
 
 async function orElse<T>(path: string, fallback: T): Promise<T> {
   try {
@@ -24,9 +24,9 @@ async function orElse<T>(path: string, fallback: T): Promise<T> {
   }
 }
 
-/** Nothing at all when the session cannot be read. */
+/** Throws when nobody can say. "You may not" would be a guess, and so would "you may". */
 export const contentRights = async (): Promise<ContentRights> =>
-  contentRightsFrom((await screenSession())?.permissions);
+  contentRightsFrom((await currentSession())?.permissions);
 
 /** The live theme's other templates for one kind of record. */
 export async function alternateTemplates(

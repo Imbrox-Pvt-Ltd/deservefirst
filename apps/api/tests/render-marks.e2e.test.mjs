@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { askerOf, before, HANG, merchantOf, onlyLive } from './hostile-theme.mjs';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, PREPARING_MS, startOwnApi } from './own-api.mjs';
 import { ROOT } from './stack.mjs';
 
 const require = createRequire(import.meta.url);
@@ -42,7 +42,7 @@ const themeOf = (word) => ({
 {% if page.handle == 'stops' %}${TOO_MUCH}{% elsif page.handle == 'hangs' %}${HANG}{% elsif page.handle == 'fails' %}{% render 'no-such-snippet' %}{% endif %}`)),
 });
 
-test('no page carries what belongs to another store', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: 300_000 + SECONDS * 1000 }, async (t) => {
+test('no page carries what belongs to another store', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: PREPARING_MS + 300_000 + SECONDS * 1000 }, async (t) => {
   const folder = mkdtempSync(join(tmpdir(), 'df-marks-'));
   t.after(() => rmSync(folder, { recursive: true }));
   const diary = join(folder, 'diary');

@@ -21,10 +21,12 @@ import {
   Badge, Banner, BlockStack, Box, Card, Layout, Modal, Page, Text, TextField, useTranslate,
 } from '@deservefirst/ui';
 
-import { duplicateEntry, readEntryNames, readTranslations, restoreEntry } from '../app/actions/content-admin';
+import {
+  duplicateEntry, readAfterSave, readEntryNames, readListing, readTranslations, restoreEntry,
+} from '../app/actions/content-admin';
 import { deleteEntry } from '../app/actions/content-types';
 import {
-  listingForm, plainText, postVisibility, postVisibilityPatch, rightsOver,
+  changedListing, listingForm, listingWords, plainText, postVisibility, postVisibilityPatch, rightsOver,
   type ContentRights, type ListingForm, type SavedRevision, type StoreClock, type VisibilityValue,
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
@@ -34,8 +36,11 @@ import {
 } from '../lib/custom-field-form';
 import type { FileUsageDto } from '../lib/media';
 import { entryParts, namesToCome, valuePart, withEntryParts } from '../lib/entry-draft';
+import type { Part } from '../lib/part-read';
 import { saveLongText } from '../lib/save-long-text';
 import type { BlogPostSeoDto, MetaobjectDefinitionDto, MetaobjectEntryDto, ProductTranslationsDto } from '../lib/types';
+import { useListing } from '../lib/use-listing';
+import { tellField, tellForm, visibilityWords, type KeptLabels } from '../lib/kept-words';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
 import { SearchListingCard } from './content/SearchListingCard';
@@ -50,6 +55,7 @@ import { DraftOffersPlace, useDeviceDraft } from './platform/DeviceDraft';
 import { useLeave } from './platform/UnsavedGuard';
 import { useStoreTime } from './StoreTime';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
+import { UnreadPart } from './UnreadPart';
 
 const DESCRIPTION_ADVICE = 320;
 /** How a field's words are typed in another language. A list has one item a line. */
@@ -70,6 +76,8 @@ export interface MetaobjectEntryFormProps {
   readonly translations?: ProductTranslationsDto | null;
   readonly templates?: readonly string[];
   readonly revisions?: readonly SavedRevision[];
+  /** What could not be read, and is said to be missing instead of drawn empty. */
+  readonly unread?: readonly Part[];
   readonly previewUrl?: string | null;
   /** What points at this entry. Null when it could not be read. */
   readonly usedIn?: readonly FileUsageDto[] | null;
@@ -85,6 +93,12 @@ interface EntryForm {
   readonly listing: ListingForm;
 }
 
+const LABELS: KeptLabels<EntryForm> = {
+  handle: 'article.field.handle',
+  templateSuffix: 'cms.template.label',
+  visibility: 'page.visibility.title',
+};
+
 const formOf = (entry: MetaobjectEntryDto | undefined, listing: ListingForm, timeZone: string): EntryForm => ({
   values: fieldForm(entry?.values),
   handle: entry?.handle ?? '',
@@ -99,8 +113,8 @@ const NONE: readonly never[] = [];
 const NO_NAMES: EntryNames = { entries: NONE, files: NONE };
 
 export function MetaobjectEntryForm({
-  handle, definition, entry, rights, clock, seo, translations, templates = NONE, revisions, previewUrl,
-  usedIn = null, names: given = NO_NAMES,
+  handle, definition, entry, rights, clock, seo, translations: givenTranslations, templates = NONE, revisions, previewUrl,
+  usedIn = null, names: given = NO_NAMES, unread = NONE,
 }: MetaobjectEntryFormProps) {
   const t = useTranslate();
   const router = useRouter();
@@ -112,9 +126,14 @@ export function MetaobjectEntryForm({
   const pages = publishesPages(settings) ? entryPath(settings.address, '') : null;
 
   const [record, setRecord] = useState(entry);
-  const after = useAfterSave('metaobjects', { previewUrl, revisions });
+  const after = useAfterSave('metaobjects', { previewUrl, revisions }, unread);
+  const [translations, setTranslations] = useState(givenTranslations);
   const [base, setBase] = useState(() => formOf(entry, listingForm(seo), clock.timeZone));
   const [form, setForm] = useState(base);
+  const listing = useListing(entry === undefined, pages === null ? undefined : seo, (stored) => {
+    setBase((current) => ({ ...current, listing: stored }));
+    setForm((current) => ({ ...current, listing: stored }));
+  });
   const [names, setNames] = useState(given);
   const entryNames = useMemo(() => byId([...(names.records ?? []), ...names.entries]), [names]);
   const fileNames = useMemo(() => byId(names.files), [names]);
@@ -141,13 +160,20 @@ export function MetaobjectEntryForm({
     () => definition.fields.filter(({ type }) => type === 'rich_text').map(({ key }) => valuePart(key)),
     [definition.fields],
   );
-  const { offer, reload } = useDeviceDraft<Record<string, unknown>>({
+  const tellPart = tellForm<EntryForm>(t, LABELS, { visibility: (value) => visibilityWords(value, t) });
+  const { offer, reload, held } = useDeviceDraft<Record<string, unknown>>({
     kind: 'entry',
     // A new entry has no id, and its text is only right for its own type.
     record: record?.id ?? `new ${definition.id}`,
     ...parts,
     rich,
     locked: !may.manage,
+    waiting: !listing.known,
+    tell: (name, value) => {
+      if (!name.startsWith(valuePart(''))) return tellPart(name, value);
+      const key = name.slice(valuePart('').length);
+      return tellField(t, definition.fields.find((field) => field.key === key), key, value, names, (iso) => moment(iso, { withTime: true }));
+    },
     onRestore: (typed) => {
       setForm((current) => withEntryParts(current, typed));
       const toCome = namesToCome(definition.fields, typed, (id) => entryNames.has(id) || fileNames.has(id), t('customField.entry.nameToCome'));
@@ -184,11 +210,7 @@ export function MetaobjectEntryForm({
 
   const save = () => {
     setHiding(false);
-    const listingChanged = differs(form.listing, base.listing);
-    const extra =
-      form.listing.canonicalUrl !== base.listing.canonicalUrl ||
-      form.listing.noIndex !== base.listing.noIndex ||
-      form.listing.noFollow !== base.listing.noFollow;
+    const { title: _title, description: _description, ...extra } = changedListing(form.listing, base.listing) ?? {};
     const moved = record !== undefined && form.handle.trim() !== base.handle;
 
     const patch: Record<string, unknown> = {
@@ -196,9 +218,7 @@ export function MetaobjectEntryForm({
       ...(!record || differs(form.values, base.values) ? { values: form.values } : {}),
       ...(form.handle.trim() !== base.handle ? { handle: form.handle.trim() } : {}),
       ...(form.templateSuffix === base.templateSuffix ? {} : { templateSuffix: form.templateSuffix || null }),
-      ...(listingChanged
-        ? { seo: { title: form.listing.title.trim() || null, description: form.listing.description.trim() || null } }
-        : {}),
+      ...listingWords(changedListing(form.listing, base.listing) ?? {}),
       ...postVisibilityPatch(base.visibility, form.visibility, clock.timeZone),
       ...(moved && live ? { createRedirect: redirect } : {}),
     };
@@ -209,7 +229,7 @@ export function MetaobjectEntryForm({
         'entry',
         record ? { id: record.id, version: record.version } : null,
         patch,
-        extra ? form.listing : null,
+        Object.keys(extra).length > 0 ? extra : null,
       ));
       if (result.data) setRecord(result.data);
       if (!result.ok || !result.data) {
@@ -239,7 +259,9 @@ export function MetaobjectEntryForm({
       const result = await attempt(() => saveLongText(handle, 'entryCopy', record!.id, {
         values: form.values,
         templateSuffix: form.templateSuffix || null,
-        seo: { title: form.listing.title.trim() || null, description: form.listing.description.trim() || null },
+        ...(listing.known
+          ? { seo: { title: form.listing.title.trim() || null, description: form.listing.description.trim() || null } }
+          : {}),
       }));
       if (!result.ok || !result.data) return setRefusal(result);
       contentWasEdited();
@@ -386,6 +408,8 @@ export function MetaobjectEntryForm({
                     error={errorFor('handle')}
                   />
                 </Card>
+              ) : !listing.known ? (
+                <UnreadPart title={t('page.seo.title')} kept={held} read={() => readListing('metaobjects', record!.id)} onRead={listing.take} />
               ) : (
                 <SearchListingCard
                   value={form.listing}
@@ -419,6 +443,13 @@ export function MetaobjectEntryForm({
                   save={(locale, values, revisions) =>
                     attempt(() => saveLongText(handle, 'translations', 'metaobjects', record.id, locale, values, revisions))
                   }
+                />
+              ) : unread.includes('translations') && record ? (
+                <UnreadPart
+                  title={t('product.translations.title')}
+                  keep={`entry:${record.id}`}
+                  read={() => readTranslations('metaobjects', record.id)}
+                  onRead={setTranslations}
                 />
               ) : null}
             </BlockStack>
@@ -463,6 +494,9 @@ export function MetaobjectEntryForm({
 
               {record ? (
                 <VersionsCard
+                  missing={after.missing.includes('revisions')}
+                  read={() => readAfterSave('metaobjects', record.id, false)}
+                  onRead={after.take}
                   current={{ fields: base.values }}
                   versions={after.shown.revisions ?? []}
                   note={t('entryEditor.versions.note')}

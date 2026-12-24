@@ -104,10 +104,14 @@ export async function syncSystemRoles(
   ];
   if (changes.length === 0) return { rolesUpdated: 0, permissionsGranted: [] };
 
+  const untouched = new Set(administrators.map((row) => String(row.id)));
   const granted = new Set<string>();
 
   for (const change of changes) {
-    await table().where('id', change.roleId).update({
+    const role = table().where('id', change.roleId);
+    // Still nobody's: an edit made since it was read is the organisation's own.
+    if (untouched.has(change.roleId)) role.where('version', 1);
+    await role.update({
       permissions: JSON.stringify(change.permissions),
       updated_at: new Date(),
     });

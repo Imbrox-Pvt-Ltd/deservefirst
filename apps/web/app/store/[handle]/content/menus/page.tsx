@@ -31,9 +31,9 @@ export default async function MenusPage({
 }) {
   const { handle } = await params;
   const query = listQueryFrom(await searchParams, VIEWS);
-  const permissions = (await currentSession())?.permissions ?? [];
 
   try {
+    const permissions = (await currentSession())?.permissions ?? [];
     const response = await apiFetch<Record<string, unknown>[]>(
       withSearch('/content/menus', withTotal(query)),
     );

@@ -88,7 +88,8 @@ export function StaffAccess({
     startTransition(async () => {
       setRefused(null);
       setDone(null);
-      const result = await act();
+      // The browser lost the answer. An invitation may have gone out all the same.
+      const result = await act().catch((): StaffResult => ({ ok: false, error: 'error.notKnown' }));
       if (!result.ok) {
         setRefused(result);
         // What they were looking at may be why.

@@ -29,9 +29,10 @@ import { Banner, BlockStack, Button, InlineStack, Text, useTranslate } from '@de
 
 import { plainText } from '../../lib/content-admin';
 import {
-  changedFields, draftPlace, draftsIn, forgottenSince, removeDraft, sortDraft, writeDraft,
+  changedFields, draftPlace, draftsIn, forgottenSince, inParts, removeDraft, sortDraft, writeDraft,
   type DraftOwner, type FoundDraft,
 } from '../../lib/device-drafts';
+import type { TellKept } from '../../lib/kept-words';
 import { useStoreTime } from '../StoreTime';
 import { useUnsavedChanges } from './UnsavedGuard';
 
@@ -60,28 +61,39 @@ async function heldLocks(): Promise<ReadonlySet<string | undefined>> {
 
 const NONE: readonly string[] = [];
 
-const cleaned = (draft: FoundDraft, rich: readonly string[]): FoundDraft => ({
+const cleaned = (draft: FoundDraft, base: object, rich: readonly string[]): FoundDraft => ({
   ...draft,
-  fields: Object.fromEntries(Object.entries(draft.fields).map(([name, field]) => [
+  fields: Object.fromEntries(Object.entries(inParts(draft.fields, base)).map(([name, field]) => [
     name,
     rich.includes(name) ? { ...field, now: sanitiseRichText(String(field.now ?? ''), 'staffContent').html } : field,
   ])),
 });
 
+/** Words as they are, for a place that reads HTML. */
+const asHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
+
 export interface DeviceDraftForm<T extends object> {
-  readonly kind: 'post' | 'page' | 'entry' | 'policies' | 'translation';
+  readonly kind: 'post' | 'page' | 'entry' | 'policies' | 'translation' | 'menu' | 'blog';
   /** Null for a record nobody has saved yet. */
   readonly record: string | null;
   /** The form as it was saved, and as it is now. */
   readonly base: T;
   readonly form: T;
   readonly onRestore: (fields: Partial<T>) => void;
+  /** What each kept field is called and says. What is not put back is named with it, and copied. */
+  readonly tell: TellKept;
   /** Fields holding HTML. The same list on every render. */
   readonly rich?: readonly string[];
   /** A form its reader may not change: the text can be copied, not put back. */
   readonly locked?: boolean;
   /** The language the form is in, for one of several on a screen. */
   readonly language?: string;
+  /**
+   * Part of the form could not be read yet, so what is kept cannot be compared
+   * with it. Compared all the same, it would count as spent and be deleted.
+   */
+  readonly waiting?: boolean;
 }
 
 /**
@@ -91,8 +103,10 @@ export interface DeviceDraftForm<T extends object> {
  * because somebody else saved first: it opens the page again and keeps the text.
  */
 export function useDeviceDraft<T extends object>({
-  kind, record, base, form, onRestore, rich = NONE, locked = false, language,
-}: DeviceDraftForm<T>): { readonly offer: ReactNode; readonly forget: () => void; readonly reload: () => void } {
+  kind, record, base, form, onRestore, tell, rich = NONE, locked = false, language, waiting = false,
+}: DeviceDraftForm<T>): {
+  readonly offer: ReactNode; readonly forget: () => void; readonly reload: () => void; readonly held: boolean;
+} {
   const t = useTranslate();
   const when = useStoreTime();
   const owner = useContext(Owner);
@@ -183,13 +197,13 @@ export function useDeviceDraft<T extends object>({
     let gone = false;
     void heldLocks().then((held) => {
       if (!gone) {
-        setFound(draftsIn(place).filter(({ key }) => !held.has(key)).map((draft) => cleaned(draft, rich)));
+        setFound(draftsIn(place).filter(({ key }) => !held.has(key)));
       }
     });
     return () => {
       gone = true;
     };
-  }, [place, rich]);
+  }, [place]);
 
   const drop = (draft: FoundDraft) => {
     setFound((all) => all.filter((other) => other !== draft));
@@ -197,14 +211,23 @@ export function useDeviceDraft<T extends object>({
     removeDraft(draft.key);
   };
 
-  const draft = found.find(({ key }) => key !== mine.current?.key);
+  const first = found.find(({ key }) => key !== mine.current?.key);
+  const draft = waiting ? undefined : first;
+  const ready = useMemo(() => (draft ? cleaned(draft, base, rich) : undefined), [draft, base, rich]);
   const { safe, behind } = useMemo(
-    () => (draft ? sortDraft(draft, base, form, locked) : { safe: {}, behind: {} }),
-    [draft, base, form, locked],
+    () => (ready ? sortDraft(ready, base, form, locked) : { safe: {}, behind: {} }),
+    [ready, base, form, locked],
   );
   const canRestore = Object.keys(safe).length > 0;
-  const texts = Object.entries(draft?.reloaded ? { ...safe, ...behind } : behind).filter((field): field is [string, string] =>
-    typeof field[1] === 'string' && field[1] !== '');
+  const said = (values: Readonly<Record<string, unknown>>) => Object.entries(values).map(([name, value]) => {
+    const { label, text } = tell(name, value);
+    const html = rich.includes(name) ? text : null;
+    return { label: label || name, html, plain: typeof value === 'string', text: (html === null ? text : plainText(html, Infinity)) || (html ?? '') };
+  });
+  /** All that is not put back, whatever kind of value it is. */
+  const left = said(behind);
+  /** After a reload what goes back covers something newer, so it can be copied as well. */
+  const toCopy = draft?.reloaded ? [...said(safe), ...left] : left;
 
   /** Saved after all, or put back a moment ago. */
   const spent = draft !== undefined && !canRestore && Object.keys(behind).length === 0;
@@ -217,8 +240,13 @@ export function useDeviceDraft<T extends object>({
   }, [spent, draft, write]);
 
   const copy = async () => {
-    const plain = texts.map(([name, text]) => (rich.includes(name) ? plainText(text, Infinity) : text)).join('\n\n');
-    const html = texts.filter(([name]) => rich.includes(name)).map(([, text]) => text).join('');
+    const none = t('unsaved.device.emptied');
+    // One text is copied as it is, to go straight into its field. A tick, or more than one text, with its name.
+    const alone = toCopy.length === 1 && toCopy[0]!.plain && toCopy[0]!.text !== '';
+    const plain = toCopy.map(({ label, text }) => (alone ? text : `${label}\n${text || none}`)).join('\n\n');
+    const html = toCopy.some((one) => one.html)
+      ? toCopy.map((one) => (alone ? '' : `<p><strong>${asHtml(one.label)}</strong></p>`) + (one.html || `<p>${asHtml(one.text || none)}</p>`)).join('')
+      : '';
     try {
       await navigator.clipboard.write([
         new ClipboardItem({
@@ -242,14 +270,21 @@ export function useDeviceDraft<T extends object>({
     >
       <BlockStack gap="200">
         <Text as="p">{t(canRestore ? (draft.reloaded ? 'unsaved.device.reloaded.body' : 'unsaved.device.body') : locked ? 'unsaved.device.locked' : 'unsaved.device.behind')}</Text>
-        {canRestore && Object.keys(behind).length > 0 ? <Text as="p">{t('unsaved.device.partly')}</Text> : null}
+        {canRestore && left.length > 0 ? <Text as="p">{t('unsaved.device.partly')}</Text> : null}
+        {left.length > 0 ? (
+          <Text as="p">
+            {t('unsaved.device.left', {
+              fields: left.map(({ label, text }) => (text ? label : `${label} ${t('unsaved.device.emptied')}`)).join(', '),
+            })}
+          </Text>
+        ) : null}
         <InlineStack gap="200">
           {canRestore ? (
             <Button size="slim" onClick={() => onRestore(safe as Partial<T>)}>
               {t('unsaved.device.restore')}
             </Button>
           ) : null}
-          {texts.length > 0 ? (
+          {toCopy.length > 0 ? (
             <Button size="slim" onClick={() => void copy()}>
               {t(copied ? 'files.copy.copied' : 'unsaved.device.copy')}
             </Button>
@@ -262,7 +297,7 @@ export function useDeviceDraft<T extends object>({
     </Banner>
   ) : null;
 
-  return { offer, forget, reload };
+  return { offer, forget, reload, held: waiting && first !== undefined };
 }
 
 const PLACE = 'kept-text-offers';
@@ -300,5 +335,23 @@ export function useKeptRecords(
       gone = true;
     };
   }, [owner, kind, all, asked]);
+  return kept;
+}
+
+/** Whether text is kept for any record whose name starts so. For when the records themselves could not be read. */
+export function useKeptUnder(kind: DeviceDraftForm<object>['kind'], record: string): boolean {
+  const owner = useContext(Owner);
+  const [kept, setKept] = useState(false);
+  useEffect(() => {
+    if (!owner || !record) return;
+    let gone = false;
+    const place = draftPlace(owner, kind, `${record}:`).slice(0, -1);
+    void heldLocks().then((held) => {
+      if (!gone) setKept(draftsIn(place).some(({ key }) => !held.has(key)));
+    });
+    return () => {
+      gone = true;
+    };
+  }, [owner, kind, record]);
   return kept;
 }

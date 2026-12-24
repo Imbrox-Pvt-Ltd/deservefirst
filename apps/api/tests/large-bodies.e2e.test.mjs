@@ -12,7 +12,7 @@ import http from 'node:http';
 import { after, before, test } from 'node:test';
 
 import { createMysqlPool } from '../dist/core/database/mysql-executor.js';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, PREPARING_MS, startOwnApi } from './own-api.mjs';
 import { people } from './people.mjs';
 
 const live = OWN_API_WANTED ? test : test.skip;
@@ -73,7 +73,7 @@ before(async () => {
   api = await startOwnApi('large');
   one = await merchant('first');
   two = await merchant('second');
-}, { timeout: 180_000 });
+}, { timeout: PREPARING_MS });
 after(async () => {
   for (const request of open) request.destroy();
   await api?.stop();
@@ -181,4 +181,19 @@ live('a batch goes on for as long as it takes, and is told how long to wait', { 
   }
   assert.equal(arrived, 140);
   assert.ok(held > 0, 'the limit was never met');
+});
+
+live('an upload its sender breaks off is one line in the log, and no error', async () => {
+  const fourth = await merchant('fourth');
+  const from = api.output().length;
+  const line = '[request] broken off by its sender: POST /2026-01/files/uploads';
+  const lines = () => api.output().split('\n').filter((one) => one === line).length;
+  const already = lines();
+  for (let sent = 0; sent < 3; sent += 1) {
+    const cut = upload(fourth);
+    assert.equal(await settled(cut, 200), null);
+    cut.stop();
+  }
+  assert.ok(await eventually(async () => lines() - already === 3), api.output().slice(from));
+  assert.doesNotMatch(api.output(), /ERR_STREAM_PREMATURE_CLOSE|\n\s+at /);
 });

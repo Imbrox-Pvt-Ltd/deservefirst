@@ -30,7 +30,7 @@ export interface AppNoticePorts {
   readonly subscriptions: {
     forApp(storeId: StoreId, appId: string): Promise<readonly WebhookSubscription[]>;
     insert(subscription: WebhookSubscription): Promise<void>;
-    remove(id: string): Promise<void>;
+    remove(id: string): Promise<unknown>;
   };
 }
 

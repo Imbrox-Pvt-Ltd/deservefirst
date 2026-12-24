@@ -30,6 +30,7 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 
+import { readTranslations } from '../app/actions/content-admin';
 import { deleteMenu, storeMenu } from '../app/actions/menus';
 import type { LockedReach } from '../lib/content-admin';
 import {
@@ -43,11 +44,15 @@ import {
   within,
   type MenuStep,
 } from '../lib/menu-tree';
+import type { Part } from '../lib/part-read';
 import type { MenuDetailDto, MenuItemDto, MenuLinkDto, ProductTranslationsDto } from '../lib/types';
+import { tellForm, type KeptLabels } from '../lib/kept-words';
 import { MenuItemDialog } from './MenuItemDialog';
 import { MENU_LEVEL_WIDTH, MenuItemRow, type MenuDropMark } from './MenuItemRow';
 import { MenuTranslations } from './MenuTranslations';
-import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
+import { UnreadPart } from './UnreadPart';
+import { DraftOffersPlace, useDeviceDraft } from './platform/DeviceDraft';
+import { useLeave } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
 
 export interface MenuEditorProps {
@@ -61,6 +66,8 @@ export interface MenuEditorProps {
   readonly translations?: ProductTranslationsDto | null;
   /** Where languages are added, for somebody who may open it. */
   readonly languagesUrl?: string;
+  /** What could not be read, and is said to be missing. */
+  readonly unread?: readonly Part[];
 }
 
 interface Draft {
@@ -78,6 +85,17 @@ const draftOf = (menu: MenuDetailDto | null): Draft => ({
   handle: menu?.handle ?? '',
   items: menu?.items ?? [],
 });
+
+const LABELS: KeptLabels<Draft> = { title: 'menu.field.menuTitle', handle: 'menus.column.handle', items: 'menu.items' };
+
+/** The items as lines, indented by level, for somebody who may only copy them. */
+const itemsAsText = (items: readonly MenuItemDto[], indent = ''): string =>
+  items
+    .flatMap((item) => [
+      `${indent}${item.title}${item.url ? ` (${item.url})` : ''}`,
+      ...(item.children.length > 0 ? [itemsAsText(item.children, `${indent}  `)] : []),
+    ])
+    .join('\n');
 
 const linksOf = (menu: MenuDetailDto | null): ReadonlyMap<string, MenuLinkDto> =>
   new Map((menu?.links ?? []).map((link) => [link.itemId, link]));
@@ -104,13 +122,15 @@ export function MenuEditor({
   menu,
   canManage,
   locked,
-  translations = null,
+  translations: givenTranslations = null,
+  unread = [],
   languagesUrl,
 }: MenuEditorProps) {
   const router = useRouter();
   const leave = useLeave();
   const t = useTranslate();
     const [stored, setStored] = useState(menu);
+  const [translations, setTranslations] = useState(givenTranslations);
   const [draft, setDraft] = useState<Draft>(() => draftOf(menu));
   const [links, setLinks] = useState(() => linksOf(menu));
   const [handleTyped, setHandleTyped] = useState(menu !== null);
@@ -129,11 +149,21 @@ export function MenuEditor({
   const list = useRef<HTMLUListElement>(null);
 
   const rows = useMemo(() => toRows(draft.items), [draft.items]);
-  const dirty = useMemo(
-    () => JSON.stringify(draft) !== JSON.stringify(draftOf(stored)),
-    [draft, stored],
-  );
-  useUnsavedChanges(dirty);
+  const base = useMemo(() => draftOf(stored), [stored]);
+  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(base), [draft, base]);
+  // The items are one piece: half of somebody's tree in somebody else's is no menu.
+  const { offer } = useDeviceDraft<Draft>({
+    kind: 'menu',
+    record: menu?.id ?? null,
+    base,
+    form: draft,
+    locked: !canManage,
+    tell: tellForm<Draft>(t, LABELS, { items: (items: readonly MenuItemDto[]) => itemsAsText(items) }),
+    onRestore: (restored) => {
+      if (restored.handle !== undefined) setHandleTyped(true);
+      change(restored);
+    },
+  });
 
   const change = (patch: Partial<Draft>) => {
     setSaved(false);
@@ -150,7 +180,7 @@ export function MenuEditor({
         handle,
         stored ? { id: stored.id, version: stored.version } : null,
         draft,
-      );
+      ).catch((): Awaited<ReturnType<typeof storeMenu>> => ({ ok: false, error: 'error.notKnown' }));
       if (!result.ok) {
         setFailure(t(result.error, result.params));
         return;
@@ -297,6 +327,8 @@ export function MenuEditor({
               <Text as="p">{t(locked ? `content.live.${locked}` : 'cms.readOnly.body')}</Text>
             </Banner>
           )}
+          {offer}
+          <DraftOffersPlace />
           {failure ? (
             <Banner tone="critical" title={t('state.saveFailed')}>
               <Text as="p">{failure}</Text>
@@ -400,6 +432,13 @@ export function MenuEditor({
               translations={translations}
               canManage={canManage}
               languagesUrl={languagesUrl}
+            />
+          ) : stored && unread.includes('translations') ? (
+            <UnreadPart
+              title={t('product.translations.title')}
+              keep={`menu:${stored.id}`}
+              read={() => readTranslations('menus', stored.id)}
+              onRead={setTranslations}
             />
           ) : null}
         </BlockStack>

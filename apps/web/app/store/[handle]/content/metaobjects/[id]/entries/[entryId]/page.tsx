@@ -15,6 +15,7 @@ import { alternateTemplates, contentRights } from '../../../../../../../../lib/c
 import type { EntryNames } from '../../../../../../../../lib/custom-field-form';
 import { entryVersion, type EntryRevision } from '../../../../../../../../lib/entry-versions';
 import type { FileUsageDto } from '../../../../../../../../lib/media';
+import { partReader, type Part } from '../../../../../../../../lib/part-read';
 import { storeClock } from '../../../../../../../../lib/store-clock';
 import type {
   BlogPostSeoDto, MetaobjectDefinitionDto, MetaobjectEntryDto, ProductTranslationsDto,
@@ -34,11 +35,13 @@ export default async function EntryDetail({
     // The rest costs its own control when it fails, never the screen.
     const orNull = <T,>(part: string): Promise<T | null> =>
       apiFetch<T>(`/content/metaobjects/${entryId}/${part}`).then((answer) => answer.data, () => null);
+    const parts = partReader();
+    const read = <T,>(part: Part) => parts.read<T>(part, `/content/metaobjects/${entryId}/${part}`);
     const [usedIn, seo, translations, revisions, templates, clock, rights] = await Promise.all([
       orNull<readonly FileUsageDto[]>('usage'),
-      orNull<BlogPostSeoDto>('seo'),
-      orNull<ProductTranslationsDto>('translations'),
-      orNull<readonly EntryRevision[]>('revisions'),
+      read<BlogPostSeoDto>('seo'),
+      read<ProductTranslationsDto>('translations'),
+      read<readonly EntryRevision[]>('revisions'),
       publishesPages(data.definition.settings) ? alternateTemplates('metaobject', data.definition.type) : [],
       storeClock(),
       contentRights(),
@@ -59,6 +62,7 @@ export default async function EntryDetail({
         templates={templates}
         clock={clock}
         rights={rights}
+        unread={parts.unread}
       />
     );
   } catch (error) {

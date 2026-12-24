@@ -22,6 +22,7 @@
  * Layer: web.
  */
 
+import { isRichTextBlank } from '@deservefirst/contracts';
 import {
   Banner,
   BlockStack,
@@ -132,7 +133,7 @@ function typedOver(next: ProductTranslationsDto, typed: Typing | undefined, seen
 }
 
 /** Keeps one language's typing on the device, and offers it while that language is shown. */
-function KeptTranslation({ keep, locale, language, typing, rich, locked, shown, onRestore }: {
+function KeptTranslation({ keep, locale, language, typing, rich, locked, shown, labelFor, onRestore }: {
   readonly keep: string;
   readonly locale: string;
   readonly language: string;
@@ -140,10 +141,12 @@ function KeptTranslation({ keep, locale, language, typing, rich, locked, shown, 
   readonly rich: readonly string[];
   readonly locked: boolean;
   readonly shown: boolean;
+  readonly labelFor: (field: string) => string;
   readonly onRestore: (texts: Partial<Texts>) => void;
 }) {
   const { offer } = useDeviceDraft<Texts>({
     kind: 'translation', record: `${keep}:${locale}`, base: typing.saved, form: typing.values, rich, locked, language, onRestore,
+    tell: (name, value) => ({ label: labelFor(name), text: String(value ?? '') }),
   });
   return shown && offer ? <AtOffersPlace>{offer}</AtOffersPlace> : null;
 }
@@ -281,6 +284,11 @@ export function TranslationsEditorPanel({
         );
         return;
       }
+      // The answer is what is stored now. Words that are not in it were not saved, whatever it calls itself.
+      const stored = textsOf(result.data);
+      if (sent.some(({ field }) => !isRichTextBlank(values[field] ?? '') && !stored[field])) {
+        return setError(t('product.translations.failed'));
+      }
       setStale(false);
       // Typed while it was being saved: that is not stored yet.
       const typed = latest.current[locale]?.values ?? values;
@@ -382,6 +390,7 @@ export function TranslationsEditorPanel({
               rich={rich}
               locked={readOnly}
               shown={each === locale}
+              labelFor={labelFor}
               onRestore={(texts) => typeIn(each, texts)}
             />
           ))

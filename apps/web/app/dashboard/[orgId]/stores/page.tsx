@@ -19,6 +19,7 @@
 import { DEV_STORE_TABS, type DevStoreTab } from '@deservefirst/contracts';
 
 import { apiFetch, refusal } from '../../../../lib/api';
+import { currentSession } from '../../../../lib/stores';
 import { DeveloperStores } from '../../../../components/DeveloperStores';
 import { ErrorState } from '../../../../components/ErrorState';
 import type { PartnerStoreDto, PartnerSummaryDto } from '../../../../lib/types';
@@ -46,7 +47,7 @@ export default async function DeveloperStoresPage({
   try {
     stores = (await apiFetch<PartnerStoreDto[]>(`/partners/${orgId}/stores`)).data;
     const partners = (await apiFetch<PartnerSummaryDto[]>('/partners')).data;
-    // Members may look; asking to join a store is an admin's call — the same
+    // Members may look; creating a store is an admin's call — the same
     // rule the partner surface applies, read from the same place.
     const role = partners.find((partner) => partner.id === orgId)?.role;
     canRequest = role === 'owner' || role === 'admin';
@@ -61,7 +62,8 @@ export default async function DeveloperStoresPage({
     );
   }
 
+  const open = (await currentSession())?.stores.map((store) => store.handle) ?? [];
   return (
-    <DeveloperStores orgId={orgId} tab={tab} stores={stores} canRequest={canRequest} />
+    <DeveloperStores orgId={orgId} tab={tab} stores={stores} open={open} canRequest={canRequest} />
   );
 }

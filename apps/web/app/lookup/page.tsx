@@ -20,7 +20,7 @@ import { EmailStep } from '../../components/auth/EmailStep';
 import { ForgetKeptText } from '../../components/auth/ForgetKeptText';
 import { MfaStep } from '../../components/auth/MfaStep';
 import { PasswordStep } from '../../components/auth/PasswordStep';
-import { apiFetch } from '../../lib/api';
+import { apiFetch, refusal } from '../../lib/api';
 import { afterSignInUrl, safeReturnPath } from '../../lib/auth-entry';
 import { resumeFlow, type FlowIntent } from '../../lib/auth-flow';
 import { signInOffer } from '../../lib/sign-in-methods';
@@ -64,8 +64,16 @@ export default async function LookupPage({
     if (flow.step === 'password' && flow.email) {
       return <PasswordStep rid={flow.rid} email={flow.email} returnPath={returnPath} />;
     }
-  } else if ((await readSession()).kind === 'session' && (!email || (await isSignedInAs(email)))) {
-    redirect(afterSignInUrl(returnPath), RedirectType.replace);
+  } else {
+    const read = await readSession();
+    // Asked to sign in, somebody who is signed in would try passwords for nothing.
+    if (read.kind === 'failed') {
+      const { message, messageValues } = refusal(read.error);
+      return <AuthNoAnswer refusal={{ ok: false, error: message, params: messageValues, retry: true }} />;
+    }
+    if (read.kind === 'session' && (!email || (await isSignedInAs(email)))) {
+      redirect(afterSignInUrl(returnPath), RedirectType.replace);
+    }
   }
 
   const { methods, accounts } = await signInOffer('login', intent);

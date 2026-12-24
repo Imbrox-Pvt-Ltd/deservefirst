@@ -10,12 +10,11 @@
  * Layer: web/actions.
  */
 
-import { cookies, headers } from 'next/headers';
+import { cookies } from 'next/headers';
 
 import { askAuth, type AuthRefusal } from '../../lib/auth-call';
 import { FORMER_SESSION_COOKIE, SESSION_COOKIE } from '../../lib/auth-entry';
 import { isOpenStep, urlForStep } from '../../lib/auth-steps';
-import { browserLocale } from '../../lib/unreachable';
 
 const COOKIE = {
   httpOnly: true,
@@ -159,11 +158,6 @@ export async function resetPassword(input: {
   return answer.ok ? { ok: true } : answer;
 }
 
-export async function verifyEmail(token: string): Promise<{ ok: true } | AuthRefusal> {
-  const answer = await askAuth('/auth/verify-email', { body: { token } });
-  return answer.ok ? { ok: true } : answer;
-}
-
 /**
  * Accepting an invitation.
  *
@@ -196,19 +190,6 @@ export async function invitationOffer(token: string): Promise<InvitationOffer | 
     { method: 'GET' },
   );
   return answer.ok ? answer.data : null;
-}
-
-/** Unauthenticated: the link is the credential, and the person has no seat yet. */
-export async function joinByInvitation(input: {
-  token: string;
-  password?: string;
-  firstName?: string;
-  lastName?: string;
-}): Promise<{ ok: true } | AuthRefusal> {
-  // The language they just read the page in is the one their admin opens in.
-  const locale = browserLocale((await headers()).get('accept-language'));
-  const answer = await askAuth('/auth/invitations/accept', { body: { ...input, locale } });
-  return answer.ok ? { ok: true } : answer;
 }
 
 /** The two-step code at sign-in. Part of the login flow, so it carries the rid. */

@@ -30,9 +30,15 @@ export async function saveLongText<K extends keyof LongSaves>(
   }
   const response = await fetch(`/store/${encodeURIComponent(handle)}/save`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      // The same on a copy the browser sends by itself; see lib/once.ts.
+      'x-df-save-id': `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+    },
     body: JSON.stringify({ save, args }),
   });
+  // Something in between gave up waiting. The save may still have happened.
+  if (response.status >= 500) throw new TypeError(`No answer: ${response.status}`);
   // The sign-in page, when the session has ended: not JSON, and it throws.
   return (await response.json()) as Result;
 }

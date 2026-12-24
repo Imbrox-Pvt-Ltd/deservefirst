@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 
-import { sendUpload, whenNotKnownWho } from '../lib/send-upload.ts';
+import { AnswerLostError, sendUpload, whenNotKnownWho } from '../lib/send-upload.ts';
 
 const MB = 1024 * 1024;
 let server;
@@ -95,4 +95,13 @@ test('a question about who is asking that was not answered is a pause, never "si
   for (const other of [{ status: 500 }, new Error('fetch failed'), undefined]) {
     assert.deepEqual([whenNotKnownWho(other).status, whenNotKnownWho(other).error.reason], [502, 'files.upload.network']);
   }
+});
+
+test('a lost answer is told apart from a file that never all arrived', async () => {
+  answer = async (request) => { await count(request); request.socket.destroy(); };
+  await assert.rejects(sendUpload(target, 'POST', {}, body(1).stream), AnswerLostError);
+  answer = (request) => { request.once('data', () => request.socket.destroy()); };
+  await assert.rejects(sendUpload(target, 'POST', {}, body(50).stream), (error) => !(error instanceof AnswerLostError));
+  // Nobody listens there.
+  await assert.rejects(sendUpload('http://127.0.0.1:1/', 'POST', {}, body(1).stream), (error) => !(error instanceof AnswerLostError));
 });

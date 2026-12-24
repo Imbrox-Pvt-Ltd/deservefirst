@@ -70,6 +70,7 @@ const VOID_TAGS = new Set(['br', 'hr', 'img']);
 const ALLOWED_ATTRIBUTES: Record<string, ReadonlySet<string>> = {
   a: new Set(['href', 'title', 'target', 'rel']),
   img: new Set(['src', 'alt', 'title', 'width', 'height', 'loading']),
+  ol: new Set(['start']),
   td: new Set(['colspan', 'rowspan']),
   th: new Set(['colspan', 'rowspan', 'scope']),
 };
@@ -385,6 +386,7 @@ export function sanitiseRichText(
         }
       }
 
+      if (attribute.name === 'start' && !/^\d{1,6}$/.test(attribute.value)) continue;
       if (attribute.name === 'target') target = true;
       const isUrl = attribute.name === 'href' || attribute.name === 'src';
       kept.push(`${attribute.name}="${escapeAttribute(attribute.value, isUrl)}"`);

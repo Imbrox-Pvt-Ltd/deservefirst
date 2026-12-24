@@ -65,6 +65,8 @@ export interface AdminFrameProps {
   readonly sections: readonly NavSection[];
   /** Unread things behind a row, by the row's id. Shown on the parent while it is closed. */
   readonly counts?: Readonly<Record<string, number>>;
+  /** Said above the rows, for a menu that could not be read. */
+  readonly navNotice?: ReactNode;
   /** Where Settings goes. Absent draws no row: a shell without any has no such place. */
   readonly settingsPath?: string;
   readonly settingsSelected?: boolean;
@@ -123,6 +125,7 @@ export function AdminFrame({
   release,
   sections,
   counts = {},
+  navNotice,
   settingsPath,
   settingsSelected = false,
   createOptions = [],
@@ -425,6 +428,7 @@ export function AdminFrame({
           aria-label={t('chrome.navMain')}
         >
           <div className="df-nav__scroll">
+            {navNotice ? <div role="status" style={{ padding: 12 }}>{navNotice}</div> : null}
             {railSections(sections).map((section) => (
               /**
                * A named section is a GROUP, named by its heading (**B82-016**).

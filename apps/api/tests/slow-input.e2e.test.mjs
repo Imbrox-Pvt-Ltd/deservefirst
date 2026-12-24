@@ -17,7 +17,7 @@ import { after, before, test } from 'node:test';
 import { ACTION_TEXT_MAX_BYTES, ADDRESS_MAX, FORM_TEXT_MAX, ORDINARY_TEXT_MAX, RICH_TEXT_MAX_BYTES } from '@deservefirst/contracts';
 
 import { archive, merchantOf } from './hostile-theme.mjs';
-import { startOwnApi } from './own-api.mjs';
+import { PREPARING_MS, startOwnApi } from './own-api.mjs';
 import { dropWorktreeDatabase } from './stack.mjs';
 
 const live = process.env.API_TEST_URL ? test : test.skip;
@@ -100,7 +100,7 @@ before(async () => {
   admin = merchant.admin;
   cookie = merchant.session();
   await admin('PUT', '/storefront/access', { state: 'open' });
-}, { timeout: 180_000 });
+}, { timeout: PREPARING_MS });
 after(async () => {
   if (!process.env.API_TEST_URL) return;
   const code = await api?.stop();

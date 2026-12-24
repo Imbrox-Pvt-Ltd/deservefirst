@@ -104,6 +104,20 @@ export class StoreProfileInvalid extends Error {
  */
 export { TIME_ZONES, LOCALES, CURRENCIES };
 
+/**
+ * The language a new store starts in: that of the person who opens it, or the
+ * nearest one stores have, or English. Its readers get dates and the theme's
+ * words from it, so it is a first guess the owner can change, never a refusal.
+ */
+export function firstStoreLocale(spoken: string | null | undefined): string {
+  const wanted = (spoken ?? '').toLowerCase();
+  const language = wanted.split('-')[0];
+  return (
+    LOCALES.find(({ value }) => value.toLowerCase() === wanted) ??
+    LOCALES.find(({ value }) => value.split('-')[0] === language)
+  )?.value ?? 'en-US';
+}
+
 const has = (list: readonly { value: string }[], value: string) =>
   list.some((entry) => entry.value === value);
 

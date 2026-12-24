@@ -113,7 +113,7 @@ test('somebody who may only read cannot change a field', async () => {
 test('fields that could not be read are said to be missing, and a save leaves them alone', async () => {
   api(answer);
   leave = await mount(element(source('components/PageEditor.tsx').PageEditor, { ...common, page: record, history: [], fields: null }));
-  assert.ok(all('Text').some(({ children }) => children === 'customField.unread.record'));
+  assert.ok(all('Text').some(({ children }) => children === 'part.unread'));
   await act(() => one('TextField', (props) => props.label.endsWith('field.title')).onChange('After'));
   await save();
   assert.deepEqual(saves()[0].body, { version: 1, title: 'After' });

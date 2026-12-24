@@ -59,9 +59,9 @@ export async function saveEntryForm(
 }
 
 /** One record's fields as they now stand, after something other than the form changed them. */
-export async function readFieldForm(owner: FieldOwner, id: string): Promise<ContentResult<FieldFormData>> {
+export async function readFieldForm(owner: FieldOwner, id?: string): Promise<ContentResult<FieldFormData>> {
   try {
-    const { data } = await apiFetch<FieldFormData>(`/content/custom-fields/${owner}/${encodeURIComponent(id)}`);
+    const { data } = await apiFetch<FieldFormData>(`/content/custom-fields/${owner}${id ? `/${encodeURIComponent(id)}` : ''}`);
     return { ok: true, data };
   } catch (error) {
     return refusedWrite(error);

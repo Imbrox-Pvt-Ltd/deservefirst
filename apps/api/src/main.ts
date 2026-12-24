@@ -13,7 +13,7 @@ import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 import { DatabaseAddressError, isDatabaseUnavailable } from './core/database';
 import {
   BusyError, LARGE_BODY_BYTES, LargeBodies, OPENED_STORE_HEADER, OtherStoreError, WORTH_A_TURN,
-  answerBrokenRequest, assertTextFits, discardRest, endIfTooSlow, errorStatusOf, inTurn,
+  answerBrokenRequest, assertTextFits, brokenOff, discardRest, endIfTooSlow, errorStatusOf, inTurn,
   isTooLongToStore, largeBodyWeight, plainPage, streamedBody,
 } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
@@ -50,7 +50,7 @@ import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
 import { can, capabilityFor, headline, summarise, type AutomationToken } from './apps/domain';
 import { isErrorCode, type ErrorCode } from './core/http/response-envelope';
-import { ADMIN_LOCALES, PlatformRuleError, assertBusinessEntityValid } from './auth/domain';
+import { ADMIN_LOCALES, addressChoice, PlatformRuleError, assertBusinessEntityValid } from './auth/domain';
 import { ProductInvariantError } from './modules/catalog/domain';
 // Aliased: `Request` would collide with the transport's own Request type.
 import { RequestInvariantError, subtotal, type Request as QuoteRequest } from './modules/orders/domain';
@@ -71,7 +71,7 @@ import {
   type MetaobjectEntry,
   type Page,
 } from './modules/content/domain';
-import { bootstrap, newRequestId } from './composition-root';
+import { bootstrap } from './composition-root';
 import { generateOpenApi } from './describe';
 import { openSessionCookie } from './auth/infrastructure';
 import { AuthController, deviceLabelFor, platformTenancyRoutes, signupPolicyRoutes } from './auth/api';
@@ -80,6 +80,7 @@ import { partnerPermissionsFor, reasonFor, sentenceFor } from './auth/domain';
 import { FINISH_MS, endsWithin, gracefulStop } from './core/graceful-stop';
 import { askedAddress, askedText, matchedRoute, namesAnotherHost } from './core/http/asked-address';
 import { OpenRequests } from './core/http/open-requests';
+import { requestIdFrom } from './core/http/request-id';
 import { assertRouteIsNamed, isAdminApi, modulesBehind, type MountedFor } from './core/http/route-modules';
 import { rateLimitBuckets } from './core/rate-limit/rate-limiter';
 import { queryCost } from './core/rate-limit/query-cost';
@@ -442,8 +443,8 @@ async function start(): Promise<void> {
     };
 
     const base = {
-      requestId: header('x-request-id') ?? request.id ?? newRequestId(),
-      correlationId: header('x-correlation-id') ?? request.id ?? newRequestId(),
+      requestId: requestIdFrom(request.headers['x-request-id'], request.id),
+      correlationId: requestIdFrom(request.headers['x-correlation-id'], request.id),
       actorType: 'user' as const,
       businessEntityId: null,
       partnerId: null,
@@ -1282,14 +1283,25 @@ async function start(): Promise<void> {
   /**
    * Confirming an address.
    *
-   * Unauthenticated: the whole point is that somebody who cannot get in can
-   * still prove the address is theirs.
+   * No session is required, but the link alone confirms nothing: it takes the
+   * session or the password of the account that signed up. A guess at that
+   * password is a guess like any other, and is limited like one.
    */
   app.post(`/${API_VERSION}/auth/verify-email`, async (request) => {
     const context = await contextFor(request as never);
     const body = (request.body ?? {}) as Record<string, unknown>;
 
-    const result = await platform.verification.verifyEmail(String(body.token ?? ''));
+    const token = String(body.token ?? '');
+    const password = typeof body.password === 'string' && body.password !== '' ? body.password : undefined;
+    if (password) {
+      const guess = createHash('sha256').update(token).digest('hex').slice(0, 16);
+      await platform.rateLimiter.enforce(`auth:confirm:${guess}`, rateLimitBuckets.authPerAccount);
+    }
+    const result = await platform.verification.verifyEmail({
+      token,
+      password,
+      signedInAs: context.userId as UserId | null,
+    });
     return success({ verified: true, userId: result.userId }, { requestId: context.requestId });
   });
 
@@ -1305,11 +1317,24 @@ async function start(): Promise<void> {
     const context = await contextFor(request as never);
     const body = (request.body ?? {}) as Record<string, unknown>;
 
-    await platform.verification.requestPasswordReset(String(body.email ?? ''));
+    const email = String(body.email ?? '');
+    await platform.verification.admitPasswordReset(email);
+    // Not waited for: looking an address up, and writing to it, take longer for
+    // one that exists, and the clock would say what the answer does not.
+    void platform.verification.requestPasswordReset(email).catch((error: unknown) => {
+      console.error('[auth] a password reset was not started', error);
+    });
     return success(
       { sent: true, message: 'If that address has an account, a reset link is on its way.' },
       { requestId: context.requestId },
     );
+  });
+
+  /** What a reset link will do, for the page it opens. The link is not spent. */
+  app.get(`/${API_VERSION}/auth/reset-password/preview`, async (request) => {
+    const context = await contextFor(request as never);
+    const token = String((request.query as Record<string, unknown>).token ?? '');
+    return success(await platform.verification.previewReset(token), { requestId: context.requestId });
   });
 
   /** Completing a reset. Ends every other session — see the service. */
@@ -1320,8 +1345,10 @@ async function start(): Promise<void> {
     const result = await platform.verification.resetPassword({
       token: String(body.token ?? ''),
       password: String(body.password ?? ''),
+      locale: typeof body.locale === 'string' ? body.locale : null,
+      choice: addressChoice(body.choice),
     });
-    return success({ reset: true, userId: result.userId }, { requestId: context.requestId });
+    return success({ reset: true, userId: result.userId, toReview: result.toReview }, { requestId: context.requestId });
   });
 
   /**
@@ -1467,9 +1494,38 @@ async function start(): Promise<void> {
         locale: user.locale,
         locales: ADMIN_LOCALES,
         timeZone: user.timeZone,
+        // Others with access wait for this person's word: see `AccessReviewService`.
+        accessToReview: await platform.accessReview.isWaiting(user.id),
+        accessPaused: await platform.accessReview.pausedFor(user.id),
       },
       { requestId: context.requestId },
     );
+  });
+
+  /**
+   * Who and what else could reach the stores of somebody who kept an account
+   * they had never confirmed. Each reader gets their own list, so no permission
+   * is asked: for anybody else it is empty.
+   */
+  app.get(`/${API_VERSION}/auth/access-review`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    return success(await platform.accessReview.list(context.userId as string), {
+      requestId: context.requestId,
+    });
+  });
+
+  app.post(`/${API_VERSION}/auth/access-review`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const decided = await platform.accessReview.decide(
+      context.userId as string,
+      Array.isArray(body.ids) ? body.ids.map(String) : [],
+      // Only a plain yes opens anything.
+      body.allow === true,
+    );
+    return success(decided, { requestId: context.requestId });
   });
 
   /** A person's own name and language. Nobody else's: there is no id to name. */
@@ -1795,7 +1851,7 @@ async function start(): Promise<void> {
       );
     }
 
-    const store = await withRequestContext(context, () =>
+    const store = await withRequestContext(context, async () =>
       platform.storeProvisioning.create({
         organizationId,
         foundsOrganization: isFirstStore && !partnerId,
@@ -1805,6 +1861,8 @@ async function start(): Promise<void> {
         name: String(body.name ?? ''),
         type: body.type === 'development' ? 'development' : 'live',
         baseCurrency: typeof body.baseCurrency === 'string' ? body.baseCurrency : undefined,
+        // From the account, not the session: signing up sets it a moment before.
+        language: (await platform.identity.findUserById(context.userId as UserId))?.locale,
         partnerId,
       }),
     );
@@ -2584,6 +2642,7 @@ async function start(): Promise<void> {
       firstName: text('firstName'),
       lastName: text('lastName'),
       locale: text('locale'),
+      choice: addressChoice(body.choice),
     });
     return reply.status(200).send(success(accepted, { requestId: 'req-invite' }));
   });
@@ -4535,7 +4594,7 @@ async function start(): Promise<void> {
   // --- error shape ----------------------------------------------------------
 
   app.setErrorHandler((error: unknown, request, reply) => {
-    const requestId = (request.headers['x-request-id'] as string) ?? request.id;
+    const requestId = requestIdFrom(request.headers['x-request-id'], request.id);
     const status = errorStatusOf(error);
     const name = (error as { name?: string }).name ?? 'Error';
     const message = (error as { message?: string }).message ?? 'Unknown error';
@@ -4902,6 +4961,13 @@ async function start(): Promise<void> {
             { requestId },
           ),
         );
+    }
+
+    if (brokenOff(error, request.raw)) {
+      // The path is cut short: its sender chose it.
+      console.info(`[request] broken off by its sender: ${request.method} ${askedText(request).path.slice(0, 120)}`);
+      // Nobody is left to read it.
+      return reply.status(499).send();
     }
 
     // Internal detail never reaches the client; the log keeps it.

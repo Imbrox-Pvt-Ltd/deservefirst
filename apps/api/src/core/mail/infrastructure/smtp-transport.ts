@@ -11,6 +11,7 @@
  * Layer: infrastructure.
  */
 
+import { connect, type Socket } from 'node:net';
 import { Readable } from 'node:stream';
 
 import MailComposer from 'nodemailer/lib/mail-composer';
@@ -36,6 +37,34 @@ interface SmtpFailure extends Error {
 
 const CERTIFICATE = /certificate|CERT_|altnames|SELF_SIGNED|UNABLE_TO_(VERIFY|GET_ISSUER)/i;
 const TIMED_OUT = /timed? ?out/i;
+
+/**
+ * A mail server on this machine, on either of its addresses.
+ *
+ * Asked by name, the client believes a name server that knows only `::1`, and
+ * drops `127.0.0.1` when no IPv4 network was up at its first letter. It keeps
+ * the second answer until the process ends, so every letter would be given up.
+ */
+function connectLocally(port: number, timeoutMs: number): Promise<Socket> {
+  return new Promise((resolve, reject) => {
+    const socket = connect({
+      host: 'localhost',
+      port,
+      autoSelectFamily: true,
+      lookup: (_name, _options, answer) =>
+        answer(null, [
+          { address: '127.0.0.1', family: 4 },
+          { address: '::1', family: 6 },
+        ]),
+    });
+    socket.setTimeout(timeoutMs, () => socket.destroy(Object.assign(new Error('Timed out'), { code: 'ETIMEDOUT' })));
+    socket.once('error', reject);
+    socket.once('connect', () => {
+      socket.setTimeout(0);
+      resolve(socket);
+    });
+  });
+}
 
 function explain(error: SmtpFailure, phase: Phase): MailSendError {
   // Checked first: this is our own refusal, on its way back through the client.
@@ -116,8 +145,16 @@ export class SmtpTransport implements MailDeliverer {
     });
 
     const { settings } = this;
+    const local =
+      settings.host.toLowerCase() === 'localhost'
+        ? await connectLocally(settings.port, settings.connectTimeoutMs).catch((error: SmtpFailure) => {
+            throw explain(error, 'connect');
+          })
+        : null;
     const connection = new SMTPConnection({
+      // Also the name a certificate must carry, whichever address answered.
       host: settings.host,
+      ...(local ? { connection: local } : {}),
       port: settings.port,
       secure: settings.tls === 'implicit',
       requireTLS: settings.tls === 'starttls',

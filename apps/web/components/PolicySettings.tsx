@@ -38,13 +38,16 @@ import { useRefusalText } from './content/SaveFrame';
 import { VersionsCard } from './content/VersionsCard';
 import { chooseVideo } from './content/VideoChooser';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
+import { UnreadPart } from './UnreadPart';
 import type { SavedRevision } from '../lib/content-admin';
+import { attempt } from '../lib/content-attempt';
 import { saveLongText } from '../lib/save-long-text';
 import type { ProductTranslationsDto } from '../lib/types';
 import { useStoreClock } from './StoreTime';
-import { useDeviceDraft } from './platform/DeviceDraft';
+import { useDeviceDraft, useKeptRecords } from './platform/DeviceDraft';
 import { useFormWork } from './platform/use-form-work';
 import { policyWords } from '../lib/declared-words';
+import { wordsOf } from '../lib/kept-words';
 
 export interface PolicyDto {
   readonly id: string;
@@ -62,6 +65,8 @@ export interface PolicySettingsProps {
   readonly policies: readonly PolicyDto[];
   readonly canManage: boolean;
 }
+
+const ALL = ['all'] as const;
 
 /** What is typed, and the saved policy it was typed over. */
 interface Typed {
@@ -122,6 +127,10 @@ export function PolicySettings({ handle, policies: given, canManage }: PolicySet
     base,
     form,
     locked: !canManage,
+    tell: (name, value) => {
+      const policy = policies.find(({ policyType }) => policyType === name);
+      return { label: policy ? policyWords(t, policy).title : name, text: wordsOf(value, t) };
+    },
     rich,
     onRestore: (fields) => {
       setTyped((current) => policies.reduce(
@@ -143,6 +152,7 @@ export function PolicySettings({ handle, policies: given, canManage }: PolicySet
    * because that is how a policy is addressed everywhere else.
    */
   const [translations, setTranslations] = useState<Record<string, ProductTranslationsDto>>({});
+  const [unread, setUnread] = useState<Readonly<Record<string, boolean>>>({});
 
   const open_ = (policy: PolicyDto) =>
     startTransition(async () => {
@@ -153,10 +163,11 @@ export function PolicySettings({ handle, policies: given, canManage }: PolicySet
       if (policy.version > 0) void readVersions(policy.policyType);
       if (translations[policy.policyType] || !policy.published) return;
 
-      const result = await readPolicyTranslations(policy.policyType);
+      const result = await attempt(() => readPolicyTranslations(policy.policyType));
       if (result.ok && result.data) {
         setTranslations((current) => ({ ...current, [policy.policyType]: result.data! }));
       }
+      setUnread((current) => ({ ...current, [policy.policyType]: !result.ok }));
       // A failure costs the panel, not the editor: a merchant fixing their
       // refund policy should not be stopped by a satellite table.
     });
@@ -338,6 +349,14 @@ export function PolicySettings({ handle, policies: given, canManage }: PolicySet
                           saveLongText(handle, 'policyTranslations', policy.policyType, locale, values, revisions)
                         }
                       />
+                    ) : policy.published && unread[policy.policyType] ? (
+                      <UnreadPart
+                        bare
+                        title={t('product.translations.title')}
+                        keep={`policy:${policy.policyType}`}
+                        read={() => readPolicyTranslations(policy.policyType)}
+                        onRead={(data) => setTranslations((current) => ({ ...current, [policy.policyType]: data }))}
+                      />
                     ) : null}
                     {versions[policy.policyType]?.length ? (
                       <VersionsCard
@@ -360,4 +379,11 @@ export function PolicySettings({ handle, policies: given, canManage }: PolicySet
       </SettingsCard>
     </>
   );
+}
+
+/** In place of the list when it could not be read. Nothing can be written over what is not known. */
+export function UnreadPolicies() {
+  const t = useTranslate();
+  const kept = useKeptRecords('policies', ALL, '').length > 0;
+  return <UnreadPart title={t('settings.policies.title')} kept={kept} />;
 }

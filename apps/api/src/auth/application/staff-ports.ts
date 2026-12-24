@@ -8,7 +8,7 @@
 
 import type { OrganizationId } from '@deservefirst/contracts';
 
-import type { HeldRole, StaffRole, StaffSeat, StaffStore } from '../domain';
+import type { AddressChoice, HeldRole, StaffRole, StaffSeat, StaffStore } from '../domain';
 
 export interface InvitationMember {
   readonly membershipId: string;
@@ -36,6 +36,25 @@ export interface OpenInvitation {
   readonly wholeOrganization: boolean;
 }
 
+/** What somebody chose on the page a mailed link opened. */
+export interface NewCredentials {
+  readonly passwordHash: string;
+  readonly firstName: string | null;
+  readonly lastName: string | null;
+  readonly locale: string | null;
+}
+
+/** The account that is the mailbox owner's once their link was followed. */
+export interface ProvenAccount {
+  readonly userId: string;
+  /** A new account took the address: see `domain/address-proof.ts`. */
+  readonly replaced: boolean;
+  /** The same account went on, by its owner's choice. */
+  readonly kept: boolean;
+  /** Others had access to what was kept, and wait for the owner to look at them. */
+  readonly toReview: boolean;
+}
+
 export interface StaffRecords {
   stores(): Promise<readonly StaffStore[]>;
   seats(): Promise<readonly StaffSeat[]>;
@@ -61,15 +80,13 @@ export interface StaffRecords {
   saveLink(link: { id: string; userId: string; tokenHash: string; expiresAt: Date }): Promise<void>;
   spendLink(id: string, at: Date): Promise<boolean>;
   openSeats(link: { id: string; userId: string }): Promise<number>;
-  completeAccount(
+  /** Null when the account is gone: another link to the same address came first. */
+  settleAccount(
     userId: string,
-    account: {
-      passwordHash: string;
-      firstName: string | null;
-      lastName: string | null;
-      locale: string | null;
-    },
-  ): Promise<void>;
+    given: NewCredentials | null,
+    at: Date,
+    choice: AddressChoice | null,
+  ): Promise<ProvenAccount | null>;
 }
 
 export interface StaffStorage {

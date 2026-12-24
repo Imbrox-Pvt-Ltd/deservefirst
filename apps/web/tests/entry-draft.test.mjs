@@ -69,7 +69,7 @@ test('an entry published meanwhile offers its author the words to copy, never to
   });
   assert.equal(button('unsaved.device.restore'), undefined);
   await act(() => button('unsaved.device.copy').onClick());
-  assert.equal(navigator.clipboard.text, 'Anna\n\nPaints');
+  assert.equal(navigator.clipboard.text, 'Name\nAnna\n\nBio\nPaints');
   assert.equal(name().value, 'Ann');
   await leave();
 });

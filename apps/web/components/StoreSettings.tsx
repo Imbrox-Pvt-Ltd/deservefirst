@@ -34,7 +34,7 @@ import {
 import { NotificationSettings } from './NotificationSettings';
 import { StoreProfileSettings } from './StoreProfileSettings';
 import { DomainSettings, type DomainDto } from './DomainSettings';
-import { PolicySettings, type PolicyDto } from './PolicySettings';
+import { PolicySettings, UnreadPolicies, type PolicyDto } from './PolicySettings';
 import { LocationSettings, type LocationSettingsDto } from './LocationSettings';
 import { CustomDataSettings, type CustomData } from './CustomDataSettings';
 import type { StaffOverviewDto } from '../lib/staff-access';
@@ -76,7 +76,6 @@ export interface StoreSettingsProps {
   readonly eventTypes: readonly WebhookEventDto[];
   readonly canManage: boolean;
   readonly partnerAccess: readonly PartnerAccessDto[];
-  readonly grantable: readonly { key: string; label: string }[];
   readonly canManagePartners: boolean;
   readonly installedApps: readonly InstalledAppDto[];
   readonly canManageApps: boolean;
@@ -85,6 +84,8 @@ export interface StoreSettingsProps {
   readonly paymentMethods: readonly PaymentMethodDto[] | null;
   readonly canApproveCharges: boolean;
   readonly policies: readonly PolicyDto[];
+  /** The list is empty because nobody answered, not because there are none. */
+  readonly policiesUnread?: boolean;
   readonly staff: readonly StaffMemberDto[];
   /** Null for somebody who may not manage staff. */
   readonly staffOverview: StaffOverviewDto | null;
@@ -150,7 +151,6 @@ export function StoreSettings({
   eventTypes,
   canManage,
   partnerAccess,
-  grantable,
   canManagePartners,
   installedApps,
   canManageApps,
@@ -161,6 +161,7 @@ export function StoreSettings({
   contributed,
   effective,
   policies,
+  policiesUnread = false,
   staff,
   staffOverview,
   viewerId,
@@ -309,7 +310,9 @@ export function StoreSettings({
         <CustomDataSettings handle={handle} data={customData} />
       ) : null}
 
-      {section === 'policies' ? (
+      {section === 'policies' && policiesUnread ? (
+        <UnreadPolicies />
+      ) : section === 'policies' ? (
         <PolicySettings
           handle={handle}
           // A policy about orders is only for a store that takes them, or one that wrote it.
@@ -359,7 +362,6 @@ export function StoreSettings({
         <PartnerAccessSettings
           handle={handle}
           access={partnerAccess}
-          grantable={grantable}
           canManage={canManagePartners}
         />
       ) : null}

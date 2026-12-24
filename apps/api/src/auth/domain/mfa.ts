@@ -48,20 +48,26 @@ export function generateTotp(secret: string, atMs: number = Date.now()): string 
 }
 
 /**
- * Verifies a submitted code, accepting a small drift window. Comparison is
- * constant-time: a fast reject on the first differing digit would let an
- * attacker discover the code one character at a time.
+ * Which time step a submitted code belongs to, or null when it is wrong.
+ *
+ * The step and not a yes, because a correct code is worth ONE session: whoever
+ * accepts it records the step and takes only a later one after it.
+ *
+ * A small drift window is accepted. Comparison is constant-time: a fast reject
+ * on the first differing digit would let an attacker discover the code one
+ * character at a time.
  */
-export function verifyTotp(secret: string, code: string, atMs: number = Date.now()): boolean {
+export function totpStepOf(secret: string, code: string, atMs: number = Date.now()): number | null {
   const normalized = code.replace(/\s/g, '');
-  if (!/^\d+$/.test(normalized) || normalized.length !== TOTP_DIGITS) return false;
+  if (!/^\d+$/.test(normalized) || normalized.length !== TOTP_DIGITS) return null;
 
   const counter = Math.floor(atMs / 1000 / TOTP_PERIOD_SECONDS);
-  let matched = false;
+  let matched: number | null = null;
   for (let offset = -TOTP_DRIFT_STEPS; offset <= TOTP_DRIFT_STEPS; offset += 1) {
     const candidate = generateTotpForCounter(secret, counter + offset);
-    // No early exit: check every step so the loop takes the same time either way.
-    if (constantTimeEquals(candidate, normalized)) matched = true;
+    // No early exit: check every step so the loop takes the same time either
+    // way. The latest one counts, should two steps ever share a code.
+    if (constantTimeEquals(candidate, normalized)) matched = counter + offset;
   }
   return matched;
 }

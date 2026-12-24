@@ -60,7 +60,48 @@ repositories and anything credential-shaped stay internal.
 - The login flow may only advance along declared steps, so MFA cannot be skipped
   by posting straight to completion.
 
+## An address nobody has confirmed
+
+Sign-up is open, so anybody can register anybody's address. Until a link sent
+there is followed, what the account holds proves nothing about its owner. The
+rule is in `domain/address-proof.ts`, its writes in
+`infrastructure/address-proof.repository.ts`:
+
+| What is followed | On an unconfirmed account that somebody set up |
+|---|---|
+| An invitation, a password reset | The owner of the mailbox decides. Holds the account a store, a company or a partner account, the page shows it and asks: keep, or start fresh. An empty one starts afresh without a question. |
+| The sign-up letter | Confirms only with that account's session or its password. It never creates or replaces anything. |
+
+**Keep.** The same account goes on with the password chosen now. In the same
+transaction every earlier way in ends (password, sessions, half-way sign-ins,
+two-step secret, recovery codes, open links, app and automation tokens), and
+what OTHERS can do in the companies this account opened is paused: seats, partner
+links, app installations with their lasting tokens, and webhook addresses.
+Invitations not yet accepted are withdrawn. Otherwise a second account the
+stranger made an owner could put the real owner out before they had signed in.
+The owner lets each back in or ends it at `/account/access`
+(`AccessReviewService`), and is pointed there before and after signing in. A
+paused person can still sign in, and `/auth/me` names the stores that wait and
+the owner's address (`accessPaused`). In a company the owner only works for,
+nothing is touched.
+
+**Fresh.** A NEW account id takes the address. The earlier account is closed with
+its credentials, and what was made in it stays there and becomes nobody else's.
+An operator can hand it over by hand: `docs/LAUNCH.md`, step 14.
+
+Invitations OTHER companies sent to the address go with the address either way.
+The choice is judged on the locked row, so two tabs or two letters cannot both
+be carried out.
+
+Anything new that signs a person in, or is held by a person, is keyed by user
+id, so starting fresh needs no line for it. KEEPING does: add it to
+`endEverything`, and anything that gives others lasting access to `pauseOthers`.
+Anything new that finds a person BY
+ADDRESS has to treat an unconfirmed one as nobody; anything that changes an
+address has to leave it unconfirmed until its own link is followed. There is no
+such feature today: an address cannot be changed.
+
 ## Not yet built
 
-Passkeys/WebAuthn, SSO/OAuth providers, invitations, the partner actor, and the
+Changing an email address, remembered devices, passkeys/WebAuthn, SSO/OAuth providers, the partner actor, and the
 account and organization screens (Phase 3 UI).

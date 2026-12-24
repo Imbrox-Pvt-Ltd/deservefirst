@@ -206,6 +206,21 @@ export interface ListingForm {
   readonly noFollow: boolean;
 }
 
+/** The search fields somebody changed, and no others: a value nobody touched is never sent back. */
+export function changedListing(form: ListingForm, was: ListingForm): Partial<ListingForm> | null {
+  const changed = Object.entries(form).filter(([name, value]) => value !== was[name as keyof ListingForm]);
+  return changed.length > 0 ? (Object.fromEntries(changed) as Partial<ListingForm>) : null;
+}
+
+/** The two of them that are saved with the record itself. */
+export function listingWords({ title, description }: Partial<ListingForm>): { seo?: Record<string, string | null> } {
+  const seo = {
+    ...(title === undefined ? {} : { title: title.trim() || null }),
+    ...(description === undefined ? {} : { description: description.trim() || null }),
+  };
+  return Object.keys(seo).length > 0 ? { seo } : {};
+}
+
 export const EMPTY_LISTING: ListingForm = {
   title: '', description: '', canonicalUrl: '', noIndex: false, noFollow: false,
 };

@@ -61,6 +61,8 @@ export interface RoleSummary {
   readonly system: boolean;
   /** How many people hold it — a role in use cannot be deleted from under them. */
   readonly memberCount: number;
+  /** The ready-made role it came from, whose name every screen can translate. */
+  readonly preset?: string | null;
 }
 
 /** One permission a role may grant, as its module declared it. */

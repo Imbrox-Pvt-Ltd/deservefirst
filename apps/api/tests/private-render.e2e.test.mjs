@@ -15,7 +15,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 import { askerOf, before, HANG, merchantOf, onlyLive } from './hostile-theme.mjs';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, PREPARING_MS, startOwnApi } from './own-api.mjs';
 import { ROOT } from './stack.mjs';
 
 const require = createRequire(import.meta.url);
@@ -41,7 +41,7 @@ const MACHINES = [
   '/recommendations/products?product_id=1&section_id=main-search',
 ];
 
-test('a store that is shut stays shut, however its pages are made', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: 300_000 }, async (t) => {
+test('a store that is shut stays shut, however its pages are made', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: PREPARING_MS + 300_000 }, async (t) => {
   const api = await startOwnApi('sealed');
   t.after(() => api.stop());
   // Another process, for what this one is never told about.

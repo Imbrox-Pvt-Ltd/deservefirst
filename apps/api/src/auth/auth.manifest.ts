@@ -30,6 +30,8 @@ const userResource: ResourceDefinition = {
     { name: 'passwordHash', type: 'text', visibility: 'internal' },
     { name: 'mfaSecret', type: 'text', visibility: 'internal' },
     { name: 'recoveryCodeHashes', type: 'json', visibility: 'internal' },
+    /** The time step of the last authenticator code used: a code works once. */
+    { name: 'mfaLastStep', type: 'integer', visibility: 'internal' },
     { name: 'createdAt', type: 'datetime', sortable: true },
   ],
   api: { graphql: true, rest: true, visibility: 'private' },
@@ -248,7 +250,7 @@ export const authManifest: ModuleManifest = {
       fields: [
         { name: 'userId', type: 'reference', references: 'User', indexed: true, filterable: true },
         { name: 'storeId', type: 'reference', references: 'Store', indexed: true, filterable: true },
-        { name: 'status', type: 'enum', values: ['active', 'pending', 'undelivered', 'revoked'], filterable: true },
+        { name: 'status', type: 'enum', values: ['active', 'pending', 'undelivered', 'paused', 'revoked'], filterable: true },
         { name: 'invitedBy', type: 'reference', references: 'User' },
         // The link that opened this seat. One invitation may open several.
         { name: 'invitationId', type: 'string' },
@@ -319,7 +321,7 @@ export const authManifest: ModuleManifest = {
       fields: [
         { name: 'partnerId', type: 'reference', references: 'Partner', indexed: true, filterable: true },
         { name: 'storeId', type: 'reference', references: 'Store', indexed: true, filterable: true },
-        { name: 'status', type: 'enum', values: ['pending', 'active', 'revoked'], filterable: true },
+        { name: 'status', type: 'enum', values: ['pending', 'active', 'paused', 'revoked'], filterable: true },
         { name: 'accessLevel', type: 'enum', values: ['full', 'limited'], filterable: true },
         { name: 'permissions', type: 'json' },
         { name: 'createdByPartner', type: 'boolean', filterable: true },
