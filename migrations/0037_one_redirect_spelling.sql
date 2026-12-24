@@ -1,0 +1,12 @@
+-- 0037 · one redirect spelling
+--
+-- Applied once, in order, and never edited afterwards: the runner stores this
+-- file's checksum and refuses to continue if it changes.
+--
+-- Redirects saved by an older version hold an address as it was typed: letters
+-- of other scripts, spaces and even plain letters encoded, or only half of them.
+-- They are found by an index now, so each is brought to the one spelling.
+--
+-- SQL cannot decode an address, so there is no statement here: `platform migrate`
+-- runs `writeOneRedirectSpelling` for this number (tools/platform-cli/src/data-steps.mjs).
+-- Do not record this number by hand (`migrate:mark`) on a store that has redirects.

@@ -31,6 +31,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from 'node:path';
 
 import { alreadyDone, beforeMigration } from './adopt-sync.mjs';
+import { runDataStep } from './data-steps.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -180,6 +181,7 @@ export async function migrate(root, { url, dryRun = false } = {}) {
             if (!(await alreadyDone(connection, entry.version, statement, error))) throw error;
           }
         }
+        await runDataStep(root, connection, entry.version);
         await connection.query(
           `INSERT INTO \`${LEDGER}\` (\`version\`, \`name\`, \`checksum\`) VALUES (?, ?, ?)`,
           [entry.version, entry.name, entry.checksum],
