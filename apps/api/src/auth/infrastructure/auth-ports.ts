@@ -24,6 +24,7 @@ export interface AuthPortsOptions {
   readonly events: EventBus;
   readonly entitlementsHashFor: (storeId: StoreId) => Promise<string | null>;
   readonly now?: () => Date;
+  readonly warnOfGuesses: AuthPorts['warnOfGuesses'];
 }
 
 const base64url = (value: Buffer | string): string =>
@@ -83,6 +84,7 @@ export function createAuthPorts(options: AuthPortsOptions): AuthPorts {
     },
 
     entitlementsHashFor: options.entitlementsHashFor,
+    warnOfGuesses: options.warnOfGuesses,
 
     async emit(eventType, payload) {
       await options.events.emit(eventType, payload);

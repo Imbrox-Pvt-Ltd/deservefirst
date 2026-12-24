@@ -3813,6 +3813,8 @@ export const EN: Catalogue = {
   'auth.error.inactive': 'This account is not active.',
   'auth.error.invitedOnly': 'New accounts are by invitation only. If you were invited, open the link in that email.',
   'auth.error.codeUsed': 'That code has been used. Wait for the next one in your app.',
+  'auth.error.codesPaused':
+    'Too many wrong codes were entered for this account. Codes from your app work again in {minutes} min. To get in now, use a recovery code, or reset your password and enter a new code.',
   'auth.error.startAgain': 'This sign-in is no longer open. Start again.',
   'auth.link.invalid': 'That link is not valid. Ask for a new one.',
   'auth.link.expired': 'That link has expired. Ask for a new one.',

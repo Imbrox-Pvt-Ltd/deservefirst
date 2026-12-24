@@ -54,6 +54,8 @@ export function useAuthForm(onRetryable?: () => void) {
     refuse: (error: string, params?: Refused['params']) => setRefused({ error, params }),
     clear: () => setRefused(null),
     banner: refused ? <Banner tone="critical">{t(refused.error, refused.params)}</Banner> : null,
+    /** Codes from the app are not looked at for a while; the message names the other ways in. */
+    paused: refused?.error === 'auth.error.codesPaused',
     submitLabel: (key: string) => t(refused?.retry ? 'platform.retry' : key),
   };
 }

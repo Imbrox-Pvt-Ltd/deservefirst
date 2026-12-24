@@ -32,6 +32,9 @@ const userResource: ResourceDefinition = {
     { name: 'recoveryCodeHashes', type: 'json', visibility: 'internal' },
     /** The time step of the last authenticator code used: a code works once. */
     { name: 'mfaLastStep', type: 'integer', visibility: 'internal' },
+    /** Wrong authenticator codes over all sign-ins, and when the last one came. */
+    { name: 'mfaWrongCodes', type: 'integer', visibility: 'internal' },
+    { name: 'mfaWrongAt', type: 'datetime', visibility: 'internal' },
     { name: 'createdAt', type: 'datetime', sortable: true },
   ],
   api: { graphql: true, rest: true, visibility: 'private' },

@@ -1103,9 +1103,17 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * is one value and no way for a second reader to disagree with it again.
    */
   const sessionSecret = resolveSessionSecret(config.env);
+  /** Set below: it needs the mailer, which is built after the sign-in. */
+  let verificationService: VerificationService | null = null;
   const authPorts = createAuthPorts({
     secret: sessionSecret,
     events,
+    // Not waited for: a mail that cannot be sent must not change the answer.
+    warnOfGuesses: async (userId) => {
+      void verificationService?.warnOfGuesses(userId).catch((error: unknown) => {
+        console.error('[security] The warning about wrong two-step codes was not sent.', error);
+      });
+    },
     entitlementsHashFor: async (storeId) => entitlements.hashFor(storeId),
   });
   const signupPolicy = new SqlSignupPolicyRepository(query);
@@ -2759,7 +2767,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * them at the API produces a JSON error instead of a screen.
    */
   const addressProof = new SqlAddressProof(query);
-  const verification = new VerificationService(
+  const verification = (verificationService = new VerificationService(
     verificationTokens,
     {
       findUserByEmail: async (email) => {
@@ -2798,7 +2806,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         });
       },
     },
-  );
+  ));
 
   /**
    * Two-step authentication. Enrolment state is held in the service, so an

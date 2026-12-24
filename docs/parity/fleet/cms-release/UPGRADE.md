@@ -46,8 +46,8 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0038; some numbers in between do not exist
-P migrate:status     # twenty applied, none changed or missing
+P migrate            # applies 0003 to 0041; some numbers in between do not exist
+P migrate:status     # twenty-one applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
@@ -59,6 +59,11 @@ database already has stores, and a module that was switched off stays off.
 **A code from an authenticator app opens one session.** 0038 adds the column that
 remembers the last one used. Nobody sets two-step up again. Whoever turns it on
 signs in with the next code, not with the one they just typed.
+
+**Wrong authenticator codes count for the account.** 0041 adds two columns to
+`users` for it, empty for everybody. From the fifth wrong code on there is a
+wait after each, one minute at first and at most four hours, and the person gets
+an email. A recovery code works during the wait, and a new password ends it.
 
 **Deleted pages give their address back.** 0031 does it for the ones already
 deleted, so a new page may take the address an old one had.
@@ -213,7 +218,7 @@ To go back to reporting, set `DF_CSP_ENFORCE=false` and restart the API.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0038 on an empty database
+P migrate            # applies 0001 to 0041 on an empty database
 ```
 
 For a whole server, from nginx to backups, follow [LAUNCH.md](../../../LAUNCH.md).

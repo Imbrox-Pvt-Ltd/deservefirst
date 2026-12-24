@@ -19,6 +19,7 @@ const main = readFileSync(fileURLToPath(new URL('../../../../src/main.ts', impor
 const MUST_ENFORCE = [
   ['authPerIp', 'rateLimitBuckets.authPerIp'],
   ['authPerAccount', 'rateLimitBuckets.authPerAccount'],
+  ['passwordAgain', 'rateLimitBuckets.passwordAgain'],
   ['adminApi', 'rateLimitBuckets.adminApi'],
   ['storefrontApi', 'rateLimitBuckets.storefrontApi'],
   ['storefrontSearch', 'rateLimitBuckets.storefrontSearch'],

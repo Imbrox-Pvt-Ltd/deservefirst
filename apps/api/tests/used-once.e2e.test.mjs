@@ -262,7 +262,8 @@ describe('used once', { skip: SKIP, concurrency: 1, timeout: 1_500_000 }, () => 
     await pool.query('UPDATE login_flows SET expires_at = ? WHERE id = ?', [new Date(at.getTime() - 1), rid]);
     assert.equal(await flows.advance(read, { ...read, step: 'store-select' }), false, 'ended');
     const second = await flows.find(rid);
-    for (let n = 0; n < 5; n += 1) await flows.recordAttempt(rid);
+    for (let n = 0; n < 5; n += 1) assert.equal(await flows.takeAttempt(second), true);
+    assert.equal(await flows.takeAttempt(second), false, 'there is no sixth');
     assert.equal(await flows.advance(second, { ...second, step: 'store-select' }), false, 'guessed out');
     assert.equal((await flows.find(rid)).step, 'mfa');
   });

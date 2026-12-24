@@ -1741,13 +1741,23 @@ async function start(): Promise<void> {
     return success(result, { requestId: context.requestId });
   });
 
+  /** Asks a signed-in person's password. An unlocked computer is no place to guess it. */
+  const withPasswordAgain = async <T>(userId: string, work: () => Promise<T>): Promise<T> => {
+    const bucket = `auth:password-again:${userId}`;
+    await platform.rateLimiter.enforce(bucket, rateLimitBuckets.passwordAgain);
+    const result = await work();
+    await platform.rateLimiter.refund(bucket, rateLimitBuckets.passwordAgain);
+    return result;
+  };
+
   app.post(`/${API_VERSION}/auth/mfa/disable`, async (request, reply) => {
     const context = await requireUser(request, reply);
     if (!context) return reply;
     const body = (request.body ?? {}) as Record<string, unknown>;
 
-    await actingAs(context, () =>
-      platform.mfa.disable(context.userId as never, String(body.password ?? '')),
+    const userId = context.userId as UserId;
+    await withPasswordAgain(userId, () =>
+      actingAs(context, () => platform.mfa.disable(userId, String(body.password ?? ''))),
     );
     return success({ enabled: false }, { requestId: context.requestId });
   });
@@ -1757,11 +1767,9 @@ async function start(): Promise<void> {
     if (!context) return reply;
     const body = (request.body ?? {}) as Record<string, unknown>;
 
-    const result = await actingAs(context, () =>
-      platform.mfa.regenerateRecoveryCodes(
-        context.userId as never,
-        String(body.password ?? ''),
-      ),
+    const userId = context.userId as UserId;
+    const result = await withPasswordAgain(userId, () =>
+      actingAs(context, () => platform.mfa.regenerateRecoveryCodes(userId, String(body.password ?? ''))),
     );
     return success(result, { requestId: context.requestId });
   });
