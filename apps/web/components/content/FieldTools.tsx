@@ -9,7 +9,7 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 
-import { isFieldToken, itemKind } from '@deservefirst/contracts';
+import { isFieldToken, itemKind, type SavedView } from '@deservefirst/contracts';
 import {
   BlockStack, Box, Button, InlineStack, Modal, Select, Text, TextField, useListState, useTranslate,
 } from '@deservefirst/ui';
@@ -19,7 +19,11 @@ import {
   type FieldCondition, type FieldListData, type ListedField,
 } from '../../lib/field-lists';
 
-export function FieldTools({ list }: { readonly list: FieldListData }) {
+export function FieldTools({ list, views }: {
+  readonly list: FieldListData;
+  /** The tabs above: what is chosen here comes on top of the open one. */
+  readonly views: readonly SavedView[];
+}) {
   const t = useTranslate();
   const router = useRouter();
   const pathname = usePathname();
@@ -28,7 +32,7 @@ export function FieldTools({ list }: { readonly list: FieldListData }) {
     searchParams: new URLSearchParams(searchParams.toString()),
     pathname,
     navigate: (url, { replace }) => (replace ? router.replace(url, { scroll: false }) : router.push(url)),
-  });
+  }, views);
   const [asking, setAsking] = useState(false);
   if (list.fields.length === 0) return null;
 

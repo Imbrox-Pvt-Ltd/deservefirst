@@ -15,6 +15,7 @@ import { bundle } from './browser.mjs';
 const VIEWS = [
   { id: 'all', name: 'All', query: '', shared: true },
   { id: 'hidden', name: 'Hidden', query: 'status:hidden', shared: true },
+  { id: 'mine', name: 'Mine', query: 'soup', shared: false, sort: { field: 'name', direction: 'desc' } },
 ];
 
 class StillChannel { port1 = {}; port2 = { postMessage() {} }; }
@@ -60,4 +61,32 @@ test('another view does not inherit what was typed under the last one', () => {
   });
   assert.equal(next.get('savedViewId'), 'hidden');
   assert.equal(next.get('query'), null);
+});
+
+test('an own view brings its order, until another is chosen', () => {
+  const next = after('savedViewId=mine', (state) => {
+    assert.deepEqual(state.query.sort, { field: 'name', direction: 'desc' });
+    state.setSort({ field: 'name', direction: 'asc' });
+  });
+  assert.deepEqual([next.get('savedViewId'), next.get('order')], ['mine', 'name asc']);
+  after('savedViewId=mine&order=name+asc', (state) => {
+    assert.equal(state.query.sort.direction, 'asc');
+    state.setText('x');
+  });
+});
+
+test("the list's own order can be chosen over the one of a view", () => {
+  const next = after('savedViewId=mine', (state) => state.setSort(null));
+  assert.equal(next.get('order'), '');
+  const kept = after('savedViewId=mine&order=', (state) => {
+    assert.equal(state.query.sort, null);
+    state.setText('pea');
+  });
+  assert.equal(kept.get('order'), '');
+});
+
+test('the order of one view does not go along to another', () => {
+  for (const address of ['savedViewId=mine', 'savedViewId=mine&order=name+asc', 'order=name+asc']) {
+    for (const to of ['all', 'mine']) assert.equal(after(address, (state) => state.selectView(to)).get('order'), null);
+  }
 });

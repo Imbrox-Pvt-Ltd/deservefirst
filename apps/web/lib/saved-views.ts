@@ -23,8 +23,12 @@ export async function ownViews(list: ViewedList): Promise<readonly OwnListView[]
   }
 }
 
-/** For a list screen's `viewActions`. */
+/**
+ * For a list screen's `viewActions`. The order of the rows is kept in a view of
+ * entries only: of our lists, the reference says it of that one.
+ */
 export const viewActions = (list: ViewedList) => ({
+  keepsSort: list.startsWith('entries:'),
   create: createView.bind(null, list),
   save: saveView.bind(null, list),
   rename: renameView.bind(null, list),

@@ -11,7 +11,7 @@
 
 import { cache } from 'react';
 
-import type { SavedView } from '@deservefirst/contracts';
+import { serializeSort, type SavedView } from '@deservefirst/contracts';
 
 export interface StoreSummary {
   readonly id: string;
@@ -128,6 +128,9 @@ export function listQueryFrom(
   // one, so editing filters while a view is selected does not snap back.
   const view = views.find((entry) => entry.id === query.get('savedViewId'));
   if (view?.query && !query.get('query')) query.set('query', view.query);
+  // So with the order a person kept in a view. One without a value is the list's own.
+  if (!query.has('order') && view && !view.shared && view.sort) query.set('order', serializeSort(view.sort)!);
+  if (query.get('order') === '') query.delete('order');
 
   return query;
 }

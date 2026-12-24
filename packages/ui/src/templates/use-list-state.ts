@@ -32,7 +32,7 @@ export interface ListRouter {
 export interface ListState {
   /**
    * What the list is narrowed by. Under a view that the address names without
-   * filters of its own, the view's.
+   * filters of its own, the view's. So with the order, for a person's own view.
    */
   readonly query: ListQuery;
   /** Somebody searched or filtered beyond the view they are in. */
@@ -53,9 +53,17 @@ export interface ListState {
   openDialog(dialog: string | null): void;
 }
 
+/** The order a person kept in a view. The built-in ones follow the list. */
+const orderOf = (views: readonly SavedView[], id: string | null): SortSpec | null => {
+  const view = views.find((entry) => entry.id === id);
+  return view && !view.shared ? (view.sort ?? null) : null;
+};
+
 export function useListState(router: ListRouter, views: readonly SavedView[] = []): ListState {
   const { query, view, narrowed } = useMemo(() => {
-    const asked = parseListQuery(router.searchParams);
+    const parsed = parseListQuery(router.searchParams);
+    // An `order` without a value is the list's own order, chosen over the view's.
+    const asked = router.searchParams.has('order') ? parsed : { ...parsed, sort: orderOf(views, parsed.savedViewId) };
     const text = router.searchParams.get('query') ?? '';
     const view = views.find((entry) => entry.id === asked.savedViewId);
     // The server reads the view the same way. Without its filters here, a word
@@ -66,12 +74,13 @@ export function useListState(router: ListRouter, views: readonly SavedView[] = [
   }, [router.searchParams, views]);
 
   const apply = useCallback(
-    (next: ListQuery, options: { replace: boolean }) => {
+    (next: ListQuery, options: { replace: boolean }, entering = false) => {
       const params = serializeListQuery(next);
+      if (!entering && !next.sort && orderOf(views, next.savedViewId)) params.set('order', '');
       const search = params.toString();
       router.navigate(search ? `${router.pathname}?${search}` : router.pathname, options);
     },
-    [router],
+    [router, views],
   );
 
   /**
@@ -123,9 +132,10 @@ export function useListState(router: ListRouter, views: readonly SavedView[] = [
     // the previous tab rather than skipping the whole list.
     selectView: (savedViewId) =>
       apply(
-        // Its own filters come with the view; what was typed under the last one stays there.
-        { ...query, text: '', filters: [], savedViewId, cursor: null, before: null, selectedId: null, dialog: null },
+        // Its own filters and order come with the view; those of the last one stay there.
+        { ...query, text: '', filters: [], sort: null, savedViewId, cursor: null, before: null, selectedId: null, dialog: null },
         { replace: false },
+        true,
       ),
 
     nextPage: (cursor) => apply({ ...query, cursor, before: null }, { replace: false }),

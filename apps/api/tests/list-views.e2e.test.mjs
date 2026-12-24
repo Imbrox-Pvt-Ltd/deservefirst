@@ -148,7 +148,14 @@ describe('saved views', { skip: !OWN_API_WANTED, concurrency: 1 }, () => {
     const { fields } = await ok(owner('GET', `/content/field-lists/${typeId}`));
     const token = fields[0].token;
     const made = await ok(owner('POST', list, { name: 'Soups', query: `${token}:soup status:draft`, order: `${token} asc` }), 201);
-    assert.equal(made.stale, false);
+    assert.deepEqual([made.stale, made.sort], [false, { field: token, direction: 'asc' }]);
+    // The order alone, the list's own again, and one the list does not know.
+    const at = `${list}/${made.id}`;
+    const turned = await ok(owner('PATCH', at, { order: `${token} desc` }));
+    assert.deepEqual([turned.query, turned.sort], [made.query, { field: token, direction: 'desc' }]);
+    assert.equal((await ok(owner('PATCH', at, { order: null }))).sort, null);
+    await refused(owner('PATCH', at, { order: 'handle_secret desc' }), 422, 'view.error.filter');
+    await ok(owner('PATCH', at, { order: `${token} asc` }));
     const definition = await ok(owner('GET', `/content/metaobject-definitions/${typeId}`));
     await ok(owner('PATCH', `/content/metaobject-definitions/${typeId}`, {
       version: definition.version, fields: definition.fields.map((field) => ({ ...field, filterable: false })),

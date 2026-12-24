@@ -43,12 +43,12 @@ async function viewed(list: string, method: string, below: string, body: unknown
 
 const one = (id: string): string => `/${encodeURIComponent(id)}`;
 
-export async function createView(list: string, name: string, query: string): Promise<ViewResult> {
-  return viewed(list, 'POST', '', { name, query });
+export async function createView(list: string, name: string, query: string, order?: string | null): Promise<ViewResult> {
+  return viewed(list, 'POST', '', { name, query, order });
 }
 
-export async function saveView(list: string, id: string, query: string): Promise<ViewResult> {
-  return viewed(list, 'PATCH', one(id), { query });
+export async function saveView(list: string, id: string, query: string, order?: string | null): Promise<ViewResult> {
+  return viewed(list, 'PATCH', one(id), { query, order });
 }
 
 export async function renameView(list: string, id: string, name: string): Promise<ViewResult> {

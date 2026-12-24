@@ -220,7 +220,7 @@ export function ContentIndex({
             : []
         }
         renderers={renderers}
-        tools={<FieldTools list={list} />}
+        tools={<FieldTools list={list} views={views} />}
         filterLabel={(filter) => chipFor(list.fields, filter, t)}
         bulkActions={[
           ...(rights.publish

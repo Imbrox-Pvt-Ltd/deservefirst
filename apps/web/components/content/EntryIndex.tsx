@@ -141,7 +141,7 @@ export function EntryIndex({ handle, definition, connection, search, list, views
         ]}
         renderers={renderers}
         rowsLink
-        tools={<FieldTools list={list} />}
+        tools={<FieldTools list={list} views={views} />}
         filterLabel={(filter) => chipFor(list.fields, filter, t)}
         bulkActions={[...bulk.publish, ...bulk.hide, ...bulk.setField, ...bulk.remove]}
       />

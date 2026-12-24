@@ -66,6 +66,32 @@ for (const [page, [views, rows]] of Object.entries(PAGES)) {
   });
 }
 
+test('the order is part of a view of entries, and of no other list', async () => {
+  const sorted = { ...own, sort: { field: 'displayName', direction: 'desc' } };
+  api((call) => (call.path.includes('/views/') && call.method === 'GET' ? { views: [sorted] } : answers(call)));
+  const Page = source('app/store/[handle]/content/metaobjects/[id]/entries/page.tsx').default;
+  const orderAsked = async (search) => {
+    asked.length = 0;
+    const drawn = await Page({ params: Promise.resolve({ handle: 'shop', id: 't1' }), searchParams: Promise.resolve(search) });
+    const { path } = asked.find((call) => call.path.startsWith('/content/metaobject-definitions/t1/entries?'));
+    return [new URLSearchParams(path.split('?')[1]).get('order'), drawn];
+  };
+  const [order, drawn] = await orderAsked({ savedViewId: 'v1' });
+  assert.equal(order, 'displayName desc');
+  assert.equal((await orderAsked({ savedViewId: 'v1', order: 'displayName asc' }))[0], 'displayName asc');
+  assert.equal((await orderAsked({ savedViewId: 'v1', order: '' }))[0], null);
+  assert.equal((await orderAsked({ savedViewId: 'all' }))[0], null);
+
+  leave = await mount(drawn);
+  const { viewActions } = one('ListScreen');
+  assert.equal(viewActions.keepsSort, true);
+  asked.length = 0;
+  await viewActions.create('A', 'soup', 'displayName asc');
+  await viewActions.save('v1', 'soup', null);
+  assert.deepEqual(asked.filter(({ method }) => method !== 'GET').map(({ body }) => body.order), ['displayName asc', null]);
+  assert.equal(source('lib/saved-views.ts').viewActions('posts').keepsSort, false);
+});
+
 test('a refusal is said in words, and views that cannot be read leave the list', async () => {
   const Page = source('app/store/[handle]/pages/page.tsx').default;
   api((call) => {
