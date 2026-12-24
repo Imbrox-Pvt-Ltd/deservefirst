@@ -143,10 +143,10 @@ Behaviour is in REFERENCE.md; here only structure. "R3" means its section 3.
 | Theme editor | R9: top bar left / centre / right; settings on the right from 1600 px. Own frame, no main navigation | VERIFIED R9 |
 | Preferences | 5.3; order in R9. Only sections that have an effect here | VERIFIED R9 |
 | Settings > General | Store contact details (Store name, Store address); Store defaults (currency, unit system, weight unit, Time zone); Order ID format (commerce: hidden) | VERIFIED [general] |
-| Settings > Users | "Add users"; people who have not accepted are Pending; Roles below it, with "Add role" | VERIFIED [users] |
+| Settings > Users | "Add users" opens a page: details, emails with "Add", secure sign-in, Roles with "Assign", permission summary, Save. An invitation lasts 7 days and shows as "Pending". Roles below it, with "Add role" | VERIFIED [users] [invite] (read by settings) |
 | Settings > Languages | "Add language"; per row "..." with Publish, Unpublish, Change default, Remove language (unpublished only) | VERIFIED [languages] |
 | Settings > Policies | "Written policies": Return, Privacy, Terms of service, Shipping, Legal notice, Contact information. Each opens a rich text editor; "Insert template"; Save publishes | VERIFIED [policies] |
-| Settings > Domains | "Connect existing domain", primary domain first, status per domain | addresses VERIFIED-CAPTURE; labels UNVERIFIED |
+| Settings > Domains | "Connect existing domain", a dialog for the name, "Next", then "Connect domain"; primary domain first, status per domain | VERIFIED [domain-connect] (read by settings); status words UNVERIFIED |
 | Account; sign in and up; create store | `REQUIREMENT/` captures and PLAN/01 3.1 and 3.2. Outside the admin frame; no evidence that they changed in September | VERIFIED-CAPTURE |
 | Partner | `REQUIREMENT/PARTNER-FLOW/IMAGE-16.png`, batch 05. **Keeps its captured frame**: the announcement speaks of the admin only | VERIFIED-CAPTURE |
 | Dashboard, organization | PLAN/01 3.3 and 3.6. Kit parts take the new look; the frame follows shell's decision for the partner frame | VERIFIED-CAPTURE |
@@ -192,6 +192,8 @@ Words. Where our word and SC's differ and both are in this table, use SC's label
 [list-views]: https://help.shopify.com/en/manual/shopify-admin/productivity-tools/searching-filtering-views
 [general]: https://help.shopify.com/en/manual/intro-to-shopify/initial-setup/setup-business-settings
 [users]: https://help.shopify.com/en/manual/your-account/users
+[invite]: https://help.shopify.com/en/manual/your-account/users/invite-users
+[domain-connect]: https://help.shopify.com/en/manual/domains/add-a-domain/connecting-domains/connect-domain-manual
 [languages]: https://help.shopify.com/en/manual/markets/languages/manage-languages
 [policies]: https://help.shopify.com/en/manual/checkout-settings/refund-privacy-tos
 [metafield-def]: https://help.shopify.com/en/manual/custom-data/metafields/metafield-definitions/creating-custom-metafield-definitions
