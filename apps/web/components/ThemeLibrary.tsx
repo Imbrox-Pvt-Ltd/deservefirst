@@ -148,18 +148,17 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
         return;
       }
       const { name: added, fileCount, warnings } = result.data;
+      const named = warnings.filter(({ key }) => key !== undefined);
+      const others = warnings.length - named.length;
       setNotice({
         tone: 'success',
         text: t('themes.upload.done', { name: added, count: fileCount }),
         details: [
-          ...warnings
-            .filter(({ key }) => key !== undefined)
-            .map(({ file: path, line, message, key, params }) =>
-              problemText(t, { detail: message, pointer: `${path}:${line}`, reason: key, params }),
-            ),
-          ...(warnings.some(({ key }) => key === undefined)
-            ? [t('themes.upload.warnings', { count: warnings.filter(({ key }) => key === undefined).length })]
-            : []),
+          ...named.map(({ file: path, line, message, key, params }) =>
+            problemText(t, { detail: message, pointer: `${path}:${line}`, reason: key, params }),
+          ),
+          // "The theme works" is not said below something that does not.
+          ...(others > 0 ? [t(named.length > 0 ? 'themes.upload.otherNotes' : 'themes.upload.warnings', { count: others })] : []),
         ],
       });
       router.refresh();

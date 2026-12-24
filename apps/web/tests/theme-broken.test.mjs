@@ -49,6 +49,36 @@ test('publishing a theme with a broken file names it and asks again', async () =
   assert.match(text(), /themes\.library\.published/);
 });
 
+test('the note after an upload says that the theme works only when nothing in it is missing', async () => {
+  const note = { file: 'a.liquid', line: 1, message: 'An advisory note' };
+  const tag = { file: 'sections/hero.liquid', line: 3, message: 'x', key: 'themes.problem.unknownTag', params: { tag: 'twinkle' } };
+  const inside = (node) => [node, ...node.childNodes.flatMap(inside)];
+  const kept = globalThis.XMLHttpRequest;
+  for (const [warnings, told, untold] of [
+    [[note], /themes\.upload\.warnings \{"count":1\}/, /otherNotes/],
+    [[tag, note], /unknownTag[\s\S]*themes\.upload\.otherNotes \{"count":1\}/, /themes\.upload\.warnings/],
+    [[tag], /unknownTag/, /themes\.upload\.(warnings|otherNotes)/],
+  ]) {
+    globalThis.XMLHttpRequest = class {
+      upload = {};
+      open() {}
+      setRequestHeader() {}
+      send() {
+        this.responseText = JSON.stringify({ data: { name: 'New', fileCount: 4, warnings }, errors: [], meta: {} });
+        this.onload();
+      }
+    };
+    const leave = await mount(element(ThemeLibrary, { handle: 'shop', themes: [] }));
+    const input = inside(window.document.body).find(({ nodeName }) => nodeName === 'INPUT');
+    const props = input[Object.keys(input).find((key) => key.startsWith('__reactProps'))];
+    await act(() => props.onChange({ target: { files: [{ size: 10 }] } }));
+    assert.match(text(), told);
+    assert.doesNotMatch(text(), untold);
+    await leave();
+  }
+  globalThis.XMLHttpRequest = kept;
+});
+
 test('the preview says which parts are broken, above the page and in their place', async () => {
   const posted = [];
   const frame = { postMessage: (message, origin) => void posted.push([message, origin]) };

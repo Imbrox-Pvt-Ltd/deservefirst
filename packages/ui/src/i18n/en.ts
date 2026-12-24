@@ -2197,6 +2197,7 @@ export const EN: Catalogue = {
   'themes.upload.checking': 'Checking and adding the theme…',
   'themes.upload.done': '{name} was added to your draft themes ({count} files).',
   'themes.upload.warnings': 'Advisory notes from the check: {count}. The theme works.',
+  'themes.upload.otherNotes': 'Other advisory notes from the check: {count}.',
   'themes.upload.refused': 'This theme was not added',
   'themes.error.generic': 'That did not work. Try again.',
   'themes.error.unreachable': 'The server did not answer. Check your connection and try again.',
