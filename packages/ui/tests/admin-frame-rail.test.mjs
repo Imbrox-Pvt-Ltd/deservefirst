@@ -115,8 +115,9 @@ test('the frame invents no destination of its own but the one it is handed', () 
    * rail, where a row that leaves the store entirely is never what the row
    * says it does.
    */
-  const rail = FRAME.slice(FRAME.indexOf('id="df-rail"'), FRAME.indexOf('<main className="df-main">'));
-  assert.ok(rail.length > 500, 'found the rail markup to read');
+  const [start, end] = [FRAME.indexOf('id="df-rail"'), FRAME.indexOf('<main className="df-main"')];
+  assert.ok(start > 0 && end > start + 500, 'found the rail markup to read');
+  const rail = FRAME.slice(start, end);
 
   const invented = [...rail.matchAll(/onNavigate\(\s*(['"`])([^'"`]*)\1\s*\)/g)].map((m) => m[2]);
   assert.deepEqual(invented, [], 'the rail spells a destination in its own markup');

@@ -120,7 +120,7 @@ test('the store rail draws no Add app control', () => {
   );
   assert.ok(!frame.includes('nav.store.addApp'), 'the Add app row is back');
   const railStart = frame.indexOf('id="df-rail"');
-  const railEnd = frame.indexOf('<main className="df-main">');
+  const railEnd = frame.indexOf('<main className="df-main"');
   assert.ok(railStart >= 0 && railEnd > railStart, 'found the rail markup to read');
   const rail = frame.slice(railStart, railEnd);
   const invented = [...rail.matchAll(/onNavigate\(\s*(['"`])([^'"`]*)\1\s*\)/g)].map((m) => m[2]);
