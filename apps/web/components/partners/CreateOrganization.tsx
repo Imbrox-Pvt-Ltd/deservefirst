@@ -134,6 +134,7 @@ export function CreateOrganization() {
           />
 
           <TextField
+            size="large"
             label={t('createOrg.state')}
             value={region}
             onChange={setRegion}
@@ -176,6 +177,7 @@ export function CreateOrganization() {
           {error ? <Banner tone="critical">{error}</Banner> : null}
 
           <TextField
+            size="large"
             label={t('createOrg.businessName')}
             value={name}
             autoFocus
@@ -184,8 +186,9 @@ export function CreateOrganization() {
           />
 
           <InlineGrid columns={2} gap="300">
-            <TextField label={t('createOrg.jobTitle')} value={jobTitle} onChange={setJobTitle} />
+            <TextField size="large" label={t('createOrg.jobTitle')} value={jobTitle} onChange={setJobTitle} />
             <TextField
+              size="large"
               label={t('createOrg.website')}
               type="url"
               value={websiteUrl}

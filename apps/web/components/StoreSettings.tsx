@@ -305,6 +305,10 @@ export function StoreSettings({
           >
             {t('roles.duplicate')}
           </Button>
+        ) : section === 'organization-account' && !inside && staffOverview?.roles.length ? (
+          <Button variant="primary" url={`${usersHref}/new`} onClick={() => go(`${usersHref}/new`)}>
+            {t('staff.addUsers')}
+          </Button>
         ) : undefined
       }
       sectionHref={(next) => `/store/${handle}/settings/${next}`}
@@ -405,7 +409,6 @@ export function StoreSettings({
           viewerId={viewerId}
           storeId={storeId}
           adding={inviting}
-          inviteHref={`${usersHref}/new`}
         />
       ) : null}
 

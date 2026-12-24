@@ -60,8 +60,8 @@ export interface AuthShellProps {
   readonly below?: ReactNode;
   /** Help and legal, under the card, quiet. Present on every auth screen. */
   readonly pageNote?: ReactNode;
-  /** `page` sets the heading on the backdrop, over a card that holds only the form. */
-  readonly heading?: 'card' | 'page';
+  /** The heading stands on the backdrop, over a card that holds only the form. */
+  readonly headingOutside?: boolean;
   readonly children: ReactNode;
 }
 
@@ -73,7 +73,7 @@ export function AuthShell({
   footer,
   below,
   pageNote,
-  heading = 'card',
+  headingOutside = false,
   children,
 }: AuthShellProps) {
   /**
@@ -91,7 +91,7 @@ export function AuthShell({
   useWindowTitle(t(title), { brand: brandName });
 
   const words = (
-    <div className={heading === 'page' ? 'df-auth__head df-auth__head--page' : 'df-auth__head'}>
+    <div className={headingOutside ? 'df-auth__head df-auth__head--page' : 'df-auth__head'}>
       <h1 className="df-auth__title">{t(title)}</h1>
       {subtitle ? (
         <p className="df-auth__sub">{typeof subtitle === 'string' ? t(subtitle) : subtitle}</p>
@@ -100,7 +100,7 @@ export function AuthShell({
   );
 
   return (
-    <div className="df-auth">
+    <main className="df-auth">
       {/**
        * The mark, drawn rather than loaded.
        *
@@ -119,15 +119,15 @@ export function AuthShell({
         </span>
       ) : null}
 
-      {heading === 'page' ? words : null}
+      {headingOutside ? words : null}
       <div className="df-auth__card">
-        {heading === 'page' ? null : words}
+        {headingOutside ? null : words}
         <StreamedContent>{children}</StreamedContent>
         {footer ? <Box>{footer}</Box> : null}
       </div>
 
       {below ? <div className="df-auth__below">{below}</div> : null}
       {pageNote ? <div className="df-auth__foot">{pageNote}</div> : null}
-    </div>
+    </main>
   );
 }

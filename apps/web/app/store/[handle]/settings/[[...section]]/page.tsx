@@ -345,6 +345,8 @@ export default keepOpen(async function SettingsPage({
 
   const screen = (
     <StoreSettings
+      // Named for `KeepScreen`, which draws it beside its own lines.
+      key="settings"
       handle={handle}
       storeName={profile?.name ?? store.name}
       hiddenSections={hiddenSections}

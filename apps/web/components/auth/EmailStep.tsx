@@ -62,7 +62,7 @@ export function EmailStep({
       brandName={BRAND}
       title={t(signingUp ? 'auth.signup.email.title' : 'auth.login')}
       subtitle={t(signingUp ? 'auth.signup.email.sub' : 'auth.continueTo', { brand: BRAND })}
-      heading={signingUp ? 'page' : 'card'}
+      headingOutside={signingUp}
       pageNote={signingUp ? undefined : t('auth.needHelp.store')}
       footer={
         <BlockStack gap="600">

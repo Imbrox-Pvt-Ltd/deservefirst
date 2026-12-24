@@ -74,3 +74,10 @@ export const roleName = (
   t: Translate,
   role: { readonly name: string; readonly system: boolean },
 ): string => (role.system ? wordsFor(t, `role.system.${slug(role.name)}`, role.name) : role.name);
+
+/** What a role is for. What we wrote for our own is translated, like its name. */
+export const roleHelp = (
+  t: Translate,
+  role: { readonly name: string; readonly system: boolean; readonly description: string | null },
+): string | null =>
+  role.system ? wordsFor(t, `role.system.${slug(role.name)}.help`, role.description ?? '') : role.description;

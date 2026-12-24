@@ -13,6 +13,7 @@ import { TextField } from '../kit/TextField';
 import { useState, type ReactNode } from 'react';
 
 import { SETTINGS_NAV, SETTINGS_ORG_NAV, type SettingsNavRow } from '../navigation';
+import { initialsOf } from '../components/StoreMenu';
 import { appLink } from '../components/app-link';
 import { Icon, isIconName } from '../components/icons';
 import { useWindowTitle } from '../components/window-title';
@@ -187,7 +188,7 @@ function BackLink({ href, name, narrow = false, onGo }: { href: string; name: st
 }
 
 const Initial = ({ of }: { of: string }) => (
-  <span aria-hidden="true" className="df-settings__initial">{of.trim().charAt(0).toUpperCase()}</span>
+  <span aria-hidden="true" className="df-store__avatar df-settings__initial">{initialsOf(of)}</span>
 );
 
 /** Whose settings the rows under it are. */
@@ -241,7 +242,8 @@ export function SettingsCard({
   actions,
   children,
 }: {
-  title: string;
+  /** Left out when it would only repeat the title of the page. */
+  title?: string;
   description?: string;
   /** At the end of the heading's row. */
   actions?: ReactNode;

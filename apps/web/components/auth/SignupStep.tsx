@@ -99,7 +99,7 @@ export function SignupStep({
       brandName={BRAND}
       title={t(variant.titleKey)}
       subtitle={t(variant.subtitleKey, { brand: BRAND })}
-      heading="page"
+      headingOutside
       footer={<HaveAccountNote />}
       below={
         variant.country ? (

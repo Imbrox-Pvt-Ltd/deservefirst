@@ -35,7 +35,6 @@ export function StaffSettings({
   viewerId,
   storeId,
   adding = false,
-  inviteHref,
 }: {
   readonly staff: readonly StaffMemberDto[];
   /** Null for somebody who may not manage staff. */
@@ -44,7 +43,6 @@ export function StaffSettings({
   readonly storeId: string;
   /** The page that invites, instead of the list. */
   readonly adding?: boolean;
-  readonly inviteHref?: string;
 }) {
   const t = useTranslate();
   if (overview) {
@@ -54,13 +52,13 @@ export function StaffSettings({
         viewerId={viewerId}
         storeId={storeId}
         part={adding ? 'invite' : 'people'}
-        inviteHref={inviteHref}
       />
     );
   }
 
   return (
-    <SettingsCard title={t('organization.users.title')} description={t('staff.subtitle')}>
+    <SettingsCard>
+      <Text as="p" tone="subdued">{t('staff.subtitle')}</Text>
       {staff.length === 0 ? (
         <Text as="p" tone="subdued">{t('staff.empty')}</Text>
       ) : (

@@ -46,6 +46,7 @@ export function ConfirmWithPassword({
       <BlockStack form gap="400">
         {form.banner}
         <TextField
+          size="large"
           label={t('auth.field.password')}
           type="password"
           value={password}

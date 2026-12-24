@@ -80,3 +80,14 @@ test('a list that could not be read says so, and is not an empty one', async () 
   assert.equal(all('SettingsRow').length, 0);
   assert.equal(one('Banner').children, 'error.unreachable');
 });
+
+test('the last use is written on the clock of the reader, not on that of a store or in UTC', async () => {
+  const was = process.env.TZ;
+  process.env.TZ = 'Asia/Kolkata';
+  try {
+    leave = await mount(element(DeviceSettings, { devices: { ok: true, data: [device('a', { lastSeenAt: '2026-12-24T19:48:00Z' })] }, onRead() {} }));
+    assert.match(one('SettingsRow').line, /25.*1.{1,3}18/);
+  } finally {
+    if (was === undefined) delete process.env.TZ; else process.env.TZ = was;
+  }
+});

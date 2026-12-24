@@ -3274,7 +3274,7 @@ select.df-input {
 .df-auth__card {
   width: 100%; max-width: 476px; box-sizing: border-box; padding: 40px; border-radius: 24px;
   display: flex; flex-direction: column; gap: 24px; background: var(--df-surface); color: var(--df-text);
-  overflow-wrap: break-word;
+  overflow-wrap: break-word; font-size: 14px; line-height: 20px;
 }
 .df-auth__title { margin: 0; font-size: 24px; font-weight: 700; line-height: 30px; letter-spacing: -0.02em; }
 .df-auth__sub { margin: 4px 0 0; color: var(--df-text-secondary); font-size: 14px; line-height: 20px; }
@@ -3348,8 +3348,7 @@ select.df-input {
 .df-settings__whose strong { font-weight: 650; }
 .df-settings__whose small { color: var(--df-text-secondary); font-size: 12px; line-height: 18px; }
 .df-settings__initial {
-  flex: 0 0 32px; height: 32px; display: grid; place-items: center; border-radius: 8px;
-  background: var(--df-brand); color: var(--df-text-on-brand); font-weight: 700;
+  flex: 0 0 32px; height: 32px; border-radius: 8px; font-size: 12px;
 }
 .df-settings__row {
   display: flex; align-items: center; gap: 10px; min-height: 32px; box-sizing: border-box; padding: 6px 8px;
@@ -3412,7 +3411,8 @@ select.df-input {
 .df-permissions__count { color: var(--df-text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
 .df-permissions__rows { display: grid; gap: 10px; padding: 4px 16px 16px 42px; }
 /* The stores to choose from: full rows in the sign-in card, scrolling when there are many. */
-.df-auth__card a:not(.df-button) { font-size: 14px; line-height: 20px; }
+/* A person's own pages, on the same white as a page in the admin. */
+.df-account { min-height: 100dvh; background: var(--df-surface); }
 .df-auth__stores { max-height: min(420px, 50vh); overflow-y: auto; border: 1px solid var(--df-border); border-radius: 12px; }
 .df-auth__stores .df-setrows { margin: 0; }
 .df-auth__stores .df-setrows > li > .df-setrow { border-radius: 0; }

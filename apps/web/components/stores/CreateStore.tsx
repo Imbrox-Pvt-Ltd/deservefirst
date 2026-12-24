@@ -94,6 +94,7 @@ export function CreateStore({
           {error ? <Banner tone="critical">{error}</Banner> : null}
 
           <TextField
+            size="large"
             label={t('store.create.name')}
             value={name}
             onChange={setName}

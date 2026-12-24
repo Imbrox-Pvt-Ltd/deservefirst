@@ -18,7 +18,7 @@ import {
 } from '@deservefirst/ui';
 
 import { addRole, removeRole, saveRole, type RoleResult } from '../../app/actions/roles';
-import { namedValues } from '../../lib/declared-words';
+import { namedValues, roleHelp } from '../../lib/declared-words';
 import { roleForm, sameRole, usersPath, type RolesOverview, type RoleView } from '../../lib/roles';
 import { roleLabel } from '../../lib/staff-access';
 import { useGuardedPush, useUnsavedChanges } from '../platform/UnsavedGuard';
@@ -40,7 +40,7 @@ export function RoleEditor({ handle, overview, view, canManage }: {
 
   const [saved, setSaved] = useState(() => roleForm({ role, copyOf: null }, overview, ''));
   const [form, setForm] = useState(() =>
-    roleForm(view, overview, copyOf ? t('roles.copyName', { name: title(copyOf) }) : ''),
+    roleForm({ role, copyOf: copyOf && { ...copyOf, description: roleHelp(t, copyOf) } }, overview, copyOf ? t('roles.copyName', { name: title(copyOf) }) : ''),
   );
   const [asking, setAsking] = useState(false);
   const [refused, setRefused] = useState<RoleResult | null>(null);

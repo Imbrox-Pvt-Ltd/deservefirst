@@ -93,3 +93,12 @@ test('the box of an area stands beside what opens the area, not inside it', () =
   assert.ok(summary.includes('df-permissions__title'));
   assert.ok(!summary.includes('<Checkbox'), 'a screen reader takes a summary as one button');
 });
+
+test('what a built-in role is for is said in the reader’s language, and what somebody wrote stays', () => {
+  const { roleHelp } = source('lib/declared-words.ts');
+  const { FR } = source('../../packages/ui/src/i18n/fr.ts');
+  const t = (key) => FR[key] ?? key;
+  const ours = { name: 'Organization owner', system: true, description: 'Created with the organization, for whoever created it.' };
+  assert.match(roleHelp(t, ours), /Créé avec l’organisation/);
+  assert.equal(roleHelp(t, { ...ours, system: false }), ours.description);
+});

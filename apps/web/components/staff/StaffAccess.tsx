@@ -50,7 +50,7 @@ import {
   type StaffOverviewDto,
   type StaffPersonDto,
 } from '../../lib/staff-access';
-import { useGuardedPush, useUnsavedChanges } from '../platform/UnsavedGuard';
+import { useUnsavedChanges } from '../platform/UnsavedGuard';
 import { useStoreTime } from '../StoreTime';
 import { AccessChooser, isComplete, startingChoice } from './AccessChooser';
 
@@ -68,7 +68,6 @@ export function StaffAccess({
   viewerId,
   storeId = null,
   part,
-  inviteHref,
 }: {
   readonly overview: StaffOverviewDto;
   /** Whose session this is: nobody changes their own access. */
@@ -78,9 +77,7 @@ export function StaffAccess({
   /** One half of it, where each has a page of its own. */
   readonly part?: 'people' | 'invite';
   /** The page with the other half. */
-  readonly inviteHref?: string;
 }) {
-  const go = useGuardedPush();
   const t = useTranslate();
   const writeDate = useStoreTime();
   const router = useRouter();
@@ -171,16 +168,7 @@ export function StaffAccess({
       ) : null}
 
       {part === 'invite' ? null : (
-      <SettingsCard
-        title={t('organization.users.title')}
-        actions={
-          inviteHref && canGive ? (
-            <Button variant="primary" url={inviteHref} onClick={() => go(inviteHref)}>
-              {t('staff.addUsers')}
-            </Button>
-          ) : undefined
-        }
-      >
+      <SettingsCard title={part === 'people' ? undefined : t('organization.users.title')}>
         <SettingsRows>
           {people.map((person) => (
             <li key={person.userId} className="df-setrow">

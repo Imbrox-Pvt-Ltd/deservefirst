@@ -168,7 +168,7 @@ export function StoreProfileSettings({ handle, profile, canManage, defaultsExtra
         />
       </SettingsCard>
       </form>
-      {defaultsExtra ? <SettingsCard title={t('settings.group.store-defaults.more')}>{defaultsExtra}</SettingsCard> : null}
+      {defaultsExtra ? <SettingsCard title={t('settings.storeDefaults.more')}>{defaultsExtra}</SettingsCard> : null}
     </>
   );
 }

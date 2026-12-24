@@ -13,8 +13,8 @@ import {
 } from '@deservefirst/ui';
 
 import { signOutDevice, signOutOtherDevices, type DeviceDto, type SecurityResult } from '../../app/actions/account-security';
+import { useReaderTime } from '../../lib/reader-time';
 import { useFormWork } from '../platform/use-form-work';
-import { useStoreTime } from '../StoreTime';
 
 export function DeviceSettings({ devices, onRead }: {
   /** The answer as it came: a list, or why there is none. */
@@ -23,7 +23,7 @@ export function DeviceSettings({ devices, onRead }: {
   onRead(): void;
 }) {
   const t = useTranslate();
-  const writeDate = useStoreTime();
+  const writeTime = useReaderTime();
   const [asking, setAsking] = useState(false);
   const [refused, setRefused] = useState<SecurityResult | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -35,6 +35,11 @@ export function DeviceSettings({ devices, onRead }: {
     browser && system
       ? t('security.device.on', { browser, system })
       : (browser ?? system ?? t('security.device.unknown'));
+
+  const seenOn = ({ lastSeenAt }: DeviceDto) => {
+    const date = writeTime(lastSeenAt);
+    return date ? t('security.device.seen', { date }) : undefined;
+  };
 
   const act = (work: () => Promise<SecurityResult>, said: string) =>
     run(async () => {
@@ -68,7 +73,7 @@ export function DeviceSettings({ devices, onRead }: {
               line={
                 device.current
                   ? t('security.device.now')
-                  : t('security.device.seen', { date: writeDate(device.lastSeenAt, { withTime: true }) })
+                  : seenOn(device)
               }
               end={
                 device.current ? (

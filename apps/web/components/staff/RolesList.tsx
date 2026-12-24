@@ -9,6 +9,7 @@
 import { settingsPaths } from '@deservefirst/contracts';
 import { Badge, Button, SettingsCard, SettingsRow, SettingsRows, useTranslate } from '@deservefirst/ui';
 
+import { roleHelp } from '../../lib/declared-words';
 import type { RolesOverview } from '../../lib/roles';
 import { roleLabel } from '../../lib/staff-access';
 import { useGuardedPush } from '../platform/UnsavedGuard';
@@ -39,7 +40,7 @@ export function RolesList({ handle, overview, canManage }: {
             href={settingsPaths.role(handle, role.id)}
             onGo={go}
             name={roleLabel(t, { ...role, preset: role.preset ?? null })}
-            line={role.preset ? t(`staff.role.${role.preset}.help`) : role.description}
+            line={role.preset ? t(`staff.role.${role.preset}.help`) : roleHelp(t, role)}
             end={
               <>
                 {role.system ? <Badge>{t('organization.roles.builtIn')}</Badge> : null}
