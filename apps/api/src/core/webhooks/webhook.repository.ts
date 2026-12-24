@@ -359,6 +359,20 @@ export class SqlWebhookDeliveryRepository implements WebhookDeliveryRepository {
     return rows.map((row) => this.toDomain(row));
   }
 
+  /**
+   * One statement, so of two who read the same row only one changes it. The
+   * claim is the time of the next attempt: when nobody writes an outcome, the
+   * delivery is simply due again.
+   */
+  async claim(id: string, at: Date, until: Date): Promise<boolean> {
+    const taken = await this.acrossStores()
+      .where('id', id)
+      .where('status', 'pending')
+      .where('next_attempt_at', '<=', at)
+      .update({ next_attempt_at: until, updated_at: now() });
+    return taken > 0;
+  }
+
   async overdue(storeId: StoreId, at: Date): Promise<readonly string[]> {
     const rows = await this.query
       .forStore(storeId as unknown as string)

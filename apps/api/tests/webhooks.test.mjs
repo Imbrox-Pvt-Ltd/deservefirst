@@ -243,7 +243,14 @@ function harness(transport, extra = {}) {
         create: async (storeId, d) => void rows.set(d.id, { storeId, delivery: d }),
         save: async (d) => void rows.set(d.id, { storeId: rows.get(d.id).storeId, delivery: d }),
         findInStore: async (storeId, id) => (rows.get(id)?.storeId === storeId ? rows.get(id).delivery : null),
-        due: async () => [...rows.values()].filter((r) => r.delivery.status === 'pending'),
+        due: async (at) =>
+          [...rows.values()].filter((r) => r.delivery.status === 'pending' && r.delivery.nextAttemptAt <= at),
+        claim: async (id, at, until) => {
+          const row = rows.get(id);
+          if (row.delivery.status !== 'pending' || row.delivery.nextAttemptAt > at) return false;
+          rows.set(id, { ...row, delivery: { ...row.delivery, nextAttemptAt: until } });
+          return true;
+        },
         overdue: async () => [...rows.keys()],
         reschedule: async (ids, at) => {
           for (const id of ids) {
@@ -253,7 +260,7 @@ function harness(transport, extra = {}) {
         },
       },
       transport,
-      now: () => new Date('2026-01-01T00:00:00Z'),
+      now: extra.now ?? (() => new Date('2026-01-01T00:00:00Z')),
       isStoreSuspended: extra.isStoreSuspended,
     }),
   };
@@ -379,6 +386,44 @@ test('replay sends again and keeps the original attempt history', async () => {
   assert.equal(replayed.eventId, 'evt-1');
 });
 
+
+test('drains that overlap send a delivery once, and one nobody finished is sent again', async () => {
+  let at = new Date('2026-01-01T00:00:00Z');
+  const answers = [];
+  const { service, rows } = harness(
+    (request) => new Promise((resolve) => {
+      sent.push(request);
+      answers.push(() => resolve({ status: 200, error: null }));
+    }),
+    { now: () => at },
+  );
+  await publish(service, 'store-1', 'evt-slow');
+  const first = service.drain();
+  while (sent.length === 0) await new Promise((resolve) => setImmediate(resolve));
+
+  // The receiver has it and has not answered: the timer comes round, twice.
+  for (const later of [5_000, 10_000]) {
+    at = new Date(Date.parse('2026-01-01T00:00:00Z') + later);
+    assert.deepEqual(await service.drain(), { attempted: 0, delivered: 0, dead: 0 });
+  }
+  assert.equal(sent.length, 1);
+
+  // As if the process had died there.
+  at = new Date('2026-01-01T00:01:00Z');
+  const again = service.drain();
+  while (sent.length === 1) await new Promise((resolve) => setImmediate(resolve));
+  for (const answer of answers) answer();
+  await Promise.all([first, again]);
+  assert.equal([...rows.values()][0].delivery.status, 'delivered');
+
+  // One sent again by hand is that request's own, and not the timer's as well.
+  const replayed = service.replay('store-1', [...rows.keys()][0]);
+  while (sent.length === 2) await new Promise((resolve) => setImmediate(resolve));
+  assert.equal((await service.drain()).attempted, 0);
+  answers[2]();
+  assert.equal((await replayed).status, 'delivered');
+  assert.equal(sent.length, 3);
+});
 
 test('an app-scoped endpoint hears only about its own app', () => {
   const forApp = (appId) => ({
