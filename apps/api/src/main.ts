@@ -4892,7 +4892,7 @@ async function start(): Promise<void> {
 
     if (brokenOff(error, request.raw)) {
       // The path is cut short: its sender chose it.
-      console.info(`[request] broken off by its sender: ${request.method} ${request.url.split('?')[0]!.slice(0, 120)}`);
+      console.info(`[request] broken off by its sender: ${request.method} ${askedText(request).path.slice(0, 120)}`);
       // Nobody is left to read it.
       return reply.status(499).send();
     }
