@@ -430,6 +430,8 @@ export const FR: Catalogue = {
   'error.notFound.body':
     'Rien n’existe à cette adresse dans cette boutique. Cela appartient peut-être à une autre boutique de votre organisation.',
   'session.unreadable': 'Cette page n’a pas pu s’ouvrir',
+  'session.kept.title': 'Le serveur est occupé',
+  'session.kept.body': 'Cette page n’a pas pu être actualisée. Elle est restée telle quelle, avec tout ce que vous avez saisi. Réessayez dans un instant.',
   'error.resource.session': 'votre compte',
   'error.resource.partners': 'vos comptes partenaires',
   'error.tooLong': 'Ce texte dépasse {max} caractères. Raccourcissez-le et réessayez.',

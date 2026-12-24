@@ -6,13 +6,18 @@
 
 import { storePaths } from '@deservefirst/contracts';
 
+import { KeepScreen } from '../../../../../components/KeepScreen';
+import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { PageEditor } from '../../../../../components/PageEditor';
 import { alternateTemplates, contentRights } from '../../../../../lib/content-admin-read';
 import { storeClock } from '../../../../../lib/store-clock';
+import { readSession } from '../../../../../lib/stores';
 
 export default async function NewPagePage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
+  const read = await readSession();
+  if (read.kind === 'failed') return <KeepScreen instead={<SessionUnreadable error={read.error} />} />;
   const rights = await contentRights();
   if (!rights.manage) {
     return (
@@ -27,13 +32,17 @@ export default async function NewPagePage({ params }: { params: Promise<{ handle
   }
   const [templates, clock] = await Promise.all([alternateTemplates('page'), storeClock()]);
   return (
-    <PageEditor
-      key="new"
-      handle={handle}
-      page={null}
-      templates={templates}
-      clock={clock}
-      rights={rights}
+    <KeepScreen
+      screen={
+        <PageEditor
+          key="new"
+          handle={handle}
+          page={null}
+          templates={templates}
+          clock={clock}
+          rights={rights}
+        />
+      }
     />
   );
 }

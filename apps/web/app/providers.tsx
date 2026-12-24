@@ -8,7 +8,7 @@
  * Layer: web.
  */
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ColorSchemeProvider,
   EarlyInput,
@@ -50,6 +50,7 @@ function ThemedRoot({ children }: { children: ReactNode }) {
 export function Providers({
   children,
   locale = 'en',
+  known = true,
 }: {
   children: ReactNode;
   /**
@@ -60,10 +61,14 @@ export function Providers({
    * rendered last.
    */
   locale?: string;
+  /** False when nobody could say who is reading: an open page keeps its language. */
+  known?: boolean;
 }) {
+  const [kept, setKept] = useState(locale);
+  if (known && locale !== kept) setKept(locale);
   return (
     <ColorSchemeProvider>
-      <TranslationProvider locale={locale}>
+      <TranslationProvider locale={kept}>
         <PendingProvider>
           <ThemedRoot>{children}</ThemedRoot>
         </PendingProvider>

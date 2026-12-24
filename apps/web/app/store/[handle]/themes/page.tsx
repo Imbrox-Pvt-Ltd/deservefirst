@@ -23,7 +23,7 @@ export default async function ThemesPage({ params }: { params: Promise<{ handle:
   try {
     const [response, session, stopped, access] = await Promise.all([
       apiFetch<{ themes: ThemeDto[] }>('/storefront/editor/themes'),
-      currentSession().catch(() => null),
+      currentSession(),
       // A notice, so the screen opens without it.
       apiFetch<{ problems: ThemeRenderProblem[] }>('/storefront/editor/render-problems').catch(
         () => null,

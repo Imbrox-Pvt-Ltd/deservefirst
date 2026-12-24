@@ -18,9 +18,9 @@ export default async function CommentDetailPage({
   params: Promise<{ handle: string; id: string }>;
 }) {
   const { handle, id } = await params;
-  const session = await currentSession();
 
   try {
+    const session = await currentSession();
     const { data } = await apiFetch<CommentDetailDto>(
       `/content/comments/${encodeURIComponent(id)}/detail`,
     );

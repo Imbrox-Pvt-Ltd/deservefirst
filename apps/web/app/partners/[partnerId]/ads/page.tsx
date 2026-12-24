@@ -15,9 +15,9 @@ export default async function PartnerAdsPage({
   params: Promise<{ partnerId: string }>;
 }) {
   const { partnerId } = await params;
-  const session = await currentSession();
 
   try {
+    const session = await currentSession();
     const response = await apiFetch<{
       campaigns: AdCampaignDto[];
       apps: { id: string; name: string }[];

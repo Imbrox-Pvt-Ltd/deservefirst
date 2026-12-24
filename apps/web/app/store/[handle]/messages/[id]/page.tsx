@@ -10,7 +10,8 @@ import { notFound } from 'next/navigation';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { MessageDetail } from '../../../../../components/MessageDetail';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
-import { screenSession, storeClock } from '../../../../../lib/store-clock';
+import { storeClock } from '../../../../../lib/store-clock';
+import { currentSession } from '../../../../../lib/stores';
 import { MANAGE_MESSAGES, messageTime, type MessageDto } from '../../../../../lib/messages';
 
 export default async function MessagePage({
@@ -24,7 +25,7 @@ export default async function MessagePage({
     const [{ data }, clock, session] = await Promise.all([
       apiFetch<MessageDto>(`/storefront/contact-messages/${encodeURIComponent(id)}`),
       storeClock(),
-      screenSession(),
+      currentSession(),
     ]);
     return (
       <MessageDetail

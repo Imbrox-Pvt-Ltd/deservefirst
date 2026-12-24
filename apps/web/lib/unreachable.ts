@@ -21,6 +21,12 @@ export class UnreachableError extends Error {
   }
 }
 
+/** Busy, broken or not there: nobody said no. A 401, 403 or 404 is an answer. */
+export function isNoAnswer(error: unknown): boolean {
+  const status = (error as { status?: number } | null)?.status;
+  return status === undefined || status === 429 || status >= 500;
+}
+
 /**
  * The first of the browser's languages this admin is written in, else English.
  *

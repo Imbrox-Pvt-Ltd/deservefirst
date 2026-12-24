@@ -560,6 +560,8 @@ export const EN: Catalogue = {
   'error.notFound.body':
     'Nothing at that address exists in this store. It may belong to another store in your organisation.',
   'session.unreadable': 'This page could not be opened',
+  'session.kept.title': 'The server is busy',
+  'session.kept.body': 'It could not draw this page again. The page is as it was, with everything you typed. Try again in a moment.',
   'error.resource.session': 'your account',
   'error.resource.partners': 'your partner accounts',
   'error.tooLong': 'That is longer than {max} characters. Shorten it and try again.',
