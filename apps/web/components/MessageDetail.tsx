@@ -73,7 +73,7 @@ export function MessageDetail({
           {subscriber ? t('subscribers.badge') : enumLabel(t, 'messages.status', status)}
         </Badge>
       }
-      backAction={{ url: list }}
+      backAction={{ content: t('messages.title'), url: list }}
       primaryAction={
         subscriber
           ? undefined
