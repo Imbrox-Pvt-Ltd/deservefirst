@@ -58,14 +58,15 @@ export class SqlStaffAccessRepository {
 
   exclusively<T>(
     organizationId: OrganizationId,
-    body: (records: StaffRecords) => Promise<T>,
+    /** `tx`: for another repository that has to write under the same lock. */
+    body: (records: StaffRecords, tx: Query) => Promise<T>,
   ): Promise<T> {
     return this.query.transaction(async (tx) => {
       await tx
         .table('organizations', { scope: 'none' })
         .where('id', organizationId)
         .update({ updated_at: now() });
-      return body(new OrganizationRecords(tx, organizationId, this.storePermissions));
+      return body(new OrganizationRecords(tx, organizationId, this.storePermissions), tx);
     });
   }
 
