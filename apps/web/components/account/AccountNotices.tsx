@@ -19,14 +19,14 @@ interface Me {
   readonly accessToReview?: boolean;
 }
 
-export async function AccountNotices() {
+export async function AccountNotices({ inCard = false }: { readonly inCard?: boolean }) {
   // An unreachable answer means no notice: these are reminders, not gates.
   const me = await apiFetch<Me>('/auth/me').then((answer) => answer.data, () => null);
   const here = (await headers()).get('x-df-path') ?? '';
   const waiting = me?.accessToReview && !here.startsWith('/account/access');
   if (!me || (me.emailVerified && !waiting)) return null;
   return (
-    <div style={{ padding: '16px 20px 0', display: 'grid', gap: 12 }}>
+    <div style={{ padding: inCard ? 0 : '16px 20px 0', display: 'grid', gap: 12 }}>
       {me.emailVerified ? null : <VerifyEmailNotice email={me.email} />}
       {waiting ? <AccessReviewNotice /> : null}
     </div>

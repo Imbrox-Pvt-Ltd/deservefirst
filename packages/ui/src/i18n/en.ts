@@ -2632,7 +2632,7 @@ export const EN: Catalogue = {
   'webhooks.error.internalAddress':
     'This address is on this server or a private network. Use one that can be reached from the internet.',
   'auth.reset.sent': 'If that address has an account, a reset link is on its way.',
-  'banner.email.why': 'Confirming {email} is how you can reset your password later.',
+  'banner.email.why': 'Confirm {email}, so that we know this account is yours if you ever lose your password.',
   'mail.error.disabled': 'Email is turned off on this platform, so nothing was sent.',
   'webhooks.deliveries.title': 'Recent deliveries',
   'webhooks.deliveries.empty': 'Nothing has been sent yet.',

@@ -50,12 +50,7 @@ export default async function StoreEntry({
    */
   const operator = session.permissions.some((permission) => permission.startsWith('platform.'));
   if (session.stores.length === 0) {
-    return (
-      <>
-        <AccountNotices />
-        <NoStores operator={operator} />
-      </>
-    );
+    return <NoStores operator={operator} notice={<AccountNotices inCard />} />;
   }
 
   // One store means no choice worth making. Through /enter, so the session is

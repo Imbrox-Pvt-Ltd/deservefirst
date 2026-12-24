@@ -14,11 +14,20 @@
  * Layer: web.
  */
 
+import type { ReactNode } from 'react';
+
 import { AuthShell, BlockStack, Button, themeMeta, useTranslate } from '@deservefirst/ui';
 
 import { LogOutNote } from '../auth/LogOutNote';
 
-export function NoStores({ operator = false }: { readonly operator?: boolean }) {
+export function NoStores({
+  operator = false,
+  notice = null,
+}: {
+  readonly operator?: boolean;
+  /** What the person still has to do about their own account. */
+  readonly notice?: ReactNode;
+}) {
   const t = useTranslate();
   return (
     <AuthShell
@@ -29,6 +38,7 @@ export function NoStores({ operator = false }: { readonly operator?: boolean }) 
       pageNote={<LogOutNote />}
     >
       <BlockStack gap="300">
+        {notice}
         <Button variant="primary" size="large" fullWidth url="/create-store">
           {t('stores.none.create')}
         </Button>

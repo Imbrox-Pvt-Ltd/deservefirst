@@ -2214,7 +2214,7 @@ export const FR: Catalogue = {
   'webhooks.error.internalAddress':
     'Cette adresse se trouve sur ce serveur ou sur un réseau privé. Utilisez une adresse accessible depuis Internet.',
   'auth.reset.sent': 'Si un compte existe pour cette adresse, un lien de réinitialisation est en route.',
-  'banner.email.why': 'Confirmer {email} vous permettra de réinitialiser votre mot de passe plus tard.',
+  'banner.email.why': 'Confirmez {email} pour que nous sachions que ce compte est le vôtre si vous perdez un jour votre mot de passe.',
   'mail.error.disabled': 'L’envoi d’e-mails est désactivé sur cette plateforme : rien n’a été envoyé.',
   'webhooks.deliveries.title': 'Livraisons récentes',
   'webhooks.deliveries.empty': 'Rien n’a encore été envoyé.',
