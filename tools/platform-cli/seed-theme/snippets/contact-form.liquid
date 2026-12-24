@@ -5,7 +5,12 @@
   Layer: theme (seed fixture).
 {% endcomment %}
 {%- form 'contact', class: 'contact-form' %}
-  {%- if form.type == 'contact' %}{% assign success = 'contact.success' | t %}{% render 'form-messages', form: form, success: success, id: 'contact' %}{% endif %}
+  {%- if form.type == 'contact' %}
+    {%- assign success = 'contact.success' | t %}
+    {%- capture answer %}{% render 'form-messages', form: form, success: success, id: 'contact' %}{% endcapture %}
+    {%- comment %} The fields point to the answer, and an own older copy of form-messages gives it no id. {% endcomment %}
+    {%- if answer contains 'id="contact-answer"' %}{{ answer }}{% else %}<div id="contact-answer">{{ answer }}</div>{% endif %}
+  {%- endif %}
   <p><label for="contact-name">{{ 'contact.name' | t }} <span class="optional">{{ 'contact.optional' | t }}</span></label>
     <input id="contact-name" name="name" type="text" autocomplete="name" value="{{ form.name | escape_once }}"></p>
   <p><label for="contact-email">{{ 'contact.email' | t }}</label>

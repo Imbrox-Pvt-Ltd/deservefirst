@@ -322,6 +322,30 @@ test('the starter leads to the answer of a form, and to the field that is wrong'
   assert.match(comment, /<textarea[^>]*aria-invalid="true" aria-describedby="comment-answer"/);
 });
 
+test('the starter answers a comment in its own words when a site keeps an older copy of the messages', async () => {
+  const older = readFileSync(join(THEMES, 'tests/fixtures/starter-shipped/snippets/form-messages.liquid'), 'utf8');
+  const own = Object.create(themeSource('seed-theme'), {});
+  own.read = async (path) =>
+    path === 'snippets/form-messages.liquid' ? `${older}<p>Mine</p>` : themeSource('seed-theme').read(path);
+  const { get, post } = siteOn(own);
+  const said = (html, id) => new RegExp(`<div[^>]*id="${id}"[^>]*>([\\s\\S]*?)</div>`).exec(html)?.[1].replace(/<[^>]*>|\s+/g, ' ').trim();
+  const send = (body) => post('/blogs/news/december-15/comments', {
+    form_type: 'new_comment', 'comment[author]': 'Ana', 'comment[email]': 'ana@example.com', 'comment[body]': body,
+  });
+  const words = JSON.parse(readFileSync(join(THEMES, 'seed-theme/locales/en.default.json'), 'utf8'));
+  const posted = (await get('/blogs/news/december-15', 'posted=commented')).html;
+  assert.equal(said(posted, 'comment-answer'), words.blogs.comments.success);
+  assert.ok(!posted.includes(words.contact.success));
+  const refused = (await send('')).html;
+  assert.match(refused, /aria-describedby="comment-answer"/);
+  assert.match(said(refused, 'comment-answer'), /Write a comment/);
+  assert.equal(refused.match(/id="comment-answer"/g).length, 1);
+
+  const contact = (await post('/contact', { form_type: 'contact', email: 'nope', body: 'Hello', return_to: '/pages/contact' })).html;
+  assert.match(contact, /aria-describedby="contact-answer"/);
+  assert.match(said(contact, 'contact-answer'), /email[\s\S]*Mine/i, 'their own copy is still the one shown');
+});
+
 test('Folio says which field of a form is wrong, and only that one', async () => {
   const { get, post } = siteOn('blog-theme');
   const marked = (html) => [...html.matchAll(/<(?:input|textarea)[^>]*\bname="([^"]+)"[^>]*aria-invalid="true" aria-describedby="([^"]+)"/g)].map(([, name, by]) => [name, new RegExp(`id="${by}" role="alert"`).test(html)]);

@@ -92,9 +92,11 @@ export const SHIPPED = {
   'snippets/comments.liquid': [
     '136bdf327e8a70319e8925cb49ad1bd1b9e09470',
     '04986823393b3b77ce1993584486da99670cc0db',
+    '5b4e5c5e8475fd8b904a69dc09cf1f3f3679992c',
   ],
   'snippets/contact-form.liquid': [
     '4b886a74c79ba4362a62272d1f2774db0c92a475',
+    'a357f69006f1652df9040e78c229aec8ed377393',
   ],
   'snippets/form-messages.liquid': [
     'cf88edb105f13b42c9580ddf13d74f4754382be8',
