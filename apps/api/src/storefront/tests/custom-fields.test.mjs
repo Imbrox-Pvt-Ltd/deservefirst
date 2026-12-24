@@ -26,18 +26,23 @@ const entry = (id, fields, more = {}) => ({ id, handle: `${id}-handle`, type: 'p
 function context(fields, { entries = [], files = [] } = {}) {
   const asked = [];
   const budget = referenceBudget();
+  const batches = [];
   const from = (rows) => async (ids) => {
+    batches.push(ids.length);
     asked.push(...ids);
     return rows.filter(({ id }) => ids.includes(id));
   };
   return {
     asked,
+    batches,
+    budget,
     drops: createDropContext({
       currency: 'USD', locale: 'en', baseUrl: 'https://shop.example',
       load: {
         metafieldsOf: async (owner) => ({ custom: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, { ...value, key }])), owner: { is: field('single_line_text_field', owner) } }),
         publishedEntries: followReferences(from(entries), budget),
         libraryFiles: followReferences(from(files), budget),
+        referenceBudget: () => budget,
       },
     }),
   };
@@ -128,6 +133,31 @@ test('entries that point at each other are followed only so far', async () => {
   const fields = { x: field('metaobject_reference', 'ann') };
   assert.equal(await render(steps(FOLLOWED_REFERENCES.depth), fields, { entries: [loop] }), 'yes');
   assert.equal(await render(steps(FOLLOWED_REFERENCES.depth + 1), fields, { entries: [loop] }), 'no');
+});
+
+test('lists of entries inside lists of entries end where the page does, and the rest of it is there', async () => {
+  const ids = Array.from({ length: 120 }, (_, at) => `e${at}`);
+  // As large as a type may be: an entry met again must not be made again.
+  const wide = Object.fromEntries(Array.from({ length: 39 }, (_, at) => [`t${at}`, field('single_line_text_field', 'words')]));
+  const entries = ids.map((id) => entry(id, { ...wide, kin: field('list.metaobject_reference', ids, 'kin') }));
+  const nested = (levels) => {
+    const names = Array.from({ length: levels }, (_, at) => `x${at}`);
+    return names.map((name, at) => `{% for ${name} in ${at === 0 ? 'article.metafields.custom.x' : `x${at - 1}.kin`}.value %}`).join('')
+      + `.${'{% endfor %}'.repeat(levels)}`;
+  };
+  const page = async (levels) => {
+    const { drops, budget, batches } = context({ x: field('list.metaobject_reference', ids) }, { entries });
+    const out = await engine.render(`top ${nested(levels)} end`, { article: articleDrop(row, drops) });
+    assert.match(out, /^top [.]* end$/);
+    assert.deepEqual(batches, [120], 'all of them read at once, and once');
+    return { shown: out.length - 'top  end'.length, cut: budget.cut };
+  };
+  assert.deepEqual(await page(1), { shown: 120, cut: false });
+  assert.deepEqual(await page(2), { shown: 120 * 120, cut: false });
+  const three = await page(3);
+  assert.equal(three.cut, true, 'the editor is told');
+  assert.ok(three.shown > 19_000 && three.shown <= FOLLOWED_REFERENCES.shown, String(three.shown));
+  assert.equal((await page(6)).cut, true);
 });
 
 test('a page loads so many references and no more, each of them once', async () => {

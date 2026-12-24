@@ -17,6 +17,8 @@ export interface ReferenceBudget {
   left: number;
   /** Records that may still be read early, on the guess that the theme goes on. */
   ahead: number;
+  /** Items of lists that may still be printed. */
+  shown: number;
   /** Something was left out, which the theme editor tells the merchant. */
   cut: boolean;
 }
@@ -24,8 +26,19 @@ export interface ReferenceBudget {
 export const referenceBudget = (): ReferenceBudget => ({
   left: FOLLOWED_REFERENCES.perPage,
   ahead: FOLLOWED_REFERENCES.perPage * 3,
+  shown: FOLLOWED_REFERENCES.shown,
   cut: false,
 });
+
+/** Whether this many more items of lists may be printed. They are counted if so, and noted if not. */
+export function spendShown(budget: ReferenceBudget, many: number): boolean {
+  if (budget.shown < many) {
+    budget.cut = true;
+    return false;
+  }
+  budget.shown -= many;
+  return true;
+}
 
 export interface FollowedReferences<T> {
   /** By id, once each, in the order asked, for as long as the budget lasts. */

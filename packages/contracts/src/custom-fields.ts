@@ -86,6 +86,8 @@ export const FOLLOWED_REFERENCES = {
   perPage: 256,
   /** An entry, an entry it names, and so on. */
   depth: 4,
+  /** Items of their lists a page may print, the same one counted each time. Lists inside lists multiply. */
+  shown: 20_000,
 } as const;
 
 export const DEFAULT_FIELD_NAMESPACE = 'custom';

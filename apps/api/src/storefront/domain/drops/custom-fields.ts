@@ -21,7 +21,7 @@ import { partsOf, printsAs } from './field-values';
 import { metafieldDrop, type MetafieldRow, type MetafieldTree } from './media';
 import { FOLLOWED_LOADERS, type FollowedKind } from '../entry-loaders';
 import { asSent } from '../redirects';
-import { FOLLOWED_REFERENCES } from '../followed-references';
+import { FOLLOWED_REFERENCES, spendShown, type ReferenceBudget } from '../followed-references';
 import { storeMoment } from '../store-moment';
 
 export interface EntryRow {
@@ -97,8 +97,16 @@ const idsOf = (references: readonly FieldReference[], kind: FollowedKind): reado
  */
 class Beside {
   private readonly followed = new Map<string, Promise<Beside>>();
+  private readonly made = new Map<string, Record<string, unknown>>();
 
   constructor(private readonly rows: readonly EntryRow[]) {}
+
+  /** Fields of one entry, made once however many of the others name it. */
+  once(entry: EntryRow, make: () => Record<string, unknown>): Record<string, unknown> {
+    const known = this.made.get(entry.id) ?? make();
+    this.made.set(entry.id, known);
+    return known;
+  }
 
   /** Reads what this field points at in every entry here, those asked for first. */
   follow(key: string, first: readonly FieldReference[], context: DropContext): Promise<Beside> {
@@ -130,8 +138,17 @@ class Beside {
  */
 function entryDrop(entry: EntryRow, context: DropContext, depth: number, beside: Beside): Record<string, unknown> {
   const built: Record<string, unknown> = {};
-  for (const [key, field] of Object.entries(entry.fields)) built[key] = fieldDrop(field, context, depth, beside);
-  built.system = entrySystemDrop(entry, context);
+  const made = new Map<string, unknown>();
+  for (const [key, field] of Object.entries(entry.fields)) {
+    // A type may have forty fields and a theme prints two: each is made when it is read.
+    const get = (): unknown => {
+      if (!made.has(key)) made.set(key, fieldDrop(field, context, depth, beside));
+      return made.get(key);
+    };
+    Object.defineProperty(built, key, { get, enumerable: true, configurable: true });
+  }
+  // Ours, whatever a field is called.
+  Object.defineProperty(built, 'system', { value: entrySystemDrop(entry, context), enumerable: true });
   return Object.freeze(Object.defineProperty(built, 'toString', { value: () => entry.name }));
 }
 
@@ -173,9 +190,14 @@ function fieldDrop(
       for (const row of rows) built.set(`${kind}:${row.id}`, dropOf(kind, row, deeper, near));
     }
     const shown = reachable.flatMap(({ kind, id }) => built.get(`${kind}:${id}`) ?? []);
-    return isList(field.type)
-      ? dropList((one: { readonly drop: unknown }) => one.drop as Record<string, unknown>, shown.map((drop) => ({ drop })), context)
-      : (shown[0] ?? null);
+    if (!isList(field.type)) return shown[0] ?? null;
+    const budget = context.load.referenceBudget?.() as ReferenceBudget | undefined;
+    return dropList(
+      (one: { readonly drop: unknown }) => one.drop as Record<string, unknown>,
+      shown.map((drop) => ({ drop })),
+      context,
+      budget && ((many) => spendShown(budget, many)),
+    );
   };
   return metafieldDrop({ ...field, value: null, read }, context);
 }
@@ -183,7 +205,7 @@ function fieldDrop(
 function dropOf(kind: FollowedKind, row: { readonly id: string }, context: DropContext, near: Beside): unknown {
   switch (kind) {
     case 'entry':
-      return entryDrop(row as EntryRow, context, context.referenceDepth ?? 1, near);
+      return near.once(row as EntryRow, () => entryDrop(row as EntryRow, context, context.referenceDepth ?? 1, near));
     case 'file': {
       const file = row as LibraryFileRow;
       return file.mimeType.startsWith('image/') ? imageDrop(file, context) : genericFileDrop(file, context);
