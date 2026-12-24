@@ -203,6 +203,52 @@ test('the links of the filters carry the address of their own reader', { skip },
   assert.deepEqual(await links('?mine=FIRST'), { kept: 'hit', words: [] });
 });
 
+test('what one reader narrowed or ordered is in nobody else’s page, whatever the page', { skip }, async (t) => {
+  // Any page can draw a collection, and with it the links of its filters and the order.
+  const drawn = `{% for filter in shown.filters %}{% for value in filter.values %}<i data-link="{{ value.url_to_add }}"></i>{% endfor %}{% endfor %}<b>{{ shown.sort_by }}</b>`;
+  await owner.wear({
+    'templates/list-collections.liquid': `{% layout none %}{% for shown in collections limit: 1 %}${drawn}{% endfor %}`,
+    'templates/product.liquid': `{% layout none %}{% for shown in product.collections limit: 1 %}${drawn}{% endfor %}`,
+    'templates/search.liquid': '{% layout none %}<b>{% for option in search.sort_options %}{% if option.active %}{{ option.value }}{% endif %}{% endfor %}</b>',
+  }, 'seed-theme');
+  const read = async (path, query) => {
+    const { status, headers, body } = await get(`${path}${query}`);
+    assert.equal(status, 200, path);
+    return {
+      kept: headers['x-cache'].split(':')[0], noindex: headers['x-robots-tag'] !== undefined,
+      links: body.includes('data-link='), planted: body.includes('PLANTED'), order: /<b>(.*)<\/b>/.exec(body)[1],
+    };
+  };
+  for (const [path, links] of [['/collections?', true], ['/products/liquid-snowboard?', true], ['/search?q=liquid&', false]]) {
+    await t.test(path, async () => {
+      const first = await read(path, 'filter.p.vendor=PLANTED&sort_by=title-ascending');
+      assert.deepEqual(first, { kept: 'miss', noindex: links, links, planted: links, order: 'title-ascending' });
+      const next = await read(path, '');
+      assert.deepEqual([next.kept, next.links, next.planted, next.noindex], ['miss', links, false, false]);
+      assert.notEqual(next.order, 'title-ascending');
+      assert.deepEqual(await read(path, 'utm_source=a'), { ...next, kept: 'hit' });
+      assert.deepEqual(await read(path, ''), { ...next, kept: 'hit' });
+      assert.equal((await read(path, 'sort_by=title-descending')).order, 'title-descending');
+    });
+  }
+});
+
+test('the header a filter brings is not kept for the bare address', { skip }, async () => {
+  for (const theme of ['blog-theme', 'seed-theme']) {
+    await owner.wear({}, theme);
+    await get('/?filter.p.vendor=PLANTED');
+    const next = await get('/');
+    assert.deepEqual([next.headers['x-robots-tag'], next.headers['x-cache']], [undefined, 'hit'], theme);
+    // A list that is narrowed says so, as before.
+    assert.match((await get('/collections/all?filter.p.vendor=PLANTED')).headers['x-robots-tag'], /noindex/);
+    // Our own themes ask for neither: whatever else is sent, it is one kept page.
+    for (const path of ['/', '/blogs/origin', '/blogs/origin/post']) {
+      await get(path);
+      assert.equal((await get(`${path}?utm_source=a&sort_by=title-ascending&filter.p.tag=b`)).headers['x-cache'], 'hit', `${theme} ${path}`);
+    }
+  }
+});
+
 test('a theme full of tags that never end still has its pages', { skip }, async () => {
   await owner.wear({ 'layout/theme.liquid': (source) => `${source}${'<script application/ld+json '.repeat(1_800)}` });
   const { status, body } = await get('/blogs/origin/post');

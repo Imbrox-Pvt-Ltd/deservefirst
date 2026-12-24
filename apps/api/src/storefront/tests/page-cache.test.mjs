@@ -140,8 +140,9 @@ const storeWith = (theme) => ({
   },
 });
 
-const handlerFor = (section, options = {}) => {
-  const store = storeWith(themeFor(section));
+const handlerFor = (section, { data, ...options } = {}) => {
+  const bare = storeWith(themeFor(section));
+  const store = { ...bare, data: { ...bare.data, ...data } };
   const cache = options.pageCache ?? new MemoryPageCache();
   return {
     cache,
@@ -508,4 +509,28 @@ test('names made from the address do not fill the cache', async () => {
   for (let n = 0; n < 200; n++) assert.equal(await read(handler, `name=k${n}&k${n}=v${n}`), `miss v${n}`);
   assert.ok(cache.stats().entries <= 66, String(cache.stats().entries));
   assert.equal(await read(handler, 'name=k199&k199=other'), 'miss other');
+});
+
+test('a home page that draws a collection is kept by its filters and its order', async () => {
+  const data = {
+    productByHandle: () => ({ id: 'p', handle: 'p', title: 'P' }),
+    collectionsOfProduct: () => [{ id: 'c', handle: 'c', title: 'C' }],
+    facetsOfCollection: () => [{ param: 'filter.p.vendor', label: 'Vendor', type: 'list', values: [{ param: 'filter.p.vendor', value: 'A', label: 'A', count: 1, active: false }] }],
+  };
+  const drawn = (what) => `<p>{% for shown in all_products['p'].collections %}${what}{% endfor %}</p>`;
+  const narrowed = 'filter.p.vendor=PLANTED&sort_by=title-ascending';
+
+  const links = handlerFor(drawn('{% for filter in shown.filters %}{{ filter.values[0].url_to_add }}{% endfor %}'), { data }).handler;
+  assert.match(await read(links, narrowed), /^miss .*PLANTED.*title-ascending/);
+  assert.match(await read(links, ''), /^miss \/[?]filter.p.vendor=A$/);
+  assert.match(await read(links, 'utm_source=a'), /^hit \/[?]filter.p.vendor=A$/);
+
+  // The order alone: a filter then makes no page of its own.
+  for (const order of ['{{ shown.sort_by }}', '{% for option in shown.sort_options %}{% if option.active %}{{ option.value }}{% endif %}{% endfor %}']) {
+    const { handler } = handlerFor(drawn(order), { data });
+    assert.equal(await read(handler, narrowed), 'miss title-ascending');
+    const usual = await read(handler, '');
+    assert.match(usual, /^miss (?!title-ascending)/);
+    assert.equal(await read(handler, 'filter.p.vendor=B'), usual.replace('miss', 'hit'));
+  }
 });

@@ -103,10 +103,12 @@ export interface ParamAccess {
   readonly readAll: () => boolean;
   /**
    * The query as it was sent, for whatever puts it in a page whole. That counts
-   * as reading all, unless it holds nothing beside `counted`: names the page is
-   * kept by in any case. Without them, also when nothing was sent.
+   * as reading all, unless it holds nothing beside `counted`: the page is then
+   * kept by those. Without them, also when nothing was sent.
    */
   readonly query: (counted?: readonly string[]) => string;
+  /** Names the platform read for the theme, on whatever page it was. */
+  readonly count: (names: readonly string[]) => void;
 }
 
 /** The most names a path's pages may differ by and still be kept. */
@@ -216,11 +218,15 @@ export function readableParams(query: URLSearchParams | string): ParamAccess {
     },
   }) as Readonly<Record<string, string>>;
 
+  const alsoRead = (names: readonly string[]): void => names.forEach((name) => read.add(name));
+
   return {
     params,
+    count: alsoRead,
     readKeys: () => [...read].sort(),
     readAll: () => all,
     query: (counted) => {
+      alsoRead(counted ?? []);
       all ||= !counted || [...search.keys()].some((key) => !counted.includes(key));
       return typeof query === 'string' ? query : query.toString();
     },

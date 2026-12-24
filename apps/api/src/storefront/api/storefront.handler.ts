@@ -2409,7 +2409,10 @@ export class StorefrontHandler {
      */
     const view: CollectionView = {
       criteria: parseFilterCriteria(input.query),
-      sort: parseSort(input.query),
+      sort: () => {
+        access.count(['sort_by']);
+        return parseSort(input.query);
+      },
       // The links of the filters keep whatever else the address says.
       currentUrl: () => {
         const query = access.query([...FACET_PARAM_KEYS, 'page', ...(match.pageType === 'search' ? ['q'] : [])]);
@@ -2709,9 +2712,8 @@ export class StorefrontHandler {
      * records them as a dependency — and without them here a filtered page is
      * stored under the unfiltered key and served to everyone.
      *
-     * Only on a collection, which is the only page they change. Adding them
-     * everywhere would put six names in every product page's vary list to
-     * describe a dependency that page does not have.
+     * Always on a collection, whose list they change. On any other page once its
+     * theme asks for a collection's filter links or the order: see `view`.
      */
     const varyKeys = [
       ...new Set([
@@ -2725,6 +2727,9 @@ export class StorefrontHandler {
         ...(match.pageType === 'search' ? ['q'] : []),
       ]),
     ];
+    // Elsewhere a filter in the address changes nothing, and its header would be
+    // kept for whoever comes without one.
+    const narrowed = facetsAreActive(view.criteria) && FACET_PARAM_KEYS.every((name) => varyKeys.includes(name));
 
     return {
       status,
@@ -2747,7 +2752,7 @@ export class StorefrontHandler {
          * signals on. It is the combination page that must not be indexed, not
          * the catalogue behind it.
          */
-        ...(facetsAreActive(view.criteria) ? { 'x-robots-tag': 'noindex, follow' } : {}),
+        ...(narrowed ? { 'x-robots-tag': 'noindex, follow' } : {}),
         /**
          * Hidden by the merchant, said where no theme can forget it. The field
          * reached themes as `page_noindex`, which only some of them read.
@@ -3601,7 +3606,9 @@ export class StorefrontHandler {
                 results: found,
                 // The same ordering controls a collection has; the theme
                 // renders one snippet for both.
-                currentSort: parseSort(input.query),
+                get currentSort() {
+                  return view?.sort() ?? DEFAULT_SORT;
+                },
               },
               drops,
             ),
@@ -5111,12 +5118,6 @@ function issuedNonce(): string {
   return nonce;
 }
 
-/**
- * The remembered vary list, defensively.
- *
- * A malformed entry means no caching for that path rather than a 500 — a cache
- * that can take the site down is worse than the requests it saves.
- */
 function withHeader(
   response: StorefrontResponse,
   name: string,
@@ -5240,7 +5241,7 @@ function syncOf<T>(value: Promise<T>): T {
  */
 interface CollectionView {
   readonly criteria: FilterCriteria;
-  readonly sort: string;
+  readonly sort: () => string;
   readonly currentUrl: () => string;
   collectionId: string | null;
 }
@@ -5264,7 +5265,7 @@ function loadersFor(
     imagesOfProduct: ((id: string) => data.imagesOfProduct(id)) as never,
     productsOfCollection: ((id: string) =>
       filtered(id)
-        ? data.productsOfCollection(id, view!.criteria, view!.sort)
+        ? data.productsOfCollection(id, view!.criteria, view!.sort())
         : data.productsOfCollection(id)) as never,
     productCountOfCollection: ((id: string) =>
       filtered(id)
@@ -5292,7 +5293,7 @@ function loadersFor(
     productTypesOfCollection: ((id: string) => data.productTypesOfCollection(id)) as never,
     productVendorsOfCollection: ((id: string) => data.productVendorsOfCollection(id)) as never,
     currentUrl: (() => view?.currentUrl() ?? '/') as never,
-    currentSort: (() => view?.sort ?? DEFAULT_SORT) as never,
+    currentSort: (() => view?.sort() ?? DEFAULT_SORT) as never,
     image: ((id: string) => data.image(id)) as never,
     availabilitiesOfVariant: ((id: string) => data.availabilitiesOfVariant(id)) as never,
     articlesOfBlog: ((id: string, tags?: readonly string[]) =>
