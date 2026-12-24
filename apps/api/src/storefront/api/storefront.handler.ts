@@ -701,6 +701,9 @@ function surfaceOf(store: ResolvedStore): StorefrontSurface {
   return store.surface ?? FULL_SURFACE;
 }
 
+/** Whether a list the platform draws itself has the page asked for. */
+const LIST_REACHED = Symbol('list reached');
+
 /** A record with an address of its own in each language. */
 interface AddressedRecord {
   /**
@@ -1834,7 +1837,11 @@ export class StorefrontHandler {
       }
     }
 
-    if (destination !== null && localised === null && route.prefix !== '') {
+    /** Leads to another site, or names its language itself. */
+    const complete =
+      destination === null || localised !== null || externalTargetOf(destination) !== null ||
+      namesLanguage(destination, await this.languagesOf(store));
+    if (destination !== null && !complete && route.prefix !== '') {
       destination = await this.spelledIn(store, destination, route);
     }
 
@@ -1850,13 +1857,10 @@ export class StorefrontHandler {
            * language they chose, on every renamed handle.
            *
            * A rule that named the language itself is already complete — it was
-           * written for `/fr-ca/…` and points at `/fr-ca/…` (**B57-004**), so
+           * written for `/fr-ca/…` or points at `/fr-ca/…` (**B57-004**), so
            * prefixing it again would produce `/fr-ca/fr-ca/…`.
            */
-          location:
-            localised !== null || externalTargetOf(destination) !== null
-              ? destination
-              : `${route.prefix}${destination}`,
+          location: complete ? destination : `${route.prefix}${destination}`,
           /**
            * Asked about again each time. A 301 with no lifetime is one a
            * browser may keep for good, so a rule the merchant deleted would go
@@ -2396,7 +2400,10 @@ export class StorefrontHandler {
      */
     const publicOrigin = originOf(input, shop.domain);
 
+    // Replaced once it is known what the page says about itself.
+    let listShown = (_within: boolean): void => undefined;
     const engineContext: RenderContext = defaultContext({
+      listShown: (within) => listShown(within),
       currency: shop.currency as never,
       timeZone: shop.timeZone,
       ...assetBases(publicOrigin),
@@ -2613,7 +2620,9 @@ export class StorefrontHandler {
     const listPage = Number(scope.current_page ?? 1);
     const pageSuffix = pageSuffixFor(match, listPage);
     /** A merchant's own canonical wins: it is why the field exists. */
-    const canonicalUrl = String(scope.canonical_url);
+    const ownCanonical = String(scope.canonical_url);
+    let canonicalUrl = ownCanonical;
+    const hidden = scope.page_noindex === true;
     /**
      * The alternates name each language's OWN address (**B57-004**).
      *
@@ -2642,40 +2651,62 @@ export class StorefrontHandler {
     );
     const record = scope.product as { title?: string; description?: string } | undefined;
 
+    const foreignGlobal = (await this.foreignNames(store)).global;
+    const head = (names: typeof alternates) =>
+      renderContentForHeader({
+        title: String(scope.page_title ?? shop.name),
+        description: record?.description ?? null,
+        canonical: canonicalUrl,
+        // Every language this page exists in, so the French page is read as
+        // the French version rather than as a thin copy (**B52-005**).
+        alternates: names,
+        shopName: shop.name,
+        openGraphType: match.pageType === 'product' ? 'product' : 'website',
+        structuredData: buildStructuredData(match.pageType, scope, canonicalUrl, shop.currency),
+        themeGlobal: {
+          declared: foreignGlobal ? (this.options.themeGlobal ?? null) : null,
+          facts: {
+            designMode: input.designMode ?? false,
+            // The path this storefront is served from. One value, shared with
+            // `routes.root_url`, so a theme reading either gets the same answer.
+            root: prefix === '' ? '/' : prefix,
+            currency: shop.currency,
+            locale,
+          },
+          // Carries the render's own nonce, so the tag survives a CSP that
+          // forbids inline script.
+          nonce,
+        },
+      });
+    const pageScope: Record<string, unknown> = { ...scope, content_for_header: head(alternates) };
+    /**
+     * A page past the end of its list is no address of its own, or every number
+     * would be one: not for an index, and named as the list itself. Heard from
+     * the list while it is drawn, which is before the layout writes the head.
+     * A page with two lists is there while one of them reaches it.
+     */
+    let reached = false;
+    listShown = (within) => {
+      reached ||= within;
+      if (pageSuffixFor({ ...match, tags: undefined }, listPage) === '') return;
+      const past = !reached;
+      canonicalUrl = past && pageSuffix !== '' && ownCanonical.endsWith(pageSuffix) ? ownCanonical.slice(0, -pageSuffix.length) : ownCanonical;
+      for (const each of [scope, pageScope]) {
+        each.canonical_url = canonicalUrl;
+        each.page_noindex = past || hidden;
+      }
+      pageScope.content_for_header = head(past ? [] : alternates);
+    };
+    const drawnList = (scope as Record<symbol, unknown>)[LIST_REACHED] as boolean | undefined;
+    if (drawnList !== undefined) listShown(drawnList);
+
     const page = await renderer.render({
       pageType,
       // A preview names its own; otherwise the one a merchant chose for this
       // record. A 404 has no record.
       suffix: store.preview?.suffix ?? (found ? suffix : null),
       type: contentType,
-      scope: {
-        ...scope,
-        content_for_header: renderContentForHeader({
-          title: String(scope.page_title ?? shop.name),
-          description: record?.description ?? null,
-          canonical: canonicalUrl,
-          // Every language this page exists in, so the French page is read as
-          // the French version rather than as a thin copy (**B52-005**).
-          alternates,
-          shopName: shop.name,
-          openGraphType: match.pageType === 'product' ? 'product' : 'website',
-          structuredData: buildStructuredData(match.pageType, scope, canonicalUrl, shop.currency),
-          themeGlobal: {
-            declared: (await this.foreignNames(store)).global ? (this.options.themeGlobal ?? null) : null,
-            facts: {
-              designMode: input.designMode ?? false,
-              // The path this storefront is served from. One value, shared with
-              // `routes.root_url`, so a theme reading either gets the same answer.
-              root: prefix === '' ? '/' : prefix,
-              currency: shop.currency,
-              locale,
-            },
-            // Carries the render's own nonce, so the tag survives a CSP that
-            // forbids inline script.
-            nonce,
-          },
-        }),
-      },
+      scope: pageScope,
     });
 
     if (!page.templatePath) {
@@ -3788,6 +3819,7 @@ export class StorefrontHandler {
               : {}),
             ...seo,
             [SEO_FACTS]: { ...(seo[SEO_FACTS] as SeoFacts), list: listCrumb(type) },
+            ...(asPage ? { [LIST_REACHED]: page <= Math.max(1, Math.ceil(total / ENTRIES_PER_PAGE)) } : {}),
           },
           found: true,
         };
@@ -4908,7 +4940,7 @@ export class StorefrontHandler {
       status: 301,
       headers: {
         ...SECURITY_HEADERS,
-        location: `${localised !== null ? '' : route.prefix}${moved}.atom`,
+        location: `${localised !== null || (moved !== null && namesLanguage(moved, await this.languagesOf(store))) ? '' : route.prefix}${moved}.atom`,
       },
       body: '',
       cacheKey: null,
@@ -5172,6 +5204,12 @@ function languagesOf(shop: {
  * with a region — the same shape `resolveLocalePath` compares against the
  * store's list, kept deliberately loose because the list is the authority.
  */
+/** Whether an address inside the store says which of its languages it is in. */
+function namesLanguage(address: string, languages: StoreLanguages): boolean {
+  const { prefix, redirectTo } = resolveLocalePath(address.split(/[?#]/)[0] ?? '', languages);
+  return prefix !== '' || redirectTo !== null;
+}
+
 function looksLocalised(path: string): boolean {
   const segment = /^\/([^/?#]+)/.exec(path)?.[1];
   return segment !== undefined && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(segment);

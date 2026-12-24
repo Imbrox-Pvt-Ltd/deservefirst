@@ -64,18 +64,14 @@ const paginateTag: TagDefinition = {
     const offset = (currentPage - 1) * size;
 
     const basePath = String(context.get('request.path') ?? '/');
+    const paginate = buildPaginate({ currentPage, currentOffset: offset, items: total, pageSize: size, basePath });
+    context.render.listShown?.(currentPage <= Number(paginate.pages));
 
     return {
       scope: {
         // The body iterates the SAME name it was given, now holding one page.
         ...(await shadowed(steps, items, context)),
-        paginate: buildPaginate({
-          currentPage,
-          currentOffset: offset,
-          items: total,
-          pageSize: size,
-          basePath,
-        }),
+        paginate,
       },
     };
   },

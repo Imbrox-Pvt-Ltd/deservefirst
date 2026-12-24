@@ -157,7 +157,8 @@ test('a long list is read a page at a time, and a page past the end says so', { 
   assert.match(past.body, /There is nothing on this page\./);
   assert.doesNotMatch(past.body, /Nothing has been published/);
   assert.ok(past.body.includes(`href="/pages/${address}">Back to the first page<`), past.body.slice(0, 3000));
-  assert.doesNotMatch(past.body, /\?page=[^3]/);
+  assert.doesNotMatch(past.body, /\?page=/);
+  assert.equal(past.headers['x-robots-tag'], 'noindex, follow');
 });
 
 test('search and the sitemap name live entries, and a type without pages is in neither', { skip }, async () => {

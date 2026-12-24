@@ -49,6 +49,12 @@ after(async () => {
   if (!skip) await dropWorktreeDatabase(SUFFIX);
 });
 
+/** What a search engine reads about a page: in its head and beside it, and both the same. */
+const indexed = ({ headers, body }) => {
+  const own = /<link rel="canonical" href="https?:\/\/[^/]+([^"]*)"/.exec(body)?.[1];
+  assert.equal(/^<https?:\/\/[^/]+([^>]*)>; rel="canonical"/.exec(headers.link)?.[1], own);
+  return { robots: headers['x-robots-tag'], own, others: [...body.matchAll(/hreflang="[^"]*" href="[^"]*page=/g)].length };
+};
 test('a page past the end is an empty list that says so and leads back, in both themes', { skip }, async (t) => {
   await newBlog('short', ['care', 'linen']);
   const type = await ok('POST', '/content/metaobject-definitions', {
@@ -70,9 +76,10 @@ test('a page past the end is an empty list that says so and leads back, in both 
       await t.test(`${theme} ${path}`, async () => {
         const first = await ask(shop, path);
         assert.equal(first.status, 200);
+        assert.equal(indexed(first).robots, undefined);
         assert.ok(first.body.includes(shown) && !first.body.includes('Back to the first page'), 'page one is as it was');
         for (const page of [2, 999]) {
-          const { status, body } = await ask(shop, `${path}?page=${page}`);
+          const { status, headers, body } = await ask(shop, `${path}?page=${page}`);
           if (path === '/collections/all' && page === 2 && !body.includes('There is nothing on this page.')) continue;
           assert.equal(status, 200);
           const main = /<main[\s\S]*<\/main>/.exec(body)[0];
@@ -80,6 +87,7 @@ test('a page past the end is an empty list that says so and leads back, in both 
           assert.doesNotMatch(main, /appear here|Nothing (?:here|in this|published|has been)|No posts/);
           assert.match(main, new RegExp(`<a href="${path}">Back to the first page</a>`));
           assert.doesNotMatch(main, /[?]page=/);
+          assert.deepEqual(indexed({ headers, body }), { robots: 'noindex, follow', own: path.replace('/tagged/care', ''), others: 0 });
         }
       });
     }
@@ -102,4 +110,33 @@ test('a renamed blog takes its tag pages along', { skip }, async () => {
   // A rule that leads somewhere else than to a blog has no tag pages there.
   await ok('POST', '/storefront/url-redirects', { from: '/blogs/closed', to: '/pages/about' });
   assert.equal(await goes('/blogs/closed/tagged/care'), 404);
+});
+
+test('page two of a list is a page of its own, whatever a smaller list beside it reaches', { skip }, async () => {
+  const blog = await newBlog('long', Array.from({ length: 9 }, (_, index) => `t${index}`));
+  await newBlog('small', ['one']);
+  const beside = "{% paginate blogs.small.articles by 1 %}{{ paginate.pages }}{% endpaginate %}";
+  for (const theme of ['blog-theme', 'seed-theme']) {
+    const [file, size] = theme === 'blog-theme' ? ['sections/main-blog.liquid', /by page_size/] : ['templates/blog.liquid', /by \d+/];
+    await owner.wear({ [file]: (source) => source.replace(size, 'by 4').replace('{% paginate', `${beside}{% paginate`) }, theme);
+    for (const [page, robots, own] of [[1, undefined, ''], [2, undefined, '?page=2'], [3, undefined, '?page=3'], [4, 'noindex, follow', '']]) {
+      const answer = await ask(shop, `/blogs/${blog.handle}${page > 1 ? `?page=${page}` : ''}`);
+      assert.deepEqual([indexed(answer).robots, indexed(answer).own], [robots, `/blogs/long${own}`], `${theme} ${page}`);
+    }
+  }
+});
+
+test('a rule that names a language, or a whole address, is not given another language', { skip }, async () => {
+  await newBlog('anse', ['sea']);
+  for (const [from, to] of [
+    ['/to-french', '/fr-fr/blogs/anse'], ['/to-english', '/en-us/blogs/anse'], ['/to-plain', '/blogs/anse'],
+    ['/to-other', 'https://example.org/blogs/anse'], ['/to-query', '/fr-fr/blogs/anse?a=1'],
+  ]) await ok('POST', '/storefront/url-redirects', { from, to });
+  assert.equal(await goes('/to-french'), '301 /fr-fr/blogs/anse');
+  assert.equal(await goes('/fr-fr/to-french'), '301 /fr-fr/blogs/anse');
+  assert.equal(await goes('/fr-fr/blogs/anse'), 200);
+  assert.equal(await goes('/fr-fr/to-query'), '301 /fr-fr/blogs/anse?a=1');
+  assert.equal(await goes('/fr-fr/to-english'), '301 /en-us/blogs/anse');
+  assert.equal(await goes('/fr-fr/to-plain'), '301 /fr-fr/blogs/anse');
+  assert.equal(await goes('/fr-fr/to-other'), '301 https://example.org/blogs/anse');
 });
