@@ -391,6 +391,9 @@ describe('a write that gives access, while "keep" is answered', { concurrency: f
     await due();
     const sending = of.session('POST', '/platform/webhook-deliveries/drain');
     await until('the receiver has it', () => hits.length === 1);
+    // As the timer does every few seconds, on a machine where this takes long.
+    ok(await crowd.reader('POST', '/platform/webhook-deliveries/drain'), 200);
+    assert.equal(hits.length, 1, 'one on its way is not sent a second time');
     ok(await keepIt(token), 200);
     hits[0]();
     await sending;

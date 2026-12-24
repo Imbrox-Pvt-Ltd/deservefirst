@@ -46,6 +46,8 @@ export interface WebhookDeliveryRepository {
   findInStore(storeId: StoreId, id: string): Promise<WebhookDelivery | null>;
   /** Deliveries whose next attempt is due, across all stores. */
   due(now: Date, limit: number): Promise<readonly { storeId: StoreId; delivery: WebhookDelivery }[]>;
+  /** Takes one that was due at `now` for this caller alone, until `until`. False when somebody else has it. */
+  claim(id: string, now: Date, until: Date): Promise<boolean>;
   /** The ids of one store's overdue deliveries, longest waiting first. */
   overdue(storeId: StoreId, now: Date): Promise<readonly string[]>;
   reschedule(ids: readonly string[], at: Date): Promise<void>;
@@ -53,6 +55,12 @@ export interface WebhookDeliveryRepository {
 
 /** How many held deliveries a reopened store sends in each minute. */
 export const RESUME_PER_MINUTE = 10;
+
+/**
+ * How long a delivery belongs to whoever began to send it. Far longer than an
+ * attempt may take, and short enough that one whose process died goes out soon.
+ */
+export const CLAIM_MS = 60_000;
 
 /** Injected so tests do not reach the network and a timeout is enforceable. */
 export type WebhookTransport = (request: {
@@ -82,6 +90,10 @@ export class WebhookDeliveryService {
 
   private now(): Date {
     return this.options.now?.() ?? new Date();
+  }
+
+  private claimedUntil(): Date {
+    return new Date(this.now().getTime() + CLAIM_MS);
   }
 
   /**
@@ -162,16 +174,25 @@ export class WebhookDeliveryService {
    * as failures, because the endpoint did nothing wrong. `due` already leaves
    * them out. The check here is for a store suspended while this batch, which
    * can take minutes against slow receivers, was being sent.
+   *
+   * Drains overlap: the timer does not wait for the one before it, and a person
+   * can press the button. So each delivery is claimed just before it is sent,
+   * or a receiver slower than the timer would be sent the same one twice.
    */
   async drain(limit = 50): Promise<{ attempted: number; delivered: number; dead: number }> {
-    const due = await this.options.deliveries.due(this.now(), limit);
+    const began = this.now();
+    const due = await this.options.deliveries.due(began, limit);
     let delivered = 0;
     let dead = 0;
-    let held = 0;
+    let left = 0;
 
     for (const entry of due) {
       if (await this.options.isStoreSuspended?.(entry.storeId)) {
-        held += 1;
+        left += 1;
+        continue;
+      }
+      if (!(await this.options.deliveries.claim(entry.delivery.id, began, this.claimedUntil()))) {
+        left += 1;
         continue;
       }
       const result = await this.attempt(entry.delivery, entry.storeId);
@@ -179,7 +200,7 @@ export class WebhookDeliveryService {
       if (result.status === 'dead') dead += 1;
     }
 
-    return { attempted: due.length - held, delivered, dead };
+    return { attempted: due.length - left, delivered, dead };
   }
 
   /**
@@ -281,7 +302,8 @@ export class WebhookDeliveryService {
       attempts: 0,
       responseStatus: null,
       error: null,
-      nextAttemptAt: this.now(),
+      // Claimed from the start: it is sent below, and not by the timer as well.
+      nextAttemptAt: this.claimedUntil(),
       deliveredAt: null,
     };
 

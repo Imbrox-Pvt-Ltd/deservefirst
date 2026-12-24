@@ -5184,11 +5184,9 @@ async function start(): Promise<void> {
   /**
    * Sends what is due, every few seconds.
    *
-   * In-process is honest for one node and wrong for several: two would both
-   * claim the same due rows and deliver twice. The fix when that day comes is a
-   * claim on the row (SELECT … FOR UPDATE SKIP LOCKED), not a bigger interval —
-   * writing that down here because "it worked on one box" is exactly how
-   * duplicate deliveries reach production.
+   * It does not wait for the drain before it: one slow receiver would hold up
+   * everybody's. Each delivery is claimed before it is sent, so drains that
+   * overlap, here or on several nodes, do not send one twice.
    */
   /**
    * The scheduler starts here and nowhere else.

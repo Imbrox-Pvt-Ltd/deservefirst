@@ -15,10 +15,13 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { after, before, describe, test } from 'node:test';
 
-import { createMysqlPool } from '../dist/core/database/mysql-executor.js';
+import { createMysqlPool, MysqlExecutor } from '../dist/core/database/mysql-executor.js';
+import { buildEntityDdl } from '../dist/core/database/schema-builder.js';
 import { mysqlDialect, postgresDialect } from '../dist/core/list-engine/dialect.js';
+import { platformManifest } from '../dist/core/platform.manifest.js';
 import { SqlWebhookDeliveryRepository } from '../dist/core/webhooks/index.js';
 import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { psqlPool } from './psql-sessions.mjs';
 import { skipNote } from './stack.mjs';
 
 const OURS = 'seed-store-us';
@@ -129,6 +132,56 @@ const engines = {
     };
   },
 };
+
+const claimed = {
+  async mysql() {
+    if (SKIP) return null;
+    const { worktreeDatabase } = await import('./stack.mjs');
+    const pool = await createMysqlPool(await worktreeDatabase('_replay'));
+    return { dialect: mysqlDialect, executor: new MysqlExecutor({ pool }), end: () => pool.end() };
+  },
+  async postgres() {
+    const database = String(process.env.DF_TEST_PG_DATABASE ?? '').trim();
+    if (!database) return console.log(skipNote('Postgres database', 'DF_TEST_PG_DATABASE'));
+    const schema = 'webhook_claims';
+    const pool = psqlPool(database, schema);
+    const entity = platformManifest.entities.find(({ tableName }) => tableName === TABLE);
+    await pool.raw(`DROP SCHEMA IF EXISTS ${schema} CASCADE; CREATE SCHEMA ${schema};`);
+    await pool.raw(`${buildEntityDdl(postgresDialect, entity, { fields: [] }).createTable};`);
+    return {
+      dialect: postgresDialect, executor: pool,
+      end: async () => {
+        await pool.raw(`DROP SCHEMA IF EXISTS ${schema} CASCADE;`);
+        pool.end();
+      },
+    };
+  },
+};
+
+for (const [name, open] of Object.entries(claimed)) {
+  test(`${name}: of several who want to send a delivery, one gets it`, async (t) => {
+    const db = await open();
+    if (!db) return t.skip();
+    try {
+      const deliveries = new SqlWebhookDeliveryRepository(db.executor, db.dialect);
+      const at = new Date('2026-01-01T00:00:00Z');
+      const later = (seconds) => new Date(at.getTime() + seconds * 1000);
+      const row = (status) => ({
+        id: randomUUID(), subscriptionId: 's', eventId: 'e', eventType: 't', payload: '{}', status, attempts: 0,
+        responseStatus: null, error: null, nextAttemptAt: at, deliveredAt: null,
+      });
+      const [one, done] = [row('pending'), row('delivered')];
+      for (const delivery of [one, done]) await deliveries.create(OURS, delivery);
+      const takers = await Promise.all(Array.from({ length: 6 }, () => deliveries.claim(one.id, at, later(60))));
+      assert.deepEqual(takers.filter(Boolean), [true]);
+      assert.equal(await deliveries.claim(one.id, later(59), later(119)), false, 'while it is being sent');
+      assert.equal(await deliveries.claim(one.id, later(60), later(120)), true, 'when nobody finished it');
+      assert.equal(await deliveries.claim(done.id, later(60), later(120)), false, 'one that is finished');
+    } finally {
+      await db.end();
+    }
+  });
+}
 
 for (const [name, open] of Object.entries(engines)) {
   test(`${name}: a delivery is found in its own store and nowhere else`, async (t) => {
