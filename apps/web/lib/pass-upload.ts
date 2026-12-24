@@ -19,8 +19,8 @@ import { cookies } from 'next/headers';
 
 import { SESSION_COOKIE } from './auth-entry';
 import { visitorHeaders } from './request-facts';
-import { sendUpload } from './send-upload';
-import { currentSession } from './stores';
+import { sendUpload, whenNotKnownWho } from './send-upload';
+import { readSession } from './stores';
 
 const API = `${process.env.API_URL ?? 'http://127.0.0.1:4000'}/2026-01`;
 
@@ -39,8 +39,13 @@ export async function passUpload(
     return refuse(403, 'forbidden', 'Uploads are sent from the admin.');
   }
 
-  const session = await currentSession();
-  if (!session) return refuse(401, 'unauthenticated', 'Sign in again.', 'files.upload.signedOut');
+  const read = await readSession();
+  if (read.kind === 'failed') {
+    const { status, error } = whenNotKnownWho(read.error);
+    return Response.json({ data: null, meta: {}, errors: [error] }, { status });
+  }
+  if (read.kind === 'signedOut') return refuse(401, 'unauthenticated', 'Sign in again.', 'files.upload.signedOut');
+  const { session } = read;
   const store = session.stores.find((candidate) => candidate.handle === handle);
   if (!store || store.id !== session.storeId) {
     return refuse(409, 'conflict', 'Another store is open in this browser.', 'files.upload.otherStore');

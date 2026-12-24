@@ -5,6 +5,9 @@
  * XMLHttpRequest rather than fetch because it is the only browser API that
  * reports upload progress. The body is the file itself, not base64 inside a
  * server action: those are held whole in memory and capped at one megabyte.
+ *
+ * A server that is busy, or has had enough from this person for now, says when
+ * to come back. That is waited for here, so nobody has to press anything.
  * Layer: web/lib.
  */
 
@@ -20,8 +23,16 @@ export interface UploadRequest {
   readonly replaces?: { readonly id: string; readonly version: number };
   /** 0 to 1. At 1 the bytes have left and the server is checking them. */
   readonly onProgress?: (fraction: number) => void;
+  /** True while the server has asked for a pause, false when it is over. */
+  readonly onHeld?: (held: boolean) => void;
   readonly signal?: AbortSignal;
 }
+
+/** Refusals that only mean "not now". */
+const NOT_NOW = new Set(['error.rateLimited', 'error.busy']);
+/** Long enough for everything else in a full batch to go first. */
+const KEEP_TRYING_MS = 15 * 60 * 1000;
+const LONGEST_PAUSE_S = 30;
 
 export function uploadFileBytes(upload: UploadRequest): Promise<MediaResult<FileDto>> {
   const search = new URLSearchParams({ name: upload.file.name });
@@ -50,7 +61,7 @@ export interface ThemeWarning {
 
 /** Adds a theme archive to the drafts. The first error sums up; the rest are each problem found. */
 export async function uploadThemeArchive(
-  upload: Pick<UploadRequest, 'handle' | 'file' | 'onProgress'>,
+  upload: Pick<UploadRequest, 'handle' | 'file' | 'onProgress' | 'onHeld' | 'signal'>,
 ): Promise<ThemeResult<{ name: string; fileCount: number; warnings: readonly ThemeWarning[] }> & ThemeRefusal> {
   const answer = await send<{ name: string; fileCount: number; warnings: readonly ThemeWarning[] }>(
     `/uploads/${encodeURIComponent(upload.handle)}/theme`,
@@ -62,11 +73,27 @@ export async function uploadThemeArchive(
   return { ok: false, code: error?.code, error: error?.detail, reason: error?.reason, params: error?.params, problems };
 }
 
-/** The bytes to one of our own upload routes. Settles whatever happens. */
-function send<T>(
-  address: string,
-  upload: Pick<UploadRequest, 'file' | 'onProgress' | 'signal'>,
-): Promise<ApiResponse<T> | { readonly failed: string }> {
+type Answer<T> = ApiResponse<T> | { readonly failed: string };
+type Sending = Pick<UploadRequest, 'file' | 'onProgress' | 'onHeld' | 'signal'>;
+
+/** The bytes to one of our own upload routes, again for as long as the answer is "not now". */
+async function send<T>(address: string, upload: Sending): Promise<Answer<T>> {
+  const until = Date.now() + KEEP_TRYING_MS;
+  for (;;) {
+    const answer = await sendOnce<T>(address, upload);
+    const refusal = 'failed' in answer ? undefined : answer.errors[0];
+    if (!refusal?.reason || !NOT_NOW.has(refusal.reason) || Date.now() > until) return answer;
+    upload.onHeld?.(true);
+    // A little apart, so that several held together do not come back together.
+    const seconds = Math.min(LONGEST_PAUSE_S, Math.max(1, Number(refusal.params?.seconds) || 1)) + Math.random();
+    await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+    if (upload.signal?.aborted) return { failed: 'files.upload.cancelled' };
+    upload.onProgress?.(0);
+    upload.onHeld?.(false);
+  }
+}
+
+function sendOnce<T>(address: string, upload: Sending): Promise<Answer<T>> {
   return new Promise((resolve) => {
     const request = new XMLHttpRequest();
     const cancelled = () => resolve({ failed: 'files.upload.cancelled' });
