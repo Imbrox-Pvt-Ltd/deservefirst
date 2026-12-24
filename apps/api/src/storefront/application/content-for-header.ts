@@ -145,6 +145,13 @@ export function withTitleFallback(html: string, title: string, shopName: string)
 }
 
 /**
+ * Themes also write `https:` before the address, where it is expected to begin
+ * with a host. In the page that leaves only the path, which is right for every
+ * reader; a browser on plain http takes `https:/assets/x` for a host `assets`.
+ */
+const SCHEMED = /([?&;][\w-]{1,40}=)?https?:(\\?\/(?:assets|files|platform)\\?\/)/gi;
+
+/**
  * Our own files named in full where they are read outside the page.
  *
  * A browser finds `/files/x.jpg` by itself. Whoever makes a card for a shared
@@ -153,13 +160,17 @@ export function withTitleFallback(html: string, title: string, shopName: string)
 export function withWholeAddresses(html: string, origin: string): string {
   let out = '';
   let at = 0;
+  // Handed to another site in a link, as a picture to share is, it needs its host.
+  const inPage = (text: string): string =>
+    text.replace(SCHEMED, (_all, given: string | undefined, path: string) => (given ? `${given}${origin}${path}` : path));
   for (const { kind, from, to } of partsOf(html)) {
     if (kind === 'link') continue;
-    out += html.slice(at, from) + html.slice(from, to).replace(/(["'])(\\?\/(?:assets|files|platform)\\?\/)/g, (_all, quote: string, path: string) =>
+    const part = html.slice(from, to).replace(SCHEMED, (_all, given: string | undefined, path: string) => `${given ?? ''}${origin}${path}`);
+    out += inPage(html.slice(at, from)) + part.replace(/(["'])(\\?\/(?:assets|files|platform)\\?\/)/g, (_all, quote: string, path: string) =>
       `${quote}${origin}${path}`);
     at = to;
   }
-  return out + html.slice(at);
+  return out + inPage(html.slice(at));
 }
 
 /**

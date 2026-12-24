@@ -21,6 +21,7 @@ export { defaultContext, type MoneyFormats, type RenderContext } from './context
 export type { FilterArgs, FilterDefinition, FilterGroup, ThemeEngine } from './types';
 export { FILTER_GROUPS, allFilters, handleize } from './filters';
 export { imageUrl } from './filters/url';
+export { layoutAskedOf } from './tags';
 export { compatMap } from './compat';
 export { problemOf } from './liquid';
 export { attributes, escapeHtml, isSafeAttribute, safeUrl } from './markup';

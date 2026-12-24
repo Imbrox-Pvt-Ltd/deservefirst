@@ -87,6 +87,42 @@ test('nor in a feed, the sitemap, robots.txt, a redirect or a page that is not t
   }
 });
 
+test('a theme from elsewhere: `https:` before its files, window_size and layout none', { skip }, async () => {
+  const file = "https:{{ 'theme.css' | asset_url }}";
+  await owner.wear({
+    'layout/theme.liquid': (source) => source.replace('</head>', `
+      <meta property="og:image" content="${file}">
+      <script type="application/ld+json">{"@type":"Thing","image":"${file}"}</script>
+      <link rel="preload" as="style" href="${file}"><style>.x{background:url(${file})}</style></head>`),
+    'templates/blog.plain.liquid': `{% layout none %}{"posts":[{% paginate blog.articles by 1, window_size: 1 %}{% for article in blog.articles %}"{{ article.title }}"{% endfor %}],"parts":"{% for part in paginate.parts %}{{ part.title }} {% endfor %}"{% endpaginate %}}`,
+  });
+  for (const path of ['/', '/blogs/origin/post']) {
+    for (const { body } of [await get(path, odd), await get(path)]) {
+      assert.doesNotMatch(body, ODD, path);
+      assert.doesNotMatch(body, /https?:\/(?:assets|files|platform)/, path);
+      const own = new URL(/<link rel="canonical" href="([^"]*)"/.exec(body)[1]).origin;
+      assert.ok(body.includes(`property="og:image" content="${own}/assets/theme.css`));
+      assert.ok(body.includes(`"image":"${own}/assets/theme.css`));
+      const [, link] = /rel="preload" as="style" href="([^"]*)"/.exec(body);
+      const [, style] = /background:url\(([^)]*)\)/.exec(body);
+      for (const address of [link, style]) {
+        assert.match(address, /^\/assets\/theme\.css/);
+        assert.equal((await get(address)).status, 200);
+      }
+    }
+  }
+  const { data: blog } = await owner.admin('POST', '/content/blogs', { title: 'Plain', handle: 'plain', templateSuffix: 'plain' });
+  for (const title of ['A', 'B', 'C', 'D', 'E']) {
+    const made = await owner.admin('POST', '/content/blog_posts', { title, blogId: blog.id, body: '<p>T</p>', status: 'published' });
+    assert.ok(made.status < 300, made.text);
+  }
+  const first = await get('/blogs/plain');
+  assert.equal(first.status, 200);
+  assert.equal(JSON.parse(first.body).posts.length, 1, first.body);
+  assert.equal(JSON.parse(first.body).parts, '1 … 5 ');
+  assert.equal(JSON.parse((await get('/blogs/plain?page=3')).body).parts, '1 … 3 … 5 ');
+});
+
 test('a theme full of tags that never end still has its pages', { skip }, async () => {
   await owner.wear({ 'layout/theme.liquid': (source) => `${source}${'<script application/ld+json '.repeat(1_800)}` });
   const { status, body } = await get('/blogs/origin/post');
