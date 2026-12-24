@@ -313,7 +313,7 @@ export default async function SettingsPage({
       storeDomain={storeAddress(handle, process.env) ?? undefined}
       profile={profile}
       canManageSettings={session.permissions.includes('store.settings.manage')}
-      canManageContent={session.permissions.includes('content.manage')}
+      canPublishContent={['content.manage', 'content.publish'].every((key) => session.permissions.includes(key))}
       canManageInventory={session.permissions.includes('inventory.manage')}
     />
   );

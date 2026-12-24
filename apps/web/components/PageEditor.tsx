@@ -25,7 +25,7 @@ import {
   deletePage, duplicatePage, restorePage, type PageVisibilityChange,
 } from '../app/actions/content-admin';
 import {
-  contentToShow, listingForm, pageVisibility, plainText, REDIRECT_CHOICE_READY,
+  contentToShow, listingForm, pageVisibility, plainText, REDIRECT_CHOICE_READY, rightsOver,
   type ContentRights, type ListingForm, type PageHistoryEntry, type SavedRevision, type StoreClock, type VisibilityValue,
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
@@ -85,7 +85,7 @@ export function PageEditor({
   translations,
   templates,
   clock,
-  rights,
+  rights: given,
   history,
   revisions,
 }: {
@@ -113,11 +113,17 @@ export function PageEditor({
   const [redirect, setRedirect] = useState(true);
   const [deleting, setDeleting] = useState(false);
 
+  const rights = rightsOver(
+    given,
+    record?.status === 'published' ? 'live' : record?.scheduledAt ? 'scheduled' : 'draft',
+  );
   const locked = pending || !rights.manage;
   const dirty = differs(form, base);
   const leave = useLeave();
   const set = (patch: Partial<PageForm>) => setForm((current) => ({ ...current, ...patch }));
-  const { offer } = useDeviceDraft({ kind: 'page', record: record?.id ?? null, base, form, rich: RICH, onRestore: set });
+  const { offer } = useDeviceDraft({
+    kind: 'page', record: record?.id ?? null, base, form, rich: RICH, locked: !rights.manage, onRestore: set,
+  });
   const live = record?.status === 'published';
 
   const errorFor = (field: string): string | undefined => {
@@ -221,9 +227,11 @@ export function PageEditor({
                     url: `${storePaths.page(handle, record.id)}/preview`,
                     external: true,
                   }]),
+              ...(given.manage
+                ? [{ content: t('page.duplicate'), onAction: duplicate, disabled: pending }]
+                : []),
               ...(rights.manage
                 ? [
-                    { content: t('page.duplicate'), onAction: duplicate, disabled: pending },
                     { content: t('cms.page.delete'), destructive: true, onAction: () => setDeleting(true), disabled: pending },
                   ]
                 : []),
@@ -238,6 +246,7 @@ export function PageEditor({
         outOfDate={after.outOfDate}
         removed={removed}
         readOnly={!rights.manage}
+        locked={rights.locked}
         onSave={save}
         onDiscard={() => {
           setForm(base);

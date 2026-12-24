@@ -18,7 +18,7 @@ import {
 import { useParams, usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
 
-import type { ContentResult } from '../../lib/content-admin';
+import type { ContentResult, LockedReach } from '../../lib/content-admin';
 import type { OutOfDate } from './use-after-save';
 
 export type Refusal = Pick<ContentResult<never>, 'error' | 'reason' | 'params' | 'field' | 'conflict'> & {
@@ -43,6 +43,7 @@ export function SaveFrame({
   outOfDate = null,
   removed = [],
   readOnly = false,
+  locked,
   onSave,
   onDiscard,
   onReload,
@@ -57,6 +58,8 @@ export function SaveFrame({
   removed?: readonly string[];
   /** Somebody who may look and not change. Said once, above the disabled form. */
   readOnly?: boolean;
+  /** Why, when it is this record and not the content as a whole. */
+  locked?: LockedReach;
   onSave(): void;
   onDiscard(): void;
   onReload(): void;
@@ -127,7 +130,7 @@ export function SaveFrame({
 
       {readOnly ? (
         <Banner tone="info" title={t('cms.readOnly.title')}>
-          <Text as="p">{t('cms.readOnly.body')}</Text>
+          <Text as="p">{t(locked ? `content.live.${locked}` : 'cms.readOnly.body')}</Text>
         </Banner>
       ) : null}
 

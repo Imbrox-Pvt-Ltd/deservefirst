@@ -25,6 +25,9 @@ import {
 } from '../../../../dist/modules/content/application/index.js';
 import { contentManifest } from '../../../../dist/modules/content/content.manifest.js';
 
+/** Everybody who writes says whether they may publish. */
+const PUBLISHER = { userId: null, canPublish: true };
+
 const PAGE = {
   id: 'pg_1',
   handle: 'about',
@@ -153,7 +156,7 @@ test('correcting a translated handle leaves a redirect behind', async () => {
   const recorded = [];
   await pageWith(port, ['en-US', 'fr-CA'], async (from, to) => {
     recorded.push({ from, to });
-  }).saveTranslations('pg_1', 'fr-CA', { handle: 'a-propos' });
+  }).saveTranslations('pg_1', 'fr-CA', { handle: 'a-propos' }, PUBLISHER);
 
   assert.deepEqual(recorded, [{ from: '/fr-ca/pages/a-propos-ancien', to: '/fr-ca/pages/a-propos' }]);
 });
@@ -167,7 +170,7 @@ test('translating a handle for the FIRST time records nothing', async () => {
   const recorded = [];
   await pageWith(translationPort(), ['en-US', 'fr-CA'], async (from, to) => {
     recorded.push({ from, to });
-  }).saveTranslations('pg_1', 'fr-CA', { handle: 'a-propos' });
+  }).saveTranslations('pg_1', 'fr-CA', { handle: 'a-propos' }, PUBLISHER);
 
   assert.deepEqual(recorded, []);
 });
@@ -179,7 +182,7 @@ test('clearing a translated handle records nothing either', async () => {
   const recorded = [];
   await pageWith(port, ['en-US', 'fr-CA'], async (from, to) => {
     recorded.push({ from, to });
-  }).saveTranslations('pg_1', 'fr-CA', { handle: '   ' });
+  }).saveTranslations('pg_1', 'fr-CA', { handle: '   ' }, PUBLISHER);
 
   assert.deepEqual(recorded, []);
   assert.equal(port.rows['fr-CA'].handle, undefined, 'cleared, not stored as an empty string');
@@ -196,7 +199,7 @@ test('translating only the body leaves the address alone', async () => {
   const recorded = [];
   await pageWith(port, ['en-US', 'fr-CA'], async (from, to) => {
     recorded.push({ from, to });
-  }).saveTranslations('pg_1', 'fr-CA', { body: '<p>Nous faisons du lin.</p>' });
+  }).saveTranslations('pg_1', 'fr-CA', { body: '<p>Nous faisons du lin.</p>' }, PUBLISHER);
 
   assert.deepEqual(recorded, []);
   assert.equal(port.rows['fr-CA'].handle.value, 'a-propos', 'and the address is untouched');
@@ -213,7 +216,7 @@ test('the prefix is the one lowercase spelling the storefront serves', async () 
   const recorded = [];
   await pageWith(port, ['en-US', 'fr-CA'], async (from, to) => {
     recorded.push({ from, to });
-  }).saveTranslations('pg_1', 'fr-CA', { handle: 'nouveau' });
+  }).saveTranslations('pg_1', 'fr-CA', { handle: 'nouveau' }, PUBLISHER);
 
   assert.ok(
     recorded.every((rule) => rule.from.startsWith('/fr-ca/') && rule.to.startsWith('/fr-ca/')),
@@ -225,7 +228,7 @@ test('a store with no redirect writer still saves the translation', async () => 
   const port = translationPort({
     'fr-CA': { handle: { value: 'ancien', outdated: false } },
   });
-  const saved = await pageWith(port).saveTranslations('pg_1', 'fr-CA', { handle: 'nouveau' });
+  const saved = await pageWith(port).saveTranslations('pg_1', 'fr-CA', { handle: 'nouveau' }, PUBLISHER);
 
   assert.equal(saved.entries.find((entry) => entry.field === 'handle').value, 'nouveau');
 });
@@ -234,7 +237,7 @@ test('a language the store does not publish in is refused, and writes nothing', 
   const port = translationPort();
 
   await assert.rejects(
-    () => pageWith(port).saveTranslations('pg_1', 'de-DE', { handle: 'ueber-uns' }),
+    () => pageWith(port).saveTranslations('pg_1', 'de-DE', { handle: 'ueber-uns' }, PUBLISHER),
     (error) => error.status === 422 && error.reason === 'translation.locale.notPublished',
   );
   assert.deepEqual(port.rows, {}, 'refused before anything was stored');

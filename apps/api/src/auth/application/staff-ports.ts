@@ -15,7 +15,9 @@ export interface InvitationMember {
   readonly userId: string;
   readonly email: string;
   readonly name: string | null;
-  readonly status: 'pending' | 'revoked';
+  /** `undelivered`: the mail server refused the address, so nobody was reached. */
+  readonly status: 'pending' | 'undelivered' | 'revoked';
+  readonly roleId: string | null;
   readonly roleName: string | null;
   readonly rolePreset: string | null;
   readonly roleSystem: boolean;
@@ -54,7 +56,8 @@ export interface StaffRecords {
   createAccount(email: string): Promise<{ id: string }>;
   isInvited(userId: string): Promise<boolean>;
   invitations(): Promise<readonly InvitationMember[]>;
-  closeInvitation(membershipId: string): Promise<void>;
+  closeInvitation(membershipId: string, as?: 'revoked' | 'undelivered'): Promise<void>;
+  replaceUndelivered(userId: string): Promise<void>;
   saveLink(link: { id: string; userId: string; tokenHash: string; expiresAt: Date }): Promise<void>;
   spendLink(id: string, at: Date): Promise<boolean>;
   openSeats(link: { id: string; userId: string }): Promise<number>;

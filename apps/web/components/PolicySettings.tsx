@@ -78,6 +78,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
     record: 'all',
     base,
     form,
+    locked: !canManage,
     onRestore: (fields) => {
       setBodies((current) => ({ ...current, ...(fields as Record<string, string>) }));
       const first = policies.find((policy) => policy.policyType in fields);
@@ -138,6 +139,11 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
           <Text as="p">{error}</Text>
         </Banner>
       ) : null}
+      {canManage ? null : (
+        <Banner tone="info" title={t('cms.readOnly.title')}>
+          {t('content.live.always')}
+        </Banner>
+      )}
 
       <SettingsCard title={t('settings.policies.title')}>
         <BlockStack gap="400">
@@ -210,11 +216,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                           {t('settings.policies.save')}
                         </Button>
                       </InlineStack>
-                    ) : (
-                      <Text as="p" tone="subdued" variant="bodySm">
-                        {t('settings.policies.readOnly')}
-                      </Text>
-                    )}
+                    ) : null}
 
                     {/**
                       * This policy in the store's other languages (**B56-004**).
@@ -232,6 +234,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                         kindOf={(field) => (field === 'body' ? 'rich' : 'line')}
                         revision={policy.version}
                         emptyKey="policy.translations.none"
+                        readOnly={!canManage}
                         labelFor={(field) => t(`settings.policies.field.${field}`)}
                         read={(locale) => readPolicyTranslations(policy.policyType, locale)}
                         save={(locale, values, revisions) =>

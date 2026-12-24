@@ -58,8 +58,8 @@ function shop() {
 
 test('saved, translated, and already stored: each is read in paragraphs', async () => {
   const { service, words, store } = shop();
-  assert.equal((await service.save('refund', { body: TYPED })).body, READ);
-  await service.saveTranslations('refund', 'fr', { body: 'Trente jours.\n\nÉcrivez-nous.<script>x()</script>' });
+  assert.equal((await service.save('refund', { body: TYPED }, { canPublish: true })).body, READ);
+  await service.saveTranslations('refund', 'fr', { body: 'Trente jours.\n\nÉcrivez-nous.<script>x()</script>' }, { canPublish: true });
   assert.equal(words.body.value, '<p>Trente jours.</p><p>Écrivez-nous.</p>');
 
   store(TYPED);

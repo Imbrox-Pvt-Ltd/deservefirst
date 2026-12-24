@@ -851,6 +851,6 @@ export const SETTINGS_NAV: readonly SettingsNavRow[] = [
 
 /** The two organisation-scoped rows the overlay draws above the store's. */
 export const SETTINGS_ORG_NAV: readonly SettingsNavRow[] = [
-  { id: 'organization-details', label: 'Organization', labelKey: 'nav.settings.organizationDetails', icon: 'organization', permissions: ['store.staff.manage', 'organization.read', 'organization.manage', 'organization.users.read', 'organization.users.manage'] },
+  { id: 'organization-details', label: 'Organization', labelKey: 'nav.settings.organizationDetails', icon: 'organization', permissions: ['organization.read'] },
   { id: 'organization-account', label: 'Users', labelKey: 'nav.settings.organizationAccount', icon: 'team', permissions: ['store.staff.manage', 'store.partners.manage', 'organization.users.read', 'organization.users.manage'] },
 ];

@@ -19,6 +19,7 @@
  * Layer: application.
  */
 
+import { LiveContentError, mayPublish, type PublishRight } from '../../../core/entity-toolkit';
 import type { StoreId } from '@deservefirst/contracts';
 
 import type { StorageProvider } from '../../../core/adapters';
@@ -54,6 +55,8 @@ export interface FileView extends StoredFile {
 
 export interface FileDetail extends FileView {
   readonly usedIn: readonly FileUsage[];
+  /** Readers see it somewhere this person may not change. */
+  readonly locked: boolean;
 }
 
 export interface UploadCommand {
@@ -105,6 +108,16 @@ interface Contents {
   readonly version: string;
 }
 
+/** What somebody may do to the places that show a file. */
+export interface FileRight extends PublishRight {
+  /** Whether they run this kind of place: a product manager may change a product's picture. */
+  readonly runs?: (kind: UsageKind) => boolean;
+}
+
+const isLocked = (usedIn: readonly FileUsage[], right: FileRight): boolean =>
+  !mayPublish(right) &&
+  usedIn.some((usage) => usage.reach !== 'draft' && !right.runs?.(usage.kind));
+
 export class FileService {
   constructor(
     private readonly storeId: StoreId,
@@ -155,15 +168,30 @@ export class FileService {
     return file ? this.view(file) : null;
   }
 
-  async detail(id: string): Promise<FileDetail> {
+  async detail(id: string, right: FileRight): Promise<FileDetail> {
     const file = await this.existing(id);
     const [usage] = await this.usageOf([file]);
-    return { ...this.view(file), usedIn: usage!.usedIn };
+    return { ...this.view(file), usedIn: usage!.usedIn, locked: isLocked(usage!.usedIn, right) };
   }
 
   /** What would lose its picture if these files went. */
-  async usage(ids: readonly string[]): Promise<readonly { id: string; name: string; usedIn: readonly FileUsage[] }[]> {
-    return this.usageOf(await this.files.list({ ids: { in: bounded(ids) } }));
+  async usage(
+    ids: readonly string[],
+    right: FileRight,
+  ): Promise<readonly { id: string; name: string; usedIn: readonly FileUsage[]; locked: boolean }[]> {
+    const used = await this.usageOf(await this.files.list({ ids: { in: bounded(ids) } }));
+    return used.map((file) => ({ ...file, locked: isLocked(file.usedIn, right) }));
+  }
+
+  /** Changing a picture changes every page that shows it. */
+  private async assertMayChange(file: StoredFile, right: FileRight): Promise<void> {
+    if (mayPublish(right)) return;
+    const [usage] = await this.usageOf([file]);
+    if (!isLocked(usage!.usedIn, right)) return;
+    throw new LiveContentError(
+      'This file is shown on your site, so only somebody who may publish can change or delete it.',
+      'content.live.file',
+    );
   }
 
   private async usageOf(files: readonly StoredFile[]) {
@@ -291,8 +319,14 @@ export class FileService {
    * new one. The same kind only: the address ends in the type's extension, and
    * the type is served from it.
    */
-  async replace(id: string, received: Buffer | SpooledFile, expectedVersion?: number): Promise<FileView> {
+  async replace(
+    id: string,
+    received: Buffer | SpooledFile,
+    expectedVersion: number | undefined,
+    right: FileRight,
+  ): Promise<FileView> {
     const file = await this.existing(id);
+    await this.assertMayChange(file, right);
     assertCurrent(file, expectedVersion);
     // Before anything else is asked of it: a text file is storable, only not
     // here, and "cannot be stored" would be the wrong refusal.
@@ -334,9 +368,11 @@ export class FileService {
   async describe(
     id: string,
     fields: { readonly name?: string; readonly alt?: string; readonly focalPoint?: FocalPoint | null },
-    expectedVersion?: number,
+    expectedVersion: number | undefined,
+    right: FileRight,
   ): Promise<FileView> {
     const file = await this.existing(id);
+    await this.assertMayChange(file, right);
     assertCurrent(file, expectedVersion);
     if (fields.name !== undefined && fields.name.trim() === '') {
       throw new FileRuleError('A file needs a name.', 'files.error.name');
@@ -393,8 +429,9 @@ export class FileService {
    * The row goes first and is what stops the address, so storage refusing is
    * not a reason to tell the merchant this failed. The bytes are tried again.
    */
-  async remove(id: string): Promise<void> {
+  async remove(id: string, right: FileRight): Promise<void> {
     const file = await this.existing(id);
+    await this.assertMayChange(file, right);
 
     await this.files.softDelete(id);
     await this.ports.leftBehind?.forgetServed(this.storeId);
@@ -440,12 +477,15 @@ export class FileService {
   }
 
   /** Each on its own, so one that is already gone does not keep the rest. */
-  async removeMany(ids: readonly string[]): Promise<{ deleted: readonly string[]; failed: readonly string[] }> {
+  async removeMany(
+    ids: readonly string[],
+    right: FileRight,
+  ): Promise<{ deleted: readonly string[]; failed: readonly string[] }> {
     const deleted: string[] = [];
     const failed: string[] = [];
     for (const id of new Set(bounded(ids))) {
       try {
-        await this.remove(id);
+        await this.remove(id, right);
         deleted.push(id);
       } catch {
         failed.push(id);

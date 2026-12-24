@@ -23,13 +23,11 @@ import {
   IndexTable,
   InlineStack,
   Page,
-  Select,
   Text,
-  TextField,
   useTranslate,
 } from '@deservefirst/ui';
 
-import { inviteStaff, removeStaff } from '../app/actions/partners';
+import { removeStaff } from '../app/actions/partners';
 import type { PartnerStaffDto } from '../lib/types';
 
 /**
@@ -54,8 +52,6 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
   const t = useTranslate();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [userId, setUserId] = useState('');
-  const [role, setRole] = useState<'admin' | 'member'>('member');
   const [error, setError] = useState<string | null>(null);
 
   const run = (action: () => Promise<{ ok: boolean; error?: string }>) =>
@@ -66,7 +62,6 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
         setError(result.error ?? t('team.failed'));
         return;
       }
-      setUserId('');
       router.refresh();
     });
 
@@ -145,45 +140,13 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
       </Card>
 
       <Card>
-        <BlockStack form gap="300">
+        <BlockStack gap="300">
           <Text as="h2" variant="headingMd">
             {t('team.add.title')}
           </Text>
           <Text as="p" tone="subdued">
             {t('team.add.help')}
           </Text>
-          <TextField
-            label={t('team.field.userId')}
-            value={userId}
-            onChange={setUserId}
-            autoComplete="off"
-            helpText={t('team.field.userId.help')}
-          />
-          <Select
-            label={t('team.field.role')}
-            value={role}
-            onChange={(value) => setRole(value as 'admin' | 'member')}
-            options={[
-              {
-                value: 'member',
-                label: `${t('team.role.member')} — ${t(ROLE_MEANS.member).toLowerCase()}`,
-              },
-              {
-                value: 'admin',
-                label: `${t('team.role.admin')} — ${t(ROLE_MEANS.admin).toLowerCase()}`,
-              },
-            ]}
-          />
-          <InlineStack>
-            <Button
-              submit
-              variant="primary"
-              disabled={pending || !userId.trim()}
-              onClick={() => run(() => inviteStaff(partnerId, { userId: userId.trim(), role }))}
-            >
-              {t('team.add.action')}
-            </Button>
-          </InlineStack>
         </BlockStack>
       </Card>
     </BlockStack>

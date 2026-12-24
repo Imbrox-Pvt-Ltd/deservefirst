@@ -15,10 +15,10 @@ import { after, before, describe, test } from 'node:test';
 
 import { createMysqlPool } from '../dist/core/database/mysql-executor.js';
 import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { people } from './people.mjs';
 import { ROOT, skipNote } from './stack.mjs';
 
 const US = 'seed-store-us';
-const PASSWORD = 'a-perfectly-fine-passphrase';
 const run = Date.now().toString(36);
 const address = (name) => `${name}-${run}@builder.test`;
 
@@ -27,53 +27,9 @@ let pool;
 let acme;
 let company;
 
-const ask = async (cookie, method, path, body) => {
-  const response = await fetch(`${api.url}/2026-01${path}`, {
-    method,
-    headers: { ...(cookie ? { cookie } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  if (response.status === 429) {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    return ask(cookie, method, path, body);
-  }
-  const { data, errors } = await response.json();
-  return {
-    status: response.status,
-    data,
-    reason: errors?.[0]?.reason,
-    cookie: /df_session=[^;]*/.exec(response.headers.get('set-cookie') ?? '')?.[0],
-  };
-};
-const as = (cookie) => (method, path, body) => ask(cookie, method, path, body);
-const signIn = async (email) => {
-  const answer = await ask(null, 'POST', '/auth/login', { email, password: PASSWORD });
-  assert.ok(answer.cookie, JSON.stringify(answer));
-  return as(answer.cookie);
-};
-const signUp = async (name) => {
-  const { data } = await ask(null, 'POST', '/auth/login', { email: address(name), intent: 'signup' });
-  const made = await ask(null, 'POST', '/auth/login', {
-    rid: data.rid, newPassword: PASSWORD, firstName: name, lastName: 'Builder',
-  });
-  assert.ok(made.cookie, JSON.stringify(made));
-  return as(made.cookie);
-};
-
-/** A colleague at Acme, in one store, through the invitation they would get. */
-const hire = async (name, roleId) => {
-  const email = address(name);
-  const invited = await acme('POST', '/auth/organization/invitations', { email, roleId, storeIds: [US] });
-  assert.equal(invited.status, 201, JSON.stringify(invited));
-  const { data } = await acme('GET', '/dev/mail?limit=100');
-  const letter = data.messages.find((message) => JSON.stringify(message.to).includes(email));
-  const token = /token=([A-Za-z0-9_-]+)/.exec(JSON.stringify(letter))[1];
-  const accepted = await ask(null, 'POST', '/auth/invitations/accept', {
-    token, password: PASSWORD, firstName: name, lastName: 'Builder',
-  });
-  assert.equal(accepted.status, 200, JSON.stringify(accepted));
-  return signIn(email);
-};
+let signIn;
+let signUp;
+let hire;
 
 const rows = async (sql, values) => (await pool.query(sql, values))[0];
 const organizationOf = async (storeId) =>
@@ -101,6 +57,9 @@ before(async () => {
     return;
   }
   api = await startOwnApi('_builder', { MAIL_TRANSPORT: 'memory' });
+  const crowd = people(api.url, run);
+  ({ signIn, signUp } = crowd);
+  hire = (name, roleId) => crowd.hire(acme, name, roleId, [US]);
   pool = await createMysqlPool(api.database);
   acme = await signIn('dev@acme.test');
   await acme('POST', '/auth/switch-store', { storeId: US });

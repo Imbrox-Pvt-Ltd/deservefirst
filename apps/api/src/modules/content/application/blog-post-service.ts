@@ -29,6 +29,7 @@ import {
 } from '@deservefirst/contracts';
 
 import {
+  assertMayChangeLive,
   assertSeoValid,
   disambiguateHandle,
   EMPTY_SEO,
@@ -39,6 +40,9 @@ import {
   writeSeo,
   writeTranslations,
   type EntityTranslations,
+  mayPublish,
+  type PublishRight,
+  type Reach,
   type TranslationRevisions,
   type SeoFields,
   type SeoPort,
@@ -169,16 +173,10 @@ export interface BlogPostInput {
   readonly createRedirect?: boolean;
 }
 
-export interface Actor {
+/** Who is asking, and whether they may change what readers see. Both always said. */
+export interface Actor extends PublishRight {
   readonly userId: string | null;
-  /**
-   * Whether this caller may change what readers see. Absent means yes: the
-   * transport decides, and code with no caller — a job, a seed — is trusted.
-   */
-  readonly canPublish?: boolean;
 }
-
-const NOBODY: Actor = { userId: null };
 
 /**
  * Somebody else saved first.
@@ -270,9 +268,11 @@ export class BlogPostService {
     id: string,
     locale: string,
     values: Readonly<Record<string, string>>,
+    actor: Actor,
     revisions?: TranslationRevisions,
   ): Promise<EntityTranslations> {
     const post = await this.get(id);
+    assertMayChangeLive(actor, this.reach(post));
 
     const before = this.translations ? await this.translations.forOwner(id, locale) : {};
 
@@ -285,7 +285,8 @@ export class BlogPostService {
 
     const was = before.handle?.value?.trim() ?? '';
     const now = saved.entries.find((entry) => entry.field === 'handle')?.value.trim() ?? '';
-    if (this.recordRedirect && was !== '' && now !== '' && was !== now) {
+    // A redirect is public, whoever's draft it is for.
+    if (this.recordRedirect && mayPublish(actor) && was !== '' && now !== '' && was !== now) {
       const blog = await this.blogs.findById(post.blogId);
       if (blog) {
         const prefix = locale.trim().toLowerCase();
@@ -344,8 +345,9 @@ export class BlogPostService {
    * make an autosave of the body overwrite a description they are still
    * working on.
    */
-  async saveSeo(id: string, fields: SeoFields): Promise<SeoFields> {
+  async saveSeo(id: string, fields: SeoFields, actor: Actor): Promise<SeoFields> {
     const post = await this.get(id);
+    assertMayChangeLive(actor, this.reach(post));
     const saved = await writeSeo(this.seo, id, fields, 'blog posts');
     // The listing is printed in the page's head, so a cached page is now wrong.
     await this.emit(CONTENT_EVENTS.blogPostUpdated, updated(post, post, this.isLive(post)));
@@ -450,6 +452,12 @@ export class BlogPostService {
     return isVisible(post, this.now());
   }
 
+  /** Whether readers have it, or will without anybody deciding again. */
+  private reach(post: BlogPost): Reach {
+    if (this.isLive(post)) return 'live';
+    return post.status === 'published' ? 'scheduled' : 'draft';
+  }
+
   /** Staff first, then every other byline this store has already used. */
   async authors(): Promise<readonly PostAuthor[]> {
     const staff = (await this.extras.staff?.list()) ?? [];
@@ -472,7 +480,7 @@ export class BlogPostService {
 
   // --- writing ---------------------------------------------------------------
 
-  async create(input: BlogPostInput & { title: string }, actor: Actor = NOBODY): Promise<BlogPostRecord> {
+  async create(input: BlogPostInput & { title: string }, actor: Actor): Promise<BlogPostRecord> {
     const blogId = input.blogId?.trim() || (await this.defaultBlog()).id;
     if (input.blogId?.trim()) await this.requireBlog(blogId);
 
@@ -529,9 +537,10 @@ export class BlogPostService {
     id: string,
     version: number,
     patch: BlogPostInput,
-    actor: Actor = NOBODY,
+    actor: Actor,
   ): Promise<BlogPostRecord & { removedFromBody: readonly string[] }> {
     const current = await this.get(id);
+    assertMayChangeLive(actor, this.reach(current));
     if (current.version !== version) throw new BlogPostConflictError(id, version, current.version);
 
     const tags = patch.tags === undefined ? null : cleanTags(patch.tags);
@@ -550,7 +559,7 @@ export class BlogPostService {
     const byline =
       patch.author === undefined && patch.authorUserId === undefined
         ? {}
-        : await this.byline(patch, NOBODY);
+        : await this.byline(patch, { userId: null });
 
     const edited: BlogPost = {
       ...current,
@@ -595,7 +604,7 @@ export class BlogPostService {
    * The byline, image, tags and listing come too. The date does not: a copy of
    * a post from March was not written in March.
    */
-  async duplicate(id: string, title?: string, actor: Actor = NOBODY): Promise<BlogPostRecord> {
+  async duplicate(id: string, title: string | undefined, actor: Actor): Promise<BlogPostRecord> {
     const original = await this.record(id);
     const copy = await this.create(
       {
@@ -630,8 +639,9 @@ export class BlogPostService {
     return this.record(copy.id);
   }
 
-  async delete(id: string): Promise<void> {
+  async delete(id: string, actor: Actor): Promise<void> {
     const post = await this.get(id);
+    assertMayChangeLive(actor, this.reach(post));
     if (!this.posts.softDelete) throw unavailable('delete posts');
     await this.posts.softDelete(id);
     await this.note(id, `post "${post.title}" deleted`);
@@ -652,8 +662,8 @@ export class BlogPostService {
   async bulk(
     action: BulkAction,
     ids: readonly string[],
-    tags: readonly unknown[] = [],
-    actor: Actor = NOBODY,
+    tags: readonly unknown[],
+    actor: Actor,
   ): Promise<BulkResult> {
     const words = cleanTags(tags);
     if (action === 'add_tags' || action === 'remove_tags') {
@@ -672,7 +682,7 @@ export class BlogPostService {
     words: readonly string[],
     actor: Actor,
   ): Promise<void> {
-    if (action === 'delete') return this.delete(id);
+    if (action === 'delete') return this.delete(id, actor);
 
     const post = await this.record(id);
     if (action === 'publish') {
@@ -703,10 +713,10 @@ export class BlogPostService {
   }
 
   /** Each as an ordinary save, so every moved address is announced. */
-  async moveTo(blogId: string, targetBlogId: string): Promise<void> {
+  async moveTo(blogId: string, targetBlogId: string, right: PublishRight): Promise<void> {
     for (const id of (await this.posts.idsIn?.(blogId)) ?? []) {
       const post = await this.get(id);
-      await this.save(id, post.version, { blogId: targetBlogId });
+      await this.save(id, post.version, { blogId: targetBlogId }, { ...right, userId: null });
     }
   }
 
@@ -723,8 +733,9 @@ export class BlogPostService {
    * Title, body and excerpt only — the page's rule. A restore cannot move a
    * URL, change a byline or publish a post somebody has since hidden.
    */
-  async restoreRevision(id: string, revisionId: string, actor: Actor = NOBODY): Promise<BlogPostRecord> {
+  async restoreRevision(id: string, revisionId: string, actor: Actor): Promise<BlogPostRecord> {
     const current = await this.get(id);
+    assertMayChangeLive(actor, this.reach(current));
     const revision = await this.extras.revisions?.find(id, revisionId);
     if (!revision) throw new PageRevisionNotFoundError(revisionId, 'post');
 
@@ -804,7 +815,7 @@ export class BlogPostService {
 
   /** Changing what readers see is `content.publish`, wherever it is done from. */
   private assertMayPublish(before: BlogPost, after: BlogPost, actor: Actor): void {
-    if (actor.canPublish !== false) return;
+    if (mayPublish(actor)) return;
     const moved =
       before.status !== after.status ||
       (after.status === 'published' &&
@@ -837,7 +848,7 @@ export class BlogPostService {
    */
   private async byline(
     input: BlogPostInput,
-    actor: Actor,
+    actor: Pick<Actor, 'userId'>,
   ): Promise<{ author: string | null; authorUserId: string | null }> {
     const typed = input.author?.trim() || null;
     if (typed && containsEmail(typed)) {
@@ -954,7 +965,7 @@ export class BlogPostService {
     );
 
     if (before.handle !== after.handle || before.blogId !== after.blogId) {
-      await rememberHandle(this.extras.earlier, {
+      await rememberHandle(this.extras.earlier, actor, {
         kind: 'article', scope: before.blogId, was: before.handle, subjectId: after.id,
       });
     }

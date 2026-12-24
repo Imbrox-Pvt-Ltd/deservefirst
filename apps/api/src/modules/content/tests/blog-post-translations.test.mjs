@@ -27,6 +27,9 @@ import {
 } from '../../../../dist/modules/content/application/index.js';
 import { contentManifest } from '../../../../dist/modules/content/content.manifest.js';
 
+/** Everybody who writes says whether they may publish. */
+const PUBLISHER = { userId: null, canPublish: true };
+
 const POST = {
   id: 'bp_1',
   blogId: 'blg_1',
@@ -154,7 +157,7 @@ test('correcting a translated handle leaves a redirect, under the SAME blog', as
     recordRedirect: async (from, to) => {
       recorded.push({ from, to });
     },
-  }).saveTranslations('bp_1', 'fr-CA', { handle: 'prendre-soin-du-lin' });
+  }).saveTranslations('bp_1', 'fr-CA', { handle: 'prendre-soin-du-lin' }, PUBLISHER);
 
   assert.deepEqual(recorded, [
     {
@@ -170,7 +173,7 @@ test('translating a handle for the FIRST time records nothing', async () => {
     recordRedirect: async (from, to) => {
       recorded.push({ from, to });
     },
-  }).saveTranslations('bp_1', 'fr-CA', { handle: 'prendre-soin-du-lin' });
+  }).saveTranslations('bp_1', 'fr-CA', { handle: 'prendre-soin-du-lin' }, PUBLISHER);
 
   assert.deepEqual(recorded, []);
 });
@@ -184,7 +187,7 @@ test('clearing a translated handle records nothing either', async () => {
     recordRedirect: async (from, to) => {
       recorded.push({ from, to });
     },
-  }).saveTranslations('bp_1', 'fr-CA', { handle: '  ' });
+  }).saveTranslations('bp_1', 'fr-CA', { handle: '  ' }, PUBLISHER);
 
   assert.deepEqual(recorded, []);
   assert.equal(port.rows['fr-CA'].handle, undefined, 'cleared, not stored as an empty string');
@@ -199,7 +202,7 @@ test('translating only the body leaves the address alone', async () => {
     recordRedirect: async (from, to) => {
       recorded.push({ from, to });
     },
-  }).saveTranslations('bp_1', 'fr-CA', { body: '<p>Lavez à froid.</p>' });
+  }).saveTranslations('bp_1', 'fr-CA', { body: '<p>Lavez à froid.</p>' }, PUBLISHER);
 
   assert.deepEqual(recorded, []);
   assert.equal(port.rows['fr-CA'].handle.value, 'prendre-soin-du-lin');
@@ -220,7 +223,7 @@ test('a post whose BLOG is gone records nothing, and still saves', async () => {
     recordRedirect: async (from, to) => {
       recorded.push({ from, to });
     },
-  }).saveTranslations('bp_1', 'fr-CA', { handle: 'prendre-soin-du-lin' });
+  }).saveTranslations('bp_1', 'fr-CA', { handle: 'prendre-soin-du-lin' }, PUBLISHER);
 
   assert.deepEqual(recorded, []);
   assert.equal(
@@ -239,7 +242,7 @@ test('the prefix is the one lowercase spelling the storefront serves', async () 
     recordRedirect: async (from, to) => {
       recorded.push({ from, to });
     },
-  }).saveTranslations('bp_1', 'fr-CA', { handle: 'nouveau' });
+  }).saveTranslations('bp_1', 'fr-CA', { handle: 'nouveau' }, PUBLISHER);
 
   assert.ok(
     recorded.every((rule) => rule.from.startsWith('/fr-ca/') && rule.to.startsWith('/fr-ca/')),
@@ -251,7 +254,7 @@ test('a language the store does not publish in is refused, and writes nothing', 
   const port = translationPort();
 
   await assert.rejects(
-    () => postWith(port).saveTranslations('bp_1', 'de-DE', { handle: 'leinen-pflege' }),
+    () => postWith(port).saveTranslations('bp_1', 'de-DE', { handle: 'leinen-pflege' }, PUBLISHER),
     (error) => error.status === 422 && error.reason === 'translation.locale.notPublished',
   );
   assert.deepEqual(port.rows, {}, 'refused before anything was stored');

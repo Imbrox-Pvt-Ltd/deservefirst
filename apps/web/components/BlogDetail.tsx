@@ -23,6 +23,7 @@ import { deleteBlog, saveBlog, saveTranslations } from '../app/actions/content-a
 import { readBlogTranslations } from '../app/actions/content-editing';
 import {
   listingForm, REDIRECT_CHOICE_READY, type BlogRecord, type ContentRights, type ListingForm,
+  rightsOver,
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
 import type { PageSeoDto, ProductTranslationsDto } from '../lib/types';
@@ -56,7 +57,7 @@ export function BlogDetail({
   seo,
   templates,
   translations,
-  rights,
+  rights: given,
   others = [],
 }: {
   handle: string;
@@ -81,6 +82,7 @@ export function BlogDetail({
   const [moveTo, setMoveTo] = useState('');
   const [redirects, setRedirects] = useState({ blog: false, posts: false });
 
+  const rights = rightsOver(given, 'always');
   const locked = pending || !rights.manage;
   const dirty = JSON.stringify(form) !== JSON.stringify(base);
   useUnsavedChanges(dirty);
@@ -143,6 +145,7 @@ export function BlogDetail({
         saving={pending}
         refusal={refusal}
         readOnly={!rights.manage}
+        locked={rights.locked}
         onSave={save}
         onDiscard={() => {
           setForm(base);

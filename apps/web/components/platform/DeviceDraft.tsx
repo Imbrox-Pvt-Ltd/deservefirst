@@ -77,6 +77,8 @@ export interface DeviceDraftForm<T extends object> {
   readonly onRestore: (fields: Partial<T>) => void;
   /** Fields holding HTML. The same list on every render. */
   readonly rich?: readonly string[];
+  /** A form its reader may not change: the text can be copied, not put back. */
+  readonly locked?: boolean;
 }
 
 /**
@@ -85,7 +87,7 @@ export interface DeviceDraftForm<T extends object> {
  * screen with the form still filled in.
  */
 export function useDeviceDraft<T extends object>({
-  kind, record, base, form, onRestore, rich = NONE,
+  kind, record, base, form, onRestore, rich = NONE, locked = false,
 }: DeviceDraftForm<T>): { readonly offer: ReactNode; readonly forget: () => void } {
   const t = useTranslate();
   const when = useStoreTime();
@@ -176,8 +178,8 @@ export function useDeviceDraft<T extends object>({
 
   const draft = found.find(({ key }) => key !== mine.current?.key);
   const { safe, behind } = useMemo(
-    () => (draft ? sortDraft(draft, base, form) : { safe: {}, behind: {} }),
-    [draft, base, form],
+    () => (draft ? sortDraft(draft, base, form, locked) : { safe: {}, behind: {} }),
+    [draft, base, form, locked],
   );
   const canRestore = Object.keys(safe).length > 0;
   const texts = Object.entries(behind).filter((field): field is [string, string] =>
@@ -215,7 +217,7 @@ export function useDeviceDraft<T extends object>({
       title={t('unsaved.device.title', { when: when(draft.at, { withTime: true }) })}
     >
       <BlockStack gap="200">
-        <Text as="p">{t(canRestore ? 'unsaved.device.body' : 'unsaved.device.behind')}</Text>
+        <Text as="p">{t(canRestore ? 'unsaved.device.body' : locked ? 'unsaved.device.locked' : 'unsaved.device.behind')}</Text>
         {canRestore && texts.length > 0 ? <Text as="p">{t('unsaved.device.partly')}</Text> : null}
         <InlineStack gap="200">
           {canRestore ? (

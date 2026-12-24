@@ -248,7 +248,7 @@ export const authManifest: ModuleManifest = {
       fields: [
         { name: 'userId', type: 'reference', references: 'User', indexed: true, filterable: true },
         { name: 'storeId', type: 'reference', references: 'Store', indexed: true, filterable: true },
-        { name: 'status', type: 'enum', values: ['active', 'pending', 'revoked'], filterable: true },
+        { name: 'status', type: 'enum', values: ['active', 'pending', 'undelivered', 'revoked'], filterable: true },
         { name: 'invitedBy', type: 'reference', references: 'User' },
         // The link that opened this seat. One invitation may open several.
         { name: 'invitationId', type: 'string' },

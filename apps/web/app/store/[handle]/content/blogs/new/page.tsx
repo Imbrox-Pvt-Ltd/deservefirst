@@ -11,13 +11,13 @@ import { alternateTemplates, contentRights } from '../../../../../../lib/content
 export default async function NewBlogPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   const rights = await contentRights();
-  if (!rights.manage) {
+  if (!rights.publish) {
     return (
       <ErrorState
         pageTitle="cms.blogs.add"
         title="cms.readOnly.title"
         message="access.denied.permissionMissing"
-        messageValues={{ permission: 'content.manage' }}
+        messageValues={{ permission: 'content.publish' }}
         backUrl={`/store/${handle}/content/blogs`}
       />
     );

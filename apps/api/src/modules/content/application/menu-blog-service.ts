@@ -15,7 +15,9 @@ import { sanitiseRichText, type Connection, type ListQuery } from '@deservefirst
 import { blogResource } from '../contracts';
 
 import {
+  assertMayChangeLive,
   assertSeoValid,
+  BY_PLATFORM,
   disambiguateHandle,
   EMPTY_SEO,
   readSeo,
@@ -27,6 +29,7 @@ import {
   slugifyHandle,
   writeTranslations,
   type EntityTranslations,
+  type PublishRight,
   type TranslationRevisions,
   type StoreLocalesPort,
   type ToolkitPorts,
@@ -159,11 +162,12 @@ export class MenuService {
           menu.handle === 'main-menu'
             ? [{ id: 'mi-home', title: 'Home', target: 'home', url: '/', subjectId: null, children: [] }, ...toBlog]
             : [{ id: 'mi-search', title: 'Search', target: 'search', url: '/search', subjectId: null, children: [] }],
-      });
+      }, BY_PLATFORM);
     }
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string, right: PublishRight): Promise<void> {
+    assertMayChangeLive(right, 'always');
     const menu = await this.get(id);
     assertMenuDeletable(menu);
     await this.ports?.remove(menu);
@@ -179,8 +183,10 @@ export class MenuService {
     id: string,
     locale: string,
     values: Readonly<Record<string, string>>,
+    right: PublishRight,
     revisions?: TranslationRevisions,
   ): Promise<EntityTranslations> {
+    assertMayChangeLive(right, 'always');
     const saved = await writeTranslations(this.translationSubject(await this.get(id)), id, locale, values, revisions);
     await this.ports?.changed();
     return saved;
@@ -203,7 +209,11 @@ export class MenuService {
     return withResolvedLinks(items, before, await this.ports.targets.resolve(subjectsOf(items)));
   }
 
-  async create(input: { title: string; handle: string; items?: Menu['items'] }): Promise<Menu> {
+  async create(
+    input: { title: string; handle: string; items?: Menu['items'] },
+    right: PublishRight,
+  ): Promise<Menu> {
+    assertMayChangeLive(right, 'always');
     const menu: Menu = {
       id: randomUUID(),
       title: input.title.trim(),
@@ -225,7 +235,13 @@ export class MenuService {
     return created;
   }
 
-  async save(id: string, version: number, patch: Partial<Pick<Menu, 'title' | 'handle' | 'items'>>): Promise<Menu> {
+  async save(
+    id: string,
+    version: number,
+    patch: Partial<Pick<Menu, 'title' | 'handle' | 'items'>>,
+    right: PublishRight,
+  ): Promise<Menu> {
+    assertMayChangeLive(right, 'always');
     const current = await this.get(id);
     const handle = patch.handle?.trim().toLowerCase() ?? current.handle;
     assertHandleMayChange(current, handle);
@@ -254,7 +270,7 @@ export class MenuService {
     // stale-write error, which the transport already maps to a 409.
     const saved = await this.menus.update(next, version);
     if (saved.handle !== current.handle) {
-      await rememberHandle(this.ports?.earlier, { kind: 'menu', was: current.handle, subjectId: id });
+      await rememberHandle(this.ports?.earlier, right, { kind: 'menu', was: current.handle, subjectId: id });
     }
     const before = menuLabels(current);
     const changed = [...menuLabels(saved)].filter(([field, label]) => before.has(field) && before.get(field) !== label);
@@ -347,7 +363,7 @@ export interface BlogInput {
 /** The posts underneath a blog, as far as deleting that blog is concerned. */
 export interface BlogPostsPort {
   countIn(blogId: string): Promise<number>;
-  moveTo(blogId: string, targetBlogId: string): Promise<void>;
+  moveTo(blogId: string, targetBlogId: string, right: PublishRight): Promise<void>;
 }
 
 export interface BlogExtras {
@@ -450,14 +466,16 @@ export class BlogService {
     return readSeo(this.extras.seo, id);
   }
 
-  async saveSeo(id: string, fields: SeoFields): Promise<SeoFields> {
+  async saveSeo(id: string, fields: SeoFields, right: PublishRight): Promise<SeoFields> {
+    assertMayChangeLive(right, 'always');
     const blog = await this.get(id);
     const saved = await writeSeo(this.extras.seo, id, fields, 'blogs');
     await this.changed(blog, blog);
     return saved;
   }
 
-  async create(input: BlogInput & { title: string }): Promise<Blog> {
+  async create(input: BlogInput & { title: string }, right: PublishRight): Promise<Blog> {
+    assertMayChangeLive(right, 'always');
     const base = handleFrom(input.handle?.trim() || input.title);
     const listing = input.seo ? mergeListing(EMPTY_SEO, input.seo) : null;
     if (listing) assertSeoValid(listing);
@@ -482,8 +500,8 @@ export class BlogService {
   }
 
   /** Renames a blog. The title alone; see `update` for the rest. */
-  rename(id: string, version: number, title: string): Promise<Blog> {
-    return this.update(id, version, { title });
+  rename(id: string, version: number, title: string, right: PublishRight): Promise<Blog> {
+    return this.update(id, version, { title }, right);
   }
 
   /**
@@ -500,7 +518,9 @@ export class BlogService {
     id: string,
     version: number,
     patch: BlogInput,
+    right: PublishRight,
   ): Promise<Blog> {
+    assertMayChangeLive(right, 'always');
     const current = await this.get(id);
     const listing = patch.seo
       ? mergeListing(await readSeo(this.extras.seo, id), patch.seo)
@@ -535,7 +555,7 @@ export class BlogService {
     assertBlogValid(next);
     const saved = await this.write(next, version);
     if (saved.handle !== current.handle) {
-      await rememberHandle(this.extras.earlier, { kind: 'blog', was: current.handle, subjectId: id });
+      await rememberHandle(this.extras.earlier, right, { kind: 'blog', was: current.handle, subjectId: id });
     }
     if (listing) await writeSeo(this.extras.seo, id, listing, 'blogs');
 
@@ -561,7 +581,12 @@ export class BlogService {
    * way leaves a blog with fewer posts, which can be tried again, and never
    * posts with no blog.
    */
-  async delete(id: string, options: { readonly moveTo?: string } = {}): Promise<void> {
+  async delete(
+    id: string,
+    options: { readonly moveTo?: string },
+    right: PublishRight,
+  ): Promise<void> {
+    assertMayChangeLive(right, 'always');
     const blog = await this.get(id);
     if (!this.extras.remove || !this.extras.posts) {
       throw Object.assign(new Error('This store cannot delete blogs.'), {
@@ -579,7 +604,7 @@ export class BlogService {
         );
       }
       await this.get(options.moveTo);
-      await this.extras.posts.moveTo(id, options.moveTo);
+      await this.extras.posts.moveTo(id, options.moveTo, right);
     }
     // Counted after a move as well: a post written meanwhile is still a post.
     const count = await this.extras.posts.countIn(id);
@@ -587,7 +612,7 @@ export class BlogService {
 
     await this.extras.remove(id);
     // Its posts moved, and a theme still names them by this blog.
-    await rememberHandle(this.extras.earlier, { kind: 'blog', was: blog.handle, subjectId: id });
+    await rememberHandle(this.extras.earlier, right, { kind: 'blog', was: blog.handle, subjectId: id });
     await this.extras.toolkit?.emit(CONTENT_EVENTS.blogDeleted, {
       blogId: id,
       handle: blog.handle,
@@ -645,8 +670,10 @@ export class BlogService {
     id: string,
     locale: string,
     values: Readonly<Record<string, string>>,
+    right: PublishRight,
     revisions?: TranslationRevisions,
   ): Promise<BlogTranslations> {
+    assertMayChangeLive(right, 'always');
     const blog = await this.get(id);
 
     const before = this.translations ? await this.translations.forOwner(id, locale) : {};

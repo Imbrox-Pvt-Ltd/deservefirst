@@ -169,7 +169,8 @@ export interface SortedDraft {
   readonly behind: Readonly<Record<string, unknown>>;
 }
 
-export function sortDraft({ fields }: DeviceDraft, base: object, form: object): SortedDraft {
+/** `locked`: the reader may not change the form, so nothing goes back into it. */
+export function sortDraft({ fields }: DeviceDraft, base: object, form: object, locked = false): SortedDraft {
   const saved = base as Record<string, unknown>;
   const typed = form as Record<string, unknown>;
   const safe: Record<string, unknown> = {};
@@ -179,7 +180,7 @@ export function sortDraft({ fields }: DeviceDraft, base: object, form: object): 
     const mark = markOf(now);
     // It got there after all, or was typed again.
     if (mark === markOf(typed[name])) continue;
-    const untouched = was === markOf(saved[name]) && was === markOf(typed[name]);
+    const untouched = !locked && was === markOf(saved[name]) && was === markOf(typed[name]);
     (untouched ? safe : behind)[name] = now;
   }
   return { safe, behind };

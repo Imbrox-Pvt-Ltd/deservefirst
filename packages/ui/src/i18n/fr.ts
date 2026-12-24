@@ -2049,11 +2049,15 @@ export const FR: Catalogue = {
   'staff.role.blog-author':
     'Auteur du blog',
   'staff.role.blog-author.help':
-    'Rédige et modifie des pages et des articles, et ajoute des images. Ne peut ni publier, ni modérer les commentaires.',
+    'Rédige et modifie des brouillons de pages et d’articles, et ajoute des images. Ne peut ni publier, ni modifier ce qui est déjà en ligne, ni modérer les commentaires.',
   'staff.role.content-editor':
     'Éditeur de contenu',
   'staff.role.content-editor.help':
-    'Tout ce que peut faire un auteur du blog, avec la publication et la modération des commentaires.',
+    'Tout ce que peut faire un auteur du blog, avec la publication, la modification de ce qui est en ligne, y compris les menus, les blogs et les politiques, et la modération des commentaires.',
+  'staff.role.store-administrator':
+    'Administrateur de boutique',
+  'staff.role.store-administrator.help':
+    'Gère les boutiques choisies : contenu, design, paramètres, applications et leurs utilisateurs. N’intervient ni sur l’organisation, ni sur ses autres boutiques, ni sur sa facturation.',
   'staff.error.lastOwner':
     'Cette personne est la seule propriétaire de l’organisation. Donnez d’abord ce rôle à quelqu’un d’autre.',
   'staff.error.lastAdministrator':
@@ -2377,8 +2381,6 @@ export const FR: Catalogue = {
   'settings.policies.body.help':
     'Vider ce champ retire la politique de votre site.',
   'settings.policies.save': 'Enregistrer',
-  'settings.policies.readOnly':
-    'Votre accès permet de lire les politiques mais pas de les modifier.',
 
   'organization.noEntity': 'Aucune entité',
 
@@ -2410,12 +2412,8 @@ export const FR: Catalogue = {
   'team.owner.transfer': 'Transférez la propriété pour changer',
   'team.remove': 'Retirer',
   'team.add.title': 'Ajouter quelqu’un',
-  'team.add.help':
-    'Leur rôle ici s’applique dans chaque boutique cliente, dans la limite de ce que chaque marchand a accordé à l’agence — jamais au-delà.',
-  'team.add.action': 'Ajouter',
-  'team.field.userId': 'Identifiant utilisateur',
-  'team.field.userId.help': 'Ils doivent déjà avoir un compte.',
   'team.field.role': 'Rôle',
+  'team.add.help': 'L’ajout de personnes à un compte partenaire n’est pas encore disponible.',
 
   /**
    * Les 130 clés qui n’existaient qu’en anglais (**B82-00X**).
@@ -2684,7 +2682,7 @@ export const FR: Catalogue = {
   'organization.invitations.empty': 'Aucune invitation en attente.',
   'organization.invitations.role': 'Peut agir en tant que',
   'organization.invitations.sent.body':
-    'Un e-mail est en route vers {email}. Cette personne rejoindra vos collègues dès qu’elle aura accepté. Si l’adresse le refuse, l’invitation est retirée.',
+    'Un e-mail est en route vers {email}. Cette personne rejoindra vos collègues dès qu’elle aura accepté. Si l’adresse le refuse, la liste ci-dessous l’indique et vous pourrez la corriger.',
   'organization.invitations.cannot': 'Votre accès ne permet pas d’inviter des personnes.',
   /**
    * Ces deux badges s’affichent à côté du NOM d’une personne. « Invité » aurait
@@ -2692,6 +2690,10 @@ export const FR: Catalogue = {
    */
   'organization.invitations.invited': 'Invitation envoyée',
   'organization.invitations.withdrawn': 'Invitation retirée',
+  'organization.invitations.undelivered': 'Non remise',
+  'organization.invitations.undelivered.body':
+    'L’e-mail envoyé à {email} a été refusé : personne n’a été invité. Vérifiez l’adresse et renvoyez-le.',
+  'organization.invitations.correct': 'Corriger et renvoyer',
   'organization.invitations.withdraw': 'Retirer',
   'organization.invitations.invitedBy': 'invitation envoyée par {name}',
 
@@ -3331,9 +3333,11 @@ export const FR: Catalogue = {
   'platform.storeStatus.paused': 'Suspendue',
   'platform.storeStatus.closed': 'Fermée',
   'platform.userStatus.active': 'Actif',
+  'platform.userStatus.invited': 'Invité',
   'platform.userStatus.suspended': 'Suspendu',
   'platform.userStatus.closed': 'Fermé',
   'platform.membershipStatus.pending': 'Invité',
+  'platform.membershipStatus.undelivered': 'Invitation non remise',
   'platform.membershipStatus.revoked': 'Retiré',
   'platform.domainStatus.verified': 'Vérifié',
   'platform.domainStatus.pending': 'En attente',
@@ -3589,6 +3593,7 @@ export const FR: Catalogue = {
   'unsaved.device.title': 'Texte non enregistré du {when}',
   'unsaved.device.body': 'Il a été conservé sur cet appareil quand ce formulaire a été fermé sans enregistrer. Rétablissez-le pour reprendre où vous en étiez. Rien n’est enregistré tant que vous n’enregistrez pas.',
   'unsaved.device.behind': 'Ce contenu a été enregistré ou modifié depuis : le texte ne le remplacera pas. Copiez-le si vous en avez encore besoin.',
+  'unsaved.device.locked': 'Vous ne pouvez plus modifier ce contenu : le texte n’est donc pas rétabli. Copiez-le si vous en avez encore besoin.',
   'unsaved.device.partly': 'Une partie a été enregistrée ou modifiée depuis. Elle n’est pas rétablie, mais vous pouvez la copier.',
   'unsaved.device.restore': 'Rétablir',
   'unsaved.device.copy': 'Copier le texte',
@@ -3915,6 +3920,17 @@ export const FR: Catalogue = {
   // Contenu — aperçu, versions des articles, consultation seule
   'cms.preview': 'Aperçu',
   'cms.preview.saved': 'Aperçu de la version enregistrée',
+  // Ce que lit une personne sans droit de publication devant un contenu public.
+  'content.live.live':
+    'Ce contenu est en ligne : seule une personne autorisée à publier peut le modifier ou le supprimer. Vous pouvez le dupliquer et modifier la copie.',
+  'content.live.scheduled':
+    'Ce contenu sera mis en ligne automatiquement : seule une personne autorisée à publier peut le modifier ou le supprimer.',
+  'content.live.always':
+    'Ce contenu est en ligne dès son enregistrement : seule une personne autorisée à publier peut le modifier.',
+  'content.live.file':
+    'Ce fichier est affiché sur votre site : seule une personne autorisée à publier peut le modifier ou le supprimer.',
+  'files.delete.kept':
+    'Fichiers qui seront conservés : {count}',
   'cms.readOnly.title': 'Vous pouvez consulter ce contenu, mais pas le modifier',
   'cms.readOnly.body':
     'Demandez à la personne qui gère les rôles de cette boutique l’autorisation de modifier le contenu.',
