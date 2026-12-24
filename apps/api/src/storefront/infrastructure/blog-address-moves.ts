@@ -10,19 +10,20 @@
  * Layer: infrastructure.
  */
 
-import type { StoreId } from '@deservefirst/contracts';
-
 import type { QueryExecutor } from '../../core/list-engine';
 import type { SqlDialect } from '../../core/list-engine/dialect';
 import { Query } from '../../core/query';
 import { postMoves, renameNotice, type AddressMove, type Named } from '../domain/blog-moves';
 import { MAX_REDIRECT_PATH } from '../domain/redirects';
-import type { SqlUrlRedirects } from './sql-redirects';
+import { recordMoves } from './sql-redirects';
 
 interface Row extends Record<string, unknown> {}
 
 /** Enough posts per read to be quick, few enough to hold. */
 const BATCH = 500;
+
+/** Rules per write: a store with many languages has many for one post. */
+const RULES = 1000;
 
 export class BlogAddressMoves {
   private readonly query: Query;
@@ -30,12 +31,11 @@ export class BlogAddressMoves {
   constructor(
     executor: QueryExecutor,
     dialect: SqlDialect,
-    private readonly redirects: SqlUrlRedirects,
     /** Every published language except the default, whose address has no prefix. */
     private readonly otherLocales: (storeId: string) => Promise<readonly string[]>,
   ) {
     this.query = new Query(executor, dialect, {
-      storeScopedTables: ['blogs', 'blog_posts', 'blogs_translations', 'blog_posts_translations'],
+      storeScopedTables: ['blogs', 'blog_posts', 'blogs_translations', 'blog_posts_translations', 'url_redirects'],
     });
   }
 
@@ -121,16 +121,16 @@ export class BlogAddressMoves {
       if (posts.length === 0) break;
 
       const handles = await this.postHandles(storeId, posts.map((post) => String(post.id)));
-      for (const post of posts) {
-        const named: Named = {
-          handle: String(post.handle),
-          translated: handles.get(String(post.id)) ?? {},
-        };
-        written += await this.record(
-          storeId,
-          postMoves({ blog: previous, post: named }, { blog, post: named }, locales),
-        );
-      }
+      written += await this.record(
+        storeId,
+        posts.flatMap((post) => {
+          const named: Named = {
+            handle: String(post.handle),
+            translated: handles.get(String(post.id)) ?? {},
+          };
+          return postMoves({ blog: previous, post: named }, { blog, post: named }, locales);
+        }),
+      );
       if (posts.length < BATCH) break;
     }
     return written;
@@ -142,14 +142,10 @@ export class BlogAddressMoves {
     const moves = all.filter(
       (move) => move.from.length <= MAX_REDIRECT_PATH && move.to.length <= MAX_REDIRECT_PATH,
     );
-    for (const move of moves) {
-      await this.redirects.recordFor(storeId, {
-        storeId: storeId as StoreId,
-        fromPath: move.from,
-        toPath: move.to,
-        statusCode: 301,
-        createdAt: new Date(),
-      });
+    for (let from = 0; from < moves.length; from += RULES) {
+      await this.query
+        .forStore(storeId)
+        .transaction((tx) => recordMoves(tx, moves.slice(from, from + RULES)));
     }
     return moves.length;
   }

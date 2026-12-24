@@ -15,6 +15,7 @@ import { postgresDialect } from '../dist/core/list-engine/dialect.js';
 import { Query } from '../dist/core/query/index.js';
 import { entriesOf, entryAt, typeAt, typeNamed } from '../dist/storefront/infrastructure/sql-content-types.js';
 import { SqlEntryRepository, SqlPageAddresses } from '../dist/modules/content/infrastructure/index.js';
+import { BlogAddressMoves } from '../dist/storefront/infrastructure/blog-address-moves.js';
 import { EntryAddressMoves } from '../dist/storefront/infrastructure/entry-address-moves.js';
 import { SqlStorefrontData } from '../dist/storefront/infrastructure/index.js';
 import { SqlMenuTargets } from '../dist/storefront/infrastructure/sql-menu-targets.js';
@@ -25,7 +26,7 @@ import { idsNamed } from '../dist/storefront/infrastructure/sql-setting-names.js
 import { postgresSchema } from './own-postgres.mjs';
 
 const TABLES = ['blog_posts', 'blogs', 'content_address_moves', 'earlier_handles', 'metaobject_definitions', 'metaobject_entries', 'pages', 'url_redirects'];
-const { skip, psql, insert, executor, create, drop } = postgresSchema('content_types_check', TABLES, ['metaobject_entries_translations', 'pages_translations']);
+const { skip, psql, insert, executor, create, drop } = postgresSchema('content_types_check', TABLES, ['blog_posts_translations', 'blogs_translations', 'metaobject_entries_translations', 'pages_translations']);
 const query = new Query(executor, postgresDialect, { storeScopedTables: [] });
 
 before(() => {
@@ -91,6 +92,25 @@ test('Postgres moves a type’s addresses in batches, and takes no address twice
   assert.equal(psql('SELECT count(*) FROM content_address_moves WHERE finished_at IS NULL'), '0');
   await moves.entryUpdated('s1', { entryId: 'a', definitionId: 'shown', handle: 'a', previousHandle: 'first', address: 'dishes', hasPages: true });
   assert.ok((await rules()).includes('/pages/dishes/first>/pages/dishes/a'));
+});
+
+test('Postgres moves a blog with its posts, there and back', { skip }, async () => {
+  const moves = new BlogAddressMoves(executor, postgresDialect, async () => ['fr-FR']);
+  insert('blogs', { id: 'bl', store_id: 's9', handle: 'after', title: 'Blog' });
+  insert('blog_posts', { id: 'bp', store_id: 's9', blog_id: 'bl', handle: 'post', title: 'Post', status: 'draft' });
+  insert('blog_posts_translations', { id: 't9', store_id: 's9', owner_id: 'bp', field: 'handle', locale: 'fr-FR', value: 'été', status: 'published' });
+  const rules = () =>
+    psql("SELECT path || $$>$$ || target FROM url_redirects WHERE deleted_at IS NULL AND store_id = $$s9$$").split('\n').sort();
+  const both = { createRedirect: true, createPostRedirects: true };
+  assert.equal(await moves.blogUpdated('s9', { handle: 'after', previousHandle: 'before', ...both }), 3);
+  assert.deepEqual(rules(), [
+    '/blogs/before/post>/blogs/after/post', '/blogs/before>/blogs/after', '/fr-fr/blogs/before/été>/fr-fr/blogs/after/été',
+  ].sort());
+  psql("UPDATE blogs SET handle = $$before$$ WHERE id = $$bl$$");
+  await moves.blogUpdated('s9', { handle: 'before', previousHandle: 'after', ...both });
+  assert.deepEqual(rules(), [
+    '/blogs/after/post>/blogs/before/post', '/blogs/after>/blogs/before', '/fr-fr/blogs/after/été>/fr-fr/blogs/before/été',
+  ].sort());
 });
 
 test('Postgres knows who has an address, whose day has come, and what a menu may name', { skip }, async () => {

@@ -46,6 +46,9 @@ interface BlogForm {
   readonly fields: FieldValues;
 }
 
+/** What a changed address starts from, as on a post, a page and an entry: old links keep working. */
+const BOTH_REDIRECTED = { blog: true, posts: true };
+
 const formOf = (blog: BlogRecord | null, listing: ListingForm): BlogForm => ({
   title: blog?.title ?? '',
   handle: blog?.handle ?? '',
@@ -63,6 +66,7 @@ export function BlogDetail({
   translations,
   rights: given,
   others = [],
+  postCount = null,
   fields,
 }: {
   handle: string;
@@ -74,6 +78,8 @@ export function BlogDetail({
   rights: ContentRights;
   /** The store's other blogs, where this one's posts could go. */
   others?: readonly BlogRecord[];
+  /** How many posts are in it, published or not. Null when that could not be read. */
+  postCount?: number | null;
   /** The store's own fields for a blog. */
   fields?: FieldData;
 }) {
@@ -87,7 +93,7 @@ export function BlogDetail({
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [moveTo, setMoveTo] = useState('');
-  const [redirects, setRedirects] = useState({ blog: false, posts: false });
+  const [redirects, setRedirects] = useState(BOTH_REDIRECTED);
 
   const own = useFieldData('blog', fields);
   const rights = rightsOver(given, 'always');
@@ -130,7 +136,7 @@ export function BlogDetail({
 
       const saved = formOf(result.data, form.listing);
       setRefusal(null);
-      setRedirects({ blog: false, posts: false });
+      setRedirects(BOTH_REDIRECTED);
       setBase(saved);
       setForm(saved);
       contentWasEdited();
@@ -191,6 +197,11 @@ export function BlogDetail({
                 fallbackTitle={form.title}
                 fallbackDescription=""
                 descriptionAdvice={160}
+                redirectNote={
+                  postCount
+                    ? t(postCount === 1 ? 'cms.redirect.blog.one' : 'cms.redirect.blog.many', { count: postCount })
+                    : t('cms.redirect.blog')
+                }
                 redirects={[
                   { labelKey: 'cms.redirect.one', checked: redirects.blog, onChange: (next) => setRedirects({ ...redirects, blog: next }) },
                   { labelKey: 'cms.redirect.posts', checked: redirects.posts, onChange: (next) => setRedirects({ ...redirects, posts: next }) },
