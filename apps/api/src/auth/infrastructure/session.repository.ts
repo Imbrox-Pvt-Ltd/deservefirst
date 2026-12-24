@@ -178,7 +178,7 @@ export class SqlSessionRepository implements SessionRepository {
   }
 
   async touch(sessionId: string, at: Date): Promise<void> {
-    await this.sessions().where('id', sessionId).update({ last_seen_at: at });
+    await this.sessions().where('id', sessionId).whereNull('revoked_at').update({ last_seen_at: at });
   }
 }
 

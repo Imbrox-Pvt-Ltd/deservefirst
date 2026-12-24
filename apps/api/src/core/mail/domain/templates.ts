@@ -196,6 +196,34 @@ export function passwordResetTemplate(input: {
   return compose(input.language, brand, wording[input.language]);
 }
 
+/** What somebody gets when their password was changed in the account settings. */
+export function passwordChangedTemplate(input: { language: MailLanguage; brand: string; url: string }): MailTemplate {
+  const { brand, url } = input;
+  const wording: Record<MailLanguage, Wording> = {
+    en: {
+      subject: `Your ${brand} password was changed`,
+      heading: 'Your password was changed',
+      paragraphs: [
+        'The password of your account was changed in the account settings. Every other device was signed out.',
+        'If it was you, there is nothing to do.',
+        'If it was not you, somebody knows your password: set a new one now. That signs them out.',
+      ],
+      action: { label: 'Set a new password', url },
+    },
+    fr: {
+      subject: `Votre mot de passe ${brand} a été modifié`,
+      heading: 'Votre mot de passe a été modifié',
+      paragraphs: [
+        'Le mot de passe de votre compte a été modifié dans les paramètres du compte. Tous les autres appareils ont été déconnectés.',
+        'Si c’était vous, vous n’avez rien à faire.',
+        'Si ce n’était pas vous, quelqu’un connaît votre mot de passe : choisissez-en un nouveau maintenant. Cette personne sera déconnectée.',
+      ],
+      action: { label: 'Choisir un nouveau mot de passe', url },
+    },
+  };
+  return compose(input.language, brand, wording[input.language]);
+}
+
 /** What somebody gets when wrong two-step codes keep coming after their right password. */
 export function codeGuessesTemplate(input: { language: MailLanguage; brand: string; url: string }): MailTemplate {
   const { brand, url } = input;

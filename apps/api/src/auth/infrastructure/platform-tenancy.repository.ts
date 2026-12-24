@@ -10,8 +10,6 @@
 
 import { randomUUID } from 'node:crypto';
 
-import type { UserId } from '@deservefirst/contracts';
-
 import { decodeCursor, encodeCursor, serializeSortValue } from '../../core/list-engine/cursor';
 import {
   and, as, col, compare, contains, escapeLikeTerm, or, type Condition, type Query, type TableQuery,
@@ -27,7 +25,7 @@ import type {
   StatusChange,
 } from '../application/platform-tenancy-service';
 import { USER_MANAGEMENT_PERMISSION, type StoreStatus, type UserStatus } from '../domain/platform-tenancy';
-import { SqlSessionRepository } from './session.repository';
+import { endSessionsOf } from './end-sessions';
 
 type Row = Record<string, unknown>;
 
@@ -383,7 +381,7 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
       const sessionsRevoked =
         change.to === 'active'
           ? 0
-          : await new SqlSessionRepository(tx).revokeAllForUser(change.id as UserId, change.at);
+          : await endSessionsOf(tx, change.id, change.at);
 
       const grants = await this.operatorGrants(null, tx);
       allow({

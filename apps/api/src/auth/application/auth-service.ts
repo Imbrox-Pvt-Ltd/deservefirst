@@ -613,23 +613,6 @@ export class AuthService {
     await this.sessions.revoke(sessionId, this.ports.now());
   }
 
-  /** "Sign out everywhere", keeping the current device signed in. */
-  async signOutOthers(userId: UserId, keepSessionId: string): Promise<number> {
-    const revoked = await this.sessions.revokeAllForUser(userId, this.ports.now(), keepSessionId);
-    await this.ports.audit({
-      action: 'auth.sessions.revoked_others',
-      userId,
-      storeId: null,
-      severity: 'warning',
-      metadata: { revoked },
-    });
-    return revoked;
-  }
-
-  async listSessions(userId: UserId): Promise<readonly Session[]> {
-    return this.sessions.listForUser(userId);
-  }
-
   /**
    * A flow, by its rid — what a page load needs to render the right step.
    *

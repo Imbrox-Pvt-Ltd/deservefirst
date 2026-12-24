@@ -128,7 +128,7 @@ import {
 } from './core/mail';
 import { loopbackAllowed } from './core/net';
 import { platformManifest } from './core/platform.manifest';
-import { AccessEvaluator, AuthService, MfaService, PlatformTenancyService, VerificationService } from './auth/application';
+import { AccessEvaluator, AuthService, DeviceService, MfaService, PlatformTenancyService, VerificationService } from './auth/application';
 import {
   SqlIdentityRepository,
   SqlLoginFlowRepository,
@@ -195,6 +195,8 @@ import { StaffAccessService } from './auth/application/staff-access-service';
 import { AccessReviewService } from './auth/application/access-review-service';
 import { SqlAccessReview } from './auth/infrastructure/access-review.repository';
 import { SqlAddressProof } from './auth/infrastructure/address-proof.repository';
+import { SqlDeviceRecords } from './auth/infrastructure/device.repository';
+import { endSessionsOf } from './auth/infrastructure/end-sessions';
 import { SqlStaffAccessRepository } from './auth/infrastructure/staff-access.repository';
 import { PartnerService } from './auth/application/partner-service';
 import { nameAuthor } from './modules/content/infrastructure/sql-author-names';
@@ -545,6 +547,7 @@ export interface Platform {
   readonly organizations: SqlOrganizationRepository;
   /** A person's own name and language. */
   readonly account: AccountService;
+  readonly devices: DeviceService;
   readonly invitations: InvitationService;
   /** Who works here, in which stores, as what. */
   readonly staffAccess: StaffAccessService;
@@ -672,6 +675,9 @@ export interface Platform {
   finishWork(): Promise<void>;
   shutdown(): Promise<void>;
 }
+
+/** How exact "last seen" is, in the list of devices somebody is signed in on. */
+const SEEN_EVERY_MS = 5 * 60_000;
 
 export interface BootstrapOptions {
   /**
@@ -3239,7 +3245,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     invitationOf: (link) => staffRecords.invitationOf(link),
     isOrganizationOnly,
     // The same revocation a password reset uses: one way to end a session.
-    endSessions: (userId) => sessions.revokeAllForUser(userId as never, new Date()),
+    endSessions: (userId) => query.transaction((tx) => endSessionsOf(tx, userId, new Date())),
     endStoreSessions: (userId, storeIds) =>
       sessions.revokeForStores(userId as never, storeIds, new Date()),
   });
@@ -3288,6 +3294,19 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
      * provider earns its keep.
      */
     organizations: new SqlOrganizationRepository(query),
+    devices: new DeviceService(new SqlDeviceRecords(lastingAccess, sessions), {
+      now: () => new Date(),
+      newId: () => randomUUID(),
+      findUserById: (id) => identity.findUserById(id),
+      passwordHashFor: (id) => identity.passwordHashFor(id),
+      // Not waited for: the password is changed, whether or not a letter goes out.
+      tellPasswordChanged: (id) => {
+        void verification.tellPasswordChanged(id).catch((error: unknown) => {
+          console.error('[security] The letter about a changed password was not sent.', error);
+        });
+      },
+      audit: (event) => authPorts.audit({ ...event, storeId: null }),
+    }),
     account: new AccountService({
       findUserById: (id) => identity.findUserById(id),
       updateProfile: (id, changes) => identity.updateProfile(id, changes),
@@ -3610,6 +3629,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       if (!session) return null;
       // Expired or revoked is not a reduced session; it is no session.
       if (session.revokedAt !== null || session.expiresAt.getTime() <= Date.now()) return null;
+
+      // For the list of devices. Not at every request: that would be a write for each.
+      if (Date.now() - session.lastSeenAt.getTime() > SEEN_EVERY_MS) {
+        await sessions.touch(session.id, new Date()).catch((error: unknown) => {
+          console.error('[auth] When a session was last used could not be written.', error);
+        });
+      }
 
       // Suspending somebody revokes their sessions; this is for the one being
       // created at that same moment, which the revocation could not see.
