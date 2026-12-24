@@ -30,6 +30,7 @@ import { ConfirmDelete } from './content/ConfirmDelete';
 import { ReadOnlyNote, useRefusalText, type Refusal } from './content/SaveFrame';
 import { TypeFieldRow } from './content-types/TypeFieldRow';
 import { TypeSettingsCard } from './content-types/TypeSettingsCard';
+import { ErasedFields, type ErasedFieldDto } from './custom-fields/ErasedFields';
 import { HiddenFields, type HiddenFieldDto } from './custom-fields/HiddenFields';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
 
@@ -71,6 +72,7 @@ export interface MetaobjectDefinitionDetailProps {
   readonly contentTypes: readonly { readonly id: string; readonly name: string }[];
   /** Fields that were taken away and still hold values. */
   readonly hidden?: readonly HiddenFieldDto[];
+  readonly erased?: readonly ErasedFieldDto[];
 }
 
 export function MetaobjectDefinitionDetail({
@@ -81,6 +83,7 @@ export function MetaobjectDefinitionDetail({
   total,
   contentTypes,
   hidden = [],
+  erased = [],
   listTemplates = null,
   canDefine,
   canAdd,
@@ -305,6 +308,7 @@ export function MetaobjectDefinitionDetail({
             }}
           />
         ) : null}
+        <ErasedFields erased={erased} />
 
         <Card padding="0">
           <Box padding="400" borderBlockEndWidth="025" borderColor="border">

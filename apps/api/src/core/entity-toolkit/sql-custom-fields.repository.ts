@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { QueryExecutor } from '../list-engine';
 import { postgresDialect, type SqlDialect } from '../list-engine/dialect';
-import { Query, and, as, col, compare, count, isNull, now } from '../query';
+import { Query, and, as, col, compare, count, isNull, now, type Condition } from '../query';
 import { requireStoreContext } from '../tenant-context';
 
 const TABLE = 'metafield_definitions';
@@ -290,14 +290,17 @@ export class SqlFieldValueRepository {
     );
   }
 
-  /** How many records that still exist hold a value, by definition id. */
-  async held(): Promise<ReadonlyMap<string, number>> {
+  /**
+   * How many records that still exist hold a value, by definition id. `among`
+   * narrows the records, which it calls `o`.
+   */
+  async held(among?: Condition): Promise<ReadonlyMap<string, number>> {
     requireStoreContext(`${this.tableName}.values`);
     const owners = this.tableName.replace(/_metafields$/, '');
     const rows = await this.query
       .table<Row>(this.tableName, { alias: 'm' })
       .select(as(col('m.definition_id'), 'definition_id'), as(count(), 'n'))
-      .join(owners, and(compare(col('o.id'), '=', col('m.owner_id')), compare(col('o.store_id'), '=', col('m.store_id')), isNull(col('o.deleted_at'))), 'o')
+      .join(owners, and(compare(col('o.id'), '=', col('m.owner_id')), compare(col('o.store_id'), '=', col('m.store_id')), isNull(col('o.deleted_at')), ...(among ? [among] : [])), 'o')
       .whereNotNull('m.definition_id')
       .groupBy('m.definition_id')
       .get();

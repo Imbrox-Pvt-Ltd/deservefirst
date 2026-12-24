@@ -5065,4 +5065,18 @@ export const EN: Catalogue = {
 
   // What a button in a list of people says to somebody who cannot see its row.
   'staff.actionFor': '{action}: {name}',
+
+  // A field that published content fills, for somebody who may not publish.
+  'customField.held.shown':
+    'Published or scheduled content holds a value in this field. Hiding the field, changing its choices and deleting it are for somebody who may publish. You can still change the rest.',
+  'customField.held.private':
+    'Published or scheduled content holds a value in this field, so showing it on the online store is for somebody who may publish. You can still change the rest.',
+  'customField.held.back':
+    'A deleted field with this key still holds values in published or scheduled content. Adding it again would show them at once, so only somebody who may publish can do that.',
+  'hiddenField.held': 'Published or scheduled content is among it, so only somebody who may publish can erase the values.',
+  'erasedField.title': 'Values erased for good',
+  'erasedField.one': '{name}: 1 record',
+  'erasedField.many': '{name}: {count} records',
+  'erasedField.by': '{when} by {who}',
+  'erasedField.nobody': 'somebody who is no longer here',
 };

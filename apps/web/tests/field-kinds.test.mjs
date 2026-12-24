@@ -197,7 +197,7 @@ test('a post’s fields are reordered at once, and a ready-made one is offered o
   api(() => []);
   const missing = READY_MADE_FIELDS.article.slice(1).map(({ key }) => key);
   leave = await mount(element(source('components/custom-fields/FieldDefinitionList.tsx').FieldDefinitionList, {
-    handle: 'shop', owner: 'article', fields: [own('subtitle'), own('b')], hidden: [],
+    handle: 'shop', owner: 'article', fields: [own('subtitle'), own('b')], hidden: [], erased: [], canPublish: true,
   }));
   assert.equal(all('Button', (props) => String(props.accessibilityLabel).startsWith('readyMade.add.named')).length, missing.length);
   await act(() => button('customField.entry.up {"name":"b"}').onClick());

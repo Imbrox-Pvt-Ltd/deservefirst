@@ -17,20 +17,26 @@ import { Banner, BlockStack, InlineStack, Link, SettingsCard, Text, useTranslate
 import type { CustomDataView } from '../lib/custom-data-paths';
 import { FieldDefinitionForm, type ContentTypeChoice } from './custom-fields/FieldDefinitionForm';
 import { FieldDefinitionList } from './custom-fields/FieldDefinitionList';
+import type { ErasedFieldDto } from './custom-fields/ErasedFields';
 import type { HiddenFieldDto } from './custom-fields/HiddenFields';
+import type { FieldReach } from './custom-fields/held-fields';
 
 export interface CustomData {
   readonly view: CustomDataView | null;
   /** Null when they could not be read, which is not the same as having none. */
   readonly fields: readonly CustomFieldDefinition[] | null;
   readonly contentTypes: readonly ContentTypeChoice[] | null;
-  /** Fields that were deleted and still hold values, for the list that is open. */
+  /** Fields that were deleted and still hold values, for the kind of record that is open. */
   readonly hidden: readonly HiddenFieldDto[];
+  readonly erased: readonly ErasedFieldDto[];
+  /** How far the records reach that fill each field. */
+  readonly reaches: readonly { readonly id: string; readonly reach: FieldReach }[];
+  readonly canPublish: boolean;
 }
 
 export function CustomDataSettings({ handle, data }: { readonly handle: string; readonly data: CustomData }) {
   const t = useTranslate();
-  const { view, fields, contentTypes, hidden } = data;
+  const { view, fields, contentTypes, hidden, erased, reaches, canPublish } = data;
 
   if (!fields || !contentTypes) {
     return (
@@ -42,7 +48,9 @@ export function CustomDataSettings({ handle, data }: { readonly handle: string; 
 
   if (view) {
     const own = fields.filter((field) => field.owner === view.owner);
-    if (view.field === null) return <FieldDefinitionList handle={handle} owner={view.owner} fields={own} hidden={hidden} />;
+    if (view.field === null) {
+      return <FieldDefinitionList handle={handle} owner={view.owner} fields={own} hidden={hidden} erased={erased} canPublish={canPublish} />;
+    }
     const field = own.find(({ id }) => id === view.field) ?? null;
     return (
       <FieldDefinitionForm
@@ -51,6 +59,9 @@ export function CustomDataSettings({ handle, data }: { readonly handle: string; 
         owner={view.owner}
         field={field}
         contentTypes={contentTypes}
+        hidden={hidden}
+        reach={reaches.find(({ id }) => id === view.field)?.reach ?? 'draft'}
+        canPublish={canPublish}
       />
     );
   }

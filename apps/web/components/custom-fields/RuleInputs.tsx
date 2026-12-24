@@ -23,12 +23,14 @@ export type RuleForm = Readonly<Partial<Record<FieldRuleName, unknown>>>;
 export const ruleForm = (rules: FieldRules | undefined): RuleForm => ({ ...rules });
 
 export function RuleInputs({
-  type, value, contentTypes, disabled, onChange, errorFor,
+  type, value, contentTypes, disabled, choicesFixed = false, onChange, errorFor,
 }: {
   readonly type: string;
   readonly value: RuleForm;
   readonly contentTypes: readonly { readonly id: string; readonly name: string }[];
   readonly disabled: boolean;
+  /** Choices that published content was made from, for somebody who may not publish. */
+  readonly choicesFixed?: boolean;
   onChange(value: RuleForm): void;
   errorFor(rule: FieldRuleName): string | undefined;
 }) {
@@ -75,7 +77,7 @@ export function RuleInputs({
       value={taken(rule).join('\n')}
       multiline={4}
       autoComplete="off"
-      disabled={disabled}
+      disabled={disabled || (rule === 'choices' && choicesFixed)}
       error={errorFor(rule)}
       onChange={(next) => set(rule, next === '' ? [] : next.split('\n'))}
     />
