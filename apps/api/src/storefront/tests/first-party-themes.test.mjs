@@ -278,3 +278,16 @@ test('with commerce off, neither theme names a cart, a product or a collection o
     }
   }
 });
+
+test('Folio closes its menu on a phone before anything is painted', async () => {
+  const { html } = await siteOn('blog-theme').get('/');
+  const [, script] = /<\/details>\s*<script[^>]*>([\s\S]*?)<\/script>\s*<ul class="site-header__tools"/.exec(html) ?? [];
+  assert.ok(script, 'nothing closes the menu until the theme’s own file has arrived');
+  for (const wide of [false, true]) {
+    const nav = { open: true, setAttribute(name) { this[name] = true; } };
+    new Function('document', 'matchMedia', script)({ currentScript: { previousElementSibling: nav } }, () => ({ matches: wide }));
+    assert.deepEqual([nav.open, nav['data-ready']], [wide, true]);
+  }
+  // Hidden only once closed: with no scripts the menu is there to use.
+  assert.doesNotMatch(readFileSync(join(THEMES, 'blog-theme/assets/theme.css'), 'utf8'), /scripting: enabled/);
+});

@@ -6,10 +6,12 @@
 (() => {
   const nav = document.querySelector('[data-site-nav]');
   const wide = window.matchMedia('(min-width: 750px)');
-  // Open on a wide screen, where the menu is a row; closed on a phone.
+  // Open on a wide screen, where the menu is a row; closed on a phone. The header does this first.
   const fit = () => { if (nav) nav.open = wide.matches; };
-  fit();
-  nav?.setAttribute('data-ready', '');
+  if (nav && !nav.hasAttribute('data-ready')) {
+    fit();
+    nav.setAttribute('data-ready', '');
+  }
   wide.addEventListener('change', fit);
 
   const closeMenus = (except) => {

@@ -14,9 +14,14 @@ export const FOLIO_SHIPPED = {
     'fd9a041b0df1e38b1c13b03b071d3ffe1751077c',
     'fa4aa9b604413c09a5f17697caefa6f666550929',
     'f1be26bcdafda88098b3ccb4f3e8ea4f161a9a99',
+    '775bde0003a64d873b72eb8a28cc6d053a9b26bf',
+    'a9c2e63f40d8234fc5ab9c2a71f3af7001e9cd3e',
+    '3654fe7cda59bd6ac354cf7bd3eb2b74eb7779aa',
+    'd938e46c3c28e433a7d4cec19d14257279709be8',
   ],
   'assets/theme.js': [
     '703a9ccddfabd9f2beaf61c011e137095d809ebd',
+    '84cc3950849cf757481f2ecda0f2c29687c604d1',
   ],
   'config/settings_schema.json': [
     'b18c0f440389b894d8a9703e65e7ae2ed1defa72',
@@ -104,6 +109,8 @@ export const FOLIO_SHIPPED = {
     '91de9e4cbd522cf7aaff8309bb0ec1c8662e899d',
     '48c36cd0f8766a9398d09f42071c0f07d8c9510b',
     '532b53d185485d20b84aa5719df29685a9792536',
+    '6777a9695302e2d707b04327a873163d3740da5b',
+    '84e10f676773d71eab278bd48202ece1f61ee70a',
   ],
   'sections/image-with-text.liquid': [
     '169dded553f0defe25280dd8c7748d25b3230f23',
