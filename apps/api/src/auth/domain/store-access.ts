@@ -119,6 +119,25 @@ const holdsAll = (held: ReadonlySet<string>, wanted: Iterable<string>): boolean 
 export const mayGive = (actor: StaffSeat, role: StaffRole, storeId: string): boolean =>
   managesStore(actor, storeId) && holdsAll(permissionsIn(actor, storeId), role.permissions);
 
+/**
+ * Whether this person may add this permission to a role of the organisation.
+ *
+ * A role can be held in any store, now or tomorrow, and whoever holds it gains
+ * what is added there and then. So the permission has to be theirs in every
+ * store, and the one they stand in proves nothing: whoever makes a store
+ * administers it. Only an owner is asked about that store alone, because the
+ * organisation is theirs whichever colleague made the others.
+ */
+export const mayAddToRole = (
+  actor: StaffSeat,
+  permission: string,
+  stores: readonly StaffStore[],
+  heldHere: readonly string[],
+): boolean =>
+  ownsOrganization(actor)
+    ? heldHere.includes(permission)
+    : stores.every((store) => permissionsIn(actor, store.id).has(permission));
+
 /** The choice as it will be written, or a refusal that says which part of it was wrong. */
 export function decideAccess(input: {
   readonly actor: StaffSeat | undefined;

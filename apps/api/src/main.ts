@@ -2368,11 +2368,14 @@ async function start(): Promise<void> {
         roles: await platform.roles.list(context.organizationId),
         grantable: await platform.roles.grantable(context.organizationId),
         /**
-         * What the CALLER holds. The screen disables what they cannot grant
+         * What the CALLER may add to a role. The screen disables what they cannot grant
          * rather than letting them tick it and be refused — the server refuses
          * it either way.
          */
-        holding: context.permissions,
+        holding: await platform.roles.mayAdd(context.organizationId, {
+          actorId: context.userId as string,
+          actingPermissions: context.permissions,
+        }),
       },
       { requestId: context.requestId },
     );
@@ -2401,6 +2404,7 @@ async function start(): Promise<void> {
       name: String(body.name ?? ''),
       description: body.description === undefined ? null : String(body.description),
       permissions: Array.isArray(body.permissions) ? body.permissions.map(String) : [],
+      actorId: context.userId as string,
       actingPermissions: context.permissions,
     });
 
@@ -2432,9 +2436,9 @@ async function start(): Promise<void> {
       name: String(body.name ?? ''),
       description: body.description === undefined ? null : String(body.description),
       permissions: Array.isArray(body.permissions) ? body.permissions.map(String) : [],
-      // The same ceiling as creating one: you cannot raise a role above yourself
-      // by editing it either, which is the door left open when only create is
-      // guarded.
+      // The same ceiling as creating one, and it is not this store's: people may
+      // hold the role in others, or in the whole organisation.
+      actorId: context.userId as string,
       actingPermissions: context.permissions,
     });
 
@@ -2461,7 +2465,10 @@ async function start(): Promise<void> {
     });
 
     const { roleId } = request.params as { roleId: string };
-    await platform.roles.remove(context.organizationId, roleId);
+    await platform.roles.remove(context.organizationId, roleId, {
+      actorId: context.userId as string,
+      actingPermissions: context.permissions,
+    });
     return success({ roles: await platform.roles.list(context.organizationId) }, {
       requestId: context.requestId,
     });

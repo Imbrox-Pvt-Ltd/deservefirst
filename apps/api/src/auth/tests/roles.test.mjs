@@ -2,10 +2,9 @@
  * Auth · tests/roles.test.mjs
  * Roles an organisation writes for itself, and the three ways they go wrong.
  *
- * The rule that matters most cannot be exercised over HTTP with the seed
- * account, because that owner holds every permission a merchant's role may
- * carry: **a role may only grant what the person writing it already holds**.
- * Without it, anybody who can create a role can write one with everything on
+ * The rule that matters most: **a role only gains what the person writing it
+ * holds, in every store it can reach**. `tests/role-rights.e2e.test.mjs` holds
+ * the same over HTTP. Without it, anybody who can create a role can write one with everything on
  * the platform and assign it to themselves, and the create screen becomes the
  * escalation. B17-006 was the same lesson arriving from the other direction —
  * an invite chooser offering a platform-operator role.
@@ -32,10 +31,16 @@ const CATALOGUE = [
   { key: 'platform.modules.manage', label: 'Manage modules', description: '', category: 'platform' },
 ];
 
-const build = (roles = [], over = {}) => {
+const OWNER = {
+  userId: 'boss', storeIds: ['shop'],
+  roles: [{ name: 'Organization owner', system: true, storeId: null, permissions: ['organization.users.manage'] }],
+};
+
+const build = (roles = [], { records: other = {}, ...over } = {}) => {
   const state = { roles: [...roles] };
-  const service = new RoleService({
-    newId: () => `role-${state.roles.length + 1}`,
+  const records = {
+    seats: async () => [OWNER],
+    stores: async () => [{ id: 'shop' }],
     list: async () => state.roles,
     insert: async (role) => {
       state.roles.push({ ...role, system: false, memberCount: 0 });
@@ -48,6 +53,12 @@ const build = (roles = [], over = {}) => {
       state.roles = state.roles.filter((entry) => entry.id !== roleId);
     },
     heldInStores: async () => false,
+    ...other,
+  };
+  const service = new RoleService({
+    newId: () => `role-${state.roles.length + 1}`,
+    records: () => records,
+    exclusively: (_organizationId, body) => body(records),
     isOrganizationOnly: (key) => key.startsWith('organization.'),
     grantable: () => CATALOGUE,
     ...over,
@@ -56,6 +67,7 @@ const build = (roles = [], over = {}) => {
 };
 
 const EVERYTHING = ['content.read', 'content.manage', 'organization.users.manage'];
+const BOSS = { actorId: 'boss', actingPermissions: EVERYTHING };
 
 test('the grantable list is organisation and store permissions only, one entry per key', async () => {
   const { service } = build();
@@ -76,6 +88,7 @@ test('a role is created with the permissions chosen', async () => {
     name: 'Content editor',
     description: 'Writes pages, and nothing else.',
     permissions: ['content.read', 'content.manage'],
+    actorId: 'boss',
     actingPermissions: EVERYTHING,
   });
 
@@ -99,6 +112,7 @@ test('you cannot grant a permission you do not hold yourself', async () => {
         name: 'Quietly powerful',
         description: null,
         permissions: ['content.read', 'organization.users.manage'],
+        actorId: 'boss',
         actingPermissions: ['content.read', 'content.manage'],
       }),
     (error) => error instanceof RoleRuleError && /do not have "Manage users"/.test(error.message),
@@ -116,6 +130,7 @@ test('a platform permission cannot be put in a merchant’s role', async () => {
         description: null,
         permissions: ['platform.modules.manage'],
         // Even for somebody who somehow holds it.
+        actorId: 'boss',
         actingPermissions: [...EVERYTHING, 'platform.modules.manage'],
       }),
     (error) => error instanceof RoleRuleError && /cannot grant/.test(error.message),
@@ -131,6 +146,7 @@ test('a role that grants nothing is refused', async () => {
         name: 'Empty',
         description: null,
         permissions: [],
+        actorId: 'boss',
         actingPermissions: EVERYTHING,
       }),
     (error) => error instanceof RoleRuleError && error.field === 'permissions',
@@ -149,6 +165,7 @@ test('two roles cannot share a name, however it is cased', async () => {
         name: 'content EDITOR',
         description: null,
         permissions: ['content.read'],
+        actorId: 'boss',
         actingPermissions: EVERYTHING,
       }),
     (error) => error instanceof RoleRuleError && error.field === 'name',
@@ -175,13 +192,14 @@ test('a built-in role cannot be edited or deleted', async () => {
         name: 'Owner but harmless',
         description: null,
         permissions: ['content.read'],
+        actorId: 'boss',
         actingPermissions: EVERYTHING,
       }),
     (error) => error instanceof RoleRuleError && /built-in/.test(error.message),
   );
 
   await assert.rejects(
-    () => service.remove('org-1', 'seed-role-owner'),
+    () => service.remove('org-1', 'seed-role-owner', BOSS),
     (error) => error instanceof RoleRuleError && /built-in/.test(error.message),
   );
 });
@@ -192,7 +210,7 @@ test('a role somebody holds cannot be deleted from under them', async () => {
   ]);
 
   await assert.rejects(
-    () => service.remove('org-1', 'r1'),
+    () => service.remove('org-1', 'r1', BOSS),
     (error) => error instanceof RoleRuleError && /3 people hold that role/.test(error.message),
   );
 });
@@ -202,7 +220,7 @@ test('an unheld role is deleted', async () => {
     { id: 'r1', name: 'Content editor', description: null, permissions: ['content.read'], system: false, memberCount: 0 },
   ]);
 
-  await service.remove('org-1', 'r1');
+  await service.remove('org-1', 'r1', BOSS);
   assert.equal(state.roles.length, 0);
 });
 
@@ -215,9 +233,10 @@ test('a role people hold in one store cannot be edited into one for the whole or
       name: 'Writer',
       description: null,
       permissions: ['content.read', 'organization.users.manage'],
+      actorId: 'boss',
       actingPermissions: EVERYTHING,
     });
-  const inStores = build([held], { heldInStores: async () => true });
+  const inStores = build([held], { records: { heldInStores: async () => true } });
   await assert.rejects(change(inStores.service), (error) => error.reason === 'organization.roles.error.heldInStores');
   await change(build([held]).service);
 });
@@ -240,6 +259,7 @@ const edit = (service, permissions, name = 'Writer') =>
     name,
     description: null,
     permissions,
+    actorId: 'boss',
     actingPermissions: HOLDING,
   });
 const writer = (permissions) => ({ id: 'r1', name: 'Writer', permissions, system: false, memberCount: 1 });
@@ -272,4 +292,45 @@ test('a permission of a switched-off module cannot be added', async () => {
     edit(service, ['content.manage', 'orders.read']),
     (error) => error.reason === 'organization.roles.error.cannotGrant',
   );
+});
+
+/** Somebody with these permissions in the whole organisation, and these in one store. */
+const person = (everywhere, inShop = []) => ({
+  userId: 'someone', storeIds: ['shop'],
+  roles: [
+    { name: 'Desk', system: false, storeId: null, permissions: everywhere },
+    { name: 'Store administrator', system: true, storeId: 'shop', permissions: inShop },
+  ],
+});
+const writing = (seat, role) =>
+  build([role], { records: { seats: async () => [seat], stores: async () => [{ id: 'shop' }, { id: 'other' }] } });
+const as = (permissions, name = 'Desk') => ({
+  organizationId: 'org-1', roleId: 'r1', name, description: null, permissions,
+  actorId: 'someone', actingPermissions: EVERYTHING,
+});
+const desk = (permissions) => ({ id: 'r1', name: 'Desk', permissions, system: false, memberCount: 1 });
+
+test('a permission held in one store alone cannot be added to a role, nor put in a new one', async () => {
+  const { service, state } = writing(person(['organization.users.manage'], ['content.manage']), desk(['content.read']));
+  const refused = (error) =>
+    error.reason === 'organization.roles.error.notYoursEverywhere' && error.params.permission === 'content.manage';
+  await assert.rejects(service.update(as(['content.read', 'content.manage'])), refused);
+  await assert.rejects(service.create(as(['content.manage'], 'Another')), refused);
+  assert.deepEqual(state.roles.map(({ permissions }) => permissions), [['content.read']]);
+  assert.deepEqual(await service.mayAdd('org-1', as([])), ['organization.users.manage'], 'the screen offers no more');
+
+  // What it already grants may stay, since that gives nobody anything.
+  await service.update(as(['content.read', 'organization.users.manage'], 'Front desk'));
+  assert.deepEqual([state.roles[0].name, state.roles[0].permissions], ['Front desk', ['content.read', 'organization.users.manage']]);
+});
+
+test('managing the staff of one store changes no role of the organisation', async () => {
+  const { service, state } = writing(person([], EVERYTHING), desk(['content.read', 'content.manage']));
+  const refused = (error) => error.reason === 'organization.roles.error.notManager';
+  await assert.rejects(service.update(as(['content.read'])), refused);
+  await assert.rejects(service.update({ ...as(['content.read']), actorId: 'a stranger' }), refused);
+  await assert.rejects(service.create(as(['content.read'], 'Another')), refused);
+  await assert.rejects(service.remove('org-1', 'r1', as([])), refused);
+  assert.deepEqual(await service.mayAdd('org-1', as([])), []);
+  assert.equal(state.roles.length, 1);
 });

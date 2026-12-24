@@ -204,7 +204,8 @@ import { SqlStoreProfileRepository } from './auth/infrastructure/store-profile.r
 import { SqlOrganizationRepository } from './auth/infrastructure/organization.repository';
 import { SqlInvitationRepository } from './auth/infrastructure/invitation.repository';
 import { InvitationService } from './auth/application/invitation-service';
-import { RoleService } from './auth/application/role-service';
+import { RoleService, type RoleRecords } from './auth/application/role-service';
+import type { StaffRecords } from './auth/application/staff-ports';
 import { JobRunner, runInStores, type StoreWork } from './core/jobs';
 import type { QueryExecutor } from './core/list-engine';
 import { SqlStaffRepository } from './auth/infrastructure/staff.repository';
@@ -3180,15 +3181,23 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
      * "who can do what".
      */
     roles: (() => {
-      const repository = new SqlInvitationRepository(executor, dialect);
-      return new RoleService({
-        newId: () => randomUUID(),
+      const recordsOver = (repository: SqlInvitationRepository, staff: StaffRecords): RoleRecords => ({
         list: (organizationId) => repository.listRoles(organizationId),
         insert: (role) => repository.insertRole(role),
         update: (organizationId, roleId, changes) =>
           repository.updateRole(organizationId, roleId, changes),
         remove: (organizationId, roleId) => repository.removeRole(organizationId, roleId),
         heldInStores: (organizationId, roleId) => repository.heldInStores(organizationId, roleId),
+        seats: () => staff.seats(),
+        stores: () => staff.stores(),
+      });
+      return new RoleService({
+        newId: () => randomUUID(),
+        records: (id) => recordsOver(new SqlInvitationRepository(executor, dialect), staffRecords.records(id)),
+        exclusively: (id, body) =>
+          staffRecords.exclusively(id, (staff, tx) =>
+            body(recordsOver(new SqlInvitationRepository(executor, dialect, undefined, tx), staff)),
+          ),
         isOrganizationOnly,
         /**
          * Read from the registry per request, not snapshotted at boot: a module
