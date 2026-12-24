@@ -58,6 +58,7 @@ export default async function InvitationPage({
         email={preview.email ?? null}
         offer={offer}
         needsPassword={preview.needsPassword ?? false}
+        startsAfresh={'startsAfresh' in preview && preview.startsAfresh === true}
         brandName={platformName}
       />
     );

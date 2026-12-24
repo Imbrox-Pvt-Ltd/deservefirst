@@ -20,7 +20,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
 import { PASSWORD_LIMITS, passwordProblem } from '@deservefirst/contracts';
-import { AuthShell, BlockStack, Button, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { AuthShell, Banner, BlockStack, Button, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { joinByInvitation, type InvitationOffer } from '../app/actions/auth';
 import { roleLabel } from '../lib/staff-access';
@@ -32,6 +32,7 @@ export function AcceptInvitation({
   organizationName,
   email,
   needsPassword,
+  startsAfresh = false,
   offer,
   brandName,
 }: {
@@ -40,6 +41,8 @@ export function AcceptInvitation({
   readonly email: string | null;
   /** False for somebody who already has an account — they are not asked again. */
   readonly needsPassword: boolean;
+  /** Somebody signed up with this address and never confirmed it. */
+  readonly startsAfresh?: boolean;
   /** The stores and role behind the link, when they could be read. */
   readonly offer: InvitationOffer | null;
   readonly brandName: string;
@@ -117,6 +120,12 @@ export function AcceptInvitation({
               role: roleLabel(t, offer.role),
             })}
           </Text>
+        ) : null}
+
+        {startsAfresh ? (
+          <Banner tone="info" title={t('auth.startsAfresh.title')}>
+            {t('auth.startsAfresh.why')}
+          </Banner>
         ) : null}
 
         {needsPassword ? (

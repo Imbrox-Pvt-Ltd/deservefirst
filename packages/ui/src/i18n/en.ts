@@ -4491,4 +4491,14 @@ export const EN: Catalogue = {
 
   // What a button in a list of people says to somebody who cannot see its row.
   'staff.actionFor': '{action}: {name}',
+
+  // A mailed link that is the first proof of an address (domain/address-proof).
+  'auth.startsAfresh.title': 'Why you choose a new password',
+  'auth.startsAfresh.why':
+    'Somebody signed up with this email address before and never confirmed it. To make sure only you can sign in, you start with a new password. The old password stops working, and what was made with it stays behind. If that was you and you want to keep it, stop here: sign in with the old password and confirm your email address first.',
+  'auth.confirm.password': 'Enter the password you chose when you signed up. It shows that the account is yours.',
+  'auth.confirm.wrongPassword': 'That is not the password of this account.',
+  'auth.confirm.notYou':
+    'You did not sign up? Then somebody else used your email address. Do not confirm it. To use the address yourself, set your own password: theirs stops working.',
+  'auth.confirm.takeBack': 'Set my own password',
 };

@@ -4302,4 +4302,14 @@ export const FR: Catalogue = {
 
   // What a button in a list of people says to somebody who cannot see its row.
   'staff.actionFor': '{action} : {name}',
+
+  // A mailed link that is the first proof of an address (domain/address-proof).
+  'auth.startsAfresh.title': 'Pourquoi choisir un nouveau mot de passe',
+  'auth.startsAfresh.why':
+    'Quelqu’un s’est déjà inscrit avec cette adresse e-mail sans jamais la confirmer. Pour que vous seul puissiez vous connecter, vous commencez avec un nouveau mot de passe. L’ancien ne fonctionnera plus, et ce qui a été créé avec lui n’est pas repris. Si c’était vous et que vous souhaitez le garder, arrêtez-vous ici : connectez-vous avec l’ancien mot de passe et confirmez d’abord votre adresse e-mail.',
+  'auth.confirm.password': 'Saisissez le mot de passe choisi à l’inscription. Il montre que le compte est bien le vôtre.',
+  'auth.confirm.wrongPassword': 'Ce n’est pas le mot de passe de ce compte.',
+  'auth.confirm.notYou':
+    'Vous ne vous êtes pas inscrit ? Quelqu’un d’autre a donc utilisé votre adresse e-mail. Ne la confirmez pas. Pour utiliser cette adresse vous-même, choisissez votre propre mot de passe : le sien ne fonctionnera plus.',
+  'auth.confirm.takeBack': 'Choisir mon propre mot de passe',
 };

@@ -182,6 +182,7 @@ import {
 } from './core';
 import { AccountService } from './auth/application/account-service';
 import { StaffAccessService } from './auth/application/staff-access-service';
+import { SqlAddressProof } from './auth/infrastructure/address-proof.repository';
 import { SqlStaffAccessRepository } from './auth/infrastructure/staff-access.repository';
 import { PartnerService } from './auth/application/partner-service';
 import { nameAuthor } from './modules/content/infrastructure/sql-author-names';
@@ -2735,6 +2736,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * not the API's — a person follows these links in a browser, and pointing
    * them at the API produces a JSON error instead of a screen.
    */
+  const addressProof = new SqlAddressProof(query);
   const verification = new VerificationService(
     verificationTokens,
     {
@@ -2746,8 +2748,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         const user = await identity.findUserById(id);
         return user ? { id: user.id, email: user.email, locale: user.locale } : null;
       },
-      updatePasswordHash: (userId, hash) => identity.updatePasswordHash(userId, hash),
+      passwordHashFor: (userId) => identity.passwordHashFor(userId),
       markEmailVerified: (userId, at) => identity.markEmailVerified(userId, at),
+      standingOf: (userId) => addressProof.standingOf(userId),
+      resetPassword: (link) => addressProof.reset(link),
     },
     mailer,
     {
@@ -2755,7 +2759,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       now: () => new Date(),
       baseUrl: () => process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200',
       brandName: () => branding.platformName,
-      revokeAllSessions: (userId) => sessions.revokeAllForUser(userId, new Date()),
       /**
        * Onto the bus, exactly as the auth ports do — there is no audit store
        * yet, and a second private one inside this service is how a platform
@@ -2955,7 +2958,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           invitationOf: (link) => staffRecords.invitationOf(link),
           findToken: (hash) => repository.findToken(hash),
           displayName: (userId) => repository.displayName(userId),
-          hasPassword: (userId) => repository.hasPassword(userId),
+          standingOf: (userId) => addressProof.standingOf(userId),
+          audit: async ({ action, userId, metadata }) => {
+            await events.emit('auth.audit', {
+              action, userId, storeId: null, severity: 'warning', at: new Date().toISOString(), ...metadata,
+            });
+          },
           emailOf: (userId) => repository.emailOf(userId),
           localeOf: (userId) => repository.localeOf(userId),
           isOrganizationOnly,

@@ -60,7 +60,29 @@ repositories and anything credential-shaped stay internal.
 - The login flow may only advance along declared steps, so MFA cannot be skipped
   by posting straight to completion.
 
+## An address nobody has confirmed
+
+Sign-up is open, so anybody can register anybody's address. Until a link sent
+there is followed, what the account holds proves nothing about its owner. The
+rule is in `domain/address-proof.ts`, its writes in
+`infrastructure/address-proof.repository.ts`:
+
+| What is followed | On an unconfirmed account that somebody set up |
+|---|---|
+| An invitation, a password reset | The owner of the mailbox starts afresh: a NEW account id takes the address, with the password chosen now. The earlier account is closed, with its password, sessions, half-way sign-ins, two-step secret, recovery codes and app tokens. |
+| The sign-up letter | Confirms only with that account's session or its password. It never creates or replaces anything. |
+
+What the earlier person made (company, stores, roles, partner account, names,
+invitations they sent) stays with the closed account and becomes nobody else's.
+Invitations OTHER companies sent to the address move to the new account.
+
+Anything new that signs a person in, or is held by a person, is keyed by user
+id and therefore needs no line in that list. Anything new that finds a person BY
+ADDRESS has to treat an unconfirmed one as nobody; anything that changes an
+address has to leave it unconfirmed until its own link is followed. There is no
+such feature today: an address cannot be changed.
+
 ## Not yet built
 
-Passkeys/WebAuthn, SSO/OAuth providers, invitations, the partner actor, and the
+Changing an email address, remembered devices, passkeys/WebAuthn, SSO/OAuth providers, the partner actor, and the
 account and organization screens (Phase 3 UI).

@@ -14,13 +14,20 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { PASSWORD_LIMITS, passwordProblem } from '@deservefirst/contracts';
-import { AuthShell, BlockStack, Button, Link, PasswordStrength, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
+import { AuthShell, Banner, BlockStack, Button, Link, PasswordStrength, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
-import { resetPassword } from '../../app/actions/auth';
+import { setNewPassword } from '../../app/actions/confirm-address';
 import { useAuthForm } from './use-auth-form';
 
 const BRAND = themeMeta.platformName;
-export function ResetPassword({ token }: { token: string }) {
+export function ResetPassword({
+  token,
+  startsAfresh = false,
+}: {
+  readonly token: string;
+  /** Somebody signed up with this address and never confirmed it. */
+  readonly startsAfresh?: boolean;
+}) {
   const router = useRouter();
   const t = useTranslate();
   const [password, setPassword] = useState('');
@@ -28,7 +35,7 @@ export function ResetPassword({ token }: { token: string }) {
 
   const form = useAuthForm(() => setPassword(''));
   const { pending, run } = useAction(async () => {
-    if (await form.ask(() => resetPassword({ token, password }))) setDone(true);
+    if (await form.ask(() => setNewPassword({ token, password }))) setDone(true);
   });
 
   if (done) {
@@ -85,6 +92,12 @@ export function ResetPassword({ token }: { token: string }) {
       >
         <BlockStack gap="400">
           {form.banner}
+
+          {startsAfresh ? (
+            <Banner tone="info" title={t('auth.startsAfresh.title')}>
+              {t('auth.startsAfresh.why')}
+            </Banner>
+          ) : null}
 
           <BlockStack gap="200">
             <TextField

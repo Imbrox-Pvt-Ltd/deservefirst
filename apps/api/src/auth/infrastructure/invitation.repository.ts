@@ -98,19 +98,6 @@ export class SqlInvitationRepository {
     return name === '' ? String(row.email ?? '') : name;
   }
 
-  /**
-   * Whether this account can already sign in.
-   *
-   * An invited row has an address and nothing else, which is what makes
-   * set-password-on-accept necessary; a colleague joining a second organisation
-   * already has one and must not be asked to choose again.
-   */
-  async hasPassword(userId: string): Promise<boolean> {
-    const row = await this.table('users').select('password_hash').where('id', userId).first();
-    const hash = row?.password_hash;
-    return typeof hash === 'string' && hash.trim() !== '';
-  }
-
   async localeOf(userId: string): Promise<string | null> {
     const row = await this.table('users').select('locale').where('id', userId).first();
     return row?.locale ? String(row.locale) : null;
