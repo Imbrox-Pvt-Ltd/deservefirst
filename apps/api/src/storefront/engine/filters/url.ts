@@ -58,7 +58,10 @@ export function imageUrl(base: string, value: unknown, named: Readonly<Record<st
         : '';
   if (source === '') return '';
 
-  const url = source.startsWith('http') || source.startsWith('//') ? source : join(base, source);
+  // Already an address: a whole one, or what another of these filters made.
+  // slow-pattern: anchored, and a few words.
+  const made = /^(?:http|\/\/|\/(?:assets|files|platform)\/)/.test(source);
+  const url = made ? source : join(base, source);
 
   const params = new URLSearchParams();
   for (const key of IMAGE_PARAMS) {

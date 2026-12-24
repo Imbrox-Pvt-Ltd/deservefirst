@@ -128,5 +128,5 @@ test('the browser’s own request for an icon gets the theme’s, or nothing', a
   const own = await site({ icon: 'https://files.example/icon.png?v=2' }).ask('/favicon.ico');
   assert.deepEqual([own.status, own.headers.location], [302, 'https://files.example/icon.png?v=2&width=96']);
   const stored = await site({ icon: '/shop/icon é.png' }).ask('/favicon.ico');
-  assert.match(stored.headers.location, /^https?:\/\/demo\.example\/files\/shop\/icon%20%C3%A9\.png\?width=96$/);
+  assert.match(stored.headers.location, /^\/files\/shop\/icon%20%C3%A9\.png\?width=96$/);
 });
