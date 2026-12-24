@@ -80,9 +80,11 @@ describe('behind a proxy that was named', { skip: SKIP }, () => {
   });
 
   test('a store’s cookie is Secure when the visitor used HTTPS', async () => {
-    const cookie = await cartCookie({ 'x-forwarded-proto': 'https' });
-    assert.match(cookie, /^__Host-df_request=/);
-    assert.match(cookie, /; Secure/);
+    for (const proto of ['https', 'HTTPS']) {
+      const cookie = await cartCookie({ 'x-forwarded-proto': proto });
+      assert.match(cookie, /^__Host-df_request=/);
+      assert.match(cookie, /; Secure/);
+    }
     assert.match(await cartCookie({ 'x-forwarded-proto': 'http' }), /^df_request=/);
   });
 });

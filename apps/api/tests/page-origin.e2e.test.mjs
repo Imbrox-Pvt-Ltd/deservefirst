@@ -86,3 +86,10 @@ test('nor in a feed, the sitemap, robots.txt, a redirect or a page that is not t
     assert.doesNotMatch(JSON.stringify(headers) + body, ODD, path);
   }
 });
+
+test('a theme full of tags that never end still has its pages', { skip }, async () => {
+  await owner.wear({ 'layout/theme.liquid': (source) => `${source}${'<script application/ld+json '.repeat(1_800)}` });
+  const { status, body } = await get('/blogs/origin/post');
+  assert.equal(status, 200);
+  assert.match(body, /<p>Text<\/p>/);
+});

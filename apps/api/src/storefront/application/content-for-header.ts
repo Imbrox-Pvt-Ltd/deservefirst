@@ -31,6 +31,7 @@ import { stripTags } from '@deservefirst/contracts';
 
 
 import { escapeHtml } from '../engine';
+import { partsOf } from '../domain/page-parts';
 import { renderThemeGlobal, type ThemeGlobalFacts } from '../domain/theme-global';
 
 export interface HeaderInput {
@@ -136,11 +137,10 @@ export function withTitleFallback(html: string, title: string, shopName: string)
    * still better than dropping it: browsers recover, and a title in an odd
    * place is read while a missing one is not.
    */
-  // slow-pattern: a page we rendered, at most LARGEST_PAGE, on a render thread that is stopped when it takes too long.
-  const head = /<head[^>]*>/i.exec(html);
-  if (!head) return tag + html;
+  const head = html.search(/<head/i);
+  const at = head === -1 ? 0 : html.indexOf('>', head) + 1;
+  if (at === 0) return tag + html;
 
-  const at = head.index + head[0].length;
   return html.slice(0, at) + tag + html.slice(at);
 }
 
@@ -151,11 +151,15 @@ export function withTitleFallback(html: string, title: string, shopName: string)
  * link, or reads the structured data, has only the text.
  */
 export function withWholeAddresses(html: string, origin: string): string {
-  // slow-pattern: a page we rendered, at most LARGEST_PAGE, on a render thread that is stopped when it takes too long.
-  return html.replace(/<meta\b[^>]*>|<script\b[^>]*application\/ld\+json[^>]*>[\s\S]*?<\/script>/gi, (part) =>
-    // slow-pattern: one tag of that page.
-    part.replace(/(["'])(\\?\/(?:assets|files|platform)\\?\/)/g, (_all, quote: string, path: string) =>
-      `${quote}${origin}${path}`));
+  let out = '';
+  let at = 0;
+  for (const { kind, from, to } of partsOf(html)) {
+    if (kind === 'link') continue;
+    out += html.slice(at, from) + html.slice(from, to).replace(/(["'])(\\?\/(?:assets|files|platform)\\?\/)/g, (_all, quote: string, path: string) =>
+      `${quote}${origin}${path}`);
+    at = to;
+  }
+  return out + html.slice(at);
 }
 
 /**

@@ -84,6 +84,27 @@ export function slownessOf(source, flags = '') {
   return null;
 }
 
+/**
+ * The same for a pattern that may be slow, because what runs it is stopped in
+ * time: null unless twice the text takes about eight times as long. Such a one
+ * is stopped on a page of ordinary length, and there is always a better way.
+ */
+export function steepnessOf(source, flags = '') {
+  const pattern = new RegExp(source, flags);
+  const short = LENGTH / 2;
+  const worst = noticeable(pattern, attacksOn(source, flags))
+    .map((attack) => ({ attack, ms: cost(pattern, textOf(attack, short)) }))
+    .sort((one, two) => two.ms - one.ms)
+    .slice(0, 20);
+  for (const { attack } of worst) {
+    const ms = least(pattern, textOf(attack, short));
+    const more = least(pattern, textOf(attack, short * 4));
+    const power = more === Infinity ? Infinity : Math.log2(more / ms) / 2;
+    if (power >= 2.5) return { attack, power, ms };
+  }
+  return null;
+}
+
 /** What the worst attack costs at one length, for a text known never to be longer. */
 export function costAt(source, flags, length) {
   const pattern = new RegExp(source, flags);
