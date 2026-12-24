@@ -2124,6 +2124,7 @@ export const FR: Catalogue = {
   'themes.library.publishNobody': 'Votre boutique est privée et n’a pas de mot de passe : personne ne verra encore le thème.',
   'themes.library.publishPrivate': 'Votre boutique est privée : seules les personnes qui ont son mot de passe verront le thème.',
   'themes.editor.window': 'Modifier {name}',
+  'themes.editor.active': 'Actif',
   'themes.editor.inspector': 'Inspecteur d’aperçu',
   'themes.editor.expand': 'Afficher les blocs de {name}',
   'themes.editor.collapse': 'Masquer les blocs de {name}',

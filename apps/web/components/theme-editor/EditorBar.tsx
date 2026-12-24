@@ -89,7 +89,7 @@ export function EditorBar({
           </Text>
           <Glyph name="open" />
         </ActionMenu>
-        <Badge tone={live ? 'success' : undefined}>{t(live ? 'themes.live' : 'themes.library.draft')}</Badge>
+        <Badge tone={live ? 'success' : undefined}>{t(live ? 'themes.editor.active' : 'themes.library.draft')}</Badge>
         <div style={{ width: 220 }}>
           <Select
             size="slim"
