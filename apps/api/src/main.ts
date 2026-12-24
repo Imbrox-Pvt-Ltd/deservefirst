@@ -10,7 +10,7 @@
 import { adminOrigins, isOwnWrite, listenHost, platformEnv } from '@deservefirst/config';
 import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
-import { isDatabaseUnavailable } from './core/database';
+import { DatabaseAddressError, isDatabaseUnavailable } from './core/database';
 import { OPENED_STORE_HEADER, OtherStoreError, answerBrokenRequest, plainPage, assertTextFits, discardRest, errorStatusOf, isTooLongToStore, streamedBody } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
 import { Readable } from 'node:stream';
@@ -4977,6 +4977,6 @@ async function start(): Promise<void> {
 
 start().catch((error) => {
   // eslint-disable-next-line no-console
-  console.error('Failed to start:', error);
+  console.error('Failed to start:', error instanceof DatabaseAddressError ? error.message : error);
   process.exit(1);
 });
