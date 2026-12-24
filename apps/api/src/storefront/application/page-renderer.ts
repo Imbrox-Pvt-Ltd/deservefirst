@@ -19,6 +19,7 @@
 import {
   parseJsonTemplate,
   parseSectionGroup,
+  resolveLayout,
   sectionGroupNames,
   resolveTemplate,
   type PageType,
@@ -28,7 +29,7 @@ import { themeSettingsSchema } from '../domain/editor-documents';
 import { resolveFontSettings } from '../domain/font-handle';
 import { placeOf, type ThemeProblem } from '../domain/theme-problem';
 import type { ThemeSource } from '../domain/theme-source';
-import { RenderAllocationRefused, RenderBudgetExhausted, compatMap, problemOf, resolveColorSettings, type ThemeEngine } from '../engine';
+import { RenderAllocationRefused, RenderBudgetExhausted, compatMap, layoutAskedOf, problemOf, resolveColorSettings, type ThemeEngine } from '../engine';
 import { escapeHtml } from '../engine/markup';
 import { resolveLinkSettings } from '../domain/internal-links';
 import { withoutUnavailableLinks, type StorefrontSurface } from '../domain/storefront-surface';
@@ -67,6 +68,8 @@ export interface RenderedPage {
   readonly considered: readonly string[];
   readonly missingSuffix?: string;
   readonly failures: readonly SectionFailure[];
+  /** Asked for without a layout, so it may be no document at all. */
+  readonly bare?: boolean;
   /** In the editor: what is said in place of each part that could not be shown. */
   readonly notices?: readonly ThemeProblem[];
 }
@@ -327,9 +330,17 @@ export class PageRenderer {
         { id: choice.path, type: 'template' },
         failures,
       );
+      const asked = layoutAskedOf(this.engine);
+      try {
+        layoutPath = resolveLayout(asked);
+      } catch {
+        // No name a file could have. Treated as a layout the theme lacks.
+        failures.push({ sectionId: '', sectionType: 'layout', message: `layout "${asked}" does not exist in this theme` });
+        return this.done(body, choice, failures);
+      }
     }
 
-    if (!layoutPath) return this.done(body, choice, failures);
+    if (!layoutPath) return { ...this.done(body, choice, failures), bare: true };
 
     const layoutSource = await this.source.read(layoutPath);
     if (layoutSource === null) {

@@ -8,12 +8,13 @@
  * Layer: engine.
  */
 
+import { layoutTag } from './layout';
 import { structureTags } from './structure';
 import { themeTags } from './theme';
 import type { TagDefinition } from './types';
 
 export function allTags(): readonly TagDefinition[] {
-  const tags = [...themeTags, ...structureTags];
+  const tags = [...themeTags, ...structureTags, layoutTag];
 
   const seen = new Set<string>();
   for (const tag of tags) {
@@ -26,5 +27,6 @@ export function allTags(): readonly TagDefinition[] {
   return tags;
 }
 
+export { layoutAskedOf } from './layout';
 export { parseTagArgs, asLiteral } from './types';
 export type { BlockOpening, BlockTag, InlineTag, RawTag, TagContext, TagDefinition } from './types';

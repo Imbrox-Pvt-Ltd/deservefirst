@@ -429,3 +429,36 @@ test('a snippet a section delegates to inherits `section`', async () => {
   assert.ok(page.html.includes('in=[a]'), page.html);
   assert.ok(page.html.includes('snippet=[a]'), page.html);
 });
+
+test('a Liquid template chooses its layout, or none', async () => {
+  const drawn = async (template, page = {}) => {
+    const theme = new InMemoryThemeSource({
+      'layout/theme.liquid': '<usual>{{ content_for_layout }}</usual>',
+      'layout/wide.liquid': '<wide>{{ content_for_layout }}</wide>',
+      'templates/index.liquid': template,
+      'sections/a.liquid': 'a{% layout none %}',
+    });
+    return new PageRenderer(createThemeEngine(defaultContext(), { source: theme, globals: {} }), theme).render({ pageType: 'index', scope: page });
+  };
+  for (const [template, html] of [
+    ['x', '<usual>x</usual>'],
+    ['{% layout none %}x', 'x'],
+    ['x{%- layout none -%}', 'x'],
+    ["{% layout 'wide' %}x", '<wide>x</wide>'],
+    ['{% layout chosen %}x', '<wide>x</wide>'],
+    ['{% layout nothing %}x', '<usual>x</usual>'],
+    ['{% if false %}{% layout none %}{% endif %}x', '<usual>x</usual>'],
+    // A section is a part of a page and has no say in it.
+    ["{% section 'a' %}", '<usual>a</usual>'],
+  ]) {
+    const page = await drawn(template, { chosen: 'wide' });
+    assert.ok(page.html.replace(/<\/?div[^>]*>|<\/?section[^>]*>/g, '') === html, `${template}: ${page.html}`);
+    assert.deepEqual(page.failures, [], template);
+    assert.equal(page.bare === true, !html.startsWith('<'), template);
+  }
+  for (const name of ['gone', '../../etc/passwd', '%']) {
+    const page = await drawn(`{% layout '${name}' %}x`);
+    assert.equal(page.html, 'x', name);
+    assert.match(page.failures[0].message, /does not exist in this theme/);
+  }
+});
