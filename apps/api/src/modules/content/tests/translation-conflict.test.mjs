@@ -49,3 +49,12 @@ test('a title is held to the length of the title it replaces', async () => {
     error.reason === 'error.tooLong' && error.params.max === 255 && error.pointer === 'title');
   assert.deepEqual(texts(page), {});
 });
+
+test('a text left as it was read is not a change, whoever changed it meanwhile', async () => {
+  const page = subject();
+  await writeTranslations(page, 'p', 'fr', { title: 'Old', body: 'b' });
+  const ben = await seen(page);
+  await writeTranslations(page, 'p', 'fr', { title: 'Ann' }, await seen(page));
+  await writeTranslations(page, 'p', 'fr', { title: 'Old', body: 'Ben' }, ben);
+  assert.deepEqual(texts(page), { title: 'Ann', body: 'Ben' });
+});

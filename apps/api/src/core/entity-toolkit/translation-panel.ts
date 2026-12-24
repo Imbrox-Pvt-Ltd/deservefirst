@@ -28,7 +28,15 @@ export interface StoredTranslation {
   readonly value: string;
   /** The source changed after this was written — core's `markOutdated` rule. */
   readonly outdated: boolean;
+  /** Which writing of it this is. New with every save, whatever the words. */
+  readonly version?: string;
 }
+
+/**
+ * What a save or a clear was decided on: the version read, or null for "there
+ * was none". Left out, whatever is there is replaced.
+ */
+export type TranslationSeen = string | null;
 
 /**
  * Where a record's other languages live.
@@ -39,8 +47,11 @@ export interface StoredTranslation {
  */
 export interface TranslationPort {
   forOwner(ownerId: string, locale: string): Promise<Record<string, StoredTranslation>>;
-  save(ownerId: string, locale: string, field: string, value: string): Promise<void>;
-  clear(ownerId: string, locale: string, field: string): Promise<void>;
+  /** False when what was seen is not there any more; nothing is written then. */
+  save(ownerId: string, locale: string, field: string, value: string, seen?: TranslationSeen): Promise<boolean | void>;
+  clear(ownerId: string, locale: string, field: string, seen?: TranslationSeen): Promise<boolean | void>;
+  /** All of `work` is kept, or none of it. A port without it keeps each write as it comes. */
+  together?<T>(work: (port: TranslationPort) => Promise<T>): Promise<T>;
   markOutdated(ownerId: string, fields: readonly string[]): Promise<void>;
 }
 
@@ -118,6 +129,14 @@ function refuse(
     pointer,
   });
 }
+
+const stale = (field: string, locale: string): Error =>
+  Object.assign(new Error(`Somebody else changed "${field}" in "${locale}".`), {
+    status: 409,
+    code: 'conflict',
+    reason: 'translation.stale',
+    pointer: field,
+  });
 
 const revisionOf = (value: string | undefined): string =>
   createHash('sha256').update(value ?? '').digest('base64url').slice(0, 16);
@@ -259,26 +278,40 @@ export async function writeTranslations(
     }
   }
 
-  if (Object.keys(revisions).length > 0) {
-    const stored = await port.forOwner(ownerId, locale);
-    for (const [field, value] of Object.entries(values)) {
-      const now = stored[field]?.value ?? '';
-      if (revisions[field] === undefined || revisions[field] === revisionOf(now) || value === now) continue;
-      throw Object.assign(new Error(`Somebody else changed "${field}" in "${locale}".`), {
-        status: 409,
-        code: 'conflict',
-        reason: 'translation.stale',
-        pointer: field,
-      });
-    }
-  }
-
-  for (const [field, raw] of Object.entries(values)) {
-    if (raw.trim() === '') {
-      await port.clear(ownerId, locale, field);
+  const stored = Object.keys(revisions).length > 0 ? await port.forOwner(ownerId, locale) : {};
+  const writes: { readonly field: string; readonly raw: string; readonly seen?: TranslationSeen; readonly typed: boolean }[] = [];
+  // In one order always, or two saves could each wait for the other.
+  for (const field of Object.keys(values).sort()) {
+    const raw = values[field]!;
+    const read = revisions[field];
+    if (read === undefined) {
+      writes.push({ field, raw, typed: true });
       continue;
     }
-    await port.save(ownerId, locale, field, raw);
+    const now = stored[field]?.value ?? '';
+    // Sent back as it was read: somebody else's change to it stands.
+    const typed = read !== revisionOf(raw);
+    if (now !== raw) {
+      if (!typed) continue;
+      if (read !== revisionOf(now)) throw stale(field, locale);
+    } else if (!stored[field]?.outdated) continue;
+    writes.push({ field, raw, typed, seen: stored[field] ? stored[field].version : null });
+  }
+
+  /**
+   * The check above is asked again by each write itself. Two people who save at
+   * once have both read the same text, so both pass it, and one would be lost.
+   */
+  const together: NonNullable<TranslationPort['together']> = port.together?.bind(port) ?? ((work) => work(port));
+  if (writes.length > 0) {
+    await together(async (held) => {
+      for (const { field, raw, seen, typed } of writes) {
+        const kept = raw.trim() === ''
+          ? await held.clear(ownerId, locale, field, seen)
+          : await held.save(ownerId, locale, field, raw, seen);
+        if (kept === false && typed) throw stale(field, locale);
+      }
+    });
   }
 
   return readTranslations(subject, ownerId, locale);
