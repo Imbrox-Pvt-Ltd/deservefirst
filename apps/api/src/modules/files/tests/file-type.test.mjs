@@ -66,6 +66,27 @@ test('a drawing has one doctype', () => {
   assert.equal(detectType(Buffer.from('<!doctype svg><!-- x --><!doctype svg><svg/>'), 'a.svg'), null);
 });
 
+test('what is cut off where the reading stops is refused, not guessed at', () => {
+  for (const opening of [
+    '<!-- x -->', '<?x y?>', '<!doctype svg>', '<!DOCTYPE   svg [ <!ENTITY a "b"> ]>', `<!doctype${' '.repeat(100)}svg>`,
+    '<html>', '<!doctype html>', '<script>', '',
+  ]) {
+    for (let before = 0; before <= opening.length + 8; before += 1) {
+      // `before` characters of it lie on this side of the cut.
+      for (const page of ['<html>', '<script>1</script>']) {
+        const body = Buffer.from(`${' '.repeat(PROLOGUE_MAX - before)}${opening}${page}`);
+        for (const name of ['a.txt', 'a.csv', 'a']) {
+          assert.equal(detectType(body, name), null, `${opening || 'nothing'}, ${before} before the cut, as ${name}`);
+        }
+      }
+    }
+  }
+});
+
+test('a doctype that is never closed hides nothing', () => {
+  assert.equal(detectType(Buffer.from('<!doctype svg [ ><script>1</script>'), 'a.txt'), null);
+});
+
 test('no start of a file costs more than its length', () => {
   for (const part of ['<!doctype svg>', '<!doctype svg [ ]>', '<!doctype svg [', '<!-- -->', '<!--', '<?x?>', '<?', ' ', '\uFEFF']) {
     const time = (length) => {

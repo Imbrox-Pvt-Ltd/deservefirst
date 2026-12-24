@@ -1300,6 +1300,7 @@ export const FR: Catalogue = {
   'files.upload.state.waiting': 'En attente',
   'files.upload.state.sending': 'Téléversement…',
   'files.upload.state.checking': 'Vérification…',
+  'files.upload.state.held': 'En attente du serveur. La suite est automatique.',
   'files.upload.state.done': 'Téléversé',
   'files.upload.network': 'Le serveur est injoignable. Vérifiez votre connexion, puis réessayez.',
   'files.upload.cancelled': 'Le téléversement a été annulé.',
@@ -3964,6 +3965,7 @@ export const FR: Catalogue = {
   'notFound.title': 'Cette page n’existe pas',
   'notFound.body': 'L’adresse est peut-être mal saisie, ou elle mène à quelque chose que vous ne pouvez pas ouvrir.',
   'notFound.home': 'Aller à vos boutiques',
+  'error.busy': 'Le serveur est occupé. Patientez {seconds} s, puis réessayez.',
   'error.rateLimited': 'Trop de requêtes en peu de temps. Patientez {seconds} s, puis réessayez.',
 
   // --- settings and content types: words that used to arrive in English ---

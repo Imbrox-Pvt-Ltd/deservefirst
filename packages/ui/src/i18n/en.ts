@@ -1687,6 +1687,7 @@ export const EN: Catalogue = {
   'files.upload.state.waiting': 'Waiting',
   'files.upload.state.sending': 'Uploading…',
   'files.upload.state.checking': 'Checking…',
+  'files.upload.state.held': 'Waiting for the server. Continues by itself.',
   'files.upload.state.done': 'Uploaded',
   'files.upload.network': 'The server could not be reached. Check your connection, then try again.',
   'files.upload.cancelled': 'The upload was cancelled.',
@@ -4154,6 +4155,7 @@ export const EN: Catalogue = {
   'notFound.title': 'This page does not exist',
   'notFound.body': 'The address may be mistyped, or it may lead to something you cannot open.',
   'notFound.home': 'Go to your stores',
+  'error.busy': 'The server is busy. Wait {seconds} s, then try again.',
   'error.rateLimited': 'Too many requests in a short time. Wait {seconds} s, then try again.',
 
   // --- settings and content types: words that used to arrive in English ---

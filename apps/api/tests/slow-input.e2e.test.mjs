@@ -233,6 +233,69 @@ live('what a merchant writes, at its longest', { timeout: 300_000 }, async () =>
     }));
 });
 
+live('hostile uploads while others are at work', { timeout: 300_000 }, async (t) => {
+  const LARGEST = 20 * 1024 * 1024 - 100;
+  const filled = (part, start = '', end = '') =>
+    Buffer.from(start + part.repeat(Math.floor((LARGEST - start.length - end.length) / part.length)) + end);
+  const upload = async (body) => {
+    const answer = await raw('127.0.0.1', '/2026-01/files/uploads?name=x.svg', {
+      method: 'POST', body, headers: { cookie, 'content-type': 'application/octet-stream' },
+    });
+    // Twenty megabytes that nobody looks at again.
+    if (answer.status === 201) await admin('DELETE', `/files/files/${JSON.parse(answer.body).data.id}`);
+    return answer;
+  };
+  /** The slowest answer others got while the uploads were under way. */
+  const slowestDuring = async (body, together) => {
+    let under = true;
+    const uploads = Promise.all(Array.from({ length: together }, () => upload(body))).finally(() => { under = false; });
+    const slowest = { visitor: 0, staff: 0 };
+    const keepAsking = async (who, send) => {
+      while (under) {
+        const from = performance.now();
+        const answer = await send();
+        slowest[who] = Math.max(slowest[who], performance.now() - from);
+        assert.equal(answer.status, 200, `${who}: ${answer.body.slice(0, 200)}`);
+      }
+    };
+    await Promise.all([
+      keepAsking('visitor', () => raw('acme-us.localhost', '/')),
+      keepAsking('staff', () => raw('127.0.0.1', '/2026-01/content/pages', { headers: { cookie } })),
+    ]);
+    return { answers: await uploads, ...slowest };
+  };
+
+  // Both have been asked once before, so the first of anything is not counted.
+  await raw('acme-us.localhost', '/');
+  await admin('GET', '/content/pages');
+  const honest = await slowestDuring(filled('<path d="M0 0h1v1z"/>', '<svg viewBox="0 0 9 9">', '</svg>'), 1);
+  assert.equal(honest.answers[0].status, 201, honest.answers[0].body.slice(0, 200));
+  const allowed = Math.max(2 * LIMIT_MS, 3 * Math.max(honest.visitor, honest.staff));
+  t.diagnostic(`an honest drawing: ${Math.round(honest.visitor)} and ${Math.round(honest.staff)} ms; allowed ${Math.round(allowed)}`);
+
+  const groups = filled('<g>', '<svg>');
+  const tag = `<g${Array.from({ length: 999 }, (_, index) => ` a${index}="1"`).join('')}/>`;
+  for (const [what, body, together = 1] of [
+    ['doctypes', filled('<!doctype svg>')],
+    ['one attribute', filled('&quot;', '<svg><g fill="', '"/></svg>')],
+    ['quotes', filled('"', '<svg><text>', '</text></svg>')],
+    ['groups left open', groups],
+    ['groups', filled('<g></g>', '<svg>', '</svg>')],
+    ['tags of 999 attributes', filled(tag, '<svg>', '</svg>')],
+    ['groups left open, four times at once', groups, 4],
+  ]) {
+    let seen = { visitor: Infinity, staff: Infinity };
+    for (let tries = 0; tries < 3 && Math.max(seen.visitor, seen.staff) > allowed; tries += 1) {
+      const now = await slowestDuring(body, together);
+      if (Math.max(now.visitor, now.staff) < Math.max(seen.visitor, seen.staff)) seen = now;
+    }
+    t.diagnostic(`${what}: ${Math.round(seen.visitor)} and ${Math.round(seen.staff)} ms`);
+    assert.ok(Math.max(seen.visitor, seen.staff) <= allowed,
+      `${what}: a visitor of another store waited ${Math.round(seen.visitor)} ms, staff ${Math.round(seen.staff)}, and ${Math.round(allowed)} is allowed`);
+    for (const answer of seen.answers) assert.ok(answer.status > 0 && answer.status < 500, `${what} answered ${answer.status}`);
+  }
+});
+
 live('a body that is all shape', { timeout: 120_000 }, async () => {
   for (const [what, body] of [
     ['deep', '['.repeat(500_000) + ']'.repeat(500_000)],

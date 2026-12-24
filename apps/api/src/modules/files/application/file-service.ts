@@ -19,6 +19,7 @@
  * Layer: application.
  */
 
+import { WORTH_A_TURN, inTurn } from '../../../core/http/in-turn';
 import { LiveContentError, mayPublish, type PublishRight } from '../../../core/entity-toolkit';
 import type { StoreId } from '@deservefirst/contracts';
 
@@ -46,6 +47,7 @@ import {
   type UploadLimits,
 } from '../domain';
 import type { FileChanges, FileQuery, SqlFileRepository } from '../infrastructure/sql-file.repository';
+import { DrawingLine } from './drawing-line';
 import type { FileUsage, LeftBehind, SpooledFile, StorageQuota, UploadSpool, UsageKind, UsageSource } from './ports';
 
 /** A file as the admin needs it: the row, plus where the bytes answer. */
@@ -88,6 +90,8 @@ export interface FileServicePorts {
   /** Holds a video while it is replaced. */
   readonly spool?: UploadSpool;
   readonly leftBehind?: LeftBehind;
+  /** Shared by every store, so that one drawing is cleaned at a time. */
+  readonly drawings?: DrawingLine;
   readonly emit?: (
     type: 'files.file.uploaded' | 'files.file.replaced' | 'files.file.deleted',
     payload: Readonly<Record<string, unknown>>,
@@ -233,14 +237,17 @@ export class FileService {
         width: null, height: null, version: received.sha256.slice(0, VERSION_LENGTH),
       };
     }
-    const mimeType = detectType(received, name);
+    const detect = () => detectType(received, name);
+    const mimeType = received.byteLength > WORTH_A_TURN ? await inTurn(detect) : detect();
     assertUploadAllowed({ name, mimeType, bytes: received.byteLength, unreadablePhoto: isHeic(received) });
     const type = mimeType!;
 
     let body = received;
     let size: { width: number; height: number } | null;
     if (type === 'image/svg+xml') {
-      const clean = await cleanSvgInTurns(asText(received) ?? '');
+      const clean = await (this.ports.drawings ?? new DrawingLine()).run(this.storeId, async () => {
+        return cleanSvgInTurns((await inTurn(() => asText(received))) ?? '');
+      });
       if (!clean) throw new FileRuleError('That SVG could not be read.', 'files.error.svg');
       body = clean.body;
       size = clean.width && clean.height ? { width: clean.width, height: clean.height } : null;
