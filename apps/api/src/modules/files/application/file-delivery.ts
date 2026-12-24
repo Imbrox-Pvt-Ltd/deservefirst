@@ -179,6 +179,7 @@ export class FileDelivery {
         contentType,
         version,
         requestedVersion: request.query.get('v'),
+        download: request.query.has('download'),
         revalidate,
         ...(variantTag ? { variant: variantTag } : {}),
       }),
@@ -255,6 +256,7 @@ export class FileDelivery {
       contentType: contentTypeOf(file.storageKey),
       version: file.contentVersion ?? `size-${size}`,
       requestedVersion: request.query.get('v'),
+      download: request.query.has('download'),
       // Mid-replacement the row and the bytes can disagree for a moment, and an
       // answer from that moment must not be kept for a year.
       revalidate: size !== file.sizeBytes || patches.length > 0,

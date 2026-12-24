@@ -85,13 +85,15 @@ export async function deleteRedirect(handle: string, id: string): Promise<Redire
 export async function importRedirects(
   handle: string,
   csv: string,
+  /** Asks what the file would do, and changes nothing. */
+  check = false,
 ): Promise<RedirectResult & { data?: RedirectImportReportDto }> {
   try {
     const response = await apiFetch<RedirectImportReportDto>('/storefront/url-redirects/import', {
       method: 'POST',
-      body: JSON.stringify({ csv }),
+      body: JSON.stringify({ csv, check }),
     });
-    refresh(handle);
+    if (!check) refresh(handle);
     return { ok: true, data: response.data };
   } catch (error) {
     return failed(error);

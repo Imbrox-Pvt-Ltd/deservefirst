@@ -39,6 +39,8 @@ export interface ServingInput {
   readonly revalidate?: boolean;
   /** Tells a variant's validator apart from the original's. */
   readonly variant?: string;
+  /** Asked for as a file to keep, whatever a browser could show. */
+  readonly download?: boolean;
 }
 
 export function servingHeaders(input: ServingInput): Record<string, string> {
@@ -48,7 +50,7 @@ export function servingHeaders(input: ServingInput): Record<string, string> {
   return {
     'Content-Type': input.contentType,
     'X-Content-Type-Options': 'nosniff',
-    'Content-Disposition': `${INLINE.test(input.contentType) ? 'inline' : 'attachment'}; filename="${name || 'file'}"`,
+    'Content-Disposition': `${INLINE.test(input.contentType) && !input.download ? 'inline' : 'attachment'}; filename="${name || 'file'}"`,
     // `sandbox` breaks browsers' own PDF viewer, which already isolates a PDF.
     'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; img-src data:${pdf ? '' : '; sandbox'}`,
     'Cross-Origin-Resource-Policy': 'cross-origin',

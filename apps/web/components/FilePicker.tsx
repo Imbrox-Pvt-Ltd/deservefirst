@@ -17,29 +17,36 @@ import {
   Banner,
   BlockStack,
   Button,
+  IndexFilters,
   InlineStack,
   Modal,
   Pagination,
   RADIUS,
   Spinner,
   Text,
-  TextField,
   color,
   useTranslate,
 } from '@deservefirst/ui';
 import { useParams } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { browseFiles } from '../app/actions/media-library';
 import {
+  ALTS,
+  KINDS,
+  SIZES,
+  SORT_FIELDS,
   failureText,
   isAccepted,
+  sortOf,
+  sortParts,
   viewFrom,
   type FileLimitsDto,
   type FilePageDto,
   type LibraryView,
 } from '../lib/media';
 import type { FileDto } from '../lib/types';
+import { FolderMark, FolderPath } from './FileFolders';
 import { DropArea, FileThumb, UploadButton, UploadList } from './FileParts';
 import { useUploads } from './use-uploads';
 
@@ -66,6 +73,8 @@ export interface FilePickerProps {
 }
 
 const PAGE_SIZE = 24;
+type Narrowed = Pick<LibraryView, 'kind' | 'size' | 'usedIn' | 'alt'>;
+const EVERY: Narrowed = { kind: '', size: '', usedIn: '', alt: '' };
 
 /** The library's own type filter, when `accept` is exactly one of them. */
 function kindFor(accept: string | undefined): LibraryView['kind'] {
@@ -74,6 +83,19 @@ function kindFor(accept: string | undefined): LibraryView['kind'] {
   const [only] = kinds;
   return kinds.size === 1 && (only === 'image' || only === 'video') ? only : '';
 }
+
+const tile = (picked: boolean): CSSProperties => ({
+  display: 'block',
+  minWidth: 0,
+  padding: 6,
+  font: 'inherit',
+  color: color('text'),
+  overflowWrap: 'anywhere',
+  cursor: 'pointer',
+  borderRadius: RADIUS['300'],
+  border: `2px solid ${picked ? color('text') : 'transparent'}`,
+  background: picked ? color('surfaceSelected') : 'transparent',
+});
 
 export function FilePicker(props: FilePickerProps) {
   // Mounted only while open, so it always opens on a fresh read and no choice
@@ -85,11 +107,20 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
   const t = useTranslate();
   const handle = String(useParams().handle ?? '');
   const [query, setQuery] = useState('');
-  const [asked, setAsked] = useState({ query: '', page: 1 });
+  const [asked, setAsked] = useState<{ query: string; folder: string; page: number; sort: LibraryView['sort'] } & Narrowed>({
+    ...EVERY,
+    query: '',
+    folder: '',
+    page: 1,
+    sort: 'newest',
+  });
+  /** What may be chosen here can settle the type, and then it is no question. */
+  const fixedKind = kindFor(accept);
   const [loaded, setLoaded] = useState<{
     page: FilePageDto;
     limits: FileLimitsDto;
     canUpload: boolean;
+    usedIn: readonly LibraryView['usedIn'][];
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [chosen, setChosen] = useState<readonly FileDto[]>([]);
@@ -100,18 +131,18 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
     const mine = ++turn.current;
     const result = await browseFiles(
       handle,
-      { ...viewFrom({}), kind: kindFor(accept), query: asked.query, page: asked.page },
+      { ...viewFrom({}), ...asked, kind: fixedKind || asked.kind },
       PAGE_SIZE,
     );
     if (mine !== turn.current) return;
     setError(result.ok ? null : failureText(t, result));
     if (result.ok) setLoaded(result.data);
-  }, [handle, accept, asked, t]);
+  }, [handle, fixedKind, asked, t]);
 
   useEffect(() => void load(), [load]);
   useEffect(() => {
     if (query.trim() === asked.query) return;
-    const timer = setTimeout(() => setAsked({ query: query.trim(), page: 1 }), 300);
+    const timer = setTimeout(() => setAsked((current) => ({ ...current, query: query.trim(), page: 1 })), 300);
     return () => clearTimeout(timer);
   }, [query, asked.query]);
 
@@ -123,6 +154,7 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
 
   const queue = useUploads({
     handle,
+    folder: asked.folder || undefined,
     limits: loaded?.limits ?? UNKNOWN_LIMITS,
     onUploaded: (file) => {
       if (isAccepted(file.mimeType, accept)) {
@@ -140,6 +172,19 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
     onClose();
   };
 
+  const filters = [
+    ...(fixedKind ? [] : [{ field: 'kind', values: KINDS } as const]),
+    { field: 'size', values: Object.keys(SIZES) },
+    { field: 'usedIn', values: loaded?.usedIn ?? [] },
+    { field: 'alt', values: ALTS },
+  ] as const;
+  const applied = filters.filter(({ field }) => asked[field] !== '');
+  const narrow = (part: Partial<typeof asked>) => setAsked((current) => ({ ...current, page: 1, ...part }));
+  const openFolder = (id: string | null) => {
+    setQuery('');
+    narrow({ folder: id ?? '', query: '' });
+  };
+  const folders = asked.page === 1 ? (loaded?.page.folders ?? []) : [];
   const files = loaded?.page.items.filter((file) => isAccepted(file.mimeType, accept)) ?? [];
   const pages = loaded ? Math.max(1, Math.ceil(loaded.page.total / loaded.page.pageSize)) : 1;
 
@@ -163,30 +208,50 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
               {error}
             </Banner>
           ) : null}
-          <InlineStack gap="200" blockAlign="center">
-            <div style={{ flex: 1, minWidth: 200 }}>
-              <TextField
-                label={t('files.search')}
-                labelHidden
-                type="search"
-                placeholder={t('files.search')}
-                value={query}
-                onChange={setQuery}
-              />
-            </div>
+          <InlineStack gap="200" blockAlign="center" align="space-between">
             {loaded?.canUpload ? (
               <UploadButton accept={accept} multiple={multiple} label={t('files.upload')} onFiles={upload} />
-            ) : null}
+            ) : (
+              <span />
+            )}
           </InlineStack>
+          <IndexFilters
+            queryValue={query}
+            queryPlaceholder={t('files.search')}
+            onQueryChange={setQuery}
+            filterChoices={filters.map(({ field, values }) => ({
+              key: field,
+              label: t(`files.filter.${field}`),
+              options: values.map((value) => ({ value, label: t(`files.${field}.${value}`) })),
+              onSelect: (value: string) => narrow({ [field]: value }),
+            }))}
+            appliedFilters={applied.map(({ field }) => ({
+              key: field,
+              choiceKey: field,
+              value: asked[field],
+              label: t('kit.about', { name: t(`files.filter.${field}`), value: t(`files.${field}.${asked[field]}`) }),
+              onRemove: () => narrow({ [field]: '' }),
+            }))}
+            sort={{
+              options: SORT_FIELDS.map(({ id }) => ({ id, label: t(`files.sort.by.${id}`) })),
+              ...sortParts(asked.sort),
+              onChange: (id, direction) => narrow({ sort: sortOf(id, direction) }),
+            }}
+            onClearAll={() => {
+              setQuery('');
+              narrow({ ...EVERY, query: '' });
+            }}
+          />
           <UploadList uploads={queue.uploads} onRetry={queue.retry} onClear={queue.clear} busy={queue.busy} />
+          <FolderPath path={loaded?.page.path ?? []} onOpen={openFolder} />
 
           {loaded === null ? (
             error ? null : (
               <Spinner accessibilityLabel={t('files.loading')} />
             )
-          ) : files.length === 0 ? (
+          ) : files.length + folders.length === 0 ? (
             <Text as="p" tone="subdued">
-              {asked.query ? t('files.empty.search.title') : t('files.picker.empty')}
+              {t(asked.query || applied.length > 0 ? 'files.picker.none' : 'files.picker.empty')}
             </Text>
           ) : (
             <div
@@ -200,6 +265,25 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
                 gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
               }}
             >
+              {folders.map((folder) => (
+                <button key={folder.id} type="button" onClick={() => openFolder(folder.id)} style={tile(false)}>
+                  <span
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      aspectRatio: '1',
+                      borderRadius: RADIUS['200'],
+                      background: color('surfaceSecondary'),
+                    }}
+                  >
+                    <FolderMark size={56} />
+                  </span>
+                  <Text as="span" variant="bodySm">
+                    {folder.name}
+                  </Text>
+                </button>
+              ))}
               {files.map((file) => {
                 const picked = chosen.some(({ id }) => id === file.id);
                 return (
@@ -208,18 +292,7 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
                     type="button"
                     aria-pressed={picked}
                     onClick={() => toggle(file)}
-                    style={{
-                      display: 'block',
-                      minWidth: 0,
-                      padding: 6,
-                      font: 'inherit',
-                      color: color('text'),
-                      overflowWrap: 'anywhere',
-                      cursor: 'pointer',
-                      borderRadius: RADIUS['300'],
-                      border: `2px solid ${picked ? color('text') : 'transparent'}`,
-                      background: picked ? color('surfaceSelected') : 'transparent',
-                    }}
+                    style={tile(picked)}
                   >
                     <FileThumb file={{ ...file, alt: '' }} size="fill" />
                     <Text as="span" variant="bodySm">

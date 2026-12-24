@@ -394,7 +394,14 @@ export function contentController(services: ContentServices): ModuleController {
       method: 'GET',
       path: '/menu_link_targets',
       permission: 'content.read',
-      handle: async (request) => services.menus.searchTargets(request.query.get('q') ?? ''),
+      handle: async (request) =>
+        services.menus.searchTargets(request.query.get('q') ?? '', request.query.get('type') ?? undefined),
+    },
+    {
+      method: 'GET',
+      path: '/menu_link_kinds',
+      permission: 'content.read',
+      handle: async () => services.menus.linkKinds(),
     },
     {
       method: 'DELETE',

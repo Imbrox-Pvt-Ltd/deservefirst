@@ -77,12 +77,23 @@ export async function deleteMenu(handle: string, id: string): Promise<MenuResult
 
 export async function findMenuTargets(
   term: string,
+  type?: MenuLinkTargetDto['type'],
 ): Promise<MenuResult<readonly MenuLinkTargetDto[]>> {
   try {
     const found = await apiFetch<readonly MenuLinkTargetDto[]>(
-      `/content/menu_link_targets?${new URLSearchParams({ q: term }).toString()}`,
+      `/content/menu_link_targets?${new URLSearchParams({ q: term, ...(type ? { type } : {}) }).toString()}`,
     );
     return { ok: true, data: found.data };
+  } catch (error) {
+    return refused(error);
+  }
+}
+
+/** The kinds of record this store can link to; one whose module is off is not among them. */
+export async function menuLinkKinds(): Promise<MenuResult<readonly MenuLinkTargetDto['type'][]>> {
+  try {
+    const { data } = await apiFetch<readonly MenuLinkTargetDto['type'][]>('/content/menu_link_kinds');
+    return { ok: true, data };
   } catch (error) {
     return refused(error);
   }

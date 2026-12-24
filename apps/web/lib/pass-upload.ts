@@ -52,9 +52,63 @@ export async function uploadOutcome(
   return Response.json(uploadOutcomes.get(sender, id), { headers: { 'cache-control': 'no-store' } });
 }
 
+/** A browser still sending more than this has its answer long before the end. */
+const LARGEST_REST = 32 * 1024 * 1024;
+
+/**
+ * The body to pass on, and a way to read what is left of it once it is refused.
+ *
+ * An answer given before the body was read can leave the connection standing:
+ * the next request on it is never looked at, and some seconds later it is
+ * closed. A browser that kept it for the second try then heard "connection
+ * lost" from a server that was back. Passing the body on by hand keeps hold of
+ * it when the sending fails, which would otherwise drop it.
+ */
+function keptBody(body: ReadableStream<Uint8Array> | null) {
+  if (!body) return { stream: null, readRest: async () => {} };
+  const reader = body.getReader();
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      async pull(to) {
+        const { done, value } = await reader.read();
+        if (done) to.close();
+        else to.enqueue(value);
+      },
+    },
+    // Nothing is read ahead of what the API takes.
+    { highWaterMark: 0 },
+  );
+  const readRest = async (): Promise<void> => {
+    try {
+      for (let left = LARGEST_REST; left > 0; ) {
+        const { done, value } = await reader.read();
+        if (done) return;
+        left -= value.length;
+      }
+      await reader.cancel();
+    } catch {
+      // The browser went away: there is no connection left to keep.
+    }
+  };
+  return { stream, readRest };
+}
+
 /** `path` is the API's, after the version. */
 export async function passUpload(
   request: Request,
+  handle: string,
+  method: 'POST' | 'PUT',
+  path: string,
+): Promise<Response> {
+  const { stream, readRest } = keptBody(request.body);
+  const answer = await pass(request, stream, handle, method, path);
+  void readRest();
+  return answer;
+}
+
+async function pass(
+  request: Request,
+  body: ReadableStream<Uint8Array> | null,
   handle: string,
   method: 'POST' | 'PUT',
   path: string,
@@ -96,7 +150,7 @@ export async function passUpload(
         'x-store-handle': handle,
         ...(await visitorHeaders()),
       },
-      request.body,
+      body,
     );
     note({ state: 'answered', answer: answer.text, status: answer.status });
     return passedOn(answer.text, answer.status);

@@ -25,6 +25,7 @@ function shop(items = [ABOUT]) {
       .map(([field, source]) => ({ field, source, value: (locale === 'fr' && state.fr[field]) || '', outdated: false })),
   });
   api(({ method, path, body }) => {
+    if (path.startsWith('/content/menu_link_')) return [];
     if (state.refusal) throw state.refusal;
     if (path.includes('/translations')) {
       if (method === 'PATCH') Object.assign(state.fr, body.values);

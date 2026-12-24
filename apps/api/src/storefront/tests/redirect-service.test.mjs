@@ -76,6 +76,29 @@ test('the source is stored in the shape the storefront matches on', async () => 
   assert.equal(store.rows[0].from, '/pages/old-name');
 });
 
+test('a file can be reviewed before it is imported, and the review writes nothing', async () => {
+  const rows = [{ id: 'r1', from: '/old', to: '/pages/one', bySystem: false }];
+  const { service, store, emitted } = serviceWith(rows);
+  const csv = 'Redirect from,Redirect to\n/old,/pages/two\n/new,/pages/a\n/new,/pages/b\n/bad,//evil.test\n';
+
+  const review = await service.importCsv(csv, { check: true });
+
+  assert.deepEqual([review.created, review.updated, review.refused], [1, 2, 1]);
+  assert.deepEqual(store.rows, [{ id: 'r1', from: '/old', to: '/pages/one', bySystem: false }]);
+  assert.equal(emitted.length, 0);
+});
+
+test('an export can be narrowed to the rules that were chosen', async () => {
+  const { service, store } = serviceWith([
+    { id: 'r1', from: '/a', to: '/pages/a' },
+    { id: 'r2', from: '/b', to: '/pages/b' },
+  ]);
+  store.list = async () => store.rows;
+  assert.match(await service.exportCsv(['r2']), /^Redirect from,Redirect to\r\n"?\/b"?,"?\/pages\/b"?\r\n$/);
+  assert.match(await service.exportCsv(), /\/a.*\r\n.*\/b/);
+  assert.equal(await service.exportCsv([]), 'Redirect from,Redirect to\r\n');
+});
+
 test('the home page cannot be redirected', async () => {
   // It would work, which is the problem: every visitor leaves, and the merchant
   // cannot reach the storefront they would use to notice.

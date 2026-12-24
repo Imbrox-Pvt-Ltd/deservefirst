@@ -192,3 +192,14 @@ test('a menu nested too deep, or with a bad link, is refused by key', async () =
     );
   }
 });
+
+test('the link picker can be asked for one kind, and says which kinds there are', async () => {
+  const { service, records } = world({ offered: ['page', 'blog'] });
+  records.set('blog:b1', { type: 'blog', id: 'b1', title: 'News', url: '/blogs/news', visible: true });
+
+  assert.deepEqual(await service.linkKinds(), ['page', 'blog']);
+  assert.deepEqual((await service.searchTargets('')).map(({ id }) => id), ['p1', 'b1']);
+  assert.deepEqual((await service.searchTargets('', 'blog')).map(({ id }) => id), ['b1']);
+  // A kind the store does not have is no way around the module that owns it.
+  assert.deepEqual(await service.searchTargets('', 'product'), []);
+});

@@ -52,9 +52,15 @@ export async function deleteRedirects(
   }
 }
 
-export async function exportRedirects(): Promise<RedirectResult & { csv?: string }> {
+export async function exportRedirects(
+  /** Only these rules. Without it, every rule. */
+  ids?: readonly string[],
+): Promise<RedirectResult & { csv?: string }> {
   try {
-    const { data } = await apiFetch<{ csv: string }>('/storefront/url-redirects/export');
+    const { data } = await apiFetch<{ csv: string }>(
+      '/storefront/url-redirects/export',
+      ids ? { method: 'POST', body: JSON.stringify({ ids }) } : undefined,
+    );
     return { ok: true, csv: data.csv };
   } catch (error) {
     return failed(error);

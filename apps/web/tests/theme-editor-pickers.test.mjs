@@ -211,6 +211,7 @@ const LIMITS = { maxBytes: 9, maxVideoBytes: 9, types: [], resizesImages: true }
 const files = (held, permissions = ['files.write']) =>
   api(({ method, path }) => {
     if (path.startsWith('/files/limits')) return LIMITS;
+    if (path.startsWith('/platform/module-access')) return [];
     if (path.startsWith('/files/library')) return { items: held, total: held.length, page: 1, pageSize: 24 };
     if (path.startsWith('/files/files/')) {
       const found = held.find(({ id }) => path.includes(id));

@@ -375,7 +375,8 @@ test('the screen renders the key rather than the English detail', () => {
   assert.match(action, /reason: error\.reason/, 'the action must forward the key');
   assert.match(action, /params: error\.params/, 'and its values');
   assert.match(screen, /t\(result\.reason/, 'the screen must render the key through t()');
-  assert.match(screen, /t\(row\.reason/, 'and every refused row of an import');
+  const window = code(source('../../../../web/components/RedirectImport.tsx'));
+  assert.match(window, /t\(row\.reason/, 'and every refused row of an import');
   assert.match(screen, /t\(brokenById\.get/, 'and the stale column beside them');
   assert.doesNotMatch(
     screen,

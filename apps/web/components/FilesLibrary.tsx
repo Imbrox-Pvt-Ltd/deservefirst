@@ -24,29 +24,33 @@ import {
   Page,
   Pagination,
   RADIUS,
-  Select,
   Text,
   Checkbox,
   color,
   useIndexResourceState,
   useTranslate,
+  type ViewActions,
 } from '@deservefirst/ui';
-import { storePaths } from '@deservefirst/contracts';
+import { storePaths, type OwnListView } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 
 import { setFilesStatus } from '../app/actions/media-library';
+import type { FolderDto } from '../lib/file-folders';
 import {
   ALTS,
   KINDS,
   SIZES,
-  SORTS,
+  SORT_FIELDS,
   USED_IN,
   failureText,
+  formatOf,
   searchOf,
   pluralOf,
   sizePlural,
   sizeText,
+  sortOf,
+  sortParts,
   type FileLimitsDto,
   type FilePageDto,
   type LibraryView,
@@ -54,14 +58,11 @@ import {
 import { CopyLink } from './CopyLink';
 import { DeleteFiles } from './DeleteFiles';
 import { FileDetails } from './FileDetails';
+import { DeleteFolder, FolderMark, FolderPath, MoveFiles, NameFolder } from './FileFolders';
 import { DropArea, FileThumb, UploadButton, UploadList } from './FileParts';
+import { useLibraryViews } from './use-library-views';
 import { useUploads } from './use-uploads';
 import { useStoreTime } from './StoreTime';
-
-const TABS = [
-  { id: 'ready', key: 'files.tab.all' },
-  { id: 'archived', key: 'files.tab.archived' },
-] as const;
 
 /** Each filter's values and the start of their catalogue keys. */
 const FILTERS = [
@@ -79,11 +80,24 @@ export interface FilesLibraryProps {
   readonly limits: FileLimitsDto;
   /** The places this store has, for the "used in" filter. */
   readonly usedInChoices: readonly LibraryView['usedIn'][];
+  /** The views this person keeps of the library, and what can be done with them. */
+  readonly ownViews: readonly OwnListView[];
+  readonly viewActions: ViewActions;
   /** True when this seat may upload, describe, archive and delete. */
   readonly canManage: boolean;
 }
 
-export function FilesLibrary({ handle, locale, view, files, limits, usedInChoices, canManage }: FilesLibraryProps) {
+export function FilesLibrary({
+  handle,
+  locale,
+  view,
+  files,
+  limits,
+  usedInChoices,
+  ownViews,
+  viewActions,
+  canManage,
+}: FilesLibraryProps) {
   const t = useTranslate();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -91,12 +105,18 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
   const [open, setOpen] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<readonly string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The window about folders that is open. */
+  const [asking, setAsking] = useState<
+    { readonly what: 'new' | 'move' } | { readonly what: 'rename' | 'delete'; readonly folder: FolderDto } | null
+  >(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const selection = useIndexResourceState(files.items);
+  // They come with every page, and stand before the files of the first.
+  const folders = files.page === 1 ? files.folders : [];
+  const selection = useIndexResourceState([...folders, ...files.items]);
   const { selectedResources: selected, clearSelection } = selection;
 
   const refresh = () => startTransition(() => router.refresh());
-  const queue = useUploads({ handle, limits, onUploaded: refresh });
+  const queue = useUploads({ handle, limits, folder: view.folder || undefined, onUploaded: refresh });
 
   const latest = useRef(view);
   latest.current = view;
@@ -125,10 +145,17 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
     refresh();
   };
 
+  const views = useLibraryViews(view, ownViews, viewActions, go);
   const applied = FILTERS.filter(({ field }) => view[field] !== '');
   const narrowed = view.query !== '' || applied.length > 0;
   const lastPage = Math.max(1, Math.ceil(files.total / files.pageSize));
-  const bulkActions = [
+  const chosenFolders = folders.filter(({ id }) => selected.includes(id)).map(({ id }) => id);
+  const chosenFiles = selected.filter((id) => !chosenFolders.includes(id));
+  const move = { content: t('files.folder.moveTo'), onAction: () => setAsking({ what: 'move' }) };
+  const openFolder = (id: string | null) => go({ folder: id ?? '', query: '' });
+  // A folder has no archive, and is deleted by itself, because the question names what is in it.
+  const bulkActions: readonly { content: string; destructive?: boolean; onAction: () => void }[] = chosenFolders.length > 0 ? [move] : [
+    move,
     {
       content: view.status === 'archived' ? t('files.restore') : t('files.archive'),
       onAction: () => void setStatus(view.status === 'archived' ? 'ready' : 'archived'),
@@ -148,12 +175,40 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
     </Button>
   );
 
+  const settled = () => {
+    setAsking(null);
+    clearSelection();
+    refresh();
+  };
+  const inside = (folder: FolderDto) => t(`files.count.${pluralOf(folder.files, locale)}`, { count: folder.files });
+  const folderActions = (folder: FolderDto) =>
+    canManage ? (
+      <InlineStack gap="100">
+        <Button
+          variant="tertiary"
+          size="slim"
+          accessibilityLabel={t('files.folder.renameNamed', { name: folder.name })}
+          onClick={() => setAsking({ what: 'rename', folder })}
+        >
+          {t('files.folder.renameShort')}
+        </Button>
+        <Button
+          variant="tertiary"
+          size="slim"
+          accessibilityLabel={t('files.folder.deleteNamed', { name: folder.name })}
+          onClick={() => setAsking({ what: 'delete', folder })}
+        >
+          {t('files.delete')}
+        </Button>
+      </InlineStack>
+    ) : null;
+
   const empty = narrowed
     ? { heading: t('files.empty.search.title'), description: t('files.empty.filtered.body') }
     : view.status === 'archived'
       ? { heading: t('files.empty.archived.title'), description: t('files.empty.archived.body') }
       : {
-          heading: t('files.empty.title'),
+          heading: t(view.folder ? 'files.folder.empty' : 'files.empty.title'),
           description: canManage ? t('files.empty.body') : t('files.empty.readOnly'),
         };
 
@@ -162,6 +217,11 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
       title={t('files.title')}
       subtitle={t('files.subtitle')}
       fullWidth
+      secondaryActions={
+        canManage && view.status !== 'archived'
+          ? [{ content: t('files.folder.new'), onAction: () => setAsking({ what: 'new' }) }]
+          : []
+      }
       primaryAction={
         canManage ? <UploadButton variant="primary" label={t('files.upload')} onFiles={queue.add} /> : undefined
       }
@@ -180,11 +240,11 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
           ) : null}
           <UploadList uploads={queue.uploads} onRetry={queue.retry} onClear={queue.clear} busy={queue.busy} />
 
+          <FolderPath path={files.path} onOpen={openFolder} />
+
           <Card padding="0">
             <IndexFilters
-              tabs={TABS.map(({ id, key }) => ({ id, content: t(key) }))}
-              selected={view.status === 'archived' ? 1 : 0}
-              onSelect={(index) => go({ status: TABS[index]!.id })}
+              {...views.bar}
               queryValue={search}
               queryPlaceholder={t('files.search')}
               onQueryChange={onSearch}
@@ -199,9 +259,16 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
               }))}
               appliedFilters={applied.map(({ field }) => ({
                 key: field,
+                choiceKey: field,
+                value: view[field],
                 label: t('kit.about', { name: t(`files.filter.${field}`), value: t(`files.${field}.${view[field]}`) }),
                 onRemove: () => go({ [field]: '' }),
               }))}
+              sort={{
+                options: SORT_FIELDS.map(({ id }) => ({ id, label: t(`files.sort.by.${id}`) })),
+                ...sortParts(view.sort),
+                onChange: (id, direction) => go({ sort: sortOf(id, direction) }),
+              }}
               onClearAll={() => go({ query: '', kind: '', size: '', usedIn: '', alt: '' })}
               loading={pending}
             />
@@ -211,14 +278,6 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
                   {t(`files.count.${pluralOf(files.total, locale)}`, { count: files.total })}
                 </Text>
                 <InlineStack gap="200" blockAlign="center">
-                  <Select
-                    label={t('files.filter.sort')}
-                    labelHidden
-                    size="slim"
-                    options={SORTS.map((value) => ({ value, label: t(`files.sort.${value}`) }))}
-                    value={view.sort}
-                    onChange={(value) => go({ sort: value as LibraryView['sort'] })}
-                  />
                   {(['list', 'grid'] as const).map((layout) => (
                     <Button
                       key={layout}
@@ -233,16 +292,21 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
               </InlineStack>
             </Box>
 
-            {files.items.length === 0 ? (
-              <EmptyState heading={empty.heading} description={empty.description} />
+            {files.items.length + folders.length === 0 ? (
+              <BlockStack inlineAlign="center">
+                <EmptyState heading={empty.heading} description={empty.description} />
+                {canManage && !narrowed && view.status !== 'archived' ? (
+                  <UploadButton variant="primary" label={t('files.upload')} onFiles={queue.add} />
+                ) : null}
+              </BlockStack>
             ) : view.layout === 'list' ? (
               <IndexTable
                 resourceName={{ singular: t('files.one'), plural: t('files.many') }}
-                itemCount={files.items.length}
-                total={String(files.total)}
+                itemCount={folders.length + files.items.length}
+                total={String(folders.length + files.total)}
                 selectable={canManage}
                 selectedItemsCount={selected.length}
-                allSelected={selected.length === files.items.length}
+                allSelected={selected.length === folders.length + files.items.length}
                 onSelectionChange={selection.handleSelectionChange}
                 promotedBulkActions={bulkActions}
                 headings={[
@@ -253,25 +317,67 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
                   { title: t('files.column.link') },
                 ]}
               >
+                {folders.map((folder, position) => (
+                  <IndexTable.Row
+                    key={folder.id}
+                    id={folder.id}
+                    position={position}
+                    selected={selected.includes(folder.id)}
+                    accessibilityLabel={folder.name}
+                    onClick={() => openFolder(folder.id)}
+                  >
+                    <IndexTable.Cell asHeader>
+                      <InlineStack gap="300" blockAlign="center" wrap={false}>
+                        <FolderMark size={40} />
+                        <div style={{ minWidth: 0 }}>
+                          <Button variant="tertiary" size="slim" textAlign="left">
+                            {folder.name}
+                          </Button>
+                          <div style={{ paddingInlineStart: 16 }}>
+                            <Text as="span" variant="bodySm" tone="subdued">
+                              {inside(folder)}
+                            </Text>
+                          </div>
+                        </div>
+                      </InlineStack>
+                    </IndexTable.Cell>
+                    <IndexTable.Cell>—</IndexTable.Cell>
+                    <IndexTable.Cell>{when(folder.createdAt)}</IndexTable.Cell>
+                    <IndexTable.Cell>—</IndexTable.Cell>
+                    <IndexTable.Cell>
+                      <span onClick={(event) => event.stopPropagation()}>{folderActions(folder)}</span>
+                    </IndexTable.Cell>
+                  </IndexTable.Row>
+                ))}
                 {files.items.map((file, position) => (
                   <IndexTable.Row
                     key={file.id}
                     id={file.id}
-                    position={position}
+                    position={folders.length + position}
                     selected={selected.includes(file.id)}
                     accessibilityLabel={file.name}
+                    onClick={() => setOpen(file.id)}
                   >
-                    <IndexTable.Cell>
+                    <IndexTable.Cell asHeader>
                       <InlineStack gap="300" blockAlign="center" wrap={false}>
                         <FileThumb file={file} size={40} />
-                        {nameButton(file.id, file.name)}
+                        <div style={{ minWidth: 0 }}>
+                          {nameButton(file.id, file.name)}
+                          <div style={{ paddingInlineStart: 16 }}>
+                            <Text as="span" variant="bodySm" tone="subdued">
+                              {formatOf(file.mimeType)}
+                            </Text>
+                          </div>
+                        </div>
                       </InlineStack>
                     </IndexTable.Cell>
                     <IndexTable.Cell>{file.alt || '—'}</IndexTable.Cell>
                     <IndexTable.Cell>{when(file.createdAt)}</IndexTable.Cell>
                     <IndexTable.Cell>{sizeText(file.sizeBytes, locale)}</IndexTable.Cell>
                     <IndexTable.Cell>
-                      <CopyLink url={file.url} name={file.name} />
+                      <span onClick={(event) => event.stopPropagation()}>
+                        <CopyLink url={file.url} name={file.name} />
+                      </span>
                     </IndexTable.Cell>
                   </IndexTable.Row>
                 ))}
@@ -303,6 +409,53 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
                     gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
                   }}
                 >
+                  {folders.map((folder) => (
+                    <div
+                      key={folder.id}
+                      style={{
+                        padding: 8,
+                        minWidth: 0,
+                        overflowWrap: 'anywhere',
+                        borderRadius: RADIUS['300'],
+                        background: selected.includes(folder.id) ? color('surfaceSelected') : 'transparent',
+                      }}
+                    >
+                      <button
+                        type="button"
+                        aria-label={t('files.openNamed', { name: folder.name })}
+                        onClick={() => openFolder(folder.id)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '100%',
+                          aspectRatio: '1',
+                          padding: 0,
+                          border: 0,
+                          borderRadius: RADIUS['200'],
+                          background: color('surfaceSecondary'),
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <FolderMark size={72} />
+                      </button>
+                      {canManage ? (
+                        <Checkbox
+                          label={folder.name}
+                          checked={selected.includes(folder.id)}
+                          onChange={(checked) => selection.handleSelectionChange('single', checked, folder.id)}
+                        />
+                      ) : (
+                        <Text as="p" variant="bodySm">
+                          {folder.name}
+                        </Text>
+                      )}
+                      <Text as="p" variant="bodySm" tone="subdued">
+                        {inside(folder)}
+                      </Text>
+                      {folderActions(folder)}
+                    </div>
+                  ))}
                   {files.items.map((file) => (
                     <div
                       key={file.id}
@@ -370,6 +523,30 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
         </BlockStack>
       </DropArea>
 
+      {views.dialog}
+      {asking?.what === 'new' || asking?.what === 'rename' ? (
+        <NameFolder
+          handle={handle}
+          folder={asking.what === 'rename' ? asking.folder : undefined}
+          parentId={view.folder || null}
+          onClose={() => setAsking(null)}
+          onDone={settled}
+        />
+      ) : null}
+      {asking?.what === 'move' ? (
+        <MoveFiles
+          handle={handle}
+          fileIds={chosenFiles}
+          folderIds={chosenFolders}
+          // A search shows files of several folders, so any of them may be the destination.
+          from={narrowed ? undefined : view.folder || null}
+          onClose={() => setAsking(null)}
+          onDone={settled}
+        />
+      ) : null}
+      {asking?.what === 'delete' ? (
+        <DeleteFolder handle={handle} folder={asking.folder} onClose={() => setAsking(null)} onDone={settled} />
+      ) : null}
       {open ? (
         <FileDetails
           key={open}

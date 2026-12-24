@@ -11,7 +11,7 @@
  */
 
 import {
-  Badge, Banner, BlockStack, Button, Card, enumLabel, InlineStack, Modal, Page, Text, useTranslate,
+  Badge, Banner, BlockStack, Card, enumLabel, Modal, Page, Text, useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
@@ -74,6 +74,41 @@ export function MessageDetail({
         </Badge>
       }
       backAction={{ url: list }}
+      primaryAction={
+        subscriber
+          ? undefined
+          : { content: t('messages.action.reply'), url: replyLink(message.email, t('messages.reply.subject')) }
+      }
+      secondaryActions={
+        subscriber
+          ? []
+          : [
+              status === 'new'
+                ? {
+                    content: t('messages.action.read'),
+                    disabled: pending,
+                    onAction: () => run(() => markMessage(handle, message.id, 'read'), () => setStatus('read')),
+                  }
+                : {
+                    content: t('messages.action.unread'),
+                    disabled: pending,
+                    // Back to the list, because staying here would be reading it.
+                    onAction: () => run(() => markMessage(handle, message.id, 'new'), () => router.push(list)),
+                  },
+            ]
+      }
+      moreActions={
+        canManage
+          ? [
+              {
+                content: t(subscriber ? 'subscribers.action.delete' : 'messages.action.delete'),
+                destructive: true,
+                disabled: pending,
+                onAction: () => setConfirming(true),
+              },
+            ]
+          : []
+      }
     >
       <BlockStack gap="400">
         {error ? (
@@ -99,34 +134,6 @@ export function MessageDetail({
             {subscriber ? null : (
               <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.body}</div>
             )}
-            <InlineStack gap="200">
-              {subscriber ? null : (
-                <Button variant="primary" url={replyLink(message.email, t('messages.reply.subject'))}>
-                  {t('messages.action.reply')}
-                </Button>
-              )}
-              {subscriber ? null : status === 'new' ? (
-                <Button
-                  disabled={pending}
-                  onClick={() => run(() => markMessage(handle, message.id, 'read'), () => setStatus('read'))}
-                >
-                  {t('messages.action.read')}
-                </Button>
-              ) : (
-                <Button
-                  disabled={pending}
-                  // Back to the list, because staying here would be reading it.
-                  onClick={() => run(() => markMessage(handle, message.id, 'new'), () => router.push(list))}
-                >
-                  {t('messages.action.unread')}
-                </Button>
-              )}
-              {canManage ? (
-                <Button tone="critical" disabled={pending} onClick={() => setConfirming(true)}>
-                  {t(subscriber ? 'subscribers.action.delete' : 'messages.action.delete')}
-                </Button>
-              ) : null}
-            </InlineStack>
           </BlockStack>
         </Card>
       </BlockStack>
