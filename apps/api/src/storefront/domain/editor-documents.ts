@@ -11,6 +11,7 @@
 import { parseJsonTemplate, type TemplateSection } from './template-resolution';
 import type { SectionSchema } from './section-schema';
 import { isInputSetting, type SettingDefinition } from './settings-schema';
+import { readThemeJson } from './theme-json';
 
 export const THEME_SETTINGS_PATH = 'config/settings_data.json';
 /** The one entry a settings document holds. Not a section type a theme can define. */
@@ -34,7 +35,7 @@ export interface OpenedDocument {
 
 export function openDocument(path: string, source: string): OpenedDocument {
   if (path === THEME_SETTINGS_PATH) {
-    const { current, ...extra } = JSON.parse(source) as Record<string, unknown>;
+    const { current, ...extra } = readThemeJson(source) as Record<string, unknown>;
     // `current` may only NAME a preset. The first edit writes the values out.
     const chosen =
       typeof current === 'string'
@@ -50,7 +51,7 @@ export function openDocument(path: string, source: string): OpenedDocument {
 
   // Parsed first: it says what is wrong with a file that is not a template.
   const { sections } = parseJsonTemplate(path, source);
-  const { sections: _sections, order: _order, ...extra } = JSON.parse(source) as Record<string, unknown>;
+  const { sections: _sections, order: _order, ...extra } = readThemeJson(source) as Record<string, unknown>;
   return { extra, sections };
 }
 
@@ -101,7 +102,7 @@ export function serialiseDocument(document: {
  * them all.
  */
 export function themeSettingsSchema(source: string | null): SectionSchema {
-  const groups = source === null ? [] : (JSON.parse(source) as unknown);
+  const groups = source === null ? [] : (readThemeJson(source) as unknown);
   const settings: SettingDefinition[] = [];
   for (const group of Array.isArray(groups) ? groups : []) {
     const entry = group as { name?: string; settings?: readonly SettingDefinition[] };

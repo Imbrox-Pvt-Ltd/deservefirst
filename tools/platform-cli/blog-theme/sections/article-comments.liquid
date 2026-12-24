@@ -28,11 +28,11 @@
     {%- endif %}
     {%- if article.moderated %}<p class="field__hint">{{ 'comments.moderated' | t }}</p>{% endif %}
     <p class="field"><label for="comment-author">{{ 'forms.name' | t }}</label>
-      <input id="comment-author" type="text" name="comment[author]" maxlength="100" autocomplete="name" required value="{% if form.errors %}{{ form.author | escape_once }}{% endif %}"></p>
+      <input id="comment-author" type="text" name="comment[author]" maxlength="100" autocomplete="name" required{% if form.errors.messages.author %} aria-invalid="true" aria-describedby="{{ section.id }}-status"{% endif %} value="{% if form.errors %}{{ form.author | escape_once }}{% endif %}"></p>
     <p class="field"><label for="comment-email">{{ 'forms.email' | t }} <span class="field__hint">{{ 'comments.email_private' | t }}</span></label>
-      <input id="comment-email" type="email" name="comment[email]" maxlength="254" autocomplete="email" required value="{% if form.errors %}{{ form.email | escape_once }}{% endif %}"></p>
+      <input id="comment-email" type="email" name="comment[email]" maxlength="254" autocomplete="email" required{% if form.errors.messages.email %} aria-invalid="true" aria-describedby="{{ section.id }}-status"{% endif %} value="{% if form.errors %}{{ form.email | escape_once }}{% endif %}"></p>
     <p class="field"><label for="comment-body">{{ 'comments.body' | t }}</label>
-      <textarea id="comment-body" name="comment[body]" rows="5" maxlength="5000" required>{% if form.errors %}{{ form.body | escape_once }}{% endif %}</textarea></p>
+      <textarea id="comment-body" name="comment[body]" rows="5" maxlength="5000" required{% if form.errors.messages.body %} aria-invalid="true" aria-describedby="{{ section.id }}-status"{% endif %}>{% if form.errors %}{{ form.body | escape_once }}{% endif %}</textarea></p>
     <p><button type="submit">{{ 'comments.submit' | t }}</button></p>
   {%- endform %}
 </div>

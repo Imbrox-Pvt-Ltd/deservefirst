@@ -18,6 +18,7 @@
  */
 
 import { schemaTextOf } from './section-schema';
+import { readThemeJson } from './theme-json';
 
 /** As much of a section schema as defaults need. Deliberately loose: this reads
  * files written by other people, and a schema with an unexpected shape must
@@ -83,7 +84,7 @@ export function schemaOf(liquid: string): unknown {
   const block = schemaTextOf(liquid);
   if (block === null) return null;
   try {
-    return JSON.parse(block);
+    return readThemeJson(block);
   } catch {
     return null;
   }

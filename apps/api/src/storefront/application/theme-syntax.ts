@@ -1,6 +1,7 @@
 /**
  * Storefront · application/theme-syntax.ts
- * Every file of a theme read once, for what can never be shown.
+ * Every file of a theme read once, for what can never be shown. The files are
+ * the whole theme: a snippet that is not among them counts as missing.
  *
  * A section with a mistake in it leaves nothing on the page: no message to a
  * visitor and, before this, none to the merchant. So each file is given to the
@@ -25,12 +26,18 @@ export function themeProblems(
   entering: (path: string) => void = () => {},
 ): readonly ThemeProblem[] {
   const engine = createThemeEngine(defaultContext());
+  const all = [...files];
+  const paths = new Set(all.map(({ path }) => path));
   const found: ThemeProblem[] = [];
-  for (const { path, contents } of files) {
+  for (const { path, contents } of all) {
     if (!isRead(path)) continue;
     entering(path);
-    const problem = path.endsWith('.json') ? jsonProblem(path, contents) : engine.problemIn(path, contents);
-    if (problem) found.push(problem);
+    if (path.endsWith('.json')) {
+      const problem = jsonProblem(path, contents);
+      if (problem) found.push(problem);
+    } else {
+      found.push(...engine.problemsIn(path, contents, (file) => paths.has(file)));
+    }
   }
   return found;
 }

@@ -97,7 +97,11 @@
     "message": "Message",
     "submit": "Envoyer le message",
     "success": "Votre message a été envoyé. Merci.",
-    "optional": "(facultatif)"
+    "optional": "(facultatif)",
+    "errors": {
+      "email": "Saisissez une adresse e-mail valide.",
+      "body": "Rédigez un message."
+    }
   },
   "not_found": {
     "title": "Cette page n’existe pas",

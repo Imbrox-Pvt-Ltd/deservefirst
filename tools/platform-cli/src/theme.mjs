@@ -136,11 +136,12 @@ export async function checkTheme(root, themeDir, colours) {
     console.log(dim('  Or render with compatibility mode on, and change nothing.'));
   }
 
-  // The files as an upload would read them. A name this platform lacks is reported further down.
-  const unreadable = themeProblems(themeFiles(themeDir)).filter(({ kind }) => kind === 'syntax');
-  if (unreadable.length > 0) {
-    console.log(red(`\n  ${unreadable.length} file(s) cannot be read, so what they show would be missing:\n`));
-    for (const { file, line, reason } of unreadable) {
+  // The files as an upload would read them. One with an unknown filter or tag is not in the report
+  // further down: it cannot be parsed, so nothing it uses is counted there.
+  const problems = themeProblems(themeFiles(themeDir));
+  if (problems.length > 0) {
+    console.log(red(`\n  ${problems.length} problem(s) that would leave a part of a page empty:\n`));
+    for (const { file, line, reason } of problems) {
       console.log(`    ${red('error')} ${file}${line === null ? '' : `:${line}`}  ${reason}`);
     }
   }
@@ -159,7 +160,7 @@ export async function checkTheme(root, themeDir, colours) {
     if (lint.length > 12) console.log(dim(`    … and ${lint.length - 12} more`));
   }
 
-  const blocking = errors.length + unreadable.length > 0;
+  const blocking = errors.length + problems.length > 0;
   console.log(
     blocking
       ? red('\nThis theme has errors that will render a broken page.')
@@ -168,9 +169,9 @@ export async function checkTheme(root, themeDir, colours) {
 
   // Always, not only when something else was wrong: a theme can speak our
   // vocabulary perfectly and still use a filter this platform has not built.
-  await reportCoverage(root, reader, usage, bound, colours);
+  await reportCoverage(root, reader, usage, bound, colours, problems.length === 0);
 
-  return { foreign: foreign.length, errors: errors.length + unreadable.length, warnings: warnings.length };
+  return { foreign: foreign.length, errors: errors.length + problems.length, warnings: warnings.length };
 }
 
 export async function portTheme(root, themeDir, colours, { dryRun }) {
@@ -223,7 +224,7 @@ export async function portTheme(root, themeDir, colours, { dryRun }) {
  * because a snapshot is stale the moment the other platform ships anything and
  * says nothing about the theme in a developer's hand.
  */
-async function reportCoverage(root, reader, usage, bound, colours) {
+async function reportCoverage(root, reader, usage, bound, colours, readable) {
   const { green, red, dim, yellow } = colours;
   const { compareCoverage } = await domain(root);
   const { knownObjects } = await domain(root);
@@ -242,7 +243,11 @@ async function reportCoverage(root, reader, usage, bound, colours) {
   );
 
   if (report.gaps.length === 0) {
-    console.log(green('  Every one of them exists here. This theme will run.'));
+    console.log(
+      readable
+        ? green('  Every one of them exists here. This theme will run.')
+        : dim('  Every one of them exists here. The files named above are not all counted.'),
+    );
     return;
   }
 
@@ -256,7 +261,8 @@ async function reportCoverage(root, reader, usage, bound, colours) {
   };
 
   if (certain.length === 0) {
-    console.log(green('  Every filter, tag and object it uses exists here.'));
+    const own = readable ? 'it uses' : 'of the files that could be read';
+    console.log(green(`  Every filter, tag and object ${own} exists here.`));
   } else {
     console.log(yellow(`\n  ${certain.length} not available on this platform:\n`));
     certain.forEach(show);

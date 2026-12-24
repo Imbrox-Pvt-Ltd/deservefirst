@@ -30,7 +30,19 @@
     <h3>{{ 'blogs.comments.leave' | t }}</h3>
     {% assign success = 'blogs.comments.success' | t %}
     {% if article.moderated? %}{% assign success = 'blogs.comments.success_moderated' | t %}{% endif %}
-    {% render 'form-messages', form: form, success: success, id: 'comment' %}
+    {% capture answer %}{% render 'form-messages', form: form, success: success, id: 'comment' %}{% endcapture %}
+    {% if answer contains 'id="comment-answer"' %}
+      {{ answer }}
+    {% elsif form.posted_successfully? or form.errors %}
+      {% comment %} An own copy of form-messages from before comments used it knows only the contact form's words. {% endcomment %}
+      <div class="{% if form.errors %}form-errors{% else %}form-success{% endif %}" id="comment-answer" role="{% if form.errors %}alert{% else %}status{% endif %}">
+        {% if form.errors %}
+          <ul>{% for field in form.errors %}<li>{{ form.errors.messages[field] | escape_once }}</li>{% endfor %}</ul>
+        {% else %}
+          <p>{{ success }}</p>
+        {% endif %}
+      </div>
+    {% endif %}
     <p><label for="comment-author">{{ 'blogs.comments.name' | t }}</label>
       <input id="comment-author" name="comment[author]" type="text" maxlength="100" autocomplete="name" required{% if form.errors.messages.author %} aria-invalid="true" aria-describedby="comment-answer"{% endif %} value="{{ form.author | escape_once }}"></p>
     <p><label for="comment-email">{{ 'blogs.comments.email' | t }}</label>

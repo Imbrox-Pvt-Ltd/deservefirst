@@ -1467,6 +1467,7 @@ export const FR: Catalogue = {
   'themes.upload.checking': 'Vérification et ajout du thème…',
   'themes.upload.done': '{name} a été ajouté à vos thèmes en brouillon ({count} fichiers).',
   'themes.upload.warnings': 'Remarques de la vérification : {count}. Le thème fonctionne.',
+  'themes.upload.otherNotes': 'Autres remarques de la vérification : {count}.',
   'themes.upload.refused': 'Ce thème n’a pas été ajouté',
   'themes.error.generic': 'L’opération a échoué. Réessayez.',
   'themes.error.unreachable': 'Le serveur n’a pas répondu. Vérifiez votre connexion et réessayez.',

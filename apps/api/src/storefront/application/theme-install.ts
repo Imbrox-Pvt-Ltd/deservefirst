@@ -227,8 +227,8 @@ export class ThemeInstallService {
    *
    * A file nobody can read refuses as well, as the reference product refuses to
    * save one: its section would vanish from the page without a word. A filter or
-   * a tag this platform does not have is told and let through, since the rest of
-   * a theme from elsewhere still works.
+   * a tag this platform does not have, and a snippet that is not in the theme,
+   * are told and let through, since the rest of a theme from elsewhere still works.
    */
   check(
     files: readonly PackagedFile[],

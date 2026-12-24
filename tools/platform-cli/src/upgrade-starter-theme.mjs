@@ -79,6 +79,7 @@ export const SHIPPED = {
     '213a50ce7407a86cb9b8fd6aa8184751aeb1ca93',
     '68f9d7a04684622b6c8abd64ce816b5b2a8e0362',
     'a5abc9b70d0fd21ba4d408265c1f6292944e86e0',
+    '8dfdc23f0691a1bddf7bdb1ce53602c16ae02ab4',
   ],
   'locales/fr.json': [
     '23479bb80e69c332a846b3691f129fdaf3cbeb6e',
@@ -90,13 +91,16 @@ export const SHIPPED = {
     '85c4ee8fc578f4ba9874c794155e9424fd9a768a',
     'eb0adfe52c2b26b13322c77ad428e2776c63d0bc',
     'ed005c64c7e2ef2aa52f6665c71281edf85cbd40',
+    '6109740d6ada2b3acb86ce15facafd2ada06f3f1',
   ],
   'snippets/comments.liquid': [
     '136bdf327e8a70319e8925cb49ad1bd1b9e09470',
     '04986823393b3b77ce1993584486da99670cc0db',
+    '5b4e5c5e8475fd8b904a69dc09cf1f3f3679992c',
   ],
   'snippets/contact-form.liquid': [
     '4b886a74c79ba4362a62272d1f2774db0c92a475',
+    'a357f69006f1652df9040e78c229aec8ed377393',
   ],
   'snippets/entry-one.liquid': ['c555c04bca29c1f4337596063e4fb953e8aedda3'],
   'snippets/form-messages.liquid': [
@@ -241,9 +245,13 @@ function withMissingWords(own, current) {
     return mine;
   };
   try {
-    const words = JSON.parse(String(own));
+    // A translation file may hold comments, and is saved without them.
+    const { readThemeJson } = require(
+      join(import.meta.dirname, '../../../apps/api/dist/storefront/domain/index.js'),
+    );
+    const words = readThemeJson(String(own));
     if (!isGroup(words)) return null;
-    const filled = fill(words, JSON.parse(String(current)));
+    const filled = fill(words, readThemeJson(String(current)));
     return added ? Buffer.from(`${JSON.stringify(filled, null, 2)}\n`) : null;
   } catch {
     return null;

@@ -37,6 +37,7 @@ import {
   assertSettingValid,
   type SettingDefinition,
 } from './settings-schema';
+import { ThemeJsonError, readThemeJson } from './theme-json';
 
 export interface BlockDefinition {
   readonly type: string;
@@ -425,6 +426,8 @@ export interface SchemaProblem {
   readonly path: string;
   readonly reason: string;
   readonly suggestion: string;
+  /** The reason as a catalogue key, when it has one. */
+  readonly key?: string;
 }
 
 /**
@@ -473,12 +476,15 @@ export function schemaProblemsInTheme(
 
     let parsed: unknown;
     try {
-      parsed = JSON.parse(block);
+      parsed = readThemeJson(block);
     } catch (error) {
+      // Counted in the file, which is what its author has open.
+      const above = source.slice(0, source.indexOf(block)).split('\n').length - 1;
       problems.push({
-        path: file.path,
+        path: error instanceof ThemeJsonError ? `${file.path}:${above + error.line}` : file.path,
         reason: `the schema is not valid JSON (${(error as Error).message})`,
         suggestion: 'Fix the {% schema %} block so it parses, then upload the theme again.',
+        key: 'themes.problem.json',
       });
       continue;
     }
@@ -516,7 +522,7 @@ export function schemaProblemsInTheme(
 function settingsSchemaProblems(source: string): SchemaProblem[] {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(source);
+    parsed = readThemeJson(source);
   } catch (error) {
     return [
       {
