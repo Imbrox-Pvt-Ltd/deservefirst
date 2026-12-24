@@ -44,9 +44,23 @@ function wrapContents(element: Element, tag: string): void {
 
 const unwrap = (element: Element) => element.replaceWith(...Array.from(element.childNodes));
 
+/**
+ * The number a typed marker stands for: `3.` and `1.2.3` are 3, `(a)` is 1.
+ * Null for a bullet. A letter is only read as the first of its list, or as the
+ * next one: "i." is the ninth letter after "h." and the first numeral elsewhere.
+ */
+function numberOf(marker: string, next: number): number | null {
+  const typed = marker.trim().slice(0, 40);
+  const last = /^\(?(?:\d+[.)])*(\d+|[a-z]{1,4})[.)]?$/i.exec(typed)?.[1];
+  if (!last || !/[.)]/.test(typed)) return null;
+  if (/^\d/.test(last)) return Number(last);
+  return /^[ai]$/i.test(last) && !(next === 9 && /^i$/i.test(last)) ? 1 : next;
+}
+
 /** Word's "lists": paragraphs that carry a level and a typed marker. */
 function rebuildWordLists(body: HTMLElement): void {
-  const stack: { level: number; list: HTMLElement }[] = [];
+  /** The open lists, outermost first. `next` is the number the next item would get. */
+  const stack: { level: number; list: HTMLElement; ordered: boolean; next: number }[] = [];
   let previous: Element | null = null;
   for (const paragraph of Array.from(body.querySelectorAll<HTMLElement>('p'))) {
     // Word writes a few hundred characters, and the pattern below is slow on many thousands.
@@ -61,23 +75,31 @@ function rebuildWordLists(body: HTMLElement): void {
     const marker = Array.from(paragraph.querySelectorAll('span')).find((span) =>
       /mso-list:\s*ignore/i.test(span.getAttribute('style') ?? ''),
     );
-    const ordered = /^\s*(?:\d+|[a-z]{1,4})[.)]/i.test(marker?.textContent ?? '');
     marker?.remove();
 
     if (previous && paragraph.previousElementSibling !== previous) stack.length = 0;
     while (stack.length > 0 && stack[stack.length - 1]!.level > level) stack.pop();
     let top = stack[stack.length - 1];
+    const number = numberOf(marker?.textContent ?? '', top?.level === level ? top.next : 1);
+    const ordered = number !== null;
+    // Bullets after numbers, or numbers that begin again: another list, beside this one.
+    if (top?.level === level && (top.ordered !== ordered || (ordered && top.next !== number))) {
+      stack.pop();
+      top = stack[stack.length - 1];
+    }
     if (!top || top.level < level) {
       const list = body.ownerDocument.createElement(ordered ? 'ol' : 'ul');
+      if (ordered && number !== 1) list.setAttribute('start', String(number));
       const holder = top?.list.lastElementChild;
       if (holder) holder.append(list);
       else paragraph.before(list);
-      top = { level, list };
+      top = { level, list, ordered, next: number ?? 1 };
       stack.push(top);
     }
     const item = body.ownerDocument.createElement('li');
     item.append(...Array.from(paragraph.childNodes));
     top.list.append(item);
+    top.next += 1;
     paragraph.remove();
     previous = stack[0]!.list;
   }

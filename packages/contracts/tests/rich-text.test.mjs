@@ -211,3 +211,11 @@ test('a reference inside a real tag cannot finish, open or escape one', () => {
     assert.match(run('<a href="&sol;&sol;evil.test">x</a>'), /href="&amp;sol;&amp;sol;evil\.test"/);
   }
 });
+
+test('a list may start later than 1, and only at a number', () => {
+  assert.equal(sanitiseRichText('<ol start="3"><li>c</li></ol>').html, '<ol start="3"><li>c</li></ol>');
+  for (const start of ['-1', '3"x', 'x', '', '99999999']) {
+    assert.equal(sanitiseRichText(`<ol start='${start}'><li>c</li></ol>`).html, '<ol><li>c</li></ol>', start);
+  }
+  assert.equal(sanitiseRichText('<ul start="3"><li>c</li></ul>').html, '<ul><li>c</li></ul>');
+});
