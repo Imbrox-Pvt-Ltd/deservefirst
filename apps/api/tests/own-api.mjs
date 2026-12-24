@@ -65,8 +65,12 @@ export async function runApi(database, extra = {}) {
   for (const stream of [api.stdout, api.stderr]) {
     stream.on('data', (chunk) => { output = `${output}${chunk}`.slice(-4000); });
   }
-  // Whatever ends the suite takes the API with it.
+  // Whatever ends the suite takes the API with it, and an API alone does not
+  // keep a suite going. A preparation that is over its time limit goes on in
+  // the background: its API came up after the suite had cleaned up, nobody
+  // stopped it, and the file stood still for good.
   process.once('exit', () => api.kill('SIGKILL'));
+  for (const held of [api, api.stdout, api.stderr]) held.unref();
 
   for (const deadline = Date.now() + 60_000; ; await new Promise((r) => setTimeout(r, 250))) {
     if (api.exitCode !== null || Date.now() > deadline) {

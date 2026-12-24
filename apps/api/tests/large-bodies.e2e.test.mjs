@@ -73,7 +73,8 @@ before(async () => {
   api = await startOwnApi('large');
   one = await merchant('first');
   two = await merchant('second');
-}, { timeout: 180_000 });
+  // Making a schema takes minutes when other suites make theirs.
+}, { timeout: 600_000 });
 after(async () => {
   for (const request of open) request.destroy();
   await api?.stop();

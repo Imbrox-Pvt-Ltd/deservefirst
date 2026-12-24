@@ -100,7 +100,8 @@ before(async () => {
   admin = merchant.admin;
   cookie = merchant.session();
   await admin('PUT', '/storefront/access', { state: 'open' });
-}, { timeout: 180_000 });
+  // Making a schema takes minutes when other suites make theirs.
+}, { timeout: 600_000 });
 after(async () => {
   if (!process.env.API_TEST_URL) return;
   const code = await api?.stop();
