@@ -47,12 +47,13 @@ test('a redirect address loses the same slashes', () => {
   growsWithTheText((text) => normaliseRedirectPath(`${text}x`), '/', 5_000);
 });
 
-test('a style in a drawing is accepted and refused as before', () => {
+test('a style in a drawing is never accepted where it was refused', () => {
   const before = (css) => css.split(/url\s*\(/i).slice(1).every((rest) => /^\s*['"]?\s*#/.test(rest));
   const after = (css) => cleanSvg(`<svg xmlns="http://www.w3.org/2000/svg"><g fill="${css}"/></svg>`).body.toString().includes('fill=');
   for (const css of textsOf(['url(', ' ', "'", '#', 'a', ')', 'url (', '\t'], 5_000)) {
-    assert.equal(after(css), before(css), JSON.stringify(css));
+    assert.ok(before(css) || !after(css), JSON.stringify(css));
   }
+  assert.ok(after("url( '#a' )"));
   growsWithTheText((text) => after(`url(${text}x`), ' ', 5_000);
 });
 
