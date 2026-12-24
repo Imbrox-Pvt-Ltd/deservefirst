@@ -9,6 +9,7 @@
 
 import type { GuardableExecutor } from '../tenant-context/query-guard';
 import { reached } from './database-unavailable';
+import { withoutValues } from './failed-statement';
 import { againWhenUndone } from './lost-lock';
 import { explained, mysqlSecurity } from './mysql-address';
 
@@ -205,9 +206,19 @@ export async function createMysqlPool(url: string, connections = API_CONNECTIONS
   const refuse = (error: unknown): never => {
     throw explained(error, parsed);
   };
-  const { query, getConnection } = pool;
-  pool.query = (sql, values) => query.call(pool, sql, values).catch(refuse);
-  pool.getConnection = () => getConnection.call(pool).catch(refuse);
+  /** A failed statement carries its values. They end here. */
+  const guard = (target: Pick<MysqlConnection, 'query'>): void => {
+    const { query } = target;
+    target.query = (sql, values) =>
+      query.call(target, sql, values).catch((error: unknown) => refuse(withoutValues(error, sql)));
+  };
+  const { getConnection } = pool;
+  guard(pool);
+  pool.getConnection = async () => {
+    const connection = await getConnection.call(pool).catch(refuse);
+    guard(connection);
+    return connection;
+  };
 
   return pool;
 }
