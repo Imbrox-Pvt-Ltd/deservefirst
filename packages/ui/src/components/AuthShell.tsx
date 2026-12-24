@@ -30,6 +30,7 @@ import type { ReactNode } from 'react';
 
 import { StreamedContent } from './StreamedContent';
 import { Box } from '../primitives';
+import { useWindowTitle } from './window-title';
 import { useTranslate } from '../i18n/provider';
 
 export interface AuthShellProps {
@@ -87,6 +88,7 @@ export function AuthShell({
    * a caller still passing a sentence keeps working (**B38-002**).
    */
   const t = useTranslate();
+  useWindowTitle(t(title), { brand: brandName });
 
   const words = (
     <div className={heading === 'page' ? 'df-auth__head df-auth__head--page' : 'df-auth__head'}>

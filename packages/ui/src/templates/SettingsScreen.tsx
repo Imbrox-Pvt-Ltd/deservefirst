@@ -15,6 +15,7 @@ import { useState, type ReactNode } from 'react';
 import { SETTINGS_NAV, SETTINGS_ORG_NAV, type SettingsNavRow } from '../navigation';
 import { appLink } from '../components/app-link';
 import { Icon, isIconName } from '../components/icons';
+import { useWindowTitle } from '../components/window-title';
 import { useTranslate } from '../i18n/provider';
 
 export interface SettingsScreenProps {
@@ -69,6 +70,8 @@ export function SettingsScreen({
   onNavigate,
   onList,
 }: SettingsScreenProps) {
+  useWindowTitle(title);
+
   /**
    * Filtering the rail, which the reference offers and nineteen rows need.
    *
