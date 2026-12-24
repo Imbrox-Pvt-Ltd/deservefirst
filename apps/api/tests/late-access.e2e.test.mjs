@@ -48,19 +48,28 @@ const until = async (what, found) => {
   assert.fail(`never happened: ${what}`);
 };
 
-/** How many of this database's transactions wait for a row. */
-const waiting = async () => {
+/**
+ * Waits until this many requests stand at the row the test holds.
+ *
+ * Read from the list of statements under way, and counted when the same
+ * connection has the same statement at two askings, with the row held all the
+ * time: only a statement that waits is still there. The databases' own lists of
+ * waiting transactions will not do: MariaDB shows an old one for as long as
+ * anybody on the server keeps asking.
+ */
+const waitFor = async (what, number) => {
   const name = new URL(api.database).pathname.slice(1);
-  return (await rows('SELECT VERSION() AS v'))[0].v.includes('MariaDB')
-    ? count(
-        `SELECT COUNT(DISTINCT w.requesting_trx_id) FROM information_schema.INNODB_LOCK_WAITS w
-         JOIN information_schema.INNODB_LOCKS l ON l.lock_id = w.requested_lock_id WHERE l.lock_table LIKE ?`,
-        [`\`${name}\`.%`],
-      )
-    : count(
-        "SELECT COUNT(DISTINCT engine_transaction_id) FROM performance_schema.data_locks WHERE object_schema = ? AND lock_status = 'WAITING'",
-        [name],
-      );
+  let earlier = [];
+  await until(what, async () => {
+    const now = (await rows(
+      `SELECT ID AS id, INFO AS statement FROM information_schema.PROCESSLIST
+       WHERE DB = ? AND COMMAND IN ('Query', 'Execute') AND ID <> CONNECTION_ID()`,
+      [name],
+    )).map((row) => `${row.id} ${row.statement}`);
+    const still = now.filter((one) => earlier.includes(one));
+    earlier = now;
+    return still.length === number;
+  });
 };
 
 const resetLink = async (email) => {
@@ -326,9 +335,9 @@ describe('a write that gives access, while "keep" is answered', { concurrency: f
           );
           const [one, two] = first === 'write' ? [send, keep] : [keep, send];
           const begun = [one()];
-          await until('the first one waits', async () => (await waiting()) === 1);
+          await waitFor('the first one waits', 1);
           begun.push(two());
-          await until('the second one waits', async () => (await waiting()) === 2);
+          await waitFor('the second one waits', 2);
           await holder.query('ROLLBACK');
           answers = await Promise.all(begun);
         } finally {
@@ -436,9 +445,9 @@ describe('a write that gives access, while "keep" is answered', { concurrency: f
       await holder.query('START TRANSACTION');
       await holder.query('SELECT id FROM users WHERE id = ? FOR UPDATE', [of.userId]);
       const kept = keepIt(token);
-      await until('"keep" waits', async () => (await waiting()) === 1);
+      await waitFor('"keep" waits', 1);
       const signIn = crowd.ask(null, 'POST', '/auth/login', { email: of.email, password: PASSWORD });
-      await until('the sign-in waits', async () => (await waiting()) === 2);
+      await waitFor('the sign-in waits', 2);
       await holder.query('ROLLBACK');
       answers = await Promise.all([kept, signIn]);
     } finally {
@@ -452,11 +461,53 @@ describe('a write that gives access, while "keep" is answered', { concurrency: f
     assert.deepEqual([(await again(PASSWORD)).status, (await again(OURS)).status], [401, 200]);
   });
 
+  test('an invitation accepted while another link settles the same account: both seats, and the first password', async (t) => {
+    if (!api) return t.skip();
+    const who = await stranger('both');
+    const token = async (from) => {
+      const roleId = await crowd.readyMade(from.session, 'content-editor');
+      ok(await from.session('POST', '/auth/organization/invitations', { email: who.email, roleId, storeIds: [from.storeId] }));
+      const { data } = await crowd.reader('GET', '/dev/mail?limit=100');
+      const letter = data.messages.map((entry) => JSON.stringify(entry))
+        .find((text) => text.includes(who.email) && text.includes('/invitation?token='));
+      return /token=([A-Za-z0-9_-]+)/.exec(letter)[1];
+    };
+    const [one, two] = [await shopkeeper('both-one'), await shopkeeper('both-two')];
+    const tokens = [await token(one), await token(two)];
+    assert.notEqual(tokens[0], tokens[1]);
+    const accept = (link, password) => crowd.ask(null, 'POST', '/auth/invitations/accept', {
+      token: link, password, firstName: 'Real', lastName: 'Owner',
+    });
+
+    const holder = await pool.getConnection();
+    let answers;
+    try {
+      await holder.query('START TRANSACTION');
+      await holder.query('SELECT id FROM users WHERE id = ? FOR UPDATE', [who.userId]);
+      const first = accept(tokens[0], OURS);
+      await waitFor('the first link waits', 1);
+      const second = accept(tokens[1], 'another-password-of-theirs');
+      await waitFor('the second link waits', 2);
+      await holder.query('ROLLBACK');
+      answers = await Promise.all([first, second]);
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
+    assert.deepEqual(answers.map((answer) => answer.status), [200, 200], JSON.stringify(answers));
+    const signIn = (password) => crowd.ask(null, 'POST', '/auth/login', { email: who.email, password });
+    const entered = await signIn(OURS);
+    assert.ok(entered.cookie, JSON.stringify(entered));
+    assert.equal((await signIn('another-password-of-theirs')).status, 401);
+    const { data } = await crowd.ask(entered.cookie, 'GET', '/auth/session');
+    assert.deepEqual(data.stores.map((store) => store.id).sort(), [one.storeId, two.storeId].sort());
+  });
+
   test('who else may give lasting access: apps on their own store, the platform, operators, and nobody unknown', async (t) => {
     if (!api) return t.skip();
     const of = await shopkeeper('callers');
     const other = await shopkeeper('callers-other');
-    const access = new LastingAccess(new Query(new MysqlExecutor(pool), mysqlDialect, { storeScopedTables: [] }));
+    const access = new LastingAccess(new Query(new MysqlExecutor({ pool }), mysqlDialect, { storeScopedTables: [] }));
     const as = async (caller, credential, within = { storeId: of.storeId }) => {
       const run = () => access.give(within, async () => 'given');
       const context = caller && { ...platformContext(), actorType: 'user', accessType: 'member', ...caller };
