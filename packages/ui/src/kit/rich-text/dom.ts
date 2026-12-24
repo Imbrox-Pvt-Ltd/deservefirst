@@ -519,6 +519,31 @@ export function toggleQuote(bracket: Bracket): void {
 const LISTS = ['UL', 'OL'];
 const isList = (node: Node | null): node is HTMLElement => isElement(node) && LISTS.includes(node.tagName);
 
+/**
+ * Puts every list that stands directly in a list where HTML wants it: in the
+ * item before it. Programs that share documents write it the other way, and a
+ * screen reader then loses which item the inner list belongs to. With no item
+ * before it there is nothing to belong to, so it loses the level instead.
+ */
+export function nestLists(root: ParentNode): void {
+  // Outermost first, so the list above is already in its place.
+  for (const list of Array.from(root.querySelectorAll<HTMLElement>('ul > ul, ul > ol, ol > ul, ol > ol'))) {
+    const outer = list.parentElement!;
+    let before = list.previousElementSibling;
+    while (before && before.tagName !== 'LI') before = before.previousElementSibling;
+    const last = before?.lastElementChild ?? null;
+    if (isList(last) && last.tagName === list.tagName && !last.nextSibling) {
+      last.append(...childrenOf(list));
+      list.remove();
+    } else if (before) before.append(list);
+    else if (outer.tagName === list.tagName) unwrap(list);
+    else {
+      outer.before(list);
+      if (outer.children.length === 0) outer.remove();
+    }
+  }
+}
+
 /** Lifts an item one level: into the list above, or out to a paragraph. */
 function outdentItem(item: HTMLElement, root: HTMLElement): void {
   const list = item.parentElement;

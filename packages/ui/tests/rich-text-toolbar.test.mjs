@@ -35,6 +35,18 @@ for (const engine of engines) {
       await page.waitForTimeout(40);
     };
 
+    test('all tools fit in one row of an editor\'s main column', async () => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      for (const locale of ['en', 'fr']) {
+        await openEditor(page, '<p>one</p>', undefined, locale);
+        // 760 px of column, less the card's own padding and line.
+        await page.evaluate(() => { document.getElementById('app').style.width = '726px'; });
+        const tools = await page.locator('.df-rte__toolbar [data-tool]').evaluateAll((found) =>
+          found.map((entry) => entry.getBoundingClientRect()).map(({ top, right }) => [Math.round(top), Math.round(right)]));
+        assert.equal(new Set(tools.map(([top]) => top)).size, 1, `${locale}: ${JSON.stringify(tools)}`);
+      }
+    });
+
     test('a quote is one of the styles, and another style ends it', async () => {
       await openEditor(page, '<p>one</p><p>two</p>');
       await caretIn('p');
