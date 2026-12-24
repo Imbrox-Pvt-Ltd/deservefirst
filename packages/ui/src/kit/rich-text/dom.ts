@@ -77,7 +77,7 @@ function rename(element: HTMLElement, tag: string): HTMLElement {
 }
 
 /** Nothing in it a person would see, markers aside. */
-export function isEmptyBlock(element: Element): boolean {
+export function isEmptyBlock(element: Element | DocumentFragment): boolean {
   return (
     (element.textContent ?? '').replace(/\u200b/g, '') === '' &&
     !element.querySelector(`img, hr, table, li, [${EMBED_ATTRIBUTE}]`)
@@ -658,10 +658,15 @@ const parse = (root: HTMLElement, html: string): DocumentFragment => {
 export function ensureTail(root: HTMLElement): void {
   const last = root.lastElementChild;
   if (!last || (BLOCK_TAGS.has(last.tagName) && !last.querySelector(`[${EMBED_ATTRIBUTE}]`))) return;
-  const tail = root.ownerDocument.createElement('p');
-  tail.setAttribute(TAIL_ATTRIBUTE, '');
-  tail.append(root.ownerDocument.createElement('br'));
-  root.append(tail);
+  root.append(emptyLine(root));
+}
+
+/** A line to type into, which is not content until something is typed. */
+function emptyLine(root: HTMLElement): HTMLElement {
+  const line = root.ownerDocument.createElement('p');
+  line.setAttribute(TAIL_ATTRIBUTE, '');
+  line.append(root.ownerDocument.createElement('br'));
+  return line;
 }
 
 /**
@@ -695,6 +700,15 @@ export function insertHtml(root: HTMLElement, range: Range, html: string): Range
         while (at.parentNode !== block) at = at.parentNode as Node;
         if (at !== start) isolate(start, at as HTMLElement);
         (at as ChildNode).before(...nodes);
+        // Behind a video there is nowhere to type, unless words follow in the same cell.
+        const rest = root.ownerDocument.createRange();
+        rest.setStartAfter(end);
+        rest.setEnd(block, block.childNodes.length);
+        if (!firstCell && isEmptyBlock(rest.cloneContents())) {
+          const line = emptyLine(root);
+          (at as ChildNode).before(line);
+          line.prepend(start, end);
+        }
       } else {
         start.before(...nodes);
       }
@@ -716,13 +730,16 @@ export function insertHtml(root: HTMLElement, range: Range, html: string): Range
       target = target.lastChild as Node;
     }
     const holdsText = isElement(target) && BLOCK_TAGS.has(target.tagName) && !isEmptyBlock(target);
-    if (isEmptyBlock(tail) && (tail.nextElementSibling || holdsText)) {
+    // A list, a table or another video has no place for a caret at its start.
+    const next = tail.nextElementSibling;
+    const nextLine = next && PLAIN_BLOCKS.has(next.tagName) && !next.querySelector(`[${EMBED_ATTRIBUTE}]`) ? next : null;
+    if (isEmptyBlock(tail) && (nextLine || holdsText)) {
       if (holdsText) (target as HTMLElement).append(start, end);
-      else tail.nextElementSibling!.prepend(start, end);
+      else nextLine!.prepend(start, end);
       tail.remove();
     } else {
-      // Left at the very end only to type into; it is not content until used.
-      if (isEmptyBlock(tail) && !tail.nextElementSibling) tail.setAttribute(TAIL_ATTRIBUTE, '');
+      // Left only to type into; it is not content until used.
+      if (isEmptyBlock(tail)) tail.setAttribute(TAIL_ATTRIBUTE, '');
       fill(tail);
     }
     ensureTail(root);

@@ -96,6 +96,8 @@ export function RichTextEditor({
   /** An input method is building a word: the caret moves, but nobody moved it. */
   const composing = useRef(false);
   const image = useRef<HTMLImageElement | null>(null);
+  /** A dialog has been answered, and its answer is not carried out yet. */
+  const leaving = useRef(false);
 
   const [state, setState] = useState<EditorState>(IDLE_STATE);
   const [steps, setSteps] = useState({ undo: false, redo: false });
@@ -202,14 +204,18 @@ export function RichTextEditor({
   const edit = (operate: (bracket: Bracket) => void) => {
     const root = surface.current;
     if (!root || disabled) return;
-    select(withBracket(root, target(), operate));
+    const range = target();
+    history.current.place(root, range);
+    select(withBracket(root, range, operate));
     commit(false);
   };
 
   const insert = (html: string) => {
     const root = surface.current;
     if (!root || disabled || html === '') return;
-    select(insertHtml(root, target(), toEditable(html, embedLabel)));
+    const range = target();
+    history.current.place(root, range);
+    select(insertHtml(root, range, toEditable(html, embedLabel)));
     commit(false);
   };
 
@@ -613,11 +619,17 @@ export function RichTextEditor({
    * A closing dialog gives focus back to where it was. Where a click on a tool
    * leaves focus in the text, that is the text, and the browser puts the caret
    * at its start. So the place is held here and put back first.
+   *
+   * A picker says what was chosen and then that it has closed. Only the first
+   * counts: the second would put the caret back in front of what was inserted.
    */
   const afterDialog = (act: () => void) => {
+    if (leaving.current) return;
+    leaving.current = true;
     const held = lastRange.current?.cloneRange();
     setDialog(null);
     requestAnimationFrame(() => {
+      leaving.current = false;
       const root = surface.current;
       if (!root) return;
       if (held && root.contains(held.commonAncestorContainer)) {

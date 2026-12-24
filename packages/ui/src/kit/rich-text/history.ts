@@ -74,6 +74,16 @@ export class EditHistory {
     return true;
   }
 
+  /**
+   * Notes where the caret stands just before an edit, so that undoing the edit
+   * returns there and not to where the last one ended.
+   */
+  place(root: HTMLElement, range: Range): void {
+    // Neighbouring texts are one once a snapshot is read back.
+    root.normalize();
+    if (this.entries[this.index]?.html === root.innerHTML) this.entries[this.index] = this.take(root, range);
+  }
+
   /** Puts back the step before (-1) or after (1), and returns its selection. */
   move(root: HTMLElement, direction: -1 | 1): Range | null {
     const entry = this.entries[this.index + direction];
