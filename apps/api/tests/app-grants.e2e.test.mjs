@@ -174,7 +174,8 @@ test('a personal token follows its person; a lasting one belongs to the store', 
   for (const [method, path] of [
     ['GET', '/content/pages?limit=1'], ['GET', '/apps/installations/self/webhooks'], ['DELETE', '/apps/installations/self'],
   ]) {
-    assert.deepEqual(refusal(await online(method, path)), lacks('store.read'), path);
+    // Ended with the person's sessions, and not only without rights.
+    assert.equal((await online(method, path)).status, 401, path);
   }
   assert.equal((await writePage(offline)).status, 201);
 });
