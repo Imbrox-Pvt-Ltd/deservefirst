@@ -11,7 +11,7 @@
  * Layer: web.
  */
 
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import {
@@ -22,6 +22,7 @@ import {
   Card,
   IndexTable,
   InlineStack,
+  Modal,
   Page,
   Text,
   useTranslate,
@@ -29,6 +30,8 @@ import {
 
 import { removeStaff } from '../app/actions/partners';
 import type { PartnerStaffDto } from '../lib/types';
+import { useFormWork } from './platform/use-form-work';
+import { useRefusalFocus } from './use-refusal-focus';
 
 /**
  * Keys, not sentences.
@@ -46,24 +49,29 @@ const ROLE_MEANS: Record<PartnerStaffDto['role'], string> = {
 export interface PartnerTeamProps {
   readonly partnerId: string;
   readonly staff: readonly PartnerStaffDto[];
+  /** Only an owner of the organization may change who works there. */
+  readonly canManage: boolean;
 }
 
-export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
+export function PartnerTeam({ partnerId, staff, canManage }: PartnerTeamProps) {
   const t = useTranslate();
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [pending, work] = useFormWork(setError);
+  const reason = useRefusalFocus(error, pending);
+  /** Whom somebody asked to remove and has not confirmed. */
+  const [leaving, setLeaving] = useState<PartnerStaffDto | null>(null);
+  const named = (member: PartnerStaffDto) => member.name ?? member.email ?? member.userId;
 
-  const run = (action: () => Promise<{ ok: boolean; error?: string }>) =>
-    startTransition(async () => {
-      setError(null);
-      const result = await action();
-      if (!result.ok) {
-        setError(result.error ?? t('team.failed'));
-        return;
-      }
-      router.refresh();
+  const remove = (member: PartnerStaffDto) => {
+    setLeaving(null);
+    setError(null);
+    work(async () => {
+      const result = await removeStaff(partnerId, member.id);
+      if (result.ok) router.refresh();
+      else setError(result.error ?? t('team.failed'));
     });
+  };
 
   const listed = staff.filter((member) => member.status !== 'removed');
 
@@ -71,12 +79,14 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
     <Page title={t('team.title')}>
     <BlockStack gap="400">
       {error ? (
-        <Banner tone="critical" title={t('team.failed')}>
-          <Text as="p">{error}</Text>
-        </Banner>
+        <div ref={reason} tabIndex={-1}>
+          <Banner tone="critical" title={t('team.failed')}>
+            <Text as="p">{error}</Text>
+          </Banner>
+        </div>
       ) : null}
 
-      <Card>
+      <Card padding="0">
         <IndexTable
           resourceName={{ singular: t('partner.list.person'), plural: t('partner.list.person.plural') }}
           itemCount={listed.length}
@@ -97,7 +107,7 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
                         neither — a team screen listing UUIDs cannot tell you
                         who is on your team, which is its entire job. */}
                     <Text as="span" fontWeight="medium">
-                      {member.name ?? member.email ?? member.userId}
+                      {named(member)}
                     </Text>
                     {member.status === 'invited' ? <Badge tone="warning">{t('team.invited')}</Badge> : null}
                   </InlineStack>
@@ -123,12 +133,12 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
                   <Text as="span" tone="subdued" variant="bodySm">
                     {t('team.owner.transfer')}
                   </Text>
-                ) : (
+                ) : !canManage ? null : (
                   <Button
                     variant="tertiary"
                     tone="critical"
                     disabled={pending}
-                    onClick={() => run(() => removeStaff(partnerId, member.id))}
+                    onClick={() => setLeaving(member)}
                   >
                     {t('team.remove')}
                   </Button>
@@ -150,6 +160,21 @@ export function PartnerTeam({ partnerId, staff }: PartnerTeamProps) {
         </BlockStack>
       </Card>
     </BlockStack>
+    <Modal
+      open={leaving !== null}
+      destructive
+      title={t('team.remove.title', { name: leaving ? named(leaving) : '' })}
+      onClose={() => setLeaving(null)}
+      secondaryAction={{ content: t('team.remove.cancel'), onAction: () => setLeaving(null) }}
+      primaryAction={{
+        content: t('team.remove'),
+        onAction: () => {
+          if (leaving) remove(leaving);
+        },
+      }}
+    >
+      <Text as="p">{t('team.remove.body')}</Text>
+    </Modal>
     </Page>
   );
 }

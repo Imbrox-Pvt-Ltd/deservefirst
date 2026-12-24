@@ -25,6 +25,7 @@ import {
   enumLabel,
   InlineStack,
   Link,
+  Modal,
   Page,
   Select,
   Text,
@@ -142,6 +143,8 @@ export function OrganizationDetails({
 
   /** Which role the one form is currently editing, or null when creating. */
   const [editing, setEditing] = useState<string | null>(null);
+  /** The role somebody asked to delete and has not confirmed. */
+  const [deleting, setDeleting] = useState<RoleDto | null>(null);
 
   const edited = orgRoles.find((role) => role.id === editing);
   useUnsavedChanges(
@@ -191,6 +194,8 @@ export function OrganizationDetails({
   const discardRole = (roleId: string) =>
     startTransition(async () => {
       setError(null);
+      // A refusal is said on the page, which has the reason's place.
+      setDeleting(null);
       const result = await deleteRole(profile.id, roleId);
       if (!result.ok) {
         setError(result.error ?? t('organization.roles.failed'));
@@ -489,7 +494,7 @@ export function OrganizationDetails({
                           ? t('organization.roles.cancelEdit')
                           : t('organization.roles.edit')}
                       </Button>
-                      <Button size="slim" loading={pending} onClick={() => discardRole(role.id)}>
+                      <Button size="slim" loading={pending} onClick={() => setDeleting(role)}>
                         {t('organization.roles.delete')}
                       </Button>
                     </>
@@ -577,6 +582,22 @@ export function OrganizationDetails({
           </BlockStack>
         </Card>
       </BlockStack>
+
+      <Modal
+        open={deleting !== null}
+        destructive
+        title={t('organization.roles.delete.title', { name: deleting?.name ?? '' })}
+        onClose={() => setDeleting(null)}
+        secondaryAction={{ content: t('organization.roles.cancelEdit'), onAction: () => setDeleting(null) }}
+        primaryAction={{
+          content: t('organization.roles.delete'),
+          onAction: () => {
+            if (deleting) discardRole(deleting.id);
+          },
+        }}
+      >
+        <Text as="p">{t('organization.roles.delete.body')}</Text>
+      </Modal>
     </Page>
   );
 }

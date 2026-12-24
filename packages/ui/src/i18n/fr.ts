@@ -31,6 +31,8 @@ export const FR: Catalogue = {
   'organization.roles.title': 'Rôles',
   'organization.roles.create': 'Créer un rôle',
   'organization.roles.delete': 'Supprimer',
+  'organization.roles.delete.title': 'Supprimer le rôle « {name} » ?',
+  'organization.roles.delete.body': 'Il ne pourra plus être attribué à personne. Cette action est irréversible.',
   'organization.roles.builtIn': 'Intégré',
   'richtext.toolbar': 'Mise en forme',
   'richtext.placeholder': 'Écrivez votre texte…',
@@ -1810,24 +1812,19 @@ export const FR: Catalogue = {
   'product.seo.save': 'Enregistrer la fiche de recherche',
   'product.seo.saved': 'Fiche de recherche enregistrée',
   'product.seo.failed': 'Impossible d’enregistrer la fiche de recherche.',
-  'partnerStores.title': 'Boutiques clientes',
-  'partnerStores.title.own': 'Vos boutiques',
   'partnerStores.empty.title': 'Aucune boutique cliente',
   'partnerStores.empty.title.own': 'Vous n’avez pas encore de boutique',
-  'partnerStores.empty.body': 'Créez une boutique de développement ci-dessous pour travailler.',
   'partnerStores.builtByYou': 'Vous avez créé cette boutique',
   'partnerStores.open': 'Ouvrir',
-  'partnerStores.failed': 'Impossible de terminer',
   'partnerStores.dev.title': 'Créer une boutique de développement',
   'partnerStores.dev.body':
     'La vôtre, sans rien demander à personne.',
   'partnerStores.dev.action': 'Créer la boutique de développement',
+  'partnerStores.dev.cancel': 'Annuler',
   'partnerStores.dev.name': 'Nom de la boutique',
   'partnerStores.dev.address': 'Adresse',
   'partnerStores.dev.address.help':
     'Lettres minuscules, chiffres et tirets. C’est l’URL de la boutique.',
-  'partnerStores.ask.title':
-    'Travailler avec des clients',
   'partnerStores.ask.notOffered':
     'Travailler dans la boutique d’un client et transférer une boutique à un client ne sont pas encore possibles. Vos propres boutiques ne sont pas concernées.',
   'partnerStores.status.notUsable':
@@ -2640,6 +2637,10 @@ export const FR: Catalogue = {
    * pour deux raisons. D’abord le genre : le participe s’accorde avec la
    * personne invitée, ce que le standard du projet refuse (voir
    * `members.status.*` et `organization.users.removed.body`). Ensuite le sens :
+  'team.remove.title': 'Retirer {name} de cette équipe ?',
+  'team.remove.body':
+    'Cette personne perd immédiatement l’accès à cette organisation partenaire et à toutes ses boutiques.',
+  'team.remove.cancel': 'Annuler',
    * « compte invité » se lit en français comme un compte d’invité, c’est-à-dire
    * l’inverse de ce qui est décrit. « Invitation envoyée » nomme l’invitation,
    * s’accorde avec elle, et dit exactement ce qui s’est passé — le même mot que
@@ -4941,10 +4942,9 @@ export const FR: Catalogue = {
   'partnerStores.reach.full': 'Toute la boutique',
   'partnerStores.reach.one': '1 autorisation',
   'partnerStores.reach.many': '{count} autorisations',
-  'developer.stores.empty': 'Rien pour l’instant',
-  'developer.stores.empty.dev':
-    'Les boutiques que vous créez pour développer et tester apparaissent ici. Créez-en une ci-dessous.',
-  'developer.stores.empty.collaborations': 'Les boutiques de vos clients apparaissent ici. Travailler dans la boutique d’un client n’est pas encore possible.',
+  'developer.stores.empty.dev': 'Créez-en une pour développer et tester.',
+  'developer.stores.empty.collaborations':
+    'Les boutiques des clients avec qui vous travaillez apparaissent ici.',
   'partner.search.help':
     'Saisissez au moins {min} caractères. La recherche porte sur les boutiques où vous travaillez, les applications que vous publiez et les catalogues que vous proposez.',
   'partner.search.none': 'Aucun résultat pour « {term} »',

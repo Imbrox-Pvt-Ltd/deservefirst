@@ -1587,6 +1587,8 @@ export const EN: Catalogue = {
   'organization.roles.notYours': 'you do not have this yourself in every store',
   'organization.roles.create': 'Create role',
   'organization.roles.delete': 'Delete',
+  'organization.roles.delete.title': 'Delete the role “{name}”?',
+  'organization.roles.delete.body': 'Nobody can be given it afterwards. This cannot be undone.',
   'organization.roles.edit': 'Edit',
   'organization.roles.cancelEdit': 'Cancel',
   'organization.roles.save': 'Save role',
@@ -1899,24 +1901,19 @@ export const EN: Catalogue = {
   // for, plus the two ways it gets access: a development store it builds and
   // hands over, or a request a merchant approves. The handover copy carries the
   // consequence, because "hand to client" sounds reversible and is not.
-  'partnerStores.title': 'Client stores',
-  'partnerStores.title.own': 'Your stores',
   'partnerStores.empty.title': 'No client stores yet',
   'partnerStores.empty.title.own': 'You have no stores yet',
-  'partnerStores.empty.body': 'Create a development store below to build in.',
   'partnerStores.builtByYou': 'You built this store',
   'partnerStores.open': 'Open',
-  'partnerStores.failed': 'Could not complete that',
   'partnerStores.dev.title': 'Build a development store',
   'partnerStores.dev.body':
     'Yours to work in without asking anybody.',
   'partnerStores.dev.action': 'Create development store',
+  'partnerStores.dev.cancel': 'Cancel',
   'partnerStores.dev.name': 'Store name',
   'partnerStores.dev.address': 'Address',
   'partnerStores.dev.address.help':
     'Lowercase letters, digits and hyphens. This is the store’s URL.',
-  'partnerStores.ask.title':
-    'Working with clients',
   'partnerStores.ask.notOffered':
     'Working in a client’s store, and handing a store over to a client, are not available yet. Your own stores are not affected.',
   'partnerStores.status.notUsable':
@@ -3083,6 +3080,10 @@ export const EN: Catalogue = {
    * name, or metaobject type handle is NOT here and must never be
    * (**B67-003**): the handle a merchant typed has to read identically in
    * every locale or they cannot match the badge to what they named.
+  'team.remove.title': 'Remove {name} from this team?',
+  'team.remove.body':
+    'They lose this partner organization and every store that belongs to it, at once.',
+  'team.remove.cancel': 'Cancel',
    *
    * Keys are camelCase wherever the wire value is hyphenated or underscored
    * (`on-hold` → `onHold`, `client_transfer` → `clientTransfer`). `KEY_SHAPED`
@@ -5134,10 +5135,9 @@ export const EN: Catalogue = {
   'partnerStores.reach.full': 'Everything in the store',
   'partnerStores.reach.one': '1 permission',
   'partnerStores.reach.many': '{count} permissions',
-  'developer.stores.empty': 'Nothing here yet',
-  'developer.stores.empty.dev':
-    'Stores you create to build and test in appear here. Create one below.',
-  'developer.stores.empty.collaborations': 'Stores of your clients appear here. Working in a client’s store is not available yet.',
+  'developer.stores.empty.dev': 'Create one to build and test in.',
+  'developer.stores.empty.collaborations':
+    'Stores of clients you work with appear here.',
   'partner.search.help':
     'Type at least {min} characters. This looks through the stores you work on, the apps you publish and the catalogs you offer.',
   'partner.search.none': 'Nothing matches “{term}”',
