@@ -28,14 +28,21 @@ let pool;
 let owner;
 let crowd;
 
+const opened = new Set();
+/** The link in a letter not read before. It may be sent after the answer. */
 const letterTo = async (email, path) => {
-  const { data } = await owner('GET', '/dev/mail?limit=100');
-  const letter = data.messages.find((entry) => {
-    const text = JSON.stringify(entry);
-    return text.includes(email) && text.includes(`${path}?token=`);
-  });
-  assert.ok(letter, `no ${path} letter to ${email}`);
-  return /token=([A-Za-z0-9_-]+)/.exec(JSON.stringify(letter))[1];
+  for (const until = Date.now() + 15_000; Date.now() < until; await new Promise((resolve) => setTimeout(resolve, 100))) {
+    const { data } = await owner('GET', '/dev/mail?limit=100');
+    const token = data.messages.map((entry) => JSON.stringify(entry))
+      .filter((text) => text.includes(email) && text.includes(`${path}?token=`))
+      .map((text) => /token=([A-Za-z0-9_-]+)/.exec(text)[1])
+      .find((found) => !opened.has(found));
+    if (token) {
+      opened.add(token);
+      return token;
+    }
+  }
+  return assert.fail(`no new ${path} letter to ${email}`);
 };
 
 const post = (path, body, cookie = null) => crowd.ask(cookie, 'POST', path, body);
