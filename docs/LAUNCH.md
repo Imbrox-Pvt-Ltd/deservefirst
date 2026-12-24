@@ -106,6 +106,10 @@ GRANT ALL ON blog_restore.* TO 'blog'@'127.0.0.1';
 (On a server with MySQL the programs are called `mysql` and `mysqldump`; with
 MariaDB, `mariadb` and `mariadb-dump`. Use the pair you have, in step 10 too.)
 
+MySQL 8 on another machine, reached without encryption, also needs
+`?allowPublicKeyRetrieval=true` at the end of `DATABASE_URL`. Use it only on a
+private network you trust. Neither MariaDB nor a database on this machine needs it.
+
 The API keeps up to 27 connections to it: 11 of its own and 4 for each of the
 four threads that make pages. That fits the usual limit of 151. `platform doctor`
 compares the two and says so when yours allows too few.

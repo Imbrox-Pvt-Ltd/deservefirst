@@ -151,6 +151,16 @@ export const mostConnections = (renderThreads: number): number =>
   API_CONNECTIONS + DIRECTORY_CONNECTIONS + renderThreads * (RENDER_THREAD_CONNECTIONS + DIRECTORY_CONNECTIONS);
 
 /**
+ * Whether MySQL 8 may send the key its password is locked with, when the
+ * connection is not encrypted. On this machine nobody stands between the two.
+ * Over a network somebody might, so an operator who trusts it says so in the
+ * address: `?allowPublicKeyRetrieval=true`. MariaDB never asks.
+ */
+export const mayAskForKey = (url: URL): boolean =>
+  ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname) ||
+  url.searchParams.get('allowPublicKeyRetrieval') === 'true';
+
+/**
  * Builds a pool from a connection URL. `namedPlaceholders` stays off: the
  * compiler emits positional `?` and mixing the two silently changes how
  * parameters bind.
@@ -168,6 +178,7 @@ export async function createMysqlPool(url: string, connections = API_CONNECTIONS
     user: decodeURIComponent(parsed.username),
     password: decodeURIComponent(parsed.password),
     database: parsed.pathname.replace(/^\//, ''),
+    allowPublicKeyRetrieval: mayAskForKey(parsed),
     waitForConnections: true,
     // Smaller for a test run only: many suites start an API of their own, and
     // together they would ask one server for more than it has.
