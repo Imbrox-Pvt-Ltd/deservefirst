@@ -325,6 +325,8 @@ test('the starter leads to the answer of a form, and to the field that is wrong'
 test('the starter answers a comment in its own words when a site keeps an older copy of the messages', async () => {
   const older = readFileSync(join(THEMES, 'tests/fixtures/starter-shipped/snippets/form-messages.liquid'), 'utf8');
   const own = Object.create(themeSource('seed-theme'), {});
+  // Not the engine kept for the theme as it is shipped.
+  own.reuseKey = undefined;
   own.read = async (path) =>
     path === 'snippets/form-messages.liquid' ? `${older}<p>Mine</p>` : themeSource('seed-theme').read(path);
   const { get, post } = siteOn(own);
@@ -343,7 +345,7 @@ test('the starter answers a comment in its own words when a site keeps an older 
 
   const contact = (await post('/contact', { form_type: 'contact', email: 'nope', body: 'Hello', return_to: '/pages/contact' })).html;
   assert.match(contact, /aria-describedby="contact-answer"/);
-  assert.match(said(contact, 'contact-answer'), /email[\s\S]*Mine/i, 'their own copy is still the one shown');
+  assert.equal(said(contact, 'contact-answer'), `${words.contact.errors.email} Mine`, 'their own copy is shown, with the words it asks for');
 });
 
 test('Folio says which field of a form is wrong, and only that one', async () => {
