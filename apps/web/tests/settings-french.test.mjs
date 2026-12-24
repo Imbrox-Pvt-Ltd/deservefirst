@@ -39,11 +39,14 @@ const customData = (view) => ({
     id: 'f1', owner: 'article', namespace: 'datum', key: 'datum', name: 'datum', description: 'datum',
     type: 'list.metaobject_reference', contentTypeId: 'authors', onStorefront: false, version: 1,
   }],
-  hidden: [{ id: 'f2', key: 'datum', name: 'datum', type: 'rating', records: 2 }],
+  hidden: [{ id: 'f2', key: 'datum', name: 'datum', type: 'rating', records: 2, published: 1 }],
+  erased: [{ id: 'e1', name: 'datum', records: 2, by: 'datum', at: '2026-01-02T03:04:05.000Z' }],
+  reaches: [{ id: 'f1', reach: 'live' }],
+  canPublish: false,
 });
 
 const screens = {
-  'new definition': ['CreateForm', { kind: 'metaobject-definition' }],
+  'new definition': ['content-types/NewTypeForm', { contentTypes: [] }],
   entry: ['MetaobjectEntryForm', {
     definition: { ...definition, settings: NEW_CONTENT_TYPE }, clock: { timeZone: 'UTC', locale: 'fr' }, rights: { manage: true, publish: true },
   }],
@@ -82,7 +85,7 @@ afterEach(() => unmount());
 for (const [name, [file, props]] of Object.entries(screens)) {
   test(`${name}: every word drawn has a French entry`, async () => {
     api(() => null);
-    unmount = await mount(element(source(`components/${file}.tsx`)[file], { handle: 'shop', ...props }));
+    unmount = await mount(element(source(`components/${file}.tsx`)[file.split('/').at(-1)], { handle: 'shop', ...props }));
     await act(() => {});
     const english = drawn()
       .filter((words) => /[a-z]{3}/i.test(words) && !words.includes('«') && !/datum|^\/policies\/$|^shop\./i.test(words));

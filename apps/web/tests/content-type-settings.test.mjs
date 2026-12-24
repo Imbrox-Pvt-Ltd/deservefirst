@@ -133,3 +133,31 @@ test('and they can still add a field, take that one away again, move fields and 
   await save();
   assert.deepEqual(sent().fields.map(({ name, description }) => [name, description]), [['photo', 'Square'], ['name', null], ['servings', null], ['Time', null]]);
 });
+
+const names = { locale: 'fr', locales: ['en', 'fr'], translatable: ['fr'], entries: [
+  { field: 'name', source: 'Recipes', value: '', outdated: false },
+  { field: 'fields.servings', source: 'servings', value: '', outdated: false },
+] };
+
+test('its names and those of its fields are translated on its own page', async () => {
+  api(() => names);
+  await open({ settings: { ...NEW_CONTENT_TYPE, translatable: true } }, { translations: names });
+  assert.deepEqual(one('TranslationsPanel').entries.map(({ field }) => field), ['name', 'fields.servings']);
+  await act(() => one('TranslationsPanel').onChange('fields.servings', 'Portions'));
+  await act(() => one('Button', ({ children }) => children === 'product.translations.save').onClick());
+  assert.deepEqual(sent(), { locale: 'fr', values: { 'fields.servings': 'Portions' } });
+});
+
+test('a type that is not translated offers no other language', async () => {
+  api(() => names);
+  await open({ settings: { ...NEW_CONTENT_TYPE, translatable: false } }, { translations: names });
+  assert.equal(all('TranslationsPanel').length, 0);
+});
+
+test('an entry that waits for its day is not called visible', async () => {
+  api(() => definition);
+  const entry = (id, status, publishedAt) => ({ id, handle: id, displayName: id, status, publishedAt, values: {}, version: 1 });
+  await open({}, { total: 3, entries: [entry('a', 'published', '2020-01-01T00:00:00Z'), entry('b', 'published', '2999-01-01T00:00:00Z'), entry('c', 'draft', null)] });
+  assert.deepEqual(all('Badge').map(({ children }) => children).filter((text) => String(text).startsWith('metaobject.status')),
+    ['metaobject.status.published', 'metaobject.status.scheduled', 'metaobject.status.draft']);
+});

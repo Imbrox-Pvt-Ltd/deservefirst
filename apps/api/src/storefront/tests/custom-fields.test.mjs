@@ -26,18 +26,23 @@ const entry = (id, fields, more = {}) => ({ id, handle: `${id}-handle`, type: 'p
 function context(fields, { entries = [], files = [] } = {}) {
   const asked = [];
   const budget = referenceBudget();
+  const batches = [];
   const from = (rows) => async (ids) => {
+    batches.push(ids.length);
     asked.push(...ids);
     return rows.filter(({ id }) => ids.includes(id));
   };
   return {
     asked,
+    batches,
+    budget,
     drops: createDropContext({
       currency: 'USD', locale: 'en', baseUrl: 'https://shop.example',
       load: {
         metafieldsOf: async (owner) => ({ custom: Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, { ...value, key }])), owner: { is: field('single_line_text_field', owner) } }),
         publishedEntries: followReferences(from(entries), budget),
         libraryFiles: followReferences(from(files), budget),
+        referenceBudget: () => budget,
       },
     }),
   };
@@ -83,7 +88,7 @@ test('a field that points at an entry gives the entry, and its fields', async ()
     { x: field('metaobject_reference', 'ann') },
     { entries: [ann, bob] },
   );
-  assert.equal(out, 'Ann <b>|ann-handle|person|Bob|Name of ann');
+  assert.equal(out, 'Ann <b>|ann-handle|person|Bob|<span class="metafield-metaobject_reference">Name of ann</span>');
 });
 
 test('an entry that may not be shown leaves no trace', async () => {
@@ -103,7 +108,7 @@ test('a list loops over those that may be shown, in order, and counts them', asy
     { x: field('list.metaobject_reference', ['bob', 'hidden', 'ann']) },
     { entries: people },
   );
-  assert.equal(out, 'bob,ann,2 true <ul><li>Name of bob</li><li>Name of ann</li></ul>');
+  assert.equal(out, 'bob,ann,2 true <ul class="metafield-metaobject_reference-array"><li class="metafield-metaobject_reference">Name of bob</li><li class="metafield-metaobject_reference">Name of ann</li></ul>');
 });
 
 test('a file is a picture or a link', async () => {
@@ -113,11 +118,11 @@ test('a file is a picture or a link', async () => {
   ];
   assert.equal(
     await render('{{ article.metafields.custom.x.value.width }} {{ article.metafields.custom.x | metafield_tag }}', { x: field('file_reference', 'pic') }, { files }),
-    '10 <img src="/files/a.png" alt="A &quot;cat&quot;" width="10" height="5" loading="lazy">',
+    '10 <img src="/files/a.png" alt="A &quot;cat&quot;" width="10" height="5" loading="lazy" class="metafield-file_reference">',
   );
   assert.equal(
     await render('{{ article.metafields.custom.x | metafield_tag }}', { x: field('file_reference', 'pdf') }, { files }),
-    '<a href="/files/a.pdf">a.pdf</a>',
+    '<a href="/files/a.pdf" class="metafield-file_reference">a.pdf</a>',
   );
   assert.equal(await render('[{{ article.metafields.custom.x | metafield_tag }}]', { x: field('file_reference', 'gone') }, { files }), '[]');
 });
@@ -130,6 +135,31 @@ test('entries that point at each other are followed only so far', async () => {
   assert.equal(await render(steps(FOLLOWED_REFERENCES.depth + 1), fields, { entries: [loop] }), 'no');
 });
 
+test('lists of entries inside lists of entries end where the page does, and the rest of it is there', async () => {
+  const ids = Array.from({ length: 120 }, (_, at) => `e${at}`);
+  // As large as a type may be: an entry met again must not be made again.
+  const wide = Object.fromEntries(Array.from({ length: 39 }, (_, at) => [`t${at}`, field('single_line_text_field', 'words')]));
+  const entries = ids.map((id) => entry(id, { ...wide, kin: field('list.metaobject_reference', ids, 'kin') }));
+  const nested = (levels) => {
+    const names = Array.from({ length: levels }, (_, at) => `x${at}`);
+    return names.map((name, at) => `{% for ${name} in ${at === 0 ? 'article.metafields.custom.x' : `x${at - 1}.kin`}.value %}`).join('')
+      + `.${'{% endfor %}'.repeat(levels)}`;
+  };
+  const page = async (levels) => {
+    const { drops, budget, batches } = context({ x: field('list.metaobject_reference', ids) }, { entries });
+    const out = await engine.render(`top ${nested(levels)} end`, { article: articleDrop(row, drops) });
+    assert.match(out, /^top [.]* end$/);
+    assert.deepEqual(batches, [120], 'all of them read at once, and once');
+    return { shown: out.length - 'top  end'.length, cut: [...budget.cut] };
+  };
+  assert.deepEqual(await page(1), { shown: 120, cut: [] });
+  assert.deepEqual(await page(2), { shown: 120 * 120, cut: [] });
+  const three = await page(3);
+  assert.deepEqual(three.cut, ['shown'], 'the editor is told which limit it was');
+  assert.ok(three.shown > 19_000 && three.shown <= FOLLOWED_REFERENCES.shown, String(three.shown));
+  assert.ok((await page(6)).cut.includes('shown'));
+});
+
 test('a page loads so many references and no more, each of them once', async () => {
   const seen = [];
   const budget = referenceBudget();
@@ -139,9 +169,9 @@ test('a page loads so many references and no more, each of them once', async () 
   }, budget);
   const ids = Array.from({ length: FOLLOWED_REFERENCES.perPage + 50 }, (_, at) => `e${at}`);
   await follow(ids.slice(0, FOLLOWED_REFERENCES.perPage));
-  assert.equal(budget.cut, false, 'exactly full leaves nothing out');
+  assert.equal(budget.cut.size, 0, 'exactly full leaves nothing out');
   assert.equal((await follow(ids)).length, FOLLOWED_REFERENCES.perPage);
-  assert.equal(budget.cut, true);
+  assert.deepEqual([...budget.cut], ['perPage']);
   assert.equal((await follow(['e0', 'e1', 'late'])).length, 2);
   assert.equal(seen.length, FOLLOWED_REFERENCES.perPage);
 });

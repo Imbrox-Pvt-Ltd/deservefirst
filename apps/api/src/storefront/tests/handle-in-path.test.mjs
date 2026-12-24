@@ -20,6 +20,13 @@ test('an address in any script names its page, post, entry and list', () => {
   assert.deepEqual([comments.blogHandle, comments.articleHandle, comments.articlePath], ['ブログ', '東京', sent('/blogs/ブログ/東京')]);
 });
 
+test('an old entry with a space in its handle is found at the address its list links to', () => {
+  assert.deepEqual(matchRoute(sent('/pages/authors/Ada Upper Case')), { pageType: 'metaobject', handle: 'Ada Upper Case', parentHandle: 'authors' });
+  assert.equal(properPath(sent('/pages/authors/Ada Upper Case')), null);
+  assert.equal(matchRoute('/pages/authors/a%2Fb').handle, 'a%2Fb');
+  assert.equal(matchRoute('/pages/a%20b').handle, 'a%20b');
+});
+
 test('an address already read is not read again', () => {
   const read = normaliseRedirectPath(sent('/pages/новости'));
   assert.equal(read, '/pages/новости');

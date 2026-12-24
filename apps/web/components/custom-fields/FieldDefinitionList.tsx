@@ -21,18 +21,24 @@ import { arrangeFields, saveFieldDefinition } from '../../app/actions/custom-fie
 import { attempt } from '../../lib/content-attempt';
 import { fieldPath } from '../../lib/custom-data-paths';
 import { useRefusalText, type Refusal } from '../content/SaveFrame';
+import { ErasedFields, type ErasedFieldDto } from './ErasedFields';
 import { HiddenFields, type HiddenFieldDto } from './HiddenFields';
+import { bringsBack } from './held-fields';
 
 export function FieldDefinitionList({
   handle,
   owner,
   fields,
   hidden,
+  erased,
+  canPublish,
 }: {
   readonly handle: string;
   readonly owner: FieldOwner;
   readonly fields: readonly CustomFieldDefinition[];
   readonly hidden: readonly HiddenFieldDto[];
+  readonly erased: readonly ErasedFieldDto[];
+  readonly canPublish: boolean;
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -105,22 +111,29 @@ export function FieldDefinitionList({
         <SettingsCard title={t('readyMade.fields')}>
           <BlockStack gap="300">
             <Text as="p" tone="subdued" variant="bodySm">{t('readyMade.fields.lead')}</Text>
-            {missing.map((field) => (
-              <InlineStack key={field.key} align="space-between" blockAlign="center" gap="200">
-                <InlineStack gap="200" blockAlign="center">
-                  <Text as="span">{t(`readyMade.field.${field.key}`)}</Text>
-                  <Badge>{t(`metaobject.fieldType.${field.type}`)}</Badge>
-                </InlineStack>
-                <Button size="slim" disabled={pending} accessibilityLabel={t('readyMade.add.named', { name: t(`readyMade.field.${field.key}`) })} onClick={() => add(field)}>
-                  {t('readyMade.add')}
-                </Button>
-              </InlineStack>
-            ))}
+            {missing.map((field) => {
+              const back = !canPublish && bringsBack(hidden, { ...field, namespace: DEFAULT_FIELD_NAMESPACE });
+              return (
+                <BlockStack key={field.key} gap="100">
+                  <InlineStack align="space-between" blockAlign="center" gap="200">
+                    <InlineStack gap="200" blockAlign="center">
+                      <Text as="span">{t(`readyMade.field.${field.key}`)}</Text>
+                      <Badge>{t(`metaobject.fieldType.${field.type}`)}</Badge>
+                    </InlineStack>
+                    <Button size="slim" disabled={pending || back} accessibilityLabel={t('readyMade.add.named', { name: t(`readyMade.field.${field.key}`) })} onClick={() => add(field)}>
+                      {t('readyMade.add')}
+                    </Button>
+                  </InlineStack>
+                  {back ? <Text as="p" tone="subdued" variant="bodySm">{t('customField.held.back')}</Text> : null}
+                </BlockStack>
+              );
+            })}
           </BlockStack>
         </SettingsCard>
       ) : null}
 
-      <HiddenFields from={{ owner }} fields={hidden} />
+      <HiddenFields from={{ owner }} fields={hidden} held={canPublish ? false : 'filled'} />
+      <ErasedFields erased={erased} />
     </BlockStack>
   );
 }

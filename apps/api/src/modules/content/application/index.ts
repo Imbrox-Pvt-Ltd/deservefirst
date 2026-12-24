@@ -107,21 +107,23 @@ import { CONTENT_EVENTS } from '../events';
 import { publishNotAllowed } from './blog-post-service';
 import {
   entryIdentity, NO_EXTRAS, NO_INDEX, typeIdentity,
-  type EntryExtras, type EntryRevision, type FieldIndex, type PageAddresses,
+  type EntryExtras, type EntryRevision, type FieldErasure, type FieldIndex, type PageAddresses,
 } from './content-type-ports';
 import { assertMayChangeEntry, type EntryActor, type entryReach } from './entry-live';
-import { changesWhatReadersSee, typeReach } from './type-live';
+import { assertMayReshape, changesWhatReadersSee } from './type-live';
 import { movedKeys, restoredValues, sameValue, valuesMoved, versionValues } from './entry-versions';
 import { cleanTranslatedBody, cleanTranslatedHandle } from './body';
 import { mergeListing } from './menu-blog-service';
 import { eachOf, type BulkResult } from './bulk';
 import { rememberHandle, type EarlierHandlesPort } from './earlier-handles';
+import { typeTexts } from './entry-page-service';
 
 export { type BulkResult } from './bulk';
 
 const shown = (page: Page): ContentToShow => ({
   body: page.body,
   hasImage: false,
+  hasTemplate: page.templateSuffix !== null,
   visibility: page.status === 'published' ? 'visible' : page.scheduledAt ? 'scheduled' : 'hidden',
 });
 
@@ -1348,7 +1350,9 @@ export class MetaobjectService {
     const saved = await this.extras.index.typeChanged(id, () =>
       retyped.length > 0 ? this.retype(next, expectedVersion, retyped) : this.definitions.update(next, expectedVersion),
     );
-    if (current.settings.listTitle !== saved.settings.listTitle) await this.extras.languages.outdated('type', id, ['listTitle']);
+    const said = typeTexts(saved);
+    const reworded = [...typeTexts(current)].filter(([key, words]) => said.get(key) !== words).map(([key]) => key);
+    if (reworded.length > 0) await this.extras.languages.outdated('type', id, reworded);
     await this.toolkit.emit(CONTENT_EVENTS.definitionUpdated, {
       ...typeIdentity(saved),
       previousAddress: current.settings.address,
@@ -1375,7 +1379,7 @@ export class MetaobjectService {
 
   /** Asked before anything readers would see of a type is changed or destroyed. */
   async assertMayChangeType(id: string, actor: PublishRight): Promise<void> {
-    if (!mayPublish(actor)) assertMayChangeLive(actor, typeReach(await this.reachOfType(id)));
+    await assertMayReshape(actor, () => this.reachOfType(id));
   }
 
   private async retype(
@@ -1413,13 +1417,22 @@ export class MetaobjectService {
    * Destroys what a removed field still holds. Asked with the number of entries
    * somebody was shown. No theme and no index sees a hidden field, so neither is told.
    */
+  /** Which removed fields had their values destroyed, by whom and when. */
+  async fieldErasures(id: string): Promise<readonly FieldErasure[]> {
+    await this.getDefinition(id);
+    return this.extras.erasures.of([id]);
+  }
+
   async eraseHiddenField(id: string, key: string, recordsSeen: number, actor: PublishRight): Promise<void> {
     const definition = await this.getDefinition(id);
-    if (!definition.hiddenFields.some((field) => field.key === key)) throw new ContentNotFoundError('removed field', key);
+    const field = definition.hiddenFields.find((one) => one.key === key);
+    if (!field) throw new ContentNotFoundError('removed field', key);
     await this.assertMayChangeType(id, actor);
     const count = await this.entries.countHolding(id, key);
     if (count !== recordsSeen) throw heldByOthers(count);
 
+    // Written down first: nothing may be destroyed without a trace of who did it.
+    await this.extras.erasures.record(id, field.name, count);
     // The values first: a field still listed can be erased again, one no longer listed cannot.
     await this.entries.eraseValues(id, key);
     await this.definitions.update(

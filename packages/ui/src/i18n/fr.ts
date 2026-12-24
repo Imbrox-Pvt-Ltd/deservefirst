@@ -691,6 +691,7 @@ export const FR: Catalogue = {
   'metaobject.field.add': 'Ajouter un champ',
   'metaobject.field.name': 'Nom',
   'metaobject.field.key': 'Clé',
+  'metaobject.field.key.shape': 'Lettres minuscules, chiffres et tirets bas',
   'metaobject.field.key.fixed': 'Fixe une fois enregistré',
   'metaobject.field.required': 'Obligatoire',
   'metaobject.entries': 'Entrées',
@@ -736,9 +737,9 @@ export const FR: Catalogue = {
   'appScope.write_products.label': 'Gérer les produits',
   'appScope.write_products.description': 'Créer et modifier des produits, des variantes et des collections.',
   'appScope.read_content.label': 'Voir le contenu',
-  'appScope.read_content.description': 'Lire les pages et les entrées de métaobjets.',
+  'appScope.read_content.description': 'Lire les pages et les entrées des types de contenu.',
   'appScope.write_content.label': 'Gérer le contenu',
-  'appScope.write_content.description': 'Créer et modifier des pages et des entrées de métaobjets.',
+  'appScope.write_content.description': 'Créer et modifier des pages et des entrées de types de contenu.',
   'appScope.read_metaobjects.label': 'Voir les entrées',
   'appScope.read_metaobjects.description': 'Lire les entrées, brouillons compris.',
   'appScope.write_metaobjects.label': 'Gérer les entrées',
@@ -974,7 +975,7 @@ export const FR: Catalogue = {
   'nav.store.discounts': 'Réductions',
   'nav.store.content': 'Contenu',
   'nav.store.pages': 'Pages',
-  'nav.store.metaobjects': 'Métaobjets',
+  'nav.store.metaobjects': 'Types de contenu',
   'nav.store.allContentTypes': 'Tous les types de contenu',
   'nav.store.files': 'Fichiers',
   'nav.store.menus': 'Menus',
@@ -1038,7 +1039,7 @@ export const FR: Catalogue = {
   'segments.add': 'Créer un segment',
   'companies.add': 'Ajouter une entreprise',
   'purchaseOrders.add': 'Créer un bon de commande',
-  'metaobjects.add': 'Ajouter une définition de métaobjet',
+  'metaobjects.add': 'Ajouter un type de contenu',
   'pages.column.title': 'Titre',
   'pages.column.status': 'Visibilité',
   'pages.views.published': 'Publiées',
@@ -1387,7 +1388,7 @@ export const FR: Catalogue = {
   'files.used.collection': 'Collection',
   'files.used.theme': 'Thème',
   'files.used.blog': 'Blog',
-  'files.used.metaobject': 'Entrée de métaobjet',
+  'files.used.metaobject': 'Entrée',
   'files.used.preferences': 'Préférences de la boutique en ligne',
   'files.used.other': 'Autre contenu',
   'files.deleteFiles': 'Supprimer les fichiers',
@@ -1548,8 +1549,13 @@ export const FR: Catalogue = {
   'themes.editor.needs.article': 'Créez un article de blog pour le voir ici.',
   'themes.editor.needs.entry': 'Publiez une entrée d’un type de contenu qui a des pages pour la voir ici.',
   'themes.editor.needs.create': 'Créer',
-  'themes.editor.referencesCut':
-    'Cette page demande plus d’entrées et de fichiers qu’elle ne peut en afficher. Elle en affiche {max} au plus, seulement le début d’une longue liste sans pagination, et les entrées contenues dans d’autres jusqu’à {depth} niveaux. Les visiteurs voient la même chose.',
+  'themes.editor.referencesCut': 'Cette page affiche moins que ce que son thème demande. Les visiteurs voient la même chose.',
+  'themes.editor.referencesCut.perPage': 'Elle affiche au plus {max} entrées et fichiers différents.',
+  'themes.editor.referencesCut.depth': 'Elle suit les entrées contenues dans d’autres jusqu’à {max} niveaux.',
+  'themes.editor.referencesCut.shown':
+    'Ses listes affichent au plus {max} éléments ensemble, et un élément compte chaque fois qu’il est affiché.',
+  'themes.editor.referencesCut.unpaged': 'Une liste sans pagination affiche ses {max} premières entrées.',
+  'themes.editor.referencesCut.named': 'Elle cherche au plus {max} entrées et {max} types de contenu par leur nom.',
   'themes.editor.hiddenSample': 'Vous seul voyez cet élément. Il n’est pas encore publié.',
   'themes.publishAnyway': 'Publier quand même',
   'themes.error.hasErrors': 'Certaines parties de ce thème ne peuvent pas s’afficher',
@@ -2907,8 +2913,9 @@ export const FR: Catalogue = {
   'companies.status.closed': 'Fermée',
 
   // « entrée » — féminin (voir `metaobject.entriesUsing.one`).
-  'metaobject.status.draft': 'Brouillon',
-  'metaobject.status.published': 'Publiée',
+  'metaobject.status.scheduled': 'Programmée',
+  'metaobject.status.draft': 'Masquée',
+  'metaobject.status.published': 'Visible',
 
   // « collection » — féminin.
   'collections.type.manual': 'Manuelle',
@@ -4134,7 +4141,7 @@ export const FR: Catalogue = {
   // --- settings and content types: words that used to arrive in English ---
   'field.required': '{label} (obligatoire)',
   'createForm.cancel': 'Annuler',
-  'createForm.metaobject-definition.submit': 'Enregistrer la définition',
+  'createForm.metaobject-definition.submit': 'Enregistrer le type de contenu',
   'createForm.metaobject-definition.name': 'Nom',
   'createForm.metaobject-definition.name.example': 'Auteur',
   'createForm.metaobject-definition.type': 'Type',
@@ -4155,11 +4162,9 @@ export const FR: Catalogue = {
   'metaobject.type.delete.none': 'Il n’a aucune entrée. Cette action est définitive.',
   'metaobject.type.delete.one': 'Son unique entrée est supprimée avec lui. Cette action est définitive.',
   'metaobject.type.delete.many': 'Ses {count} entrées sont supprimées avec lui. Cette action est définitive.',
-  'metaobject.takeDown.title': 'Dépublier cette entrée ?',
-  'metaobject.takeDown.body':
-    'Les visiteurs ne la verront plus dans les contenus ci-dessous. La publier à nouveau la fera réapparaître.',
-  'metaobject.takeDown.unknown':
-    'Son utilisation n’a pas pu être lue. Les visiteurs ne la verront plus nulle part. La publier à nouveau la fera réapparaître.',
+  'metaobject.takeDown.title': 'Masquer cette entrée ?',
+  'metaobject.takeDown.body': 'Les visiteurs ne la verront plus dans les contenus ci-dessous. La rendre visible à nouveau la rétablit.',
+  'metaobject.takeDown.unknown': 'Son utilisation n’a pas pu être lue. Les visiteurs ne la verront plus nulle part. La rendre visible à nouveau la rétablit.',
   'page.seo.count': '{used} caractères sur {max} environ',
   'page.seo.noDescription': 'Aucune description. Les moteurs de recherche en choisiront une.',
   'settings.customData.lead': 'Les métaobjets sont des types de contenu que vous définissez vous-même : un auteur, une recette, un événement.',
@@ -4311,6 +4316,8 @@ export const FR: Catalogue = {
   'entryImport.error.nothingToUndo': 'Cet import ne peut plus être annulé. C’est possible pendant 30 jours.',
   'entryImport.error.changedSince': 'Entrées de cet import modifiées ou supprimées depuis : {count}. Rien n’a été annulé.',
   'entryImport.error.changedMeanwhile': 'Quelqu’un a modifié cette entrée pendant l’annulation ; elle a été laissée telle quelle.',
+  'entryImport.error.status': 'Écrivez « published » (publiée) ou « draft » (brouillon). « Publiée » et « brouillon » sont aussi compris.',
+  'entryImport.error.tooManyCells': 'Cette ligne a {cells} cellules pour {columns} colonnes. Si un texte contient une virgule ou un autre séparateur, mettez-le entre guillemets.',
   'entryImport.error.unknown': 'Une erreur est survenue sur le serveur. Cette ligne n’a pas été importée.',
   'fieldRule.value.patternTime': 'La vérification de « {field} » avec le motif {pattern} a pris trop de temps. Raccourcissez le texte, ou demandez un motif plus simple.',
   'fieldRule.value.precision': '« {field} » peut avoir jusqu’à {max} chiffres après la virgule.',
@@ -4406,6 +4413,15 @@ export const FR: Catalogue = {
   'fieldRule.anyHelp': 'N’en choisissez aucun pour tous les autoriser.',
   'fieldRule.hint.min.date': '{value} ou plus tard.',
   'fieldRule.hint.max.date': '{value} ou plus tôt.',
+  'newType.key': 'Clé',
+  'newType.key.help': 'Créée à partir du nom. Les thèmes et les imports l’utilisent, et elle ne pourra plus changer.',
+  'newType.fields.help': 'Ajoutez-en autant que nécessaire. Vous pourrez les modifier ensuite.',
+  'newType.why.name': 'Pour enregistrer, donnez un nom au type de contenu.',
+  'newType.why.field': 'Pour enregistrer, donnez un nom au champ {position}.',
+  'newType.readOnly': 'Votre rôle permet d’écrire des entrées, mais pas de créer des types de contenu.',
+  'contentType.translations.none': 'Ajoutez une autre langue à votre boutique pour traduire les noms de ce type de contenu.',
+  'contentType.translations.name': 'Nom du type de contenu',
+  'contentType.translations.field': 'Champ : {name}',
   'readyMade.types': 'Types de contenu prêts à l’emploi',
   'readyMade.types.lead': 'Ajoutés avec leurs champs en une étape. Vous pouvez ensuite les modifier comme les vôtres.',
   'readyMade.fields': 'Champs prêts à l’emploi',
@@ -4909,4 +4925,18 @@ export const FR: Catalogue = {
 
   // What a button in a list of people says to somebody who cannot see its row.
   'staff.actionFor': '{action} : {name}',
+
+  // A field that published content fills, for somebody who may not publish.
+  'customField.held.shown':
+    'Des contenus publiés ou programmés ont une valeur dans ce champ. Masquer le champ, modifier ses choix et le supprimer reviennent à une personne autorisée à publier. Vous pouvez toujours modifier le reste.',
+  'customField.held.private':
+    'Des contenus publiés ou programmés ont une valeur dans ce champ : seule une personne autorisée à publier peut donc l’afficher sur la boutique en ligne. Vous pouvez toujours modifier le reste.',
+  'customField.held.back':
+    'Un champ supprimé qui a cette clé contient encore des valeurs dans des contenus publiés ou programmés. L’ajouter de nouveau les afficherait aussitôt : seule une personne autorisée à publier peut le faire.',
+  'hiddenField.held': 'Certains de ces contenus sont publiés ou programmés : seule une personne autorisée à publier peut effacer les valeurs.',
+  'erasedField.title': 'Valeurs effacées définitivement',
+  'erasedField.one': '{name} : 1 contenu',
+  'erasedField.many': '{name} : {count} contenus',
+  'erasedField.by': '{when}, par {who}',
+  'erasedField.nobody': 'une personne qui n’est plus ici',
 };

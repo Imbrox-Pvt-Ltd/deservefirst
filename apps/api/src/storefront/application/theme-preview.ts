@@ -7,6 +7,8 @@
  * Layer: application.
  */
 
+import type { ReferenceLimit } from '@deservefirst/contracts';
+
 import type { ThemeProblem, ThemeSource } from '../domain';
 
 export interface ThemePreview {
@@ -48,8 +50,8 @@ export function previewScript(input: {
   readonly preview: ThemePreview;
   readonly nonce: string | null;
   readonly sectionIdPrefix: string;
-  /** The editor says when the page shows less than the theme asked for. */
-  readonly referencesCut?: boolean;
+  /** The limits this page ran into, which the editor names. */
+  readonly referencesCut?: readonly ReferenceLimit[];
   /** What could not be shown, in the order the page marks the places. */
   readonly problems?: readonly ThemeProblem[];
 }): string {
@@ -57,7 +59,7 @@ export function previewScript(input: {
     query: previewQuery(input.preview),
     design: input.preview.designMode,
     prefix: input.sectionIdPrefix,
-    cut: input.referencesCut ?? false,
+    cut: input.referencesCut ?? [],
     problems: input.problems ?? [],
   }).replace(/</g, '\\u003c');
 
@@ -81,7 +83,7 @@ function browserSide(settings: {
   query: Record<string, string>;
   design: boolean;
   prefix: string;
-  cut: boolean;
+  cut: readonly string[];
   problems: readonly unknown[];
 }): void {
   const keep = (link: any): void => {
@@ -127,10 +129,16 @@ function browserSide(settings: {
     'position:absolute;z-index:2147483647;pointer-events:none;border:2px solid #0b6bcb;display:none';
   document.body.append(mark);
 
+  const tell = (): void =>
+    window.parent.postMessage(
+      { source: 'theme-preview', type: 'ready', path: location.pathname, referencesCut: settings.cut, problems: settings.problems },
+      '*',
+    );
+
   window.addEventListener('message', (event: any) => {
     if (event.source !== window.parent || event.data?.source !== 'theme-editor') return;
-    // The page can be ready before the editor listens, which then asks.
-    if (event.data.type === 'ask') return ready();
+    // A quick page is ready before the editor listens, so the editor asks again.
+    if (event.data.type === 'ask') return tell();
     if (Array.isArray(event.data.notices)) {
       document.querySelectorAll('[data-theme-problem]').forEach((place: any) => {
         const words = event.data.notices[Number(place.dataset.themeProblem)];
@@ -166,8 +174,5 @@ function browserSide(settings: {
   const before = sessionStorage.getItem(place);
   if (before) window.scrollTo(0, Number(before));
   window.addEventListener('pagehide', () => sessionStorage.setItem(place, String(window.scrollY)));
-  function ready(): void {
-    window.parent.postMessage({ source: 'theme-preview', type: 'ready', path: location.pathname, referencesCut: settings.cut, problems: settings.problems }, '*');
-  }
-  ready();
+  tell();
 }

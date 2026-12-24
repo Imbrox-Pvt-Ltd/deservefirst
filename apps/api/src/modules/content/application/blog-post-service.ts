@@ -852,6 +852,7 @@ export class BlogPostService {
     return {
       body: post.body,
       hasImage: Boolean(post.image),
+      hasTemplate: Boolean(post.templateSuffix),
       visibility: this.isLive(post) ? 'visible' : post.status === 'published' ? 'scheduled' : 'hidden',
     };
   }

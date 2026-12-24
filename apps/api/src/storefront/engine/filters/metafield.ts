@@ -8,14 +8,19 @@
  * appropriate to whatever type the merchant chose, which is the only way a
  * theme can render fields it was not written for.
  *
- * `metafield_text` is the same value with the markup stripped, for a `<title>`
- * or a meta description. Both take the type from the value rather than guessing
- * from its shape: a `rating` and a `number_decimal` are both numbers and are
- * not rendered the same way.
+ * `metafield_text` is the same value as words. Only rich text holds markup, so
+ * only rich text loses it: `<cream>` in any other field is what somebody typed,
+ * and is given escaped, which `escape` then leaves as it is. Both take the type
+ * from the value rather than guessing from its shape.
+ *
+ * Every element names its kind in a class, `metafield-date`, and a list in
+ * `metafield-date-array`, for stylesheets to reach.
  * Layer: engine.
  */
 
-import { escapeHtml } from '../markup';
+import type { RenderContext } from '../context';
+import { shownDate } from '../dates';
+import { attributes, escapeHtml } from '../markup';
 import { stringify, type FilterGroup } from '../types';
 
 export interface MetafieldValue {
@@ -53,10 +58,21 @@ function fileTag(value: unknown): string {
   const file = value as { src?: unknown; url?: unknown; alt?: unknown; name?: unknown; width?: unknown; height?: unknown };
   if (typeof file.src === 'string') {
     const size = file.width && file.height ? ` width="${Number(file.width)}" height="${Number(file.height)}"` : '';
-    return `<img src="${escapeHtml(file.src)}" alt="${escapeHtml(stringify(file.alt))}"${size} loading="lazy">`;
+    return `<img src="${escapeHtml(file.src)}" alt="${escapeHtml(stringify(file.alt))}"${size} loading="lazy" class="metafield-file_reference">`;
   }
-  return `<a href="${escapeHtml(stringify(file.url))}">${escapeHtml(stringify(file.name))}</a>`;
+  return linkTag('file_reference', file.url, file.name);
 }
+
+const linkTag = (type: string, url: unknown, words: unknown): string =>
+  `<a${attributes({ href: stringify(url), class: `metafield-${type}` })}>${escapeHtml(stringify(words))}</a>`;
+
+/** How one value is held: an item of a list says its kind itself. `html` is markup already. */
+type Hold = (type: string, html: string) => string;
+const inItem: Hold = (_type, html) => html;
+const inElement: Hold = (type, html) => {
+  const tag = type === 'rich_text_field' ? 'div' : 'span';
+  return html === '' ? '' : `<${tag}${attributes({ class: `metafield-${type}` })}>${html}</${tag}>`;
+};
 
 /** Something with a name and, when it has one, a page: an entry, a post, a page or a blog. */
 interface Named {
@@ -69,24 +85,29 @@ const itemType = (type: string | undefined): string => (type ?? '').replace(/^li
 const listed = (value: unknown): readonly unknown[] | null => (Array.isArray(value) ? value : null);
 const isEntry = (value: unknown): boolean => typeof (value as Named | null)?.system === 'object';
 
+/** What a field of any content points at may be a file, which has a name and no title. */
+const isFile = (value: unknown): boolean => {
+  const { src, name, title } = value as { src?: unknown; name?: unknown; title?: unknown };
+  return !isEntry(value) && (typeof src === 'string' || (typeof name === 'string' && !title));
+};
+
 /** An entry is named by its text; a post, a page or a blog by its title. */
 const nameOf = (value: unknown): string => stringify(isEntry(value) ? value : ((value as Named).title ?? value));
 
-async function recordTag(value: unknown): Promise<string> {
-  const name = escapeHtml(nameOf(value));
+async function recordTag(type: string, value: unknown, hold: Hold): Promise<string> {
   // Another record's address can need its blog, which is read when it is asked.
   const url = stringify(await (isEntry(value) ? (value as Named).system?.url : (value as Named).url));
-  return url === '' ? name : `<a href="${escapeHtml(url)}">${name}</a>`;
+  return url === '' ? hold(type, escapeHtml(nameOf(value))) : linkTag(type, url, nameOf(value));
 }
 
 /** One value as plain text. */
 function textOfOne(type: string, value: unknown): string {
   if (value === null || value === undefined) return '';
-  if (type === 'file_reference') {
+  if (type === 'file_reference' || (type === 'mixed_reference' && isFile(value))) {
     const file = value as { alt?: unknown; name?: unknown };
     return stringify(file.name ?? file.alt);
   }
-  if (type === 'rich_text_field' || type === 'multi_line_text_field') {
+  if (type === 'rich_text_field') {
     // slow-pattern: on a render thread, which is stopped when a page takes too long.
     return stringify(value).replace(/<[^>]*>/g, '');
   }
@@ -94,16 +115,13 @@ function textOfOne(type: string, value: unknown): string {
     const money = value as { amount?: unknown; currency_code?: unknown };
     return `${stringify(money.amount)} ${stringify(money.currency_code)}`.trim();
   }
-  if (type === 'rating' && typeof value === 'object') {
-    const { rating, scale_max: max } = value as { rating?: unknown; scale_max?: unknown };
-    return max === null || max === undefined ? stringify(rating) : `${stringify(rating)} / ${stringify(max)}`;
-  }
+  if (type === 'rating' && typeof value === 'object') return stringify((value as { rating?: unknown }).rating);
   if (type === 'link' && typeof value === 'object') return stringify((value as { text?: unknown }).text);
   if (type.endsWith('_reference')) return nameOf(value);
   return stringify(value);
 }
 
-/** The plain text of a metafield, whatever its type. */
+/** The plain text of a metafield, whatever its type. Not escaped. */
 export function textOf(field: MetafieldValue): string {
   const type = itemType(field.type);
   const values = listed(field.value);
@@ -111,7 +129,7 @@ export function textOf(field: MetafieldValue): string {
 }
 
 /** One value as markup. Everything is escaped but rich text, which is already markup. */
-function tagOfOne(type: string, value: unknown): string | Promise<string> {
+function tagOfOne(type: string, value: unknown, locale: string, hold: Hold): string | Promise<string> {
   if (value === null || value === undefined || value === '') return '';
   switch (type) {
     case 'file_reference':
@@ -123,46 +141,69 @@ function tagOfOne(type: string, value: unknown): string | Promise<string> {
      * filter cannot tell safe markup from unsafe.
      */
     case 'rich_text_field':
-      return stringify(value);
+      return hold(type, stringify(value));
     case 'multi_line_text_field':
-      return stringify(value)
-        .split('\n')
-        .map((line) => `<p>${escapeHtml(line)}</p>`)
-        .join('');
+      return hold(type, escapeHtml(stringify(value)).replace(/\r\n|\r|\n/g, '<br />\n'));
     case 'url':
-      return `<a href="${escapeHtml(stringify(value))}">${escapeHtml(stringify(value))}</a>`;
+      return linkTag(type, value, value);
     case 'link': {
       const { url, text } = value as { url?: unknown; text?: unknown };
-      return `<a href="${escapeHtml(stringify(url))}">${escapeHtml(stringify(text))}</a>`;
+      return linkTag(type, url, text);
     }
     case 'date':
     case 'date_time':
-      return `<time datetime="${escapeHtml(stringify(value))}">${escapeHtml(stringify(value))}</time>`;
-    case 'metaobject_reference':
+      return `<time${attributes({ datetime: stringify(value), class: `metafield-${type}` })}>${escapeHtml(shownDate(stringify(value), type, locale))}</time>`;
     case 'mixed_reference':
+      return isFile(value) ? fileTag(value) : recordTag(type, value, hold);
+    case 'metaobject_reference':
     case 'page_reference':
     case 'article_reference':
     case 'blog_reference':
-      return recordTag(value);
+      return recordTag(type, value, hold);
     default:
-      return escapeHtml(textOfOne(type, value));
+      return hold(type, escapeHtml(textOfOne(type, value)));
   }
 }
 
-export function tagOf(field: MetafieldValue): string | Promise<string> {
+export interface TagOptions {
+  /** Whose way of writing a date. */
+  readonly locale: string;
+  /** A list whose order says something is numbered. */
+  readonly ordered?: boolean;
+}
+
+export function tagOf(field: MetafieldValue, { locale, ordered = false }: TagOptions): string | Promise<string> {
   const type = itemType(field.type);
   const values = listed(field.value);
-  if (!values) return tagOfOne(type, field.value);
+  if (!values) return tagOfOne(type, field.value, locale, inElement);
   if (values.length === 0) return '';
-  const items = values.map((one) => tagOfOne(type, one));
-  const list = (all: readonly string[]) => `<ul>${all.map((one) => `<li>${one}</li>`).join('')}</ul>`;
+  const items = values.map((one) => tagOfOne(type, one, locale, inItem));
+  const tag = ordered ? 'ol' : 'ul';
+  const kind = attributes({ class: `metafield-${type}` });
+  const list = (all: readonly string[]) =>
+    `<${tag}${attributes({ class: `metafield-${type}-array` })}>${all.map((one) => `<li${kind}>${one}</li>`).join('')}</${tag}>`;
   return items.some((one) => one instanceof Promise) ? Promise.all(items).then(list) : list(items as string[]);
+}
+
+/** Words for a page: never markup, and marked so that `escape` does not do it again. */
+function wordsFor(context: Pick<RenderContext, 'escaped'>, field: MetafieldValue): string {
+  const text = textOf(field);
+  if (!/[<>]/.test(text)) return text;
+  // Quotes as the engine writes them: `escape_once` knows no other way and would escape it again.
+  const safe = escapeHtml(text).replaceAll('&quot;', '&#34;');
+  context.escaped?.add(safe);
+  return safe;
 }
 
 export const metafieldFilters: FilterGroup = {
   name: 'metafield',
   filters: [
-    { name: 'metafield_tag', returnsHtml: true, apply: (_context, value) => rendered(value, tagOf) },
-    { name: 'metafield_text', apply: (_context, value) => rendered(value, textOf) },
+    {
+      name: 'metafield_tag',
+      returnsHtml: true,
+      apply: (context, value, { named }) =>
+        rendered(value, (field) => tagOf(field, { locale: context.locale, ordered: named.list_format === 'ordered' })),
+    },
+    { name: 'metafield_text', apply: (context, value) => rendered(value, (field) => wordsFor(context, field)) },
   ],
 };

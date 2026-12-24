@@ -1417,7 +1417,7 @@ export class SqlStorefrontData implements StorefrontData {
     );
 
     const entries =
-      kinds && !kinds.includes('entries') ? [] : entriesSaying(this.query, this.storeId(), terms, cap);
+      kinds && !kinds.includes('entries') ? [] : entriesSaying(this.query, this.storeId(), terms, cap, locales);
 
     const [foundProducts, foundCollections, foundPages, foundArticles, foundEntries] = await Promise.all([
       products, collections, pages, articles, entries,

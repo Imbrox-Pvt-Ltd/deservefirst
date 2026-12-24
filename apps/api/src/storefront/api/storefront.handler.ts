@@ -25,7 +25,7 @@
  * Layer: api.
  */
 
-import { withParagraphs } from '@deservefirst/contracts';
+import { withParagraphs, type ReferenceLimit } from '@deservefirst/contracts';
 
 import {
   admitSubmission,
@@ -235,8 +235,8 @@ export interface StorefrontResponse {
    * remembers it per path, the way HTTP's own `Vary` does.
    */
   readonly cacheVary?: readonly string[];
-  /** The theme asked for more entries and files than a page may show. Editor only. */
-  readonly referencesCut?: boolean;
+  /** The limits at which a page stopped showing entries and files. Editor only. */
+  readonly referencesCut?: readonly ReferenceLimit[];
   /** What of the theme could not be shown. Editor only. */
   readonly problems?: readonly ThemeProblem[];
   /**
@@ -1281,7 +1281,7 @@ export class StorefrontHandler {
             previewScript({
               preview,
               nonce: response.nonce ?? null,
-              referencesCut: response.referencesCut ?? false,
+              referencesCut: response.referencesCut ?? [],
               problems: response.problems,
               sectionIdPrefix: (await this.foreignNames(store)).wrapper
                 ? (this.options.sectionIdPrefix ?? '')
@@ -2296,6 +2296,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      locale,
       timeZone: shop.timeZone,
       ...assetBases(publicOrigin),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
@@ -2764,7 +2765,7 @@ export class StorefrontHandler {
           : null,
       cacheVary: varyKeys,
       nonce,
-      ...(input.designMode && references.cut ? { referencesCut: true } : {}),
+      ...(input.designMode && references.cut.size > 0 ? { referencesCut: [...references.cut] } : {}),
       ...(page.notices ? { problems: page.notices } : {}),
     };
   }
@@ -3889,6 +3890,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      locale,
       timeZone: shop.timeZone,
       ...assetBases(recommendationOrigin),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
@@ -3979,6 +3981,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      locale,
       timeZone: shop.timeZone,
       ...assetBases(originOf(input, shop.domain)),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
@@ -4086,6 +4089,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      locale,
       timeZone: shop.timeZone,
       ...assetBases(originOf(input, shop.domain)),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,

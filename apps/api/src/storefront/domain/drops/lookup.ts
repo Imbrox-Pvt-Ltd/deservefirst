@@ -25,6 +25,8 @@
  * Layer: domain (pure).
  */
 
+import { FOLLOWED_REFERENCES } from '@deservefirst/contracts';
+
 import { handleNamed } from '../handles';
 import type { DropContext, DropFactory } from './define';
 
@@ -36,7 +38,7 @@ import type { DropContext, DropFactory } from './define';
  * Repeats are free — the budget counts distinct handles, and the loader cache
  * in `createDropContext` answers the second read of the same one.
  */
-export const MAX_LOOKUPS_PER_RENDER = 20;
+export const MAX_LOOKUPS_PER_RENDER: number = FOLLOWED_REFERENCES.named;
 
 export interface LookupBudget {
   /** Records a handle and reports whether it may be loaded. */

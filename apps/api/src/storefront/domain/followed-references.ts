@@ -9,7 +9,7 @@
  * Layer: domain (pure).
  */
 
-import { FOLLOWED_REFERENCES } from '@deservefirst/contracts';
+import { FOLLOWED_REFERENCES, type ReferenceLimit } from '@deservefirst/contracts';
 
 export { FOLLOWED_REFERENCES };
 
@@ -17,15 +17,32 @@ export interface ReferenceBudget {
   left: number;
   /** Records that may still be read early, on the guess that the theme goes on. */
   ahead: number;
-  /** Something was left out, which the theme editor tells the merchant. */
-  cut: boolean;
+  /** Items of lists that may still be printed. */
+  shown: number;
+  /** The limits at which something was left out, which the theme editor tells the merchant. */
+  readonly cut: Set<ReferenceLimit>;
 }
 
 export const referenceBudget = (): ReferenceBudget => ({
   left: FOLLOWED_REFERENCES.perPage,
   ahead: FOLLOWED_REFERENCES.perPage * 3,
-  cut: false,
+  shown: FOLLOWED_REFERENCES.shown,
+  cut: new Set(),
 });
+
+/** Notes the limit at which a drop left something out. */
+export const noteCut = (load: Readonly<Record<string, unknown>>, limit: ReferenceLimit): void =>
+  (load.referencesCut as ((limit: ReferenceLimit) => void) | undefined)?.(limit);
+
+/** Whether this many more items of lists may be printed. They are counted if so, and noted if not. */
+export function spendShown(budget: ReferenceBudget, many: number): boolean {
+  if (budget.shown < many) {
+    budget.cut.add('shown');
+    return false;
+  }
+  budget.shown -= many;
+  return true;
+}
 
 export interface FollowedReferences<T> {
   /** By id, once each, in the order asked, for as long as the budget lasts. */
@@ -61,7 +78,7 @@ export function followReferences<T extends { readonly id: string }>(
   const count = (id: string): boolean => {
     if (counted.has(id)) return true;
     if (budget.left <= 0) {
-      budget.cut = true;
+      budget.cut.add('perPage');
       return false;
     }
     budget.left -= 1;

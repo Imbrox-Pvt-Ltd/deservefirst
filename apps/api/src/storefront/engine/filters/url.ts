@@ -20,6 +20,7 @@ import type { RenderContext } from '../context';
 import { escapeHtml, safeUrl } from '../markup';
 import { arg, numberArg, stringify, type FilterGroup } from '../types';
 import { tagSegment } from '../../domain/tag-address';
+import { rememberPicture } from './picture-size';
 import { handleize } from './string';
 
 /** Joins a base and a path without doubling or dropping the separator. */
@@ -143,7 +144,10 @@ export const urlFilters: FilterGroup = {
       apply: (context, value) => join(context.platformAssetBaseUrl, stringify(value)),
     },
 
-    { name: 'image_url', apply: (context, value, args) => imageUrl(context.cdnBaseUrl, value, args.named) },
+    {
+      name: 'image_url',
+      apply: (context, value, { named }) => rememberPicture(context, imageUrl(context.cdnBaseUrl, value, named), value, named),
+    },
 
     /**
      * The legacy image filter, whose size is one positional string.
@@ -154,8 +158,10 @@ export const urlFilters: FilterGroup = {
      */
     {
       name: 'img_url',
-      apply: (context, value, args) =>
-        imageUrl(context.cdnBaseUrl, value, { ...args.named, ...sizeToParams(arg(args, 0)) }),
+      apply: (context, value, args) => {
+        const named = { ...args.named, ...sizeToParams(arg(args, 0)) };
+        return rememberPicture(context, imageUrl(context.cdnBaseUrl, value, named), value, named);
+      },
     },
 
     { name: 'font_url', apply: (context, value, args) => fontUrl(context.assetBaseUrl, value, args) },

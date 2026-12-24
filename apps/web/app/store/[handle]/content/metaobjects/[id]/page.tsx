@@ -9,11 +9,12 @@ import { notFound } from 'next/navigation';
 
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { MetaobjectDefinitionDetail } from '../../../../../../components/MetaobjectDefinitionDetail';
+import type { ErasedFieldDto } from '../../../../../../components/custom-fields/ErasedFields';
 import type { HiddenFieldDto } from '../../../../../../components/custom-fields/HiddenFields';
 import { apiFetch, isNotFound, refusal, withSearch } from '../../../../../../lib/api';
 import { currentSession } from '../../../../../../lib/stores';
 import { entryListTemplates } from '../../../../../../lib/content-admin-read';
-import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../../../../../lib/types';
+import type { MetaobjectDefinitionDto, MetaobjectEntryDto, ProductTranslationsDto } from '../../../../../../lib/types';
 
 export default async function DefinitionDetail({
   params,
@@ -34,7 +35,7 @@ export default async function DefinitionDetail({
     const canDefine = session?.permissions.includes('content.definitions.manage') ?? false;
     // One call: the entry list already carries its definition, because rendering
     // entries without it would mean guessing which field names each row.
-    const [response, types, hidden] = await Promise.all([
+    const [response, types, hidden, erased, translations] = await Promise.all([
       apiFetch<{
         definition: MetaobjectDefinitionDto;
         entries: MetaobjectEntryDto[];
@@ -47,6 +48,10 @@ export default async function DefinitionDetail({
       canDefine
         ? apiFetch<readonly HiddenFieldDto[]>(`/content/metaobject-definitions/${id}/hidden-fields`).then(({ data }) => data, () => [])
         : [],
+      canDefine
+        ? apiFetch<readonly ErasedFieldDto[]>(`/content/metaobject-definitions/${id}/field-erasures`).then(({ data }) => data, () => [])
+        : [],
+      apiFetch<ProductTranslationsDto>(`/content/metaobject-definitions/${id}/translations`).then(({ data }) => data, () => null),
     ]);
 
     return (
@@ -58,6 +63,8 @@ export default async function DefinitionDetail({
         total={response.data.total}
         contentTypes={types.data}
         hidden={hidden}
+        erased={erased}
+        translations={translations}
         listTemplates={await entryListTemplates(response.data.definition.type)}
         canDefine={canDefine}
         reach={response.data.reach}

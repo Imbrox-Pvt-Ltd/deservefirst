@@ -96,6 +96,7 @@ export const SHIPPED = {
   'snippets/contact-form.liquid': [
     '4b886a74c79ba4362a62272d1f2774db0c92a475',
   ],
+  'snippets/entry-one.liquid': ['c555c04bca29c1f4337596063e4fb953e8aedda3'],
   'snippets/form-messages.liquid': [
     'cf88edb105f13b42c9580ddf13d74f4754382be8',
     '83b3f5db564ffc118f54940f752cceee23a26f7c',

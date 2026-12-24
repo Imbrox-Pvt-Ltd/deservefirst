@@ -12,6 +12,7 @@ import {
   contentTypePath,
   entryPath,
   entryTranslationKey,
+  fieldNameTranslationKey,
   isTranslatedKind,
   publishesPages,
   translatedValue,
@@ -58,6 +59,14 @@ export interface PageListing {
   readonly description: string;
   readonly url: string;
 }
+
+/** By what each is translated under. Without a heading of its own the list is called what the type is. */
+export const typeTexts = ({ name, settings, fields }: Pick<MetaobjectDefinition, 'name' | 'settings' | 'fields'>): ReadonlyMap<string, string> =>
+  new Map([
+    ['name', name],
+    ...(settings.listTitle === null ? [] : [['listTitle', settings.listTitle] as const]),
+    ...fields.map((field) => [fieldNameTranslationKey(field.key), field.name] as const),
+  ]);
 
 export class EntryPageService {
   constructor(
@@ -190,13 +199,14 @@ export class EntryPageService {
     };
   }
 
-  private typeSubject({ settings }: MetaobjectDefinition): TranslationSubject {
+  /** Everything about a type a visitor may read: what it, its list and its fields are called. */
+  private typeSubject(definition: MetaobjectDefinition): TranslationSubject {
+    const sources = typeTexts(definition);
     return {
       port: this.parts.types.translations,
       storeLocales: this.storeLocales,
-      // Without a heading of its own the list is called what the type is.
-      fields: settings.translatable && settings.listTitle !== null ? ['listTitle'] : [],
-      source: () => settings.listTitle ?? '',
+      fields: definition.settings.translatable ? [...sources.keys()] : [],
+      source: (field) => sources.get(field) ?? '',
       entity: 'content types',
     };
   }
