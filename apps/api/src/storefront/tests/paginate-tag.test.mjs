@@ -64,3 +64,30 @@ test('a dotted name is sliced too, and its owner keeps its other properties', as
   );
   assert.equal(html, 'ab|T|3|5');
 });
+
+/** The page numbers a theme is given: the current one in brackets, a gap as it is. */
+const numbers = async (args, page, scope = {}) =>
+  render(
+    `{% paginate items by ${args} %}{{ items | size }}:{% for part in paginate.parts %} {% if part.is_link %}{{ part.title }}{% elsif part.title == '…' %}…{% else %}[{{ part.title }}]{% endif %}{% endfor %}{% endpaginate %}`,
+    { items: Array.from({ length: 19 }, (_, at) => at), request: { page, path: '/list' }, ...scope },
+  );
+
+test('window_size pages the list and says how many numbers stand around the current one', async () => {
+  // The documentation's own example: 19 products by 3, window 1.
+  assert.equal(await numbers('3, window_size: 1', 1), '3: [1] … 7');
+  assert.equal(await numbers('3, window_size: 1', 4), '3: 1 … [4] … 7');
+  assert.equal(await numbers('3, window_size: 2', 4), '3: 1 … 3 [4] 5 … 7');
+  assert.equal(await numbers('3, window_size: 3', 4), '3: 1 2 3 [4] 5 6 7');
+  assert.equal(await numbers('each, window_size: around', 4, { each: 3, around: '1' }), '3: 1 … [4] … 7');
+});
+
+test('window_size however it is written, and one that is no size', async () => {
+  const usual = await numbers('3', 4);
+  assert.equal(usual, '3: 1 … 3 [4] 5 … 7');
+  for (const args of ['3 , window_size : 1', '3,window_size:1', '3 window_size: 1', '3\n  window_size: 1', '3, other: 9, window_size: 1']) {
+    assert.equal(await numbers(args, 4), '3: 1 … [4] … 7', args);
+  }
+  for (const args of ['3,', '3, window_size: 0', '3, window_size: -1', '3, window_size: nothing', '3, window_size:']) {
+    assert.equal(await numbers(args, 4), usual, args);
+  }
+});

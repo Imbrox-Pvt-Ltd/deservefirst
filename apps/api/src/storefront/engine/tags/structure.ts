@@ -43,7 +43,15 @@ const paginateTag: TagDefinition = {
      * to nothing: the body iterated an empty list and the page rendered no
      * products, with no error anywhere.
      */
-    const text = args.trim();
+    const { positional, named } = parseTagArgs(args);
+    let text = positional[0] ?? '';
+    let window = named.window_size;
+    // Written without its comma, the option belongs to the words before it.
+    const option = text === '' ? args.search(/\swindow_size\s*:/) : -1;
+    if (option !== -1) {
+      text = args.slice(0, option).trim();
+      window = args.slice(args.indexOf(':', option) + 1).split(',')[0]!.trim();
+    }
     const words = text.split(/\s+/);
     const by = words.length > 2 && words.at(-2) === 'by' ? words.at(-1)! : null;
     const expression = by === null ? text : text.slice(0, text.lastIndexOf('by', text.length - by.length - 1)).trim();
@@ -65,7 +73,7 @@ const paginateTag: TagDefinition = {
     const offset = (currentPage - 1) * size;
 
     const basePath = String(context.get('request.path') ?? '/');
-    const paginate = buildPaginate({ currentPage, currentOffset: offset, items: total, pageSize: size, basePath });
+    const paginate = buildPaginate({ currentPage, currentOffset: offset, items: total, pageSize: size, basePath, windowSize: windowOf(window, context) });
     context.render.listShown?.(currentPage <= Number(paginate.pages));
 
     return {
@@ -196,12 +204,25 @@ function resolveSize(token: string, context: { get(path: string): unknown }): nu
   return Number.isFinite(size) ? size : null;
 }
 
+/** The most page numbers on each side of the current one. */
+const WIDEST_WINDOW = 250;
+
+/**
+ * `window_size`: how far around the current page its neighbours are named.
+ * 1 is the current page alone between the first and the last.
+ */
+function windowOf(token: string | undefined, context: { get(path: string): unknown }): number {
+  const size = token === undefined ? null : resolveSize(asLiteral(token) ?? token, context);
+  return size !== null && size >= 1 ? Math.min(Math.floor(size), WIDEST_WINDOW) : 2;
+}
+
 interface PaginateInput {
   currentPage: number;
   currentOffset: number;
   items: number;
   pageSize: number;
   basePath: string;
+  windowSize: number;
 }
 
 /**
@@ -223,11 +244,12 @@ function buildPaginate(input: PaginateInput): Record<string, unknown> {
     return rendered === '' ? path : `${path}?${rendered}`;
   };
 
-  const shown = new Set([1, pages, input.currentPage - 1, input.currentPage, input.currentPage + 1]);
+  const shows = (page: number): boolean =>
+    page === 1 || page === pages || Math.abs(page - input.currentPage) < input.windowSize;
   const parts: { title: string; url: string; is_link: boolean }[] = [];
   let previous = 0;
   for (let page = 1; page <= pages; page++) {
-    if (!shown.has(page)) continue;
+    if (!shows(page)) continue;
     if (page - previous > 1) parts.push({ title: '…', url: '', is_link: false });
     parts.push({
       title: String(page),
