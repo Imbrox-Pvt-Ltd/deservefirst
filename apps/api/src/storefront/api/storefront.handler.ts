@@ -2702,6 +2702,7 @@ export class StorefrontHandler {
       return text(found ? 500 : 404, found ? 'This theme is incomplete' : 'Not found');
     }
 
+    const html = withWholeAddresses(page.html, `https://${shop.domain}`);
     const status = found ? 200 : 404;
     const canonical = canonicalUrl;
     /**
@@ -2803,10 +2804,12 @@ export class StorefrontHandler {
        * real theme does, so for them this changes nothing.
        */
       body: explainRefusedLookups(
-        this.withHead(
-          withTitleFallback(withWholeAddresses(page.html, `https://${shop.domain}`), String(scope.page_title ?? shop.name), shop.name),
-          { found, match, scope, canonicalUrl, shop, prefix, locale },
-        ),
+        // Without a layout it may be a piece of a page, or no markup: nothing is put before it.
+        page.bare && !/<head[\s>]/i.test(html)
+          ? html
+          : this.withHead(withTitleFallback(html, String(scope.page_title ?? shop.name), shop.name), {
+              found, match, scope, canonicalUrl, shop, prefix, locale,
+            }),
         budget.refused(),
         this.options.explainFailures ?? false,
       ),
@@ -4045,7 +4048,7 @@ export class StorefrontHandler {
         // revalidated rather than held for the page's lifetime.
         'cache-control': 'public, max-age=60, must-revalidate',
       },
-      body: html,
+      body: withWholeAddresses(html, `https://${shop.domain}`),
       // Keyed by everything that changes the answer.
       cacheKey: `/recommendations/products?p=${productId}&s=${sectionId}&l=${limit}&i=${intent}`,
     };
@@ -4143,7 +4146,7 @@ export class StorefrontHandler {
          */
         'cache-control': 'no-store',
       },
-      body: html,
+      body: withWholeAddresses(html, `https://${shop.domain}`),
       cacheKey: null,
     };
   }
@@ -4246,7 +4249,7 @@ export class StorefrontHandler {
         'content-type': 'text/html; charset=utf-8',
         'cache-control': 'no-store',
       },
-      body: rendered.html,
+      body: withWholeAddresses(rendered.html, `https://${shop.domain}`),
       // Never cached — see the note above the method.
       cacheKey: null,
     };

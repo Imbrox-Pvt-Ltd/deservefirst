@@ -23,6 +23,22 @@ test('our own files are whole in meta tags and structured data, and as they were
   assert.equal(withWholeAddresses(page(''), 'https://a.test'), page('https://a.test'));
 });
 
+test('`https:` written before one of our own files', () => {
+  const said = (html) => withWholeAddresses(html, 'https://a.test');
+  for (const scheme of ['https:', 'http:']) {
+    for (const [given, right] of [
+      [`<meta content="${scheme}/files/a.jpg?v=1">`, '<meta content="https://a.test/files/a.jpg?v=1">'],
+      [`<meta content=${scheme}/files/a.jpg>`, '<meta content=https://a.test/files/a.jpg>'],
+      [`<script type="application/ld+json">["${scheme}\\/assets\\/a.svg"]</script>`, '<script type="application/ld+json">["https://a.test\\/assets\\/a.svg"]</script>'],
+      [`<link href="${scheme}/assets/a.css">`, '<link href="/assets/a.css">'],
+      [`<style>a{b:url(${scheme}/assets/a.png)}</style>`, '<style>a{b:url(/assets/a.png)}</style>'],
+      [`<img src=${scheme}/files/a.png srcset="${scheme}/files/a.png 1x, ${scheme}/files/b.png 2x">`, '<img src=/files/a.png srcset="/files/a.png 1x, /files/b.png 2x">'],
+      [`<a href="//share.test/?url=x&amp;media=${scheme}/files/a.png">`, '<a href="//share.test/?url=x&amp;media=https://a.test/files/a.png">'],
+    ]) assert.equal(said(given), right);
+  }
+  for (const other of ['<img src="https://cdn.test/files/a.png">', '<a href="https:/about">', '<p>https: /files/a</p>']) assert.equal(said(other), other);
+});
+
 test('the parts of a page, in order, and nothing from a tag that never ends', () => {
   const kinds = (html) => [...partsOf(html)].map(({ kind, inside }) => (inside ? `${kind} ${inside}` : kind));
   assert.deepEqual(kinds('<meta a><LINK b><script>x</script><script type="application/ld+json">{}</script><metadata><meta c'), ['meta', 'link', 'script {}']);
@@ -38,7 +54,7 @@ test('a tag of a theme counts, and one in a comment does not', () => {
 });
 
 test('a page written to be slow is read in the time its length takes', () => {
-  for (const again of ['<script application/ld+json ', '<script application/ld+json>', '<meta ', '<link ', '<!--', '<head ', '"@type" ', '"@type":   ']) {
+  for (const again of ['<script application/ld+json ', '<script application/ld+json>', '<meta ', '<link ', '<!--', '<head ', '"@type" ', '"@type":   ', '&aaaaaaaaaaaaaaaaaaaa', '&a=https:', 'https:/files']) {
     for (const length of [50_000, 500_000]) {
       const text = again.repeat(length / again.length);
       for (const html of [text, `<head>${text}</head>`]) {
