@@ -153,6 +153,56 @@ test('a kept page answers what its own reader asked, and not what the first one 
   assert.ok(words.every((said) => !said.startsWith('hit')), String(words));
 });
 
+test('a page with its reader’s whole address in it is given to nobody else', { skip }, async (t) => {
+  const own = {
+    'request.url': '{{ request.url }}',
+    'request.query_string': '{{ request.query_string }}',
+    'through a filter': "{{ request | json }}",
+    'through a snippet': "{% render 'says-where' %}",
+    'through a snippet, handed over': "{% render 'says-what', it: request %}",
+    'through a section': "{% section 'says-where' %}",
+    'all parameters': '{% for param in request.params %}{{ param[1] }}{% endfor %}',
+  };
+  const names = Object.keys(own);
+  await owner.wear({
+    ...Object.fromEntries(names.map((name, at) => [`templates/blog.own${at}.liquid`, `{% layout none %}${own[name]}`])),
+    'snippets/says-where.liquid': '{{ request.url }}',
+    'snippets/says-what.liquid': '{{ it.query_string }}',
+    'sections/says-where.liquid': '{{ request.url }}',
+  });
+  for (const [at, name] of names.entries()) {
+    const made = await owner.admin('POST', '/content/blogs', { title: name, handle: `own-${at}`, templateSuffix: `own${at}` });
+    assert.ok(made.status < 300, made.text);
+    await t.test(name, async () => {
+      for (const [query, word] of [['?mine=FIRST', 'FIRST'], ['', null], ['?x=SECOND', 'SECOND'], ['?mine=FIRST', 'FIRST'], ['', null]]) {
+        const { status, headers, body } = await get(`/blogs/own-${at}${query}`);
+        assert.equal(status, 200);
+        assert.deepEqual(body.match(/FIRST|SECOND/g)?.at(0) ?? null, word, body);
+        assert.match(headers['x-cache'], /^bypass/);
+      }
+    });
+  }
+});
+
+test('the links of the filters carry the address of their own reader', { skip }, async () => {
+  await owner.wear({
+    'layout/theme.liquid': (source) => source.replace('</body>', `{% for filter in collection.filters %}{% for value in filter.values %}<i data-link="{{ value.url_to_add }}"></i>{% endfor %}{% endfor %}</body>`),
+  }, 'seed-theme');
+  const links = async (query) => {
+    const { status, headers, body } = await get(`/collections/all${query}`);
+    assert.equal(status, 200);
+    const found = body.match(/data-link="[^"]*"/g) ?? [];
+    assert.ok(found.length > 0, 'the collection has filters');
+    return { kept: headers['x-cache'].split(':')[0], words: [...new Set(found.join().match(/FIRST|SECOND/g) ?? [])] };
+  };
+  assert.deepEqual(await links('?mine=FIRST'), { kept: 'bypass', words: ['FIRST'] });
+  assert.deepEqual(await links('?mine=SECOND'), { kept: 'bypass', words: ['SECOND'] });
+  assert.deepEqual(await links('?sort_by=title-ascending'), { kept: 'miss', words: [] });
+  assert.deepEqual(await links('?sort_by=title-ascending'), { kept: 'hit', words: [] });
+  assert.deepEqual(await links(''), { kept: 'miss', words: [] });
+  assert.deepEqual(await links('?mine=FIRST'), { kept: 'hit', words: [] });
+});
+
 test('a theme full of tags that never end still has its pages', { skip }, async () => {
   await owner.wear({ 'layout/theme.liquid': (source) => `${source}${'<script application/ld+json '.repeat(1_800)}` });
   const { status, body } = await get('/blogs/origin/post');

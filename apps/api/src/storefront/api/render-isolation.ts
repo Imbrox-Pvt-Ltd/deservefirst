@@ -19,7 +19,6 @@ import { randomUUID } from 'node:crypto';
 import { renderLimitPage } from '../application';
 import {
   RenderGuard,
-  cacheKeyFor,
   fullCacheKey,
   matchRoute,
   substitute,
@@ -30,6 +29,7 @@ import {
   type RenderProblemReason,
   type StorefrontSurface,
 } from '../domain';
+import { placeToKeep, whereKept } from './kept-names';
 import type { CachedPage, PageCache } from './storefront-ports';
 import type { StorefrontRequestInput, StorefrontResponse } from './storefront.handler';
 
@@ -247,20 +247,17 @@ export class RenderIsolation {
     const expiresAt = since + LAST_GOOD_MS;
     const path = job.input.path.split('?')[0] ?? '/';
 
-    await this.lastGood.set(fullCacheKey(job.storeId, generation, response.cacheKey), {
+    const place = await placeToKeep(this.lastGood, varyKey(job.storeId, generation, path), {
+      path, query: job.input.query, asked: response.cacheVary ?? [], expiresAt,
+    });
+    if (place === null) return;
+    await this.lastGood.set(fullCacheKey(job.storeId, generation, place), {
       status: 200,
       headers: Object.fromEntries(
         Object.entries(response.headers).map(([name, value]) => [name, swap(value)]),
       ),
       body: swap(response.body),
       noncePlaceholder: marker,
-      expiresAt,
-    });
-    await this.lastGood.set(varyKey(job.storeId, generation, path), {
-      status: 200,
-      headers: {},
-      body: JSON.stringify(response.cacheVary ?? []),
-      noncePlaceholder: null,
       expiresAt,
     });
   }
@@ -272,15 +269,8 @@ export class RenderIsolation {
     if (!this.standsAlone(job)) return null;
     const generation = this.generationOf(job);
     const path = job.input.path.split('?')[0] ?? '/';
-    const vary = await this.lastGood.get(varyKey(job.storeId, generation, path));
-    if (!vary) return null;
-    const page = await this.lastGood.get(
-      fullCacheKey(
-        job.storeId,
-        generation,
-        cacheKeyFor(path, job.input.query, JSON.parse(vary.body) as string[]),
-      ),
-    );
+    const place = await whereKept(this.lastGood, varyKey(job.storeId, generation, path), path, job.input.query);
+    const page = place === null ? null : await this.lastGood.get(fullCacheKey(job.storeId, generation, place));
     if (!page || !(await context.stillPublic(new Date(page.expiresAt - LAST_GOOD_MS)))) return null;
     // Something was written while that was being asked.
     if (this.generationOf(job) !== generation) return null;

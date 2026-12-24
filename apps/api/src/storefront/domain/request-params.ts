@@ -101,6 +101,12 @@ export interface ParamAccess {
    * parameter of any name is another page, so it is not kept at all.
    */
   readonly readAll: () => boolean;
+  /**
+   * The query as it was sent, for whatever puts it in a page whole. That counts
+   * as reading all, unless it holds nothing beside `counted`: names the page is
+   * kept by in any case. Without them, also when nothing was sent.
+   */
+  readonly query: (counted?: readonly string[]) => string;
 }
 
 /** The most names a path's pages may differ by and still be kept. */
@@ -210,7 +216,15 @@ export function readableParams(query: URLSearchParams | string): ParamAccess {
     },
   }) as Readonly<Record<string, string>>;
 
-  return { params, readKeys: () => [...read].sort(), readAll: () => all };
+  return {
+    params,
+    readKeys: () => [...read].sort(),
+    readAll: () => all,
+    query: (counted) => {
+      all ||= !counted || [...search.keys()].some((key) => !counted.includes(key));
+      return typeof query === 'string' ? query : query.toString();
+    },
+  };
 }
 
 /**

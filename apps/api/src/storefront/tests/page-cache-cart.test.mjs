@@ -225,7 +225,7 @@ test('one shopper never receives another shopper’s basket', async () => {
    * `2` would be a leak waiting for the next cartless visitor even if every
    * response above happened to be right.
    */
-  const stored = await cache.get(fullCacheKey('store_1', 0, '/'));
+  const stored = await cache.get(fullCacheKey('store_1', 0, '/ page'));
   assert.ok(stored, 'the cartless page is still stored');
   assert.match(stored.body, /data-cart-count="0"/, 'the cache is holding somebody’s basket');
   assert.doesNotMatch(stored.body, /data-cart-count="[1-9]/);

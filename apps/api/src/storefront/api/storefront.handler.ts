@@ -37,7 +37,6 @@ import {
   localeFileFor,
   resolveThemeSettings,
   cacheKeyFor,
-  MAX_VARY_KEYS,
   commentTargetOf,
   handleInPath,
   properPath,
@@ -215,6 +214,7 @@ import type {
   StoreResolver,
 } from './storefront-ports';
 import { postComment } from './comment-post';
+import { placeToKeep, whereKept } from './kept-names';
 import type { RenderIsolation, RenderJob, RenderWatch } from './render-isolation';
 import { squeezePage, type SqueezedPage } from './compression';
 
@@ -1493,11 +1493,8 @@ export class StorefrontHandler {
      * A path nobody has rendered under this epoch is simply a miss.
      */
     const kept = async (): Promise<StorefrontResponse | null> => {
-      const vary = await cache.get(varyKey(store.storeId, epoch, path));
-      if (!vary) return null;
-      const hit = await cache.get(
-        fullCacheKey(store.storeId, epoch, cacheKeyFor(path, input.query, parseVary(vary.body))),
-      );
+      const place = await whereKept(cache, varyKey(store.storeId, epoch, path), path, input.query);
+      const hit = place === null ? null : await cache.get(fullCacheKey(store.storeId, epoch, place));
       return hit && fromCache(hit);
     };
 
@@ -1629,27 +1626,10 @@ export class StorefrontHandler {
     const body = swap(response.body);
     const squeezed = await squeezePage(body, placeholder, response.nonce?.length ?? 0);
 
-    /**
-     * What any page of this path asked for, not only this one: a page may ask
-     * for `b` only when it was given `a`, and forgetting that `b` matters served
-     * `?a=1` to whoever sent `?a=1&b=2`.
-     */
-    const lesson = varyKey(storeId, epoch, path);
-    const known = await cache.get(lesson);
-    const names = [...new Set([...(known ? parseVary(known.body) : []), ...(response.cacheVary ?? [])])].sort();
-    // A theme that makes its names from the address would add one a request.
-    if (names.length > MAX_VARY_KEYS) return null;
-    const key = response.cacheKey as string;
+    const place = await placeToKeep(cache, varyKey(storeId, epoch, path), { path, query, asked: response.cacheVary ?? [], expiresAt });
+    if (place === null) return null;
 
-    await cache.set(lesson, {
-      status: 200,
-      headers: {},
-      body: JSON.stringify(names),
-      noncePlaceholder: null,
-      // Never before a page that was kept by it.
-      expiresAt: Math.max(expiresAt, known?.expiresAt ?? 0),
-    });
-    await cache.set(fullCacheKey(storeId, epoch, response.cacheVary ? cacheKeyFor(key.split('?')[0]!, query, names) : key), {
+    await cache.set(fullCacheKey(storeId, epoch, response.cacheVary ? place : (response.cacheKey as string)), {
       status: response.status,
       // Headers are swapped too: the nonce appears in the policy as well as in
       // the markup, and the two must still agree after substitution.
@@ -2430,7 +2410,11 @@ export class StorefrontHandler {
     const view: CollectionView = {
       criteria: parseFilterCriteria(input.query),
       sort: parseSort(input.query),
-      currentUrl: input.query === '' ? input.path : `${input.path}?${input.query}`,
+      // The links of the filters keep whatever else the address says.
+      currentUrl: () => {
+        const query = access.query([...FACET_PARAM_KEYS, 'page', ...(match.pageType === 'search' ? ['q'] : [])]);
+        return query === '' ? input.path : `${input.path}?${query}`;
+      },
       /**
        * Filled in by `scopeFor` once the page's own collection is known.
        *
@@ -3319,7 +3303,10 @@ export class StorefrontHandler {
           locale: activeLocale,
           currency: shop.currency,
           designMode: input.designMode ?? false,
-          queryString: input.query,
+          // Only when a theme asks, because it is then a page for this address alone.
+          get queryString() {
+            return access.query();
+          },
           params: access.params,
           page,
         },
@@ -5130,15 +5117,6 @@ function issuedNonce(): string {
  * A malformed entry means no caching for that path rather than a 500 — a cache
  * that can take the site down is worse than the requests it saves.
  */
-function parseVary(body: string): readonly string[] {
-  try {
-    const parsed: unknown = JSON.parse(body);
-    return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
 function withHeader(
   response: StorefrontResponse,
   name: string,
@@ -5263,7 +5241,7 @@ function syncOf<T>(value: Promise<T>): T {
 interface CollectionView {
   readonly criteria: FilterCriteria;
   readonly sort: string;
-  readonly currentUrl: string;
+  readonly currentUrl: () => string;
   collectionId: string | null;
 }
 
@@ -5313,7 +5291,7 @@ function loadersFor(
     ...entryLoaders(data, references),
     productTypesOfCollection: ((id: string) => data.productTypesOfCollection(id)) as never,
     productVendorsOfCollection: ((id: string) => data.productVendorsOfCollection(id)) as never,
-    currentUrl: (() => view?.currentUrl ?? '/') as never,
+    currentUrl: (() => view?.currentUrl() ?? '/') as never,
     currentSort: (() => view?.sort ?? DEFAULT_SORT) as never,
     image: ((id: string) => data.image(id)) as never,
     availabilitiesOfVariant: ((id: string) => data.availabilitiesOfVariant(id)) as never,

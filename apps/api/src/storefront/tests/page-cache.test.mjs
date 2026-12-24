@@ -204,7 +204,7 @@ test('the stored body contains no nonce at all', async () => {
   const response = await get(handler);
   const nonce = /<script nonce="([A-Za-z0-9_-]+)"/.exec(response.body)[1];
 
-  const stored = await cache.get(fullCacheKey('store_1', 0, '/'));
+  const stored = await cache.get(fullCacheKey('store_1', 0, '/ page'));
   assert.ok(stored, 'it was cached');
   assert.ok(!stored.body.includes(nonce), 'the nonce that went to a browser is not kept');
   assert.ok(stored.noncePlaceholder, 'a marker stands in its place');
@@ -242,7 +242,7 @@ test('markup cannot borrow a nonce by guessing the placeholder', async () => {
     'and it never receives the live nonce',
   );
 
-  const stored = await cache.get(fullCacheKey('store_1', 0, '/'));
+  const stored = await cache.get(fullCacheKey('store_1', 0, '/ page'));
   assert.notEqual(stored.noncePlaceholder, 'df-nonce-guess');
   assert.ok(stored.noncePlaceholder.length > 20, 'long enough not to be guessed');
 });
@@ -467,6 +467,28 @@ test('a name asked for only beside another is not forgotten', async () => {
   assert.deepEqual(
     [await read(handler, 'a=1'), await read(handler, ''), await read(handler, 'a=1&b=x'), await read(handler, 'a=1&b=x'), await read(handler, 'a=1')],
     ['miss ', 'miss ', 'miss x', 'hit x', 'hit ']);
+});
+
+test('nor when the list of names is lost while the page stays', async () => {
+  // Read before the page on every hit, the list is the older of the two and is evicted first.
+  const { handler, cache } = handlerFor('<p>{% if request.params.a %}{{ request.params.b }}{% endif %}</p>');
+  assert.equal(await read(handler, 'a=1'), 'miss ');
+  await cache.set(varyKey('store_1', 0, '/'), { status: 200, headers: {}, body: '[]', noncePlaceholder: null, expiresAt: 0 });
+  assert.equal(await read(handler, ''), 'miss ');
+  assert.equal(await read(handler, 'a=1&b=x'), 'miss x');
+  assert.equal(await read(handler, 'a=1&b=x'), 'hit x');
+});
+
+test('the whole address in a page keeps it for its own reader', async () => {
+  for (const ask of ['{{ request.url }}', '{{ request.query_string }}', '{{ request | json }}', '{% assign all = request %}{{ all.url | upcase }}']) {
+    const { handler, cache } = handlerFor(`<p>${ask}</p>`);
+    for (const query of ['', 'mine=FIRST', 'x=SECOND', '']) {
+      const said = await read(handler, query);
+      assert.match(said, /^bypass /, ask);
+      assert.equal(said.toUpperCase().includes('FIRST'), query === 'mine=FIRST', ask);
+    }
+    assert.equal(cache.stats().entries, 0);
+  }
 });
 
 test('a page that lists what it was sent, or was sent too much, is not kept', async () => {
