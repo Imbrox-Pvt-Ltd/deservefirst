@@ -2234,6 +2234,8 @@ export const FR: Catalogue = {
   'auth.reset.sent': 'Si un compte existe pour cette adresse, un lien de réinitialisation est en route.',
   'banner.email.why': 'Confirmez {email} pour que nous sachions que ce compte est le vôtre si vous perdez un jour votre mot de passe.',
   'mail.error.disabled': 'L’envoi d’e-mails est désactivé sur cette plateforme : rien n’a été envoyé.',
+  'mail.error.tooMany':
+    'Plusieurs e-mails ont déjà été envoyés à cette adresse. Vérifiez sa boîte de réception et ses courriers indésirables, ou réessayez dans {minutes} min.',
   'webhooks.deliveries.title': 'Livraisons récentes',
   'webhooks.deliveries.empty': 'Rien n’a encore été envoyé.',
   'webhooks.deliveries.singular': 'livraison',

@@ -19,7 +19,7 @@ import { useState } from 'react';
 
 import { Banner, Text, useAction, useTranslate } from '@deservefirst/ui';
 
-import { resendConfirmation } from '../../app/actions/email-requests';
+import { resendConfirmation, type EmailRequest } from '../../app/actions/email-requests';
 
 export function VerifyEmailNotice({ email }: { email: string }) {
   const t = useTranslate();
@@ -28,11 +28,11 @@ export function VerifyEmailNotice({ email }: { email: string }) {
 
   const { pending, run } = useAction(async () => {
     // Rejects when there is no network at all, and this is above every screen.
-    const result = await resendConfirmation().catch(() => ({
+    const result: EmailRequest = await resendConfirmation().catch(() => ({
       ok: false,
       error: 'error.unreachable',
     }));
-    setError(result.ok ? null : t(result.error ?? 'banner.email.failed'));
+    setError(result.ok ? null : t(result.error ?? 'banner.email.failed', result.params));
     setSent(result.ok);
   });
 

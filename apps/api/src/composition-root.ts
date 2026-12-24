@@ -11,7 +11,7 @@
  * Layer: composition root.
  */
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -801,6 +801,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   registerCoreHooks(hooks);
 
   const rateLimiter = new RateLimiter(new MemoryTokenBucketStore());
+  /** One mail to an address, counted by a hash of it: 0 when it may go, else the seconds to wait. */
+  const mailWait = async (purpose: string, email: string): Promise<number> => {
+    const { allowed, retryAfterSeconds } = await rateLimiter.check(
+      `mail:${purpose}:${createHash('sha256').update(email).digest('hex')}`,
+      rateLimitBuckets.mailPerRecipient,
+    );
+    return allowed ? 0 : retryAfterSeconds;
+  };
 
   const entitlements = new EntitlementsService(
     {
@@ -2766,6 +2774,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       now: () => new Date(),
       baseUrl: () => process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200',
       brandName: () => branding.platformName,
+      mailWait,
       /**
        * Onto the bus, exactly as the auth ports do — there is no audit store
        * yet, and a second private one inside this service is how a platform
@@ -2977,6 +2986,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           // follows this in a browser.
           baseUrl: () => process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200',
           brandName: () => branding.platformName,
+          mailWait: (email) => mailWait('invitation', email),
           organizationName: (id) => repository.organizationName(id),
           records: (id) => staffRecords.records(id),
           exclusively: (id, body) => staffRecords.exclusively(id, body),
