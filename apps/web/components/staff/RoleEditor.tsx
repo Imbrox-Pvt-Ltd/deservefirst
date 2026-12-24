@@ -83,12 +83,10 @@ export function RoleEditor({ handle, overview, view, canManage }: {
   return (
     <BlockStack gap="600">
       {dirty ? (
-        <div style={{ position: 'sticky', insetBlockStart: 0, zIndex: 30 }}>
-          <ContextualSaveBar
-            saveAction={{ onAction: save, formId: 'role', loading: pending, disabled: pending }}
-            discardAction={{ onAction: () => (role ? setForm(saved) : go(people)) }}
-          />
-        </div>
+        <ContextualSaveBar
+          saveAction={{ onAction: save, formId: 'role', loading: pending, disabled: pending }}
+          discardAction={{ onAction: () => (role ? setForm(saved) : go(people)) }}
+        />
       ) : null}
       {refused?.error ? (
         <div role="alert">

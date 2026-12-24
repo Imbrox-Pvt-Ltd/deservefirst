@@ -10,7 +10,7 @@ UNVERIFIED (nobody has seen it; ours follows UI-REFERENCE 5.3). Sizes: S1 functi
 | 3 | General | One save bar for the page. VERIFIED | Three cards with a Save each | S2 | Repaired; only changed fields are sent |
 | 4 | General, French | - | No answer from the API was said in English | S2 | Repaired |
 | 5 | General: order ID format, backup region | Order ID format VERIFIED, backup region VERIFIED-CAPTURE | Not there: commerce | S3 | Out of the release |
-| 6 | Languages | List, Add language, per row make default and remove. VERIFIED | Checkboxes and a Save; default in General | S2 | Repaired, as buttons in the row and not a "..." menu |
+| 6 | Languages | List, Add language, per row make default and remove. VERIFIED | Checkboxes and a Save; default in General | S2 | Repaired: a "..." menu per row |
 | 7 | Languages: publish and unpublish | Two states. VERIFIED | A listed language is published; there is no unpublished state in the data | S2 | Left: API and storefront |
 | 8 | Users | List with "Add users" leading to a page; not accepted is "Pending". VERIFIED | Two cards, form under the list, "Invited" | S2 | Repaired |
 | 9 | Users: several addresses at once | "Add" per address. VERIFIED | One address at a time | S3 | Left: API takes one |
@@ -27,7 +27,7 @@ UNVERIFIED (nobody has seen it; ours follows UI-REFERENCE 5.3). Sizes: S1 functi
 | 20 | Sign up | "Create account" stays closed until the password is good. VERIFIED-CAPTURE | It is open and says what is wrong | S3 | Kept on purpose: a closed button explains nothing |
 | 21 | Sign in | Links to terms and privacy. VERIFIED-CAPTURE | None: the platform has no such pages | S2 | Left: a decision of the owner |
 | 22 | Store picker | On the dark frame, rows with initials, Create store. VERIFIED-CAPTURE | White page with cards, no way to create a store | S2 | Repaired; Create store only for those who may |
-| 23 | Create store | Chips with + and a tick, name optional, back arrow. VERIFIED-CAPTURE | Buttons that stay pressed, no arrow | S3 | Left |
+| 23 | Create store | Chips with + and a tick, name optional, back arrow. VERIFIED-CAPTURE | Buttons that stay pressed, no arrow | S3 | Repaired, without the arrow: "Log out" is the way back of a person without a store |
 | 24 | First store | Illustration. VERIFIED-CAPTURE | None | S3 | Left |
 
 Nobody has seen the live reference. "Repaired" means: built after the mark in the second column, tested, and seen in our own browser.

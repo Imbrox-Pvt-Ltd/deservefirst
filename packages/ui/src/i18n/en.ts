@@ -1956,7 +1956,7 @@ export const EN: Catalogue = {
   'product.metafields.save': 'Save custom fields',
   'product.metafields.saved': 'Custom fields saved',
   'product.metafields.failed': 'Those custom fields could not be saved.',
-  'settings.general.languages': 'Languages',
+  'settings.general.languages': 'Published languages',
   'settings.general.languages.help':
     'The languages this store publishes in. What you write can be translated into each of them.',
   'product.translations.title': 'Translations',

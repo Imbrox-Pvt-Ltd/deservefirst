@@ -105,12 +105,10 @@ export function StoreProfileSettings({ handle, profile, canManage, defaultsExtra
   return (
     <>
       {dirty ? (
-        <div style={{ position: 'sticky', insetBlockStart: 0, zIndex: 30 }}>
-          <ContextualSaveBar
-            saveAction={{ onAction: save, formId: FORM, loading: pending, disabled: pending }}
-            discardAction={{ onAction: () => { setDraft(saved); setRefused(null); } }}
-          />
-        </div>
+        <ContextualSaveBar
+          saveAction={{ onAction: save, formId: FORM, loading: pending, disabled: pending }}
+          discardAction={{ onAction: () => { setDraft(saved); setRefused(null); } }}
+        />
       ) : null}
       {refused?.error ? (
         <div role="alert">

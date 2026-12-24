@@ -118,6 +118,7 @@ export function CreateStore({
                     size="large"
                     fullWidth
                     pressed={chosen === start.id}
+                    icon={chosen === start.id ? 'check' : 'plus'}
                     onClick={() => setChosen(start.id)}
                   >
                     {t(`store.start.${start.id}`)}

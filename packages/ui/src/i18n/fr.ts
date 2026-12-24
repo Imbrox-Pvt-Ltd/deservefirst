@@ -1889,7 +1889,7 @@ export const FR: Catalogue = {
   'product.metafields.save': 'Enregistrer les champs personnalisés',
   'product.metafields.saved': 'Champs personnalisés enregistrés',
   'product.metafields.failed': 'Ces champs personnalisés n’ont pas pu être enregistrés.',
-  'settings.general.languages': 'Langues',
+  'settings.general.languages': 'Langues publiées',
   'settings.general.languages.help':
     'Les langues dans lesquelles cette boutique publie. Ce que vous écrivez peut être traduit dans chacune d’elles.',
   'product.translations.title': 'Traductions',
