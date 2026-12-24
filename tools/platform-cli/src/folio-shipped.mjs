@@ -153,6 +153,9 @@ export const FOLIO_SHIPPED = {
   'snippets/date.liquid': [
     'dd820c26f166b6ea15e82c42a480d20679128886',
   ],
+  'snippets/entry-one.liquid': [
+    'c24e86074f5c3de95ca8072b7401b5cd369378aa',
+  ],
   'snippets/form-status.liquid': [
     '870088fb65a11119acaaf6d24008f09464e52aa8',
     '94ef9a045e541bce6b2e7130584c8b81d94fdf4b',
@@ -171,6 +174,9 @@ export const FOLIO_SHIPPED = {
   'snippets/site-menu.liquid': [
     'aaca486e1f36d98528b3577bd79397422d5df7dd',
     'c976501c1650363b63b2ba9fba55c75b3cf9453e',
+  ],
+  'snippets/site-name.liquid': [
+    '21ca36b1341196caef15f9e5a3c5d43c76cfac78',
   ],
   'templates/index.json': [
     'f4119cf678b06ef2728c2d5edbc3049328e7ccb3',

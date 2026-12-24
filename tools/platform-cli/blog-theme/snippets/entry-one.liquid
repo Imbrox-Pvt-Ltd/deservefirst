@@ -28,7 +28,14 @@
   {%- else -%}
     <a href="{{ value.url | escape }}" dir="auto">{{ value.name | escape }}</a>
   {%- endif -%}
-{%- when 'metaobject_reference', 'mixed_reference', 'page_reference', 'article_reference', 'blog_reference' -%}
+{%- when 'mixed_reference' -%}
+  {%- comment -%} Anything the store holds. A file has a name and no title. {%- endcomment -%}
+  {%- if value.src or value.system == nil and value.title == nil -%}
+    {%- render 'entry-one', kind: 'file_reference', value: value -%}
+  {%- else -%}
+    {%- render 'entry-one', kind: 'page_reference', value: value -%}
+  {%- endif -%}
+{%- when 'metaobject_reference', 'page_reference', 'article_reference', 'blog_reference' -%}
   {%- if value.system -%}
     {%- assign name = value.system.name -%}{%- assign address = value.system.url -%}
   {%- else -%}

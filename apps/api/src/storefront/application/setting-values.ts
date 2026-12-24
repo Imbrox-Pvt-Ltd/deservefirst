@@ -228,7 +228,11 @@ export class SettingValues {
     const field = dated ? { type: 'single_line_text', value: this.dates(kind, value) } : { type, value };
     const listed = Array.isArray(value) && alone && setting === 'richtext' && !dated;
     const markup = listed || (setting !== 'text' && /^(link|rich_text|multi_line_text)(_field)?$/.test(kind));
-    if (markup) return tagOf(field);
+    // Lines are paragraphs here, because a setting's text is made of them.
+    if (kind.startsWith('multi_line_text') && !listed) {
+      return String(value).split('\n').map((line) => `<p>${escapeHtml(line)}</p>`).join('');
+    }
+    if (markup) return tagOf(field, { locale: this.records!.language });
     const words = escapeHtml(textOf(field));
     return setting === 'richtext' && alone && words !== '' ? `<p>${words}</p>` : words;
   }

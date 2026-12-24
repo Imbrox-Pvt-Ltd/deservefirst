@@ -19,6 +19,7 @@ import { offsetIn, strftime, toDate } from '../dates';
 import { writtenMoment } from '../../domain/store-moment';
 import { attributes, escapeHtml, safeUrl, type AttributeValue } from '../markup';
 import { arg, numberArg, stringify, type FilterDefinition, type FilterGroup } from '../types';
+import { pictureAt } from './picture-size';
 
 /**
  * Named arguments a theme may pass straight onto the tag.
@@ -39,49 +40,61 @@ function passthroughAttributes(
   return out;
 }
 
-/** Adds or replaces a width parameter on an already-built image URL. */
+/** The same picture at another width. A height in the address goes with it, or the picture would change shape. */
 function atWidth(url: string, width: number): string {
   const [base, query = ''] = url.split('?');
   const params = new URLSearchParams(query);
+  const [was, high] = [Number(params.get('width')), Number(params.get('height'))];
+  if (was > 0 && high > 0) params.set('height', String(Math.max(1, Math.round((high * width) / was))));
+  else params.delete('height');
   params.set('width', String(width));
   return `${base}?${params.toString()}`;
 }
 
+/** What a picture is offered at when the theme names no widths: a phone, a phone's sharper screen, a tablet, a desk. */
+const USUAL_WIDTHS = [352, 832, 1200, 1920];
+
 /** `'90, 180, 270'` as a srcset, dropping anything wider than the source. */
-function buildSrcset(url: string, widths: unknown, sourceWidth: number | null): string {
-  const list = stringify(widths)
-    .split(',')
-    .map((part) => Number(part.trim()))
+function buildSrcset(url: string, widths: readonly number[], sourceWidth: number | null): string {
+  return widths
     .filter((width) => Number.isFinite(width) && width > 0)
     // Asking the image service to upscale produces a blurry image at a larger
     // file size, which is the opposite of what a srcset is for.
-    .filter((width) => sourceWidth === null || width <= sourceWidth);
-
-  return list.map((width) => `${atWidth(url, width)} ${width}w`).join(', ');
+    .filter((width) => sourceWidth === null || width <= sourceWidth)
+    .map((width) => `${atWidth(url, width)} ${width}w`)
+    .join(', ');
 }
 
 const imageTag: FilterDefinition = {
   name: 'image_tag',
   returnsHtml: true,
-  apply: (_context, value, args) => {
+  apply: (context, value, args) => {
     const url = safeUrl(stringify(value));
     if (url === '') return '';
 
     const named = args.named;
-    const consumed = ['widths', 'preload', 'width', 'height', 'alt', 'src'];
+    const given = (name: string) => Object.hasOwn(named, name);
+    const picture = pictureAt(context, url);
 
-    const sourceWidth = named.width === undefined ? null : numberArg(named.width, 0) || null;
-    const srcset = named.widths === undefined ? '' : buildSrcset(url, named.widths, sourceWidth);
+    // One of the two alone is all a theme gets when it names one.
+    const sized = given('width') || given('height');
+    const width = sized ? named.width : picture?.width;
+    const height = sized ? named.height : picture?.height;
+
+    const widest = picture?.widest ?? (numberArg(named.width, 0) || null);
+    const usual = picture?.width ? [...USUAL_WIDTHS.filter((one) => one < picture.width!), picture.width] : [];
+    const widths = given('widths') ? stringify(named.widths).split(',').map((part) => Number(part.trim())) : usual;
 
     const built = attributes({
       src: url,
-      srcset: srcset === '' ? null : srcset,
-      width: named.width === undefined ? null : (named.width as AttributeValue),
-      height: named.height === undefined ? null : (named.height as AttributeValue),
+      // `srcset: nil` asks for none.
+      srcset: given('srcset') ? stringify(named.srcset) : buildSrcset(url, widths, widest),
+      width: width as AttributeValue,
+      height: height as AttributeValue,
       // Always present, even when empty: an image with no alt attribute at all
       // is read aloud as its filename, whereas alt="" is skipped.
-      alt: stringify(named.alt),
-      ...passthroughAttributes(named, consumed),
+      alt: given('alt') ? stringify(named.alt) : (picture?.alt ?? ''),
+      ...passthroughAttributes(named, ['widths', 'preload', 'width', 'height', 'alt', 'src', 'srcset']),
     });
 
     // `alt=""` is meaningful and `attributes()` drops empty strings, so it is

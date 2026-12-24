@@ -83,7 +83,7 @@ test('a field that points at an entry gives the entry, and its fields', async ()
     { x: field('metaobject_reference', 'ann') },
     { entries: [ann, bob] },
   );
-  assert.equal(out, 'Ann <b>|ann-handle|person|Bob|Name of ann');
+  assert.equal(out, 'Ann <b>|ann-handle|person|Bob|<span class="metafield-metaobject_reference">Name of ann</span>');
 });
 
 test('an entry that may not be shown leaves no trace', async () => {
@@ -103,7 +103,7 @@ test('a list loops over those that may be shown, in order, and counts them', asy
     { x: field('list.metaobject_reference', ['bob', 'hidden', 'ann']) },
     { entries: people },
   );
-  assert.equal(out, 'bob,ann,2 true <ul><li>Name of bob</li><li>Name of ann</li></ul>');
+  assert.equal(out, 'bob,ann,2 true <ul class="metafield-metaobject_reference-array"><li class="metafield-metaobject_reference">Name of bob</li><li class="metafield-metaobject_reference">Name of ann</li></ul>');
 });
 
 test('a file is a picture or a link', async () => {
@@ -113,11 +113,11 @@ test('a file is a picture or a link', async () => {
   ];
   assert.equal(
     await render('{{ article.metafields.custom.x.value.width }} {{ article.metafields.custom.x | metafield_tag }}', { x: field('file_reference', 'pic') }, { files }),
-    '10 <img src="/files/a.png" alt="A &quot;cat&quot;" width="10" height="5" loading="lazy">',
+    '10 <img src="/files/a.png" alt="A &quot;cat&quot;" width="10" height="5" loading="lazy" class="metafield-file_reference">',
   );
   assert.equal(
     await render('{{ article.metafields.custom.x | metafield_tag }}', { x: field('file_reference', 'pdf') }, { files }),
-    '<a href="/files/a.pdf">a.pdf</a>',
+    '<a href="/files/a.pdf" class="metafield-file_reference">a.pdf</a>',
   );
   assert.equal(await render('[{{ article.metafields.custom.x | metafield_tag }}]', { x: field('file_reference', 'gone') }, { files }), '[]');
 });

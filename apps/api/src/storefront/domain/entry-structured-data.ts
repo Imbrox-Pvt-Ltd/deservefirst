@@ -44,7 +44,10 @@ function reading(fields: EntryFacts['fields']) {
   };
   const words = (key: string): string | null => {
     const value = held(key, ['single_line_text_field', 'multi_line_text_field', 'rich_text_field']);
-    return typeof value === 'string' ? plainText(value).slice(0, LONGEST) || null : null;
+    if (typeof value !== 'string') return null;
+    // Only rich text holds markup. A `<` in any other is what somebody typed.
+    const said = fields[key]!.type === 'rich_text_field' ? plainText(value) : value.replace(/\s+/g, ' ').trim();
+    return said.slice(0, LONGEST) || null;
   };
   return {
     words,

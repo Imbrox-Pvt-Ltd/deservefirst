@@ -79,6 +79,7 @@ export const SHIPPED = {
     '6035369cb44743f93da07971bcefb3ab8621c0eb',
   ],
   'snippets/comments.liquid': ['136bdf327e8a70319e8925cb49ad1bd1b9e09470'],
+  'snippets/entry-one.liquid': ['c555c04bca29c1f4337596063e4fb953e8aedda3'],
   'snippets/form-messages.liquid': ['cf88edb105f13b42c9580ddf13d74f4754382be8'],
   'snippets/post-card.liquid': ['e58a83d805bad51052e919e35f55621fc55a39aa'],
   'templates/404.liquid': [

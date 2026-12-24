@@ -16,7 +16,8 @@ import {
   articleDrop, contentLookup, contentTypeDrop, createDropContext, createLookupBudget, entryPageDrop, metaobjectsDrop,
 } from '../../../dist/storefront/domain/drops/index.js';
 import { confinePath, entryLoaders, referenceBudget } from '../../../dist/storefront/domain/index.js';
-import { createThemeEngine, resolveColorSettings } from '../../../dist/storefront/engine/index.js';
+import { entryListing } from '../../../dist/storefront/application/entry-pages.js';
+import { createThemeEngine, defaultContext, resolveColorSettings } from '../../../dist/storefront/engine/index.js';
 import { InMemoryThemeSource } from '../../../dist/storefront/infrastructure/index.js';
 import { SqlStorefrontData } from '../../../dist/storefront/infrastructure/sql-storefront-data.js';
 import { guardedRecorder } from './support/guarded-recorder.mjs';
@@ -234,18 +235,18 @@ test('the newer kinds of value', async () => {
   const { render, drops } = store([], [one, entry('author', 'ann')], { referencedPages: async () => [{ id: 'pg', handle: 'about', title: hostile }] });
   const show = (template) => render(template, { metaobject: entryPageDrop(one, drops) });
   const safe = '&lt;b onclick=x&gt;&quot;';
-  assert.equal(await show('{{ metaobject.stars.value.rating }}/{{ metaobject.stars.value.scale_max }} {{ metaobject.stars.value }} {{ metaobject.stars | metafield_tag }}'), '4.5/5 4.5 4.5 / 5');
-  assert.equal(await show('{{ metaobject.more | metafield_tag }}'), `<a href="https://x.example/?a=1&amp;b=2">${safe}</a>`);
+  assert.equal(await show('{{ metaobject.stars.value.rating }}/{{ metaobject.stars.value.scale_max }} {{ metaobject.stars.value }} {{ metaobject.stars | metafield_tag }} {{ metaobject.stars | metafield_text }}'), '4.5/5 4.5 <span class="metafield-rating">4.5</span> 4.5');
+  assert.equal(await show('{{ metaobject.more | metafield_tag }}'), `<a href="https://x.example/?a=1&amp;b=2" class="metafield-link">${safe}</a>`);
   assert.equal(await show('[{{ metaobject.bad.value.url }}{{ metaobject.bad | metafield_tag }}{{ metaobject.odd | metafield_tag }}]'), '[]');
   assert.equal(await show('[{{ metaobject.away.value.url }}{{ metaobject.away | metafield_tag }}{{ metaobject.out.value }}{{ metaobject.out | metafield_tag }}]'), '[]');
-  assert.equal(await show('{{ metaobject.bare | metafield_tag }}'), '<a href="/about">/about</a>');
+  assert.equal(await show('{{ metaobject.bare | metafield_tag }}'), '<a href="/about" class="metafield-link">/about</a>');
   const paris = entryPageDrop(one, { ...drops, timeZone: 'Europe/Paris' });
   assert.equal(await render('{{ metaobject.old.value }} {{ metaobject.at.value }}', { metaobject: paris }), '2026-07-01T00:30:00+02:00 2026-07-01T00:30:00+02:00');
   assert.equal(await show('{{ metaobject.ink.value }} {{ metaobject.ink.value.red }}'), '#ff0000 255');
-  assert.equal(await show('{{ metaobject.items.value.count }} {{ metaobject.items | metafield_tag }}'), `2 <ul><li>Flour</li><li>${safe}</li></ul>`);
-  assert.equal(await show('{{ metaobject.links | metafield_tag }}'), '<ul><li><a href="/a">Ok</a></li></ul>');
-  assert.equal(await show('{{ metaobject.page | metafield_tag }}'), `<a href="/fr/pages/about">${safe}</a>`);
-  assert.equal(await show('{{ metaobject.mixed | metafield_tag }}'), `<ul><li><a href="/fr/pages/about">${safe}</a></li><li><a href="/fr/pages/author/ann">Name ann</a></li></ul>`);
+  assert.equal(await show('{{ metaobject.items.value.count }} {{ metaobject.items | metafield_tag }}'), `2 <ul class="metafield-single_line_text_field-array"><li class="metafield-single_line_text_field">Flour</li><li class="metafield-single_line_text_field">${safe}</li></ul>`);
+  assert.equal(await show('{{ metaobject.links | metafield_tag }}'), '<ul class="metafield-link-array"><li class="metafield-link"><a href="/a" class="metafield-link">Ok</a></li></ul>');
+  assert.equal(await show('{{ metaobject.page | metafield_tag }}'), `<a href="/fr/pages/about" class="metafield-page_reference">${safe}</a>`);
+  assert.equal(await show('{{ metaobject.mixed | metafield_tag }}'), `<ul class="metafield-mixed_reference-array"><li class="metafield-mixed_reference"><a href="/fr/pages/about" class="metafield-mixed_reference">${safe}</a></li><li class="metafield-mixed_reference"><a href="/fr/pages/author/ann" class="metafield-mixed_reference">Name ann</a></li></ul>`);
 });
 
 test('a page without content reads no type and no entry', async () => {
@@ -293,4 +294,47 @@ test('a colour setting has parts, and still prints as the colour', async () => {
     await createThemeEngine().render('{{ settings.menu_color }} {{ settings.menu_color.red }} {{ settings.menu_color.rgb }}{% if settings.menu_color.alpha == 0 %} clear{% endif %}', { settings }),
     '#ff000080 255 255, 0, 0',
   );
+});
+
+test('a field prints as the reference documents it, dates in the language of the page', async () => {
+  const one = entry('recipe', 'a', {
+    day: field('date', '2040-01-01'),
+    at: field('date_time', '2022-06-22T13:00:00.000Z'),
+    note: field('multi_line_text_field', 'One <b>\nTwo'),
+    body: field('rich_text_field', '<p>Hi</p>'),
+    many: field('number_integer', 3),
+    tips: field('list.single_line_text_field', ['A', 'B']),
+    odd: field('date', 'soon'),
+  });
+  const { render, drops } = store([], [one]);
+  const show = (template) => render(template, { metaobject: entryPageDrop(one, drops) });
+  assert.equal(await show('{{ metaobject.day | metafield_tag }}'), '<time datetime="2040-01-01" class="metafield-date">January 1, 2040</time>');
+  const french = createThemeEngine(defaultContext({ locale: 'fr-FR' }));
+  assert.equal(await french.render('{{ day | metafield_tag }}', { day: { type: 'date', value: '2040-01-01' } }), '<time datetime="2040-01-01" class="metafield-date">1 janvier 2040</time>');
+  assert.match(await show('{{ metaobject.at | metafield_tag }}'), /^<time datetime="2022-06-22T13:00:00[^"]*" class="metafield-date_time">Jun 22, 2022, 1:00 pm<\/time>$/);
+  assert.equal(await show('{{ metaobject.odd | metafield_tag }}'), '<time datetime="soon" class="metafield-date">soon</time>');
+  assert.equal(await show('{{ metaobject.note | metafield_tag }}'), '<span class="metafield-multi_line_text_field">One &lt;b&gt;<br />\nTwo</span>');
+  assert.equal(await show('{{ metaobject.body | metafield_tag }}'), '<div class="metafield-rich_text_field"><p>Hi</p></div>');
+  assert.equal(await show('{{ metaobject.many | metafield_tag }}'), '<span class="metafield-number_integer">3</span>');
+  const item = (words) => `<li class="metafield-single_line_text_field">${words}</li>`;
+  assert.equal(await show("{{ metaobject.tips | metafield_tag: list_format: 'ordered' }}"), `<ol class="metafield-single_line_text_field-array">${item('A')}${item('B')}</ol>`);
+});
+
+test('words in angle brackets stay, and are never markup', async () => {
+  const typed = 'c <cream> <script>1</script> d';
+  const one = entry('recipe', 'a', {
+    line: field('single_line_text_field', typed), lines: field('multi_line_text_field', typed),
+    items: field('list.single_line_text_field', [typed, 'x']), plain: field('single_line_text_field', 'Salt & pepper'),
+  });
+  const { render, drops } = store([], [one]);
+  const show = (template) => render(template, { metaobject: entryPageDrop(one, drops) });
+  const safe = 'c &lt;cream&gt; &lt;script&gt;1&lt;/script&gt; d';
+  for (const key of ['line', 'lines']) {
+    assert.equal(await show(`{{ metaobject.${key} | metafield_text }}`), safe);
+    assert.equal(await show(`{{ metaobject.${key} | metafield_text | escape }}`), safe);
+  }
+  assert.equal(await show('{{ metaobject.items | metafield_text }}'), `${safe}, x`);
+  assert.equal(await show('{{ metaobject.plain | metafield_text }}'), 'Salt & pepper');
+  const listing = entryListing({ ...typeRow('recipe'), settings: { seoTitleKey: 'line', seoDescriptionKey: 'lines' }, fields: [] }, one);
+  assert.deepEqual(listing, { title: typed, description: typed });
 });
