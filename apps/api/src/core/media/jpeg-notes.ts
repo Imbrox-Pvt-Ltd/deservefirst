@@ -106,7 +106,10 @@ function sections(body: Buffer, start: number): Sections {
       at = pastScan(body, end);
       continue;
     }
-    if (marker >= 0xe0) {
+    if (marker >= 0xe0 && !markerAt(body, end)) {
+      // Its length is wrong, so nobody knows what of this is the note.
+      if (!onlyZeros(body.subarray(at + 4, end))) checked = false;
+    } else if (marker >= 0xe0) {
       const section = body.subarray(at, end);
       const says = (words: string) => section.toString('latin1', 4, 4 + words.length) === words;
       if (marker === 0xe2 && says(PLACES) && !places) places = { from: at, to: end };
@@ -152,6 +155,12 @@ function sections(body: Buffer, start: number): Sections {
     at = end;
   }
   return { notes, places, end: body.length, ended: false, checked };
+}
+
+/** Whether a part of the picture begins here. */
+function markerAt(body: Buffer, at: number): boolean {
+  const next = body[at + 1] ?? 0;
+  return body[at] === 0xff && next >= 0xc0 && (next < 0xd0 || next > 0xd8);
 }
 
 function sectionOf(marker: number, ...parts: readonly Buffer[]): Buffer {

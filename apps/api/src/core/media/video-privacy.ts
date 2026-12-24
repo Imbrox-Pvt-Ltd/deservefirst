@@ -153,10 +153,19 @@ function* look(
   const indexes: { readonly bytes: Buffer; readonly at: number }[] = [];
   let checked = true;
   let pieces = false;
+  let last: Patch[] = [];
   let at = 0;
   for (let count = 0; size - at >= 8; count += 1) {
     const box: Box | null = count < BOXES_MAX ? boxAt(yield [at, 16], 0, at, size) : null;
-    if (!box) break;
+    if (!box) {
+      // Where the last one ends nothing begins: its size is wrong, and nobody knows what of it is the note.
+      if (last.length > 0 && !onlyZeros(yield [at, Math.min(16, size - at)])) {
+        patches.splice(-last.length);
+        checked = false;
+      }
+      break;
+    }
+    last = [];
     if (box.type === 'mdat') media.push({ from: box.body, to: box.end });
     else if (box.type === 'moov') {
       const bytes: Buffer | null = box.end - box.at > INDEX_MAX ? null : yield [box.at, box.end - box.at];
@@ -165,8 +174,10 @@ function* look(
     } else if (box.type === 'moof') pieces = true;
     else if (!TOP.has(box.type)) {
       const kind = kindOf(box.type, yield [box.body, 32]);
-      if (kind === 'note' && !box.over) patches.push(...blank(box));
-      else if (kind !== 'harmless') checked = false;
+      if (kind === 'note' && !box.over) {
+        last = blank(box);
+        patches.push(...last);
+      } else if (kind !== 'harmless') checked = false;
     }
     at = box.end;
   }
@@ -272,7 +283,9 @@ export function notesInMovie(index: Buffer, base: number): Pick<FilmNotes, 'patc
       if (known.has(box.type)) into(box);
       else if (!box.over) {
         const kind = kindOf(box.type, index.subarray(box.body, box.end));
-        if (kind === 'note') drop(box);
+        // Nothing begins where it ends: its size is wrong.
+        if (kind === 'note' && box === boxes.at(-1) && !onlyZeros(index.subarray(rest, parent.end))) checked = false;
+        else if (kind === 'note') drop(box);
         else if (kind === 'unknown') checked = false;
       }
     }

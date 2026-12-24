@@ -213,6 +213,19 @@ test('a note beside one that cannot be touched still goes', async () => {
   assert.equal(clean.includes('SECRET'), false);
 });
 
+test('a note whose end cannot be found stays, on every level', async () => {
+  const whole = Buffer.concat([film(), box('free', 'NOTES OF SOMEBODY'), box('free', 'x')]);
+  assert.equal((await cleaned(whole)).includes('SOMEBODY'), false);
+  for (const [name, words] of [['NOTES OF SOMEBODY', 'NOTES OF SOMEBODY'], ['com.apple SECRET', 'com.apple SECRET']]) {
+    const broken = Buffer.from(whole);
+    const at = broken.indexOf(name) - 8;
+    broken.writeUInt32BE(broken.readUInt32BE(at) - 5, at);
+    const clean = await cleaned(broken);
+    assert.ok(clean.includes(words), name);
+    assert.equal((await lookedAt(broken)).checked, false, name);
+  }
+});
+
 test('a film in memory is cleaned as one on disk', async () => {
   for (const body of [film(), film(Buffer.from([0, 0, 0, 12, 1, 2, 3, 4, 9, 9, 9, 9]))]) {
     const { body: clean, checked } = withoutPrivateParts('video/quicktime', body);

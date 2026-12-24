@@ -269,6 +269,45 @@ test('the film behind a photo stays, without where it was taken', async () => {
   assert.deepEqual([says(marked.body), marked.checked, marked.body.includes('MotionPhoto_Data')], [[], false, true]);
 });
 
+test('a note whose end cannot be found stays, with every byte behind it', async () => {
+  const same = (type, broken, said) => {
+    const { body, checked } = clean(type, Buffer.from(broken), { reuse: true });
+    assert.deepEqual([body.equals(broken), checked], [true, false], said);
+  };
+  // A GIF's comment that goes on into the picture, wherever that leads.
+  const gif = await frames('gif');
+  const head = 13 + (gif[10] & 0x80 ? 3 * 2 ** ((gif[10] & 7) + 1) : 0);
+  for (let cut = -1; cut < 300; cut += 1) {
+    // A zero right behind the words is their end.
+    if (gif[head + 1 + cut] === 0) continue;
+    same('image/gif', Buffer.concat([gif.subarray(0, head), Buffer.from('\x21\xfe\x04Zoe!', 'latin1'), gif.subarray(head + 1 + cut)]), `gif ${cut}`);
+  }
+  const jpeg = await picture().jpeg().toBuffer();
+  const comment = Buffer.concat([Buffer.from([0xff, 0xfe, 0, 11]), Buffer.from('Zoe wrote')]);
+  const riff = await picture().webp().toBuffer();
+  const xmpChunk = Buffer.concat([Buffer.from('C2PA\x0a\0\0\0', 'latin1'), Buffer.from('Zoe wrote.')]);
+  const png = await picture().png().toBuffer();
+  const words = Buffer.concat([Buffer.from([0, 0, 0, 9]), Buffer.from('tEXtZoe wrote'), Buffer.alloc(4)]);
+  words.writeUInt32BE(crc32(words.subarray(4, -4)), words.length - 4);
+  const webpOf = (chunk) => {
+    const whole = Buffer.concat([riff.subarray(0, 12), chunk, riff.subarray(12)]);
+    whole.writeUInt32LE(whole.length - 8, 4);
+    return whole;
+  };
+  for (const [type, whole, at, write, right] of [
+    ['image/jpeg', Buffer.concat([jpeg.subarray(0, 2), comment, jpeg.subarray(2)]), 4, 'writeUInt16BE', 11],
+    ['image/webp', webpOf(xmpChunk), 16, 'writeUInt32LE', 10],
+    ['image/png', Buffer.concat([png.subarray(0, 33), words, png.subarray(33)]), 33, 'writeUInt32BE', 9],
+  ]) {
+    assert.equal(clean(type, Buffer.from(whole)).body.includes('Zoe'), false, type);
+    for (const wrong of [right - 4, right + 2, right + 6, right + 40]) {
+      const broken = Buffer.from(whole);
+      broken[write](wrong, at);
+      same(type, broken, `${type} ${wrong}`);
+    }
+  }
+});
+
 test('a hundred thousand damaged pictures: none shows anything else, and none is longer or lost', { timeout: 240_000 }, async () => {
   let state = 4711;
   const random = (below) => {
