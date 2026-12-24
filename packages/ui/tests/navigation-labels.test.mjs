@@ -1293,7 +1293,7 @@ test('the state vocabulary is in both catalogues, and shared shapes share keys',
     }
   }
 
-  assert.ok(keys.size >= 18, `expected the state vocabulary, found ${keys.size}`);
+  assert.ok(keys.size >= 17, `expected the state vocabulary, found ${keys.size}`);
   for (const key of keys) {
     assert.ok(Object.hasOwn(EN, key), `${key} has no English entry`);
     assert.ok(Object.hasOwn(FR, key), `${key} has no French entry`);

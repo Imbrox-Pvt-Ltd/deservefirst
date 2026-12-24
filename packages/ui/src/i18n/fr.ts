@@ -594,7 +594,6 @@ export const FR: Catalogue = {
   'partner.error.notActive':
     'Ce compte partenaire n’est pas actif : il ne peut pas créer de boutique.',
   'state.agreement.required': 'Acceptez l’entente de partenariat pour continuer.',
-  'state.notFoundInStore': 'introuvable dans cette boutique',
   'state.extension.loadFailed': 'Cette extension n’a pas pu être chargée.',
   'state.extension.recalculated': 'L’extension a demandé un recalcul.',
 
