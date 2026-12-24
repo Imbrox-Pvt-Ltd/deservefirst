@@ -29,5 +29,6 @@ UNVERIFIED (nobody has seen it; ours follows UI-REFERENCE 5.3). Sizes: S1 functi
 | 22 | Store picker | On the dark frame, rows with initials, Create store. VERIFIED-CAPTURE | White page with cards, no way to create a store | S2 | Repaired; Create store only for those who may |
 | 23 | Create store | Chips with + and a tick, name optional, back arrow. VERIFIED-CAPTURE | Buttons that stay pressed, no arrow | S3 | Repaired, without the arrow: "Log out" is the way back of a person without a store |
 | 24 | First store | Illustration. VERIFIED-CAPTURE | None | S3 | Left |
+| 25 | Devices | Browser and system of each. VERIFIED-CAPTURE | The API was told the web server's name instead of the visitor's browser: every line said "Unknown device", with a time in UTC | S1 | Repaired |
 
 Nobody has seen the live reference. "Repaired" means: built after the mark in the second column, tested, and seen in our own browser.

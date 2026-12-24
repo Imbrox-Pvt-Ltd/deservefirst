@@ -3780,7 +3780,7 @@ export const FR: Catalogue = {
   'store.create.skip': 'Je le ferai plus tard',
   'store.create.private': 
     'Votre nouvelle boutique est privée : personne ne peut encore la visiter. Ouvrez-la à tous, ou donnez un mot de passe aux visiteurs, dans Boutique en ligne > Préférences.',
-  'store.create.name': 'Comment souhaitez-vous appeler votre boutique ?',
+  'store.create.name': 'Comment souhaitez-vous appeler votre boutique ?',
   'store.create.name.help':
     'Vous pourrez le modifier à tout moment. Nous choisirons une adresse web pour vous.',
   'createOrg.businessName.help':

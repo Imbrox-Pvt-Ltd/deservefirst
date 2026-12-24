@@ -76,7 +76,6 @@ export function StaffAccess({
   readonly storeId?: string | null;
   /** One half of it, where each has a page of its own. */
   readonly part?: 'people' | 'invite';
-  /** The page with the other half. */
 }) {
   const t = useTranslate();
   const writeDate = useStoreTime();
