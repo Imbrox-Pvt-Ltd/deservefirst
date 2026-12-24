@@ -244,7 +244,7 @@ test('two people translate one entry: the second is told, for an entry and for i
     const save = (word) => owner('PATCH', `${path}/translations`, { locale: 'fr-FR', values: { [field]: word }, revisions: { [field]: revision } });
     assert.equal((await save('Une')).status, 200, path);
     const second = await save('Deux');
-    assert.deepEqual([second.status, second.error?.reason], [409, 'translation.stale'], path);
+    assert.deepEqual([second.status, second.errors?.[0]?.reason], [409, 'translation.stale'], path);
     assert.equal((await read()).value, 'Une');
   }
 });

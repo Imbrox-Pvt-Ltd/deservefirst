@@ -129,7 +129,7 @@ export const actorOf = (request: RouteRequest): Actor => ({
 });
 
 /** The same for an entry, which an app may be allowed to publish without the rest of the content. */
-export const entryActorOf = (request: RouteRequest): Actor & { readonly canPublish: boolean } => {
+export const entryActorOf = (request: RouteRequest): Actor => {
   const actor = actorOf(request);
   return { ...actor, canPublish: actor.canPublish || request.context.permissions.includes('content.entries.publish') };
 };

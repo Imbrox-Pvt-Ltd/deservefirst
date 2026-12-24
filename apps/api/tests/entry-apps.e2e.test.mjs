@@ -147,7 +147,7 @@ test('an app changes many entries at once by the rights it has to one, and no pa
   const writer = await installed(['write_metaobjects']);
   const publisher = await installed(['write_metaobjects', 'publish_metaobjects']);
   const edit = (app, action, { id, version }, more = {}) => app.call('POST', '/content/bulk-edits', { kind: 'entry', action, items: [{ id, version }], ...more });
-  const now = async ({ id }) => ok('GET', `/content/metaobjects/${id}/detail`);
+  const now = async ({ id }) => (await ok('GET', `/content/metaobjects/${id}/detail`)).entry;
 
   assert.equal((await edit(reader, 'set', one, { field: 'name', value: 'Tart' })).status, 403);
   assert.ok((await edit(writer, 'set', one, { field: 'name', value: 'Tart' })).status < 300);
