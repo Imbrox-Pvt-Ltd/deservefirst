@@ -13,10 +13,11 @@ import { ErrorState } from '../../../../../../components/ErrorState';
 import {
   allBlogs, alternateTemplates, contentRights, customFields, staffAuthors, usedTags,
 } from '../../../../../../lib/content-admin-read';
+import { keepOpen } from '../../../../../../lib/keep-open';
 import { storeClock } from '../../../../../../lib/store-clock';
 import { readSession } from '../../../../../../lib/stores';
 
-export default async function NewPostPage({ params }: { params: Promise<{ handle: string }> }) {
+export default keepOpen(async function NewPostPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   const read = await readSession();
   if (read.kind === 'failed') return <KeepScreen instead={<SessionUnreadable error={read.error} />} />;
@@ -56,4 +57,4 @@ export default async function NewPostPage({ params }: { params: Promise<{ handle
       }
     />
   );
-}
+});

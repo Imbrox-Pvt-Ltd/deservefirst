@@ -19,15 +19,16 @@ export default keepOpen(async function ImportEntriesPage({ params }: { params: P
   const { handle, id } = await params;
   const type = `/content/metaobject-definitions/${encodeURIComponent(id)}`;
   try {
-    const [definition, imports, clock, rights] = await Promise.all([
-      apiFetch<MetaobjectDefinitionDto>(`${type}/detail`),
-      apiFetch<readonly EntryImportDto[]>(`${type}/imports`),
-      storeClock(),
-      contentRights(),
-    ]);
+    // Before the rest: what the session says counts, whatever else gets no answer.
+    const rights = await contentRights();
     if (!rights.manage) {
       return <ErrorState pageTitle="nav.store.metaobjects" title="error.load" resource="error.resource.contentType" message="error.code.forbidden" />;
     }
+    const [definition, imports, clock] = await Promise.all([
+      apiFetch<MetaobjectDefinitionDto>(`${type}/detail`),
+      apiFetch<readonly EntryImportDto[]>(`${type}/imports`),
+      storeClock(),
+    ]);
     const { name, type: key } = definition.data;
     return <EntryImportScreen handle={handle} type={{ id, name, key }} imports={imports.data} clock={clock} />;
   } catch (error) {

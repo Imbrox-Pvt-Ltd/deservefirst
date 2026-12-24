@@ -439,6 +439,14 @@ export const FR: Catalogue = {
   'session.unreadable': 'Cette page n’a pas pu s’ouvrir',
   'session.kept.title': 'Le serveur est occupé',
   'session.kept.body': 'Cette page n’a pas pu être actualisée. Elle est restée telle quelle, avec tout ce que vous avez saisi. Réessayez dans un instant.',
+  'session.elsewhere.title': 'Vous avez ouvert une autre boutique dans un autre onglet',
+  'session.elsewhere.body':
+    'Cette page appartient à {store}. Elle est restée telle quelle, avec tout ce que vous avez saisi. Rien n’y sera enregistré tant que vous ne serez pas revenu à {store}.',
+  'session.elsewhere.back': 'Revenir à {store}',
+  'session.notOpened.title': '{store} n’a pas pu être ouverte',
+  'session.notOpened.body':
+    'Une autre boutique est encore ouverte dans ce navigateur. Si vous travaillez dans deux boutiques à la fois, terminez d’abord dans l’autre onglet.',
+  'session.notOpened.open': 'Ouvrir {store}',
   'error.resource.session': 'votre compte',
   'error.resource.partners': 'vos comptes partenaires',
   'error.tooLong': 'Ce texte dépasse {max} caractères. Raccourcissez-le et réessayez.',

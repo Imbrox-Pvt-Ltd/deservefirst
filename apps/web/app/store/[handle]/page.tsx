@@ -14,11 +14,12 @@ import { PrivateStoreBanner } from '../../../components/PrivateStoreBanner';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { StoreLanguageNote } from '../../../components/StoreLanguageNote';
 import { apiFetch } from '../../../lib/api';
+import { keepOpen } from '../../../lib/keep-open';
 import { readStoreAccess } from '../../../lib/store-access';
 import { readSession } from '../../../lib/stores';
 import type { DashboardWidgetDto, StoreProfileDto } from '../../../lib/types';
 
-export default async function StoreHome({ params }: { params: Promise<{ handle: string }> }) {
+export default keepOpen(async function StoreHome({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   const read = await readSession();
   if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
@@ -58,4 +59,4 @@ export default async function StoreHome({ params }: { params: Promise<{ handle: 
       }
     />
   );
-}
+});

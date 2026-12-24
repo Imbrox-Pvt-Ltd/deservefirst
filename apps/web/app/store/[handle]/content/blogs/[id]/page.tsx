@@ -13,11 +13,12 @@ import { ErrorState } from '../../../../../../components/ErrorState';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import type { BlogRecord } from '../../../../../../lib/content-admin';
 import { allBlogs, alternateTemplates, contentRights, customFields, postsIn } from '../../../../../../lib/content-admin-read';
+import { keepOpen } from '../../../../../../lib/keep-open';
 import { partReader } from '../../../../../../lib/part-read';
 import type { PageSeoDto, ProductTranslationsDto } from '../../../../../../lib/types';
 import { isNoAnswer } from '../../../../../../lib/unreachable';
 
-export default async function BlogDetailPage({
+export default keepOpen(async function BlogDetailPage({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -80,4 +81,4 @@ export default async function BlogDetailPage({
       />
     );
   }
-}
+});

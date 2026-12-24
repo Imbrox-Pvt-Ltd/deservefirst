@@ -9,9 +9,10 @@ import { SessionUnreadable } from '../../../../../../components/SessionUnreadabl
 import { BlogDetail } from '../../../../../../components/BlogDetail';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { alternateTemplates, contentRights, customFields } from '../../../../../../lib/content-admin-read';
+import { keepOpen } from '../../../../../../lib/keep-open';
 import { readSession } from '../../../../../../lib/stores';
 
-export default async function NewBlogPage({ params }: { params: Promise<{ handle: string }> }) {
+export default keepOpen(async function NewBlogPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   const read = await readSession();
   if (read.kind === 'failed') return <KeepScreen instead={<SessionUnreadable error={read.error} />} />;
@@ -41,4 +42,4 @@ export default async function NewBlogPage({ params }: { params: Promise<{ handle
       }
     />
   );
-}
+});

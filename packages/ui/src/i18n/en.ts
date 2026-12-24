@@ -569,6 +569,14 @@ export const EN: Catalogue = {
   'session.unreadable': 'This page could not be opened',
   'session.kept.title': 'The server is busy',
   'session.kept.body': 'It could not draw this page again. The page is as it was, with everything you typed. Try again in a moment.',
+  'session.elsewhere.title': 'You have opened another store in another tab',
+  'session.elsewhere.body':
+    'This page belongs to {store}. It is as it was, with everything you typed. Nothing on it can be saved until you go back to {store}.',
+  'session.elsewhere.back': 'Go back to {store}',
+  'session.notOpened.title': '{store} could not be opened',
+  'session.notOpened.body':
+    'Another store is still open in this browser. If you are working in two stores at once, finish in the other tab first.',
+  'session.notOpened.open': 'Open {store}',
   'error.resource.session': 'your account',
   'error.resource.partners': 'your partner accounts',
   'error.tooLong': 'That is longer than {max} characters. Shorten it and try again.',

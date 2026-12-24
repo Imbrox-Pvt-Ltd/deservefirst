@@ -16,13 +16,14 @@ import type { PostRecord, SavedRevision } from '../../../../../../lib/content-ad
 import {
   allBlogs, alternateTemplates, contentRights, customFields, staffAuthors, usedTags,
 } from '../../../../../../lib/content-admin-read';
+import { keepOpen } from '../../../../../../lib/keep-open';
 import { partReader, type Part } from '../../../../../../lib/part-read';
 import { storeClock } from '../../../../../../lib/store-clock';
 import { currentSession } from '../../../../../../lib/stores';
 import type { BlogPostSeoDto, ProductTranslationsDto } from '../../../../../../lib/types';
 import { isNoAnswer } from '../../../../../../lib/unreachable';
 
-export default async function BlogPostDetail({
+export default keepOpen(async function BlogPostDetail({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -82,4 +83,4 @@ export default async function BlogPostDetail({
       />
     );
   }
-}
+});
