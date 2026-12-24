@@ -29,6 +29,7 @@ import {
   PagedResult,
   availabilityForStore,
   moduleAccessFor,
+  settingsForStore,
   partnerModuleAccess,
   paginated,
   ModuleReleaseController,
@@ -3109,9 +3110,9 @@ async function start(): Promise<void> {
   app.get('/health', async () => ({ status: 'ok', version: API_VERSION }));
 
   /**
-   * Five addresses describe how this install is built: its modules, extension
-   * points, routes, settings and permissions. Nothing that runs before sign-in reads them,
-   * so they ask for the operator. The published API description stays open.
+   * Four addresses describe how this install is built: its modules, extension
+   * points, routes and permissions. They ask for the operator. A store reads its
+   * own settings further down, and the published API description stays open.
    */
   app.get(`/${API_VERSION}/platform/modules`, async (request, reply) => {
     const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
@@ -3339,15 +3340,6 @@ async function start(): Promise<void> {
   app.get(`/${API_VERSION}/platform/openapi.json`, async (request) => {
     void request;
     return generateOpenApi(API_VERSION, PUBLIC_API_URL);
-  });
-
-  app.get(`/${API_VERSION}/platform/settings`, async (request, reply) => {
-    const context = await requireUser(request, reply);
-    if (!context) return reply;
-    return success(
-      platform.registry.settings().map((entry) => ({ moduleId: entry.moduleId, ...entry.item })),
-      { requestId: context.requestId },
-    );
   });
 
   // --- platform administration ----------------------------------------------
@@ -4008,12 +4000,24 @@ async function start(): Promise<void> {
     }),
   );
 
-  app.get(`/${API_VERSION}/platform/effective-settings`, async (request, reply) =>
+  const storeSettings = async (storeId: StoreId) =>
+    settingsForStore(platform.registry.settings(), await moduleAccess(storeId));
+
+  /** What a store may set, for its settings screen. */
+  app.get(`/${API_VERSION}/platform/settings`, async (request, reply) =>
     withStore(request as never, reply as never, 'store.settings.read', async (storeId, context) =>
+      success(await storeSettings(storeId), { requestId: context.requestId }),
+    ),
+  );
+
+  app.get(`/${API_VERSION}/platform/effective-settings`, async (request, reply) =>
+    withStore(request as never, reply as never, 'store.settings.read', async (storeId, context) => {
+      const own = new Set((await storeSettings(storeId)).map((setting) => setting.key));
       // Each value carries the level that supplied it. A settings screen that
       // hides that is how somebody "changes" a value that was never theirs.
-      success(await platform.settings.all(storeId), { requestId: context.requestId }),
-    ),
+      const values = await platform.settings.all(storeId);
+      return success(values.filter((value) => own.has(value.key)), { requestId: context.requestId });
+    }),
   );
 
   app.put(`/${API_VERSION}/platform/effective-settings/:key`, async (request, reply) =>
