@@ -159,6 +159,8 @@ export interface EntryRepository {
   reachOf(definitionId: string, now: Date): Promise<ReturnType<typeof entryReach>>;
   /** How many entries of a type hold something under this key. */
   countHolding(definitionId: string, key: string): Promise<number>;
+  /** The same, of the entries readers have or will have. */
+  countPublishedHolding(definitionId: string, key: string): Promise<number>;
   /** Takes the key out of every entry of the type, and out of their saved versions. */
   eraseValues(definitionId: string, key: string): Promise<void>;
   /** Marks entries whose date has come, and answers with the ones it marked. */
@@ -1314,7 +1316,9 @@ export class MetaobjectService {
       version: current.version + 1,
     };
 
-    if (changesWhatReadersSee(current, next)) await this.assertMayChangeType(id, actor);
+    if (changesWhatReadersSee(current, next) || (await this.bringsBackValues(current, next, actor))) {
+      await this.assertMayChangeType(id, actor);
+    }
     assertDefinitionValid(next);
     await this.assertSettings(next, current);
     await this.assertTargetsHere(next.fields, current.fields);
@@ -1329,6 +1333,15 @@ export class MetaobjectService {
       createRedirects: patch.createRedirects !== false,
     });
     return saved;
+  }
+
+  /** Whether a field put back shows readers what published entries still hold in it. */
+  private async bringsBackValues(before: MetaobjectDefinition, after: MetaobjectDefinition, actor: PublishRight): Promise<boolean> {
+    if (mayPublish(actor)) return false;
+    for (const { key } of before.hiddenFields) {
+      if (after.fields.some((field) => field.key === key) && (await this.entries.countPublishedHolding(before.id, key)) > 0) return true;
+    }
+    return false;
   }
 
   /** What readers have, or will have, of a type through its entries. */
@@ -1361,7 +1374,14 @@ export class MetaobjectService {
   async hiddenFields(id: string) {
     const { hiddenFields } = await this.getDefinition(id);
     return Promise.all(
-      hiddenFields.map(async ({ key, name, type }) => ({ key, name, type, records: await this.entries.countHolding(id, key) })),
+      hiddenFields.map(async ({ key, name, type }) => ({
+        key,
+        name,
+        type,
+        records: await this.entries.countHolding(id, key),
+        /** Of those, the ones readers would see it in at once if it were put back. */
+        published: await this.entries.countPublishedHolding(id, key),
+      })),
     );
   }
 

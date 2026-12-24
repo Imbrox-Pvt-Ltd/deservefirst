@@ -5,7 +5,9 @@
  * A type has no draft. While entries of it are live, or will be by themselves,
  * changing what readers get of it takes the right to publish as well as the
  * right to manage types. Adding a field, moving one, its note and its rules
- * leave what is published as it is, or concern later saves only.
+ * leave what is published as it is, or concern later saves only. A field put
+ * back is an addition too, unless published entries still hold values in it:
+ * that is asked of the entries, by the service.
  * Layer: application (pure).
  */
 

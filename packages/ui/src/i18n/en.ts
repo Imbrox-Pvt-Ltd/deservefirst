@@ -4203,7 +4203,7 @@ export const EN: Catalogue = {
   'metaobject.fieldType.list.metaobject_reference': 'List of entries',
   'contentType.held.title': 'Some changes here need the right to publish',
   'contentType.held.still':
-    'You can still add fields, reorder them, and change their descriptions and rules. The rest, and deleting the type or a field, is for somebody who may publish.',
+    'You can still add fields, reorder them, and change their descriptions and rules. The rest is for somebody who may publish: so is deleting the type or a field, and bringing back a field that published or scheduled entries still hold values in.',
   'contentType.settings': 'Settings',
   'contentType.onStorefront': 'Show on the online store',
   'contentType.onStorefront.help': 'Themes can read published entries, so visitors can see them. Off keeps every entry private.',

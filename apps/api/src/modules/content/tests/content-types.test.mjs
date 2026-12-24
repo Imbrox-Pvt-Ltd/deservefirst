@@ -50,6 +50,8 @@ function shop({ taken = null, index = NO_EXTRAS.index } = {}) {
         const reaches = live(rows).filter((one) => one.definitionId === id).map((one) => entryReach(one, now));
         return ['live', 'scheduled'].find((reach) => reaches.includes(reach)) ?? 'draft';
       },
+      countPublishedHolding: async (id, key) =>
+        live(rows).filter((one) => one.definitionId === id && one.status === 'published' && one.values[key] !== undefined).length,
       countHolding: async (id, key) => live(rows).filter((one) => one.definitionId === id && one.values[key] !== undefined).length,
       eraseValues: async () => {},
       changeFieldTypes: async (next, _version, changes) => {
@@ -175,6 +177,39 @@ test('what readers see of a type takes the right to publish while entries are li
     await assert.rejects(service.deleteDefinition(id, 1, AUTHOR), refused[reach]);
     await service.eraseHiddenField(id, 'old', 1, EDITOR);
     await service.deleteDefinition(id, 1, EDITOR);
+  }
+});
+
+test('a field put back takes the right to publish when published entries hold something in it', async () => {
+  for (const [entry, refused] of [
+    [{ values: { name: 'Pie', note: 'Old' }, status: 'published' }, 'content.live.always'],
+    [{ values: { name: 'Pie', note: 'Old' }, status: 'published', publishedAt: LATER }, 'content.live.scheduled'],
+    [{ values: { name: 'Pie', note: 'Old' } }, null],
+    [{ values: { name: 'Pie' }, status: 'published' }, null],
+  ]) {
+    const { service, type } = shop();
+    const { id } = await type();
+    await service.createEntry({ definitionId: id, ...entry }, EDITOR);
+    await service.updateDefinition(id, 1, { fields: [text('name')] }, EDITOR);
+    const back = () => service.updateDefinition(id, 2, { fields: [text('name'), text('note')] }, AUTHOR);
+    if (refused) await assert.rejects(back(), { status: 403, reason: refused });
+    else assert.equal((await back()).fields.length, 2);
+  }
+});
+
+test('opening a type to themes and turning its pages on show readers something new', async () => {
+  for (const [before, after] of [
+    [{ onStorefront: false }, { onStorefront: true }],
+    [{ onStorefront: true, hasPages: false }, { hasPages: true, address: 'recipes' }],
+  ]) {
+    const { service, type } = shop();
+    const { id } = await type({ settings: before });
+    // Nothing to show yet.
+    await service.updateDefinition(id, 1, { settings: after }, AUTHOR);
+    await service.updateDefinition(id, 2, { settings: { ...before, address: null, hasPages: false } }, AUTHOR);
+    await service.createEntry({ definitionId: id, values: { name: 'Pie' }, status: 'published' }, EDITOR);
+    await assert.rejects(service.updateDefinition(id, 3, { settings: after }, AUTHOR), { status: 403, reason: 'content.live.always' });
+    await service.updateDefinition(id, 3, { settings: after }, EDITOR);
   }
 });
 

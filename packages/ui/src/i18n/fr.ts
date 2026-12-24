@@ -4013,7 +4013,7 @@ export const FR: Catalogue = {
   'metaobject.fieldType.list.metaobject_reference': 'Liste d’entrées',
   'contentType.held.title': 'Certaines modifications demandent le droit de publier',
   'contentType.held.still':
-    'Vous pouvez toujours ajouter des champs, les réordonner et modifier leurs descriptions et leurs règles. Le reste, comme la suppression du type ou d’un champ, revient à une personne autorisée à publier.',
+    'Vous pouvez toujours ajouter des champs, les réordonner et modifier leurs descriptions et leurs règles. Le reste revient à une personne autorisée à publier, comme la suppression du type ou d’un champ, et le rétablissement d’un champ dont des entrées publiées ou programmées contiennent encore des valeurs.',
   'contentType.settings': 'Paramètres',
   'contentType.onStorefront': 'Afficher sur la boutique en ligne',
   'contentType.onStorefront.help': 'Les thèmes peuvent lire les entrées publiées, donc les visiteurs peuvent les voir. Désactivé, toutes les entrées restent privées.',

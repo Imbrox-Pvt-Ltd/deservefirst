@@ -248,7 +248,7 @@ test('somebody who manages types and may not publish leaves alone what visitors 
         { settings: { hasPages: false } }, { settings: { onStorefront: false } }, { settings: { address: `moved-${run}` } },
         { settings: { listTemplateSuffix: 'wide' } }, { name: 'Dish' },
         { fields: [field('name')] }, { fields: [field('name'), field('note', { type: 'multi_line_text' })] },
-        { fields: [...kept, field('old', { type: 'multi_line_text' })] },
+        { fields: [...kept, field('old', { type: 'multi_line_text' })] }, { fields: [...kept, field('old')] },
       ].map((patch) => ['PATCH', path, { version: before.version, ...patch }]),
       ['DELETE', `${path}?entries=1`], ['DELETE', `${path}/hidden-fields/old?records=1`],
       ['PATCH', `${path}/seo`, { title: 'Dishes' }],
@@ -260,9 +260,21 @@ test('somebody who manages types and may not publish leaves alone what visitors 
     }
     assert.deepEqual(await read(), before);
 
+    // Turned off by somebody who may publish, it is not theirs to turn on either.
+    for (const off of [{ hasPages: false }, { onStorefront: false }]) {
+      const [name] = Object.keys(off);
+      assert.equal((await change({ settings: off }, owner)).status, 200);
+      const on = await change({ settings: { [name]: true } });
+      assert.deepEqual([on.status, on.error?.reason], [403, reason], name);
+      assert.equal((await change({ settings: { [name]: true } }, owner)).status, 200);
+    }
+
     // What leaves the published entries as they are needs no more than the one permission.
     const free = await change({ fields: [field('note', { description: 'Hint' }), field('name', { rules: { maxLength: 90 } }), field('extra')] });
     assert.equal(free.status, 200, JSON.stringify(free.error));
+    // No entry holds anything in this one, so putting it back shows nobody anything.
+    assert.equal((await change({ fields: kept }, owner)).status, 200);
+    assert.equal((await change({ fields: [...kept, field('extra')] })).status, 200);
 
     assert.equal((await change({ fields: [field('name'), field('note', { type: 'multi_line_text' })] }, owner)).status, 200);
     await ok(owner, 'DELETE', `${path}/hidden-fields/old?records=1`);

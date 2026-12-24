@@ -86,7 +86,7 @@ test('moving an address says what happens to the old one, and lets it be decline
 
 test('while readers have entries, somebody who may not publish sees why the type is fixed before touching it', async () => {
   api(() => definition);
-  const hidden = [{ key: 'old', name: 'old', type: 'single_line_text', records: 1 }];
+  const hidden = [{ key: 'old', name: 'old', type: 'single_line_text', records: 1, published: 1 }];
   const settings = { ...NEW_CONTENT_TYPE, hasPages: true, address: 'recipes' };
   const more = { ...definition, settings, hiddenFields: [field('old', 'single_line_text')] };
   const fixed = () => ({
@@ -99,6 +99,7 @@ test('while readers have entries, somebody who may not publish sees why the type
     kind: all('Select', ({ label }) => label === 'metaobjects.column.type')[0].disabled,
     fieldName: all('TextField', ({ label }) => label === 'metaobject.field.name')[0].disabled,
     remove: one('Button', (props) => props.accessibilityLabel === 'customField.entry.remove {"name":"photo"}').disabled,
+    back: one('Button', (props) => props.accessibilityLabel === 'hiddenField.back.named {"name":"old"}').disabled,
     erase: one('Button', (props) => props.accessibilityLabel === 'hiddenField.erase: old').disabled,
   });
   const said = () => all('Text').map(({ children }) => children);
@@ -119,7 +120,7 @@ test('while readers have entries, somebody who may not publish sees why the type
 test('and they can still add a field, take that one away again, move fields and write notes', async () => {
   api(() => definition);
   await open({ hiddenFields: [field('old', 'single_line_text')] }, {
-    total: 2, reach: 'live', canPublish: false, hidden: [{ key: 'old', name: 'old', type: 'single_line_text', records: 1 }],
+    total: 2, reach: 'live', canPublish: false, hidden: [{ key: 'old', name: 'old', type: 'single_line_text', records: 1, published: 0 }],
   });
   const press = (label) => act(() => one('Button', (props) => props.accessibilityLabel === label).onClick());
   await press('hiddenField.back.named {"name":"old"}');
