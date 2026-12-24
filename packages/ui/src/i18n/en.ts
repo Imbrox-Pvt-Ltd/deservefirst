@@ -449,6 +449,12 @@ export const EN: Catalogue = {
   'access.done.open': 'Your store is open.',
   'access.done.private': 'Your store is private.',
   'access.done.removePassword': 'The password was removed.',
+  'storeLanguage.title':
+    'Your site is in {language}',
+  'storeLanguage.body':
+    'Its dates and the words of its theme are in this language. What you write stays as you write it.',
+  'storeLanguage.change':
+    'Change the language',
   'access.banner.title': 'Your store is private',
   'access.banner.password': 'Visitors need the password to see it.',
   'access.banner.noPassword': 'Nobody can visit it yet.',
@@ -559,8 +565,10 @@ export const EN: Catalogue = {
   'error.load': 'Could not load {resource}.',
   'error.notFound': 'Could not find {resource}.',
   'error.notFound.body':
-    'Nothing at that address exists in this store. It may belong to another store in your organisation.',
+    'Nothing at that address exists in this store. It may belong to another store in your organization.',
   'session.unreadable': 'This page could not be opened',
+  'session.kept.title': 'The server is busy',
+  'session.kept.body': 'It could not draw this page again. The page is as it was, with everything you typed. Try again in a moment.',
   'error.resource.session': 'your account',
   'error.resource.partners': 'your partner accounts',
   'error.tooLong': 'That is longer than {max} characters. Shorten it and try again.',
@@ -568,6 +576,8 @@ export const EN: Catalogue = {
   'error.requestTooLarge': 'That is more than can be sent at once. Shorten it and try again.',
   'error.tooLongToStore': 'One of those texts is too long to save. Shorten it and try again.',
   'error.unreachable': 'The server did not answer. Try again in a moment.',
+  'error.notKnown':
+    'The server did not answer, so it is not known whether this was done. Reload the page to see before you do it again.',
   'stores.none.title': 'You have no store to open yet',
   'stores.none.body': 'Write posts, build pages and choose a design. A new store is private until you open it.',
   'stores.none.create': 'Create store',
@@ -632,7 +642,7 @@ export const EN: Catalogue = {
   'error.resource.menus': 'menus',
   'error.resource.messages': 'messages',
   'error.resource.orders': 'orders',
-  'error.resource.organisation': 'this organisation',
+  'error.resource.organisation': 'this organization',
   'error.resource.page': 'this page',
   'error.resource.pages': 'pages',
   'error.resource.partnerCatalogs': 'partner catalogs',
@@ -671,7 +681,7 @@ export const EN: Catalogue = {
    * only useful half of the message.
    */
   'access.denied.permissionMissing':
-    'Your role does not include {permission}. Ask whoever manages roles in this store to add it.',
+    'Your role does not include “{permission}”. Ask whoever manages roles in this store to add it.',
   'access.denied.supportPermissionMissing':
     'This support session was issued without {permission}, so it cannot do this.',
   'access.denied.supportSessionExpired':
@@ -742,6 +752,10 @@ export const EN: Catalogue = {
   'state.name.required': 'Enter the name merchants will see.',
   'partner.error.createStore': 'Only an owner or administrator of this partner can create a store.',
   'partner.error.notActive': 'This partner account is not active, so it cannot create stores.',
+  'partner.error.accessNotOffered':
+    'Partner access to a client’s store is not available yet.',
+  'partner.error.handoverNotOffered':
+    'Handing a store to a client is not available yet.',
   'state.agreement.required': 'Accept the partner agreement to continue.',
   'state.extension.loadFailed': 'This extension could not be loaded.',
   'state.extension.recalculated': 'The extension asked for a recalculation.',
@@ -896,7 +910,7 @@ export const EN: Catalogue = {
   'company.theirReference': 'Their reference: {reference}',
   'page.newOfType': 'New {name}',
   'page.search.results.sub': 'Results for “{term}”',
-  'page.partnerSearch.sub': 'Stores, apps and catalogs this organisation can see',
+  'page.partnerSearch.sub': 'Stores, apps and catalogs this organization can see',
   'order.section.payment': 'Payment',
   'order.section.customer': 'Customer',
   'order.section.shippingAddress': 'Shipping address',
@@ -993,14 +1007,16 @@ export const EN: Catalogue = {
   'page.security.sub': 'How you sign in to your account.',
   'page.apps.sub': 'What this app is, and what it is doing',
   'page.catalogs.sub':
-    'Sets of products this organisation offers to the merchants it works with',
+    'Sets of products this organization offers to the merchants it works with',
   'page.partnerCatalogs.sub':
     'Sets of products the agencies you work with have published to this store',
-  'page.developerStores.sub': 'Development stores, transfers, and stores you collaborate on',
+  'page.developerStores.sub':
+    'Stores you create to build and test in',
   'page.developerMailbox.sub':
     'Messages the local transport captured instead of sending. Newest first.',
   'page.partnerLeads.sub': 'Merchants you have referred, and what came of them',
-  'page.partnerOverview.sub': 'What this organisation is waiting on, and what it can reach',
+  'page.partnerOverview.sub':
+    'Your stores, and what you can open from here',
   'page.storePicker.sub': 'The stores you can open',
   'auth.emailConfirmed.sub': 'Thanks — we know we can reach you.',
   'auth.resetPassword.sub': 'We will email you a link to set a new one.',
@@ -1489,21 +1505,22 @@ export const EN: Catalogue = {
   'organization.subtitle': 'The business these stores trade under',
   'organization.error.title': 'That did not save',
   'organization.name': 'Organization name',
-  'organization.name.help': 'What staff see above every store in this organisation.',
+  'organization.name.help': 'What staff see above every store in this organization.',
   'organization.readOnly': 'Your seat can see this but not change it.',
   'organization.save': 'Save',
   'organization.counts.stores.one': '1 store',
   'organization.counts.stores.many': '{count} stores',
   'organization.counts.people.one': '1 person',
   'organization.counts.people.many': '{count} people',
-  'organization.rename.failed': 'Could not rename this organisation.',
+  'organization.rename.failed': 'Could not rename this organization.',
   'organization.entities.description':
-    'The legal companies this organisation trades as. A store belongs to one of them, which is what decides who invoices a customer and where tax is owed.',
+    'The legal companies behind this organization. This is a record for now: a store cannot be linked to one yet.',
   'organization.entities.failed': 'Could not add that company.',
   'organization.failed': 'That did not work.',
 
   'organization.entities.title': 'Business entities',
-  'organization.entities.empty': 'No entities recorded. Stores here are not attached to a legal company yet.',
+  'organization.entities.empty':
+    'No company recorded yet.',
   'organization.entities.add': 'Add a company',
   'organization.entities.save': 'Add company',
   'organization.entities.cancel': 'Cancel',
@@ -1514,7 +1531,8 @@ export const EN: Catalogue = {
   'organization.entities.tax': 'Tax registration',
   'organization.entities.tax.help': 'Optional. A company that has not registered yet is a real state.',
   'organization.entities.taxOnFile': 'Tax ID on file',
-  'organization.entities.invoiceHelp': 'What appears on invoices.',
+  'organization.entities.invoiceHelp':
+    'The name it is registered under.',
   'organization.entities.archived': 'Archived',
   'organization.entities.archive': 'Archive',
   'organization.entities.restore': 'Restore',
@@ -1523,7 +1541,6 @@ export const EN: Catalogue = {
   'organization.users.title': 'Users',
   'organization.users.hidden': 'Your seat cannot see who else has access.',
   'organization.users.noRole': 'No role',
-  'organization.entities.none': 'No entity',
 
   'organization.invitations.title': 'Invitations',
   'organization.invitations.description':
@@ -1544,16 +1561,18 @@ export const EN: Catalogue = {
   'organization.invitations.withdraw': 'Withdraw',
   'organization.invitations.invitedBy': 'invited by {name}',
 
-  'organization.missing.title': 'What is not here yet',
+  'organization.missing.title':
+    'Security policy',
   'organization.missing.body':
-    'The organisation security policy — session length, two-factor requirements, IP rules — is not part of this install.',
+    'Session length, two-factor requirements and IP rules cannot be set for an organization yet.',
 
   // Organization — roles
   'organization.roles.title': 'Roles',
   'organization.roles.description':
     'What a colleague can do. Built-in roles cannot be changed; write your own for anything narrower.',
   'organization.roles.builtIn': 'Built in',
-  'organization.roles.summary': '{permissions} permissions · {people} holding it',
+  'organization.roles.summary':
+    'Permissions: {permissions} · People: {people}',
   'organization.roles.name': 'Role name',
   'organization.roles.choose': 'Choose what this role can do.',
   'organization.roles.notYours': 'you do not have this yourself in every store',
@@ -1738,6 +1757,8 @@ export const EN: Catalogue = {
   'files.upload.state.held': 'Waiting for the server. Continues by itself.',
   'files.upload.state.done': 'Uploaded',
   'files.upload.network': 'The server could not be reached. Check your connection, then try again.',
+  'files.upload.notKnown':
+    'The connection was lost at the very end, so it is not known whether this file was stored. Reload the page and look for it before you send it again.',
   'files.upload.cancelled': 'The upload was cancelled.',
   'files.upload.tooMany': 'Only {count} files can be uploaded at once.',
   'files.upload.signedOut': 'Your session has ended. Sign in again.',
@@ -1867,32 +1888,28 @@ export const EN: Catalogue = {
   // consequence, because "hand to client" sounds reversible and is not.
   'partnerStores.title': 'Client stores',
   'partnerStores.empty.title': 'No client stores yet',
-  'partnerStores.empty.body':
-    'Ask a merchant for access below, or create a development store to build in.',
+  'partnerStores.empty.body': 'Create a development store below to build in.',
   'partnerStores.builtByYou': 'You built this store',
   'partnerStores.open': 'Open',
-  'partnerStores.hand': 'Hand to client',
-  'partnerStores.hand.title': 'Hand this store to your client',
-  'partnerStores.hand.warning': 'You lose standing access',
-  'partnerStores.hand.confirm': 'Hand it over',
-  'partnerStores.cancel': 'Cancel',
-  'partnerStores.failed': 'Could not send that',
-  'partnerStores.requestSent': 'Request sent',
+  'partnerStores.failed': 'Could not complete that',
   'partnerStores.dev.title': 'Build a development store',
   'partnerStores.dev.body':
-    'Yours to work in without asking anybody. Hand it to the client when it is ready.',
+    'Yours to work in without asking anybody.',
   'partnerStores.dev.action': 'Create development store',
   'partnerStores.dev.name': 'Store name',
   'partnerStores.dev.address': 'Address',
   'partnerStores.dev.address.help':
     'Lowercase letters, digits and hyphens. This is the store’s URL.',
-  'partnerStores.ask.title': 'Ask a merchant for access',
-  'partnerStores.ask.action': 'Send request',
-  'partnerStores.ask.address': 'Store address',
-  'partnerStores.ask.address.placeholder': 'acme-us',
-  'partnerStores.ask.address.help':
-    'The handle their shop answers on — the merchant knows this one. A store ID works too.',
-  'partnerStores.ask.access': 'Access you are asking for',
+  'partnerStores.ask.title':
+    'Working with clients',
+  'partnerStores.ask.notOffered':
+    'Working in a client’s store, and handing a store over to a client, are not available yet. Your own stores are not affected.',
+  'partnerStores.status.notUsable':
+    'Not usable yet',
+  'partnerStores.reach.notUsable':
+    'The store approved you, but partners cannot enter a client’s store yet.',
+  'partnerStores.reach.noSeat':
+    'You have no access to this store. Its owner can give it to you.',
 
   // Partner · apps. The client secret line matters most: it is shown once and
   // a partner who dismisses it unsaved has to register the app again.
@@ -2205,6 +2222,8 @@ export const EN: Catalogue = {
   'themes.upload.refused': 'This theme was not added',
   'themes.error.generic': 'That did not work. Try again.',
   'themes.error.unreachable': 'The server did not answer. Check your connection and try again.',
+  'themes.upload.notKnown':
+    'The connection was lost at the very end, so it is not known whether this theme was added. Reload the page and look for it before you send it again.',
   'themes.error.notFound': 'That theme no longer exists. Reload the page.',
   'themes.error.nameRequired': 'Give the theme a name.',
   'themes.error.nameTooLong': 'A theme name can have at most 50 characters.',
@@ -2480,7 +2499,7 @@ export const EN: Catalogue = {
   'themes.editor.unknownSetting.lead': 'This theme uses a',
   'themes.editor.unknownSetting.tail':
     'setting, which this editor shows as plain text for now.',
-  'themes.partner.subtitle': 'Themes this organisation offers to merchants',
+  'themes.partner.subtitle': 'Themes this organization offers to merchants',
   'themes.partner.empty.title': 'No theme listings',
   'themes.partner.empty.body':
     'Theme listing is not part of this install yet. Nothing has been submitted, and there is no review queue for it to sit in.',
@@ -2528,28 +2547,24 @@ export const EN: Catalogue = {
   // about WHO decided: access is granted by the merchant, at the level they
   // choose, and the removal reason is kept so a later argument has a record.
   'partnerAccess.title': 'Partner access',
+  'partnerAccess.notOffered':
+    'Giving a partner access to this store is not available yet.',
+  'partnerAccess.status.notUsable':
+    'Not usable yet',
+  'partnerAccess.opensNothing':
+    'Approved, but it opens nothing yet. Remove it if you no longer want it.',
+  'partnerAccess.asked':
+    'Asked for access. It cannot be granted yet.',
   'partnerAccess.failed.title': 'Could not complete that',
-  'partnerAccess.subtitle':
-    'Agencies and developers you have let into this store. Access is granted by you, at the level you choose, and you can remove it at any time — a partner cannot change what they were given.',
   'partnerAccess.empty': 'No partner has access to this store, and none has asked.',
   'partnerAccess.status.requested': 'Requested',
   'partnerAccess.builtThisStore': 'Built this store',
-  'partnerAccess.level.full': 'full access',
-  'partnerAccess.level.limited': 'limited access',
-  'partnerAccess.asking': 'Asking for {level}',
   'partnerAccess.removed': 'Access removed',
   'partnerAccess.hasFull': 'Full access to this store',
   'partnerAccess.permissions.one': '1 permission',
   'partnerAccess.permissions.many': '{count} permissions',
-  'partnerAccess.choose': 'Choose what they can reach',
   'partnerAccess.remove': 'Remove',
   'partnerAccess.removedByStore': 'Access removed by the store.',
-  'partnerAccess.theyAsked':
-    'They asked for {level}. You decide what they actually get — granting less than was asked for is normal.',
-  'partnerAccess.grantThese': 'Grant these',
-  'partnerAccess.grantThese.counted': 'Grant these ({count})',
-  'partnerAccess.grantFull': 'Grant full access',
-  'partnerAccess.cancel': 'Cancel',
   'partnerAccess.reason': 'Reason for removing access',
   'partnerAccess.reason.help':
     'Recorded against the partner, so a later question about why they lost access has an answer.',
@@ -2799,11 +2814,14 @@ export const EN: Catalogue = {
   'webhooks.error.notAUrl': 'Enter a full web address, starting with https://.',
   'webhooks.error.notHttps': 'Use an address that starts with https://.',
   'webhooks.error.deliveryGone': 'This delivery is no longer in the list. Reload the page.',
+  'webhooks.error.gone': 'This webhook is no longer in the list. Reload the page.',
   'webhooks.error.internalAddress':
     'This address is on this server or a private network. Use one that can be reached from the internet.',
   'auth.reset.sent': 'If that address has an account, a reset link is on its way.',
-  'banner.email.why': 'Confirming {email} is how you can reset your password later.',
+  'banner.email.why': 'Confirm {email}, so that we know this account is yours if you ever lose your password.',
   'mail.error.disabled': 'Email is turned off on this platform, so nothing was sent.',
+  'mail.error.tooMany':
+    'Several emails were already sent to this address. Look in its inbox and spam folder, or try again in {minutes} min.',
   'webhooks.deliveries.title': 'Recent deliveries',
   'webhooks.deliveries.empty': 'Nothing has been sent yet.',
   'webhooks.deliveries.singular': 'delivery',
@@ -2993,7 +3011,6 @@ export const EN: Catalogue = {
   'settings.policies.save': 'Save',
 
   // The two residuals the analyst named.
-  'organization.noEntity': 'No entity',
 
   // Partner — Payouts. A shell, and the copy is the product: no money moves
   // in this install, so the screen says so rather than offering a button.
@@ -3001,7 +3018,7 @@ export const EN: Catalogue = {
   'payouts.subtitle': 'Earnings from referrals, and how they are paid out',
   'payouts.empty.title': 'No payouts yet',
   'payouts.empty.body':
-    'Payouts appear here when referral earnings are recorded. Nothing has been earned by this organisation, so there is nothing owed.',
+    'Payouts appear here when referral earnings are recorded. Nothing has been earned by this organization, so there is nothing owed.',
   'payouts.method.title': 'Payout method',
   'payouts.method.body':
     'Not configured. This install has no settlement provider, so there is no account for money to arrive in and no schedule to show you.',
@@ -3019,7 +3036,7 @@ export const EN: Catalogue = {
   'team.role.admin': 'Admin',
   'team.role.member': 'Member',
   'team.role.owner.means': 'Everything, including who works here',
-  'team.role.admin.means': 'Client work, and asking merchants for access',
+  'team.role.admin.means': 'Client work, and creating stores',
   'team.role.member.means': 'Read-only in every client store',
   'team.owner.transfer': 'Transfer ownership to change',
   'team.remove': 'Remove',
@@ -3346,7 +3363,7 @@ export const EN: Catalogue = {
   'invitation.organization.unnamed': 'your organization',
   // The stand-in when an organisation has no name yet — a FALLBACK, which is
   // the shape **B73-004** named and this is its last instance under `app/`.
-  'partners.organization.unnamed': 'This organisation',
+  'partners.organization.unnamed': 'This organization',
   // Same shape on the partner home: the heading names the organisation, and
   // this is what it says on the day the `/partners` read fails.
   'partners.overview.unnamed': 'Overview',
@@ -3360,8 +3377,7 @@ export const EN: Catalogue = {
    * `products.status.*` for the product status select, `products.archive.action`
    * for Archive, `page.visibility.publish` for Publish, `nav.partner.*` for the
    * partner overview destinations, `nav.section.apps` / `page.scopeRequests` /
-   * `page.apiExplorer` / `page.modules` for the operator rail, and
-   * `stores.type.clientTransfer` for the developer-stores tab.
+   * `page.apiExplorer` / `page.modules` for the operator rail.
    */
   'company.terms.dueOnReceipt': 'Due on receipt',
   'company.terms.net15': 'Net 15',
@@ -3396,10 +3412,6 @@ export const EN: Catalogue = {
   'catalogs.views.archived': 'Archived',
   'developer.stores.tab.dev': 'Dev',
   'developer.stores.tab.collaborations': 'Collaborations',
-  'partnerStores.access.limited': 'Limited — the merchant picks what you can reach',
-  'partnerStores.access.full': 'Full — everything in the store',
-  'partner.overview.clientStores': 'Client stores',
-  'partner.overview.waiting': 'Waiting on a merchant',
   'partner.overview.built': 'Stores you built',
   'partner.overview.apps': 'Apps',
   'app.overview.versions': 'Versions',
@@ -3457,15 +3469,15 @@ export const EN: Catalogue = {
   'app.overview.hint.apiHealth': 'What this app called, and what came back.',
   'app.overview.hint.logs': 'Every call, filterable by type and outcome.',
   'app.overview.hint.webhooks': 'The topics this app asked for, and whether we reached it.',
-  'partner.overview.hint.clientStores': 'You have access today',
-  'partner.overview.hint.waiting': 'They decide, not you',
-  'partner.overview.hint.built': 'Yours until you transfer them',
-  'partner.overview.hint.stores': 'Development stores, client transfers, and stores you collaborate on.',
+  'partner.overview.hint.built':
+    'You can work in them without asking anybody',
+  'partner.overview.hint.stores':
+    'Stores you create to build and test in.',
   'partner.overview.hint.sales': 'Merchants you have referred, and what came of them.',
-  'partner.overview.hint.apps': 'The apps this organisation publishes.',
+  'partner.overview.hint.apps': 'The apps this organization publishes.',
   'partner.overview.hint.themes': 'Themes you offer to merchants.',
   'partner.overview.hint.payouts': 'Earnings from referrals, and how they are paid out.',
-  'partner.overview.hint.settings': 'The organisation, its people, and API access.',
+  'partner.overview.hint.settings': 'The organization, its people, and API access.',
   'company.hold': 'Put on hold',
   'company.resume': 'Resume trading',
   'company.close': 'Close account',
@@ -3545,7 +3557,8 @@ export const EN: Catalogue = {
   'setup.writePage.description': 'The page people read to find out who you are.',
   'setup.writePost.label': 'Write your first blog post',
   'setup.writePost.description': 'Posts are what bring readers back to your site.',
-  'access.notHere.title': '{title} is not available for this store',
+  'access.notHere.title':
+    'Not available for this store: {title}',
   'access.notHere.untitled': 'This page',
   'access.notHere.body': 'This feature is not turned on for this store. Your data is safe, and the page will work again if the feature is turned on.',
   'access.notHere.home': 'Go to Home',
@@ -3686,6 +3699,12 @@ export const EN: Catalogue = {
   'store.suspended.body': 'Its admin and its online store are unavailable, and nothing in it has been deleted. To find out why, or to have it reactivated, write to us.',
   'store.suspended.bodyNoAddress': 'Its admin and its online store are unavailable, and nothing in it has been deleted. Whoever runs this platform can tell you why, and reactivate it.',
   'store.suspended.others': 'Open another store',
+  'store.notYours.title':
+    'You cannot open this store',
+  'store.notYours.body':
+    'Your account has no access to “{handle}”. No other store was opened instead.',
+  'store.notYours.others':
+    'See your stores',
   'platform.stores.title': 'Stores',
   'platform.stores.singular': 'store',
   'platform.stores.plural': 'stores',
@@ -3719,7 +3738,8 @@ export const EN: Catalogue = {
   'platform.userStatus.invited': 'Invited',
   'platform.userStatus.suspended': 'Suspended',
   'platform.userStatus.closed': 'Closed',
-  'platform.membershipStatus.pending': 'Invited',
+  'platform.membershipStatus.pending':
+    'Invitation pending',
   'platform.membershipStatus.undelivered': 'Invitation not delivered',
   'platform.membershipStatus.revoked': 'Removed',
   'platform.domainStatus.verified': 'Verified',
@@ -3817,6 +3837,7 @@ export const EN: Catalogue = {
   'auth.signup.partner.sub': 'Your account will allow you to partner with {brand}.',
   'auth.invitedOnly.title': 'Accounts are by invitation',
   'auth.invitedOnly.body': 'You cannot sign up here on your own. If somebody invited you, open the link in the email they sent. If you already have an account, log in.',
+  'auth.invitedOnly.who': 'No invitation yet? Ask somebody who manages the users of a store or an organization on {brand} to invite you.',
   'auth.invitedOnly.note': 'New accounts are by invitation. If you were invited, open the link in that email first.',
   'store.start.post': 'Write a blog post',
   'store.start.page': 'Build a page',
@@ -3944,6 +3965,7 @@ export const EN: Catalogue = {
   'auth.error.credentials': 'Incorrect email or password.',
   'auth.error.inactive': 'This account is not active.',
   'auth.error.invitedOnly': 'New accounts are by invitation only. If you were invited, open the link in that email.',
+  'auth.error.codeUsed': 'That code has been used. Wait for the next one in your app.',
   'auth.error.startAgain': 'This sign-in is no longer open. Start again.',
   'auth.link.invalid': 'That link is not valid. Ask for a new one.',
   'auth.link.expired': 'That link has expired. Ask for a new one.',
@@ -4136,7 +4158,8 @@ export const EN: Catalogue = {
   'platform.picker.more': 'Show more stores',
   'platform.picker.results': 'Stores found',
   'platform.picker.add': 'Find a store to add',
-  'platform.picker.add.help': 'Search by name or handle.',
+  'platform.picker.add.help':
+    'Search by store name, handle or organization.',
   'platform.picker.add.action': 'Add',
   'platform.picker.add.name': 'Add {name}',
   'platform.picker.listed': 'On the list',
@@ -4324,6 +4347,8 @@ export const EN: Catalogue = {
   'cms.outOfDate.title': 'Saved, but the rest of this screen may be out of date',
   'cms.save.unreachable':
     'The server could not be reached, so this may not have been saved. Everything you typed is still here.',
+  'cms.create.notKnown':
+    'The server did not answer, so it is not known whether this was created. Look in the list in another tab before you try again, or there may be two. Everything you typed is still here.',
   'cms.save.unreadable':
     'The server gave an answer we could not read. You may have been signed out. Everything you typed is still here.',
   'cms.save.signedOut': 'Your session has ended. Sign in again, then come back to this tab. Everything you typed is still here.',
@@ -4802,7 +4827,8 @@ export const EN: Catalogue = {
   'permission.stores.create': 'Create stores',
   'permission.organization.manage': 'Manage the organization',
   'permission.organization.roles.manage': 'Manage roles',
-  'permission.organization.security.manage': 'Manage the security policy',
+  'permission.organization.security.manage':
+    'Manage the security policy (not available yet)',
   'permission.stores.close': 'Pause and close stores',
   'permission.stores.transfer': 'Transfer stores',
   'permission.store.staff.manage': 'Manage staff on this store',
@@ -4852,7 +4878,8 @@ export const EN: Catalogue = {
   'permission.store.billing.approve': 'Approve app charges',
   'permission.store.billing.read': 'View app charges',
   'role.system.organization-owner': 'Organization owner',
-  'role.system.store-administrator': 'Store administrator',
+  'role.system.store-administrator':
+    'Store administrator (built in)',
   'role.system.staff': 'Staff',
   'organization.roles.hidden.one': 'This role also has 1 permission for a feature that is switched off. It is kept when you save.',
   'organization.roles.hidden.many': 'This role also has {count} permissions for features that are switched off. They are kept when you save.',
@@ -5073,15 +5100,7 @@ export const EN: Catalogue = {
   'partner.picker.role.admin': 'You are an administrator',
   'partner.picker.role.member': 'You are a member',
   'partner.overview.next': 'Where to go next',
-  'partner.overview.asked.full': '{store}: you asked for full access',
-  'partner.overview.asked.limited': '{store}: you asked for limited access',
   'partnerStores.gone': 'This store no longer exists',
-  'partnerStores.requestSent.body':
-    'The store’s owner decides whether to accept, and what to give you. The answer will appear here.',
-  'partnerStores.hand.warning.body':
-    'The store stops being yours. You can keep working in it only if the new owner gives you access.',
-  'partnerStores.ask.body':
-    'The owner decides whether to accept, and what to give you. Ask only for what you need.',
   'partnerStores.status.pending': 'Waiting for the owner',
   'partnerStores.status.active': 'Active',
   'partnerStores.status.revoked': 'Removed',
@@ -5093,10 +5112,7 @@ export const EN: Catalogue = {
   'developer.stores.empty': 'Nothing here yet',
   'developer.stores.empty.dev':
     'Stores you create to build and test in appear here. Create one below.',
-  'developer.stores.empty.transfer':
-    'A store you built appears here when it is ready to hand to its owner.',
-  'developer.stores.empty.collaborations':
-    'Stores a merchant has let you into, and the ones you have asked about. Ask for access below.',
+  'developer.stores.empty.collaborations': 'Stores of your clients appear here. Working in a client’s store is not available yet.',
   'partner.search.help':
     'Type at least {min} characters. This looks through the stores you work on, the apps you publish and the catalogs you offer.',
   'partner.search.none': 'Nothing matches “{term}”',
@@ -5139,4 +5155,69 @@ export const EN: Catalogue = {
   'erasedField.many': '{name}: {count} records',
   'erasedField.by': '{when} by {who}',
   'erasedField.nobody': 'somebody who is no longer here',
+
+  // A mailed link that is the first proof of an address (domain/address-proof).
+  'auth.startsAfresh.title': 'Why you choose a new password',
+  'auth.startsAfresh.why':
+    'Somebody signed up with this email address before and never confirmed it. The account is empty. Choose your own password: the old one stops working.',
+  'auth.confirm.password': 'Enter the password you chose when you signed up. It shows that the account is yours.',
+  'auth.confirm.wrongPassword': 'That is not the password of this account.',
+  'auth.confirm.notYou':
+    'You did not sign up? Then somebody else used your email address. Do not confirm it. To use the address yourself, set your own password: theirs stops working.',
+  'auth.confirm.takeBack': 'Set my own password',
+  'auth.choice.title': 'This account already has something in it',
+  'auth.choice.why':
+    'Somebody signed up with this email address and never confirmed it. That may have been you, or somebody who used your address. This is what is there:',
+  'auth.choice.made': 'Made on {date}',
+  'auth.choice.people.none': 'Nobody else has access',
+  'auth.choice.people.one': '1 other person has access',
+  'auth.choice.people.many': '{count} other people have access',
+  'auth.choice.question': 'Did you make this?',
+  'auth.choice.keep': 'This is mine, keep it',
+  'auth.choice.keep.help':
+    'You go on with this account and your new password. Every device is signed out and two-step codes are turned off, so set them up again. Other people, partners and apps are paused until you have looked at them on the next page. Invitations nobody has accepted yet are withdrawn.',
+  'auth.choice.fresh': 'I did not make this, start fresh',
+  'auth.choice.fresh.help':
+    'You get a new, empty account with this email address. Everything listed above stays behind, with all its posts, pages and pictures. You cannot open it or get it back afterwards.',
+  'auth.choice.needed': 'Choose first: keep what is in this account, or start fresh.',
+  'auth.choice.answered':
+    'This question was already answered, perhaps in another tab. Go on with what the page shows now.',
+
+  // What a kept account still has to look through (domain/address-proof).
+  'access.review.title': 'Who else has access',
+  'access.review.intro':
+    'You kept an account whose email address had never been confirmed. To make sure nobody else gets in, everybody and everything below is paused. Let back in what you know, and remove what you do not.',
+  'access.review.allowAll': 'I know them all, let them back in',
+  'access.review.allow': 'Let back in',
+  'access.review.remove': 'Remove access',
+  'access.review.kind.person': 'People',
+  'access.review.kind.partner': 'Partners',
+  'access.review.kind.app': 'Apps',
+  'access.review.kind.address': 'Addresses your store sends events to',
+  'access.review.remove.title': 'Remove access: {name}',
+  'access.review.remove.person':
+    'They can no longer open your stores. You can invite them again later.',
+  'access.review.partnerNotOffered':
+    'Partners cannot open a client’s store in this release. “Let back in” only keeps your earlier approval on record, and nothing opens.',
+  'access.review.remove.partner':
+    'Your earlier approval ends. Partners cannot open a client’s store in this release anyway.',
+  'access.review.remove.app': 'The app is uninstalled from your store and its access ends.',
+  'access.review.remove.address': 'Your store no longer sends anything there.',
+  'access.review.done': 'Nothing is waiting for you here.',
+  'access.review.also':
+    'If somebody else may have worked in this account, also look at your store’s contact email, domains and theme.',
+  'access.review.gone': 'That was already decided.',
+  'access.review.notice': 'Some access to your stores is paused',
+  'access.review.notice.body':
+    'People and apps cannot get in until you have looked at them.',
+  'access.review.open': 'Look at who has access',
+  'partnerAccess.status.paused': 'Paused',
+  'partnerStores.status.paused': 'Paused by the owner',
+  'auth.kept.title': 'You kept your account',
+  'auth.kept.body':
+    'Others had access to it and are waiting. Sign in with your new password to see who they are and let them back in.',
+  'auth.kept.go': 'Sign in and look',
+  'access.paused.title': 'Your access is paused',
+  'access.paused.ask': 'You cannot open {stores} at the moment. {email} can let you back in.',
+  'access.paused.owner': 'You cannot open {stores} at the moment. Its owner can let you back in.',
 };

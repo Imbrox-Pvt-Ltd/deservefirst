@@ -2,7 +2,7 @@
 
 /**
  * Web · components/PartnerOverview.tsx
- * What the agency is waiting on, and what it can already reach.
+ * The stores the agency has, and where to go from here.
  *
  * Pending requests lead, because they are the only thing on this surface that
  * is blocked on somebody else. Everything else the partner can act on alone.
@@ -21,15 +21,11 @@ export interface PartnerOverviewProps {
 }
 
 export function PartnerOverview({ partnerId, partnerName, stores }: PartnerOverviewProps) {
-  const active = stores.filter((entry) => entry.status === 'active');
-  const waiting = stores.filter((entry) => entry.status === 'pending');
   const built = stores.filter((entry) => entry.createdByPartner && entry.status !== 'revoked');
 
   const t = useTranslate();
 
   const tiles = [
-    { label: t('partner.overview.clientStores'), value: active.length, hint: t('partner.overview.hint.clientStores') },
-    { label: t('partner.overview.waiting'), value: waiting.length, hint: t('partner.overview.hint.waiting') },
     { label: t('partner.overview.built'), value: built.length, hint: t('partner.overview.hint.built') },
   ];
 
@@ -103,32 +99,6 @@ export function PartnerOverview({ partnerId, partnerName, stores }: PartnerOverv
             </Card>
           ))}
         </InlineGrid>
-
-        {waiting.length > 0 ? (
-          <Card>
-            <BlockStack gap="200">
-              <Text as="h2" variant="headingMd"> {t('partner.overview.waiting')} </Text>
-              {waiting.map((entry) => (
-                <Text as="p" key={entry.id} tone="subdued">
-                  {/**
-                   * Name, then handle, and an internal id NEVER as the label.
-                   *
-                   * This printed the raw UUID whenever a name was missing, which
-                   * on the "waiting" list is most of the time — that is the one
-                   * place a partner has asked about a store nobody has confirmed
-                   * to them yet. A merchant reading it over somebody's shoulder
-                   * could not tell which of their shops it meant (gap B03-004).
-                   *
-                   * A link with no name and no handle is one whose store has
-                   * been deleted; saying so beats printing an identifier that
-                   * now resolves to nothing.
-                   */}
-                  {t(entry.accessLevel === 'full' ? 'partner.overview.asked.full' : 'partner.overview.asked.limited', { store: entry.storeName ?? entry.storeHandle ?? t('partnerStores.gone') })}
-                </Text>
-              ))}
-            </BlockStack>
-          </Card>
-        ) : null}
 
         <BlockStack gap="300">
           <Text as="h2" variant="headingMd"> {t('partner.overview.next')} </Text>

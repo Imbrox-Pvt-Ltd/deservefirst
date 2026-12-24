@@ -6,6 +6,7 @@
 
 import { notFound } from 'next/navigation';
 
+import { KeepScreen } from '../../../../../components/KeepScreen';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { PageEditor } from '../../../../../components/PageEditor';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
@@ -13,6 +14,7 @@ import type { PageHistoryEntry, SavedRevision } from '../../../../../lib/content
 import { alternateTemplates, contentRights, customFields } from '../../../../../lib/content-admin-read';
 import { storeClock } from '../../../../../lib/store-clock';
 import type { PageDto, PageSeoDto, ProductTranslationsDto } from '../../../../../lib/types';
+import { isNoAnswer } from '../../../../../lib/unreachable';
 
 export default async function PageDetail({
   params,
@@ -38,29 +40,38 @@ export default async function PageDetail({
     ]);
 
     return (
-      <PageEditor
-        key={id}
-        handle={handle}
-        page={page}
-        seo={seo}
-        history={history}
-        revisions={revisions}
-        translations={translations}
-        templates={templates}
-        clock={clock}
-        rights={rights}
-        fields={fields}
+      <KeepScreen
+        screen={
+          <PageEditor
+            key={id}
+            handle={handle}
+            page={page}
+            seo={seo}
+            history={history}
+            revisions={revisions}
+            translations={translations}
+            templates={templates}
+            clock={clock}
+            rights={rights}
+            fields={fields}
+          />
+        }
       />
     );
   } catch (error) {
     if (isNotFound(error)) notFound();
     return (
-      <ErrorState
-        pageTitle="nav.store.pages"
-        title="error.load"
-        resource="error.resource.page"
-        {...refusal(error)}
-        hint="error.hint.temporary"
+      <KeepScreen
+        refused={!isNoAnswer(error)}
+        instead={
+          <ErrorState
+            pageTitle="nav.store.pages"
+            title="error.load"
+            resource="error.resource.page"
+            {...refusal(error)}
+            hint="error.hint.temporary"
+          />
+        }
       />
     );
   }

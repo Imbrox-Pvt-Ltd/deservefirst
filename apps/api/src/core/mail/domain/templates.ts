@@ -104,7 +104,10 @@ export function verifyEmailTemplate(input: {
     en: {
       subject: `Confirm your email for ${brand}`,
       heading: 'Confirm your email',
-      paragraphs: [`Confirm this address so we know we can reach you. The link works for ${hours} hours.`],
+      paragraphs: [
+        `Confirm this address so we know we can reach you. The link works for ${hours} hours.`,
+        'If you did not sign up, ignore this email: the address stays unconfirmed.',
+      ],
       action: { label: 'Confirm email', url },
     },
     fr: {
@@ -112,6 +115,7 @@ export function verifyEmailTemplate(input: {
       heading: 'Confirmez votre adresse e-mail',
       paragraphs: [
         `Confirmez cette adresse pour que nous sachions que nous pouvons vous joindre. Le lien est valable ${hours} heures.`,
+        'Si vous ne vous êtes pas inscrit, ignorez cet e-mail : l’adresse restera non confirmée.',
       ],
       action: { label: 'Confirmer l’adresse', url },
     },

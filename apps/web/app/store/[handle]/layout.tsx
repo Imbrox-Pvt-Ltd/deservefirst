@@ -13,7 +13,7 @@ import { usableTimeZone } from '@deservefirst/contracts';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { signInUrl } from '../../../lib/auth-entry';
+import { signInUrl, storePickerUrl } from '../../../lib/auth-entry';
 import { languageNames } from '../../../lib/local-choices';
 import { storeEntryDecision } from '../../../lib/store-entry';
 import type { ReactNode } from 'react';
@@ -22,9 +22,10 @@ import { AdminShell } from '../../../components/AdminShell';
 import { LanguageNames } from '../../../components/LanguageNames';
 import { DraftsOf } from '../../../components/platform/DeviceDraft';
 import { StoreTime } from '../../../components/StoreTime';
+import { KeepScreen } from '../../../components/KeepScreen';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { StoreSuspended } from '../../../components/platform/StoreSuspended';
-import { VerifyEmailNotice } from '../../../components/account/VerifyEmailNotice';
+import { AccountNotices } from '../../../components/account/AccountNotices';
 import { apiFetch } from '../../../lib/api';
 import { moduleAccess } from '../../../lib/module-access';
 import { unreadMessages } from '../../../lib/unread-messages';
@@ -40,7 +41,7 @@ export default async function StoreLayout({
 }) {
   const { handle } = await params;
   const read = await readSession();
-  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
+  if (read.kind === 'failed') return <KeepScreen instead={<SessionUnreadable error={read.error} />} />;
 
   /**
    * The middleware owns the return path, because it is the only layer that can
@@ -57,8 +58,8 @@ export default async function StoreLayout({
   const store = session.stores.find((entry) => entry.handle === handle);
   if (!store) {
     // A store this person is not a member of is not "forbidden" here — it is
-    // simply not one of theirs, and the sign-in screen is where they choose.
-    redirect('/');
+    // simply not one of theirs, and the store list is where that is said.
+    redirect(storePickerUrl(`/store/${handle}`));
   }
 
   // The API refuses every call in a suspended store; this says so once, instead
@@ -94,20 +95,6 @@ export default async function StoreLayout({
   });
   if (entry.kind === 'enter') redirect(entry.url);
 
-  /**
-   * Whether the address is confirmed. Read here rather than from the session,
-   * because a session minted before somebody confirmed would keep telling them
-   * to confirm.
-   */
-  let unverifiedEmail: string | null = null;
-  try {
-    const me = await apiFetch<{ email: string; emailVerified: boolean }>('/auth/me');
-    if (me.data && !me.data.emailVerified) unverifiedEmail = me.data.email;
-  } catch {
-    // Never block the admin on this. An unreachable check means no banner,
-    // which is the right failure: the notice is a nudge, not a gate.
-  }
-
   let contributed: NavigationDto[] = [];
   try {
     /**
@@ -130,7 +117,7 @@ export default async function StoreLayout({
     // empty nav is better than a merchant seeing a stack trace.
   }
 
-  return (
+  const shell = (
     <AdminShell
       handle={handle}
       storeName={store.name}
@@ -144,11 +131,7 @@ export default async function StoreLayout({
     >
       {/* Above the screen rather than inside it, so it is on every page until
           it is dealt with, and no screen has to remember to render it. */}
-      {unverifiedEmail ? (
-        <div style={{ padding: '16px 20px 0' }}>
-          <VerifyEmailNotice email={unverifiedEmail} />
-        </div>
-      ) : null}
+      <AccountNotices />
       <StoreTime clock={{ timeZone: usableTimeZone(store.timeZone), locale: session.locale ?? 'en' }}>
         <LanguageNames names={languageNames(session.locale ?? 'en')}>
           <DraftsOf person={session.userId} store={store.id}>{children}</DraftsOf>
@@ -156,4 +139,5 @@ export default async function StoreLayout({
       </StoreTime>
     </AdminShell>
   );
+  return <KeepScreen screen={shell} />;
 }

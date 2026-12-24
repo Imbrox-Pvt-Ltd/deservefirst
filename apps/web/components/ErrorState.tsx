@@ -13,6 +13,7 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 
+import { namedValues } from '../lib/declared-words';
 import { SectionNotAvailable } from './SectionNotAvailable';
 
 /** The two refusals that mean a module is switched off, for everybody or here. */
@@ -109,7 +110,7 @@ export function ErrorState({
          * `refusal(error)` in `lib/api.ts` picks between them, so no screen has
          * to know which kind it is holding.
          */}
-        <p>{t(message, messageValues)}</p>
+        <p>{t(message, namedValues(t, messageValues))}</p>
         {hint && !(refused && hint === 'error.hint.temporary') && <p>{text(hint)}</p>}
       </Banner>
     </Page>

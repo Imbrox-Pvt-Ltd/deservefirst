@@ -183,25 +183,6 @@ export function assertAdvance(from: LoginStep, to: LoginStep, rid: string): void
   }
 }
 
-/**
- * Only same-origin, absolute paths may be returned to. An open redirect here
- * would let a phishing link bounce a freshly authenticated user off-site.
- */
-export function sanitizeReturnPath(candidate: string | null | undefined): string | null {
-  if (!candidate) return null;
-  let decoded = candidate;
-  try {
-    decoded = decodeURIComponent(candidate);
-  } catch {
-    return null;
-  }
-  if (!decoded.startsWith('/')) return null;
-  // "//evil.example" and "/\evil.example" are protocol-relative URLs, not paths.
-  if (decoded.startsWith('//') || decoded.startsWith('/\\')) return null;
-  if (/[\r\n]/.test(decoded)) return null;
-  return decoded;
-}
-
 /** A human-readable device label for the sessions screen. */
 export function describeDevice(userAgent: string | null): string {
   if (!userAgent) return 'Unknown device';

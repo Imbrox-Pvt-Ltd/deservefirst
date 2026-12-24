@@ -136,6 +136,7 @@ const kit = {
   themeMeta: { platformName: 'Platform' },
   color: (token) => token,
   Layout: Object.assign(recorder('Layout'), { Section: recorder('Section') }),
+  IndexTable: Object.assign(recorder('IndexTable'), { Row: recorder('Row'), Cell: recorder('Cell') }),
 };
 
 export const navigations = [];

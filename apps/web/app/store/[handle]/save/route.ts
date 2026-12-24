@@ -10,9 +10,12 @@
  */
 
 import { RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
+import { cookies } from 'next/headers';
 
 import { copyTypedEntry, saveEntry, savePageRecord, savePost, saveTranslations } from '../../../actions/content-admin';
 import { savePolicy, savePolicyTranslations } from '../../../actions/policies';
+import { SESSION_COOKIE } from '../../../../lib/auth-entry';
+import { once } from '../../../../lib/once';
 
 const saves = () => ({
   post: savePost,
@@ -62,5 +65,7 @@ export async function POST(
     return answer({ ok: false }, 400);
   }
   const run = known[save as keyof LongSaves] as (...all: unknown[]) => Promise<unknown>;
-  return answer(await run((await params).handle, ...args));
+  const person = (await cookies()).get(SESSION_COOKIE)?.value ?? '';
+  const { handle } = await params;
+  return answer(await once(person, request.headers.get('x-df-save-id'), () => run(handle, ...args)));
 }

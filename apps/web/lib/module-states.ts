@@ -9,14 +9,14 @@
 
 import { apiFetch } from './api';
 import { inOperatorsWords } from './module-names';
+import { readerLocale } from './reader-locale';
 import { translatorFor } from './server-translate';
-import { currentSession } from './stores';
 import type { PlatformModuleStateDto } from './types';
 
 export async function moduleStates(): Promise<readonly PlatformModuleStateDto[]> {
-  const [{ data }, session] = await Promise.all([
+  const [{ data }, locale] = await Promise.all([
     apiFetch<PlatformModuleStateDto[]>('/platform/module-states'),
-    currentSession(),
+    readerLocale(),
   ]);
-  return inOperatorsWords(data, translatorFor(session?.locale ?? 'en'));
+  return inOperatorsWords(data, translatorFor(locale));
 }

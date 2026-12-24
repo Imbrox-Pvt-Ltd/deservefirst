@@ -6,7 +6,7 @@
  * Layer: application.
  */
 
-import type { OrganizationId, StoreId, UserId } from '@deservefirst/contracts';
+import { safeReturnPath, type OrganizationId, type StoreId, type UserId } from '@deservefirst/contracts';
 
 import {
   ACCESS_TOKEN_TTL_SECONDS,
@@ -38,12 +38,10 @@ import {
   needsRehash,
   normalizeEmail,
   REFRESH_TOKEN_TTL_SECONDS,
-  redeemRecoveryCode,
-  sanitizeReturnPath,
   SignupClosedError,
   tokensMatch,
+  totpStepOf,
   verifyPassword,
-  verifyTotp,
 } from '../domain';
 
 export interface IdentityRepository {
@@ -55,16 +53,14 @@ export interface IdentityRepository {
   permissionsFor(userId: UserId, storeId: StoreId): Promise<readonly string[]>;
   roleKeysFor(userId: UserId, storeId: StoreId): Promise<readonly string[]>;
   mfaSecretFor(userId: UserId): Promise<string | null>;
-  recoveryCodeHashesFor(userId: UserId): Promise<readonly string[]>;
-  replaceRecoveryCodes(userId: UserId, hashes: readonly string[]): Promise<void>;
 }
 
 export interface SessionRepository {
-  create(session: Session): Promise<Session>;
   findById(id: string): Promise<Session | null>;
   findByRefreshHash(hash: string): Promise<Session | null>;
   listForUser(userId: UserId): Promise<readonly Session[]>;
-  rotate(sessionId: string, refreshTokenHash: string, expiresAt: Date): Promise<void>;
+  /** False when the session no longer holds the token that was presented. */
+  rotate(sessionId: string, from: string, to: string, expiresAt: Date): Promise<boolean>;
   rescope(sessionId: string, storeId: StoreId, organizationId: OrganizationId): Promise<void>;
   revoke(sessionId: string, at: Date): Promise<void>;
   revokeAllForUser(userId: UserId, at: Date, exceptSessionId?: string): Promise<number>;
@@ -74,9 +70,27 @@ export interface SessionRepository {
 export interface LoginFlowRepository {
   create(flow: LoginFlow): Promise<void>;
   find(rid: string): Promise<LoginFlow | null>;
-  update(flow: LoginFlow): Promise<void>;
+  /**
+   * Moves a flow on from the state it was read in. False when it is not in that
+   * state any more: another request answered the step, or it was ended.
+   */
+  advance(from: LoginFlow, to: LoginFlow): Promise<boolean>;
+  /** Spends the code and moves the flow on, both or neither. */
+  passSecondFactor(from: LoginFlow, to: LoginFlow, factor: SecondFactor): Promise<SecondFactorOutcome>;
+  /** Finishes the flow and opens its session, both or neither. */
+  openSession(from: LoginFlow, session: Session): Promise<boolean>;
   recordAttempt(rid: string): Promise<void>;
 }
+
+/** A correct authenticator code, or a recovery code still to be looked for. */
+export type SecondFactor =
+  | { readonly kind: 'authenticator'; readonly secret: string; readonly step: number }
+  | { readonly kind: 'recovery'; readonly code: string };
+
+export type SecondFactorOutcome =
+  | { readonly outcome: 'passed'; readonly recoveryCodesLeft: number | null }
+  /** `spent`: not this one, or not any more. `moved`: the flow was not waiting. */
+  | { readonly outcome: 'spent' | 'moved' };
 
 export interface AuthPorts {
   newId(): string;
@@ -115,6 +129,8 @@ export class AuthenticationError extends Error {
     this.name = 'AuthenticationError';
   }
 }
+
+const alreadyAnswered = (rid: string) => new LoginFlowError(rid, 'was answered or ended a moment ago');
 
 export class AuthService {
   constructor(
@@ -214,7 +230,7 @@ export class AuthService {
     });
 
     const updated: LoginFlow = { ...flow, step: 'store-select', userId: user.id };
-    await this.flows.update(updated);
+    await this.moveOn(flow, updated);
     return { next: 'store-select', flow: updated, user };
   }
 
@@ -234,7 +250,7 @@ export class AuthService {
       intent: input.intent ?? 'store',
       email: input.email ? normalizeEmail(input.email) : null,
       userId: null,
-      returnPath: sanitizeReturnPath(input.returnPath),
+      returnPath: safeReturnPath(input.returnPath),
       attempts: 0,
       startedAt: now,
       expiresAt: new Date(now.getTime() + LOGIN_FLOW_TTL_SECONDS * 1000),
@@ -257,10 +273,9 @@ export class AuthService {
    * the reference's flow, not because the exposure is nil.
    *
    * What limits it: the answer is only reachable inside a flow that was minted
-   * by us, is single-use per address, expires, and counts against the same
-   * attempt budget as a wrong password — so a caller enumerating a list burns
-   * one flow per address and trips the cap rather than reading them off. The
-   * transport rate-limits by IP on top of that.
+   * by us, expires, and answers for ONE address, also when several are asked
+   * about at once — so a caller enumerating a list burns one flow per address.
+   * The transport rate-limits by IP on top of that.
    *
    * It deliberately does NOT reveal anything beyond existence: no name, no
    * status, no sign-in method. A disabled account looks exactly like an active
@@ -285,14 +300,8 @@ export class AuthService {
     const next = user || (await this.signupPolicy()) === 'invited' ? 'password' : 'signup';
     assertAdvance('lookup', next, flow.rid);
 
-    /**
-     * The attempt is recorded either way. Counting only misses would make the
-     * remaining budget itself the answer.
-     */
-    await this.flows.recordAttempt(flow.rid);
-
     const updated: LoginFlow = { ...flow, step: next, email, userId: user?.id ?? null };
-    await this.flows.update(updated);
+    await this.moveOn(flow, updated);
     return { next, flow: updated };
   }
 
@@ -341,7 +350,7 @@ export class AuthService {
     const next: LoginStep = user.mfaEnabled ? 'mfa' : 'store-select';
     assertAdvance('password', next, flow.rid);
     const updated: LoginFlow = { ...flow, step: next, email, userId: user.id };
-    await this.flows.update(updated);
+    await this.moveOn(flow, updated);
     return { next, flow: updated };
   }
 
@@ -351,11 +360,22 @@ export class AuthService {
     assertAwaiting(flow, 'mfa');
     if (!flow.userId) throw new LoginFlowError(flow.rid, 'has no authenticated user yet');
 
-    const accepted = input.useRecoveryCode
-      ? await this.redeemRecovery(flow.userId, input.code)
-      : verifyTotp((await this.identity.mfaSecretFor(flow.userId)) ?? '', input.code, this.ports.now().getTime());
+    assertAdvance('mfa', 'store-select', flow.rid);
+    const updated: LoginFlow = { ...flow, step: 'store-select' };
 
-    if (!accepted) {
+    let factor: SecondFactor | null = null;
+    if (input.useRecoveryCode) {
+      factor = { kind: 'recovery', code: input.code };
+    } else {
+      const secret = await this.identity.mfaSecretFor(flow.userId);
+      const step = secret ? totpStepOf(secret, input.code, this.ports.now().getTime()) : null;
+      if (secret && step !== null) factor = { kind: 'authenticator', secret, step };
+    }
+
+    const result = factor && (await this.flows.passSecondFactor(flow, updated, factor));
+    if (result?.outcome === 'moved') throw alreadyAnswered(flow.rid);
+
+    if (result?.outcome !== 'passed') {
       await this.flows.recordAttempt(flow.rid);
       await this.ports.audit({
         action: 'auth.mfa.failed',
@@ -364,29 +384,27 @@ export class AuthService {
         severity: 'warning',
         metadata: { rid: flow.rid },
       });
+      // A correct code that was used already: whoever has just turned two-step
+      // on meets this, and "not valid" would tell them their app is wrong.
+      if (factor?.kind === 'authenticator') {
+        throw new AuthenticationError(
+          'That code has been used. Wait for the next one in your app.',
+          'auth.error.codeUsed',
+        );
+      }
       throw new AuthenticationError('That verification code is not valid.', 'state.code.rejected');
     }
 
-    assertAdvance('mfa', 'store-select', flow.rid);
-    const updated: LoginFlow = { ...flow, step: 'store-select' };
-    await this.flows.update(updated);
+    if (result.recoveryCodesLeft !== null) {
+      await this.ports.audit({
+        action: 'auth.recovery_code.redeemed',
+        userId: flow.userId,
+        storeId: null,
+        severity: 'warning',
+        metadata: { remaining: result.recoveryCodesLeft },
+      });
+    }
     return updated;
-  }
-
-  private async redeemRecovery(userId: UserId, code: string): Promise<boolean> {
-    const stored = await this.identity.recoveryCodeHashesFor(userId);
-    const result = redeemRecoveryCode(code, stored);
-    if (!result.redeemed) return false;
-    // Burn it: a single-use code that survives redemption is not single-use.
-    await this.identity.replaceRecoveryCodes(userId, result.remaining);
-    await this.ports.audit({
-      action: 'auth.recovery_code.redeemed',
-      userId,
-      storeId: null,
-      severity: 'warning',
-      metadata: { remaining: result.remaining.length },
-    });
-    return true;
   }
 
   /** Step 4. Completes the flow and issues tokens, scoped to a chosen store. */
@@ -428,10 +446,9 @@ export class AuthService {
       organizationId = active[0]!.organizationId;
     }
 
-    const session = await this.issueSession(flow.userId, storeId, organizationId, input.device);
+    const session = await this.issueSession(flow, flow.userId, storeId, organizationId, input.device);
     const tokens = await this.issueTokens(session, flow.userId, storeId);
 
-    await this.flows.update({ ...flow, step: 'complete' });
     await this.ports.audit({
       action: 'auth.login.succeeded',
       userId: flow.userId,
@@ -446,6 +463,7 @@ export class AuthService {
   // --- session lifecycle ----------------------------------------------------
 
   private async issueSession(
+    flow: LoginFlow,
     userId: UserId,
     storeId: StoreId | null,
     organizationId: OrganizationId | null,
@@ -469,10 +487,10 @@ export class AuthService {
       revokedAt: null,
     };
 
-    const created = await this.sessions.create(session);
+    if (!(await this.flows.openSession(flow, session))) throw alreadyAnswered(flow.rid);
     // The plaintext token never leaves this method except through issueTokens;
     // what we stored is only its hash.
-    return { ...created, refreshTokenHash: refreshToken };
+    return { ...session, refreshTokenHash: refreshToken };
   }
 
   private async issueTokens(
@@ -522,11 +540,16 @@ export class AuthService {
     }
 
     const nextRefresh = generateToken();
-    await this.sessions.rotate(
+    const rotated = await this.sessions.rotate(
       session.id,
+      session.refreshTokenHash,
       hashToken(nextRefresh),
       new Date(now.getTime() + REFRESH_TOKEN_TTL_SECONDS * 1000),
     );
+    // Used, or signed out, a moment earlier.
+    if (!rotated) {
+      throw new AuthenticationError('That session is no longer valid.', 'error.code.unauthenticated');
+    }
     await this.sessions.touch(session.id, now);
 
     return this.issueTokens({ ...session, refreshTokenHash: nextRefresh }, session.userId, session.storeId);
@@ -596,6 +619,10 @@ export class AuthService {
     }
 
     return { rid: flow.rid, step: flow.step, intent: flow.intent, email: flow.email };
+  }
+
+  private async moveOn(from: LoginFlow, to: LoginFlow): Promise<void> {
+    if (!(await this.flows.advance(from, to))) throw alreadyAnswered(from.rid);
   }
 
   private async requireFlow(rid: string): Promise<LoginFlow> {

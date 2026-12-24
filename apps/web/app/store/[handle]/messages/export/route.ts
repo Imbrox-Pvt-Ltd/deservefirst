@@ -33,6 +33,7 @@ export async function GET(
     new Response(null, { status: 303, headers: { location: where, 'cache-control': 'no-store' } });
   const failed = back(`${subscribersPath(encodeURIComponent(handle))}&export=failed`);
 
+  // Signed out, the list itself leads to sign in. No answer: it says the export failed.
   const session = await currentSession().catch(() => null);
   const store = session?.stores.find((candidate) => candidate.handle === handle);
   if (!session || !store || store.id !== session.storeId) return failed;

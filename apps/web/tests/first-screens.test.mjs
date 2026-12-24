@@ -12,6 +12,7 @@ import { EN as en } from '../../../packages/ui/src/i18n/en.ts';
 import { FR as fr } from '../../../packages/ui/src/i18n/fr.ts';
 
 const { EmailStep } = source('components/auth/EmailStep.tsx');
+const { InvitedOnly } = source('components/auth/InvitedOnly.tsx');
 const { NoStores } = source('components/stores/NoStores.tsx');
 const { CreateStore } = source('components/stores/CreateStore.tsx');
 
@@ -33,6 +34,13 @@ test('signing up is not called logging in, and points to it', async () => {
   assert.deepEqual(await show(element(EmailStep, email)), {
     title: 'auth.login', showName: false, note: 'auth.needHelp.store',
   });
+});
+
+test('closed sign-up names who can invite, not the owner of a store nobody has yet', async () => {
+  const { note } = await show(element(InvitedOnly, {}));
+  assert.match(note, /^auth\.invitedOnly\.who /);
+  assert.match(en['auth.invitedOnly.who'], /to invite you/);
+  assert.match(fr['auth.invitedOnly.who'], /invitation/);
 });
 
 test('the first-store screens carry the platform’s name and a way to log out', async () => {

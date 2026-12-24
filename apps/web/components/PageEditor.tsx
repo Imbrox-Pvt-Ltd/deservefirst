@@ -184,7 +184,7 @@ export function PageEditor({
         patch,
         differs(form.listing, base.listing) ? form.listing : null,
         visibilityChange(base.visibility, form.visibility, clock.timeZone),
-      ));
+      ), !record);
       if (result.data) setRecord(result.data);
       if (!result.ok || !result.data) return setRefusal(result);
 
@@ -203,7 +203,7 @@ export function PageEditor({
   const duplicate = () =>
     leave(() =>
       startTransition(async () => {
-        const result = await attempt(() => duplicatePage(record!.id));
+        const result = await attempt(() => duplicatePage(record!.id), true);
         if (!result.ok || !result.data) return setRefusal({ ...result, again: duplicate });
         contentWasEdited();
         router.push(storePaths.page(handle, result.data.id));

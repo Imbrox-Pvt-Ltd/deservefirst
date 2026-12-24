@@ -12,7 +12,7 @@
 import { revalidatePath } from 'next/cache';
 
 import { ApiError, apiFetch, type ApiProblem } from '../../lib/api';
-import { currentSession } from '../../lib/stores';
+import { readerLocale } from '../../lib/reader-locale';
 import type { SectionSchemaSummary, EditorSection } from '../../components/theme-editor/types';
 
 export interface ThemeResult<T = unknown> {
@@ -127,7 +127,7 @@ export async function editThemeDocument(
     readonly schemas: Readonly<Record<string, SectionSchemaSummary>>;
   }>
 > {
-  const session = await currentSession().catch(() => null);
+  const locale = await readerLocale();
   return attempt(() =>
     apiFetch('/storefront/editor/edit', {
       method: 'POST',
@@ -136,7 +136,7 @@ export async function editThemeDocument(
         templatePath,
         action,
         expectedVersion,
-        locale: session?.locale ?? 'en',
+        locale,
       }),
     }),
   );

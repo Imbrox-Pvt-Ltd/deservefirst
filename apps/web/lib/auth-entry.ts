@@ -13,10 +13,12 @@
  * value passes `safeReturnPath` before it is stored or followed, so an open
  * redirect cannot be assembled out of it — see the rules there.
  *
- * Importable from the Edge runtime as well as the server: no Node built-ins, no
- * imports at all. The middleware gate depends on that.
+ * Importable from the Edge runtime as well as the server: no Node built-ins, and
+ * nothing imported that has any. The middleware gate depends on that.
  * Layer: web.
  */
+
+import { safeReturnPath } from '@deservefirst/contracts';
 
 /**
  * The canonical identity entry (ADR 0005, gap B01-003).
@@ -45,31 +47,8 @@ export const SESSION_COOKIE =
 /** The name it had before, cleared at the next sign-in or sign-out. */
 export const FORMER_SESSION_COOKIE = 'df_session';
 
-/**
- * A `returnPath` that is safe to redirect to, or null.
- *
- * Same-origin, absolute-path only. Each rule below closes a way to leave this
- * site while looking like an internal link:
- *
- * - must start with `/` — anything else is a relative or absolute foreign URL
- * - must NOT start with `//` — `//evil.example` is protocol-relative and a
- *   browser reads it as a different host entirely
- * - must NOT start with `/\` — some browsers normalise the backslash to `/`,
- *   which makes `/\evil.example` protocol-relative after the fact
- * - no control characters — a newline splits headers, a tab is stripped by
- *   parsers that then see something different from what was validated
- *
- * Returning null rather than throwing: a bad value is somebody probing or a
- * stale link, and the honest response is to carry on without it.
- */
-export function safeReturnPath(value: string | null | undefined): string | null {
-  if (typeof value !== 'string' || value === '') return null;
-  if (!value.startsWith('/')) return null;
-  if (value.startsWith('//') || value.startsWith('/\\')) return null;
-  // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f]/.test(value)) return null;
-  return value;
-}
+/** Shared with the API, which stores the path this app follows. */
+export { safeReturnPath };
 
 /**
  * The sign-in URL, carrying where to come back to.
@@ -104,6 +83,22 @@ export function storeHandleOf(returnPath: string | null | undefined): string | n
 
   const match = /^\/store\/([^/?#]+)/.exec(safe);
   return match?.[1] ? decodeURIComponent(match[1]) : null;
+}
+
+/**
+ * The store somebody asked for and cannot enter, or null.
+ *
+ * Asking for one store and arriving in another is worse than being refused: the
+ * screens look alike, and what is changed there is changed in the wrong store.
+ * It does not say whether such a store exists.
+ */
+export function storeTurnedAway(
+  returnPath: string | null,
+  stores: readonly { readonly handle: string }[],
+): string | null {
+  const wanted = storeHandleOf(returnPath);
+  if (!wanted || !/^[a-z0-9][a-z0-9-]{0,62}$/i.test(wanted)) return null;
+  return stores.some((store) => store.handle === wanted) ? null : wanted;
 }
 
 /**

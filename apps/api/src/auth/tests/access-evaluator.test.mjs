@@ -315,7 +315,7 @@ test('the transport forwards the key, and the screen renders it', () => {
   assert.match(api, /error\.reason/);
 
   const state = source('../../../../web/components/ErrorState.tsx');
-  assert.match(state, /t\(message, messageValues\)/, 'the screen must interpolate a keyed refusal');
+  assert.match(state, /t\(message, namedValues\(t, messageValues\)\)/, 'the screen must interpolate a keyed refusal');
 });
 
 test('a suspended store refuses everybody, before their role is looked at', async () => {

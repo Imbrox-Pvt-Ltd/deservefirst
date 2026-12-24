@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { act, all, api, asked, element, mount, navigations, one, refuse, source, tooMany } from './mount.mjs';
+import { act, all, api, asked, element, mount, navigations, one, refuse, source, text, tooMany } from './mount.mjs';
 
 const down = () => { throw new TypeError('fetch failed'); };
 const FAILURES = [
@@ -122,6 +122,41 @@ test('a link that could not be checked is not called a bad link, and is not lost
   await act(() => button().onClick());
   assert.deepEqual(navigations, ['refresh']);
   await leave();
+});
+
+test('a sign-up letter opened elsewhere asks for the password, and tells the wrong person what to do', async () => {
+  const page = source('app/verify-email/page.tsx').default;
+  const { ConfirmWithPassword } = source('components/auth/ConfirmWithPassword.tsx');
+  api(() => { throw refuse(403, { reason: 'auth.confirm.password', detail: 'x' }); });
+  const drawn = await page({ searchParams: Promise.resolve({ token: 't' }) });
+  assert.equal(drawn.type, ConfirmWithPassword);
+
+  const leave = await mount(drawn);
+  assert.ok(text().includes('auth.confirm.notYou'));
+  assert.equal(one('Link').url, '/forgot-password');
+  await act(() => field('auth.field.password').onChange('a guess'));
+  api(() => { throw refuse(403, { reason: 'auth.confirm.wrongPassword', detail: 'x' }); });
+  await send();
+  assert.equal(one('Banner').children, 'auth.confirm.wrongPassword');
+  api(() => ({ verified: true }));
+  await send();
+  assert.ok(text().includes('auth.emailConfirmed.done'));
+  await leave();
+});
+
+test('a new password is explained only where somebody had signed up before', async () => {
+  const pages = [
+    ['app/invitation/page.tsx', { organizationName: 'Co', email: 'a@shop.test', needsPassword: true }],
+    ['app/reset-password/page.tsx', {}],
+  ];
+  for (const [route, data] of pages) {
+    for (const startsAfresh of [true, false]) {
+      api(() => ({ ...data, startsAfresh }));
+      const leave = await mount(await source(route).default({ searchParams: Promise.resolve({ token: 't' }) }));
+      assert.equal(text().includes('auth.startsAfresh.why'), startsAfresh, `${route} ${startsAfresh}`);
+      await leave();
+    }
+  }
 });
 
 test('signing out forgets the session here even when the API is down', async (t) => {

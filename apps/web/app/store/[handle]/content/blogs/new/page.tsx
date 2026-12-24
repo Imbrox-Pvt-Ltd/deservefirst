@@ -4,12 +4,17 @@
  * Layer: web.
  */
 
+import { KeepScreen } from '../../../../../../components/KeepScreen';
+import { SessionUnreadable } from '../../../../../../components/SessionUnreadable';
 import { BlogDetail } from '../../../../../../components/BlogDetail';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { alternateTemplates, contentRights, customFields } from '../../../../../../lib/content-admin-read';
+import { readSession } from '../../../../../../lib/stores';
 
 export default async function NewBlogPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
+  const read = await readSession();
+  if (read.kind === 'failed') return <KeepScreen instead={<SessionUnreadable error={read.error} />} />;
   const rights = await contentRights();
   if (!rights.publish) {
     return (
@@ -23,13 +28,17 @@ export default async function NewBlogPage({ params }: { params: Promise<{ handle
     );
   }
   return (
-    <BlogDetail
-      key="new"
-      handle={handle}
-      blog={null}
-      templates={await alternateTemplates('blog')}
-      rights={rights}
-      fields={await customFields('blog')}
+    <KeepScreen
+      screen={
+        <BlogDetail
+          key="new"
+          handle={handle}
+          blog={null}
+          templates={await alternateTemplates('blog')}
+          rights={rights}
+          fields={await customFields('blog')}
+        />
+      }
     />
   );
 }

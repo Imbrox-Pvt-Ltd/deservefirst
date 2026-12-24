@@ -106,7 +106,7 @@ export async function apiFetch<T>(
     // The admin must always reflect current data; a cached product list is a
     // support ticket waiting to happen.
     cache: 'no-store',
-  })), unreachableText);
+  })), unreachableText, (init.method ?? 'GET').toUpperCase() !== 'GET');
 
   if (!response.ok || body.errors.length > 0) {
     const first = body.errors[0];
@@ -132,8 +132,8 @@ export async function apiFetch<T>(
 }
 
 /** In the browser's language: whose session this is, is what could not be asked. */
-async function unreachableText(): Promise<string> {
-  return translatorFor(await browsersLocale())('error.unreachable');
+async function unreachableText(reason: string): Promise<string> {
+  return translatorFor(await browsersLocale())(reason);
 }
 
 async function browsersLocale(): Promise<string> {

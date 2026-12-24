@@ -18,7 +18,7 @@ import type {
   Schemas,
 } from '../../../../../components/theme-editor/types';
 import { apiFetch, refusal } from '../../../../../lib/api';
-import { currentSession } from '../../../../../lib/stores';
+import { readerLocale } from '../../../../../lib/reader-locale';
 import { readTemplatePath } from '../../../../../lib/theme-messages';
 
 interface EditorPayload {
@@ -67,10 +67,10 @@ export default async function ThemeEditorPage({
 }) {
   const { handle } = await params;
   const query = await searchParams;
-  const session = await currentSession().catch(() => null);
+  const locale = await readerLocale();
 
   const read = async (theme?: string, template?: string, resource?: string) => {
-    const search = new URLSearchParams({ locale: session?.locale ?? 'en' });
+    const search = new URLSearchParams({ locale });
     if (theme) search.set('theme', theme);
     if (template) search.set('template', template);
     if (resource) search.set('resource', resource);

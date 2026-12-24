@@ -13,9 +13,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { askerOf, before, HANG, merchantOf, onlyLive } from './hostile-theme.mjs';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, PREPARING_MS, startOwnApi } from './own-api.mjs';
 
-const needs = { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: 300_000 };
+const needs = { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: PREPARING_MS + 300_000 };
 
 test('several runaway themes at once', needs, async (t) => {
   const api = await startOwnApi('crowd');

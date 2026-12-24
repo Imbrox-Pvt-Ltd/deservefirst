@@ -19,10 +19,18 @@ import type { ContentResult } from './content-admin';
 export const unansweredKey = (error: unknown): string =>
   error instanceof TypeError ? 'cms.save.unreachable' : 'cms.save.unreadable';
 
-export async function attempt<T>(run: () => Promise<ContentResult<T>>): Promise<ContentResult<T>> {
-  try {
-    return await run();
-  } catch (error) {
-    return { ok: false, reason: unansweredKey(error) };
-  }
+/**
+ * `creates`: doing it twice makes two. Nothing here does it twice, but the
+ * person might, so they are told to look first.
+ */
+export async function attempt<T>(
+  run: () => Promise<ContentResult<T>>,
+  creates = false,
+): Promise<ContentResult<T>> {
+  const result = await run().catch(
+    (error: unknown): ContentResult<T> => ({ ok: false, reason: unansweredKey(error) }),
+  );
+  return creates && !result.ok && !result.data && result.reason === 'cms.save.unreachable'
+    ? { ...result, reason: 'cms.create.notKnown' }
+    : result;
 }

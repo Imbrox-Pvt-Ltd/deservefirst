@@ -17,7 +17,7 @@ export function InvitedOnly() {
     <AuthShell
       brandName={themeMeta.platformName}
       title={t('auth.invitedOnly.title')}
-      pageNote={t('auth.needHelp.store')}
+      pageNote={t('auth.invitedOnly.who', { brand: themeMeta.platformName })}
     >
       <BlockStack gap="400">
         <Text as="p">{t('auth.invitedOnly.body')}</Text>

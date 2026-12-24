@@ -20,7 +20,7 @@ import { PartnerService } from '../../../dist/auth/application/partner-service.j
 /** A partner whose acting user is an admin, so the seat check passes. */
 const STAFF = { id: 'stf-1', partnerId: 'prt-1', userId: 'usr-1', role: 'admin', status: 'active' };
 
-function serviceWith({ stores = {}, onInsert = () => {} } = {}) {
+function serviceWith({ stores = {}, onInsert = () => {}, offersClientAccess = true } = {}) {
   const calls = { insertedFor: null, lookedUp: [] };
 
   const partners = {
@@ -45,6 +45,7 @@ function serviceWith({ stores = {}, onInsert = () => {} } = {}) {
     partners,
     publish: async () => {},
     allStorePermissions: () => ['catalog.read'],
+    offersClientAccess,
   });
 
   return { service, calls };
@@ -135,4 +136,14 @@ test('a handle wins when both are sent, so a client cannot smuggle an id past it
   });
 
   assert.equal(calls.insertedFor, 'store-real');
+});
+
+test('nothing is asked for unless the platform says it offers this', async () => {
+  const { service, calls } = serviceWith({ offersClientAccess: false });
+  await assert.rejects(
+    service.requestStoreAccess('prt-1', 'usr-1', { storeHandle: 'acme-us', accessLevel: 'full' }),
+    { status: 403, reason: 'partner.error.accessNotOffered' },
+  );
+  // Not even whether such a store exists.
+  assert.deepEqual([calls.lookedUp, calls.insertedFor], [[], null]);
 });

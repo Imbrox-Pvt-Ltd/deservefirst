@@ -14,24 +14,42 @@
  * Layer: web.
  */
 
+import type { ReactNode } from 'react';
+
 import { AuthShell, BlockStack, Button, themeMeta, useTranslate } from '@deservefirst/ui';
 
 import { LogOutNote } from '../auth/LogOutNote';
 
-export function NoStores({ operator = false }: { readonly operator?: boolean }) {
+export function NoStores({
+  operator = false,
+  notice = null,
+  paused = false,
+}: {
+  readonly operator?: boolean;
+  /** What the person still has to do about their own account. */
+  readonly notice?: ReactNode;
+  /**
+   * Their store waits for its owner. A colleague may not open stores of their
+   * own, so the button would only be refused.
+   */
+  readonly paused?: boolean;
+}) {
   const t = useTranslate();
   return (
     <AuthShell
       brandName={themeMeta.platformName}
       showName
       title={t('stores.none.title')}
-      subtitle={t('stores.none.body')}
+      subtitle={paused ? undefined : t('stores.none.body')}
       pageNote={<LogOutNote />}
     >
       <BlockStack gap="300">
-        <Button variant="primary" size="large" fullWidth url="/create-store">
-          {t('stores.none.create')}
-        </Button>
+        {notice}
+        {paused ? null : (
+          <Button variant="primary" size="large" fullWidth url="/create-store">
+            {t('stores.none.create')}
+          </Button>
+        )}
         {operator ? (
           <Button size="large" fullWidth url="/platform">
             {t('stores.none.operator')}

@@ -6,11 +6,12 @@
 
 import { availableModuleIds } from '@deservefirst/contracts';
 
+import { SessionUnreadable } from '../../../../components/SessionUnreadable';
 import { StoreSearchResults, type SearchGroup } from '../../../../components/StoreSearchResults';
 import { apiFetch, withSearch } from '../../../../lib/api';
 import { moduleAccess } from '../../../../lib/module-access';
 import { searchKindsFor } from '../../../../lib/store-search';
-import { currentSession } from '../../../../lib/stores';
+import { readSession } from '../../../../lib/stores';
 
 /** Enough to recognise the one meant; the list itself has the rest. */
 const PER_KIND = '5';
@@ -22,12 +23,14 @@ export default async function StoreSearch({
   params: Promise<{ handle: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ handle }, search, session, access] = await Promise.all([
+  const [{ handle }, search, read, access] = await Promise.all([
     params,
     searchParams,
-    currentSession(),
+    readSession(),
     moduleAccess(),
   ]);
+  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
+  const session = read.kind === 'session' ? read.session : null;
   const term = (typeof search.query === 'string' ? search.query : '').trim();
   const kinds = searchKindsFor(availableModuleIds(access), session?.permissions ?? []);
 

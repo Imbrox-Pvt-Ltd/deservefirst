@@ -4,8 +4,7 @@
  *
  * The tabs are the whole point of the surface: each one is a different
  * relationship with a store, and a row in the wrong one is a row whose actions
- * do not apply. `Client transfer` is the case that matters most — it must not
- * offer to hand over a store the partner does not hold.
+ * do not apply.
  * Layer: tests.
  */
 
@@ -13,6 +12,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { DEV_STORE_TABS, developerPaths } from '@deservefirst/contracts';
+
+import { all, element, mount, source } from './mount.mjs';
+
+const { DeveloperStores } = source('components/DeveloperStores.tsx');
 
 const link = (over) => ({
   id: over.id,
@@ -37,8 +40,6 @@ const storesFor = (tab, stores) => {
   switch (tab) {
     case 'dev':
       return stores.filter((entry) => entry.createdByPartner);
-    case 'client_transfer':
-      return stores.filter((entry) => entry.createdByPartner && entry.status === 'active');
     case 'collaborations':
       return stores.filter((entry) => !entry.createdByPartner);
   }
@@ -66,14 +67,13 @@ test('Dev is what the partner built', () => {
   assert.deepEqual(ids, ['built-live', 'built-pending']);
 });
 
-test('Client transfer offers only what can actually be handed over', () => {
-  /**
-   * A store you built but do not hold cannot be transferred, and listing it
-   * would put a button there that fails when pressed.
-   */
-  const ids = storesFor('client_transfer', STORES).map((entry) => entry.id);
-  assert.deepEqual(ids, ['built-live']);
-  assert.ok(!ids.includes('built-pending'));
+test('the old transfer tab opens the first one, and is not drawn', async () => {
+  // Handing a store to a client is not offered: nobody was asked who the client is.
+  const leave = await mount(element(DeveloperStores, { orgId: 'o', tab: 'client_transfer', stores: STORES, open: [], canRequest: true }));
+  const { tabs, selected } = all('IndexFilters')[0];
+  assert.deepEqual([tabs.map(({ id }) => id), selected], [['dev', 'collaborations'], 0]);
+  assert.deepEqual(all('Row').map(({ id }) => id), ['built-live', 'built-pending']);
+  await leave();
 });
 
 test('Collaborations is every store somebody else owns', () => {

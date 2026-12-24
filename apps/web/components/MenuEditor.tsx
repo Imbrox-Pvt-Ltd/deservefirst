@@ -150,7 +150,7 @@ export function MenuEditor({
         handle,
         stored ? { id: stored.id, version: stored.version } : null,
         draft,
-      );
+      ).catch((): Awaited<ReturnType<typeof storeMenu>> => ({ ok: false, error: 'error.notKnown' }));
       if (!result.ok) {
         setFailure(t(result.error, result.params));
         return;

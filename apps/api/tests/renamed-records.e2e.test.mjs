@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { askerOf, merchantOf } from './hostile-theme.mjs';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, PREPARING_MS, startOwnApi } from './own-api.mjs';
 import { ROOT } from './stack.mjs';
 
 const require = createRequire(import.meta.url);
@@ -27,7 +27,7 @@ const NAMES = `<!doctype html><html><head>{{ content_for_header }}</head><body>{
 <i id="newest">{{ shop.newest_articles.first.title }}</i>
 <i id="blogs">{% for b in shop.blogs %}{{ b.handle }} {% endfor %}</i></body></html>`;
 
-test('what a theme names is found after it was renamed', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: 300_000 }, async (t) => {
+test('what a theme names is found after it was renamed', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: PREPARING_MS + 300_000 }, async (t) => {
   const api = await startOwnApi('renamed');
   t.after(() => api.stop());
   const ask = askerOf(api);

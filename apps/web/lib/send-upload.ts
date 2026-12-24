@@ -37,6 +37,9 @@ export function whenNotKnownWho(error: unknown): { status: number; error: Record
   return { status, error: { code, detail: 'Try again in a moment.', reason, params: { seconds: params?.seconds ?? 3 } } };
 }
 
+/** Thrown when the API had been given the whole file: it may have stored it. */
+export class AnswerLostError extends Error {}
+
 export interface UploadAnswer {
   readonly status: number;
   readonly text: string;
@@ -50,7 +53,9 @@ export function sendUpload(
   silenceMs: number = SILENCE_MS,
 ): Promise<UploadAnswer> {
   const url = new URL(target);
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve, fail) => {
+    const reject = (cause: Error & { code?: string }) =>
+      fail(request.writableEnded && cause.code !== 'ECONNREFUSED' ? new AnswerLostError(cause.message, { cause }) : cause);
     const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
     const request = send(url, { method, headers }, (response) => {
       const parts: Buffer[] = [];

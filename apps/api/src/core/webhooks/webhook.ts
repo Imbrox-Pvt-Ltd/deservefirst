@@ -82,6 +82,17 @@ export class DeliveryNotFoundError extends Error {
   }
 }
 
+/** The same answer for one that never was, one removed before and another store's. */
+export class SubscriptionNotFoundError extends Error {
+  readonly status = 404;
+  readonly code = 'not_found';
+  readonly reason = 'webhooks.error.gone';
+  constructor() {
+    super('This webhook is no longer in the list. Reload the page.');
+    this.name = 'SubscriptionNotFoundError';
+  }
+}
+
 /** Give up after this many attempts and dead-letter the delivery. */
 export const MAX_ATTEMPTS = 6;
 
