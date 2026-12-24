@@ -7,6 +7,7 @@
 
 export * from './aggregate-repository';
 export * from './database-unavailable';
+export * from './failed-statement';
 export * from './joined-work';
 export * from './lost-lock';
 export * from './mysql-address';

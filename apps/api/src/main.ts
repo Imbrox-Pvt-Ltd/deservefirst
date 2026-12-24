@@ -849,7 +849,7 @@ async function start(): Promise<void> {
     });
     const response = await answering.catch((error: unknown) => {
       if (!isDatabaseUnavailable(error)) throw error;
-      console.error('[error]', (error as Error).message);
+      console.error(`[error] request ${request.id}:`, (error as Error).message);
       return null;
     });
     // Not the shape the admin API fails in: a person or a search engine reads
@@ -4891,7 +4891,7 @@ async function start(): Promise<void> {
     }
 
     if (isDatabaseUnavailable(error)) {
-      console.error('[error]', message);
+      console.error(`[error] request ${requestId}:`, message);
       return reply
         .status(503)
         // Short enough for the admin to repeat a read by itself.
@@ -4907,7 +4907,7 @@ async function start(): Promise<void> {
     // Internal detail never reaches the client; the log keeps it.
     const detail = status >= 500 ? 'An unexpected error occurred.' : message;
     // eslint-disable-next-line no-console
-    if (status >= 500) console.error('[error]', error);
+    if (status >= 500) console.error(`[error] request ${requestId}:`, error);
 
     /**
      * An error's own `code`, when it set one.
