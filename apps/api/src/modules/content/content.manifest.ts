@@ -23,6 +23,7 @@ import {
   blogResource,
   blogPostResource,
   blogPostRevisionResource,
+  earlierHandleResource,
   blogCommentResource,
 } from './contracts';
 
@@ -170,6 +171,24 @@ export const contentManifest: ModuleManifest = {
       tableName: 'blog_posts',
       toolkit: { seo: true },
       translatableFields: ['title', 'body', 'excerpt', 'handle'],
+    },
+    {
+      /** Names given up by a rename. Written by the services and read by themes. */
+      name: 'EarlierHandle',
+      tableName: 'earlier_handles',
+      indexes: [
+        // Not the scope: with it the key is longer than MySQL takes.
+        { name: 'was', fields: ['kind', 'was'] },
+        { name: 'subject', fields: ['kind', 'subjectId'] },
+      ],
+      toolkit: {
+        metafields: false,
+        tags: false,
+        savedViews: false,
+        seo: false,
+        importExport: false,
+        timeline: false,
+      },
     },
     {
       /** A post's saved versions. No toolkit, for the reason a page's have none. */
@@ -379,6 +398,7 @@ export const contentManifest: ModuleManifest = {
     blogResource,
     blogPostResource,
     blogPostRevisionResource,
+    earlierHandleResource,
     blogCommentResource,
     metaobjectDefinitionResource,
     metaobjectEntryResource,

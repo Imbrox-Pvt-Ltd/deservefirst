@@ -31,8 +31,9 @@
       {%- if main_menu.links.size > 0 %}
         {% render 'menu', links: main_menu.links %}
       {%- else %}
-        {%- assign blog_handle = settings.blog | default: 'news' %}
-        {%- assign main_blog = blogs[blog_handle] %}
+        {%- assign main_blog = nil %}
+        {%- if settings.blog != blank %}{% assign main_blog = blogs[settings.blog] %}{% endif %}
+        {%- unless main_blog %}{% assign main_blog = shop.blogs | first %}{% endunless %}
         <ul class="menu">
           <li><a href="{{ routes.root_url }}">{{ 'general.menu.home' | t }}</a></li>
           {%- if main_blog %}

@@ -204,3 +204,20 @@ test('only the live theme’s own templates for this type are offered', { skip }
   assert.ok(Array.isArray(suffixes));
   assert.equal((await owner('GET', '/storefront/editor/templates?type=nonsense')).status, 422);
 });
+
+test('two people translate one entry: the second is told, for an entry and for its type', { skip }, async () => {
+  const type = await ok('POST', '/content/metaobject-definitions', {
+    type: `pair_${run}`, name: 'Pair', fields: [{ key: 'name', name: 'Name', type: 'single_line_text' }],
+    settings: { hasPages: true, address: `pair-${run}`, listTitle: 'Pairs' },
+  });
+  const entry = await ok('POST', '/content/metaobjects', { definitionId: type.id, values: { name: 'Pie' } });
+  for (const [path, field] of [[`/content/metaobjects/${entry.id}`, 'values.name'], [`/content/metaobject-definitions/${type.id}`, 'listTitle']]) {
+    const read = async () => (await ok('GET', `${path}/translations?locale=fr-FR`)).entries.find((one) => one.field === field);
+    const { revision } = await read();
+    const save = (word) => owner('PATCH', `${path}/translations`, { locale: 'fr-FR', values: { [field]: word }, revisions: { [field]: revision } });
+    assert.equal((await save('Une')).status, 200, path);
+    const second = await save('Deux');
+    assert.deepEqual([second.status, second.error?.reason], [409, 'translation.stale'], path);
+    assert.equal((await read()).value, 'Une');
+  }
+});

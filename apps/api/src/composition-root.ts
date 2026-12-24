@@ -270,6 +270,7 @@ import {
   SqlPageAddresses,
   SqlRecordLabels,
   SqlBlogPostTags,
+  SqlEarlierHandles,
   SqlDefinitionRepository,
   SqlEntryRepository,
   SqlFieldIndex,
@@ -1227,7 +1228,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const menuTargets = new SqlMenuTargets(executor, dialect, (storeId, moduleId) =>
     moduleState.isEnabledForStore(storeId as StoreId, moduleId),
   );
+  const earlierHandles = new SqlEarlierHandles(executor, dialect);
   const menuService = new MenuService(menuRecords, {
+    earlier: earlierHandles,
     targets: menuTargets,
     // The write itself clears the store's pages.
     changed: async () => {},
@@ -1550,6 +1553,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     recordSystemRedirect,
     recordFields.page,
     pageAddresses,
+    earlierHandles,
     fieldIndex,
   );
 
@@ -1596,6 +1600,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     // A translated address moves like any other (**B61-004**).
     recordSystemRedirect,
     {
+      earlier: earlierHandles,
       tags: new SqlBlogPostTags(executor, dialect),
       revisions: new SqlBlogPostRevisions(executor, dialect),
       toolkit: blogPostToolkit,
@@ -2431,8 +2436,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * serve their own markup from the admin's origin.
    */
   const domainTarget = {
-    cname: process.env.DF_DOMAIN_CNAME ?? `shops.${branding.domains.marketing}`,
-    ipv4: process.env.DF_DOMAIN_IPV4 ?? '203.0.113.10',
+    // Nothing to stand in for these: a merchant would put it at their registrar.
+    cname: process.env.DF_DOMAIN_CNAME?.trim() || null,
+    ipv4: process.env.DF_DOMAIN_IPV4?.trim() || null,
   };
   const dnsProbe = new NodeDnsProbe({
     timeoutMs: Number(process.env.DF_DNS_TIMEOUT_MS ?? 5_000),
@@ -3721,6 +3727,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
            */
           (blogId, locale) => blogPostAddresses.addressesIn(blogId, locale),
           {
+            earlier: earlierHandles,
             seo: new SqlSeoRepository(executor, 'blogs_seo', dialect),
             toolkit: blogToolkit,
             remove: (id) => blogRecords.softDelete(id),

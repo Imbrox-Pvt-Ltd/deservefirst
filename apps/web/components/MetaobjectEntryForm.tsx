@@ -416,8 +416,8 @@ export function MetaobjectEntryForm({
                     translated(name)?.type === 'rich_text' ? 'rich' : translated(name)?.type === 'multi_line_text' ? 'lines' : 'line'
                   }
                   read={(locale) => attempt(() => readTranslations('metaobjects', record.id, locale))}
-                  save={(locale, values) =>
-                    attempt(() => saveLongText(handle, 'translations', 'metaobjects', record.id, locale, values))
+                  save={(locale, values, revisions) =>
+                    attempt(() => saveLongText(handle, 'translations', 'metaobjects', record.id, locale, values, revisions))
                   }
                 />
               ) : null}

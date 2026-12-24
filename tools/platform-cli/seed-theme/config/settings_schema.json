@@ -14,8 +14,7 @@
         "type": "blog",
         "id": "blog",
         "label": "t:theme.blog",
-        "info": "t:theme.blog_info",
-        "default": "news"
+        "info": "t:theme.blog_info"
       },
       {
         "type": "color",

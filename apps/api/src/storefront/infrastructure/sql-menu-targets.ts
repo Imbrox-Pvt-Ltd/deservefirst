@@ -18,6 +18,7 @@ import { requireStoreContext } from '../../core/tenant-context';
 import type { ProductTranslationRow } from '../api/storefront-ports';
 import { normaliseSearchTerm, SEARCH_LIMIT } from '../domain';
 import { onUnlessOff, PAGES_OF_TYPE, TYPE_OF_ENTRY } from './sql-custom-data';
+import { SqlCurrentHandles } from './sql-current-handles';
 
 export type MenuTargetType = 'collection' | 'product' | 'page' | 'blog' | 'article' | 'policy' | 'content_type' | 'entry';
 
@@ -46,6 +47,7 @@ const TYPES = Object.keys(TABLES) as readonly MenuTargetType[];
 
 export class SqlMenuTargets {
   private readonly query: Query;
+  private readonly handles: SqlCurrentHandles;
 
   constructor(
     executor: QueryExecutor,
@@ -54,6 +56,7 @@ export class SqlMenuTargets {
     private readonly hasModule: (storeId: string, moduleId: string) => Promise<boolean>,
     private readonly now: () => Date = () => new Date(),
   ) {
+    this.handles = new SqlCurrentHandles(executor, dialect);
     this.query = new Query(executor, dialect, {
       storeScopedTables: [...TYPES.map((type) => TABLES[type].table), 'menus', 'menus_translations'],
     });
@@ -64,20 +67,25 @@ export class SqlMenuTargets {
     readonly {
       readonly id: string;
       readonly handle: string;
+      readonly earlier?: readonly string[];
       readonly title: string;
       readonly items: unknown;
     }[]
   > {
     const storeId = String(requireStoreContext('storefront.menus').storeId);
     if (!(await this.hasModule(storeId, 'content'))) return [];
-    const rows = await this.query
-      .table<Row>('menus')
-      .select('id', 'handle', 'title', 'items')
-      .whereNull('deleted_at')
-      .get();
+    const [rows, earlier] = await Promise.all([
+      this.query
+        .table<Row>('menus')
+        .select('id', 'handle', 'title', 'items')
+        .whereNull('deleted_at')
+        .get(),
+      this.handles.ofMenus(),
+    ]);
     return rows.map((row) => ({
       id: String(row.id),
       handle: String(row.handle),
+      ...(earlier.has(String(row.id)) ? { earlier: earlier.get(String(row.id))! } : {}),
       title: String(row.title),
       items: typeof row.items === 'string' ? (JSON.parse(row.items) as unknown) : row.items,
     }));

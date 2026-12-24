@@ -115,7 +115,8 @@ for (const [kind, screen] of Object.entries(screens)) {
     await type('Typed');
     await save();
     assert.deepEqual(navigations, []);
-    assert.equal(asked.length, { post: 2, page: 3, blog: 1, entry: 3 }[kind], JSON.stringify(asked));
+    // The last read is for the translations: the original beside them has changed.
+    assert.equal(asked.length, { post: 3, page: 4, blog: 1, entry: 3 }[kind], JSON.stringify(asked));
   });
 }
 

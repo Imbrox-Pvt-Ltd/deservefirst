@@ -53,7 +53,7 @@ export interface DomainDto {
   readonly role: 'primary' | 'alias';
   readonly status: 'pending' | 'verified' | 'failed';
   readonly verifiedAt: string | null;
-  readonly records: { readonly ownership: DnsRecord; readonly connectivity: DnsRecord };
+  readonly records: { readonly ownership: DnsRecord; readonly connectivity: DnsRecord | null };
 }
 
 export interface DomainSettingsProps {
@@ -61,9 +61,11 @@ export interface DomainSettingsProps {
   readonly domains: readonly DomainDto[];
   /** The hostname this store always answers on, whatever else is connected. */
   readonly platformHost: string | null;
+  /** False where the people who run the platform have not said where a domain points. */
+  readonly setUp?: boolean;
 }
 
-export function DomainSettings({ handle, domains, platformHost }: DomainSettingsProps) {
+export function DomainSettings({ handle, domains, platformHost, setUp = true }: DomainSettingsProps) {
   const [host, setHost] = useState('');
   const [error, setError] = useState<string | null>(null);
   /** Keyed by domain, because two checks can be in flight at once. */
@@ -106,11 +108,11 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
               {t('domains.title')}
             </Text>
             <Text as="p" tone="subdued" variant="bodySm">
-              {t('domains.subtitle')}
+              {t(setUp ? 'domains.subtitle' : 'domains.error.notSetUp')}
             </Text>
           </BlockStack>
 
-          <InlineStack gap="200" blockAlign="end">
+          {setUp ? <InlineStack gap="200" blockAlign="end">
             <Box width="100%">
               <TextField
                 label={t('domains.field.domain')}
@@ -135,7 +137,7 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
             >
               {t('domains.connect')}
             </Button>
-          </InlineStack>
+          </InlineStack> : null}
         </BlockStack>
       </Card>
 
@@ -271,11 +273,19 @@ function DomainCard({
          */}
         <Divider />
         <BlockStack gap="200">
-          <Text as="p" variant="bodySm" tone="subdued">
-            {t('domains.records.lead')}
-          </Text>
+          {domain.records.connectivity ? (
+            <Text as="p" variant="bodySm" tone="subdued">
+              {t('domains.records.lead')}
+            </Text>
+          ) : null}
           <RecordRow label={t('domains.ownership')} record={domain.records.ownership} />
-          <RecordRow label={t('domains.traffic')} record={domain.records.connectivity} />
+          {domain.records.connectivity ? (
+            <RecordRow label={t('domains.traffic')} record={domain.records.connectivity} />
+          ) : verified ? null : (
+            <Text as="p" variant="bodySm">
+              {t('domains.error.notSetUp')}
+            </Text>
+          )}
         </BlockStack>
       </BlockStack>
     </Card>

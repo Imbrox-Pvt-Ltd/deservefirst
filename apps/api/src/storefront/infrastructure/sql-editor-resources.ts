@@ -36,6 +36,7 @@ import {
   valueOf,
 } from '../../core/query';
 import { requireStoreContext } from '../../core/tenant-context';
+import { SqlCurrentHandles, type HandledKind } from './sql-current-handles';
 import {
   normaliseSearchTerm,
   SEARCH_LIMIT,
@@ -90,6 +91,14 @@ const SOURCES: Readonly<
   link_list: { table: 'menus', publishedWhen: 'always', context: null },
 };
 
+/** The kinds whose older handles are remembered. */
+const KINDS: Partial<Record<SearchableType, HandledKind>> = {
+  page: 'page',
+  blog: 'blog',
+  article: 'article',
+  link_list: 'menu',
+};
+
 /** Every table `SOURCES` can name. All store-scoped, so all injected. */
 const SCOPED_TABLES = [...new Set(Object.values(SOURCES).map((source) => source.table))];
 
@@ -125,6 +134,27 @@ export class SqlEditorResources {
    * resolves is simply absent, and the caller is what notices.
    */
   async resolve(type: SearchableType, handles: readonly string[]): Promise<readonly ResourceMatch[]> {
+    const found = await this.held(type, handles);
+    const missing = handles.filter((handle) => !found.some((match) => match.handle === handle));
+    if (missing.length === 0 || !(type in KINDS)) return found;
+
+    // Named by an older handle. Answered under the handle asked for, which is
+    // what the setting holds and what the storefront follows.
+    const now = new Map<string, string>();
+    for (const handle of missing) {
+      const current = await new SqlCurrentHandles(this.executor, this.dialect).of(KINDS[type]!, handle);
+      if (current) now.set(handle, current);
+    }
+    const renamed = await this.held(type, [...now.values()]);
+    return handles.flatMap((handle) => {
+      const same = found.find((entry) => entry.handle === handle);
+      if (same) return [same];
+      const match = renamed.find((entry) => entry.handle === now.get(handle));
+      return match ? [{ ...match, handle, now: match.handle }] : [];
+    });
+  }
+
+  private async held(type: SearchableType, handles: readonly string[]): Promise<readonly ResourceMatch[]> {
     if (handles.length === 0) return [];
     if (type === 'article') return this.resolveArticles(handles);
 
