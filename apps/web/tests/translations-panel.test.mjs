@@ -9,7 +9,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 
-import { act, all, element, mount, one, source, text, window } from './mount.mjs';
+import { device } from './device.mjs';
+import { act, all, element, mount, one, source, text } from './mount.mjs';
 
 const { TranslationsEditorPanel } = source('components/TranslationsEditorPanel.tsx');
 const { DraftOffersPlace, DraftsOf } = source('components/platform/DeviceDraft.tsx');
@@ -55,36 +56,14 @@ function post(stored = {}) {
   return { state, open };
 }
 let leave = null;
-let kept;
-let full;
-let locks;
-beforeEach(() => {
-  kept = new Map();
-  full = false;
-  locks = new Set();
-  window.localStorage = {
-    get length() { return kept.size; },
-    key: (at) => [...kept.keys()][at] ?? null,
-    getItem: (key) => kept.get(key) ?? null,
-    setItem(key, value) { if (full) throw new Error('QuotaExceededError'); kept.set(key, value); },
-    removeItem: (key) => void kept.delete(key),
-  };
-  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { locks: {
-    request: async (name, run) => { locks.add(name); await run(); locks.delete(name); },
-    query: async () => ({ held: [...locks].map((name) => ({ name })) }),
-  } } });
-});
+let here;
+beforeEach(() => { here = device(); });
 afterEach(async () => { await leave?.(); leave = null; });
-/** The tab dies: nothing in it is unmounted, and the browser drops its locks. */
 const crash = async () => {
-  await new Promise((done) => setTimeout(done, 560));
-  const left = new Map(kept);
-  await leave();
+  await here.crash(leave);
   leave = null;
-  kept.clear();
-  for (const [key, value] of left) kept.set(key, value);
-  locks.clear();
 };
+const drafts = () => here.drafts();
 /** Does `then` after `start` has asked the server, and before it has answered. */
 const meanwhile = async (state, start, then) => {
   let answer;
@@ -94,7 +73,6 @@ const meanwhile = async (state, start, then) => {
   state.before = null;
   await act(async () => { answer(); await new Promise((done) => setTimeout(done, 5)); });
 };
-const drafts = () => [...kept.keys()].filter((key) => key.includes('|')).length;
 const offers = () => all('Banner').map(({ title }) => title);
 const choose = (locale) => act(() => one('TranslationsPanel').onLocaleChange(locale));
 const entry = (field) => one('TranslationsPanel').entries.find((each) => each.field === field);
@@ -199,6 +177,28 @@ test('a letter typed while the next language is being read is not lost', async (
   assert.equal(entry('body').value, '<p>Farine</p>');
 });
 
+test('a key pressed as the next language arrives stays in the language it was typed in', async () => {
+  const { state, open } = post();
+  await open();
+  state.german.body = '<p>Mehl</p>';
+  await type('title', 'Pain');
+  await type('body', '<p>Fari</p>');
+  // The editor and the line on the screen, still the French ones when the German is there.
+  const french = entry('body').input.props.onChange;
+  const line = one('TranslationsPanel').onChange;
+  await act(async () => {
+    one('TranslationsPanel').onLocaleChange('de');
+    await new Promise((done) => setTimeout(done, 5));
+    french('<p>Farine</p>');
+    line('title', 'Pains');
+  });
+  assert.deepEqual([entry('title').value, entry('body').value], ['', '<p>Mehl</p>']);
+  await press('product.translations.save');
+  assert.equal(state.german.body, '<p>Mehl</p>');
+  await choose('fr');
+  assert.deepEqual([entry('title').value, entry('body').value], ['Pains', '<p>Farine</p>']);
+});
+
 test('a letter typed while it is being saved is not lost', async () => {
   const { state, open } = post();
   await open();
@@ -254,9 +254,9 @@ test('nobody else at this computer is offered it, and a reader may only copy', a
 test('a full store costs the copy, never the typing', async () => {
   const { open } = post();
   await open();
-  full = true;
+  here.state.full = true;
   await type('body', '<p>Farine.</p>');
-  await new Promise((done) => setTimeout(done, 560));
+  await here.written();
   assert.equal(entry('body').value, '<p>Farine.</p>');
   assert.equal(drafts(), 0);
 });
