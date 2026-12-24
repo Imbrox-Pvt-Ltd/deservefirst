@@ -13,6 +13,7 @@ import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal, withSearch, withTotal } from '../../../../../lib/api';
 import type { CommentDto, CommentPostDto, CommentRow } from '../../../../../lib/comments';
 import { storeClock } from '../../../../../lib/store-clock';
+import { ownViews, viewActions } from '../../../../../lib/saved-views';
 import { currentSession, listQueryFrom } from '../../../../../lib/stores';
 import { formatMerchantDate } from '../../../../format-merchant-date';
 
@@ -35,7 +36,8 @@ export default async function CommentsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle } = await params;
-  const query = listQueryFrom(await searchParams);
+  const own = await ownViews('comments');
+  const query = listQueryFrom(await searchParams, own);
 
   /**
    * A tab narrows whatever is already filtered. The shared helper drops the
@@ -83,7 +85,8 @@ export default async function CommentsPage({
         handle={handle}
         connection={connection}
         posts={posts}
-        views={VIEWS}
+        views={[...VIEWS, ...own]}
+        viewActions={viewActions('comments')}
         canManage={session?.permissions.includes('content.publish') ?? false}
       />
     );

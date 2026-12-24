@@ -18,6 +18,7 @@ import {
   useListState,
   useTranslate,
   type ListColumn,
+  type ViewActions,
 } from '@deservefirst/ui';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -37,12 +38,14 @@ export function CommentsList({
   connection,
   posts,
   views,
+  viewActions,
   canManage,
 }: {
   handle: string;
   connection: Connection<CommentRow>;
   posts: readonly CommentPostDto[];
   views: readonly SavedView[];
+  viewActions: ViewActions;
   canManage: boolean;
 }) {
   const t = useTranslate();
@@ -121,6 +124,7 @@ export function CommentsList({
         connection={connection}
         columns={columns}
         views={views}
+        viewActions={viewActions}
         state={state}
         loading={pending}
         filterChoices={[

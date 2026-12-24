@@ -9,7 +9,7 @@
 import { useMemo } from 'react';
 
 import { ENTRY_FIELD_PREFIX, formatStoreTime, itemKind, type Connection, type SavedView } from '@deservefirst/contracts';
-import { Badge, BlockStack, Text, useTranslate } from '@deservefirst/ui';
+import { Badge, BlockStack, Text, useTranslate, type ViewActions } from '@deservefirst/ui';
 
 import type { ContentRights, StoreClock } from '../../lib/content-admin';
 import { chipFor, type FieldListData, type ListedField } from '../../lib/field-lists';
@@ -37,7 +37,7 @@ const FILTERS = [
 /** Only what reads as itself in a cell. A picked record would show its id. */
 const showsInCell = ({ type }: ListedField) => !itemKind(type).endsWith('_reference');
 
-export function EntryIndex({ handle, definition, connection, search, list, views, clock, now, rights }: {
+export function EntryIndex({ handle, definition, connection, search, list, views, viewActions, clock, now, rights }: {
   readonly handle: string;
   readonly definition: MetaobjectDefinitionDto;
   readonly connection: Connection<MetaobjectEntryDto>;
@@ -45,6 +45,7 @@ export function EntryIndex({ handle, definition, connection, search, list, views
   readonly search: string;
   readonly list: FieldListData;
   readonly views: readonly SavedView[];
+  readonly viewActions: ViewActions;
   readonly clock: StoreClock;
   /** When the server drew this, so a row reads the same before and after hydration. */
   readonly now: number;
@@ -125,6 +126,7 @@ export function EntryIndex({ handle, definition, connection, search, list, views
         filters={FILTERS}
         connection={connection}
         views={views}
+        viewActions={viewActions}
         createLabel={rights.manage ? 'metaobject.entry.add' : undefined}
         secondaryActions={[{ label: 'fieldList.type', href: `content/metaobjects/${definition.id}` }]}
         renderers={renderers}
