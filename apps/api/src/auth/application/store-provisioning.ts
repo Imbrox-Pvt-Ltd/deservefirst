@@ -19,7 +19,13 @@ import { randomUUID } from 'node:crypto';
 
 import type { OrganizationId, StoreId, StoreType, UserId } from '@deservefirst/contracts';
 
-import { IdentityRuleError, assertValidStoreHandle, type Store } from '../domain/identity';
+import type { Allowed, GivesAccess, Within } from '../../core/lasting-access';
+import {
+  IdentityRuleError,
+  assertValidStoreHandle,
+  type Organization,
+  type Store,
+} from '../domain/identity';
 import { SYSTEM_ROLES } from '../domain/permissions';
 import { firstStoreLocale } from '../domain/store-profile';
 
@@ -32,38 +38,44 @@ import { firstStoreLocale } from '../domain/store-profile';
  */
 export type CreatableStoreType = Extract<StoreType, 'live' | 'development'>;
 
+/** Writing a store and who is in it, in the transaction that found its maker still let in. */
+export interface StoreRecords {
+  createOrganization(organization: Organization): Promise<unknown>;
+  createStore(store: Store): Promise<Store>;
+  createMembership(allowed: Allowed, membership: {
+    id: string;
+    userId: UserId;
+    storeId: StoreId;
+    organizationId: OrganizationId;
+    status: 'active' | 'pending' | 'revoked';
+    invitedBy: UserId | null;
+    createdAt: Date;
+  }): Promise<unknown>;
+  createRole(role: {
+    id: string;
+    organizationId: OrganizationId;
+    storeId: StoreId | null;
+    category: string;
+    name: string;
+    description: string;
+    permissions: readonly string[];
+    system: boolean;
+    grantsApproval: boolean;
+  }): Promise<unknown>;
+  assignRole(allowed: Allowed, assignment: {
+    id: string;
+    organizationId: OrganizationId;
+    userId: UserId;
+    roleId: string;
+    storeId: StoreId | null;
+  }): Promise<unknown>;
+}
+
 export interface StoreProvisioningPorts {
-  readonly identity: {
-    createStore(store: Store): Promise<Store>;
-    createMembership(membership: {
-      id: string;
-      userId: UserId;
-      storeId: StoreId;
-      organizationId: OrganizationId;
-      status: 'active' | 'pending' | 'revoked';
-      invitedBy: UserId | null;
-      createdAt: Date;
-    }): Promise<unknown>;
-    takenStoreHandles(handle: string): Promise<readonly string[]>;
-    createRole(role: {
-      id: string;
-      organizationId: OrganizationId;
-      storeId: StoreId | null;
-      category: string;
-      name: string;
-      description: string;
-      permissions: readonly string[];
-      system: boolean;
-      grantsApproval: boolean;
-    }): Promise<unknown>;
-    assignRole(assignment: {
-      id: string;
-      organizationId: OrganizationId;
-      userId: UserId;
-      roleId: string;
-      storeId: StoreId | null;
-    }): Promise<unknown>;
-  };
+  readonly takenStoreHandles: (handle: string) => Promise<readonly string[]>;
+  readonly access: GivesAccess;
+  /** The writers, bound to that transaction. */
+  readonly records: (allowed: Allowed) => StoreRecords;
   /**
    * Every permission a store role may hold, read off the module registry.
    *
@@ -81,7 +93,7 @@ export interface StoreProvisioningPorts {
    */
   readonly ownerPermissions?: () => readonly string[];
   /** Records that a partner built this one, so it is theirs without asking. */
-  readonly recordPartnerStore: (partnerId: string, storeId: StoreId) => Promise<void>;
+  readonly recordPartnerStore: (allowed: Allowed, partnerId: string, storeId: StoreId) => Promise<void>;
   readonly publish: (event: { type: string; payload: Record<string, unknown> }) => Promise<void>;
   readonly now?: () => Date;
 }
@@ -94,12 +106,11 @@ export class StoreProvisioningService {
   }
 
   async create(input: {
-    organizationId: OrganizationId;
     /**
-     * The organisation was made for this store, by this person, who then owns
-     * it. Never said for one that already existed: it has its own owner.
+     * Null for a first store: its organisation is made with it, and this person
+     * owns it. One that already existed has its own owner.
      */
-    foundsOrganization?: boolean;
+    organizationId: OrganizationId | null;
     /**
      * Whose organisation it is, when somebody else creates the store for them:
      * a partner's administrator. An owner without a seat could not open it.
@@ -126,15 +137,16 @@ export class StoreProvisioningService {
     // Checked before the insert so the answer is "that address is taken"
     // rather than a unique-constraint error naming a column. The handle is the
     // store's URL, so it is the first thing a merchant cares about.
-    const taken = await this.ports.identity.takenStoreHandles(handle);
+    const taken = await this.ports.takenStoreHandles(handle);
     if (taken.includes(handle)) {
       throw new IdentityRuleError('handle', `"${handle}" is already taken`);
     }
 
     const at = this.now();
+    const organizationId = input.organizationId ?? (randomUUID() as OrganizationId);
     const store: Store = {
       id: randomUUID() as StoreId,
-      organizationId: input.organizationId,
+      organizationId,
       businessEntityId: null,
       handle,
       name: input.name.trim(),
@@ -147,7 +159,51 @@ export class StoreProvisioningService {
       createdAt: at,
     };
 
-    await this.ports.identity.createStore(store);
+    const within: Within =
+      input.organizationId === null
+        ? { account: input.createdByUserId }
+        : { organizationId, ...(input.partnerId ? { partnerId: input.partnerId } : {}) };
+    // The whole of it or nothing, and only while its maker is still let in.
+    await this.ports.access.give(within, (allowed) => this.write(allowed, store, input));
+
+    /**
+     * Emitted last, once the store is genuinely usable.
+     *
+     * Core seeds defaults and modules react to this. Publishing before the
+     * membership exists would have subscribers running against a store its own
+     * creator cannot yet open.
+     */
+    await this.ports.publish({
+      type: 'auth.tenant.created',
+      payload: {
+        storeId: store.id,
+        organizationId,
+        type: store.type,
+        createdByPartnerId: input.partnerId ?? null,
+      },
+    });
+
+    return store;
+  }
+
+  private async write(
+    allowed: Allowed,
+    store: Store,
+    input: {
+      organizationId: OrganizationId | null;
+      ownerUserId?: UserId;
+      createdByUserId: UserId;
+      partnerId?: string | null;
+    },
+  ): Promise<void> {
+    const records = this.ports.records(allowed);
+    const { organizationId } = store;
+    if (input.organizationId === null) {
+      await records.createOrganization({
+        id: organizationId, name: store.name, requireSecureSignIn: false, createdAt: store.createdAt,
+      });
+    }
+    await records.createStore(store);
 
     /**
      * The creator's membership, in the same call.
@@ -158,14 +214,14 @@ export class StoreProvisioningService {
      */
     const owner = input.ownerUserId ?? input.createdByUserId;
     for (const userId of new Set([owner, input.createdByUserId])) {
-      await this.ports.identity.createMembership({
+      await records.createMembership(allowed, {
         id: randomUUID(),
         userId,
         storeId: store.id,
-        organizationId: input.organizationId,
+        organizationId,
         status: 'active',
         invitedBy: userId === owner ? null : owner,
-        createdAt: at,
+        createdAt: store.createdAt,
       });
     }
 
@@ -189,9 +245,9 @@ export class StoreProvisioningService {
        */
       const permissions = this.ports.storePermissions?.() ?? administrator.permissions;
       const roleId = randomUUID();
-      await this.ports.identity.createRole({
+      await records.createRole({
         id: roleId,
-        organizationId: input.organizationId,
+        organizationId,
         storeId: store.id,
         category: administrator.category,
         name: administrator.name,
@@ -200,43 +256,29 @@ export class StoreProvisioningService {
         system: true,
         grantsApproval: administrator.grantsApproval,
       });
-      await this.ports.identity.assignRole({
+      await records.assignRole(allowed, {
         id: randomUUID(),
-        organizationId: input.organizationId,
+        organizationId,
         userId: input.createdByUserId,
         roleId,
         storeId: store.id,
       });
     }
 
-    if (input.foundsOrganization) {
-      await makeOwner(this.ports, input.organizationId, input.createdByUserId);
+    if (input.organizationId === null) {
+      await makeOwner(
+        allowed,
+        { records, ownerPermissions: this.ports.ownerPermissions },
+        organizationId,
+        input.createdByUserId,
+      );
     }
 
     if (input.partnerId) {
       // A store the partner built is theirs without the approval an ordinary
       // client store needs — see `linkGrantsAccess`.
-      await this.ports.recordPartnerStore(input.partnerId, store.id);
+      await this.ports.recordPartnerStore(allowed, input.partnerId, store.id);
     }
-
-    /**
-     * Emitted last, once the store is genuinely usable.
-     *
-     * Core seeds defaults and modules react to this. Publishing before the
-     * membership exists would have subscribers running against a store its own
-     * creator cannot yet open.
-     */
-    await this.ports.publish({
-      type: 'auth.tenant.created',
-      payload: {
-        storeId: store.id,
-        organizationId: input.organizationId,
-        type: store.type,
-        createdByPartnerId: input.partnerId ?? null,
-      },
-    });
-
-    return store;
   }
 }
 
@@ -248,15 +290,16 @@ export class StoreProvisioningService {
  * role never carries them and its holder was refused in their own company.
  */
 export async function makeOwner(
+  allowed: Allowed,
   ports: Pick<StoreProvisioningPorts, 'ownerPermissions'> & {
-    readonly identity: Pick<StoreProvisioningPorts['identity'], 'createRole' | 'assignRole'>;
+    readonly records: Pick<StoreRecords, 'createRole' | 'assignRole'>;
   },
   organizationId: OrganizationId,
   userId: UserId,
 ): Promise<void> {
   const owner = SYSTEM_ROLES.find((role) => role.key === 'owner')!;
   const roleId = randomUUID();
-  await ports.identity.createRole({
+  await ports.records.createRole({
     id: roleId,
     organizationId,
     storeId: null,
@@ -267,7 +310,7 @@ export async function makeOwner(
     system: true,
     grantsApproval: owner.grantsApproval,
   });
-  await ports.identity.assignRole({
+  await ports.records.assignRole(allowed, {
     id: randomUUID(), organizationId, userId, roleId, storeId: null,
   });
 }

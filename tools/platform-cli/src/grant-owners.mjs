@@ -131,6 +131,7 @@ export async function grantOwners(root, { url, write = false, organization: only
   const { createMysqlPool, MysqlExecutor } = require(join(dist, 'core/database/mysql-executor.js'));
   const { mysqlDialect } = require(join(dist, 'core/list-engine/dialect.js'));
   const { Query, as, col, compare } = require(join(dist, 'core/query/index.js'));
+  const { atTheTerminal } = require(join(dist, 'core/lasting-access/index.js'));
   const { isStoreGrantable } = require(join(root, 'packages/contracts/dist/index.js'));
 
   const owner = SYSTEM_ROLES.find((role) => role.key === 'owner');
@@ -270,7 +271,7 @@ export async function grantOwners(root, { url, write = false, organization: only
             name: owner.name, description: 'Created with the organization, for whoever created it.',
             permissions, system: true, grantsApproval: owner.grantsApproval,
           });
-          await identity.assignRole({
+          await identity.assignRole(atTheTerminal(within), {
             id: randomUUID(), organizationId: organization.id, userId, roleId, storeId: null,
           });
           // The terminal is the actor: no signed-in person did this.

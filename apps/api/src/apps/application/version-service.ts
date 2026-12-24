@@ -98,7 +98,7 @@ export class AppVersionService {
       webhookApiVersion: patch.webhookApiVersion ?? version.webhookApiVersion,
     };
 
-    await this.apps.saveVersion(next);
+    if (!(await this.apps.saveUnreleased(next))) assertEditable({ ...version, status: 'released' });
     return next;
   }
 
@@ -117,7 +117,7 @@ export class AppVersionService {
     assertReleasable(version, app.requestedScopes);
 
     const released: AppVersion = { ...version, status: 'released', releasedAt: new Date() };
-    await this.apps.saveVersion(released);
+    if (!(await this.apps.saveUnreleased(released))) assertReleasable(released, app.requestedScopes);
     return released;
   }
 }

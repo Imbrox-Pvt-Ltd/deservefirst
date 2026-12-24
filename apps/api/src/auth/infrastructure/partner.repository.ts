@@ -12,6 +12,7 @@
 import type { OrganizationId, PartnerId, StoreId, UserId } from '@deservefirst/contracts';
 
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
+import type { Allowed } from '../../core/lasting-access';
 import { asOwned, type Partner, type PartnerStaff, type PartnerStoreLink } from '../domain/partner';
 
 interface PartnerRow extends Record<string, unknown> {
@@ -206,18 +207,17 @@ export class SqlPartnerRepository {
    * first one made.
    */
   async ensureOrganization(
+    { tx }: Allowed,
     id: PartnerId,
-    found: (tx: Query) => Promise<OrganizationId>,
+    found: () => Promise<OrganizationId>,
   ): Promise<OrganizationId> {
-    return this.query.transaction(async (tx) => {
-      const partner = () => tx.table('partners', { scope: 'none' }).where('id', id);
-      await partner().update({ updated_at: now() });
-      const existing = await organizationOn(tx, id);
-      if (existing) return existing;
-      const organizationId = await found(tx);
-      await partner().update({ organization_id: organizationId });
-      return organizationId;
-    });
+    const partner = () => tx.table('partners', { scope: 'none' }).where('id', id);
+    await partner().update({ updated_at: now() });
+    const existing = await organizationOn(tx, id);
+    if (existing) return existing;
+    const organizationId = await found();
+    await partner().update({ organization_id: organizationId });
+    return organizationId;
   }
 
   // --- staff -----------------------------------------------------------------
@@ -412,8 +412,18 @@ export class SqlPartnerRepository {
     return row ? { partnerId: row.partner_id as PartnerId, link: toLink(row) } : null;
   }
 
-  async insertLink(partnerId: PartnerId, link: PartnerStoreLink): Promise<void> {
-    await this.query.table('partner_store_links', { scope: 'none' }).insert([
+  /** A question to the store's owner. It opens nothing. */
+  async insertRequest(partnerId: PartnerId, link: PartnerStoreLink): Promise<void> {
+    await this.writeLink(this.query, partnerId, { ...link, status: 'pending' });
+  }
+
+  /** The store a partner built, open to them from the start. */
+  async insertGranted({ tx }: Allowed, partnerId: PartnerId, link: PartnerStoreLink): Promise<void> {
+    await this.writeLink(tx, partnerId, link);
+  }
+
+  private async writeLink(query: Query, partnerId: PartnerId, link: PartnerStoreLink): Promise<void> {
+    await query.table('partner_store_links', { scope: 'none' }).insert([
       {
         id: link.id,
         partner_id: partnerId,
@@ -429,8 +439,22 @@ export class SqlPartnerRepository {
     ]);
   }
 
-  async saveLink(link: PartnerStoreLink, from: PartnerStoreLink['status']): Promise<boolean> {
-    const changed = await this.query
+  /** The store's answer. */
+  answerLink({ tx }: Allowed, link: PartnerStoreLink, from: PartnerStoreLink['status']): Promise<boolean> {
+    return this.moveLink(tx, link, from);
+  }
+
+  /** Handed over: the partner asks again from here, whatever the link said. */
+  handOverLink(link: PartnerStoreLink, from: PartnerStoreLink['status']): Promise<boolean> {
+    return this.moveLink(this.query, { ...link, status: 'pending' }, from);
+  }
+
+  private async moveLink(
+    query: Query,
+    link: PartnerStoreLink,
+    from: PartnerStoreLink['status'],
+  ): Promise<boolean> {
+    const changed = await query
       .table('partner_store_links', { scope: 'none' })
       .where('id', link.id)
       // What was decided was decided about this state. Without it a transfer

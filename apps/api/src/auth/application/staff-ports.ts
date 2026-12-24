@@ -91,7 +91,18 @@ export interface StaffRecords {
 
 export interface StaffStorage {
   records(organizationId: OrganizationId): StaffRecords;
+  /** Asks again, with the rows held, whether the caller of this request is still let in. */
   exclusively<T>(
+    organizationId: OrganizationId,
+    body: (records: StaffRecords) => Promise<T>,
+  ): Promise<T>;
+  /** For whoever holds the mailed link, which `body` spends. */
+  byLink<T>(
+    link: { organizationId: OrganizationId; userId: string },
+    body: (records: StaffRecords) => Promise<T>,
+  ): Promise<T>;
+  /** The platform taking back what did not come about. Gives nobody anything. */
+  takingBack<T>(
     organizationId: OrganizationId,
     body: (records: StaffRecords) => Promise<T>,
   ): Promise<T>;

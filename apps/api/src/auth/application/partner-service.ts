@@ -33,7 +33,7 @@ import {
   type PartnerStaff,
   type PartnerStoreLink,
 } from '../domain/partner';
-import type { Query } from '../../core/query';
+import type { Allowed, GivesAccess } from '../../core/lasting-access';
 import type { SqlPartnerRepository } from '../infrastructure/partner.repository';
 
 export class PartnerConflictError extends Error {
@@ -61,6 +61,7 @@ export class PartnerAccessError extends Error {
 
 export interface PartnerServicePorts {
   readonly partners: SqlPartnerRepository;
+  readonly access: GivesAccess;
   readonly publish: (event: { type: string; payload: Record<string, unknown> }) => Promise<void>;
   /**
    * Every store permission the installed modules declare.
@@ -73,7 +74,7 @@ export interface PartnerServicePorts {
   readonly allStorePermissions: () => readonly string[];
   /** Makes an organisation, and this person its owner, in the given transaction. */
   readonly foundOrganization: (
-    tx: Query,
+    allowed: Allowed,
     input: { name: string; ownerUserId: UserId },
   ) => Promise<OrganizationId>;
   /** Takes every seat, role and session somebody has in an organisation. */
@@ -213,8 +214,12 @@ export class PartnerService {
       );
     }
     const { name, ownerUserId } = partner;
-    const organizationId = await this.ports.partners.ensureOrganization(partnerId, (tx) =>
-      this.ports.foundOrganization(tx, { name, ownerUserId }),
+    const organizationId = await this.ports.access.give(
+      { account: actingUserId, partnerId },
+      (allowed) =>
+        this.ports.partners.ensureOrganization(allowed, partnerId, () =>
+          this.ports.foundOrganization(allowed, { name, ownerUserId }),
+        ),
     );
     return { organizationId, ownerUserId };
   }
@@ -399,7 +404,7 @@ export class PartnerService {
     };
     assertLinkValid(link);
 
-    await this.ports.partners.insertLink(partnerId, link);
+    await this.ports.partners.insertRequest(partnerId, link);
     await this.ports.publish({
       type: 'auth.partner-access.requested',
       payload: { partnerId, storeId, accessLevel: input.accessLevel },
@@ -414,7 +419,7 @@ export class PartnerService {
    * declare "I made this one" about an arbitrary store would have found a way
    * around the approval it exists to require.
    */
-  async recordCreatedStore(partnerId: PartnerId, storeId: StoreId): Promise<PartnerStoreLink> {
+  async recordCreatedStore(allowed: Allowed, partnerId: PartnerId, storeId: StoreId): Promise<PartnerStoreLink> {
     const at = this.now();
     const link: PartnerStoreLink = {
       id: randomUUID(),
@@ -428,7 +433,7 @@ export class PartnerService {
       revokedReason: null,
     };
     assertLinkValid(link);
-    await this.ports.partners.insertLink(partnerId, link);
+    await this.ports.partners.insertGranted(allowed, partnerId, link);
     return link;
   }
 
@@ -453,7 +458,7 @@ export class PartnerService {
     if (!verdict.ok) throw new PartnerAccessError(verdict.reason);
 
     const next = afterTransfer(link, this.now());
-    if (!(await this.ports.partners.saveLink(next, link.status))) throw answeredMeanwhile();
+    if (!(await this.ports.partners.handOverLink(next, link.status))) throw answeredMeanwhile();
     await this.ports.publish({
       type: 'auth.store.transferred',
       payload: { partnerId, storeId },
@@ -477,6 +482,8 @@ export class PartnerService {
     storeId: StoreId,
     linkId: string,
     decision: { grant: boolean; accessLevel?: PartnerAccessLevel; permissions?: readonly string[]; reason?: string },
+    /** From the access review, whose reader may run the company without a seat in this store. */
+    from: { readonly anySeat?: true } = {},
   ): Promise<PartnerStoreLink> {
     const found = await this.ports.partners.findLinkById(linkId);
     if (!found) throw new IdentityRuleError('linkId', 'is not a partner request for this store');
@@ -504,7 +511,10 @@ export class PartnerService {
     };
     assertLinkValid(next);
 
-    if (!(await this.ports.partners.saveLink(next, found.link.status))) throw answeredMeanwhile();
+    const answered = await this.ports.access.give({ storeId, ...from }, (allowed) =>
+      this.ports.partners.answerLink(allowed, next, found.link.status),
+    );
+    if (!answered) throw answeredMeanwhile();
     await this.ports.publish({
       type: decision.grant ? 'auth.partner-access.granted' : 'auth.partner-access.revoked',
       payload: { partnerId: found.partnerId, storeId, accessLevel: next.accessLevel },

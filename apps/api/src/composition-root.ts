@@ -188,6 +188,7 @@ import { SqlAddressProof } from './auth/infrastructure/address-proof.repository'
 import { SqlStaffAccessRepository } from './auth/infrastructure/staff-access.repository';
 import { PartnerService } from './auth/application/partner-service';
 import { nameAuthor } from './modules/content/infrastructure/sql-author-names';
+import { LastingAccess } from './core/lasting-access';
 import { StoreProvisioningService, makeOwner } from './auth/application/store-provisioning';
 import { AUTH_EVENTS } from './auth/contracts';
 import { SqlPartnerRepository } from './auth/infrastructure/partner.repository';
@@ -950,6 +951,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     );
 
   const appRecords = new SqlAppRepository(executor, dialect);
+  const lastingAccess = new LastingAccess(query);
 
   const billingService = new BillingService({
     charges: new SqlChargeRepository(executor, dialect),
@@ -973,6 +975,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const appService = new AppService({
     assertWebhookUrl,
     apps: appRecords,
+    access: lastingAccess,
     scopeCatalog,
     publish: async (event) => {
       await events.emit(event.type, event.payload);
@@ -983,12 +986,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     approvedScopesFor: (appId) => appRecords.approvedScopesFor(appId),
     cancelBillingFor: (appId, storeId) => billingService.cancelAllFor(appId, storeId),
     currentVersion: async (appId) => currentVersion(await appRecords.versionsFor(appId)),
-    ensureAppSubscription: async ({ appId, storeId, url, secret, eventTypes }) => {
-      const existing = await webhookSubscriptions.forApp(storeId, appId);
+    ensureAppSubscription: async (allowed, { appId, storeId, url, secret, eventTypes }) => {
+      const existing = await webhookSubscriptions.forApp(storeId, appId, allowed.tx);
       for (const eventType of eventTypes) {
         const already = existing.find((entry) => entry.eventType === eventType);
         if (already) continue;
-        await webhookSubscriptions.insert({
+        await webhookSubscriptions.insert(allowed, storeId, {
           id: randomUUID(),
           appId,
           eventType,
@@ -1054,6 +1057,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const partnerRecords = new SqlPartnerRepository(query);
   const partnerService = new PartnerService({
     partners: partnerRecords,
+    access: lastingAccess,
     publish: async (event) => {
       await events.emit(event.type, event.payload);
     },
@@ -1067,11 +1071,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         .permissions()
         .filter((entry) => isStoreGrantable(entry.item))
         .map((entry) => entry.item.key),
-    foundOrganization: async (tx, { name, ownerUserId }) => {
+    foundOrganization: async (allowed, { name, ownerUserId }) => {
       const id = randomUUID() as OrganizationId;
-      const records = new SqlIdentityRepository(executor, dialect, tx);
+      const records = new SqlIdentityRepository(executor, dialect, allowed.tx);
       await records.createOrganization({ id, name, requireSecureSignIn: false, createdAt: new Date() });
-      await makeOwner({ identity: records, ownerPermissions }, id, ownerUserId);
+      await makeOwner(allowed, { records, ownerPermissions }, id, ownerUserId);
       return id;
     },
     leaveOrganization: async (input) => {
@@ -2808,9 +2812,15 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         return user ? { id: user.id, email: user.email, mfaEnabled: user.mfaEnabled } : null;
       },
       passwordHashFor: (userId) => identity.passwordHashFor(userId),
-      enableMfa: (userId, input) => identity.enableMfa(userId, input),
-      disableMfa: (userId) => identity.disableMfa(userId),
-      replaceRecoveryCodes: (userId, hashes) => identity.replaceRecoveryCodes(userId, hashes),
+      // Way in to the account itself: only for a session that still stands.
+      enableMfa: (userId, input) =>
+        lastingAccess.give({ account: userId }, (allowed) => identity.enableMfa(allowed, userId, input)),
+      disableMfa: (userId) =>
+        lastingAccess.give({ account: userId }, (allowed) => identity.disableMfa(allowed, userId)),
+      replaceRecoveryCodes: (userId, hashes) =>
+        lastingAccess.give({ account: userId }, (allowed) =>
+          identity.replaceRecoveryCodes(allowed, userId, hashes),
+        ),
     },
     {
       now: () => new Date(),
@@ -2863,7 +2873,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     });
   }
 
-  const staffRecords = new SqlStaffAccessRepository(query, storePermissions);
+  const staffRecords = new SqlStaffAccessRepository(query, storePermissions, lastingAccess);
   /** Permissions that reach past any one store, into the organisation's own settings. */
   const isOrganizationOnly = (key: string): boolean => {
     const declared = registry.permissions().filter((entry) => entry.item.key === key);
@@ -2872,6 +2882,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const staffAccess = new StaffAccessService({
     records: (id) => staffRecords.records(id),
     exclusively: (id, body) => staffRecords.exclusively(id, body),
+          byLink: (link, body) => staffRecords.byLink(link, body),
+          takingBack: (id, body) => staffRecords.takingBack(id, body),
     invitationOf: (link) => staffRecords.invitationOf(link),
     isOrganizationOnly,
     // The same revocation a password reset uses: one way to end a session.
@@ -2879,7 +2891,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     endStoreSessions: (userId, storeIds) =>
       sessions.revokeForStores(userId as never, storeIds, new Date()),
   });
-  const waitingAccess = new SqlAccessReview(query);
+  const waitingAccess = new SqlAccessReview(query, lastingAccess);
   const accessReview = new AccessReviewService({
     waitingFor: (userId) => waitingAccess.waitingFor(userId),
     pausedSeatsOf: (userId) => waitingAccess.pausedSeatsOf(userId),
@@ -2889,7 +2901,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     endAppAddresses: (entry) => waitingAccess.endAppAddresses(entry),
     uninstall: (appId, storeId) => appService.uninstall(appId, storeId as never),
     endPartner: async (storeId, linkId) => {
-      await partnerService.decideStoreAccess(storeId as never, linkId, { grant: false });
+      await partnerService.decideStoreAccess(storeId as never, linkId, { grant: false }, { anySeat: true });
     },
     audit: async ({ action, userId, metadata }) => {
       await events.emit('auth.audit', {
@@ -2993,6 +3005,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           organizationName: (id) => repository.organizationName(id),
           records: (id) => staffRecords.records(id),
           exclusively: (id, body) => staffRecords.exclusively(id, body),
+          byLink: (link, body) => staffRecords.byLink(link, body),
+          takingBack: (id, body) => staffRecords.takingBack(id, body),
           invitationOf: (link) => staffRecords.invitationOf(link),
           findToken: (hash) => repository.findToken(hash),
           displayName: (userId) => repository.displayName(userId),
@@ -3145,7 +3159,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     webhookDeliveries,
     identity,
     storeProvisioning: new StoreProvisioningService({
-      identity,
+      takenStoreHandles: (handle) => identity.takenStoreHandles(handle),
+      access: lastingAccess,
+      records: ({ tx }) => new SqlIdentityRepository(executor, dialect, tx),
       /**
        * Every store-scoped permission the platform currently declares.
        *
@@ -3159,8 +3175,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
        */
       storePermissions,
       ownerPermissions,
-      recordPartnerStore: async (partnerId, storeId) => {
-        await partnerService.recordCreatedStore(partnerId as never, storeId);
+      recordPartnerStore: async (allowed, partnerId, storeId) => {
+        await partnerService.recordCreatedStore(allowed, partnerId as never, storeId);
       },
       publish: async (event) => {
         await events.emit(event.type, event.payload);
@@ -3188,10 +3204,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     appRegistry: appRecords,
     appRequestLogger,
     appVersions: new AppVersionService(appRecords),
-    automation: new AutomationService(appRecords),
+    automation: new AutomationService(appRecords, lastingAccess),
     billing: billingService,
     functions: functionRegistry,
     appReview: new AppReviewService({
+      access: lastingAccess,
       assertWebhookUrl,
       apps: appRecords,
       scopeCatalog,
@@ -3206,6 +3223,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       },
     }),
     appSuspension: new AppSuspensionService({
+      access: lastingAccess,
       assertWebhookUrl,
       apps: appRecords,
       scopeCatalog,
@@ -3753,6 +3771,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         moduleState,
         deliveries: webhookDeliveries,
         subscriptions: webhookSubscriptions,
+        access: lastingAccess,
         allowLoopback: webhookLoopback,
         webhooks,
         drainWebhooks,

@@ -13,6 +13,7 @@
 
 import type { OrganizationId, StoreId, UserId } from '@deservefirst/contracts';
 
+import type { Allowed } from '../../core/lasting-access';
 import type { QueryExecutor } from '../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
 import { Query, and, as, col, compare, isNull, or, star } from '../../core/query';
@@ -126,8 +127,13 @@ export class SqlIdentityRepository implements IdentityRepository {
     return user;
   }
 
-  async updatePasswordHash(userId: UserId, passwordHash: string): Promise<void> {
-    await this.table('users').where('id', userId).update({ password_hash: passwordHash });
+  /** For an account that has none. False when it has one after all, which stays. */
+  async setFirstPassword({ tx }: Allowed, userId: UserId, passwordHash: string): Promise<boolean> {
+    const changed = await tx.table('users', { scope: 'none' })
+      .where('id', userId)
+      .whereCondition(or(isNull(col('password_hash')), compare(col('password_hash'), '=', '')))
+      .update({ password_hash: passwordHash });
+    return changed > 0;
   }
 
   /** A key that is absent is left alone. */
@@ -284,10 +290,11 @@ export class SqlIdentityRepository implements IdentityRepository {
    * credential lying around doing nothing.
    */
   async enableMfa(
+    { tx }: Allowed,
     userId: UserId,
     input: { secret: string; recoveryCodeHashes: readonly string[]; usedStep: number },
   ): Promise<boolean> {
-    const changed = await this.table('users')
+    const changed = await tx.table('users', { scope: 'none' })
       .where('id', userId)
       .whereCondition(or(isNull(col('mfa_enabled')), compare(col('mfa_enabled'), '=', 0)))
       .update({
@@ -299,8 +306,8 @@ export class SqlIdentityRepository implements IdentityRepository {
     return changed > 0;
   }
 
-  async disableMfa(userId: UserId): Promise<boolean> {
-    const changed = await this.table('users')
+  async disableMfa({ tx }: Allowed, userId: UserId): Promise<boolean> {
+    const changed = await tx.table('users', { scope: 'none' })
       .where('id', userId)
       .where('mfa_enabled', 1)
       .update({
@@ -312,8 +319,12 @@ export class SqlIdentityRepository implements IdentityRepository {
     return changed > 0;
   }
 
-  async replaceRecoveryCodes(userId: UserId, hashes: readonly string[]): Promise<boolean> {
-    const changed = await this.table('users')
+  async replaceRecoveryCodes(
+    { tx }: Allowed,
+    userId: UserId,
+    hashes: readonly string[],
+  ): Promise<boolean> {
+    const changed = await tx.table('users', { scope: 'none' })
       .where('id', userId)
       .where('mfa_enabled', 1)
       .update({ recovery_code_hashes: JSON.stringify(hashes) });
@@ -383,8 +394,8 @@ export class SqlIdentityRepository implements IdentityRepository {
     return store;
   }
 
-  async createMembership(membership: Membership): Promise<Membership> {
-    await this.table('memberships').insert([
+  async createMembership({ tx }: Allowed, membership: Membership): Promise<Membership> {
+    await tx.table('memberships', { scope: 'none' }).insert([
       {
         id: membership.id,
         organization_id: membership.organizationId,
@@ -423,14 +434,14 @@ export class SqlIdentityRepository implements IdentityRepository {
     ]);
   }
 
-  async assignRole(assignment: {
+  async assignRole({ tx }: Allowed, assignment: {
     id: string;
     organizationId: OrganizationId;
     userId: UserId;
     roleId: string;
     storeId: StoreId | null;
   }): Promise<void> {
-    await this.table('role_assignments').insert([
+    await tx.table('role_assignments', { scope: 'none' }).insert([
       {
         id: assignment.id,
         organization_id: assignment.organizationId,
