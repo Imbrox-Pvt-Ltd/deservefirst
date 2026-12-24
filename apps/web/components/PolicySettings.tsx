@@ -169,6 +169,8 @@ export function PolicySettings({ handle, policies: given, canManage }: PolicySet
   /** The policy is now what the server says, and nothing typed is left in it. */
   const settle = (policy: PolicyDto, saved: PolicySaveResult['data']) => {
     if (saved) setAnswered((current) => ({ ...current, [policy.policyType]: saved }));
+    // One short now. Read again when the policy is next opened, never offered as it was.
+    setVersions(({ [policy.policyType]: _old, ...others }) => others);
     setTyped((current) => {
       const next = { ...current };
       delete next[policy.policyType];
