@@ -101,6 +101,7 @@ export const FR: Catalogue = {
   'security.device.now': 'Actif maintenant',
   'security.device.seen': 'Dernière utilisation : {date}',
   'security.device.ended': '{name} : cet appareil est déconnecté.',
+  'domains.field.domain.help': 'Par exemple, exemple.fr. Le domaine doit vous appartenir.',
   'domains.list': 'Vos domaines',
   'domains.records': 'Enregistrements DNS',
   'settings.group.store-defaults.more': 'Autres valeurs par défaut',
@@ -2505,7 +2506,7 @@ export const FR: Catalogue = {
   'domains.records.lead':
     'Ajoutez-les chez votre registrar. Le premier prouve que le domaine est le vôtre ; le second dirige les visiteurs vers votre boutique.',
   'domains.record.suffix': 'Enregistrement {label} · {type}',
-  'domains.connect': 'Connecter',
+  'domains.connect': 'Connecter le domaine',
   'domains.primary': 'Principal',
   'domains.check': 'Vérifier le DNS',
   'domains.makePrimary': 'Définir comme principal',

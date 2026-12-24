@@ -71,6 +71,7 @@ const forms = {
   },
   domains: {
     file: 'DomainSettings', props: { domains: [], platformHost: 'shop.test' },
+    before: () => act(() => one('SettingsCard').actions.props.onClick()),
     field: 'domains.field.domain', save: 'domains.connect', actions: 'domains',
   },
   webhooks: {

@@ -1649,6 +1649,7 @@ export const EN: Catalogue = {
   'security.device.now': 'Active now',
   'security.device.seen': 'Last used {date}',
   'security.device.ended': '{name} is signed out.',
+  'domains.field.domain.help': 'For example, example.com. It must be a domain you own.',
   'domains.list': 'Your domains',
   'domains.records': 'DNS records',
   'settings.group.store-defaults.more': 'Other defaults',
@@ -2932,7 +2933,7 @@ export const EN: Catalogue = {
   'domains.records.lead':
     'Add these at your registrar. The first proves the domain is yours; the second is what sends visitors to your store.',
   'domains.record.suffix': '{label} · {type} record',
-  'domains.connect': 'Connect',
+  'domains.connect': 'Connect domain',
   'domains.primary': 'Primary',
   'domains.check': 'Check DNS',
   'domains.makePrimary': 'Make primary',

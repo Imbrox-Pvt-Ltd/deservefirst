@@ -67,6 +67,7 @@ export interface DomainSettingsProps {
 }
 
 export function DomainSettings({ handle, domains, platformHost, setUp = true }: DomainSettingsProps) {
+  const [connecting, setConnecting] = useState(false);
   const [host, setHost] = useState('');
   const [error, setError] = useState<string | null>(null);
   /** Keyed by domain, because two checks can be in flight at once. */
@@ -94,47 +95,34 @@ export function DomainSettings({ handle, domains, platformHost, setUp = true }: 
 
   const primary = domains.find((domain) => domain.role === 'primary' && domain.status === 'verified');
 
+  const problem = error ? (
+    <Banner tone="critical" onDismiss={() => setError(null)}>
+      {error}
+    </Banner>
+  ) : null;
+  const connect = () => {
+    if (host.trim() === '' || pending) return;
+    run(async () => {
+      const result = await connectDomain(handle, host.trim());
+      if (result.ok) {
+        setHost('');
+        setConnecting(false);
+      }
+      return result;
+    });
+  };
+
   return (
     <BlockStack gap="600">
-      {error && (
-        <Banner tone="critical" onDismiss={() => setError(null)}>
-          {error}
-        </Banner>
-      )}
+      {connecting ? null : problem}
 
-      <SettingsCard title={t('domains.title')} description={t(setUp ? 'domains.subtitle' : 'domains.error.notSetUp')}>
-        <BlockStack form gap="300">
-          {setUp ? <InlineStack gap="200" blockAlign="end">
-            <Box width="100%">
-              <TextField
-                label={t('domains.field.domain')}
-                labelHidden
-                autoComplete="off"
-                placeholder={t('domains.field.domain.placeholder')}
-                value={host}
-                onChange={setHost}
-              />
-            </Box>
-            <Button
-              submit
-              variant="primary"
-              loading={pending}
-              disabled={host.trim() === ''}
-              onClick={() =>
-                run(async () => {
-                  const result = await connectDomain(handle, host.trim());
-                  if (result.ok) setHost('');
-                  return result;
-                })
-              }
-            >
-              {t('domains.connect')}
-            </Button>
-          </InlineStack> : null}
-        </BlockStack>
-      </SettingsCard>
-
-      <SettingsCard title={t('domains.list')}>
+      <SettingsCard
+        title={t('domains.list')}
+        description={t(setUp ? 'domains.subtitle' : 'domains.error.notSetUp')}
+        actions={
+          setUp ? <Button onClick={() => { setError(null); setConnecting(true); }}>{t('domains.title')}</Button> : undefined
+        }
+      >
         <SettingsRows>
           {platformHost ? (
             <SettingsRow
@@ -158,6 +146,30 @@ export function DomainSettings({ handle, domains, platformHost, setUp = true }: 
           ))}
         </SettingsRows>
       </SettingsCard>
+
+      {/* Closing it keeps what was typed: a refusal is often looked up elsewhere first. */}
+      <Modal
+        open={connecting}
+        title={t('domains.title')}
+        onClose={() => setConnecting(false)}
+        primaryAction={{ content: t('domains.connect'), loading: pending, disabled: pending || host.trim() === '', onAction: connect }}
+        secondaryAction={{ content: t('cms.cancel'), onAction: () => setConnecting(false) }}
+      >
+        <form noValidate onSubmit={(event) => { event.preventDefault(); connect(); }}>
+          <BlockStack gap="300">
+            {problem}
+            <TextField
+              label={t('domains.field.domain')}
+              autoComplete="off"
+              placeholder={t('domains.field.domain.placeholder')}
+              helpText={t('domains.field.domain.help')}
+              value={host}
+              disabled={pending}
+              onChange={setHost}
+            />
+          </BlockStack>
+        </form>
+      </Modal>
 
       <Modal
         open={leaving !== null}
