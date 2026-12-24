@@ -16,9 +16,10 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { Badge, Banner, BlockStack, Button, InlineStack, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, InlineStack, SettingsCard, Text, themeMeta, useTranslate } from '@deservefirst/ui';
 
 import { uninstallApp } from '../app/actions/apps';
+import { scopeWords } from '../lib/declared-words';
 import type { InstalledAppDto } from '../lib/types';
 
 export interface InstalledAppsProps {
@@ -57,14 +58,12 @@ export function InstalledApps({ handle, installed, canManage }: InstalledAppsPro
       <SettingsCard title={t('page.installedApps')}>
         <BlockStack gap="400">
           <Text as="p" tone="subdued">
-            Software other people wrote, running against your store with the access you approved.
-            Removing an app stops it immediately — its keys stop working on the next request, not
-            when they expire.
+            {t('apps.installed.help')}
           </Text>
 
           {live.length === 0 ? (
             <Text as="p" tone="subdued">
-              No apps are installed.
+              {t('apps.installed.none')}
             </Text>
           ) : (
             live.map((entry) => (
@@ -76,10 +75,10 @@ export function InstalledApps({ handle, installed, canManage }: InstalledAppsPro
                         {entry.appName}
                       </Text>
                       {entry.appStatus === 'suspended' ? (
-                        <Badge tone="critical">Stopped by DeserveFirst</Badge>
+                        <Badge tone="critical">{t('apps.installed.stopped', { brand: themeMeta.platformName })}</Badge>
                       ) : null}
                       {entry.scopeDetail.some((scope) => scope.restricted) ? (
-                        <Badge tone="warning">Sensitive access</Badge>
+                        <Badge tone="warning">{t('apps.installed.sensitive')}</Badge>
                       ) : null}
                     </InlineStack>
 
@@ -93,8 +92,7 @@ export function InstalledApps({ handle, installed, canManage }: InstalledAppsPro
                     {entry.appStatus === 'suspended' ? (
                       <Banner tone="critical" title={t('banner.apps.stopped')}>
                         <Text as="p">
-                          {entry.suspendedReason ??
-                            'It has been suspended across every store while we look into it.'}
+                          {entry.suspendedReason ?? t('apps.installed.suspended')}
                         </Text>
                       </Banner>
                     ) : null}
@@ -102,7 +100,7 @@ export function InstalledApps({ handle, installed, canManage }: InstalledAppsPro
                     <BlockStack gap="100">
                       {entry.scopeDetail.length === 0 ? (
                         <Text as="span" tone="subdued" variant="bodySm">
-                          This app has no access to anything.
+                          {t('apps.installed.noAccess')}
                         </Text>
                       ) : (
                         entry.scopeDetail.map((scope) => (
@@ -112,7 +110,7 @@ export function InstalledApps({ handle, installed, canManage }: InstalledAppsPro
                             variant="bodySm"
                             tone={scope.restricted ? 'critical' : 'subdued'}
                           >
-                            {scope.description}
+                            {scopeWords(t, scope).description}
                           </Text>
                         ))
                       )}
@@ -126,7 +124,7 @@ export function InstalledApps({ handle, installed, canManage }: InstalledAppsPro
                       disabled={pending}
                       onClick={() => remove(entry.appId)}
                     >
-                      Remove
+                      {t('apps.installed.remove')}
                     </Button>
                   ) : null}
                 </InlineStack>

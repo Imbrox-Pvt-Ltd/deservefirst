@@ -57,10 +57,10 @@ export interface PaymentMethodDto {
  * invert its meaning, which is the kind of mistake that goes unnoticed until a
  * merchant deletes the only rate that was working.
  */
-function zoneOf(countries: readonly string[] | null): string {
-  if (!countries || countries.length === 0) return 'Everywhere else';
+function zoneOf(t: ReturnType<typeof useTranslate>, countries: readonly string[] | null): string {
+  if (!countries || countries.length === 0) return t('zones.everywhereElse');
   if (countries.length <= 4) return countries.join(', ');
-  return `${countries.slice(0, 4).join(', ')} and ${countries.length - 4} more`;
+  return t('zones.more', { countries: countries.slice(0, 4).join(', '), count: countries.length - 4 });
 }
 
 function Row({
@@ -158,7 +158,7 @@ export function ShippingSettings({
           <Row
             key={rate.id}
             title={rate.name}
-            meta={`${formatMoney(rate.price)} · ${zoneOf(rate.countries)}`}
+            meta={`${formatMoney(rate.price)} · ${zoneOf(t, rate.countries)}`}
             detail={rate.description}
             active={rate.active}
             label={t('commerce.shipping.offer', { name: rate.name })}
