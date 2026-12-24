@@ -350,9 +350,10 @@ import {
   createServingGate,
   cleanStored,
   withCurrentVersions,
+  withPictureSizes,
   type UsageSource,
 } from './modules/files/application';
-import { DEFAULT_MAX_VIDEO_BYTES, MAX_FILE_BYTES, TYPES_TO_CLEAN } from './modules/files/domain';
+import { DEFAULT_MAX_VIDEO_BYTES, MAX_FILE_BYTES, TYPES_TO_CLEAN, type StoredFile } from './modules/files/domain';
 import { publicFileUrl, storageConfigFromEnv, type StorageConfig } from './modules/files/config';
 import {
   LocalStorageProvider,
@@ -2976,11 +2977,15 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       commentLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontComment),
 
       pageCache,
-      currentFiles: (storeId, text) =>
-        withCurrentVersions(text, storeId, async (ids) => {
-          const files = await new SqlFileRepository(executor, storeId, dialect).list({ ids: { in: ids } });
+      currentFiles: async (storeId, text, isPage) => {
+        let files: readonly StoredFile[] = [];
+        const current = await withCurrentVersions(text, storeId, async (ids) => {
+          files = await new SqlFileRepository(executor, storeId, dialect).list({ ids: { in: ids } });
           return new Map(files.flatMap((file) => (file.contentVersion ? [[file.id, file.contentVersion]] : [])));
-        }),
+        });
+        if (!isPage || files.length === 0) return current;
+        return withPictureSizes(current, storeId, new Map(files.map((file) => [file.id, file])), fileDelivery.resizes);
+      },
       pageCacheTtlSeconds: Number(process.env.DF_PAGE_CACHE_TTL ?? 60),
 
       /**

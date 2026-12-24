@@ -10,6 +10,7 @@ export * from './current-addresses';
 export * from './drawing-line';
 export * from './file-delivery';
 export * from './file-service';
+export * from './pictures-in-text';
 export * from './ports';
 export * from './receive-upload';
 export * from './serving-gate';
