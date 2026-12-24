@@ -21,10 +21,11 @@ import { ROOT, apiBaseUrl, worktreeDatabase } from './stack.mjs';
 export const OWN_API_WANTED = apiBaseUrl() !== null && Boolean(process.env.DATABASE_URL);
 export const OWN_API_NEEDS = 'API_TEST_URL and DATABASE_URL';
 
+/** Asked on the API's own address: on macOS a port held there still looks free on all addresses together. */
 const freePort = () =>
   new Promise((resolve, reject) => {
     const probe = createServer().once('error', reject);
-    probe.listen(0, () => {
+    probe.listen(0, '127.0.0.1', () => {
       const { port } = probe.address();
       probe.close(() => resolve(port));
     });
@@ -43,9 +44,23 @@ export async function startOwnApi(suffix, extra = {}) {
   return runApi(database, extra);
 }
 
-/** The process alone, on a database that is ready. */
-export async function runApi(database, extra = {}) {
-  const port = await freePort();
+/**
+ * The process alone, on a database that is ready.
+ *
+ * Another process can take the port before the API does, and may answer there
+ * as an API of its own. So an answer proves nothing until our own child has said
+ * that it holds the port, and a port that was taken is given up for another.
+ */
+export async function runApi(database, extra = {}, firstPort = null) {
+  for (let tries = 1; ; tries += 1) {
+    const port = (tries === 1 && firstPort) || (await freePort());
+    const { api, taken } = await runOn(port, database, extra);
+    if (api) return api;
+    if (tries === 5) throw new Error(`The API found no free port:\n${taken}`);
+  }
+}
+
+async function runOn(port, database, extra) {
   const url = `http://127.0.0.1:${port}`;
   let output = '';
   const api = spawn(process.execPath, [join(ROOT, 'apps/api/dist/main.js')], {
@@ -68,15 +83,27 @@ export async function runApi(database, extra = {}) {
   // Whatever ends the suite takes the API with it.
   process.once('exit', () => api.kill('SIGKILL'));
 
+  let listening = false;
+  let ready = false;
+  api.stdout.on('data', () => { listening ||= output.includes(`API listening on 127.0.0.1:${port} `); });
+  // Nobody told it to stop, and its port is free for a stranger: no later answer would be about this code.
+  api.once('exit', (code, signal) => {
+    if (!ready || api.killed) return;
+    console.error(`The API of this suite ended by itself (${signal ?? code}):\n${output}`);
+    process.exit(1);
+  });
+
   for (const deadline = Date.now() + 60_000; ; await new Promise((r) => setTimeout(r, 250))) {
     if (api.exitCode !== null || Date.now() > deadline) {
       api.kill('SIGKILL');
+      if (new RegExp(`EADDRINUSE[^\\n]*:${port}\\b`).test(output)) return { taken: output };
       throw new Error(`The API did not start:\n${output}`);
     }
-    if (await fetch(`${url}/health`).then((response) => response.ok, () => false)) break;
+    if (listening && await fetch(`${url}/health`).then((response) => response.ok, () => false)) break;
   }
+  ready = true;
 
-  return {
+  return { api: {
     url,
     port,
     database,
@@ -93,5 +120,5 @@ export async function runApi(database, extra = {}) {
       clearTimeout(force);
       return code;
     },
-  };
+  } };
 }
