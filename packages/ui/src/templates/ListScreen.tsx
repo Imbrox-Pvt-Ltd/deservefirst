@@ -50,6 +50,8 @@ export interface ListColumn<T> {
   readonly title: string;
   readonly render: (row: T) => ReactNode;
   readonly sortable?: boolean;
+  /** This column names the row: it is what leads to it. The first one, unless another says so. */
+  readonly names?: boolean;
 }
 
 export interface BulkAction {
@@ -142,6 +144,7 @@ export function ListScreen<T extends { id: string }>({
    * across a reload (**B82-035**).
    */
   const visibleColumns = columnsForToken(columns, state.query.columns);
+  const nameAt = Math.max(0, visibleColumns.findIndex((column) => column.names));
 
   /**
    * The chip says what the chooser said, not the token the URL stores.
@@ -302,8 +305,8 @@ export function ListScreen<T extends { id: string }>({
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
               >
                 {visibleColumns.map((column, at) => (
-                  <IndexTable.Cell key={column.id} asHeader={at === 0}>
-                    {at === 0 && rowHref ? (
+                  <IndexTable.Cell key={column.id} asHeader={at === nameAt}>
+                    {at === nameAt && rowHref ? (
                       <a className="df-rowlink" {...appLink(rowHref(row), () => onRowClick?.(row))}>
                         {column.render(row) || nameOfRow(row)}
                       </a>
