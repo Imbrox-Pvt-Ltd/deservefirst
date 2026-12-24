@@ -5,6 +5,10 @@
  * All of it through `LastingAccess`: it holds the person's row, so two of these
  * come one after the other, and it finds the caller's own session still open. A
  * session that was just ended cannot end the others, or set a password.
+ *
+ * Scope: platform. A session and a password belong to a person, who may work in
+ * several stores, so what ends here ends in all of them. Every statement names
+ * the person.
  * Layer: infrastructure.
  */
 
