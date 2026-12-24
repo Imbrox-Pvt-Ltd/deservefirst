@@ -658,6 +658,7 @@ Append-only. One row per finding. Fix in batches; re-verify before the next batc
 | CMS-235 | cms-release | 2026-12-24 | Themes / renamed products and collections | — | theme settings | **PARTIAL** | A renamed blog, post, page or menu keeps its place in the theme. A product or a collection does not. | Reported by `cms/fix-qa2-content`. | **open**, later |
 | CMS-236 | cms-release | 2026-12-24 | Partners / the app form in French | — | partner Apps | **PARTIAL** | The names of the permissions are English in French. | Reported by `cms/fix-qa2-signin`. | **open**, later |
 | CMS-237 | cms-release | 2026-12-24 | Users / two invitations that bounced | — | Users | **PARTIAL** | Seen once: the address typed to correct one invitation was gone after another had been sent again. The cause is not known. | Reported by `cms/fix-qa2-access`. | **open**, later |
+| CMS-250 | cms-release | 2026-12-24 | Operators / a closed account’s stores | — | operator Users | **MISSING** | An operator has no action to give the stores of a closed account to another account. Needed when somebody chose “start fresh” by mistake. Until then it is done by hand: `docs/LAUNCH.md`, step 14. | Searched for one while building the choice; none exists. | **open**, later |
 
 ## Live URL map
 

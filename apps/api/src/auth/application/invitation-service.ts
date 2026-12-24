@@ -44,6 +44,8 @@ import {
   startsAfresh,
   type AccessChoice,
   type AccountStanding,
+  type AddressChoice,
+  type HeldThings,
   type StaffSeat,
 } from '../domain';
 import {
@@ -70,6 +72,8 @@ export interface InvitationPorts extends StaffStorage {
   displayName(userId: UserId): Promise<string | null>;
   /** What the account was before this link: confirmed, set up by somebody, or untouched. */
   standingOf(userId: string): Promise<AccountStanding | null>;
+  /** What an unconfirmed account holds, or null when nothing has to be chosen. */
+  heldBy(userId: string): Promise<HeldThings | null>;
   audit(event: { action: string; userId: string; metadata: Record<string, unknown> }): Promise<void>;
   emailOf(userId: string): Promise<string | null>;
   /** The language they chose, or null: somebody just invited has not chosen one. */
@@ -350,6 +354,8 @@ export class InvitationService {
     needsPassword: boolean;
     /** Why, when somebody had already signed up with this address. */
     startsAfresh: boolean;
+    /** What the owner of the address is asked to keep or leave. Null: no question. */
+    holds: HeldThings | null;
     storeNames: readonly string[];
     role: OpenInvitation['role'];
     wholeOrganization: boolean;
@@ -363,6 +369,7 @@ export class InvitationService {
       // address was confirmed may be a stranger's, so it does not count.
       needsPassword: needsNewPassword(standing),
       startsAfresh: startsAfresh(standing),
+      holds: await this.ports.heldBy(link.userId),
       storeNames: invitation.storeNames,
       role: invitation.role,
       wholeOrganization: invitation.wholeOrganization,
@@ -404,7 +411,9 @@ export class InvitationService {
     lastName?: string;
     /** The language the page was read in, for an account that has none yet. */
     locale?: string | null;
-  }): Promise<{ organizationName: string }> {
+    /** What becomes of an unconfirmed account that holds something. */
+    choice?: AddressChoice | null;
+  }): Promise<{ organizationName: string; toReview: boolean }> {
     // A second time when another invitation settled the same account meanwhile:
     // the link has followed the address to the account that has it now.
     return (await this.acceptOnce(input)) ?? (await this.acceptOnce(input)) ?? refuseWithdrawn();
@@ -417,7 +426,8 @@ export class InvitationService {
     firstName?: string;
     lastName?: string;
     locale?: string | null;
-  }): Promise<{ organizationName: string } | null> {
+    choice?: AddressChoice | null;
+  }): Promise<{ organizationName: string; toReview: boolean } | null> {
     const { link, invitation, standing } = await this.open(input.token);
 
     let account = null;
@@ -450,7 +460,7 @@ export class InvitationService {
 
     const settled = await this.ports.exclusively(invitation.organizationId, async (records) => {
       const now = this.ports.now();
-      const proven = await records.settleAccount(link.userId, account, now);
+      const proven = await records.settleAccount(link.userId, account, now, input.choice ?? null);
       if (!proven) return null;
       // A double click sends two of these; only one changes the row.
       if (!(await records.spendLink(link.id, now))) throw refuse.used();
@@ -460,13 +470,16 @@ export class InvitationService {
       return proven;
     });
     if (!settled) return null;
-    if (settled.replaced) {
+    if (settled.replaced || settled.kept) {
       await this.ports.audit({
-        action: 'auth.account.set_aside',
+        action: settled.kept ? 'auth.account.kept' : 'auth.account.set_aside',
         userId: settled.userId,
         metadata: { earlierUserId: link.userId, by: 'invitation' },
       });
     }
-    return { organizationName: await this.ports.organizationName(invitation.organizationId) };
+    return {
+      organizationName: await this.ports.organizationName(invitation.organizationId),
+      toReview: settled.toReview,
+    };
   }
 }

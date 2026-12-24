@@ -662,7 +662,7 @@ export interface PartnerAccessDto {
   readonly id: string;
   readonly partnerId: string;
   readonly partnerName: string;
-  readonly status: 'pending' | 'active' | 'revoked';
+  readonly status: 'pending' | 'active' | 'paused' | 'revoked';
   readonly accessLevel: 'full' | 'limited';
   readonly permissions: readonly string[];
   /** True for a store the partner built — access without a decision. */
@@ -687,7 +687,7 @@ export interface PartnerStoreDto {
   /** Null when the store has been deleted out from under the link. */
   readonly storeName: string | null;
   readonly storeHandle: string | null;
-  readonly status: 'pending' | 'active' | 'revoked';
+  readonly status: 'pending' | 'active' | 'paused' | 'revoked';
   readonly accessLevel: 'full' | 'limited';
   readonly permissions: readonly string[];
   readonly createdByPartner: boolean;

@@ -332,6 +332,24 @@ test('a password set before the address was confirmed is not the invited personâ
     [['auth.account.set_aside', 'stranger']]);
 });
 
+test('an invited person whose unconfirmed account holds a store chooses what becomes of it', async () => {
+  for (const choice of ['keep', 'fresh']) {
+    const { service, invite, state, seatsOf } = build();
+    const holds = { stores: [{ name: 'My blog', createdAt: '2026-01-02T00:00:00.000Z', otherPeople: 0 }], companies: [] };
+    state.users.push({ id: 'earlier', email: 'new@acme.test', name: null, password: 'theirs', holds });
+    await invite();
+    const token = emailedToken(state);
+    assert.deepEqual((await service.preview(token)).holds, holds);
+
+    await assert.rejects(service.accept({ token, password: PASSWORD }), refusedWith('auth.choice.needed'));
+    assert.equal((await service.accept({ token, password: PASSWORD, choice })).toReview, choice === 'keep');
+    const now = state.users.find((user) => user.email === 'new@acme.test');
+    assert.equal(now.id === 'earlier', choice === 'keep');
+    assert.deepEqual(seatsOf(now.id), ['us']);
+    assert.equal(state.audits[0].action, choice === 'keep' ? 'auth.account.kept' : 'auth.account.set_aside');
+  }
+});
+
 test('an account that another link settles meanwhile is read again, not lost', async () => {
   const { service, invite, state, storage } = build();
   state.users.push({ id: 'stranger', email: 'new@acme.test', name: null, password: 'theirs' });

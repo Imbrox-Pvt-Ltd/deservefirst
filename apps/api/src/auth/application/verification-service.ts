@@ -36,6 +36,8 @@ import {
   verificationUrl,
   verifyPassword,
   type AccountStanding,
+  type AddressChoice,
+  type HeldThings,
   type TokenPurpose,
   type VerificationToken,
 } from '../domain';
@@ -69,9 +71,11 @@ export interface VerificationIdentity {
   passwordHashFor(userId: UserId): Promise<string | null>;
   markEmailVerified(userId: UserId, at: Date): Promise<void>;
   standingOf(userId: UserId): Promise<AccountStanding | null>;
+  /** What an unconfirmed account holds, or null when nothing has to be chosen. */
+  heldBy(userId: UserId): Promise<HeldThings | null>;
   /**
    * The new password, the spent link, the ended sessions and, on an address
-   * nobody had confirmed, the new account: all of it or nothing. Null when the
+   * nobody had confirmed, what its owner chose: all of it or nothing. Null when the
    * link was used, or its account settled by another link, a moment earlier.
    */
   resetPassword(link: {
@@ -79,6 +83,7 @@ export interface VerificationIdentity {
     userId: UserId;
     passwordHash: string;
     locale: string | null;
+    choice: AddressChoice | null;
     at: Date;
   }): Promise<(ProvenAccount & { sessionsRevoked: number }) | null>;
 }
@@ -290,11 +295,11 @@ export class VerificationService {
   }
 
   /** What a reset link will do, without spending it. Only its holder can ask. */
-  async previewReset(token: string): Promise<{ startsAfresh: boolean }> {
+  async previewReset(token: string): Promise<{ startsAfresh: boolean; holds: HeldThings | null }> {
     const found = await this.redeem(token, 'password-reset');
     const standing = await this.identity.standingOf(found.userId);
     if (!standing) throw notValid();
-    return { startsAfresh: startsAfresh(standing) };
+    return { startsAfresh: startsAfresh(standing), holds: await this.identity.heldBy(found.userId) };
   }
 
   /**
@@ -309,7 +314,9 @@ export class VerificationService {
     password: string;
     /** The language the page was read in, kept only by an account that starts here. */
     locale?: string | null;
-  }): Promise<{ userId: UserId }> {
+    /** What becomes of an unconfirmed account that holds something. */
+    choice?: AddressChoice | null;
+  }): Promise<{ userId: UserId; toReview: boolean }> {
     const found = await this.redeem(input.token, 'password-reset');
     const user = await this.identity.findUserById(found.userId);
     if (!user) throw notValid();
@@ -322,13 +329,14 @@ export class VerificationService {
       userId: found.userId,
       passwordHash: await hashPassword(input.password),
       locale: nearestAdminLocale(input.locale),
+      choice: input.choice ?? null,
       at: this.ports.now(),
     });
     if (!settled) throw new VerificationError(redemptionMessage('used'), 'auth.link.used');
 
-    if (settled.replaced) {
+    if (settled.replaced || settled.kept) {
       await this.ports.audit({
-        action: 'auth.account.set_aside',
+        action: settled.kept ? 'auth.account.kept' : 'auth.account.set_aside',
         userId: settled.userId as UserId,
         severity: 'warning',
         metadata: { earlierUserId: found.userId, by: 'password-reset' },
@@ -341,7 +349,7 @@ export class VerificationService {
       metadata: { sessionsRevoked: settled.sessionsRevoked },
     });
 
-    return { userId: settled.userId as UserId };
+    return { userId: settled.userId as UserId, toReview: settled.toReview };
   }
 }
 

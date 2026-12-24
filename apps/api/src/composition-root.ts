@@ -182,6 +182,8 @@ import {
 } from './core';
 import { AccountService } from './auth/application/account-service';
 import { StaffAccessService } from './auth/application/staff-access-service';
+import { AccessReviewService } from './auth/application/access-review-service';
+import { SqlAccessReview } from './auth/infrastructure/access-review.repository';
 import { SqlAddressProof } from './auth/infrastructure/address-proof.repository';
 import { SqlStaffAccessRepository } from './auth/infrastructure/staff-access.repository';
 import { PartnerService } from './auth/application/partner-service';
@@ -449,6 +451,8 @@ export interface Platform {
   readonly invitations: InvitationService;
   /** Who works here, in which stores, as what. */
   readonly staffAccess: StaffAccessService;
+  /** What waits for its owner after an unconfirmed account was kept. */
+  readonly accessReview: AccessReviewService;
   readonly roles: RoleService;
   /** The scheduler. Registered at build, started by the transport. */
   readonly jobs: JobRunner;
@@ -2751,6 +2755,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       passwordHashFor: (userId) => identity.passwordHashFor(userId),
       markEmailVerified: (userId, at) => identity.markEmailVerified(userId, at),
       standingOf: (userId) => addressProof.standingOf(userId),
+      heldBy: (userId) => addressProof.heldBy(userId),
       resetPassword: (link) => addressProof.reset(link),
     },
     mailer,
@@ -2860,6 +2865,23 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     endStoreSessions: (userId, storeIds) =>
       sessions.revokeForStores(userId as never, storeIds, new Date()),
   });
+  const waitingAccess = new SqlAccessReview(query);
+  const accessReview = new AccessReviewService({
+    waitingFor: (userId) => waitingAccess.waitingFor(userId),
+    decidePerson: (reviewer, entry, allow) => waitingAccess.decidePerson(reviewer, entry, allow),
+    decideAddress: (entry, allow) => waitingAccess.decideAddress(entry, allow),
+    openApp: (entry) => waitingAccess.openApp(entry),
+    endAppAddresses: (entry) => waitingAccess.endAppAddresses(entry),
+    uninstall: (appId, storeId) => appService.uninstall(appId, storeId as never),
+    decidePartner: async (storeId, linkId, grant) => {
+      await partnerService.decideStoreAccess(storeId as never, linkId, { grant });
+    },
+    audit: async ({ action, userId, metadata }) => {
+      await events.emit('auth.audit', {
+        action, userId, storeId: null, severity: 'warning', at: new Date().toISOString(), ...metadata,
+      });
+    },
+  });
 
   return {
     jobs,
@@ -2959,6 +2981,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           findToken: (hash) => repository.findToken(hash),
           displayName: (userId) => repository.displayName(userId),
           standingOf: (userId) => addressProof.standingOf(userId),
+          heldBy: (userId) => addressProof.heldBy(userId),
           audit: async ({ action, userId, metadata }) => {
             await events.emit('auth.audit', {
               action, userId, storeId: null, severity: 'warning', at: new Date().toISOString(), ...metadata,
@@ -2973,6 +2996,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       return invitationService;
     })(),
     staffAccess,
+    accessReview,
     partnerSearch: new PartnerSearchService({
       stores: async (partnerId) =>
         (await partnerRecords.linksFor(partnerId as never)).map((entry) => ({

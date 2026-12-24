@@ -16,29 +16,41 @@ import { useState } from 'react';
 import { PASSWORD_LIMITS, passwordProblem } from '@deservefirst/contracts';
 import { AuthShell, Banner, BlockStack, Button, Link, PasswordStrength, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
-import { setNewPassword } from '../../app/actions/confirm-address';
+import {
+  setNewPassword,
+  type AddressChoice as Choice,
+  type HeldThings,
+} from '../../app/actions/confirm-address';
+import { signInUrl } from '../../lib/auth-entry';
+import { AddressChoice } from './AddressChoice';
 import { useAuthForm } from './use-auth-form';
 
 const BRAND = themeMeta.platformName;
 export function ResetPassword({
   token,
   startsAfresh = false,
+  holds = null,
 }: {
   readonly token: string;
   /** Somebody signed up with this address and never confirmed it. */
   readonly startsAfresh?: boolean;
+  /** What is in that account, for its owner to keep or leave. */
+  readonly holds?: HeldThings | null;
 }) {
   const router = useRouter();
   const t = useTranslate();
   const [password, setPassword] = useState('');
-  const [done, setDone] = useState(false);
+  const [choice, setChoice] = useState<Choice | null>(null);
+  /** Where to go on to, once it is done. */
+  const [next, setNext] = useState<string | null>(null);
 
   const form = useAuthForm(() => setPassword(''));
   const { pending, run } = useAction(async () => {
-    if (await form.ask(() => setNewPassword({ token, password }))) setDone(true);
+    const done = await form.ask(() => setNewPassword({ token, password, choice }));
+    if (done) setNext(signInUrl(done.toReview ? '/account/access' : null));
   });
 
-  if (done) {
+  if (next) {
     return (
       <AuthShell
         brandName={BRAND}
@@ -46,7 +58,7 @@ export function ResetPassword({
         subtitle="auth.passwordChanged.sub"
         pageNote={t('auth.needHelp.store')}
       >
-        <Button variant="primary" size="large" fullWidth onClick={() => router.push('/lookup')}>
+        <Button variant="primary" size="large" fullWidth onClick={() => router.push(next)}>
           {t('auth.goToSignIn')}
         </Button>
       </AuthShell>
@@ -81,6 +93,10 @@ export function ResetPassword({
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          if (holds && !choice) {
+            form.refuse('auth.choice.needed');
+            return;
+          }
           const problem = passwordProblem(password);
           if (problem) {
             form.refuse(`password.error.${problem}`, PASSWORD_LIMITS);
@@ -93,7 +109,9 @@ export function ResetPassword({
         <BlockStack gap="400">
           {form.banner}
 
-          {startsAfresh ? (
+          {holds ? (
+            <AddressChoice holds={holds} value={choice} disabled={pending} onChange={setChoice} />
+          ) : startsAfresh ? (
             <Banner tone="info" title={t('auth.startsAfresh.title')}>
               {t('auth.startsAfresh.why')}
             </Banner>
@@ -105,7 +123,8 @@ export function ResetPassword({
               type="password"
               value={password}
               autoComplete="new-password"
-              autoFocus
+              // The question above comes first, for a keyboard and a screen reader.
+              autoFocus={!holds}
               revealable
               onChange={setPassword}
             />

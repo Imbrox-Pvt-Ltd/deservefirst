@@ -8,7 +8,7 @@
 
 import type { OrganizationId } from '@deservefirst/contracts';
 
-import type { HeldRole, StaffRole, StaffSeat, StaffStore } from '../domain';
+import type { AddressChoice, HeldRole, StaffRole, StaffSeat, StaffStore } from '../domain';
 
 export interface InvitationMember {
   readonly membershipId: string;
@@ -49,6 +49,10 @@ export interface ProvenAccount {
   readonly userId: string;
   /** A new account took the address: see `domain/address-proof.ts`. */
   readonly replaced: boolean;
+  /** The same account went on, by its owner's choice. */
+  readonly kept: boolean;
+  /** Others had access to what was kept, and wait for the owner to look at them. */
+  readonly toReview: boolean;
 }
 
 export interface StaffRecords {
@@ -81,6 +85,7 @@ export interface StaffRecords {
     userId: string,
     given: NewCredentials | null,
     at: Date,
+    choice: AddressChoice | null,
   ): Promise<ProvenAccount | null>;
 }
 

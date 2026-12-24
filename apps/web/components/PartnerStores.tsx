@@ -33,7 +33,7 @@ import {
 import { createDevStore, requestStoreAccess, transferStore } from '../app/actions/partners';
 import type { PartnerStoreDto } from '../lib/types';
 
-const TONE = { active: 'success', pending: 'attention', revoked: 'critical' } as const;
+const TONE = { active: 'success', pending: 'attention', paused: 'attention', revoked: 'critical' } as const;
 
 export interface PartnerStoresProps {
   readonly partnerId: string;

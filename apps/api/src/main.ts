@@ -46,7 +46,7 @@ import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
 import { can, capabilityFor, headline, summarise, type AutomationToken } from './apps/domain';
 import { isErrorCode, type ErrorCode } from './core/http/response-envelope';
-import { ADMIN_LOCALES, PlatformRuleError, assertBusinessEntityValid } from './auth/domain';
+import { ADMIN_LOCALES, addressChoice, PlatformRuleError, assertBusinessEntityValid } from './auth/domain';
 import { ProductInvariantError } from './modules/catalog/domain';
 // Aliased: `Request` would collide with the transport's own Request type.
 import { RequestInvariantError, subtotal, type Request as QuoteRequest } from './modules/orders/domain';
@@ -1307,8 +1307,9 @@ async function start(): Promise<void> {
       token: String(body.token ?? ''),
       password: String(body.password ?? ''),
       locale: typeof body.locale === 'string' ? body.locale : null,
+      choice: addressChoice(body.choice),
     });
-    return success({ reset: true, userId: result.userId }, { requestId: context.requestId });
+    return success({ reset: true, userId: result.userId, toReview: result.toReview }, { requestId: context.requestId });
   });
 
   /**
@@ -1454,9 +1455,37 @@ async function start(): Promise<void> {
         locale: user.locale,
         locales: ADMIN_LOCALES,
         timeZone: user.timeZone,
+        // Others with access wait for this person's word: see `AccessReviewService`.
+        accessToReview: await platform.accessReview.isWaiting(user.id),
       },
       { requestId: context.requestId },
     );
+  });
+
+  /**
+   * Who and what else could reach the stores of somebody who kept an account
+   * they had never confirmed. Each reader gets their own list, so no permission
+   * is asked: for anybody else it is empty.
+   */
+  app.get(`/${API_VERSION}/auth/access-review`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    return success(await platform.accessReview.list(context.userId as string), {
+      requestId: context.requestId,
+    });
+  });
+
+  app.post(`/${API_VERSION}/auth/access-review`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const decided = await platform.accessReview.decide(
+      context.userId as string,
+      Array.isArray(body.ids) ? body.ids.map(String) : [],
+      // Only a plain yes opens anything.
+      body.allow === true,
+    );
+    return success(decided, { requestId: context.requestId });
   });
 
   /** A person's own name and language. Nobody else's: there is no id to name. */
@@ -2550,6 +2579,7 @@ async function start(): Promise<void> {
       firstName: text('firstName'),
       lastName: text('lastName'),
       locale: text('locale'),
+      choice: addressChoice(body.choice),
     });
     return reply.status(200).send(success(accepted, { requestId: 'req-invite' }));
   });

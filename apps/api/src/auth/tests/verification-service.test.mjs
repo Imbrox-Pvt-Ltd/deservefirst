@@ -14,7 +14,7 @@ import test from 'node:test';
 
 import { VerificationService } from '../../../dist/auth/application/index.js';
 import { Mailer, MemoryTransport } from '../../../dist/core/mail/index.js';
-import { hashPassword, hashToken, startsAfresh } from '../../../dist/auth/domain/index.js';
+import { hashPassword, hashToken, settlementOf } from '../../../dist/auth/domain/index.js';
 
 const NOW = new Date('2026-08-07T12:00:00Z');
 
@@ -43,15 +43,18 @@ function harness({ users = [{ id: 'u1', email: 'ada@example.test' }] } = {}) {
     async passwordHashFor(userId) { return state.passwords[userId] ?? null; },
     async markEmailVerified(userId, at) { state.verified[userId] = at; },
     async standingOf(id) { return users.find((u) => u.id === id)?.standing ?? CONFIRMED; },
+    async heldBy(id) { return users.find((u) => u.id === id)?.holds ?? null; },
     // One write in the database; what it does to the tables is held over HTTP.
-    async resetPassword({ id, userId, passwordHash, at }) {
+    async resetPassword({ id, userId, passwordHash, choice, at }) {
+      const holds = Boolean(await identity.heldBy(userId));
+      const settlement = settlementOf(await identity.standingOf(userId), choice, holds);
       const link = state.tokens.find((t) => t.id === id && t.status === 'pending');
       if (!link || state.taken) return null;
       Object.assign(link, { status: 'used', usedAt: at });
       state.passwords[userId] = passwordHash;
       state.revoked.push(userId);
-      const replaced = startsAfresh(await identity.standingOf(userId));
-      return { userId: replaced ? 'fresh' : userId, replaced, sessionsRevoked: 3 };
+      const [replaced, kept] = [settlement === 'fresh', settlement === 'keep'];
+      return { userId: replaced ? 'fresh' : userId, replaced, kept, toReview: kept, sessionsRevoked: 3 };
     },
   };
 
@@ -202,11 +205,36 @@ test('a reset on an address nobody confirmed says so, and is told apart in the a
   const h = harness({ users: [{ id: 'u1', email: 'ada@example.test', standing: claimed }] });
   await h.service.requestPasswordReset('ada@example.test');
   const token = h.linkToken();
-  assert.deepEqual(await h.service.previewReset(token), { startsAfresh: true });
-  assert.deepEqual(await h.service.resetPassword({ token, password: 'a-perfectly-fine-passphrase' }), { userId: 'fresh' });
+  assert.deepEqual(await h.service.previewReset(token), { startsAfresh: true, holds: null });
+  assert.deepEqual(await h.service.resetPassword({ token, password: 'a-perfectly-fine-passphrase' }), { userId: 'fresh', toReview: false });
   assert.deepEqual(
     h.state.audits.find((event) => event.action === 'auth.account.set_aside').metadata,
     { earlierUserId: 'u1', by: 'password-reset' },
+  );
+});
+
+test('what is in an unconfirmed account is its owner’s to keep or leave, and never guessed', async () => {
+  const claimed = { status: 'active', emailConfirmed: false, hasPassword: true };
+  const holds = { stores: [{ name: 'My blog', createdAt: NOW.toISOString(), otherPeople: 2 }], companies: [] };
+  const password = 'a-perfectly-fine-passphrase';
+  for (const [choice, userId, action] of [
+    ['keep', 'u1', 'auth.account.kept'], ['fresh', 'fresh', 'auth.account.set_aside'],
+  ]) {
+    const h = harness({ users: [{ id: 'u1', email: 'ada@example.test', standing: claimed, holds }] });
+    await h.service.requestPasswordReset('ada@example.test');
+    const token = h.linkToken();
+    assert.deepEqual((await h.service.previewReset(token)).holds, holds);
+    await assert.rejects(h.service.resetPassword({ token, password }), { reason: 'auth.choice.needed' });
+    assert.equal((await h.service.resetPassword({ token, password, choice })).userId, userId);
+    assert.ok(h.state.audits.some((event) => event.action === action));
+  }
+
+  // Confirmed meanwhile: there is no question left, so an answer to it is late.
+  const h = harness();
+  await h.service.requestPasswordReset('ada@example.test');
+  await assert.rejects(
+    h.service.resetPassword({ token: h.linkToken(), password, choice: 'fresh' }),
+    { reason: 'auth.choice.answered' },
   );
 });
 

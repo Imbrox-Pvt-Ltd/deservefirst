@@ -4,12 +4,14 @@
  *
  * What they set (a password, a session, two-step codes, a sign-in left half
  * way) must be worth nothing once the owner of the mailbox arrives, whichever
- * mailed link they arrive by. Over HTTP, because each way in is a different
+ * mailed link they arrive by, and whether they keep what is there or not. Over HTTP, because each way in is a different
  * endpoint and any one of them left open is enough.
  * Layer: tests.
  */
 
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { after, before, describe, test } from 'node:test';
 
 import { generateTotp } from '../dist/auth/domain/mfa.js';
@@ -71,7 +73,19 @@ const invite = async (email, as = owner, storeIds = [US]) => {
 };
 
 const join = (token, over = {}) =>
-  post('/auth/invitations/accept', { token, password: OURS, firstName: 'Real', lastName: 'Owner', ...over });
+  post('/auth/invitations/accept', {
+    token, password: OURS, firstName: 'Real', lastName: 'Owner', ...over,
+  });
+
+const resetLink = async (email) => {
+  assert.equal((await post('/auth/forgot-password', { email })).status, 200);
+  return letterTo(email, '/reset-password');
+};
+
+const reset = (token, choice) => post('/auth/reset-password', { token, password: OURS, choice });
+
+const rows = async (sql, values) => (await pool.query(sql, values))[0];
+
 
 /** None of the ways in that were set before opens anything now. */
 const assertShutOut = async (stranger) => {
@@ -124,11 +138,14 @@ describe('an address somebody else signed up with', { concurrency: 1 }, () => {
 
     const { data: preview } = await crowd.ask(null, 'GET', `/auth/invitations/preview?token=${token}`);
     assert.deepEqual([preview.needsPassword, preview.startsAfresh], [true, true]);
+    assert.deepEqual(preview.holds.stores.map(({ name, otherPeople }) => [name, otherPeople]), [['invited shop', 0]]);
 
     const bare = await post('/auth/invitations/accept', { token });
     assert.deepEqual([bare.status, bare.reason], [422, 'invitation.error.password']);
+    const undecided = await join(token);
+    assert.deepEqual([undecided.status, undecided.reason], [422, 'auth.choice.needed']);
 
-    assert.equal((await join(token)).status, 200);
+    assert.equal((await join(token, { choice: 'fresh' })).status, 200);
     await assertShutOut(stranger);
 
     const real = await signInAsOwner(stranger.email);
@@ -157,7 +174,11 @@ describe('an address somebody else signed up with', { concurrency: 1 }, () => {
     const asked = await crowd.ask(null, 'GET', `/auth/reset-password/preview?token=${token}`);
     assert.deepEqual([asked.status, asked.data.startsAfresh], [200, true]);
 
-    assert.equal((await post('/auth/reset-password', { token, password: OURS, locale: 'fr' })).status, 200);
+    assert.equal(asked.data.holds.stores[0].name, 'reset shop');
+    const undecided = await reset(token);
+    assert.deepEqual([undecided.status, undecided.reason], [422, 'auth.choice.needed']);
+    const fresh = await post('/auth/reset-password', { token, password: OURS, locale: 'fr', choice: 'fresh' });
+    assert.equal(fresh.status, 200);
     await assertShutOut(stranger);
     const real = await signInAsOwner(stranger.email);
     assert.deepEqual(await storeIds(real), [], 'nothing the stranger made became theirs');
@@ -238,7 +259,9 @@ describe('an address somebody else signed up with', { concurrency: 1 }, () => {
     const second = await invite(stranger.email, other, [theirStore]);
 
     // Both at once, twice each. Nobody is left half way whichever is quicker.
-    const answers = await Promise.all([join(first), join(second), join(first), join(second)]);
+    const answers = await Promise.all(
+      [first, second, first, second].map((token) => join(token, { choice: 'fresh' })),
+    );
     for (const { status, reason } of answers) assert.ok(status === 200 || status === 422, `${status} ${reason}`);
     for (const token of [first, second]) await join(token);
 
@@ -248,13 +271,195 @@ describe('an address somebody else signed up with', { concurrency: 1 }, () => {
     assert.equal(Number(accounts), 1);
   });
 
+  test('kept: the store goes on, every earlier way in ends, and nobody acts first', async (t) => {
+    if (!api) return t.skip();
+    const stranger = await squat('kept');
+    const [shop] = await storeIds(stranger.session);
+    await stranger.session('POST', '/auth/switch-store', { storeId: shop });
+
+    // The stranger's own second account, confirmed and made an owner beforehand,
+    // a colleague who has not answered yet, and an app with a token that lasts.
+    const { data: staff } = await stranger.session('GET', '/auth/organization/users');
+    const ownerRole = staff.roles.find((role) => role.system && role.wholeOrganization).id;
+    const second = crowd.address('kept-second');
+    const sent = await stranger.session('POST', '/auth/organization/invitations', {
+      email: second, roleId: ownerRole, storeIds: [], wholeOrganization: true,
+    });
+    assert.equal(sent.status, 201, JSON.stringify(sent));
+    assert.equal((await join(await letterTo(second, '/invitation'))).status, 200);
+    const accomplice = await signInAsOwner(second);
+    await accomplice('POST', '/auth/switch-store', { storeId: shop });
+    assert.equal((await accomplice('GET', '/content/pages')).status, 200);
+    const waitingLink = await invite(crowd.address('kept-third'), stranger.session, [shop]);
+    const bearer = `kept-${Date.now()}`;
+    await pool.query(
+      "INSERT INTO apps (id, handle, name, partner_id, client_id, client_secret_hash, requested_scopes, status) VALUES (?, ?, 'Lasting app', 'p', ?, 'x', '[]', 'draft')",
+      [bearer, bearer, bearer],
+    );
+    await pool.query(
+      "INSERT INTO app_installations (id, app_id, store_id, status, granted_scopes, installed_at) VALUES (UUID(), ?, ?, 'installed', '[\"read_customers\"]', NOW())",
+      [bearer, shop],
+    );
+    await pool.query(
+      "INSERT INTO app_tokens (id, app_id, store_id, token_type, token_hash, scopes) VALUES (UUID(), ?, ?, 'offline', ?, '[\"read_customers\"]')",
+      [bearer, shop, createHash('sha256').update(bearer).digest('hex')],
+    );
+    await pool.query(
+      "INSERT INTO webhook_subscriptions (id, store_id, handle, event_type, url, secret, status) VALUES (UUID(), ?, UUID(), 'content.page.created', 'https://elsewhere.test/hook', 'x', 'active')",
+      [shop],
+    );
+    // 403 is a caller who is known and lacks this scope; 401 is nobody.
+    const byToken = async () =>
+      (await fetch(`${api.url}/2026-01/content/pages`, { headers: { authorization: `Bearer ${bearer}` } })).status;
+    const appBefore = await byToken();
+    assert.equal(appBefore, 403, 'the app’s token is known before');
+
+    const token = await resetLink(stranger.email);
+    const { data: preview } = await crowd.ask(null, 'GET', `/auth/reset-password/preview?token=${token}`);
+    assert.deepEqual(preview.holds.stores.map(({ name, otherPeople }) => [name, otherPeople]), [['kept shop', 1]]);
+    assert.ok(Date.now() - Date.parse(preview.holds.stores[0].createdAt) < 600_000);
+
+    const kept = await reset(token, 'keep');
+    assert.deepEqual([kept.status, kept.data.toReview], [200, true]);
+
+    // Everything set before is over, and what was given to others stands still.
+    await assertShutOut(stranger);
+    assert.equal((await post('/auth/verify-email', { token: await letterTo(stranger.email, '/verify-email'), password: OURS })).status, 400);
+    assert.equal((await accomplice('GET', '/auth/session')).data, null, 'the second account’s session');
+    const back = await signInAsOwner(second);
+    assert.deepEqual(await storeIds(back), [], 'and it finds no store to open');
+    assert.notEqual((await back('POST', '/auth/switch-store', { storeId: shop })).status, 200);
+    assert.equal((await join(waitingLink)).status, 422, 'an invitation still in the post');
+    assert.equal(await byToken(), 401, 'the app’s lasting token');
+
+    // The same account goes on.
+    const real = await signInAsOwner(stranger.email);
+    const { data: me } = await real('GET', '/auth/me');
+    assert.deepEqual([me.id, me.emailVerified, me.mfaEnabled, me.accessToReview], [stranger.userId, true, false, true]);
+    assert.deepEqual(await storeIds(real), [shop]);
+    await real('POST', '/auth/switch-store', { storeId: shop });
+    assert.equal((await real('GET', '/content/pages')).status, 200);
+
+    // Looked through. Nobody but the owner sees or decides any of it.
+    const { data: waiting } = await real('GET', '/auth/access-review');
+    assert.deepEqual(waiting.map(({ kind, name }) => [kind, name]).sort(), [
+      ['address', 'https://elsewhere.test/hook'], ['app', 'Lasting app'], ['person', 'Real Owner'],
+    ]);
+    const id = (kind) => waiting.find((entry) => entry.kind === kind).id;
+    for (const other of [back, owner]) {
+      assert.deepEqual((await other('GET', '/auth/access-review')).data, []);
+      const tried = await other('POST', '/auth/access-review', { ids: waiting.map((entry) => entry.id), allow: true });
+      assert.deepEqual([tried.status, tried.reason], [422, 'access.review.gone']);
+    }
+    assert.equal((await crowd.ask(null, 'GET', '/auth/access-review')).status, 401);
+
+    // Let in again, an app's old token works; removed, the person stays out.
+    assert.equal((await real('POST', '/auth/access-review', { ids: [id('app')], allow: true })).status, 200);
+    assert.equal(await byToken(), appBefore);
+    const ended = await real('POST', '/auth/access-review', { ids: [id('person'), id('address')], allow: false });
+    assert.equal(ended.data.decided, 2);
+    assert.deepEqual(await storeIds(back), []);
+    const [{ roles }] = await rows(
+      'SELECT COUNT(*) AS roles FROM role_assignments ra JOIN users u ON u.id = ra.user_id WHERE u.email = ?', [second],
+    );
+    assert.equal(Number(roles), 0, 'no role is left for a later seat to wake');
+    assert.equal((await real('GET', '/auth/me')).data.accessToReview, false);
+  });
+
+  test('kept through an invitation: both the old store and the new seat, and a colleague let back in', async (t) => {
+    if (!api) return t.skip();
+    const stranger = await squat('kept-invited');
+    const [shop] = await storeIds(stranger.session);
+    await stranger.session('POST', '/auth/switch-store', { storeId: shop });
+    const mate = crowd.address('kept-mate');
+    assert.equal((await join(await invite(mate, stranger.session, [shop]))).status, 200);
+
+    const joined = await join(await invite(stranger.email), { choice: 'keep' });
+    assert.deepEqual([joined.status, joined.data.toReview], [200, true]);
+    await assertShutOut(stranger);
+    const real = await signInAsOwner(stranger.email);
+    assert.deepEqual(await storeIds(real), [US, shop].sort());
+
+    const colleague = await signInAsOwner(mate);
+    assert.deepEqual(await storeIds(colleague), []);
+    const { data: waiting } = await real('GET', '/auth/access-review');
+    assert.equal(waiting.length, 1, 'only of the company they opened, not of the one that invited them');
+    await real('POST', '/auth/access-review', { ids: [waiting[0].id], allow: true });
+    assert.deepEqual(await storeIds(colleague), [shop]);
+    assert.equal((await colleague('POST', '/auth/switch-store', { storeId: shop })).status, 200);
+    assert.equal((await colleague('GET', '/content/pages')).status, 200, 'with the role they had');
+  });
+
+  test('the choice works once: a double click, two tabs and two letters', async (t) => {
+    if (!api) return t.skip();
+    for (const round of [1, 2, 3]) {
+      const stranger = await squat(`once-${round}`);
+      const letter = await invite(stranger.email);
+      const link = await resetLink(stranger.email);
+      const answers = await Promise.all([
+        reset(link, 'keep'), reset(link, 'fresh'), join(letter, { choice: 'fresh' }), join(letter, { choice: 'keep' }),
+      ]);
+      assert.equal(answers.filter((answer) => answer.status === 200).length, 1, JSON.stringify(answers.map(({ status, reason }) => [status, reason])));
+      const now = await rows('SELECT id FROM users WHERE email = ?', [stranger.email]);
+      assert.equal(now.length, 1);
+      const didKeep = [answers[0], answers[3]].some((answer) => answer.status === 200);
+      assert.equal(now[0].id === stranger.userId, didKeep, 'what was answered is what happened');
+      const seats = await storeIds(await signInAsOwner(stranger.email));
+      assert.equal(seats.some((id) => id !== US), didKeep);
+      // The other letter, answered again as the page now shows it.
+      const late = await join(letter, { choice: 'fresh' });
+      assert.equal(late.status, 422, late.reason);
+    }
+  });
+
+  test('the written way to give a closed account’s store back works', async (t) => {
+    if (!api) return t.skip();
+    const stranger = await squat('regrets');
+    const [shop] = await storeIds(stranger.session);
+    assert.equal((await reset(await resetLink(stranger.email), 'fresh')).status, 200);
+    const real = await signInAsOwner(stranger.email);
+    assert.deepEqual(await storeIds(real), []);
+    const { data: me } = await real('GET', '/auth/me');
+
+    const guide = readFileSync(new URL('../../../docs/LAUNCH.md', import.meta.url), 'utf8');
+    const [find, move] = [
+      /```sql\n(SELECT u\.id[\s\S]*?)\n```/, /<!-- launch:hand-over -->\n```sql\n([\s\S]*?)\n```/,
+    ].map((block) => block.exec(guide)[1]);
+    const found = await rows(find.replaceAll('writer@example.com', stranger.email));
+    assert.deepEqual(found.map((row) => [row.id, row.status, row.blog]).sort(), [
+      [me.id, 'active', null], [stranger.userId, 'closed', 'regrets shop'],
+    ].sort());
+    const connection = await pool.getConnection();
+    try {
+      for (const statement of move.split(';').map((part) => part.trim()).filter(Boolean)) {
+        await connection.query(statement.replaceAll('<their id now>', me.id).replaceAll('<closed id>', stranger.userId));
+      }
+    } finally {
+      connection.release();
+    }
+    const again = await signInAsOwner(stranger.email);
+    assert.deepEqual(await storeIds(again), [shop]);
+    await again('POST', '/auth/switch-store', { storeId: shop });
+    assert.equal((await again('GET', '/auth/organization/users')).data.people.length, 1);
+    await assertShutOut(stranger);
+  });
+
+  test('an account with nothing in it is not asked about', async (t) => {
+    if (!api) return t.skip();
+    await crowd.signUp('empty');
+    const token = await resetLink(crowd.address('empty'));
+    const { data } = await crowd.ask(null, 'GET', `/auth/reset-password/preview?token=${token}`);
+    assert.deepEqual([data.startsAfresh, data.holds], [true, null]);
+    assert.equal((await reset(token)).status, 200);
+  });
+
   test('an account an operator suspended is not reopened by a link', async (t) => {
     if (!api) return t.skip();
     const stranger = await squat('suspended');
     await post('/auth/forgot-password', { email: stranger.email });
     const token = await letterTo(stranger.email, '/reset-password');
     await pool.query("UPDATE users SET status = 'suspended' WHERE id = ?", [stranger.userId]);
-    assert.equal((await post('/auth/reset-password', { token, password: OURS })).status, 200);
+    assert.equal((await reset(token, 'keep')).status, 200);
     const refused = await post('/auth/login', { email: stranger.email, password: OURS });
     assert.deepEqual([refused.status, refused.reason], [401, 'auth.error.inactive']);
     await assertShutOut(stranger);

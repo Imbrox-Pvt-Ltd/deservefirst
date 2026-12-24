@@ -7,7 +7,7 @@
  * Layer: tests.
  */
 
-import { startsAfresh } from '../../../dist/auth/domain/address-proof.js';
+import { settlementOf } from '../../../dist/auth/domain/address-proof.js';
 
 export const WRITE = ['store.read', 'content.read', 'content.manage'];
 export const PUBLISH = [...WRITE, 'content.publish'];
@@ -149,13 +149,15 @@ export function staffMemory(over = {}) {
       return seats.length;
     },
     // The rule is the domain's; the tables behind it are held over HTTP.
-    settleAccount: async (userId, given) => {
+    settleAccount: async (userId, given, _at, choice = null) => {
       const user = state.users.find((entry) => entry.id === userId);
       if (!user || user.status === 'closed') return null;
       const standing = standingOf(user);
-      if (standing.hasPassword && standing.emailConfirmed) return { userId, replaced: false };
+      const settlement = settlementOf(standing, choice, Boolean(user.holds));
+      const same = { userId, replaced: false, kept: settlement === 'keep', toReview: settlement === 'keep' };
+      if (settlement === 'confirmed' && standing.hasPassword && standing.emailConfirmed) return same;
       if (!given) return null;
-      const replaced = startsAfresh(standing);
+      const replaced = settlement === 'fresh';
       const theirs = replaced ? { id: newId(), email: user.email } : user;
       if (replaced) {
         Object.assign(user, { status: 'closed', email: `${user.id}@unconfirmed.invalid`, password: null });
@@ -170,7 +172,7 @@ export function staffMemory(over = {}) {
         status: 'active', confirmed: true, password: given.passwordHash, locale: given.locale,
         name: [given.firstName, given.lastName].filter(Boolean).join(' ') || null,
       });
-      return { userId: theirs.id, replaced };
+      return { ...same, userId: theirs.id, replaced };
     },
   };
 
@@ -178,6 +180,7 @@ export function staffMemory(over = {}) {
     records: () => records,
     exclusively: (_organizationId, body) => body(records),
     standingOf: async (userId) => standingOf(state.users.find((user) => user.id === userId)),
+    heldBy: async (userId) => state.users.find((user) => user.id === userId)?.holds ?? null,
     invitationOf: async (token) => {
       const seats = state.memberships.filter((m) => m.link === token.id);
       if (seats.length === 0) return null;

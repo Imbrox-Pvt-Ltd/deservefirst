@@ -30,22 +30,16 @@ import {
   notStoredId,
   presetHandle,
   presetOf,
+  type AddressChoice,
   type HeldRole,
   type StaffRole,
   type StaffSeat,
   type StaffStore,
 } from '../domain';
 import { settleAccount } from './address-proof.repository';
+import { heldRoles, permissionsOf, textOf } from './held-roles';
 
 type Row = Record<string, unknown>;
-
-const permissionsOf = (raw: unknown): readonly string[] => {
-  const list = typeof raw === 'string' ? (JSON.parse(raw || '[]') as unknown) : raw;
-  return Array.isArray(list) ? list.map(String) : [];
-};
-
-const textOf = (value: unknown): string | null =>
-  value === null || value === undefined || String(value).trim() === '' ? null : String(value);
 
 export class SqlStaffAccessRepository {
   constructor(
@@ -126,32 +120,8 @@ class OrganizationRecords implements StaffRecords {
     return rows.map((row) => ({ id: String(row.id), name: String(row.name ?? '') }));
   }
 
-  async rolesOf(userId?: string): Promise<readonly (HeldRole & { userId: string })[]> {
-    const held = this.ours('role_assignments', 'ra')
-      .select(
-        as(col('ra.user_id'), 'user_id'),
-        as(col('ra.store_id'), 'store_id'),
-        as(col('r.id'), 'role_id'),
-        as(col('r.name'), 'name'),
-        as(col('r.handle'), 'handle'),
-        as(col('r.system'), 'system'),
-        as(col('r.permissions'), 'permissions'),
-      )
-      .join('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
-      .whereNull('r.deleted_at')
-      // An operator's role lives in this table too, and is not this company's business.
-      .whereCondition(or(isNull(col('r.category')), compare(col('r.category'), '<>', 'platform')))
-      .orderBy('r.name', 'ASC');
-    if (userId) held.where('ra.user_id', userId);
-    return (await held.get()).map((row) => ({
-      userId: String(row.user_id),
-      roleId: String(row.role_id),
-      name: String(row.name ?? ''),
-      preset: presetOf(row.handle, String(row.name ?? '')),
-      system: Boolean(row.system),
-      storeId: textOf(row.store_id),
-      permissions: permissionsOf(row.permissions),
-    }));
+  rolesOf(userId?: string): Promise<readonly (HeldRole & { userId: string })[]> {
+    return heldRoles(this.query, this.organizationId, userId);
   }
 
   async seats(): Promise<readonly StaffSeat[]> {
@@ -452,11 +422,14 @@ class OrganizationRecords implements StaffRecords {
     }
   }
 
-  /** An invitation that never arrived, replaced by one that was sent since. */
+  /**
+   * An invitation that never arrived, replaced by one that was sent since. The
+   * same for access waiting to be looked through (`access-review.repository`).
+   */
   async replaceUndelivered(userId: string): Promise<void> {
     await this.ours('memberships')
       .where('user_id', userId)
-      .where('status', 'undelivered')
+      .whereIn('status', ['undelivered', 'paused'])
       .update({ status: 'revoked', deleted_at: now(), updated_at: now() });
   }
 
@@ -507,7 +480,8 @@ class OrganizationRecords implements StaffRecords {
     userId: string,
     given: NewCredentials | null,
     at: Date,
+    choice: AddressChoice | null,
   ): Promise<ProvenAccount | null> {
-    return settleAccount(this.query, userId, given, at, 'keep');
+    return settleAccount(this.query, userId, given, at, 'invitation', choice);
   }
 }

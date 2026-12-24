@@ -22,8 +22,15 @@ import { useState, useTransition } from 'react';
 import { PASSWORD_LIMITS, passwordProblem } from '@deservefirst/contracts';
 import { AuthShell, Banner, BlockStack, Button, Text, TextField, useTranslate } from '@deservefirst/ui';
 
-import { joinByInvitation, type InvitationOffer } from '../app/actions/auth';
+import type { InvitationOffer } from '../app/actions/auth';
+import {
+  acceptInvitation,
+  type AddressChoice as Choice,
+  type HeldThings,
+} from '../app/actions/confirm-address';
+import { signInUrl } from '../lib/auth-entry';
 import { roleLabel } from '../lib/staff-access';
+import { AddressChoice } from './auth/AddressChoice';
 import { PersonNameFields } from './auth/PersonNameFields';
 import { useAuthForm } from './auth/use-auth-form';
 
@@ -33,6 +40,7 @@ export function AcceptInvitation({
   email,
   needsPassword,
   startsAfresh = false,
+  holds = null,
   offer,
   brandName,
 }: {
@@ -43,6 +51,8 @@ export function AcceptInvitation({
   readonly needsPassword: boolean;
   /** Somebody signed up with this address and never confirmed it. */
   readonly startsAfresh?: boolean;
+  /** What is in that account, for its owner to keep or leave. */
+  readonly holds?: HeldThings | null;
   /** The stores and role behind the link, when they could be read. */
   readonly offer: InvitationOffer | null;
   readonly brandName: string;
@@ -53,6 +63,7 @@ export function AcceptInvitation({
   const [lastName, setLastName] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [choice, setChoice] = useState<Choice | null>(null);
   const [pending, startTransition] = useTransition();
   const form = useAuthForm(() => {
     setPassword('');
@@ -69,6 +80,10 @@ export function AcceptInvitation({
   const submit = () =>
     startTransition(async () => {
       form.clear();
+      if (holds && !choice) {
+        form.refuse('auth.choice.needed');
+        return;
+      }
       if (needsPassword && password !== confirm) {
         form.refuse('state.password.mismatch');
         return;
@@ -80,9 +95,13 @@ export function AcceptInvitation({
       }
 
       const joined = await form.ask(() =>
-        joinByInvitation({ token, ...(needsPassword ? { password, firstName, lastName } : {}) }),
+        acceptInvitation({ token, choice, ...(needsPassword ? { password, firstName, lastName } : {}) }),
       );
-      if (joined) router.replace(email ? `/lookup?email=${encodeURIComponent(email)}` : '/lookup');
+      if (!joined) return;
+      const next = signInUrl(joined.toReview ? '/account/access' : null);
+      router.replace(
+        email ? `${next}${next.includes('?') ? '&' : '?'}email=${encodeURIComponent(email)}` : next,
+      );
     });
 
   return (
@@ -122,7 +141,9 @@ export function AcceptInvitation({
           </Text>
         ) : null}
 
-        {startsAfresh ? (
+        {holds ? (
+          <AddressChoice holds={holds} value={choice} disabled={pending} onChange={setChoice} />
+        ) : startsAfresh ? (
           <Banner tone="info" title={t('auth.startsAfresh.title')}>
             {t('auth.startsAfresh.why')}
           </Banner>

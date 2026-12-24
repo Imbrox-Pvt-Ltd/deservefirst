@@ -26,7 +26,8 @@ import type { StoreId } from '@deservefirst/contracts';
 
 export type AppStatus = 'draft' | 'published' | 'suspended';
 export type AppDistribution = 'public' | 'custom';
-export type InstallationStatus = 'installed' | 'uninstalled';
+/** `paused`: allowed once, and waiting for the store's owner to look at it (`AccessReviewService`). */
+export type InstallationStatus = 'installed' | 'paused' | 'uninstalled';
 
 /**
  * Online tokens act as the person who authorised them and expire; offline
@@ -488,7 +489,8 @@ export function permissionsForScopes(
 }
 
 const INSTALL_TRANSITIONS: Record<InstallationStatus, readonly InstallationStatus[]> = {
-  installed: ['uninstalled'],
+  installed: ['paused', 'uninstalled'],
+  paused: ['installed', 'uninstalled'],
   // Reinstalling is allowed and is a fresh consent — the merchant is asked
   // again, so an old grant cannot come back with them.
   uninstalled: ['installed'],
