@@ -481,10 +481,10 @@ mysql --defaults-extra-file=/etc/blog/backup.cnf \
 gunzip -c "$B/database.sql.gz" | mysql --defaults-extra-file=/etc/blog/backup.cnf blog_restore
 tar -xzf "$B/files.tar.gz" -C "$R/data"
 # The copy's own settings: another database, other folders, another port, and no email.
-sed -e 's#^\(DATABASE_URL=.*\)/blog$#\1/blog_restore#' -e "s#=/var/lib/blog/#=$R/data/#" \
+sed -e 's#^\(DATABASE_URL=.*\)/blog\([?].*\)\{0,1\}$#\1/blog_restore\2#' -e "s#=/var/lib/blog/#=$R/data/#" \
   -e 's#^API_PORT=.*#API_PORT=4100#' -e '/^SMTP_/d' "$B/platform.env" > "$R/platform.env"
 echo 'MAIL_TRANSPORT=disabled' >> "$R/platform.env"
-grep -q '/blog_restore$' "$R/platform.env"
+grep -qE '^DATABASE_URL=.*/blog_restore([?]|$)' "$R/platform.env"
 chown -R blog:blog "$R" && chmod 600 "$R/platform.env"
 ```
 
