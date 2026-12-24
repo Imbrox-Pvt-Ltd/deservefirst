@@ -2528,7 +2528,6 @@ export const EN: Catalogue = {
   'themes.library.publishNobody': 'Your store is private and has no password, so nobody will see the theme yet.',
   'themes.library.publishPrivate': 'Your store is private, so only people with its password will see the theme.',
   'themes.editor.window': 'Edit {name}',
-  'themes.editor.active': 'Active',
   'themes.editor.inspector': 'Preview inspector',
   'themes.editor.expand': 'Show the blocks of {name}',
   'themes.editor.collapse': 'Hide the blocks of {name}',

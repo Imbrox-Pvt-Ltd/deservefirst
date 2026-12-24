@@ -44,6 +44,9 @@ export const LAYOUT = `
 .te-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 8px; border-block-end: 1px solid ${color('border')}; background: ${color('surface')}; }
 .te-bar > * { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .te-bar > :last-child { justify-content: flex-end; }
+.te-status { white-space: nowrap; }
+.te-status__short { display: none; }
+@media (max-width: 1399px) { .te-status__long { display: none; } .te-status__short { display: inline; } }
 @media (max-width: 1099px) { .te-bar { display: flex; flex-wrap: wrap; } .te-bar > * { flex-wrap: wrap; } }
 .te-tool { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 32px; height: 32px; padding: 0 6px; border: 0; border-radius: 8px; background: transparent; color: ${color('text')}; font: inherit; font-weight: 500; cursor: pointer; }
 .te-tool:hover { background: ${color('surfaceHover')}; }

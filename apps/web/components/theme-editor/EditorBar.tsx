@@ -89,7 +89,7 @@ export function EditorBar({
           </Text>
           <Glyph name="open" />
         </ActionMenu>
-        <Badge tone={live ? 'success' : undefined}>{t(live ? 'themes.editor.active' : 'themes.library.draft')}</Badge>
+        <Badge tone={live ? 'success' : undefined}>{t(live ? 'themes.live' : 'themes.library.draft')}</Badge>
         <div style={{ width: 220 }}>
           <Select
             size="slim"
@@ -107,9 +107,13 @@ export function EditorBar({
       </div>
 
       <div>
-        <span role="status">
+        <span role="status" className="df-visually-hidden">
+          {status}
+        </span>
+        <span aria-hidden="true" className="te-status">
           <Text as="span" tone="subdued" variant="bodySm">
-            {status}
+            <span className={dirty ? 'te-status__long' : undefined}>{status}</span>
+            {dirty ? <span className="te-status__short">{t('kit.saveBar.short')}</span> : null}
           </Text>
         </span>
         <Tool label={t('themes.editor.inspector')} pressed={inspecting} onClick={onInspect}>

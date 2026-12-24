@@ -42,7 +42,7 @@ Size: S1 broken, S2 clearly different, S3 detail. Who: store unless named.
 | T22 | Market menu, themes library (Discover themes), theme versions and updates, assistant | Not in this release |
 | T23 | Automatic redirection, spam protection switches, crawler access, trusted domains, hreflang switch | No such settings exist in our API; a switch that writes nowhere is worse |
 | T24 | Copy and paste of sections and blocks | V in SC [sections]. Duplicate covers most of it |
-| T25 | Status word | Settled: Active in the editor, Live on Themes, as the help page of each says ([editor], [add]) |
+| T25 | Status word | Live in the editor and on Themes, decided by the lead: one word for one thing. V SC says Active in the editor [editor] |
 | T26 | Keys while the preview has the focus | They go to the page inside the frame. Click the bar or the list first |
 | T27 | Import | SC has Choose File and then Upload. Ours uploads as soon as a file is chosen |
 
