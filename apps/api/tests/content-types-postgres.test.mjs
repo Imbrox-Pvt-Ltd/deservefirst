@@ -32,7 +32,7 @@ import { skipNote } from './stack.mjs';
 const database = String(process.env.DF_TEST_PG_DATABASE ?? '').trim();
 const skip = !database && skipNote('Postgres database', 'DF_TEST_PG_DATABASE');
 const SCHEMA = 'content_types_check';
-const TABLES = ['blog_posts', 'blogs', 'content_address_moves', 'metaobject_definitions', 'metaobject_entries', 'pages', 'url_redirects'];
+const TABLES = ['blog_posts', 'blogs', 'content_address_moves', 'earlier_handles', 'metaobject_definitions', 'metaobject_entries', 'pages', 'url_redirects'];
 const entities = [contentManifest, storefrontManifest].flatMap((manifest) => manifest.entities.map((entity) => ({ entity, manifest })));
 
 const psql = (sql) =>
@@ -194,4 +194,24 @@ test('Postgres finds content for the theme editor, and records by the names sett
     assert.deepEqual([...(await idsNamed(query, 's1', kind, [name, 'nobody/here'])).keys()], [name]);
     assert.equal((await idsNamed(query, 's2', kind, [name])).size, 0);
   }
+});
+
+test('Postgres records the handle an entry gives up, and finds the entry by it', { skip }, async () => {
+  const picker = new SqlEditorContent(query, 's1');
+  const any = { of: null, record: null, fits: null, kinds: [], entryType: null };
+  const entries = new SqlEntryRepository(executor, postgresDialect);
+  const rename = (id, handle) =>
+    inStore(async () => {
+      const entry = await entries.findById(id);
+      return entries.update({ ...entry, handle, version: entry.version + 1 }, entry.version, entry.handle);
+    });
+  const id = [...(await idsNamed(query, 's1', 'entry', ['shown/b'])).values()][0];
+  await rename(id, 'b-later');
+  await rename(id, 'b-now');
+  await rename(id, 'b-now');
+  assert.equal(psql("SELECT string_agg(was, ',' ORDER BY was) FROM earlier_handles WHERE store_id = 's1' AND kind = 'entry'"), 'b,b-later');
+  assert.deepEqual([...(await idsNamed(query, 's1', 'entry', ['shown/b', 'shown/b-later', 'shown/b-now', 'kept/b-later']))].filter(([, found]) => found === id).map(([name]) => name).sort(), ['shown/b', 'shown/b-later', 'shown/b-now']);
+  assert.equal((await idsNamed(query, 's2', 'entry', ['shown/b'])).size, 0);
+  assert.deepEqual((await picker.resolve('entry', { ...any, of: 'shown' }, ['b', 'a'])).map(({ handle, now }) => [handle, now]), [['b', 'b-now'], ['a', undefined]]);
+  assert.equal((await picker.sample('shown', 'b')).handle, 'b-now');
 });

@@ -5,8 +5,8 @@
  */
 
 export interface EarlierHandle {
-  readonly kind: 'blog' | 'article' | 'page' | 'menu';
-  /** The blog a post was in: its handle is unique only there. */
+  readonly kind: 'blog' | 'article' | 'page' | 'menu' | 'entry';
+  /** The blog a post was in, or the type an entry is of: its handle is unique only there. */
   readonly scope?: string;
   readonly was: string;
   readonly subjectId: string;

@@ -98,8 +98,10 @@ appears only inside source URLs. The reference was read on its public pages on t
 - **A connected setting** is stored as the words a theme would write, `{{ metaobject.title.value }}`,
   with its fixed value beside it under `<setting>:fixed`. The kind of the setting decides how the value
   is printed, never what the field holds. A field that is empty, gone, private or of another kind
-  leaves the fixed value. A setting that names a page, a post or a blog follows a rename; one that
-  names an entry does not yet, and the editor says that the entry is missing.
+  leaves the fixed value. A setting that names a page, a post, a blog or an entry follows a rename:
+  the old handle is kept in `earlier_handles`, for an entry in the transaction that saves the new one.
+  Whoever has a handle today is meant by it, before anybody who had it earlier. Themes name a type by
+  its key, which never changes, so a type may be renamed and moved freely.
 - **Import** always shows a preview, and writes nothing until it is confirmed. One import can be undone
   as a whole while its entries are unchanged.
 - **Address clashes** are checked both ways: page handles, their translations and type addresses. A

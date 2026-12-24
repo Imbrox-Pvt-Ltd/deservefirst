@@ -20,6 +20,7 @@ import {
   type ResourceMatch,
 } from '../domain';
 import { LIVE_ENTRY, TYPE_OF_ENTRY } from './sql-custom-data';
+import { entriesOnceNamed } from './sql-setting-names';
 
 type Row = Record<string, unknown>;
 
@@ -61,7 +62,24 @@ export class SqlEditorContent {
   async resolve(type: ContentPickType, pick: ContentPick, names: readonly string[]): Promise<readonly ResourceMatch[]> {
     if (names.length === 0) return [];
     const found = new Map((await this.named(type, pick, names)).map((match) => [match.handle, match]));
-    return names.flatMap((name) => found.get(name) ?? []);
+    if (type !== 'entry') return names.flatMap((name) => found.get(name) ?? []);
+
+    // Renamed since: answered under the name the setting holds, as pages and posts are.
+    const full = (name: string) => (pick.of === null ? name : `${pick.of}/${name}`);
+    const missing = names.filter((name) => !found.has(name));
+    const once = await entriesOnceNamed(this.query, this.storeId, missing.map(full));
+    const now = new Map(
+      missing.flatMap((name) => {
+        const entry = once.get(full(name));
+        return entry ? [[name, pick.of === null ? `${name.split('/')[0]}/${entry.handle}` : entry.handle] as const] : [];
+      }),
+    );
+    const renamed = now.size === 0 ? [] : await this.named(type, pick, [...now.values()]);
+    return names.flatMap((name) => {
+      const match = found.get(name) ?? renamed.find(({ handle }) => handle === now.get(name));
+      if (!match) return [];
+      return match.handle === name ? [match] : [{ ...match, handle: name, now: match.handle }];
+    });
   }
 
   private named(type: ContentPickType, pick: ContentPick, names: readonly string[]): Promise<readonly ResourceMatch[]> {
@@ -210,7 +228,11 @@ export class SqlEditorContent {
       .where('e.handle', handle)
       .whereNull('e.deleted_at')
       .first();
-    if (!row) return null;
+    if (!row) {
+      const name = `${type}/${handle}`;
+      const once = (await entriesOnceNamed(this.query, this.storeId, [name])).get(name);
+      return once && once.handle !== handle ? this.sample(type, once.handle) : null;
+    }
     const settings = {
       hasPages: flag(row.has_pages),
       address: typeof row.address === 'string' ? row.address : null,

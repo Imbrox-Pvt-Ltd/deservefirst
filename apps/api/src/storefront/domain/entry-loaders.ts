@@ -68,9 +68,12 @@ export function entryLoaders(
     readAhead: ((kind: FollowedKind, ids: readonly string[]) => followed[kind].ahead(ids)) as never,
     referencesCut: (() => { budget.cut = true; }) as never,
     contentTypeNamed: (async (type: string) => (await data.contentTypeNamed?.(type)) ?? null) as never,
-    entryNamed: (async (typeId: string, handle: string) => {
+    entryNamed: (async (typeId: string, handle: string, type: string) => {
       const entry = await data.entryAt?.(typeId, handle);
-      return entry ? (entries.holding([entry])[0] ?? null) : null;
+      if (entry) return entries.holding([entry])[0] ?? null;
+      // Renamed since the theme was written. A draft that has the handle today is not shown by it.
+      const id = (await data.idsNamed?.('entry', [`${type}/${handle}`]))?.values().next().value;
+      return id === undefined ? null : ((await entries([id]))[0] ?? null);
     }) as never,
     entriesOfType: (async (typeId: string, order: EntryOrder, limit: number, offset: number) => {
       const found = data.entriesOf?.(typeId, { order, limit, offset });

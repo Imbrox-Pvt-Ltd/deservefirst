@@ -3,13 +3,14 @@
  * The theme editor and custom content over HTTP: what its pickers offer, a
  * template previewed on a chosen entry, a setting connected to a field and
  * published, and what a visitor sees when the field, the entry or the type is
- * taken away.
+ * renamed or taken away.
  * Layer: tests.
  */
 
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
+import { createMysqlPool } from '../dist/core/database/mysql-executor.js';
 import { askerOf, merchantOf } from './hostile-theme.mjs';
 import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
 
@@ -51,6 +52,7 @@ const visit = async (path) => {
 };
 
 const SECTION = `[one {{ section.settings.heading }}|{{ section.settings.other }}|{{ section.settings.dish.name }}|{% for one in section.settings.dishes %}{{ one.name }},{% endfor %}]
+(by handle {{ metaobjects.${DISH}.tart.name }})
 {% schema %}${JSON.stringify({
     name: 'One',
     settings: [
@@ -150,6 +152,108 @@ test('an entry of another store, a draft and a type closed to themes never show'
   assert.match(await visit(`/pages/${dish.settings.address}/pie`), /^SIDE\|/);
   await ok('PATCH', `/content/metaobject-definitions/${other.id}`, { version: other.version, settings: { ...other.settings, onStorefront: false } });
   assert.match(await visit(`/pages/${dish.settings.address}/pie`), /^Before\|/);
+});
+
+/** Renamed without a redirect: a theme follows all the same. */
+const renamed = async (entry, handle, more = {}) =>
+  ok('PATCH', `/content/metaobjects/${entry.id}`, { version: entry.version, handle, createRedirect: false, ...more });
+/** What a visitor gets of the entry a theme calls `tart`: by a connected setting, a picker, a list and Liquid. */
+const shown = async (at = dish.settings.address) => {
+  const { status, body } = await ask('acme-us.localhost', `/pages/${at}/soup`);
+  assert.equal(status, 200, body.slice(0, 200));
+  const [, one, byHandle] = /\[one ([\s\S]*?)\]\s*\(by handle ([\s\S]*?)\)/.exec(body);
+  return [...one.split('|').filter((_, index) => index !== 1), byHandle];
+};
+const TART = { heading: `{{ metaobjects.${DISH}.tart.name.value }}`, 'heading:fixed': 'Before', dish: 'tart', dishes: ['tart', 'soup'] };
+const GONE = ['Before', '', 'Soup,', ''];
+
+test('a renamed entry is followed by settings, connected settings, Liquid, the picker and the preview', { skip }, async () => {
+  let tart = await entryOf(dish, { name: 'Tart' }, { handle: 'tart' });
+  await published(TART);
+  const everywhere = ['Tart', 'Tart', 'Tart,Soup,', 'Tart'];
+  assert.deepEqual(await shown(), everywhere);
+
+  tart = await renamed(tart, 'cake');
+  assert.deepEqual(await shown(), everywhere);
+  assert.equal((await ask('acme-us.localhost', `/pages/${dish.settings.address}/tart`)).status, 404, 'an address is not a setting: that takes a redirect');
+  tart = await renamed(tart, 'gateau');
+  assert.deepEqual(await shown(), everywhere, 'renamed twice');
+  assert.deepEqual((await pick({ type: 'entry', of: DISH, handles: 'tart,soup' })).map(({ handle, now }) => [handle, now]), [['tart', 'gateau'], ['soup', undefined]]);
+  assert.deepEqual((await pick({ type: 'entry', handles: `${DISH}/cake` })).map(({ handle, now }) => [handle, now]), [[`${DISH}/cake`, `${DISH}/gateau`]]);
+  assert.match((await opened({ resource: 'tart' })).preview.url, /\/gateau\b/);
+
+  // Whoever has the name today is meant by it, and a draft shows nothing.
+  const next = await entryOf(dish, { name: 'Another' }, { handle: 'tart', status: 'draft' });
+  assert.deepEqual(await shown(), GONE);
+  await ok('PATCH', `/content/metaobjects/${next.id}`, { version: next.version, status: 'published' });
+  assert.deepEqual(await shown(), ['Another', 'Another', 'Another,Soup,', 'Another']);
+  await ok('DELETE', `/content/metaobjects/${next.id}`);
+  assert.deepEqual(await shown(), everywhere, 'and when it is gone, the one from before');
+  await ok('DELETE', `/content/metaobjects/${tart.id}`);
+  assert.deepEqual(await shown(), GONE);
+});
+
+test('an entry keeps its handle when the old one cannot be recorded', { skip }, async () => {
+  const kept = await entryOf(dish, { name: 'Kept' }, { handle: 'kept' });
+  const pool = await createMysqlPool(api.database);
+  await pool.query('RENAME TABLE earlier_handles TO earlier_handles_away');
+  try {
+    const answer = await owner.admin('PATCH', `/content/metaobjects/${kept.id}`, { version: kept.version, handle: 'moved' });
+    assert.equal(answer.status, 500);
+  } finally {
+    await pool.query('RENAME TABLE earlier_handles_away TO earlier_handles');
+    await pool.end();
+  }
+  const after = await ok('GET', `/content/metaobjects/${kept.id}`);
+  assert.deepEqual([after.handle, after.version], ['kept', kept.version]);
+  assert.equal((await renamed(kept, 'moved')).handle, 'moved');
+  await ok('DELETE', `/content/metaobjects/${kept.id}`);
+});
+
+test('a type whose name and address change is the same type to a theme', { skip }, async () => {
+  const tart = await entryOf(dish, { name: 'Tart' }, { handle: 'tart' });
+  const { version } = await ok('GET', `/content/metaobject-definitions/${dish.id}`);
+  dish = await ok('PATCH', `/content/metaobject-definitions/${dish.id}`, { version, name: 'Course', settings: { ...dish.settings, address: `course-${run}` } });
+  assert.equal(dish.type, DISH);
+  assert.deepEqual(await shown(`course-${run}`), ['Tart', 'Tart', 'Tart,Soup,', 'Tart']);
+  assert.deepEqual(await handles({ type: 'entry', of: DISH, handles: 'tart' }), ['tart']);
+  assert.match((await opened({ resource: 'tart' })).preview.url, new RegExp(`/course-${run}/tart\\b`));
+  await ok('DELETE', `/content/metaobjects/${tart.id}`);
+});
+
+/**
+ * Waits for cms/types-apps, which holds the import of entries (lane G) and the
+ * bulk edits of lane B: `/content/bulk-edits` and `/content/entry-imports`.
+ * Set to false once that branch is merged here.
+ */
+const WAITS = 'waits for the bulk edits and the import of cms/types-apps';
+
+test('a bulk edit and an import keep a renamed entry where a theme finds it', { skip: skip || WAITS }, async () => {
+  let tart = await renamed(await entryOf(dish, { name: 'Tart' }, { handle: 'tart' }), 'cake');
+  await published(TART);
+  await ok('POST', '/content/bulk-edits', { kind: 'entry', action: 'set', items: [{ id: tart.id, version: tart.version }], field: 'name', value: 'By bulk edit' });
+  assert.deepEqual(await shown(), ['By bulk edit', 'By bulk edit', 'By bulk edit,Soup,', 'By bulk edit']);
+
+  const settled = async (id) => {
+    for (const end = Date.now() + 60_000; Date.now() < end; await new Promise((resolve) => setTimeout(resolve, 200))) {
+      const now = await ok('GET', `/content/entry-imports/${id}/detail`);
+      if (!now.busy) return now;
+    }
+    throw new Error('the import did not finish');
+  };
+  const imported = async (csv) => {
+    const seen = await settled((await ok('POST', `/content/metaobject-definitions/${dish.id}/imports`, { csv, fileName: 'dishes.csv' })).id);
+    await ok('POST', `/content/entry-imports/${seen.id}/confirm`, { version: seen.version });
+    return settled(seen.id);
+  };
+  assert.equal((await imported('handle,name\ncake,By import\n')).updatedRows, 1);
+  assert.deepEqual(await shown(), ['By import', 'By import', 'By import,Soup,', 'By import']);
+
+  // An import finds entries by the handle they have now, so the old one makes a new entry.
+  assert.equal((await imported('handle,name,status\ntart,New,published\n')).createdRows, 1);
+  assert.deepEqual(await shown(), ['New', 'New', 'New,Soup,', 'New']);
+  tart = await ok('GET', `/content/metaobjects/${tart.id}`);
+  assert.equal(tart.handle, 'cake');
 });
 
 test('an entry that is deleted leaves the page standing', { skip }, async () => {

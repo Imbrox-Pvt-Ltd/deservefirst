@@ -143,7 +143,8 @@ export interface EntryRepository {
   /** Takes the key out of every entry of the type, and out of their saved versions. */
   eraseValues(definitionId: string, key: string): Promise<void>;
   insert(entry: MetaobjectEntry): Promise<MetaobjectEntry>;
-  update(entry: MetaobjectEntry, expectedVersion: number): Promise<MetaobjectEntry>;
+  /** `was` is the handle it had. One that this changes is recorded with it. */
+  update(entry: MetaobjectEntry, expectedVersion: number, was?: string | null): Promise<MetaobjectEntry>;
   softDelete(id: string): Promise<void>;
 }
 
@@ -1474,7 +1475,7 @@ export class MetaobjectService {
 
     // Taking an entry down must work whatever an earlier version let it hold.
     if (patch.values) await this.assertReferencesHere(definition, next.values, entry.values, actor);
-    const saved = await this.store(definition, next, () => this.entries.update(next, expectedVersion));
+    const saved = await this.store(definition, next, () => this.entries.update(next, expectedVersion, entry.handle));
 
     const wasVisible = this.isLive(entry);
     const what = entryIdentity(definition, saved);

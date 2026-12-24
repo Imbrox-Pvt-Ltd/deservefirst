@@ -1,6 +1,6 @@
 /**
  * Content · infrastructure/sql-earlier-handles.ts
- * What a blog, post, page or menu used to be called.
+ * What a blog, post, page, menu or entry used to be called.
  *
  * A theme names these by handle, in files nobody can rewrite for every theme a
  * store has. So a rename leaves the old handle here, and a theme that still
@@ -23,16 +23,24 @@ export class SqlEarlierHandles implements EarlierHandlesPort {
     this.query = new Query(executor, dialect, { storeScopedTables: ['earlier_handles'] });
   }
 
-  async remember({ kind, scope = '', was, subjectId }: EarlierHandle): Promise<void> {
-    // One record at a time answers to a name, and the last to give it up is it.
-    await this.query
-      .table('earlier_handles')
-      .where('kind', kind)
-      .where('scope', scope)
-      .where('was', was)
-      .delete();
-    await this.query
-      .table('earlier_handles')
-      .insert([{ id: randomUUID(), kind, scope, was, subject_id: subjectId }]);
+  remember(earlier: EarlierHandle): Promise<void> {
+    return recordEarlierHandle(this.query, earlier);
   }
+}
+
+/** Through a transaction when the rename is written in one. */
+export async function recordEarlierHandle(
+  query: Query,
+  { kind, scope = '', was, subjectId }: EarlierHandle,
+): Promise<void> {
+  // One record at a time answers to a name, and the last to give it up is it.
+  await query
+    .table('earlier_handles')
+    .where('kind', kind)
+    .where('scope', scope)
+    .where('was', was)
+    .delete();
+  await query
+    .table('earlier_handles')
+    .insert([{ id: randomUUID(), kind, scope, was, subject_id: subjectId }]);
 }

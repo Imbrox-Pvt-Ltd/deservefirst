@@ -24,6 +24,8 @@ import { Query, col, compare, exists, jsonHas, jsonWithout, now } from '../../..
 import { randomUUID } from 'node:crypto';
 import type { PageRevision } from '../application';
 import { snapshotFrom } from './field-snapshot';
+import { recordEarlierHandle } from './sql-earlier-handles';
+import { StaleWriteError } from '../../../core/entity-toolkit';
 import { requireStoreContext } from '../../../core/tenant-context';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
@@ -554,6 +556,28 @@ export class SqlEntryRepository
       display_name: entity.displayName,
       search_text: entity.searchText,
     };
+  }
+
+  /** Every write that must stand or fall together with the entry's own. */
+  private readonly withItsPast = new Query(this.executor, this.dialect, { storeScopedTables: ['earlier_handles', 'metaobject_entries'] });
+
+  /**
+   * `was` is the handle the entry had. When this save changes it, the old one is
+   * recorded in the same transaction: a theme that says it finds the entry still.
+   */
+  override async update(entry: MetaobjectEntry, expectedVersion: number, was = entry.handle): Promise<MetaobjectEntry> {
+    if (was === entry.handle) return super.update(entry, expectedVersion);
+    return this.withItsPast.transaction(async (tx) => {
+      const affected = await tx
+        .table(this.tableName)
+        .where('id', entry.id)
+        .where('version', expectedVersion)
+        .whereNull('deleted_at')
+        .update({ ...(this.toColumns(entry) as Record<string, never>), version: entry.version, updated_at: now() });
+      if (affected === 0) throw new StaleWriteError(this.resource.name, entry.id, expectedVersion, entry.version);
+      if (was) await recordEarlierHandle(tx, { kind: 'entry', scope: entry.definitionId, was, subjectId: entry.id });
+      return entry;
+    });
   }
 
   /**
