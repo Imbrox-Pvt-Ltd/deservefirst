@@ -25,11 +25,13 @@ import type {
   MetaobjectDefinitionDto,
   MetaobjectEntryDto,
   MetaobjectFieldDto,
+  ProductTranslationsDto,
 } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { ReadOnlyNote, useRefusalText, type Refusal } from './content/SaveFrame';
 import { TypeFieldRow } from './content-types/TypeFieldRow';
 import { TypeSettingsCard } from './content-types/TypeSettingsCard';
+import { TypeTranslations } from './content-types/TypeTranslations';
 import { ErasedFields, type ErasedFieldDto } from './custom-fields/ErasedFields';
 import { HiddenFields, type HiddenFieldDto } from './custom-fields/HiddenFields';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
@@ -52,6 +54,10 @@ import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
  */
 const seedFieldName = (position: number) => `Field ${position}`;
 
+/** One that is to be shown on a later day is not visible yet. */
+const statusOf = ({ status, publishedAt }: MetaobjectEntryDto) =>
+  status === 'published' && publishedAt !== null && new Date(publishedAt).getTime() > Date.now() ? 'scheduled' : status;
+
 export interface MetaobjectDefinitionDetailProps {
   readonly handle: string;
   readonly definition: MetaobjectDefinitionDto;
@@ -73,6 +79,8 @@ export interface MetaobjectDefinitionDetailProps {
   /** Fields that were taken away and still hold values. */
   readonly hidden?: readonly HiddenFieldDto[];
   readonly erased?: readonly ErasedFieldDto[];
+  /** Its names in the store's other languages. Null when they could not be read. */
+  readonly translations?: ProductTranslationsDto | null;
 }
 
 export function MetaobjectDefinitionDetail({
@@ -84,6 +92,7 @@ export function MetaobjectDefinitionDetail({
   contentTypes,
   hidden = [],
   erased = [],
+  translations = null,
   listTemplates = null,
   canDefine,
   canAdd,
@@ -309,6 +318,9 @@ export function MetaobjectDefinitionDetail({
           />
         ) : null}
         <ErasedFields erased={erased} />
+        {definition.settings.translatable && translations ? (
+          <TypeTranslations definition={definition} translations={translations} readOnly={!canDefine || held !== null} />
+        ) : null}
 
         <Card padding="0">
           <Box padding="400" borderBlockEndWidth="025" borderColor="border">
@@ -336,8 +348,8 @@ export function MetaobjectDefinitionDetail({
                     </Button>
                     <Text as="span" tone="subdued" variant="bodySm">{entry.handle}</Text>
                   </BlockStack>
-                  <Badge tone={entry.status === 'published' ? 'success' : 'info'}>
-                    {t(`metaobject.status.${entry.status}`)}
+                  <Badge tone={statusOf(entry) === 'published' ? 'success' : 'info'}>
+                    {t(`metaobject.status.${statusOf(entry)}`)}
                   </Badge>
                 </InlineStack>
               </Box>
