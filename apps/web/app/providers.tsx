@@ -20,6 +20,11 @@ import {
   useColorScheme,
 } from '@deservefirst/ui';
 
+import { giveActionsAnId } from '../lib/once-id';
+
+// Before any screen can send an action.
+if (typeof window !== 'undefined') giveActionsAnId(window);
+
 /**
  * Split from `Providers` because it has to be INSIDE ColorSchemeProvider to
  * read the resolved scheme, and the design system's provider is what applies

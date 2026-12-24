@@ -9,6 +9,9 @@
  * Layer: web/lib (server only).
  */
 
+import { Kept } from './kept';
+import { digest, stillFor, type KeptFor } from './kept-for';
+
 export type UploadOutcome =
   | { readonly state: 'underWay' }
   /** The API was never given the whole file, so sending it again is safe. */
@@ -16,36 +19,36 @@ export type UploadOutcome =
   | { readonly state: 'answered'; readonly answer: string; readonly status: number }
   | { readonly state: 'notKnown' };
 
-const KEPT_MS = 10 * 60 * 1000;
-const MOST = 5_000;
+const NOT_KNOWN: UploadOutcome = { state: 'notKnown' };
+/** A file's description is about a thousand. A theme's list of warnings can be long. */
+const LARGEST = 256 * 1024;
 /** Longer than the API is waited for. */
 const LONGEST_MS = 12 * 60 * 1000;
 
 export class UploadOutcomes {
-  private readonly known = new Map<string, { outcome: UploadOutcome; until: number }>();
-  private readonly most: number;
-  private readonly now: () => number;
+  private readonly kept = new Kept<{ readonly by: KeptFor; readonly outcome: UploadOutcome }>({
+    // More than one drop of files brings.
+    each: 300,
+    eachBytes: 1024 * 1024,
+    all: 5_000,
+    allBytes: 16 * 1024 * 1024,
+    forMs: 10 * 60 * 1000,
+  });
 
-  constructor(most = MOST, now: () => number = Date.now) {
-    this.most = most;
-    this.now = now;
+  set(by: KeptFor, id: string, outcome: UploadOutcome): void {
+    const bytes = outcome.state === 'answered' ? outcome.answer.length : 0;
+    this.kept.set(by.person, digest(by.place, id), { by, outcome: bytes > LARGEST ? NOT_KNOWN : outcome }, {
+      bytes: bytes > LARGEST ? 0 : bytes,
+      atWork: outcome.state === 'underWay',
+    });
   }
 
-  /** `person` is whoever sends it: nobody can ask about another's upload. */
-  set(person: string, id: string, outcome: UploadOutcome): void {
-    const key = `${person}:${id}`;
-    this.known.delete(key);
-    // The longest without news go first, and those still under way come back when they end.
-    for (const [old, { until }] of this.known) {
-      if (this.known.size < this.most && until > this.now()) break;
-      this.known.delete(old);
-    }
-    const lasts = outcome.state === 'underWay' ? Number.POSITIVE_INFINITY : this.now() + KEPT_MS;
-    this.known.set(key, { outcome, until: lasts });
+  get size(): number {
+    return this.kept.size;
   }
 
-  get(person: string, id: string): UploadOutcome {
-    return this.seen(person, id) ?? { state: 'notKnown' };
+  get(by: KeptFor, id: string): UploadOutcome {
+    return this.seen(by, id) ?? NOT_KNOWN;
   }
 
   /**
@@ -54,17 +57,17 @@ export class UploadOutcomes {
    * A browser that finds a kept connection closed sends the request again by
    * itself, body and all. The copy waits here for the first one to end.
    */
-  async ended(person: string, id: string, everyMs = 250): Promise<UploadOutcome | null> {
+  async ended(by: KeptFor, id: string, everyMs = 250): Promise<UploadOutcome | null> {
     for (const giveUp = Date.now() + LONGEST_MS; ; await new Promise((resolve) => setTimeout(resolve, everyMs))) {
-      const found = this.seen(person, id);
+      const found = this.seen(by, id);
       if (found?.state !== 'underWay') return found;
-      if (Date.now() > giveUp) return { state: 'notKnown' };
+      if (Date.now() > giveUp) return NOT_KNOWN;
     }
   }
 
-  private seen(person: string, id: string): UploadOutcome | null {
-    const found = this.known.get(`${person}:${id}`);
-    return found && found.until > this.now() ? found.outcome : null;
+  private seen(by: KeptFor, id: string): UploadOutcome | null {
+    const found = this.kept.get(by.person, digest(by.place, id));
+    return found && stillFor(found.by, by) ? found.outcome : null;
   }
 }
 
