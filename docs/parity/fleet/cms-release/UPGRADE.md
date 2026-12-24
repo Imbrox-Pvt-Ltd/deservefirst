@@ -128,6 +128,9 @@ about since is public again, and one an operator switched off stays off.
   Settings, Apps once. Apps already installed keep what they were given. A
   personal (online) token now carries only what its person holds at that moment,
   and nothing once they are removed or suspended.
+- **Your own apps.** `PATCH …/seo` changes only the fields it is sent. One that is
+  left out now stays as it is; to empty it, send it as `""` or `null`, and a
+  checkbox as `false`.
 - **Menus.** New stores get a main menu and a footer menu. Existing stores do
   not: add menus with the handles `main-menu` and `footer` under Content, Menus.
   Until then the Folio theme shows Home and the main blog.
