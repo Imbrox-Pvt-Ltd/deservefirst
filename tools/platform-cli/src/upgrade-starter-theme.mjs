@@ -89,15 +89,15 @@ export const SHIPPED = {
     '85c4ee8fc578f4ba9874c794155e9424fd9a768a',
     'eb0adfe52c2b26b13322c77ad428e2776c63d0bc',
   ],
-  'snippets/comments.liquid': ['136bdf327e8a70319e8925cb49ad1bd1b9e09470'],
   'snippets/comments.liquid': [
+    '136bdf327e8a70319e8925cb49ad1bd1b9e09470',
     '04986823393b3b77ce1993584486da99670cc0db',
   ],
   'snippets/contact-form.liquid': [
     '4b886a74c79ba4362a62272d1f2774db0c92a475',
   ],
-  'snippets/form-messages.liquid': ['cf88edb105f13b42c9580ddf13d74f4754382be8'],
   'snippets/form-messages.liquid': [
+    'cf88edb105f13b42c9580ddf13d74f4754382be8',
     '83b3f5db564ffc118f54940f752cceee23a26f7c',
   ],
   'snippets/post-card.liquid': ['e58a83d805bad51052e919e35f55621fc55a39aa'],
