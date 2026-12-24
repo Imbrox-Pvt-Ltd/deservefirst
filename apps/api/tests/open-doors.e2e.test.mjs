@@ -50,16 +50,17 @@ describe('doors that are open to everybody', { skip: !API && 'needs API_TEST_URL
       return keys;
     };
     const turn = async (enabled) =>
-      assert.equal((await owner('PUT', '/platform/store-modules/catalog', { enabled })).status, 200);
+      assert.equal((await owner('PUT', '/platform/store-modules/orders', { enabled })).status, 200);
 
     // What may be in here at all is decided in `store-settings.test.mjs`.
+    // Nothing else needs orders, so it can be switched off alone.
     await turn(true);
     const all = await read();
-    assert.ok(all.includes('defaultWeightUnit'), all.join());
+    assert.ok(all.includes('requestPrefix'), all.join());
     await turn(false);
     const without = await read();
     assert.ok(without.length > 0);
-    assert.deepEqual(all.filter((key) => !without.includes(key)), ['continueSellingWhenOutOfStock', 'defaultWeightUnit']);
+    assert.deepEqual(all.filter((key) => !without.includes(key)), ['quoteValidityDays', 'requestPrefix']);
 
     for (const path of ['settings', 'effective-settings']) {
       assert.equal((await run.ask(null, 'GET', `/platform/${path}`)).status, 401, path);
