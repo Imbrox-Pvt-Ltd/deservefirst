@@ -342,15 +342,17 @@ import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
 import {
+  CleaningLine,
   DrawingLine,
   FileDelivery,
   MAX_LEFT_BEHIND,
   FileService,
   createServingGate,
+  cleanStored,
   withCurrentVersions,
   type UsageSource,
 } from './modules/files/application';
-import { DEFAULT_MAX_VIDEO_BYTES, MAX_FILE_BYTES } from './modules/files/domain';
+import { DEFAULT_MAX_VIDEO_BYTES, MAX_FILE_BYTES, TYPES_TO_CLEAN } from './modules/files/domain';
 import { publicFileUrl, storageConfigFromEnv, type StorageConfig } from './modules/files/config';
 import {
   LocalStorageProvider,
@@ -363,6 +365,7 @@ import {
   createStorageProvider,
   registerStorageProvider,
   usageSpecsFrom,
+  waitsForCleaning,
 } from './modules/files/infrastructure';
 import { checkoutManifest } from './modules/checkout/checkout.manifest';
 import { RequestService } from './modules/orders/application';
@@ -404,6 +407,7 @@ const JOB_WORK: Readonly<
       entryImports: EntryImportService;
       fieldIndex: SqlFieldIndex;
       removeLeftBehind: () => Promise<unknown>;
+      cleanStoredFiles: () => Promise<unknown>;
     }) => StoreWork
   >
 > = {
@@ -477,6 +481,19 @@ const JOB_WORK: Readonly<
         .where('status', '<>', 'removed')
         .get(),
     run: removeLeftBehind,
+  }),
+  /** Files uploaded before uploads were cleaned of positions and camera details. */
+  'files.clean-stored': ({ query, cleanStoredFiles }) => ({
+    due: () =>
+      query
+        .table<{ store_id: string }>('files', { scope: 'none' })
+        .distinct()
+        .select('store_id')
+        .whereNull('deleted_at')
+        .whereIn('mime_type', [...TYPES_TO_CLEAN])
+        .whereCondition(waitsForCleaning())
+        .get(),
+    run: cleanStoredFiles,
   }),
   /** The same two steps for posts whose own date has arrived. */
   'content.announce-scheduled-posts': ({ query, blogPostService }) => ({
@@ -960,6 +977,18 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
 
   const identity = new SqlIdentityRepository(executor, dialect);
 
+  /** What cleaning a store's stored files needs: for the job, and for a file somebody asks for. */
+  const cleaningFor = (storeId: string) => ({
+    storeId: storeId as StoreId,
+    files: new SqlFileRepository(executor, storeId, dialect),
+    storage: storageProvider,
+    spool: uploadSpool,
+    // eslint-disable-next-line no-console
+    warn: (message: string, error: unknown) => console.warn(message, error),
+    stopping: () => jobs.stopping,
+  });
+  const cleaningLine = new CleaningLine(cleaningFor);
+
   /** The public file route, and the one place that decides whether it answers. */
   const fileDelivery = new FileDelivery(
     storageProvider,
@@ -989,6 +1018,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           compute,
         ),
     }),
+    (storeId, key) => cleaningLine.ask(storeId, key),
   );
 
   /**
@@ -3130,6 +3160,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves, entryImports, fieldIndex,
           removeLeftBehind: () =>
             makeFileService(String(requireStoreContext('files.remove-left-behind').storeId)).removeLeftBehind(),
+          cleanStoredFiles: () => cleanStored(cleaningFor(String(requireStoreContext('files.clean-stored').storeId))),
         }), {
           isSuspended: isStoreSuspended,
           isAvailable: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, moduleId),

@@ -19,10 +19,15 @@ const PUBLISHER = { userId: null, canPublish: true };
 const png = (width, height, tail = '') => {
   const head = Buffer.alloc(33);
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head);
+  head.writeUInt32BE(13, 8);
   head.write('IHDR', 12);
   head.writeUInt32BE(width, 16);
   head.writeUInt32BE(height, 20);
-  return Buffer.concat([head, Buffer.from(tail)]);
+  if (tail === '') return head;
+  const data = Buffer.alloc(12 + tail.length);
+  data.writeUInt32BE(tail.length);
+  data.write(`IDAT${tail}`, 4);
+  return Buffer.concat([head, data]);
 };
 
 function setup({ quota = null, usage = [] } = {}) {
@@ -54,6 +59,7 @@ function setup({ quota = null, usage = [] } = {}) {
     },
     async softDelete(id) { rows.delete(id); },
     async markBytes() {},
+    async markUnclean() {},
     async list({ ids } = {}) { return [...rows.values()].filter((row) => !ids?.in || ids.in.includes(row.id)); },
     async totalBytes() { return [...rows.values()].reduce((sum, row) => sum + row.sizeBytes, 0); },
   };
@@ -117,7 +123,7 @@ test('a rename changes the name and nothing an address depends on', async () => 
 
 test('the quota counts what a replacement gives back', async () => {
   const one = png(1, 1).length;
-  const { service } = setup({ quota: one + 10 });
+  const { service } = setup({ quota: one + 20 });
   const file = await service.upload({ name: 'a.png', body: png(1, 1) });
   await assert.rejects(service.upload({ name: 'b.png', body: png(1, 1) }), /no room/);
   await service.replace(file.id, png(2, 2, '12345'), undefined, PUBLISHER);

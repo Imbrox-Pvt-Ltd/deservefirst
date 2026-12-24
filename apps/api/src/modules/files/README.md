@@ -61,6 +61,30 @@ It has not been run against a real bucket.
 4. Both halves of an address are checked before a path or a key is built
    (`domain/object-path.ts`).
 
+## What a camera writes beside the picture
+
+A phone writes the place, its serial number, its owner's name and a small copy
+of the uncropped picture into every photograph. No public address gives any of it
+away. It is taken out of the file as it stands (`core/media`), so nothing is
+encoded again; the way up and the colour profile stay.
+
+- **At upload**, so the original is never kept, and a large file is read once and
+  not for every reader.
+- **Before anything is sent**, for files stored earlier. The first request for one
+  also stores it clean. `files.clean-stored` does the rest: a store has up to 15
+  seconds a minute. A changed file has a new version, so pages name a new address.
+
+A copy that a browser or a CDN took before that stays where it is for up to a
+year, under the old address. Purge `/files` at the CDN once after the upgrade.
+
+| File | What goes |
+|---|---|
+| JPEG, PNG, WebP, GIF | Everything but the picture, its colours, its movement and the way up |
+| AVIF | Notes and small copies. One that cannot be followed is refused, and not sent |
+| MP4, MOV | Notes, and tracks of measurements such as a camera's position |
+| WebM, PDF, MP3 | **Nothing.** The same for captions inside a film, where a drone may write its position |
+| Pictures in a theme | As above, when sent. The theme's own copy stays as it is |
+
 ## Large files
 
 Video may be up to 1 GB; every other file 20 MB, because it has to be held in

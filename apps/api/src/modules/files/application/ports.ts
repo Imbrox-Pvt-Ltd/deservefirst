@@ -73,4 +73,9 @@ export interface SpooledFile {
 
 export interface UploadSpool {
   receive(source: AsyncIterable<Buffer>, limitBytes: number): Promise<SpooledFile>;
+  /**
+   * The same film without what its camera noted, written over where it lies;
+   * null when its index is too large to check.
+   */
+  clean(file: SpooledFile): Promise<SpooledFile | null>;
 }

@@ -5,6 +5,7 @@
  * Layer: application.
  */
 
+export * from './clean-stored';
 export * from './current-addresses';
 export * from './drawing-line';
 export * from './file-delivery';

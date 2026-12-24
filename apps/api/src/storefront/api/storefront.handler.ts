@@ -199,6 +199,7 @@ import { randomUUID } from 'node:crypto';
 import { contentTypePath } from '@deservefirst/contracts';
 
 import { EMPTY_SEO } from '../../core/entity-toolkit';
+import { withoutPrivateParts } from '../../core/media';
 import { platformContext, storefrontContext, withRequestContext } from '../../core/tenant-context';
 import type {
   CachedPage,
@@ -3802,6 +3803,10 @@ export class StorefrontHandler {
     if (bytes === null) return text(404, 'Not found');
 
     const decided = assetResponseFor(themePath, versioned);
+    // A photograph packed with a theme says where it was taken like any other.
+    const type = decided.contentType;
+    const body = type.startsWith('image/') ? withoutPrivateParts(type, bytes) : bytes;
+    if (!body) return text(404, 'Not found');
 
     return {
       status: 200,
@@ -3813,7 +3818,7 @@ export class StorefrontHandler {
           ? {}
           : { 'content-disposition': 'attachment' }),
       },
-      body: bytes,
+      body,
       // Cached by the URL alone: an asset does not vary on anything, and its
       // path is the whole of its identity.
       cacheKey: themePath,
