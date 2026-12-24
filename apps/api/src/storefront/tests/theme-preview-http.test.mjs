@@ -120,3 +120,19 @@ test('the editor is told which limit a page ran into, and visitors are not', asy
   assert.match(await asked(257, 'preview_token=good'), /"cut":\[\]/);
   assert.doesNotMatch(await asked(257, ''), /"cut"/);
 });
+
+test('a previewed page says again what it was, when the editor asks', async () => {
+  const { body } = await site({ suffix: 'fields', people: 257 }).get('/pages/about', 'preview_token=good&design_mode=1');
+  const script = /<script[^>]*data-theme-preview>([\s\S]*)<\/script>/.exec(String(body))[1];
+  const told = [];
+  const heard = [];
+  const parent = { postMessage: (message) => told.push(message) };
+  const window = { parent, scrollTo() {}, addEventListener: (type, run) => type === 'message' && heard.push(run) };
+  const document = { addEventListener() {}, body: { append() {} }, createElement: () => ({ style: {}, setAttribute() {} }), getElementById: () => null };
+  new Function('window', 'document', 'location', 'sessionStorage', script)(window, document, { pathname: '/pages/about' }, { getItem: () => null });
+  const ask = (source) => heard.forEach((run) => run({ source, data: { source: 'theme-editor', type: 'ask' } }));
+  ask({});
+  assert.equal(told.length, 1, 'only the editor around it is answered');
+  ask(parent);
+  assert.deepEqual(told.map(({ type, referencesCut }) => [type, referencesCut]), [['ready', ['perPage']], ['ready', ['perPage']]]);
+});

@@ -125,8 +125,16 @@ function browserSide(settings: {
     'position:absolute;z-index:2147483647;pointer-events:none;border:2px solid #0b6bcb;display:none';
   document.body.append(mark);
 
+  const tell = (): void =>
+    window.parent.postMessage({ source: 'theme-preview', type: 'ready', path: location.pathname, referencesCut: settings.cut }, '*');
+
   window.addEventListener('message', (event: any) => {
     if (event.source !== window.parent || event.data?.source !== 'theme-editor') return;
+    // A quick page is ready before the editor listens, so the editor asks again.
+    if (event.data.type === 'ask') {
+      tell();
+      return;
+    }
     const section = document.getElementById(settings.prefix + event.data.sectionId);
     const target = event.data.blockId
       ? (section?.querySelector(`[data-block-id="${CSS_escape(event.data.blockId)}"]`) ?? section)
@@ -155,5 +163,5 @@ function browserSide(settings: {
   const before = sessionStorage.getItem(place);
   if (before) window.scrollTo(0, Number(before));
   window.addEventListener('pagehide', () => sessionStorage.setItem(place, String(window.scrollY)));
-  window.parent.postMessage({ source: 'theme-preview', type: 'ready', path: location.pathname, referencesCut: settings.cut }, '*');
+  tell();
 }

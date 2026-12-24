@@ -42,6 +42,24 @@ test('the note names each limit that was reached, with its own number', async ()
   assert.doesNotMatch(text(), /referencesCut/);
 });
 
+test('a page that was ready before the editor listened is asked again', async () => {
+  const said = [];
+  const inside = { postMessage: (message) => said.push(message) };
+  const kind = Object.getPrototypeOf(document.createElement('iframe'));
+  Object.defineProperty(kind, 'contentWindow', { configurable: true, get: () => inside });
+  try {
+    leave = await mount(element(PreviewPane, {
+      preview: { url: 'https://shop.test/', needs: null, hidden: false }, createUrl: null, revision: 1,
+      device: 'desktop', busy: false, selection: null, onPick: () => {},
+    }));
+    assert.deepEqual(said, [{ source: 'theme-editor', type: 'ask' }]);
+    await act(() => window.emit('message', { source: inside, data: { source: 'theme-preview', type: 'ready', referencesCut: ['depth'] } }));
+    assert.ok(text().includes(`${NOTE}.depth `));
+  } finally {
+    delete kind.contentWindow;
+  }
+});
+
 test('every limit has its sentence in English and French', () => {
   for (const words of [EN, FR]) {
     for (const limit of Object.keys(FOLLOWED_REFERENCES)) assert.match(words[`${NOTE}.${limit}`] ?? '', /\{max\}/, limit);

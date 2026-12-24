@@ -88,6 +88,11 @@ export function PreviewPane({
     return () => window.removeEventListener('message', listen);
   }, [onPick, point]);
 
+  useEffect(() => {
+    // The page may have said it is ready before this could hear it. The question holds nothing private.
+    frame.current?.contentWindow?.postMessage({ source: 'theme-editor', type: 'ask' }, '*');
+  }, [preview.url]);
+
   if (!preview.url) {
     return preview.needs ? (
       <EmptyState
