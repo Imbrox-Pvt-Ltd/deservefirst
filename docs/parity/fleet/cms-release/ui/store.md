@@ -19,7 +19,7 @@ Size: S1 broken, S2 clearly different, S3 detail. Who: store unless named.
 | E8 | Editor, list | V Rename, duplicate a section or a block [sections] | No rename, no copy of a block | S2 | repaired |
 | E9 | Theme files | A name in the theme's file is kept | Dropped by the first save of an uploaded theme | S1 | repaired |
 | E10 | Editor, settings | V Remove section and Remove block are at the foot of the settings [sections] | Only in the row's menu | S3 | repaired |
-| E11 | Editor, settings | Rich text is written with buttons (U in detail) | The markup itself in a box | S2 | waits for blog: a smaller toolbar in the shared editor |
+| E11 | Editor, settings | Rich text is written with buttons (U in detail) | The markup itself in a box | S2 | repaired, with the smaller toolbars |
 | E12 | Editor, settings | Radio and text alignment show their options side by side (U in detail) | Drop-downs | S3 | repaired |
 | E13 | Editor, templates | V Create template sits in the template menu [templates] | A button beside the menu | S3 | repaired |
 | E14 | Editor | V The editor is a screen of its own, without the menu [measure, section 6] | Inside the admin's frame, which left 60 % of the width | S2 | repaired |
@@ -28,7 +28,10 @@ Size: S1 broken, S2 clearly different, S3 detail. Who: store unless named.
 | E17 | Editor, settings | Nothing is chosen after a section was removed or undone | An empty settings sheet stayed open | S3 | repaired |
 | T4 | Themes | V The live theme has a picture [measure, section 6] | None | S2 | repaired: the page itself, drawn small |
 | T5 | Themes | V The publish question says so when the store is private [publish] | Only a notice above the page | S3 | repaired |
+| E18 | Editor | The browser's tab names the screen | Only the brand | S3 | repaired |
+| E19 | Editor | V The editor's window holds nothing else [measure, section 6] | Account notices above it | S2 | repaired: they stay on every other page |
 | P1 | Preferences | V Store access; Social sharing image and SEO in one group: title, description, image [preferences] | Two cards with other headings | S2 | repaired |
+| P2 | Preferences | V One floating save bar [measure, 5.6] | Save at the top right | S2 | repaired; password and message keep a button of their own, because the change closes or opens the store by itself |
 
 ## Left out
 
