@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import {
+  Banner,
   BlockStack,
   Box,
   Card,
@@ -28,6 +29,7 @@ import {
 } from '@deservefirst/ui';
 
 import type { DashboardWidgetDto } from '../lib/types';
+import { useStoreClock } from './StoreTime';
 
 export interface DashboardProps {
   readonly handle: string;
@@ -37,7 +39,8 @@ export interface DashboardProps {
    * which do not greet anybody.
    */
   readonly storeName?: string;
-  readonly widgets: readonly DashboardWidgetDto[];
+  /** Null when they could not be read, which is not a store without any. */
+  readonly widgets: readonly DashboardWidgetDto[] | null;
   /**
    * The other slots are titled for what they show, as KEYS (**B82-028**).
    *
@@ -54,9 +57,11 @@ export interface DashboardProps {
   readonly notice?: ReactNode;
 }
 
-export function Dashboard({ handle, storeName, widgets, titleKey, subtitleKey, notice }: DashboardProps) {
+export function Dashboard({ handle, storeName, widgets: given, titleKey, subtitleKey, notice }: DashboardProps) {
   const router = useRouter();
   const t = useTranslate();
+
+  const widgets = given ?? [];
 
   /**
    * Split by kind rather than rendered in one grid: a checklist is full width
@@ -73,7 +78,9 @@ export function Dashboard({ handle, storeName, widgets, titleKey, subtitleKey, n
     >
       <BlockStack gap="400">
         {notice}
-        {widgets.length === 0 ? (
+        {given === null ? (
+          <Banner tone="critical">{t('dashboard.failed')}</Banner>
+        ) : widgets.length === 0 ? (
           <Card>
             <Box padding="500">
               <BlockStack gap="200">
@@ -138,18 +145,13 @@ function SetupGuide({
   if (steps.length > 0 && done === steps.length) return null;
 
   return (
-    <Card>
+    <Card
+      padding="0"
+      title={t(widget.label)}
+      description={widget.unavailable ? t('dashboard.unavailable') : t('setup.progress', { done, total: steps.length })}
+    >
       <Box padding="400">
         <BlockStack gap="300">
-          <BlockStack gap="100">
-            <Text as="h2" variant="headingMd">{t(widget.label)}</Text>
-            <Text as="p" tone="subdued" variant="bodySm">
-              {widget.unavailable
-                ? t('dashboard.unavailable')
-                : t('setup.progress', { done, total: steps.length })}
-            </Text>
-          </BlockStack>
-
           <BlockStack gap="200">
             {steps.map((step) => (
               <InlineStack key={step.id} gap="300" blockAlign="start" wrap={false}>
@@ -196,8 +198,9 @@ function cardWords(t: Translator, widget: DashboardWidgetDto, part: 'label' | 'd
 
 function Widget({ widget, onOpen }: { widget: DashboardWidgetDto; onOpen?: () => void }) {
   const t = useTranslate();
+  const { locale } = useStoreClock();
   return (
-    <Card>
+    <Card padding="0">
       <Box padding="400">
         <BlockStack gap="200">
           <Text as="h3" variant="headingSm" tone="subdued">{cardWords(t, widget, 'label')}</Text>
@@ -208,7 +211,7 @@ function Widget({ widget, onOpen }: { widget: DashboardWidgetDto; onOpen?: () =>
             <Text as="p" tone="critical" variant="bodySm">{t('dashboard.unavailable')}</Text>
           ) : (
             <InlineStack gap="200" blockAlign="baseline">
-              <Text as="p" variant="heading2xl">{format(widget)}</Text>
+              <Text as="p" variant="heading2xl">{format(widget, t, locale)}</Text>
             </InlineStack>
           )}
 
@@ -231,9 +234,9 @@ function Widget({ widget, onOpen }: { widget: DashboardWidgetDto; onOpen?: () =>
   );
 }
 
-function format(widget: DashboardWidgetDto): string {
+function format(widget: DashboardWidgetDto, t: Translator, locale: string): string {
   const value = widget.value ?? 0;
-  if (widget.format === 'percent') return `${Math.round(value * 100)}%`;
-  if (widget.format === 'duration') return `${value} days`;
-  return new Intl.NumberFormat('en-US').format(value);
+  if (widget.format === 'percent') return new Intl.NumberFormat(locale, { style: 'percent' }).format(value);
+  if (widget.format === 'duration') return t(value === 1 ? 'dashboard.day' : 'dashboard.days', { count: value });
+  return new Intl.NumberFormat(locale).format(value);
 }
