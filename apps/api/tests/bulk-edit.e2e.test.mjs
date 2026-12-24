@@ -106,6 +106,9 @@ test('a field is set on many entries, and what could not be is told one by one',
   }]);
   assert.deepEqual(succeeded.sort(), [entries[0].id, entries[2].id].sort());
   assert.deepEqual(failed.map(({ id, reason }) => [id, reason]), [[entries[1].id, 'content.error.changedSince'], ['nobody', 'content.error.gone']]);
+  // Deleting asks for no version anywhere else; here it is what somebody saw, or nothing.
+  const unseen = (await bulk(owner, 'entry', 'delete', [entries[1]])).data;
+  assert.deepEqual([unseen.succeeded, unseen.failed[0].reason], [[], 'content.error.changedSince']);
   const five = await listed(type.id, stars(5));
   assert.deepEqual([five.names, five.matching], [['A', 'C'], 2]);
   assert.deepEqual(five.entries.map(({ values }) => values.note), ['Kept', 'Kept']);
