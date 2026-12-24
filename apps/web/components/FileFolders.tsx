@@ -229,11 +229,14 @@ export function MoveFiles({
         {folders === null ? (
           error ? null : <Spinner size="small" accessibilityLabel={t('files.loading')} />
         ) : (
-          <fieldset className="df-foldertree">
-            <legend>{t('files.folder.destination')}</legend>
-            {row(null, t('files.title'), 0)}
-            {asTree(folders, folderIds).map(({ folder, depth }) => row(folder.id, folder.name, depth))}
-          </fieldset>
+          // The block is for WebKit, which counts the legend twice in a column.
+          <div>
+            <fieldset className="df-foldertree">
+              <legend>{t('files.folder.destination')}</legend>
+              {row(null, t('files.title'), 0)}
+              {asTree(folders, folderIds).map(({ folder, depth }) => row(folder.id, folder.name, depth))}
+            </fieldset>
+          </div>
         )}
         {making ? (
           <TextField

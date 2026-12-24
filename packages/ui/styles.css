@@ -3353,6 +3353,21 @@ select.df-input {
   gap: 4px 8px;
 }
 
+/*
+ * The question over a group of answers. In a column WebKit counts a legend's
+ * line twice, until something in the group is drawn again: the first press on a
+ * dialog's button took the focus out of the group, the dialog shrank, and the
+ * button left the mouse. A legend that floats is a line like any other.
+ */
+fieldset > legend {
+  float: left;
+  width: 100%;
+}
+
+fieldset > legend + * {
+  clear: both;
+}
+
 /* A place to drop one file, with the button that does the same. */
 .df-choices {
   min-width: 0;
@@ -3385,7 +3400,9 @@ select.df-input {
   overflow-y: auto;
 }
 
+/* Stays in sight over a long list, so it cannot float: its fieldset stands in a block instead. */
 .df-foldertree legend {
+  float: none;
   padding: 0 0 8px;
 }
 
