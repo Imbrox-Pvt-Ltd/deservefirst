@@ -62,7 +62,11 @@ export function EntryIndex({ handle, definition, connection, search, list, views
       name: key, label: name, type, description, contentTypeId: contentTypeId ?? null,
     })),
   });
-  const shown = useMemo(() => list.fields.filter(showsInCell).slice(0, FIELD_COLUMNS), [list]);
+  const shown = useMemo(() => {
+    // The field that names an entry is the first column already.
+    const naming = `${ENTRY_FIELD_PREFIX}${definition.displayNameKey}`;
+    return list.fields.filter((field) => field.token !== naming && showsInCell(field)).slice(0, FIELD_COLUMNS);
+  }, [list, definition.displayNameKey]);
 
   const columns: DeclaredColumn[] = [
     { field: 'displayName', label: 'metaobjects.column.name', defaultVisible: true, sortable: true },

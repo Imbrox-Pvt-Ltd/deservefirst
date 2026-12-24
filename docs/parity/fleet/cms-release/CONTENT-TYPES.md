@@ -149,6 +149,45 @@ Permissions: entries are written with `content.manage`, shown or hidden with `co
 are written and deleted with `content.definitions.manage`. Deleting a type needs `?entries=` with the
 number of entries it has.
 
+### Lists by field and bulk edit, as built
+
+- A save, its index rows and its references are one transaction. A build of the index takes the row of
+  its list in `content_index_runs` alone; saves share it. A build stops and goes on where it was, 200
+  entries at a time, and lists say "being prepared" until it is done.
+- `typeChanged` takes that row before the type is written, as a save does. The other order can deadlock.
+- A second try for a taken address (`writeNamed`) stays outside the transaction: Postgres ends a
+  transaction at the first refused insert.
+- A list first asks the index for at most 2,000 matching records. Few are named in the query; many are
+  walked in the order asked for. Totals are exact.
+- Bulk edit answers for each item. What is live or scheduled is refused without `content.publish`, and
+  so is an item that changed after the list was opened.
+- The first column names an entry, so the field that names it has no column of its own.
+
+### Lists by field, measured
+
+100,000 entries with 7 filterable fields beside a store of 50, pages of 50, 40 runs each, on a
+development machine at a load of 7 to 11. Milliseconds, 50th / 95th percentile, total included:
+
+| List | MySQL | Postgres |
+|---|---|---|
+| By name | 18 / 20 | 13 / 15 |
+| One condition | 25 / 27 | 21 / 47 |
+| One condition, sorted by another field | 25 / 28 | 20 / 23 |
+| Three conditions, sorted | 41 / 44 | 26 / 29 |
+| Published, one condition, sorted (24,998 found) | 92 / 108 | 23 / 56 |
+| Draft, one condition, sorted (8,335 found) | 170 / 191 | **359 / 562** |
+
+Building the index took 121 s on MySQL and 80 s on Postgres, in 500 parts of at most 2.0 s. Changing
+the type answered in 0.14 s. The index of the 100,000 entries takes 790 MB on MySQL, against 128 MB for
+the entries. Only one list misses the target: drafts with one condition on Postgres, 764 ms at the 95th percentile
+without the total. It is the worst case on purpose. In this data every draft begins with one of two
+words late in the alphabet, so a walk by name passes 62,653 values before the first 50 drafts. Each
+value costs one or two lookups. Drafts spread evenly were not measured.
+
+Released as it is: this release runs on MySQL, where every list measured meets the target. A status beside
+each indexed value should shorten the walk, but publishing an entry would then rewrite its index rows. To
+be looked at again when Postgres is used for real.
+
 ## 5. Migrations
 
 | Number | Holds |
@@ -168,6 +207,7 @@ number of entries it has.
    filterable value, written in the same transaction as the record. Proof: 100,000 entries in one store
    beside a small store, on MySQL and Postgres, query plans kept. Proposed target: under 200 ms at the
    95th percentile.
+   Measured on 2026-12-24, see "Lists by field, measured" below.
 2. **Pages with many references.** At most 256 different records on a page, 4 levels deep, loaded in
    batches. Proof: a page at the limit; proposed ceiling of 20 queries.
 3. **Merchant patterns.** Linear-time engine, patterns up to 200 characters, imports off the main thread.
