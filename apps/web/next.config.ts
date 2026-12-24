@@ -10,6 +10,9 @@ import type { NextConfig } from 'next';
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // No screen uses the framework's picture resizer, and left on it answers
+  // anybody at /_next/image with a native decoder behind it. Off is a 404.
+  images: { unoptimized: true },
   transpilePackages: ['@deservefirst/ui', '@deservefirst/contracts', '@deservefirst/config'],
   // The design system is reached only through @deservefirst/ui (§8.1), so that
   // is the package worth optimising imports for. It earns its keep: the login

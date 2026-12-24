@@ -9,6 +9,7 @@ export * from './aggregate-repository';
 export * from './database-unavailable';
 export * from './joined-work';
 export * from './lost-lock';
+export * from './mysql-address';
 export * from './mysql-executor';
 export * from './schema-builder';
 export * from './write-watch';

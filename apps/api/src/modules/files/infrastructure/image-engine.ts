@@ -23,12 +23,24 @@ interface Pipeline {
   resize(options: Record<string, unknown>): Pipeline;
   flatten(options: { background: string }): Pipeline;
   toFormat(format: string, options: Record<string, unknown>): Pipeline;
+  timeout(options: { seconds: number }): Pipeline;
   toBuffer(): Promise<Buffer>;
 }
 type Library = ((body: Buffer, options: Record<string, unknown>) => Pipeline) & {
   concurrency(threads: number): number;
   cache(enabled: boolean): unknown;
+  block(options: { operation: readonly string[] }): void;
+  unblock(options: { operation: readonly string[] }): void;
 };
+
+/**
+ * The only decoders a stranger's bytes may reach. The library picks one by
+ * looking at the bytes, whatever the file is called, and it carries more: SVG,
+ * TIFF and GIF among them, each a parser nobody here asked for.
+ */
+const DECODERS = ['Jpeg', 'Png', 'Webp', 'Heif'].map((name) => `VipsForeignLoad${name}`);
+/** Ordinary copies take well under one. Past this the original is served. */
+const LONGEST_SECONDS = 20;
 
 function findLibrary(): Library | null {
   const here = createRequire(__filename);
@@ -55,6 +67,8 @@ export function createImageEngine(library: Library | null = findLibrary()): Imag
   // One thread and no retained buffers: the API shares its machine.
   library.concurrency(1);
   library.cache(false);
+  library.block({ operation: ['VipsForeignLoad'] });
+  library.unblock({ operation: DECODERS });
 
   return {
     async resize(
@@ -70,7 +84,7 @@ export function createImageEngine(library: Library | null = findLibrary()): Imag
         width: (turned ? stored.height : stored.width) ?? 1,
         height: (turned ? stored.width : stored.height) ?? 1,
       };
-      let image = open().rotate();
+      let image = open().timeout({ seconds: LONGEST_SECONDS }).rotate();
 
       const { width, height } = variant;
       if (width !== null && height !== null && variant.padColor !== null) {
