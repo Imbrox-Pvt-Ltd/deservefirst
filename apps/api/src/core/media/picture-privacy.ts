@@ -215,6 +215,8 @@ function png(body: Buffer): Kept {
 const WEBP_KNOWN = new Set(['VP8 ', 'VP8L', 'VP8X', 'ALPH', 'ANIM', 'ANMF', 'ICCP']);
 const HAS_EXIF = 0x08;
 const HAS_XMP = 0x04;
+/** What holds notes, and what the header says when one is there. */
+const WEBP_NOTES: Readonly<Record<string, number>> = { EXIF: HAS_EXIF, 'XMP ': HAS_XMP, C2PA: 0 };
 
 function webp(body: Buffer): Kept {
   const kept = new Kept();
@@ -226,6 +228,9 @@ function webp(body: Buffer): Kept {
   let removed = 0;
   let gone = 0;
   let still = 0;
+  /** A note whose length is wrong ends in the middle of something else. */
+  const followed = (end: number) => end === limit ||
+    (end + 8 <= limit && /^[\x20-\x7e]{4}$/.test(body.toString('latin1', end, end + 4)) && end + 8 + body.readUInt32LE(end + 4) <= limit);
   let at = 12;
   while (at + 8 <= limit) {
     const type = body.toString('latin1', at, at + 4);
@@ -243,7 +248,8 @@ function webp(body: Buffer): Kept {
     } else if (WEBP_KNOWN.has(type)) {
       if (type === 'ANMF' && !knownInside(chunk)) kept.checked = false;
       kept.keep(at, end);
-    } else if (type === 'EXIF') {
+    } else if (WEBP_NOTES[type] !== undefined && !followed(end)) stays(WEBP_NOTES[type]);
+    else if (type === 'EXIF') {
       const note = shortNote(chunk);
       if (note === null) stays(HAS_EXIF);
       else {
@@ -311,6 +317,23 @@ function knownInside(frame: Buffer): boolean {
 const GIF_KNOWN = new Set(['NETSCAPE2.0', 'ANIMEXTS1.0', 'ICCRGBG1012']);
 const GIF_NOTES = new Set(['XMP DataXMP', 'MGK8BIM0000', 'MGKIPTC0000', 'C2PA_GIF\x01\0\0']);
 
+/** Whether these short blocks hold words. One that ran on into a picture does not. */
+function isText(body: Buffer, from: number): boolean {
+  for (let at = from; body[at] !== 0; at += body[at]! + 1) {
+    for (let byte = at + 1; byte <= at + body[at]!; byte += 1) {
+      const code = body[byte]!;
+      // Some programs end the words with a zero.
+      if ((code < 32 && code !== 0 && (code < 9 || code > 13)) || code === 127) return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * A block does not say how long it is, so a note without an end goes on into the
+ * picture behind it. Nothing is taken out unless the file was followed to its
+ * very end, with a picture on the way.
+ */
 function gif(body: Buffer): Kept {
   const kept = new Kept();
   const colours = (flags: number) => (flags & 0x80 ? 3 * 2 ** ((flags & 7) + 1) : 0);
@@ -322,24 +345,30 @@ function gif(body: Buffer): Kept {
   };
   let at = Math.min(13 + colours(body[10] ?? 0), body.length);
   kept.keep(0, at);
+  let ended = false;
+  let shows = false;
   while (at < body.length) {
     const kind = body[at];
     if (kind === 0x3b) {
       kept.keep(at, at + 1);
       at += 1;
+      ended = true;
       break;
     }
     if (kind !== 0x2c && kind !== 0x21) break;
     const picture = kind === 0x2c;
+    shows ||= picture;
     const end = past(picture ? at + 11 + colours(body[at + 9] ?? 0) : at + 2);
     if (end > body.length) break;
     const label = body[at + 1];
     const application = !picture && label === 0xff ? body.toString('latin1', at + 3, at + 14) : '';
     if (picture || label === 0xf9 || label === 0x01 || GIF_KNOWN.has(application)) kept.keep(at, end);
+    else if (label === 0xfe && !isText(body, at + 2)) return withDoubt(Kept.all(body), false);
     else if (label !== 0xfe && !GIF_NOTES.has(application)) kept.leave(body, at, end);
     at = end;
   }
-  if (at < body.length) kept.leave(body, at);
+  if (!ended || !shows || !onlyZeros(body.subarray(at))) return withDoubt(Kept.all(body), false);
+  kept.keep(at, body.length);
   return kept;
 }
 
