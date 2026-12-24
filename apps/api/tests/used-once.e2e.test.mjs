@@ -195,9 +195,9 @@ describe('used once', { skip: SKIP, concurrency: 1, timeout: 600_000 }, () => {
         assert.equal((await use(await parked(person), code)).cookie, undefined, `${round}: used again`);
       }
 
-      const again = await times(2, () => parked(person));
-      const same = await times(2, (n) => use(again[n], third));
-      assert.equal(signedIn(same), 1, `${round}: one code twice, ${JSON.stringify(same)}`);
+      const again = await times(4, () => parked(person));
+      const same = await times(4, (n) => use(again[n], third));
+      assert.equal(signedIn(same), 1, `${round}: one code in four sign-ins, ${JSON.stringify(same)}`);
 
       const rid = await parked(person);
       const oneFlow = await Promise.all([use(rid, recovery[3]), use(rid, recovery[4])]);
