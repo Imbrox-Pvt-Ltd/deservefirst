@@ -30,7 +30,8 @@ describe('migrate after an early db:sync', { skip: process.env.DATABASE_URL ? fa
     pool = await createMysqlPool(url);
     // What that left: every column and table, no ledger, and nothing decided.
     await pool.query('DROP TABLE IF EXISTS `schema_migrations`');
-    for (const table of ['stores', 'platform_module_states', 'blog_posts']) await pool.query(`DELETE FROM \`${table}\``);
+    // The database may be left from an earlier run.
+    for (const table of ['stores', 'platform_module_states', 'blog_posts', 'files']) await pool.query(`DELETE FROM \`${table}\``);
     await pool.query('ALTER TABLE `files` DROP COLUMN `focal_y`');
     await pool.query("INSERT INTO `stores` (`id`, `organization_id`, `name`, `handle`) VALUES ('s1', 'o1', 'One', 'one')");
     await pool.query(

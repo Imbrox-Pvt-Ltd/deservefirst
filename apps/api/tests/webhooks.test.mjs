@@ -232,7 +232,12 @@ function harness(transport, extra = {}) {
         listening: async (_store, eventType) =>
           [...subs.values()].filter((s) => s.eventType === eventType && s.status === 'active'),
         findById: async (id) => subs.get(id) ?? null,
-        save: async (s) => void subs.set(s.id, s),
+        // As the repository does: only while it is active, and nothing but the outcome.
+        recordOutcome: async ({ id, status, consecutiveFailures, disabledReason }) => {
+          const now = subs.get(id);
+          if (now?.status !== 'active') return;
+          subs.set(id, { ...now, consecutiveFailures, ...(status === 'disabled' && { status, disabledReason }) });
+        },
       },
       deliveries: {
         create: async (storeId, d) => void rows.set(d.id, { storeId, delivery: d }),
