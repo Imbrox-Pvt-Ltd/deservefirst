@@ -17,6 +17,7 @@
 
 import type { ReactNode } from 'react';
 
+import { Icon, type IconName } from '../components/icons';
 import { Button } from './Button';
 import { color } from '../system/colors';
 import { RADIUS, SPACE, TYPE } from '../system/scales';
@@ -33,11 +34,11 @@ export type BannerTone = 'info' | 'success' | 'warning' | 'critical';
  * load and a translation cannot: the key travels, and the render edge asks for
  * the word in the reader's language. Same shape as `COLOR_SCHEME_LABEL_KEYS`.
  */
-const TONES: Record<BannerTone, { bg: string; fg: string; edge: string; wordKey: string }> = {
-  info: { bg: color('surfaceSecondary'), fg: color('text'), edge: color('borderStrong'), wordKey: 'kit.banner.info' },
-  success: { bg: color('successSurface'), fg: color('successText'), edge: color('success'), wordKey: 'kit.banner.success' },
-  warning: { bg: color('warningSurface'), fg: color('warningText'), edge: color('warning'), wordKey: 'kit.banner.warning' },
-  critical: { bg: color('criticalSurface'), fg: color('criticalText'), edge: color('critical'), wordKey: 'kit.banner.critical' },
+const TONES: Record<BannerTone, { bg: string; fg: string; edge: string; icon: IconName; wordKey: string }> = {
+  info: { bg: color('surfaceSecondary'), fg: color('text'), edge: color('borderStrong'), icon: 'info', wordKey: 'kit.banner.info' },
+  success: { bg: color('successSurface'), fg: color('successText'), edge: color('success'), icon: 'success', wordKey: 'kit.banner.success' },
+  warning: { bg: color('warningSurface'), fg: color('warningText'), edge: color('warning'), icon: 'warning', wordKey: 'kit.banner.warning' },
+  critical: { bg: color('criticalSurface'), fg: color('criticalText'), edge: color('critical'), icon: 'error', wordKey: 'kit.banner.critical' },
 };
 
 export interface BannerProps {
@@ -77,11 +78,7 @@ export function Banner({ tone = 'info', title, onDismiss, action, children }: Ba
         boxSizing: 'border-box',
         background: skin.bg,
         color: skin.fg,
-        // A leading edge rather than a full border: it survives being placed on
-        // any surface, where a 1px outline in a tone colour disappears against
-        // some of them.
-        borderInlineStart: `3px solid ${skin.edge}`,
-        borderRadius: RADIUS['200'],
+        borderRadius: RADIUS['300'],
         padding: `${SPACE['300']} ${SPACE['400']}`,
         fontSize: TYPE.bodyMd.fontSize,
         lineHeight: TYPE.bodyMd.lineHeight,
@@ -108,9 +105,12 @@ export function Banner({ tone = 'info', title, onDismiss, action, children }: Ba
       )}
 
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: SPACE['300'] }}>
+        <span style={{ display: 'flex', flexShrink: 0, color: skin.edge }}>
+          <Icon name={skin.icon} />
+        </span>
         <div style={{ flex: 1, minWidth: 0 }}>
           {title ? (
-            <strong style={{ display: 'block', fontWeight: 650, marginBottom: SPACE['100'] }}>
+            <strong style={{ display: 'block', fontWeight: 600, marginBottom: SPACE['50'] }}>
               {title}
             </strong>
           ) : null}
@@ -129,21 +129,11 @@ export function Banner({ tone = 'info', title, onDismiss, action, children }: Ba
           <button
             type="button"
             onClick={onDismiss}
-            // Named, because "×" is announced as "times" or skipped entirely.
+            // Named: a cross alone says nothing.
             aria-label={t('kit.dismiss')}
-            style={{
-              flexShrink: 0,
-              border: 0,
-              background: 'transparent',
-              color: 'inherit',
-              cursor: 'pointer',
-              fontSize: 16,
-              lineHeight: 1,
-              padding: SPACE['100'],
-              fontFamily: 'inherit',
-            }}
+            className="df-close"
           >
-            ×
+            <Icon name="close" size={16} />
           </button>
         ) : null}
       </div>
