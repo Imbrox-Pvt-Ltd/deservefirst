@@ -98,7 +98,8 @@ test('text comes in only where it is counted', () => {
   }
   assert.deepEqual(doors, {
     // JSON and forms, both counted by `assertTextFits`; storefront forms, stopped at 128 KB; files.
-    'apps/api/src/main.ts': { addContentTypeParser: 3, 'bodyLimit: 128 * 1024': 1, 'request.raw': 3, 'bodyLimit: route.bodyLimit': 2 },
+    // The last two of `request.raw` read nothing: is anybody still there, and is it coming fast enough.
+    'apps/api/src/main.ts': { addContentTypeParser: 3, 'bodyLimit: 128 * 1024': 1, 'request.raw': 5, 'bodyLimit: route.bodyLimit': 2 },
     'apps/api/src/core/http/translation-routes.ts': { 'bodyLimit: RICH_TEXT_REQUEST_BYTES': 1 },
     'apps/api/src/modules/catalog/api/catalog.controller.ts': { 'bodyLimit: 1024 * 1024': 1 },
     'apps/api/src/modules/content/api/blog.routes.ts': { 'bodyLimit: RICH_TEXT_REQUEST_BYTES': 2 },
