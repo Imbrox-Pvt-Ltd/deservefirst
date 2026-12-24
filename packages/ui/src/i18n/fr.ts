@@ -1416,7 +1416,7 @@ export const FR: Catalogue = {
     'Cette image est trop étroite. Un côté peut mesurer au plus 100 fois l’autre.',
   'files.error.svg': 'Ce SVG n’a pas pu être lu.',
   'files.error.quota': 'Il n’y a plus de place pour ce fichier. Supprimez d’abord des fichiers.',
-  'files.error.serverFull': 'Le serveur n’a pas de place pour ce fichier pour le moment. Réessayez plus tard.',
+  'files.error.serverFull': 'Le serveur n’a plus de place pour de nouveaux fichiers. Le vôtre n’a aucun problème et vous n’avez rien à changer. Prévenez la personne qui gère cette plateforme, puis réessayez plus tard.',
   'files.error.sameType': 'Le nouveau fichier doit être au même format que celui qu’il remplace.',
   'files.error.focalPoint': 'Ce point focal n’est pas sur l’image.',
   'files.error.bulk': 'Choisissez entre 1 et {count} fichiers.',

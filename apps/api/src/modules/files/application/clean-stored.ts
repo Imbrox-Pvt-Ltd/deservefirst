@@ -21,7 +21,7 @@ import type { StoreId } from '@deservefirst/contracts';
 import type { StorageProvider } from '../../../core/adapters';
 import { WORTH_A_TURN, inTurn } from '../../../core/http/in-turn';
 import { withoutPrivateParts } from '../../../core/media';
-import { CLEANED, GIVEN_UP, VERSION_LENGTH, isVideo, versionOf, type StoredFile } from '../domain';
+import { CLEANED, GIVEN_UP, VERSION_LENGTH, isServerFull, isVideo, versionOf, type StoredFile } from '../domain';
 import type { SqlFileRepository } from '../infrastructure/sql-file.repository';
 import type { UploadSpool } from './ports';
 
@@ -64,6 +64,8 @@ async function cleanOne(deps: CleaningDeps, file: StoredFile & { readonly tries:
   try {
     return (await (isVideo(file.mimeType) ? film : picture)(deps, file)) ? 'changed' : 'same';
   } catch (error) {
+    // Not the file's fault, so not one of its tries.
+    if (isServerFull(error)) return 'failed';
     const outcome = error instanceof CannotTell ? GIVEN_UP : -(file.tries + 1);
     deps.warn(`[files] file ${file.id} of store ${deps.storeId} could not be cleaned`, error);
     // It may have failed before or after the row was claimed.

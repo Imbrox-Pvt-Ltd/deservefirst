@@ -1803,7 +1803,7 @@ export const EN: Catalogue = {
     'That image is too long and thin. One side may be at most 100 times the other.',
   'files.error.svg': 'That SVG could not be read.',
   'files.error.quota': 'There is no room left for this file. Delete some files first.',
-  'files.error.serverFull': 'The server has no room for this file right now. Try again later.',
+  'files.error.serverFull': 'The server has no room for new files. Nothing is wrong with yours, and there is nothing you need to change. Tell whoever runs this platform, then try again later.',
   'files.error.sameType': 'The new file must be the same format as the one it replaces.',
   'files.error.focalPoint': 'That focal point is not on the image.',
   'files.error.bulk': 'Choose between 1 and {count} files.',

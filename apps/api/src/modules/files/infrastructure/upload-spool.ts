@@ -19,7 +19,7 @@ import { join } from 'node:path';
 
 import { overwrite, privatePartsOfVideo } from '../../../core/media';
 
-import { FileRuleError, tooLarge } from '../domain';
+import { sayIfFull, serverFull, tooLarge } from '../domain';
 import type { SpooledFile, UploadSpool } from '../application/ports';
 
 /** Never filled past this much free space. */
@@ -37,11 +37,14 @@ export class DiskSpool implements UploadSpool {
   ) {}
 
   async receive(source: AsyncIterable<Buffer>, limitBytes: number): Promise<SpooledFile> {
-    await mkdir(this.directory, { recursive: true, mode: 0o700 });
+    const refuse = (error: unknown): never => {
+      throw sayIfFull(error, 'receiving an upload');
+    };
+    await mkdir(this.directory, { recursive: true, mode: 0o700 }).catch(refuse);
     await this.sweep();
     const path = join(this.directory, `${randomUUID()}.upload`);
     const discard = () => rm(path, { force: true });
-    const file = await open(path, 'wx', 0o600);
+    const file = await open(path, 'wx', 0o600).catch(refuse);
     const hash = createHash('sha256');
     let head = Buffer.alloc(0);
     let size = 0;
@@ -64,7 +67,7 @@ export class DiskSpool implements UploadSpool {
     } catch (error) {
       await file.close().catch(() => undefined);
       await discard();
-      throw error;
+      return refuse(error);
     }
     return { path, size, sha256: hash.digest('hex'), head, discard };
   }
@@ -111,7 +114,8 @@ export class DiskSpool implements UploadSpool {
   private async assertRoom(): Promise<void> {
     const disk = await statfs(this.directory);
     if (disk.bavail * disk.bsize > this.reserveBytes) return;
-    throw new FileRuleError('The server has no room for this file at the moment.', 'files.error.serverFull');
+    console.error(`[files] LESS THAN ${Math.round(this.reserveBytes / 1048576)} MB FREE for uploads. They are refused until there is more.`);
+    throw serverFull();
   }
 
   private async sweep(): Promise<void> {
