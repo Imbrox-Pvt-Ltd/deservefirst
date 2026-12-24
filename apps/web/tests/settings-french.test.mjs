@@ -43,7 +43,7 @@ const customData = (view) => ({
 });
 
 const screens = {
-  'new definition': ['CreateForm', { kind: 'metaobject-definition' }],
+  'new definition': ['content-types/NewTypeForm', { contentTypes: [] }],
   entry: ['MetaobjectEntryForm', {
     definition: { ...definition, settings: NEW_CONTENT_TYPE }, clock: { timeZone: 'UTC', locale: 'fr' }, rights: { manage: true, publish: true },
   }],
@@ -82,7 +82,7 @@ afterEach(() => unmount());
 for (const [name, [file, props]] of Object.entries(screens)) {
   test(`${name}: every word drawn has a French entry`, async () => {
     api(() => null);
-    unmount = await mount(element(source(`components/${file}.tsx`)[file], { handle: 'shop', ...props }));
+    unmount = await mount(element(source(`components/${file}.tsx`)[file.split('/').at(-1)], { handle: 'shop', ...props }));
     await act(() => {});
     const english = drawn()
       .filter((words) => /[a-z]{3}/i.test(words) && !words.includes('«') && !/datum|^\/policies\/$|^shop\./i.test(words));

@@ -61,8 +61,7 @@ export function TypeFieldRow({
               // Renaming the key of a saved field orphans every value stored under the old one.
               disabled={disabled || saved}
               onChange={(value) => onChange({ key: value })}
-              // The shape a key takes, not a sentence: it reads the same in every language.
-              helpText={saved ? t('metaobject.field.key.fixed') : 'lower_snake_case'}
+              helpText={saved ? t('metaobject.field.key.fixed') : t('metaobject.field.key.shape')}
             />
           </Box>
           <Box minWidth="220px">
