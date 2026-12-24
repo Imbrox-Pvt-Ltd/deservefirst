@@ -78,6 +78,13 @@ export class NoLastingAccessError extends Error {
   }
 }
 
+/**
+ * For a command somebody runs on the server itself (`tools/platform-cli`). There
+ * is no request there, and nobody to ask: who can run it can write the row by
+ * hand. Never for anything the API does, and a test holds that.
+ */
+export const atTheTerminal = (tx: Query): Allowed => ({ tx }) as Allowed;
+
 export type GivesAccess = Pick<LastingAccess, 'give' | 'onProof'>;
 
 export class LastingAccess {

@@ -96,6 +96,8 @@ export async function seedBlogStore(root, options = {}) {
   const { mysqlDialect } = require(join(dist, 'core/list-engine/dialect.js'));
   const { closeShardDirectory } = require(join(dist, 'core/tenant-context/index.js'));
   const { SqlIdentityRepository } = require(join(dist, 'auth/infrastructure/index.js'));
+  const { atTheTerminal } = require(join(dist, 'core/lasting-access/index.js'));
+  const { Query } = require(join(dist, 'core/query/index.js'));
   const { hashPassword, SYSTEM_ROLES } = require(join(dist, 'auth/domain/index.js'));
   const { isPlatformPermission } = require(join(root, 'packages/contracts/dist/roles.js'));
 
@@ -105,6 +107,7 @@ export async function seedBlogStore(root, options = {}) {
   const pool = await createMysqlPool(url);
   const executor = new MysqlExecutor({ pool });
   const identity = new SqlIdentityRepository(executor, mysqlDialect);
+  const terminal = atTheTerminal(new Query(executor, mysqlDialect, { storeScopedTables: [] }));
   const { org, entity, store, handle, user, role, email, password } = BLOG_STORE;
 
   const insert = (table, row) =>
@@ -149,7 +152,7 @@ export async function seedBlogStore(root, options = {}) {
       },
       await hashPassword(password),
     );
-    await identity.createMembership({
+    await identity.createMembership(terminal, {
       id: 'seed-blog-membership', userId: user, storeId: store, organizationId: org,
       status: 'active', invitedBy: null, createdAt: now,
     });
@@ -163,7 +166,7 @@ export async function seedBlogStore(root, options = {}) {
       permissions: [...new Set([...owner.permissions, ...declared, 'store.read'])]
         .filter((key) => !isPlatformPermission(key)),
     });
-    await identity.assignRole({
+    await identity.assignRole(terminal, {
       id: 'seed-blog-ra', organizationId: org, userId: user, roleId: role, storeId: null,
     });
 

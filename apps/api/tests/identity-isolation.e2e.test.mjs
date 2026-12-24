@@ -25,7 +25,9 @@ import { parseListQuery } from '@deservefirst/contracts';
 import { skipNote, worktreeDatabase } from './stack.mjs';
 import { createMysqlPool, MysqlExecutor } from '../dist/core/database/mysql-executor.js';
 import { mysqlDialect } from '../dist/core/list-engine/dialect.js';
+import { atTheTerminal } from '../dist/core/lasting-access/index.js';
 import { ListEngine } from '../dist/core/list-engine/index.js';
+import { Query } from '../dist/core/query/index.js';
 import {
   QueryGuard,
   UnscopedQueryError,
@@ -104,6 +106,7 @@ describe('identity isolation (e2e)', { concurrency: 1 }, () => {
 
     executor = new MysqlExecutor({ pool });
     identity = new SqlIdentityRepository(executor, mysqlDialect);
+    const terminal = atTheTerminal(new Query(executor, mysqlDialect, { storeScopedTables: [] }));
 
     // One organization, two legal entities in different countries, two stores.
     await identity.createOrganization({
@@ -147,7 +150,7 @@ describe('identity isolation (e2e)', { concurrency: 1 }, () => {
     }
 
     for (const storeId of [ids.storeA, ids.storeB]) {
-      await identity.createMembership({
+      await identity.createMembership(terminal, {
         id: `m-${storeId}`, userId: ids.user, storeId,
         organizationId: ids.org, status: 'active', invitedBy: null, createdAt: new Date(),
       });
@@ -166,8 +169,8 @@ describe('identity isolation (e2e)', { concurrency: 1 }, () => {
       name: staff.name, description: '', permissions: staff.permissions, system: true, grantsApproval: false,
     });
 
-    await identity.assignRole({ id: `ra-org-${suffix}`, organizationId: ids.org, userId: ids.user, roleId: ids.roleOwner, storeId: null });
-    await identity.assignRole({ id: `ra-a-${suffix}`, organizationId: ids.org, userId: ids.user, roleId: ids.roleStaff, storeId: ids.storeA });
+    await identity.assignRole(terminal, { id: `ra-org-${suffix}`, organizationId: ids.org, userId: ids.user, roleId: ids.roleOwner, storeId: null });
+    await identity.assignRole(terminal, { id: `ra-a-${suffix}`, organizationId: ids.org, userId: ids.user, roleId: ids.roleStaff, storeId: ids.storeA });
 
     // One product in each store, same handle — that must be allowed.
     for (const [storeId, title] of [[ids.storeA, 'US Widget'], [ids.storeB, 'India Widget']]) {

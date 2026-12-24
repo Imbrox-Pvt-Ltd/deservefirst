@@ -127,6 +127,15 @@ export class SqlIdentityRepository implements IdentityRepository {
     return user;
   }
 
+  /** For an account that has none. False when it has one after all, which stays. */
+  async setFirstPassword({ tx }: Allowed, userId: UserId, passwordHash: string): Promise<boolean> {
+    const changed = await tx.table('users', { scope: 'none' })
+      .where('id', userId)
+      .whereCondition(or(isNull(col('password_hash')), compare(col('password_hash'), '=', '')))
+      .update({ password_hash: passwordHash });
+    return changed > 0;
+  }
+
   /** A key that is absent is left alone. */
   async updateProfile(
     userId: UserId,

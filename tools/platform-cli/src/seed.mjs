@@ -279,6 +279,8 @@ export async function seed(root, options = {}) {
     join(dist, 'core/tenant-context/index.js'),
   );
   const { SqlIdentityRepository } = require(join(dist, 'auth/infrastructure/index.js'));
+  const { atTheTerminal } = require(join(dist, 'core/lasting-access/index.js'));
+  const { Query } = require(join(dist, 'core/query/index.js'));
   const { hashPassword, SYSTEM_ROLES } = require(join(dist, 'auth/domain/index.js'));
   const { ProductRepositoryImpl } = require(join(dist, 'modules/catalog/infrastructure/index.js'));
 
@@ -288,6 +290,7 @@ export async function seed(root, options = {}) {
   const pool = await createMysqlPool(url);
   const executor = new MysqlExecutor({ pool });
   const identity = new SqlIdentityRepository(executor, mysqlDialect);
+  const terminal = atTheTerminal(new Query(executor, mysqlDialect, { storeScopedTables: [] }));
 
   try {
     // Idempotent: clear the seed's own rows, never anyone else's.
@@ -428,7 +431,7 @@ export async function seed(root, options = {}) {
     );
 
     for (const storeId of [SEED.storeA, SEED.storeB]) {
-      await identity.createMembership({ id: `seed-m-${storeId}`, userId: SEED.user, storeId, organizationId: SEED.org, status: 'active', invitedBy: null, createdAt: now });
+      await identity.createMembership(terminal, { id: `seed-m-${storeId}`, userId: SEED.user, storeId, organizationId: SEED.org, status: 'active', invitedBy: null, createdAt: now });
     }
 
     const owner = SYSTEM_ROLES.find((role) => role.key === 'owner');
@@ -454,7 +457,7 @@ export async function seed(root, options = {}) {
       .filter((key) => !isPlatformPermission(key));
 
     await identity.createRole({ id: SEED.role, organizationId: SEED.org, storeId: null, category: 'organization', name: owner.name, description: '', permissions, system: true, grantsApproval: true });
-    await identity.assignRole({ id: 'seed-ra', organizationId: SEED.org, userId: SEED.user, roleId: SEED.role, storeId: null });
+    await identity.assignRole(terminal, { id: 'seed-ra', organizationId: SEED.org, userId: SEED.user, roleId: SEED.role, storeId: null });
 
     /**
      * A STORE role per store, the way `StoreProvisioningService` makes one.
@@ -481,7 +484,7 @@ export async function seed(root, options = {}) {
         category: 'store', name: storeAdmin.name, description: '',
         permissions: storePermissions, system: true, grantsApproval: true,
       });
-      await identity.assignRole({
+      await identity.assignRole(terminal, {
         id: `seed-ra-store-${storeId}`, organizationId: SEED.org,
         userId: SEED.user, roleId: `seed-role-store-${storeId}`, storeId,
       });
@@ -499,7 +502,7 @@ export async function seed(root, options = {}) {
       permissions: declared.filter((key) => isPlatformPermission(key)),
       system: true, grantsApproval: false,
     });
-    await identity.assignRole({ id: 'seed-ra-operator', organizationId: SEED.org, userId: SEED.operator, roleId: SEED.operatorRole, storeId: null });
+    await identity.assignRole(terminal, { id: 'seed-ra-operator', organizationId: SEED.org, userId: SEED.operator, roleId: SEED.operatorRole, storeId: null });
 
     let count = 0;
     for (const [storeId, currency] of [[SEED.storeA, 'USD'], [SEED.storeB, 'INR']]) {

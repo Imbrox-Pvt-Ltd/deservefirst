@@ -11,12 +11,11 @@
  */
 
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { after, before, describe, test } from 'node:test';
 
-import { SqlLoginFlowRepository } from '../dist/auth/infrastructure/session.repository.js';
 import { generateTotp } from '../dist/auth/domain/mfa.js';
 import { LastingAccess } from '../dist/core/lasting-access/index.js';
 import { MysqlExecutor, createMysqlPool } from '../dist/core/database/mysql-executor.js';
@@ -418,21 +417,39 @@ describe('a write that gives access, while "keep" is answered', { concurrency: f
     }
   });
 
-  test('a password that was right a moment ago opens nothing and is not put back', async (t) => {
+  test('a sign-in checked before "keep" opens nothing, and does not put the old password back', async (t) => {
     if (!api) return t.skip();
     const of = await shopkeeper('rehash');
-    const [{ password_hash: old }] = await rows('SELECT password_hash FROM users WHERE id = ?', [of.userId]);
-    ok(await keepIt(await resetLink(of.email)), 200);
-    const flows = new SqlLoginFlowRepository(new Query(new MysqlExecutor(pool), mysqlDialect, { storeScopedTables: [] }));
-    const flow = {
-      rid: randomUUID(), step: 'password', intent: 'store', email: of.email, userId: null, returnPath: null,
-      attempts: 0, startedAt: new Date(), expiresAt: new Date(Date.now() + 60_000),
-    };
-    await flows.create(flow);
-    const outcome = await flows.passPassword(flow, { ...flow, step: 'store-select', userId: of.userId }, { hash: old, rehashed: 'the old one again' });
-    const [now] = await rows('SELECT password_hash FROM users WHERE id = ?', [of.userId]);
-    assert.deepEqual([outcome, (await flows.find(flow.rid)).step], ['changed', 'password']);
-    assert.ok(now.password_hash !== old && now.password_hash !== 'the old one again');
+    const token = await resetLink(of.email);
+    // As an account from before the cost was raised has it: signing in renews it.
+    const salt = randomBytes(16).toString('hex');
+    const older = `scrypt$1024$8$1$${salt}$${scryptSync(PASSWORD, salt, 64, { N: 1024, r: 8, p: 1 }).toString('hex')}`;
+    const stored = async () => (await rows('SELECT password_hash AS hash FROM users WHERE id = ?', [of.userId]))[0].hash;
+    await pool.query('UPDATE users SET password_hash = ? WHERE id = ?', [older, of.userId]);
+    ok(await crowd.ask(null, 'POST', '/auth/login', { email: of.email, password: PASSWORD }), 200);
+    assert.ok(![older, null].includes(await stored()), 'an ordinary sign-in renews it');
+    await pool.query('UPDATE users SET password_hash = ? WHERE id = ?', [older, of.userId]);
+
+    const holder = await pool.getConnection();
+    let answers;
+    try {
+      await holder.query('START TRANSACTION');
+      await holder.query('SELECT id FROM users WHERE id = ? FOR UPDATE', [of.userId]);
+      const kept = keepIt(token);
+      await until('"keep" waits', async () => (await waiting()) === 1);
+      const signIn = crowd.ask(null, 'POST', '/auth/login', { email: of.email, password: PASSWORD });
+      await until('the sign-in waits', async () => (await waiting()) === 2);
+      await holder.query('ROLLBACK');
+      answers = await Promise.all([kept, signIn]);
+    } finally {
+      await holder.query('ROLLBACK');
+      holder.release();
+    }
+    assert.deepEqual(answers.map((answer) => answer.status), [200, 401], JSON.stringify(answers));
+    assert.equal(answers[1].cookie, undefined);
+    assert.deepEqual(await stillOpen(of), {});
+    const again = (password) => crowd.ask(null, 'POST', '/auth/login', { email: of.email, password });
+    assert.deepEqual([(await again(PASSWORD)).status, (await again(OURS)).status], [401, 200]);
   });
 
   test('who else may give lasting access: apps on their own store, the platform, operators, and nobody unknown', async (t) => {

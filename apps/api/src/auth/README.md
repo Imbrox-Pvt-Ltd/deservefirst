@@ -93,6 +93,19 @@ Invitations OTHER companies sent to the address go with the address either way.
 The choice is judged on the locked row, so two tabs or two letters cannot both
 be carried out.
 
+**Late writes.** Whoever was let in a moment before "keep" may still be about to
+write. So everything that gives lasting access is written through
+`core/lasting-access`: it holds the company (or, for things of the account, the
+user), and only then asks whether the session or token and the seat still stand.
+"Keep" takes the same rows. What was written first is therefore paused with the
+rest, and what comes second is refused. The storage functions ask for the
+permission as an argument (`Allowed`), and
+`core/lasting-access/tests/lasting-access.test.mjs` keeps the list of them.
+
+The order is always the same: companies by ascending id, then the user, then the
+rest. Nothing is held during a call over the network or while somebody reads a
+consent page.
+
 Anything new that signs a person in, or is held by a person, is keyed by user
 id, so starting fresh needs no line for it. KEEPING does: add it to
 `endEverything`, and anything that gives others lasting access to `pauseOthers`.

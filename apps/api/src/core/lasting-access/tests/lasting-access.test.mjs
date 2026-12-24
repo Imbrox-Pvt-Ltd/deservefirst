@@ -36,6 +36,7 @@ const GIVE = new Set([
   'auth/infrastructure/identity.repository.ts enableMfa',
   'auth/infrastructure/identity.repository.ts disableMfa',
   'auth/infrastructure/identity.repository.ts replaceRecoveryCodes',
+  'auth/infrastructure/identity.repository.ts setFirstPassword',
   'auth/infrastructure/identity.repository.ts createMembership',
   'auth/infrastructure/identity.repository.ts assignRole',
 ]);
@@ -173,6 +174,8 @@ test('whoever writes to a table that lets somebody in is on the list', () => {
 test('nobody makes the permission themselves', () => {
   const made = sources().filter((path) => /as Allowed\b|: Allowed =/.test(readFileSync(path, 'utf8')));
   assert.deepEqual(made.map((path) => relative(SRC, path)), ['core/lasting-access/lasting-access.ts']);
+  const terminal = sources().filter((path) => readFileSync(path, 'utf8').includes('atTheTerminal'));
+  assert.deepEqual(terminal.map((path) => relative(SRC, path)), ['core/lasting-access/lasting-access.ts'], 'only for commands');
 });
 
 test('no session is needed only where something else is the proof', () => {
