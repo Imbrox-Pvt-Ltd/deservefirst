@@ -56,7 +56,8 @@ const world = async (person, tag) => {
   await ok(person('POST', `/content/pages/${pages.live.id}/status`, { status: 'published', version: pages.live.version }));
   await ok(person('POST', `/content/pages/${pages.scheduled.id}/schedule`, { scheduledAt: LATER, version: pages.scheduled.version }));
   const menu = await ok(person('POST', '/content/menus', { title: name('Menu'), handle: `menu-${tag}-${run}`, items: [] }));
-  await ok(person('PATCH', '/content/policies/refund', { version: 0, body: '<p>Thirty days.</p>' }));
+  const refund = (await ok(person('GET', '/content/policies'))).find((policy) => policy.policyType === 'refund');
+  await ok(person('PATCH', '/content/policies/refund', { version: refund?.version ?? 0, body: '<p>Thirty days.</p>' }));
   return { blog, posts, pages, menu, shown, hidden };
 };
 

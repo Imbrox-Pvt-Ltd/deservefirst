@@ -323,24 +323,31 @@ test('reading a full file holds up nobody else', { skip }, async () => {
   const cells = Array.from({ length: 11 }, () => '<b>x</b><p>z</p>').join(',');
   // A mistake in every row, so that reading is all there is.
   const csv = `status,${Array.from({ length: 11 }, (_, n) => `f${n}`).join(',')}\n${`never,${cells}\n`.repeat(5000)}`;
+  const asked = async () => {
+    const { status, data, ms } = await owner.admin('GET', `/content/metaobject-definitions/${type.id}/imports`);
+    assert.equal(status, 200);
+    // The API lets one person ask only so often.
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    return { data, ms };
+  };
+  // The same request with nothing to read, so that a busy machine is not taken for a busy API.
+  let quiet = 0;
+  for (let n = 0; n < 25; n += 1) quiet = Math.max(quiet, (await asked()).ms);
   // Asked from before the file is sent: the reading may start before that request is answered.
   const slowest = (async () => {
     let longest = 0;
     for (let done = false; !done;) {
-      const { status, data, ms } = await owner.admin('GET', `/content/metaobject-definitions/${type.id}/imports`);
-      assert.equal(status, 200);
+      const { data, ms } = await asked();
       longest = Math.max(longest, ms);
       done = data.length > 0 && !data[0].busy;
-      // The API lets one person ask only so often.
-      await new Promise((resolve) => setTimeout(resolve, 40));
     }
     return Math.round(longest);
   })();
   const { id } = await ok('POST', `/content/metaobject-definitions/${type.id}/imports`, { csv, fileName: 'full.csv' });
   const waited = await slowest;
   assert.equal((await settled(id)).failedRows, 5000);
-  console.log(`# an ordinary request waited ${waited} ms at most`);
-  assert.ok(waited < 350, `an ordinary request waited ${waited} ms`);
+  console.log(`# an ordinary request waited ${waited} ms at most, and ${Math.round(quiet)} ms with nothing to read`);
+  assert.ok(waited < quiet + 350, `an ordinary request waited ${waited} ms, and ${Math.round(quiet)} ms with nothing to read`);
 });
 
 test('one stopped halfway keeps what it did; one whose process ended goes on from there', { skip }, async () => {

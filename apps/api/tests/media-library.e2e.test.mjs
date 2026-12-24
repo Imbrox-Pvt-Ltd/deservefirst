@@ -439,7 +439,13 @@ describe('the media library over HTTP', { skip: !OWN_API_WANTED }, () => {
     assert.deepEqual([status, data.mimeType, data.sizeBytes], [201, 'video/mp4', 30 * 1024 * 1024]);
     const part = await fetch(data.url, { headers: { range: 'bytes=4-7' } });
     assert.deepEqual([part.status, await part.text(), part.headers.get('content-range')], [206, 'ftyp', `bytes 4-7/${data.sizeBytes}`]);
+    // Nobody can read this one, so it stays as it is.
     assert.ok(Buffer.from(await (await fetch(data.url)).arrayBuffer()).equals(video(30)));
+    const readable = video(30);
+    readable.writeUInt32BE(readable.length - 24, 24);
+    readable.write('mdat', 28, 'latin1');
+    const film = (await upload('film.mp4', readable)).data;
+    assert.ok(Buffer.from(await (await fetch(film.url)).arrayBuffer()).equals(readable));
     const swapped = await call(a, 'PUT', `/files/${data.id}/content`, video(25));
     assert.deepEqual([swapped.status, swapped.data.sizeBytes], [200, 25 * 1024 * 1024]);
     const over = await upload('long.mp4', video(41));

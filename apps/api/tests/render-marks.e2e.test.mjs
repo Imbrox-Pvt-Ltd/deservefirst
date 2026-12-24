@@ -96,7 +96,8 @@ test('no page carries what belongs to another store', { skip: !OWN_API_WANTED &&
       const { version } = await ok('GET', `/content/menus/${main.id}`);
       await ok('PATCH', `/content/menus/${main.id}`, { version, items });
     } else await ok('POST', '/content/menus', { title: 'Main', handle: 'main-menu', items });
-    await wear(themeOf(word));
+    // Its page `fails` asks for a snippet that is not there.
+    await wear(themeOf(word), undefined, true);
     stores.push({ word, locales, id: store.id, host: `${word}-${stamp}.localhost` });
   }
 

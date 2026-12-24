@@ -95,12 +95,12 @@ export async function merchantOf(ask, { storeId, email = 'dev@acme.test', passwo
 
   const install = (changes, base) =>
     admin('POST', '/storefront/editor/themes?name=Mine', archive(changes, base));
-  const publish = (themeId) => admin('POST', '/storefront/editor/publish', { themeId });
-  /** Installs a theme and puts it live. */
-  const wear = async (changes, base) => {
+  const publish = (themeId, acceptErrors) => admin('POST', '/storefront/editor/publish', { themeId, acceptErrors });
+  /** Installs a theme and puts it live. `acceptErrors`: also one with a mistake that is named. */
+  const wear = async (changes, base, acceptErrors) => {
     const theme = await install(changes, base);
     assert.equal(theme.status, 200, theme.text);
-    const live = await publish(theme.data.themeId);
+    const live = await publish(theme.data.themeId, acceptErrors);
     assert.equal(live.status, 200, live.text);
     return theme.data.themeId;
   };
