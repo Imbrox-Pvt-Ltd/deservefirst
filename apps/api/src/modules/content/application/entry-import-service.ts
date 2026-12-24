@@ -133,7 +133,7 @@ export class EntryImportService {
       version: 1,
     };
     await this.store.create(entry, input.csv);
-    this.carryOn(entry);
+    void this.carryOn(entry);
     return importDto(entry);
   }
 

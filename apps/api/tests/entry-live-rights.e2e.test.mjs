@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, describe, test } from 'node:test';
 
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { forgetContentTypes, OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
 import { people } from './people.mjs';
 
 const US = 'seed-store-us';
@@ -172,6 +172,7 @@ async function writingApp() {
 before(async () => {
   if (skip) return;
   api = await startOwnApi('_heldlive', { MAIL_TRANSPORT: 'memory' });
+  await forgetContentTypes(api);
   const crowd = people(api.url, run);
   owner = await crowd.signIn('dev@acme.test');
   await owner('POST', '/auth/switch-store', { storeId: US });
