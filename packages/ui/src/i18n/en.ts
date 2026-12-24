@@ -3559,6 +3559,7 @@ export const EN: Catalogue = {
   'translation.stale':
     'Someone else changed this while you were translating it. Load it as it is now: what you typed stays, except for items that were removed.',
   'translation.reload': 'Load the current version',
+  'translation.replaces': 'Somebody else has saved another text for: {fields}. If you save, yours replaces it.',
   'panel.translations.language': 'Language',
   'panel.translations.original': '{field}: the original',
   'translation.refused': '{field}: {reason}',
@@ -3925,6 +3926,8 @@ export const EN: Catalogue = {
   'platform.leave.stay': 'Keep editing',
   'platform.leave.confirm': 'Leave without saving',
   'unsaved.device.title': 'Unsaved text from {when}',
+  'unsaved.device.translation': 'Unsaved translation from {when}: {language}',
+  'unsaved.device.languages': 'There is an unsaved translation in another language',
   'unsaved.device.body': 'It was kept on this device when this form was closed without saving. Put it back to go on from there. Nothing is saved until you save.',
   'unsaved.device.behind': 'This has been saved or changed since, so the text is not put back over it. Copy it if you still need it.',
   'unsaved.device.locked': 'You may not change this any more, so the text is not put back. Copy it if you still need it.',

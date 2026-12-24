@@ -3347,6 +3347,7 @@ export const FR: Catalogue = {
   'translation.stale':
     'Quelqu’un d’autre a fait une modification pendant votre traduction. Chargez la version actuelle : ce que vous avez saisi est conservé, sauf pour les éléments supprimés.',
   'translation.reload': 'Charger la version actuelle',
+  'translation.replaces': 'Quelqu’un d’autre a enregistré un autre texte pour : {fields}. Si vous enregistrez, le vôtre le remplacera.',
   'panel.translations.language': 'Langue',
   'menu.empty': 'Ce menu est vide, rien n’apparaît donc dans la navigation de votre boutique.',
   'product.section.pricing': 'Tarification',
@@ -3713,7 +3714,9 @@ export const FR: Catalogue = {
   'platform.leave.stay': 'Continuer la modification',
   'platform.leave.confirm': 'Quitter sans enregistrer',
   'unsaved.device.title': 'Texte non enregistré du {when}',
-  'unsaved.device.body': 'Il a été conservé sur cet appareil quand ce formulaire a été fermé sans enregistrer. Rétablissez-le pour reprendre où vous en étiez. Rien n’est enregistré tant que vous n’enregistrez pas.',
+  'unsaved.device.translation': 'Traduction non enregistrée du {when} : {language}',
+  'unsaved.device.languages': 'Il existe une traduction non enregistrée dans une autre langue',
+  'unsaved.device.body': 'Il a été conservé sur cet appareil quand ce formulaire a été fermé sans enregistrer. Reprenez-le pour continuer où vous en étiez. Rien n’est enregistré tant que vous n’enregistrez pas.',
   'unsaved.device.behind': 'Ce contenu a été enregistré ou modifié depuis : le texte ne le remplacera pas. Copiez-le si vous en avez encore besoin.',
   'unsaved.device.locked': 'Vous ne pouvez plus modifier ce contenu : le texte n’est donc pas rétabli. Copiez-le si vous en avez encore besoin.',
   'unsaved.device.partly': 'Une partie a été enregistrée ou modifiée depuis. Elle n’est pas rétablie, mais vous pouvez la copier.',
@@ -3721,7 +3724,7 @@ export const FR: Catalogue = {
   'unsaved.device.reloaded.body': 'Elle est plus ancienne que la version enregistrée. Si vous la reprenez et enregistrez, elle remplacera ce qu’une autre personne a enregistré au même endroit. Vous pouvez aussi copier le texte et ajouter ce qui manque.',
   'richtext.image.missing': 'Cette image ne peut pas être affichée.',
   'richtext.image.missing.readers': 'Si elle a été supprimée de Fichiers, les visiteurs ne voient rien à sa place.',
-  'unsaved.device.restore': 'Rétablir',
+  'unsaved.device.restore': 'Reprendre mon texte',
   'unsaved.device.copy': 'Copier le texte',
   'unsaved.device.delete': 'Supprimer',
   // Le nom de chaque module pour l’opérateur. Par identifiant, sans toucher aux manifestes.

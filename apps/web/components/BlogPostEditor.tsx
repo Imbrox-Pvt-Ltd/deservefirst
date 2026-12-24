@@ -53,7 +53,7 @@ import { chooseVideo } from './content/VideoChooser';
 import { VisibilityCard } from './content/VisibilityCard';
 import { FieldsCard, useFieldData, type FieldData } from './custom-fields/FieldsCard';
 import { useKeptForm } from './custom-fields/use-kept-form';
-import { useDeviceDraft } from './platform/DeviceDraft';
+import { DraftOffersPlace, useDeviceDraft } from './platform/DeviceDraft';
 import { useLeave } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 
@@ -379,6 +379,7 @@ export function BlogPostEditor({
         onReload={reload}
       >
         {offer}
+        <DraftOffersPlace />
         <Layout>
           <Layout.Section>
             <BlockStack gap="400">
@@ -461,6 +462,7 @@ export function BlogPostEditor({
                 <TranslationsEditorPanel
                   translations={translations}
                   kindOf={(field) => (field === 'body' || field === 'excerpt' ? 'rich' : 'line')}
+                  keep={record ? `post:${record.id}` : undefined}
                   revision={record?.version}
                   emptyKey="article.translations.none"
                   readOnly={!rights.manage}

@@ -46,7 +46,7 @@ import { VersionsCard } from './content/VersionsCard';
 import { VisibilityCard } from './content/VisibilityCard';
 import { FieldInput } from './custom-fields/FieldInput';
 import { UsageList } from './FileParts';
-import { useDeviceDraft } from './platform/DeviceDraft';
+import { DraftOffersPlace, useDeviceDraft } from './platform/DeviceDraft';
 import { useLeave } from './platform/UnsavedGuard';
 import { useStoreTime } from './StoreTime';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
@@ -334,6 +334,7 @@ export function MetaobjectEntryForm({
         onReload={reload}
       >
         {offer}
+        <DraftOffersPlace />
         <Layout>
           <Layout.Section>
             <BlockStack gap="400">
@@ -410,6 +411,7 @@ export function MetaobjectEntryForm({
                   emptyKey="entryEditor.translations.none"
                   readOnly={!may.manage}
                   changedOnly
+                  keep={`entry:${record.id}`}
                   revision={record.version}
                   labelFor={(name) => translated(name)?.name ?? t('article.field.handle')}
                   kindOf={(name) => KIND_OF_INPUT[translated(name)?.type ?? ''] ?? 'line'}

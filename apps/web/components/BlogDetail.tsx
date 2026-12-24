@@ -212,6 +212,7 @@ export function BlogDetail({
                 <TranslationsEditorPanel
                   translations={translations}
                   emptyKey="blog.translations.none"
+                  keep={record ? `blog:${record.id}` : undefined}
                   readOnly={!rights.manage}
                   labelFor={(field) => t(`blogs.field.${field}`)}
                   read={(locale) => attempt(() => readBlogTranslations(record!.id, locale))}
