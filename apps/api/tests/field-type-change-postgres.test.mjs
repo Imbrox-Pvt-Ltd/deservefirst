@@ -1,6 +1,7 @@
 /**
  * apps/api · tests/field-type-change-postgres.test.mjs
- * A field changes kind while another session saves an entry, on Postgres.
+ * A field changes kind while another session saves an entry, and two entries
+ * are saved under one address, on Postgres.
  *
  * MariaDB is held to the same by field-type-change.e2e. Each transaction here
  * is a psql process of its own, so the locks are the database's. The tables
@@ -14,6 +15,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { after, before, test } from 'node:test';
 
 import { buildEntityDdl } from '../dist/core/database/schema-builder.js';
+import { writeNamed } from '../dist/core/entity-toolkit/index.js';
 import { postgresDialect } from '../dist/core/list-engine/dialect.js';
 import { jobContext, withRequestContext } from '../dist/core/tenant-context/index.js';
 import { contentManifest } from '../dist/modules/content/content.manifest.js';
@@ -50,7 +52,8 @@ function session() {
     setImmediate(() => {
       const error = said;
       said = '';
-      if (error) reject(new Error(error));
+      // The driver names the refusal by its code; psql says it in words.
+      if (error) reject(Object.assign(new Error(error), /duplicate key value/.test(error) ? { code: '23505' } : {}));
       else resolve(answer.trim());
     });
   });
@@ -129,4 +132,27 @@ test('one value that does not fit leaves the type and every entry alone', { skip
   assert.deepEqual(await entries.changeFieldTypes(next, type.version, [{ from: 'decimal', to: field('integer') }]), { key: 'amount', count: 2 });
   assert.deepEqual(amounts(), before);
   assert.equal((await types.findById('d1')).version, type.version);
+}));
+
+test('a taken address costs the save its transaction, and the next one goes in', { skip }, () => here(async () => {
+  const like = await entries.findById('e7');
+  const type = await types.findById('d1');
+  const row = (id, handle) => ({ ...like, id, handle, version: 1 });
+  // Nothing is known to be taken, as when two people save at once.
+  const save = (id, base) =>
+    writeNamed({ base, taken: new Set() }, (handle) => entries.insert(row(id, handle), type.fields));
+  assert.equal((await save('n1', 'おかし')).handle, 'おかし');
+  assert.equal((await save('n2', 'おかし')).handle, 'おかし-2');
+  assert.equal((await save('n3', 'おがし')).handle, 'おがし', 'another letter is another address here');
+  const both = await Promise.all([save('n4', 'новости'), save('n5', 'новости')]);
+  assert.deepEqual(both.map(({ handle }) => handle).sort(), ['новости', 'новости-2']);
+
+  // Why the retry is around the transaction and never inside one that is open.
+  const tx = await executor.begin();
+  const into = (id, handle) => tx.execute(
+    'INSERT INTO metaobject_entries (id, store_id, definition_id, handle, status, version) VALUES ($1, $2, $3, $4, $5, $6)',
+    [id, 's1', 'd1', handle, 'draft', 1],
+  );
+  await assert.rejects(writeNamed({ base: 'おかし', taken: new Set() }, (handle) => into('n6', handle)), /transaction is aborted/);
+  await tx.rollback();
 }));

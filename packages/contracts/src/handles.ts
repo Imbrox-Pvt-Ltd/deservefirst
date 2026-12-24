@@ -36,10 +36,13 @@ const NOT_COMPOSED: Readonly<Record<string, string>> = {
  * and Unicode files elsewhere (`µ`, `Ω` for ohm, the Hawaiian `ʻ`) are not.
  */
 const OTHER = '(?![\\p{Script=Latin}\\p{Default_Ignorable_Code_Point}0-9\\u02b0-\\u02ff])[\\p{L}\\p{Nd}\\u3007]';
+// pattern-from: OTHER, written above. So are the next two.
 const HAS_OTHER = new RegExp(OTHER, 'u');
 const INVISIBLE = /\p{Default_Ignorable_Code_Point}+/gu;
 /** Accents, except on a letter that is kept, where й is not и. */
+// pattern-from: OTHER.
 const LATIN_MARKS = new RegExp(`((?:${OTHER})\\p{M}+)|[\\u0300-\\u036f]+`, 'gu');
+// pattern-from: OTHER.
 const BETWEEN = new RegExp(`((?:${OTHER})\\p{M}*)|(?:(?!${OTHER})[^a-z0-9])+`, 'gu');
 
 /** Simpler forms of the same letters. Two Thai and Lao vowels would come apart, so they are left whole. */

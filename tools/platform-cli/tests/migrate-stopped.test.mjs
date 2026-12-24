@@ -62,7 +62,8 @@ describe('a migration that stops halfway', { skip: process.env.DATABASE_URL ? fa
   for (const entry of later) {
     test(`${entry.version} can be stopped after any statement`, async () => {
       const statements = entry.sql.split(/(?<=;)[ \t]*$/m).filter((part) => part.replace(/^\s*--.*$/gm, '').trim() !== '');
-      for (let done = 1; done < statements.length; done += 1) {
+      // The last stop is after everything ran and before that was recorded.
+      for (let done = 1; done <= statements.length; done += 1) {
         place({ ...entry, sql: `${statements.slice(0, done).join('\n')}\nSELECT * FROM \`the_power_went_out\`;\n` });
         await assert.rejects(migrate(folder, { url: urls.stopped }), (error) => {
           assert.match(error.message, /the_power_went_out/, `after ${done} of ${statements.length}`);

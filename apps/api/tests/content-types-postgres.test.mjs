@@ -13,7 +13,6 @@ import { execFileSync } from 'node:child_process';
 import { after, before, test } from 'node:test';
 
 import { buildEntityDdl, buildToolkitDdl } from '../dist/core/database/schema-builder.js';
-import { writeNamed } from '../dist/core/entity-toolkit/index.js';
 import { postgresDialect } from '../dist/core/list-engine/dialect.js';
 import { Query } from '../dist/core/query/index.js';
 import { contentManifest } from '../dist/modules/content/content.manifest.js';
@@ -173,30 +172,4 @@ test('Postgres gives a field the pages, posts and blogs of its own store that an
   assert.deepEqual(await of('referencedArticles', 'post'), ['post']);
   assert.deepEqual(await of('referencedPages', 'page'), ['page']);
   assert.deepEqual(await of('referencedBlogs', 'news'), ['news']);
-});
-
-test('Postgres refuses a taken address, and the save goes on with the next one', { skip }, async () => {
-  const coded = {
-    ...executor,
-    // psql says the code in words; the driver has it as `code`.
-    execute: async (sql, parameters) => {
-      try {
-        return await executor.execute(sql, parameters);
-      } catch (error) {
-        throw Object.assign(error, /duplicate key value/.test(String(error.stderr)) ? { code: '23505' } : {});
-      }
-    },
-  };
-  const entries = new SqlEntryRepository(coded, postgresDialect);
-  const row = (id, handle) => ({
-    id, handle, definitionId: 'shown', values: { name: id }, status: 'draft', publishedAt: null, announcedAt: null,
-    authorUserId: null, authorName: null, templateSuffix: null, displayName: id, searchText: null, version: 1,
-  });
-  const save = (id, base) =>
-    inStore(() => writeNamed({ base, taken: new Set() }, (handle) => entries.insert(row(id, handle), [])));
-  // Nothing is known to be taken, as when two people save at once.
-  assert.equal((await save('n1', 'おかし')).handle, 'おかし');
-  assert.equal((await save('n2', 'おかし')).handle, 'おかし-2');
-  assert.equal((await save('n3', 'おかし')).handle, 'おかし-3');
-  assert.equal((await save('n4', 'おがし')).handle, 'おがし', 'another letter is another address here');
 });

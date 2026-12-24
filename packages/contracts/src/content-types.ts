@@ -78,6 +78,7 @@ export const publishesPages = (
   type.hasPages && type.onStorefront && type.address !== null && type.address !== '';
 
 /** The address a type's name makes, and the only way one may be spelled. */
+// slow-pattern: handleFrom gives back at most CONTENT_TYPE_LIMITS.address characters.
 export const typeAddressFrom = (name: string): string => handleFrom(name, CONTENT_TYPE_LIMITS.address).replace(/-+$/, '');
 
 export const isContentTypeAddress = (value: string): boolean => value !== '' && typeAddressFrom(value) === value;
