@@ -43,10 +43,10 @@ import {
   updateRole,
   setBusinessEntityArchived,
 } from '../app/actions/organization';
-import type { StaffOverviewDto } from '../lib/staff-access';
+import { roleLabel, type StaffOverviewDto } from '../lib/staff-access';
 import { StaffAccess } from './staff/StaffAccess';
 import { StoreTime } from './StoreTime';
-import { permissionLabel, roleName as shownRole } from '../lib/declared-words';
+import { permissionLabel } from '../lib/declared-words';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
 
@@ -58,6 +58,8 @@ export interface RoleDto {
   readonly permissions: readonly string[];
   readonly system: boolean;
   readonly memberCount: number;
+  /** The ready-made role it came from. */
+  readonly preset?: string | null;
 }
 
 export interface OrganizationEntityDto {
@@ -424,11 +426,11 @@ export function OrganizationDetails({
                     {store.status && store.status !== 'active' ? (
                       <Badge tone="critical">{enumLabel(t, 'stores.status', store.status)}</Badge>
                     ) : null}
-                    {/* Which company invoices for this store — blank is a real
-                        state, and one worth showing rather than hiding. */}
-                    <Text as="span" tone="subdued" variant="bodySm">
-                      {entity ? entity.name : t('organization.noEntity')}
-                    </Text>
+                    {entity ? (
+                      <Text as="span" tone="subdued" variant="bodySm">
+                        {entity.name}
+                      </Text>
+                    ) : null}
                   </InlineStack>
                 );
               })}
@@ -464,7 +466,7 @@ export function OrganizationDetails({
             <BlockStack gap="200">
               {orgRoles.map((role) => (
                 <InlineStack key={role.id} gap="200" blockAlign="center">
-                  <Text as="span" fontWeight="medium">{shownRole(t, role)}</Text>
+                  <Text as="span" fontWeight="medium">{roleLabel(t, { name: role.name, system: role.system, preset: role.preset ?? null })}</Text>
                   {role.system ? <Badge>{t('organization.roles.builtIn')}</Badge> : null}
                   <Text as="span" tone="subdued" variant="bodySm">
                     {t('organization.roles.summary', {

@@ -76,7 +76,6 @@ export interface StoreSettingsProps {
   readonly eventTypes: readonly WebhookEventDto[];
   readonly canManage: boolean;
   readonly partnerAccess: readonly PartnerAccessDto[];
-  readonly grantable: readonly { key: string; label: string }[];
   readonly canManagePartners: boolean;
   readonly installedApps: readonly InstalledAppDto[];
   readonly canManageApps: boolean;
@@ -149,7 +148,6 @@ export function StoreSettings({
   eventTypes,
   canManage,
   partnerAccess,
-  grantable,
   canManagePartners,
   installedApps,
   canManageApps,
@@ -358,7 +356,6 @@ export function StoreSettings({
         <PartnerAccessSettings
           handle={handle}
           access={partnerAccess}
-          grantable={grantable}
           canManage={canManagePartners}
         />
       ) : null}

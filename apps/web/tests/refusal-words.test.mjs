@@ -16,7 +16,7 @@ import { createTranslator } from '../../../packages/ui/src/i18n/translate.ts';
 import { api, refuse, source } from './mount.mjs';
 
 const { inReadersWords } = source('lib/refusal-words.ts');
-const { permissionLabel, roleName } = source('lib/declared-words.ts');
+const { namedValues, permissionLabel, roleName } = source('lib/declared-words.ts');
 const { roleLabel } = source('lib/staff-access.ts');
 const in_ = (locale) => createTranslator({ en: EN, fr: FR }, locale);
 const said = (locale, refused) =>
@@ -26,6 +26,13 @@ test('a refusal is said by its key, with the permission named and not spelled', 
   const refused = { reason: 'organization.roles.error.notYours', params: { permission: 'content.manage' } };
   assert.match(said('fr-CA', refused).detail, /« Gérer le contenu »/);
   assert.match(said('en-US', refused).detail, /“Manage content”/);
+});
+
+test('a page that refuses by itself names the permission too', () => {
+  const values = namedValues(in_('en-US'), { permission: 'content.manage', other: 1 });
+  assert.deepEqual(values, { permission: 'Manage content', other: 1 });
+  assert.match(in_('en-US')('access.denied.permissionMissing', values), /“Manage content”/);
+  assert.match(readFileSync(new URL('../components/ErrorState.tsx', import.meta.url), 'utf8'), /t\(message, namedValues\(t, messageValues\)\)/);
 });
 
 test('without a key, English keeps its sentence and French gets what the code means', () => {

@@ -4,11 +4,9 @@
  * Web · components/PartnerAccessSettings.tsx
  * Who else has keys to this store, and what they can reach.
  *
- * This is the merchant's half of the partner gate and the only screen that can
- * open it. The design point it has to carry is that a request is not a grant:
- * a partner asking for full access is shown as an ASK, with the narrower answer
- * one click away, so the easy path is the considered one rather than the
- * permissive one.
+ * Letting a partner in is not offered yet, and one sentence says so. What was
+ * asked or approved before is still listed, as what it is: a store approved for
+ * a partner who did not build it opens nothing, and can be taken back here.
  * Layer: web.
  */
 
@@ -21,7 +19,6 @@ import {
   BlockStack,
   Button,
   ButtonGroup,
-  Checkbox,
   InlineStack,
   SettingsCard,
   Text,
@@ -31,7 +28,6 @@ import {
 } from '@deservefirst/ui';
 
 import { decidePartnerAccess } from '../app/actions/partners';
-import { permissionLabel } from '../lib/declared-words';
 import type { PartnerAccessDto } from '../lib/types';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
@@ -39,8 +35,6 @@ import { useFormWork } from './platform/use-form-work';
 export interface PartnerAccessSettingsProps {
   readonly handle: string;
   readonly access: readonly PartnerAccessDto[];
-  /** Store permissions the merchant can hand out, from the manifests. */
-  readonly grantable: readonly { key: string; label: string }[];
   readonly canManage: boolean;
 }
 
@@ -51,32 +45,18 @@ const STATUS_TONE = {
   revoked: 'critical',
 } as const;
 
-export function PartnerAccessSettings({
-  handle,
-  access,
-  grantable,
-  canManage,
-}: PartnerAccessSettingsProps) {
+/** Approved, and nothing reads the approval: only a store they built opens for them. */
+const opensNothing = (entry: PartnerAccessDto) => entry.status === 'active' && !entry.createdByPartner;
+
+export function PartnerAccessSettings({ handle, access, canManage }: PartnerAccessSettingsProps) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useFormWork(setError);
   const t = useTranslate();
 
-  /**
-   * The access level as a phrase, not a word.
-   *
-   * It is interpolated into two different sentences ("Asking for …", "They
-   * asked for …"), so it has to be a translatable unit rather than a switch in
-   * the JSX — French wants "un accès complet" with its article, and a bare
-   * adjective glued into a sentence cannot carry one.
-   */
-  const levelLabel = (level: string) =>
-    level === 'full' ? t('partnerAccess.level.full') : t('partnerAccess.level.limited');
-  /** Which request is being answered, and with what. Null means none is open. */
-  const [answering, setAnswering] = useState<string | null>(null);
-  const [chosen, setChosen] = useState<readonly string[]>([]);
+  const removable = access.filter((entry) => entry.status !== 'revoked' && !entry.partnerOwnsStore);
   const [reason, setReason] = useState('');
-  useUnsavedChanges(answering !== null && (chosen.length > 0 || reason.trim() !== ''));
+  useUnsavedChanges(reason.trim() !== '');
 
   const run = (action: () => Promise<{ ok: boolean; error?: string }>) =>
     startTransition(async () => {
@@ -86,16 +66,9 @@ export function PartnerAccessSettings({
         setError(result.error ?? t('state.actionFailed'));
         return;
       }
-      setAnswering(null);
-      setChosen([]);
       setReason('');
       router.refresh();
     });
-
-  const toggle = (key: string) =>
-    setChosen((current) =>
-      current.includes(key) ? current.filter((entry) => entry !== key) : [...current, key],
-    );
 
   return (
     <BlockStack gap="400">
@@ -108,7 +81,7 @@ export function PartnerAccessSettings({
       <SettingsCard title={t('partnerAccess.title')}>
         <BlockStack gap="400">
           <Text as="p" tone="subdued">
-            {t('partnerAccess.subtitle')}
+            {t('partnerAccess.notOffered')}
           </Text>
 
           {access.length === 0 ? (
@@ -124,10 +97,12 @@ export function PartnerAccessSettings({
                       <Text as="span" fontWeight="medium">
                         {entry.partnerName}
                       </Text>
-                      <Badge tone={STATUS_TONE[entry.status]}>
+                      <Badge tone={opensNothing(entry) ? 'attention' : STATUS_TONE[entry.status]}>
                         {entry.status === 'pending'
                           ? t('partnerAccess.status.requested')
-                          : enumLabel(t, 'partnerAccess.status', entry.status)}
+                          : opensNothing(entry)
+                            ? t('partnerAccess.status.notUsable')
+                            : enumLabel(t, 'partnerAccess.status', entry.status)}
                       </Badge>
                       {entry.createdByPartner ? (
                         <Badge>{t('partnerAccess.builtThisStore')}</Badge>
@@ -136,32 +111,23 @@ export function PartnerAccessSettings({
 
                     <Text as="span" tone="subdued" variant="bodySm">
                       {entry.status === 'pending'
-                        ? t('partnerAccess.asking', { level: levelLabel(entry.accessLevel) })
+                        ? t('partnerAccess.asked')
                         : entry.status === 'revoked'
                           ? (entry.revokedReason ?? t('partnerAccess.removed'))
-                          : entry.accessLevel === 'full'
-                            ? t('partnerAccess.hasFull')
-                            : entry.permissions.length === 1
-                              ? t('partnerAccess.permissions.one')
-                              : t('partnerAccess.permissions.many', {
-                                  count: entry.permissions.length,
-                                })}
+                          : opensNothing(entry)
+                            ? t('partnerAccess.opensNothing')
+                            : entry.accessLevel === 'full'
+                              ? t('partnerAccess.hasFull')
+                              : entry.permissions.length === 1
+                                ? t('partnerAccess.permissions.one')
+                                : t('partnerAccess.permissions.many', {
+                                    count: entry.permissions.length,
+                                  })}
                     </Text>
                   </BlockStack>
 
-                  {canManage && entry.status !== 'revoked' ? (
+                  {canManage && removable.includes(entry) ? (
                     <ButtonGroup>
-                      {entry.status === 'pending' ? (
-                        <Button
-                          disabled={pending}
-                          onClick={() => {
-                            setAnswering(entry.id);
-                            setChosen([]);
-                          }}
-                        >
-                          {t('partnerAccess.choose')}
-                        </Button>
-                      ) : null}
                       <Button
                         tone="critical"
                         variant="tertiary"
@@ -180,64 +146,11 @@ export function PartnerAccessSettings({
                     </ButtonGroup>
                   ) : null}
                 </InlineStack>
-
-                {answering === entry.id ? (
-                  <BlockStack gap="300">
-                    <Text as="p" tone="subdued" variant="bodySm">
-                      {t('partnerAccess.theyAsked', { level: levelLabel(entry.accessLevel) })}
-                    </Text>
-
-                    {grantable.map((permission) => (
-                      <Checkbox
-                        key={permission.key}
-                        label={permissionLabel(t, permission)}
-                        checked={chosen.includes(permission.key)}
-                        onChange={() => toggle(permission.key)}
-                      />
-                    ))}
-
-                    <InlineStack gap="200">
-                      <Button
-                        variant="primary"
-                        disabled={pending || chosen.length === 0}
-                        onClick={() =>
-                          run(() =>
-                            decidePartnerAccess(handle, entry.id, {
-                              grant: true,
-                              accessLevel: 'limited',
-                              permissions: chosen,
-                            }),
-                          )
-                        }
-                      >
-                        {chosen.length
-                          ? t('partnerAccess.grantThese.counted', { count: chosen.length })
-                          : t('partnerAccess.grantThese')}
-                      </Button>
-                      <Button
-                        disabled={pending}
-                        onClick={() =>
-                          run(() =>
-                            decidePartnerAccess(handle, entry.id, {
-                              grant: true,
-                              accessLevel: 'full',
-                            }),
-                          )
-                        }
-                      >
-                        {t('partnerAccess.grantFull')}
-                      </Button>
-                      <Button variant="tertiary" disabled={pending} onClick={() => setAnswering(null)}>
-                        {t('partnerAccess.cancel')}
-                      </Button>
-                    </InlineStack>
-                  </BlockStack>
-                ) : null}
               </BlockStack>
             ))
           )}
 
-          {canManage && access.some((entry) => entry.status !== 'revoked') ? (
+          {canManage && removable.length > 0 ? (
             <TextField
               label={t('partnerAccess.reason')}
               value={reason}

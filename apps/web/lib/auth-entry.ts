@@ -86,6 +86,22 @@ export function storeHandleOf(returnPath: string | null | undefined): string | n
 }
 
 /**
+ * The store somebody asked for and cannot enter, or null.
+ *
+ * Asking for one store and arriving in another is worse than being refused: the
+ * screens look alike, and what is changed there is changed in the wrong store.
+ * It does not say whether such a store exists.
+ */
+export function storeTurnedAway(
+  returnPath: string | null,
+  stores: readonly { readonly handle: string }[],
+): string | null {
+  const wanted = storeHandleOf(returnPath);
+  if (!wanted || !/^[a-z0-9][a-z0-9-]{0,62}$/i.test(wanted)) return null;
+  return stores.some((store) => store.handle === wanted) ? null : wanted;
+}
+
+/**
  * The store picker, carrying where somebody was going.
  *
  * A separate helper so the three sign-in steps cannot each invent their own

@@ -12,10 +12,11 @@
 import { Dashboard } from '../../../components/Dashboard';
 import { PrivateStoreBanner } from '../../../components/PrivateStoreBanner';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
+import { StoreLanguageNote } from '../../../components/StoreLanguageNote';
 import { apiFetch } from '../../../lib/api';
 import { readStoreAccess } from '../../../lib/store-access';
 import { readSession } from '../../../lib/stores';
-import type { DashboardWidgetDto } from '../../../lib/types';
+import type { DashboardWidgetDto, StoreProfileDto } from '../../../lib/types';
 
 export default async function StoreHome({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
@@ -34,17 +35,26 @@ export default async function StoreHome({ params }: { params: Promise<{ handle: 
     widgets = [];
   }
 
+  const may = (permission: string) => session?.permissions.includes(permission) ?? false;
+  const access = await readStoreAccess();
+  // Only while nobody can read the store: afterwards its language is no news.
+  const language =
+    access?.state === 'private' && may('store.settings.read')
+      ? await apiFetch<StoreProfileDto>('/auth/store-profile').then(({ data }) => data.defaultLocale, () => null)
+      : null;
+
   return (
     <Dashboard
       handle={handle}
       storeName={store?.name ?? handle}
       widgets={widgets}
       notice={
-        <PrivateStoreBanner
-          handle={handle}
-          access={await readStoreAccess()}
-          canManage={session?.permissions.includes('store.preferences.manage') ?? false}
-        />
+        <>
+          <PrivateStoreBanner handle={handle} access={access} canManage={may('store.preferences.manage')} />
+          {language ? (
+            <StoreLanguageNote handle={handle} language={language} canManage={may('store.settings.manage')} />
+          ) : null}
+        </>
       }
     />
   );

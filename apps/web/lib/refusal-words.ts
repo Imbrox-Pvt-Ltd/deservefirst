@@ -10,7 +10,7 @@
  * Layer: web/lib.
  */
 
-import { permissionLabel } from './declared-words';
+import { namedValues } from './declared-words';
 import type { ApiResponse } from './types';
 
 type Refused = ApiResponse<unknown>['errors'][number];
@@ -26,13 +26,9 @@ const BY_CODE: Readonly<Record<string, string>> = {
 };
 
 export function inReadersWords(t: Translate, locale: string, refused: Refused): Refused {
-  const { reason, params = {}, code, detail } = refused;
+  const { reason, params, code, detail } = refused;
   if (reason) {
-    // A permission travels as its key. Its name is what a person knows.
-    const named =
-      typeof params.permission === 'string'
-        ? { ...params, permission: permissionLabel(t, { key: params.permission, label: params.permission }) }
-        : params;
+    const named = namedValues(t, params);
     const words = t(reason, named);
     if (words !== reason) return { ...refused, params: named, detail: words };
   }

@@ -1845,7 +1845,7 @@ async function start(): Promise<void> {
       );
     }
 
-    const store = await withRequestContext(context, () =>
+    const store = await withRequestContext(context, async () =>
       platform.storeProvisioning.create({
         organizationId,
         foundsOrganization: isFirstStore && !partnerId,
@@ -1855,6 +1855,8 @@ async function start(): Promise<void> {
         name: String(body.name ?? ''),
         type: body.type === 'development' ? 'development' : 'live',
         baseCurrency: typeof body.baseCurrency === 'string' ? body.baseCurrency : undefined,
+        // From the account, not the session: signing up sets it a moment before.
+        language: (await platform.identity.findUserById(context.userId as UserId))?.locale,
         partnerId,
       }),
     );

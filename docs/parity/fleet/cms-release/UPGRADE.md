@@ -12,6 +12,33 @@ export DATABASE_URL=mysql://user:password@host:3306/name
 Start the API again after `migrate`, with the settings listed further down.
 `P` stands for `node tools/platform-cli/bin/platform.mjs`.
 
+## A database restored from a dump: look at its collation first
+
+A dump keeps the collation of each table, and a new database has the one its
+server prefers. When they differ, `migrate` stops inside 0011 with "Illegal mix
+of collations" and leaves that file half done. Ask before migrating:
+
+```sql
+SELECT DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA
+ WHERE SCHEMA_NAME = DATABASE();
+SELECT TABLE_COLLATION, COUNT(*) FROM information_schema.TABLES
+ WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' GROUP BY TABLE_COLLATION;
+```
+
+The second answer must be one line, and the same collation as the first. If only
+the first differs, give the database the collation of its tables, then migrate:
+
+```sql
+ALTER DATABASE `name` CHARACTER SET utf8mb4 COLLATE <the collation of the tables>;
+```
+
+It changes what new tables get, not what is stored. If `migrate` has already
+stopped inside 0011, run `DROP TABLE storefront_access;` as well (it is new and
+empty) and migrate again. To move to another server,
+create the database there with that same line before you restore. If the second
+answer has several lines, stop: put back the backup and restore it into a
+database made with the collation of its oldest tables.
+
 ## A database made by `db:sync`
 
 It already has everything in 0001 and 0002. Record those two, then migrate:
@@ -260,10 +287,39 @@ the API. A machine used for development now has to say so: `run dev` does.
   With `MAIL_TRANSPORT=disabled`, resets and invitations are refused, and
   operators get their password link from `operator:create`.
 - **Known limits of email.** Messages wait encrypted with `SESSION_SECRET`, so
-  changing the secret loses the ones still waiting. Adding somebody to a
-  partner's staff sends no email: tell them yourself.
+  changing the secret loses the ones still waiting.
+- **Partners** can create stores of their own and work in them. Adding people
+  to a partner account, access to a client's store, and handing a store to a
+  client are not available yet. A store that was handed over in an earlier
+  release never left the partner, and is listed as theirs again.
+  Access approved earlier is kept, opens nothing, and can be removed under
+  Settings, Users.
 - **Webhooks** go to public addresses only. One that points at this server or a
   private network, by number or by name, is marked "Given up" after one attempt.
+
+## Required on an existing installation: switch commerce off
+
+This release is for publishing. **On an installation that already has stores, the
+next section is a required step.** The upgrade takes nothing away by itself, so
+until you do it, commerce, apps and the developer tools stay public for every
+store. One known fault comes with them (CMS-287): on a slow machine, a quote can
+be sent although an installed app refused it.
+
+Afterwards, check that it worked:
+
+- **On the Modules screen** (`/platform/modules`), choose "Public" under "Release
+  state". Only Content, Files, Online store, Platform and Identity are left.
+  "Off" lists the others, each with the reason you gave.
+- **One call that must be refused**, with the address of your API, and without
+  signing in:
+
+  ```
+  curl -i http://127.0.0.1:4000/2026-01/functions/points
+  ```
+
+  It has to answer `403` with `access.denied.moduleDisabledPlatform`. A `401`
+  means that the module is still on. A running API notices a change after a few
+  seconds; no restart is needed.
 
 ## Release setup: publishing only
 

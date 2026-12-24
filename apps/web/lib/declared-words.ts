@@ -52,6 +52,14 @@ export const permissionLabel = (
   permission: { readonly key: string; readonly label: string },
 ): string => wordsFor(t, `permission.${permission.key}`, permission.label);
 
+type Values = Readonly<Record<string, string | number>>;
+
+/** A refusal's values. A permission travels as its key; its name is what a person knows. */
+export const namedValues = (t: Translate, values: Values = {}): Values =>
+  typeof values.permission === 'string'
+    ? { ...values, permission: permissionLabel(t, { key: values.permission, label: values.permission }) }
+    : values;
+
 /** Built-in roles are ours to name. One an organisation wrote keeps its name. */
 export const roleName = (
   t: Translate,

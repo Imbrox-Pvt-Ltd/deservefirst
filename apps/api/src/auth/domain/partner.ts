@@ -91,6 +91,8 @@ export interface PartnerStoreLink {
    * label.
    */
   readonly createdByPartner: boolean;
+  /** Set where links are listed: the partner's owner also owns the store's organisation. */
+  readonly partnerOwnsStore?: boolean;
   readonly requestedAt: Date;
   readonly decidedAt: Date | null;
   readonly revokedReason: string | null;
@@ -183,6 +185,23 @@ export function assertLinkTransition(from: PartnerLinkStatus, to: PartnerLinkSta
     throw new IdentityRuleError('status', `a partner link cannot go from ${from} to ${to}`);
   }
 }
+
+/**
+ * A link as it is shown, when the store never left the partner.
+ *
+ * "Hand to client" used to rewrite the link and nothing else: the partner still
+ * owned the store and their screens stopped counting it. What was written then
+ * stays; what is said about it is who owns the store.
+ */
+export const asOwned = (link: PartnerStoreLink): PartnerStoreLink => ({
+  ...link,
+  partnerOwnsStore: true,
+  createdByPartner: true,
+  status: 'active',
+  accessLevel: 'full',
+  permissions: [],
+  revokedReason: null,
+});
 
 export function assertLinkValid(link: PartnerStoreLink): void {
   // Only an ACTIVE link is a grant. A pending one is a request, and a request
