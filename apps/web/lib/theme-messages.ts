@@ -120,3 +120,10 @@ export function templateLabel(t: Translator, path: string, all: readonly string[
       : kind;
   return code ? t('themes.editor.template.code', { name }) : name;
 }
+
+/** Who sees the theme of a private store: whoever has its password, or nobody while it has none. */
+export type Audience = 'nobody' | 'invited';
+export const AUDIENCE: Readonly<Record<Audience, string>> = {
+  nobody: 'themes.library.publishNobody',
+  invited: 'themes.library.publishPrivate',
+};

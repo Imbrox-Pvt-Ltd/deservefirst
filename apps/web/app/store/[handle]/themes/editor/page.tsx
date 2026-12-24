@@ -127,7 +127,7 @@ export default keepOpen(async function ThemeEditorPage({
         }}
         unusable={main.unusable}
         unsaved={main.unsaved}
-        privateStore={access?.state === 'private'}
+        audience={access?.state === 'private' ? (access.hasPassword ? 'invited' : 'nobody') : null}
       />
     );
   } catch (error) {

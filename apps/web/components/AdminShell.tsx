@@ -181,7 +181,9 @@ function Shell({
   );
 
   // The theme editor has the window to itself, with its own way out.
-  if (!missing && isThemeEditor(pathname)) return <EditorFrame>{children}</EditorFrame>;
+  if (!missing && isThemeEditor(pathname)) {
+    return <EditorFrame brand={branding.platformName} place={storeName}>{children}</EditorFrame>;
+  }
 
   return (
     <AdminFrame

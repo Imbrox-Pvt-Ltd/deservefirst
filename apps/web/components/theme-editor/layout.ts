@@ -29,7 +29,9 @@ export const LAYOUT = `
   .theme-editor[data-chosen='true'][data-bar='true'] .theme-editor__divider { display: block; grid-area: divider; overflow: hidden; border-block: 1px solid ${color('border')}; background: ${color('surfaceSecondary')}; cursor: row-resize; touch-action: none; }
   .theme-editor__divider:focus-visible { outline: 2px solid ${color('focusRing')}; outline-offset: -2px; }
   .theme-editor__divider::after { content: ''; display: block; width: 32px; height: 3px; margin: 2px auto; border-radius: 2px; background: ${color('borderStrong')}; }
-  .theme-editor__close { display: flex; justify-content: flex-end; float: inline-end; }
+  .theme-editor__settings { position: relative; }
+  .theme-editor__close { display: flex; position: absolute; inset-inline-end: 8px; top: 10px; }
+  .theme-editor__close + * > :first-child { padding-inline-end: 28px; }
 }
 @media (max-width: 799px) {
   .theme-editor { display: block; height: auto; }

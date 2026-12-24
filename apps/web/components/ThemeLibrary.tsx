@@ -38,7 +38,7 @@ import {
   renameTheme,
   type ThemeResult,
 } from '../app/actions/theme-library';
-import { hasErrors, problemText, themeMessage, type ThemeRefusal } from '../lib/theme-messages';
+import { AUDIENCE, hasErrors, problemText, themeMessage, type Audience, type ThemeRefusal } from '../lib/theme-messages';
 import { openThemePreview } from '../lib/open-theme-preview';
 import { uploadThemeArchive } from '../lib/upload-file';
 import { BrokenFiles } from './theme-editor/BrokenFiles';
@@ -61,7 +61,7 @@ export interface ThemeLibraryProps {
   readonly problems?: readonly ThemeRenderProblem[];
   /** The address visitors use. */
   readonly storeUrl?: string | null;
-  readonly privateStore?: boolean;
+  readonly audience?: Audience | null;
   /** Said first while visitors cannot see any of these themes. */
   readonly privacy?: ReactNode;
 }
@@ -84,7 +84,7 @@ interface Notice {
   readonly details?: readonly string[];
 }
 
-export function ThemeLibrary({ handle, themes, problems = [], storeUrl, privateStore = false, privacy }: ThemeLibraryProps) {
+export function ThemeLibrary({ handle, themes, problems = [], storeUrl, audience = null, privacy }: ThemeLibraryProps) {
   const t = useTranslate();
   const router = useRouter();
   const when = useStoreTime();
@@ -398,7 +398,7 @@ export function ThemeLibrary({ handle, themes, problems = [], storeUrl, privateS
               ? t('themes.library.publishBody', { name: about, live: live.name })
               : t('themes.library.publishFirst', { name: about })}
           </Text>
-          {privateStore ? <Text as="p">{t('themes.library.publishPrivate')}</Text> : null}
+          {audience ? <Text as="p">{t(AUDIENCE[audience])}</Text> : null}
         </BlockStack>
       </Modal>
 

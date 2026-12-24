@@ -13,7 +13,7 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useState, useTransition } from 'react';
+import { useCallback, useContext, useState, useTransition } from 'react';
 
 import {
   Banner,
@@ -23,16 +23,18 @@ import {
   Modal,
   Text,
   useTranslate,
+  useWindowTitle,
 } from '@deservefirst/ui';
 
 import { discardThemeDraft } from '../../app/actions/theme-editor';
 import { publishThemeLive } from '../../app/actions/theme-library';
 import { openThemePreview } from '../../lib/open-theme-preview';
-import { hasErrors, problemText, themeMessage } from '../../lib/theme-messages';
+import { AUDIENCE, hasErrors, problemText, themeMessage, type Audience } from '../../lib/theme-messages';
 import { BrokenFiles } from './BrokenFiles';
 import { CreateTemplateDialog } from './CreateTemplateDialog';
 import { EditorBar, type Bar } from './EditorBar';
 import { PreviewRefresh } from './FileSetting';
+import { EditorPlace } from './EditorFrame';
 import { Glyph } from './glyphs';
 import { LAYOUT, useTopOffset } from './layout';
 import { PreviewPane, type PreviewTarget } from './PreviewPane';
@@ -70,8 +72,8 @@ export interface ThemeEditorProps {
   /** Sections whose schema could not be read, so the merchant is told which. */
   readonly unusable: readonly { readonly type: string }[];
   readonly unsaved: readonly string[];
-  /** Visitors need a password, so publishing shows it to nobody yet. */
-  readonly privateStore?: boolean;
+  /** Who sees a theme once it is live, when that is not everybody. */
+  readonly audience?: Audience | null;
 }
 
 const NEW_RECORD: Readonly<Record<string, string>> = {
@@ -95,6 +97,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
   const leave = useLeave();
   useUnsavedChanges(editor.held.length > 0 || editor.unsent, { settle: editor.settle });
 
+  useWindowTitle(t('themes.editor.window', { name: props.themeName }), useContext(EditorPlace));
   const [tab, setTab] = useState<Bar>('sections');
   /** The side bar can be put away, to see the page at its full width. */
   const [barOpen, setBarOpen] = useState(true);
@@ -492,7 +495,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
         <BlockStack gap="300">
           {broken ? <BrokenFiles details={broken} /> : null}
           <Text as="p">{t('themes.library.publishFirst', { name: props.themeName })}</Text>
-          {props.privateStore ? <Text as="p">{t('themes.library.publishPrivate')}</Text> : null}
+          {props.audience ? <Text as="p">{t(AUDIENCE[props.audience])}</Text> : null}
         </BlockStack>
       </Modal>
     </PreviewRefresh.Provider>

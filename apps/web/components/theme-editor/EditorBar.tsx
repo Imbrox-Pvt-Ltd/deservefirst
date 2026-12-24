@@ -19,6 +19,11 @@ import { Tool } from './Tool';
 
 export type Bar = 'sections' | 'settings';
 
+const BARS = [
+  { show: 'sections', label: 'themes.editor.tab.sections' },
+  { show: 'settings', label: 'themes.editor.tab.settings' },
+] as const;
+
 /** An entry of the template list that is not a template. No path starts with a colon. */
 const CREATE = ':create';
 
@@ -61,9 +66,9 @@ export function EditorBar({
         <Button size="slim" variant="tertiary" url={exitUrl}>
           {t('themes.editor.exit')}
         </Button>
-        {(['sections', 'settings'] as const).map((name) => (
-          <Tool key={name} label={t(`themes.editor.tab.${name}`)} pressed={bar === name} onClick={() => onBar(name)}>
-            <Glyph name={name} />
+        {BARS.map(({ show, label }) => (
+          <Tool key={show} label={t(label)} pressed={bar === show} onClick={() => onBar(show)}>
+            <Glyph name={show} />
           </Tool>
         ))}
       </div>

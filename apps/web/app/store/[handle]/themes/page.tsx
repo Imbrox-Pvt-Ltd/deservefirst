@@ -36,7 +36,7 @@ export default keepOpen(async function ThemesPage({ params }: { params: Promise<
         handle={handle}
         themes={response.data.themes}
         storeUrl={response.data.storeUrl}
-        privateStore={access?.state === 'private'}
+        audience={access?.state === 'private' ? (access.hasPassword ? 'invited' : 'nobody') : null}
         problems={stopped?.data.problems ?? []}
         privacy={
           <PrivateStoreBanner
