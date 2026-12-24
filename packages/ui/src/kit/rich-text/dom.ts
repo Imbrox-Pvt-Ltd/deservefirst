@@ -34,6 +34,8 @@ export const MARK_TAGS: Readonly<Record<Mark, readonly string[]>> = {
 };
 export type InlineStyle = 'color' | 'background-color';
 export type BlockTag = 'p' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'pre';
+/** What the style menu offers: a block, or a quote around one. */
+export type TextStyle = BlockTag | 'quote';
 export type Alignment = 'left' | 'center' | 'right' | 'justify';
 export type ListTag = 'ul' | 'ol';
 
@@ -352,10 +354,14 @@ export function setInlineStyle(bracket: Bracket, property: InlineStyle, value: s
 export interface LinkValue {
   readonly href: string;
   readonly newTab: boolean;
+  /** Shown when somebody points at the link. Left as it was when not given. */
+  readonly title?: string;
 }
 
 function writeLink(anchor: HTMLElement, link: LinkValue): void {
   anchor.setAttribute('href', link.href);
+  if (link.title) anchor.setAttribute('title', link.title);
+  else if (link.title === '') anchor.removeAttribute('title');
   if (link.newTab) {
     anchor.setAttribute('target', '_blank');
     anchor.setAttribute('rel', 'noopener noreferrer');
@@ -445,6 +451,18 @@ export function setBlock(bracket: Bracket, tag: BlockTag): void {
     const node = tag === 'p' ? null : firstInline(block, bracket);
     if (node) wrapRun(node, block, tag);
   }
+}
+
+/** One style from the menu: a quote is one of them, so choosing another ends it. */
+export function setStyle(bracket: Bracket, style: TextStyle): void {
+  const quoted = selectedBlocks(bracket).map((block) => closest(block, bracket.root, ['BLOCKQUOTE']));
+  const all = quoted.length > 0 && quoted.every(Boolean);
+  if (style === 'quote') {
+    if (!all) toggleQuote(bracket);
+    return;
+  }
+  if (all) toggleQuote(bracket);
+  setBlock(bracket, style);
 }
 
 export function setAlignment(bracket: Bracket, value: Alignment): void {
@@ -777,7 +795,8 @@ export function isPlainTable(node: Node | null, root: HTMLElement): boolean {
   return Boolean(table) && !table!.querySelector('[colspan]:not([colspan="1"]), [rowspan]:not([rowspan="1"])');
 }
 
-export type TableEdit = 'rowAfter' | 'columnAfter' | 'rowDelete' | 'columnDelete' | 'tableDelete';
+export type TableEdit =
+  | 'rowBefore' | 'rowAfter' | 'columnBefore' | 'columnAfter' | 'rowDelete' | 'columnDelete' | 'tableDelete';
 
 export function editTable({ root, start, end }: Bracket, edit: TableEdit): void {
   const cell = cellOf(start, root);
@@ -806,7 +825,12 @@ export function editTable({ root, start, end }: Bracket, edit: TableEdit): void 
   const index = cell.cellIndex;
   const rows = Array.from(table.rows);
 
-  if (edit === 'rowAfter') {
+  if (edit === 'rowBefore') {
+    const next = root.ownerDocument.createElement('tr');
+    next.append(...Array.from(row.cells).map((like) => blank(like)));
+    row.before(next);
+    next.cells[Math.min(index, next.cells.length - 1)]?.prepend(start, end);
+  } else if (edit === 'rowAfter') {
     const next = root.ownerDocument.createElement('tr');
     const inHead = row.parentElement?.tagName === 'THEAD';
     next.append(...Array.from(row.cells).map((like) => blank(like, inHead)));
@@ -821,14 +845,17 @@ export function editTable({ root, start, end }: Bracket, edit: TableEdit): void 
       row.after(next);
     }
     next.cells[Math.min(index, next.cells.length - 1)]?.prepend(start, end);
-  } else if (edit === 'columnAfter') {
+  } else if (edit === 'columnBefore' || edit === 'columnAfter') {
+    const before = edit === 'columnBefore';
     for (const each of rows) {
-      const like = each.cells[index] ?? each.cells[each.cells.length - 1];
+      const own = each.cells[index];
+      const like = own ?? each.cells[each.cells.length - 1];
       const next = blank(like);
-      if (like) like.after(next);
+      if (own && before) own.before(next);
+      else if (like) like.after(next);
       else each.append(next);
     }
-    row.cells[index + 1]?.prepend(start, end);
+    row.cells[before ? index : index + 1]?.prepend(start, end);
   } else if (edit === 'rowDelete') {
     if (rows.length <= 1) return leave();
     const position = rows.indexOf(row);
@@ -910,7 +937,11 @@ export function readState(root: HTMLElement, range: Range): EditorState {
     list: list ? (list.tagName.toLowerCase() as ListTag) : null,
     quote: Boolean(closest(node, root, ['BLOCKQUOTE'])),
     link: anchor
-      ? { href: anchor.getAttribute('href') ?? '', newTab: anchor.getAttribute('target') === '_blank' }
+      ? {
+          href: anchor.getAttribute('href') ?? '',
+          newTab: anchor.getAttribute('target') === '_blank',
+          title: anchor.getAttribute('title') ?? '',
+        }
       : null,
     canIndent: canIndent(node, root),
     inTable: Boolean(cellOf(node, root)),

@@ -92,17 +92,18 @@ export function LinkDialog({
   const t = useTranslate();
   const [href, setHref] = useState(initial?.href ?? '');
   const [text, setText] = useState('');
+  const [title, setTitle] = useState(initial?.title ?? '');
   const [newTab, setNewTab] = useState(initial?.newTab ?? false);
   const [error, setError] = useState<string | undefined>();
 
   const submit = () => {
     const address = linkAddress(href);
     if (!address) return setError(t('richtext.link.invalid'));
-    onSubmit({ href: address, newTab }, text.trim());
+    onSubmit({ href: address, newTab, title: title.trim() }, text.trim());
   };
   return (
     <Ask
-      title={t(initial ? 'richtext.link.edit' : 'richtext.link.add')}
+      title={t(initial ? 'richtext.link.edit' : 'richtext.link')}
       onClose={onClose}
       primary={{ content: t(initial ? 'richtext.apply' : 'richtext.insert'), onAction: submit }}
       secondary={initial ? { content: t('richtext.link.remove'), onAction: onRemove } : undefined}
@@ -114,7 +115,14 @@ export function LinkDialog({
       {askText ? (
         <TextField label={t('richtext.link.text')} value={text} onChange={setText} autoComplete="off" />
       ) : null}
-      <Checkbox label={t('richtext.link.newTab')} checked={newTab} onChange={setNewTab} />
+      <TextField
+        label={t('richtext.link.title')} value={title} onChange={setTitle} autoComplete="off"
+        helpText={t('richtext.link.title.help')}
+      />
+      <Select
+        label={t('richtext.link.open')} value={newTab ? 'new' : 'same'} onChange={(next) => setNewTab(next === 'new')}
+        options={(['same', 'new'] as const).map((value) => ({ value, label: t(`richtext.link.open.${value}`) }))}
+      />
     </Ask>
   );
 }
