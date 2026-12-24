@@ -334,3 +334,20 @@ test('managing the staff of one store changes no role of the organisation', asyn
   assert.deepEqual(await service.mayAdd('org-1', as([])), []);
   assert.equal(state.roles.length, 1);
 });
+
+test('only the built-in owner of the whole organisation is asked about one store alone', async () => {
+  const held = ['organization.users.manage'];
+  const seat = (role) => ({
+    userId: 'someone', storeIds: ['shop'],
+    roles: [{ name: 'Organization owner', system: true, storeId: null, permissions: held, ...role }],
+  });
+  const add = (someone) =>
+    writing(someone, desk(['content.read'])).service.update(as(['content.read', 'content.manage']));
+  await add(seat({}));
+
+  const everywhere = (error) => error.reason === 'organization.roles.error.notYoursEverywhere';
+  await assert.rejects(add(seat({ system: false })), everywhere, 'a role somebody gave that name');
+  const manages = { name: 'Desk', system: false, storeId: null, permissions: held };
+  const owner = seat({ storeId: 'shop' });
+  await assert.rejects(add({ ...owner, roles: [...owner.roles, manages] }), everywhere, 'the owner of one store');
+});

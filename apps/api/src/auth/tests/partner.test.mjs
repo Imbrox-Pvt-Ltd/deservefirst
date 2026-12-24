@@ -9,7 +9,10 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   afterTransfer,
@@ -203,4 +206,19 @@ test('transfer ends the standing access it was built on', () => {
   assert.equal(linkGrantsAccess(after), false);
   assert.equal(after.decidedAt, null);
   assert.doesNotThrow(() => assertLinkValid(after));
+});
+
+/**
+ * Whoever may manage partner access can approve any right for a partner today,
+ * also one they lack. Nothing reads those rights, so nothing is opened by it.
+ * This fails on the day something does: first let `decideStoreAccess` refuse
+ * what the person deciding does not hold, then remove this test.
+ */
+test('nothing reads what a partner was approved for while approving it has no limit', () => {
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  const readers = readdirSync(root, { recursive: true })
+    .map((name) => String(name).replaceAll('\\', '/'))
+    .filter((name) => /\.ts$/.test(name) && !/^auth\/(domain\/partner|application\/partner-service)\.ts$/.test(name))
+    .filter((name) => /\b(partnerAccessTo|effectiveStorePermissions)\b/.test(readFileSync(join(root, name), 'utf8')));
+  assert.deepEqual(readers, []);
 });
