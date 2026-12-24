@@ -55,7 +55,8 @@ about since is public again, and one an operator switched off stays off.
   phone wrote into it, the place included. From the first start on, no address
   gives that away, for old files too, and nobody has to do anything. In the
   background the stored files are cleaned as well: up to 15 seconds a minute for
-  each store, and at once for a file somebody asks for. Each file changed
+  each store, and at once for a file somebody asks for. That is about 24 minutes
+  for 10,000 photographs in one store, by estimate. Each file changed
   gets a new address, so afterwards **purge `/files` once at your CDN**: copies it
   took earlier still hold the place. Not cleaned: WebM films, PDF and MP3 files,
   and captions inside a film. Do not upload one of those if it says where you
