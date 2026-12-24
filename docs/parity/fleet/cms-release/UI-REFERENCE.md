@@ -165,7 +165,7 @@ Behaviour is in REFERENCE.md; here only structure. "R3" means its section 3.
 | Field definitions | Settings > "Metafields and metaobjects"; list of record types, each opens its definitions, "Add definition". Form order: Name; Namespace and key; Select type with One value / List of values; Add description; Validation; Storefront API access; pinned | VERIFIED [metafield-def] |
 | Field cards on records | Section "Metafields" at the end of the wide column, pinned definitions shown, link to all; inside it "Add definition" | VERIFIED [metafield-def] |
 | Themes | Live theme first with picture, name, Live, last saved, "Edit theme" and "..."; then "Draft themes"; "Import theme" | VERIFIED R9 |
-| Theme editor | R9: top bar left / centre / right; settings on the right from 1600 px. Own frame, no main navigation | VERIFIED R9 |
+| Theme editor | R9: top bar left / centre / right; settings on the right from 1600 px. Own frame, no main navigation. The live theme says "Active" here, "Live" in the theme list (the word in the editor read on the help page by `store`, not by the lead) | VERIFIED R9 |
 | Preferences | 5.3; order in R9. Only sections that have an effect here | VERIFIED R9 |
 | Settings > General | Store contact details (Store name, Store address); Store defaults (currency, unit system, weight unit, Time zone); Order ID format (commerce: hidden) | VERIFIED [general] |
 | Settings > Users | "Add users" opens a page: details, emails with "Add", secure sign-in, Roles with "Assign", permission summary, Save. An invitation lasts 7 days and shows as "Pending". Roles below it, with "Add role" | VERIFIED [users] [invite] (read by settings) |
