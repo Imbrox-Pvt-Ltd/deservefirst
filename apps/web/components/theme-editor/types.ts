@@ -51,6 +51,14 @@ export interface OpenDocument {
   readonly addable: readonly AddableSection[];
 }
 
+/** What the pages of a template are about. */
+export interface ThemeAbout {
+  /** `article`, `page`, `blog`, `entry`, or null for a page about no record. */
+  readonly record: string | null;
+  /** The key of the content type its entries are of, when that is known. */
+  readonly contentType: string | null;
+}
+
 /** What is selected, and in which file. */
 export interface Selection {
   readonly path: string;

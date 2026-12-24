@@ -14,31 +14,30 @@
  * Layer: web.
  */
 
-import { BlockStack, Box, Button, Card, Text, useTranslate } from '@deservefirst/ui';
+import { AuthShell, BlockStack, Button, themeMeta, useTranslate } from '@deservefirst/ui';
+
+import { LogOutNote } from '../auth/LogOutNote';
 
 export function NoStores({ operator = false }: { readonly operator?: boolean }) {
   const t = useTranslate();
   return (
-    <Box padding="1200">
-      <Box maxWidth="480px" width="100%">
-        <Card padding="1000">
-          <BlockStack gap="500" inlineAlign="center">
-            <BlockStack gap="200">
-              <Text as="h1" variant="headingXl" alignment="center">
-                {t('stores.none.title')}
-              </Text>
-              <Text as="p" variant="bodyMd" tone="subdued" alignment="center">
-                {t('stores.none.body')}
-              </Text>
-            </BlockStack>
-
-            <Button variant="primary" size="large" url="/create-store">
-              {t('stores.none.create')}
-            </Button>
-            {operator ? <Button url="/platform">{t('stores.none.operator')}</Button> : null}
-          </BlockStack>
-        </Card>
-      </Box>
-    </Box>
+    <AuthShell
+      brandName={themeMeta.platformName}
+      showName
+      title={t('stores.none.title')}
+      subtitle={t('stores.none.body')}
+      pageNote={<LogOutNote />}
+    >
+      <BlockStack gap="300">
+        <Button variant="primary" size="large" fullWidth url="/create-store">
+          {t('stores.none.create')}
+        </Button>
+        {operator ? (
+          <Button size="large" fullWidth url="/platform">
+            {t('stores.none.operator')}
+          </Button>
+        ) : null}
+      </BlockStack>
+    </AuthShell>
   );
 }

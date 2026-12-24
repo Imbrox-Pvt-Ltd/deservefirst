@@ -25,7 +25,7 @@ import { skipNote } from './stack.mjs';
 const database = String(process.env.DF_TEST_PG_DATABASE ?? '').trim();
 const skip = !database && skipNote('Postgres database', 'DF_TEST_PG_DATABASE');
 const SCHEMA = 'field_type_check';
-const TABLES = ['metaobject_definitions', 'metaobject_entries'];
+const TABLES = ['earlier_handles', 'metaobject_definitions', 'metaobject_entries'];
 const SETTINGS = `SET client_min_messages = warning; SET TIME ZONE 'UTC'; SET search_path = ${SCHEMA};`;
 
 const literal = (value) =>
@@ -155,4 +155,25 @@ test('a taken address costs the save its transaction, and the next one goes in',
   );
   await assert.rejects(writeNamed({ base: 'おかし', taken: new Set() }, (handle) => into('n6', handle)), /transaction is aborted/);
   await tx.rollback();
+}));
+
+test('a rename onto a taken address ends with one new handle and one old one recorded', { skip }, () => here(async () => {
+  const type = await types.findById('d1');
+  const before = await entries.findById('n3');
+  const recorded = () => psql("SELECT COALESCE(string_agg(was || '>' || subject_id, ','), '') FROM earlier_handles");
+  assert.equal(recorded(), '');
+  let tries = 0;
+  const saved = await writeNamed({ base: 'новости', taken: new Set() }, (handle) => {
+    tries += 1;
+    return entries.update({ ...before, handle, version: before.version + 1 }, before.version, type.fields, before.handle);
+  });
+  assert.deepEqual([tries, saved.handle], [3, 'новости-3'], 'the first two were taken');
+  assert.equal((await entries.findById('n3')).handle, 'новости-3');
+  assert.equal(recorded(), `${before.handle}>n3`, 'what the refused tries recorded went with them');
+
+  // A rename whose old handle cannot be recorded does not happen.
+  psql('ALTER TABLE earlier_handles RENAME TO put_away;');
+  await assert.rejects(entries.update({ ...saved, handle: 'elsewhere', version: saved.version + 1 }, saved.version, type.fields, saved.handle));
+  psql('ALTER TABLE put_away RENAME TO earlier_handles;');
+  assert.equal((await entries.findById('n3')).handle, 'новости-3');
 }));

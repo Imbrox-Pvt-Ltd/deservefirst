@@ -14,6 +14,7 @@
  * Layer: api.
  */
 
+import type { NamedKind } from '../domain/entry-loaders';
 import type { SqueezedPage } from './compression';
 import type {
   ArticleRow,
@@ -220,6 +221,16 @@ export interface StorefrontData {
   contactPageHandle?(): Promise<string | null>;
   blogByHandle(handle: string): Promise<BlogRow | null>;
   articleByHandle(blogHandle: string, handle: string): Promise<ArticleRow | null>;
+  /**
+   * What the record a theme names by an older handle is called now, or null.
+   * For settings only: whether an old ADDRESS still leads anywhere is the
+   * merchant's choice, made with a redirect.
+   */
+  currentHandle?(kind: 'blog' | 'article' | 'page', handle: string): Promise<string | null>;
+  /** The newest live posts of the whole store, for a theme nobody has given a blog. */
+  newestArticles?(): Promise<readonly ArticleRow[]>;
+  /** The store's blogs, the first made first. */
+  allBlogs?(): Promise<readonly BlogRow[]>;
 
   /**
    * When the next thing nobody can see yet shows itself without anybody saving
@@ -336,6 +347,8 @@ export interface StorefrontData {
   referencedPages(ids: readonly string[]): Promise<readonly PageRow[]>;
   referencedArticles(ids: readonly string[]): Promise<readonly ArticleRow[]>;
   referencedBlogs(ids: readonly string[]): Promise<readonly BlogRow[]>;
+  /** The ids of records by what a theme setting calls them, whoever may see them. */
+  idsNamed?(kind: NamedKind, names: readonly string[]): Promise<ReadonlyMap<string, string>>;
   /** Those of these files that are in this store's library. */
   libraryFiles(ids: readonly string[]): Promise<readonly LibraryFileRow[]>;
 

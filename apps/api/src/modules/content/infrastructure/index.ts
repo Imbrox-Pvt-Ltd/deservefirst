@@ -24,6 +24,7 @@ import { Query, col, compare, exists, jsonHas, jsonWithout, now } from '../../..
 import { randomUUID } from 'node:crypto';
 import type { PageRevision } from '../application';
 import { snapshotFrom } from './field-snapshot';
+import { recordEarlierHandle } from './sql-earlier-handles';
 import { changeFieldTypes, whileTypeStands } from './sql-field-type-change';
 import { requireStoreContext } from '../../../core/tenant-context';
 import type { QueryExecutor } from '../../../core/list-engine';
@@ -572,7 +573,7 @@ export class SqlEntryRepository
 
   /** Tables an entry is written together with. */
   private get withItsType(): Query {
-    return new Query(this.executor, this.dialect, { storeScopedTables: [this.tableName, 'metaobject_definitions'] });
+    return new Query(this.executor, this.dialect, { storeScopedTables: [this.tableName, 'metaobject_definitions', 'earlier_handles'] });
   }
 
   override async insert(entry: MetaobjectEntry, checkedAgainst: readonly MetaobjectFieldDefinition[] = []): Promise<MetaobjectEntry> {
@@ -582,10 +583,15 @@ export class SqlEntryRepository
     });
   }
 
+  /**
+   * `was` is the handle the entry had. When this save changes it, the old one is
+   * recorded in the same transaction: a theme that says it finds the entry still.
+   */
   override async update(
     entry: MetaobjectEntry,
     expectedVersion: number,
     checkedAgainst: readonly MetaobjectFieldDefinition[] = [],
+    was: string | null = null,
   ): Promise<MetaobjectEntry> {
     return whileTypeStands(this.withItsType, entry, checkedAgainst, async (tx) => {
       const affected = await tx
@@ -595,6 +601,9 @@ export class SqlEntryRepository
         .whereNull('deleted_at')
         .update({ ...(this.toColumns(entry) as Record<string, never>), version: entry.version, updated_at: now() });
       if (affected === 0) throw new StaleWriteError(this.resource.name, entry.id, expectedVersion, entry.version);
+      if (was && was !== entry.handle) {
+        await recordEarlierHandle(tx, { kind: 'entry', scope: entry.definitionId, was, subjectId: entry.id });
+      }
       return entry;
     });
   }
@@ -745,6 +754,7 @@ export class SqlEntryRepository
 export * from './sql-seo.repository';
 export * from './sql-blog.repository';
 export * from './sql-blog-post-parts.repository';
+export * from './sql-earlier-handles';
 export * from './sql-blog-addresses.repository';
 export * from './sql-comment.repository';
 export * from './comment-ip-hash';

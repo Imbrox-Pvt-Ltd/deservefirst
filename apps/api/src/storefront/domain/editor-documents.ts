@@ -185,6 +185,26 @@ export function suffixesFor(type: AlternateTemplateType, paths: Iterable<string>
   return [...suffixes].sort();
 }
 
+/**
+ * The suffixes that lead somewhere for one content type's list or entries.
+ *
+ * Its own templates come first, so a general one can only be chosen while the
+ * theme has none of its own for the type. See `resolveTemplate`.
+ */
+export function entrySuffixesFor(
+  kind: 'metaobject' | 'metaobject-list',
+  type: string,
+  paths: Iterable<string>,
+): readonly string[] {
+  const all = [...paths].flatMap((path) => {
+    const read = /^templates\/([\w-]+)(?:\/([\w-]+))?(?:\.([\w-]+))?\.(?:json|liquid)$/.exec(path);
+    return read?.[1] === kind ? [{ type: read[2] ?? null, suffix: read[3] ?? null }] : [];
+  });
+  const own = all.filter((one) => one.type === type);
+  const general = own.some(({ suffix }) => suffix === null) ? [] : all.filter((one) => one.type === null);
+  return [...new Set([...own, ...general].flatMap(({ suffix }) => suffix ?? []))].sort();
+}
+
 /** `templates/page.contact.json` → `contact`. */
 export function suffixOf(path: string): string | null {
   return /^templates\/(?:metaobject(?:-list)?\/)?[\w-]+\.([\w-]+)\.(?:json|liquid)$/.exec(path)?.[1] ?? null;

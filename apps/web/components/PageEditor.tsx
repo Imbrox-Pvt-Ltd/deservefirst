@@ -40,6 +40,7 @@ import { SearchListingCard } from './content/SearchListingCard';
 import { TemplateCard } from './content/TemplateCard';
 import { useAfterSave } from './content/use-after-save';
 import { contentWasEdited } from './content/use-fresh-list';
+import { chooseVideo } from './content/VideoChooser';
 import { VisibilityCard } from './content/VisibilityCard';
 import { FieldsCard, useFieldData, type FieldData } from './custom-fields/FieldsCard';
 import { useKeptForm } from './custom-fields/use-kept-form';
@@ -289,6 +290,7 @@ export function PageEditor({
                     disabled={locked}
                     onChange={(body) => set({ body })}
                     error={errorFor('body')}
+                    renderVideoPicker={chooseVideo}
                     renderImagePicker={({ onSelect, onClose }) => (
                       <ImageChooser onSelect={onSelect} onClose={onClose} />
                     )}
@@ -325,11 +327,13 @@ export function PageEditor({
               {translations ? (
                 <TranslationsEditorPanel
                   translations={translations}
+                  kindOf={(field) => (field === 'body' ? 'rich' : 'line')}
+                  revision={record?.version}
                   emptyKey="page.translations.none"
                   readOnly={!rights.manage}
                   labelFor={(field) => t(`page.field.${field}`)}
                   read={(locale) => attempt(() => readPageTranslations(record!.id, locale))}
-                  save={(locale, values) => attempt(() => saveLongText(handle, 'translations', 'pages', record!.id, locale, values))}
+                  save={(locale, values, revisions) => attempt(() => saveLongText(handle, 'translations', 'pages', record!.id, locale, values, revisions))}
                 />
               ) : null}
             </BlockStack>

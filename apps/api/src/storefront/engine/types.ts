@@ -101,6 +101,8 @@ export function stringify(value: unknown): string {
  * this data"; anything more specific is the engine's business.
  */
 export interface ThemeEngine {
+  /** Texts this render need not escape again. See `RenderContext.escaped`. */
+  readonly escaped: Set<string>;
   render(template: string, scope: Record<string, unknown>): Promise<string>;
   /** Renders a named file through the configured loader. */
   /**

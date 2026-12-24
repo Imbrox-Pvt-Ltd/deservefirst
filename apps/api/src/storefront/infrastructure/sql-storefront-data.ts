@@ -64,6 +64,8 @@ import {
 import type { SearchKind } from '../api/storefront-ports';
 import { changedSince } from './content-changes';
 import { entriesOf, entriesSaying, entryAt, entryTranslatedAs, savedEntry, typeAt, typeNamed } from './sql-content-types';
+import type { NamedKind } from '../domain/entry-loaders';
+import { idsNamed } from './sql-setting-names';
 import { libraryFiles, LIVE_ENTRY, onUnlessOff, PAGES_OF_TYPE, publishedEntries, type FileUrl } from './sql-custom-data';
 import {
   DEFAULT_SORT,
@@ -106,6 +108,7 @@ import type {
   StoreAvailabilityRow,
   VariantRow,
 } from '../domain';
+import { SqlCurrentHandles } from './sql-current-handles';
 
 interface Row extends Record<string, unknown> {}
 
@@ -146,6 +149,9 @@ export const LIVE_ARTICLE = (alias?: string): SqlCondition => {
   const column = alias ? `${alias}.published_at` : 'published_at';
   return and(isNotNull(col(column)), compare(col(column), '<=', sqlNow()));
 };
+
+/** One home page's worth: a post's whole text comes with it. */
+const NEWEST_ARTICLES = 24;
 
 export class SqlStorefrontData implements StorefrontData {
   constructor(
@@ -927,6 +933,34 @@ export class SqlStorefrontData implements StorefrontData {
       byPost.set(owner, [...(byPost.get(owner) ?? []), String(row.tag)]);
     }
     return rows.map((row) => ({ ...toArticle(row), tags: byPost.get(String(row.id)) ?? [] }));
+  }
+
+  async newestArticles(): Promise<readonly ArticleRow[]> {
+    const rows = await this.query
+      .table<Row>('blog_posts')
+      .where('status', 'published')
+      .whereCondition(LIVE_ARTICLE())
+      .whereNull('deleted_at')
+      .orderBy('published_at', 'DESC')
+      .orderBy('id', 'DESC')
+      .limit(NEWEST_ARTICLES)
+      .get();
+    return rows.map(toArticle);
+  }
+
+  async allBlogs(): Promise<readonly BlogRow[]> {
+    const rows = await this.query
+      .table<Row>('blogs')
+      .whereNull('deleted_at')
+      .orderBy('created_at', 'ASC')
+      .orderBy('id', 'ASC')
+      .limit(50)
+      .get();
+    return rows.map(toBlog);
+  }
+
+  currentHandle(kind: 'blog' | 'article' | 'page', handle: string): Promise<string | null> {
+    return new SqlCurrentHandles(this.executor, this.dialect).of(kind, handle);
   }
 
   articleCountOfBlog(blogId: string): number {
@@ -1776,6 +1810,10 @@ export class SqlStorefrontData implements StorefrontData {
     if (ids.length === 0) return [];
     const rows = await this.query.table<Row>('blogs').whereIn('id', [...ids]).whereNull('deleted_at').get();
     return rows.map(toBlog);
+  }
+
+  idsNamed(kind: NamedKind, names: readonly string[]) {
+    return idsNamed(this.query, this.storeId(), kind, names);
   }
 
   contentTypeAt(address: string) {

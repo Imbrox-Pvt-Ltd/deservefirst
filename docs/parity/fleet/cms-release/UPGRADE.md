@@ -19,8 +19,8 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0031; some numbers in between do not exist
-P migrate:status     # twenty-eight applied, none changed or missing
+P migrate            # applies 0003 to 0036; some numbers in between do not exist
+P migrate:status     # thirty applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
@@ -54,10 +54,10 @@ about since is public again, and one an operator switched off stays off.
 - **Installed starter and Folio themes.** The command covers both. Folio copies
   gain the new password page, header and footer, and a "Custom field" block for
   posts and pages. Older starter copies print titles and search terms
-  unescaped. A store serves its own copy, so new code alone does not fix it. Do this after
-  `migrate`, with the new code in place, also where an earlier copy of this
-  release already runs: long tags, tables and the search button on a phone, and
-  the titles of missing pages, are mended in the theme's own files.
+  unescaped. A store serves its own copy, so new code alone does not fix it. Do
+  this after `migrate`, with the new code in place, also where an earlier copy of
+  this release already runs: long tags, tables and the search button on a phone,
+  and the titles of missing pages, are mended in the theme's own files.
   ```
   P theme:upgrade-starter            # reports, changes nothing
   P theme:upgrade-starter --write    # [--store=<id>] for one store
@@ -136,7 +136,7 @@ about since is public again, and one an operator switched off stays off.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0031 on an empty database
+P migrate            # applies 0001 to 0036 on an empty database
 ```
 
 For a whole server, from nginx to backups, follow [LAUNCH.md](../../../LAUNCH.md).

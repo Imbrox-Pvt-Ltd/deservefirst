@@ -14,7 +14,7 @@
  * Layer: domain (pure).
  */
 
-import { publicName } from '@deservefirst/contracts';
+import { publicName, withParagraphs } from '@deservefirst/contracts';
 
 import { defineDrop, dropList, type DropContext } from './define';
 import { imageDrop, type ImageRow } from './catalog';
@@ -293,7 +293,7 @@ export const policyDrop = defineDrop<PolicyRow>('policy', {
   id: (policy) => policy.id,
   title: (policy) => policy.title,
   /** The rendered policy. Themes test it for blank before linking. */
-  body: (policy) => policy.body ?? '',
+  body: (policy) => withParagraphs(policy.body ?? ''),
   handle: (policy) => policy.handle,
   url: (policy, context) => `${context.rootPath ?? ''}/policies/${policy.handle}`,
 });

@@ -61,7 +61,7 @@ export function MenuTranslations({
           : t('menu.translations.label', { item: stored.get(field.slice('item:'.length)) ?? '' })
       }
       read={(locale) => attempt(() => readTranslations('menus', menu.id, locale))}
-      save={(locale, values) => attempt(() => saveTranslations('menus', menu.id, locale, values))}
+      save={(locale, values, revisions) => attempt(() => saveTranslations('menus', menu.id, locale, values, revisions))}
     >
       {unsaved.length > 0 ? (
         <ul className="df-oprows" aria-label={t('menu.translations.unsaved')}>

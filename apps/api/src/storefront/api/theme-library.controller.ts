@@ -36,6 +36,8 @@ export interface ThemeLibraryServices {
   /** A link that shows this theme to whoever has it, for a limited time. */
   previewLink(storeId: string, themeId: string): Promise<string>;
   suffixes(storeId: string, type: AlternateTemplateType): Promise<readonly string[]>;
+  /** The same for one content type: `of` is its key. */
+  entrySuffixes(storeId: string, kind: 'metaobject' | 'metaobject-list', of: string): Promise<readonly string[]>;
   createTemplate(
     storeId: string,
     themeId: string,
@@ -168,7 +170,11 @@ export function themeLibraryController(services: ThemeLibraryServices): ModuleCo
       path: '/editor/templates',
       permission: 'store.themes.read',
       handle: async (request) => {
-        const type = kindFrom(request.query.get('type'));
+        const asked = request.query.get('type');
+        if (asked === 'metaobject' || asked === 'metaobject-list') {
+          return { type: asked, suffixes: await services.entrySuffixes(request.storeId, asked, request.query.get('of') ?? '') };
+        }
+        const type = kindFrom(asked);
         return { type, suffixes: await services.suffixes(request.storeId, type) };
       },
     },

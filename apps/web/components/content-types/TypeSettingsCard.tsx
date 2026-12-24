@@ -28,6 +28,7 @@ export function TypeSettingsCard({
   value,
   disabled,
   redirects,
+  listTemplates,
   onChange,
   onRedirects,
   errorFor,
@@ -39,6 +40,8 @@ export function TypeSettingsCard({
   readonly disabled: boolean;
   /** Whether old addresses keep leading to the pages when the address moves. */
   readonly redirects: boolean;
+  /** The live theme's templates for the list of this type. Null when they cannot be read. */
+  readonly listTemplates: readonly string[] | null;
   onChange(value: ContentTypeSettings): void;
   onRedirects(value: boolean): void;
   errorFor(setting: keyof ContentTypeSettings): string | undefined;
@@ -50,6 +53,10 @@ export function TypeSettingsCard({
 
   /** What each setting is called, and what it does. */
   const say = (setting: string, more = '') => t(`contentType.${setting}${more}`);
+
+  /** A template this type names and the live theme does not have. */
+  const gone =
+    listTemplates !== null && value.listTemplateSuffix !== null && !listTemplates.includes(value.listTemplateSuffix);
 
   /** One of this type's own fields, or none. */
   const field = (
@@ -138,6 +145,27 @@ export function TypeSettingsCard({
               onChange={(order) => set({ order: order as EntryOrder })}
               options={ENTRY_ORDERS.map((order) => ({ value: order, label: t(`contentType.order.${order}`) }))}
             />
+            {listTemplates === null ? null : (
+              <Select
+                label={t('contentType.listTemplateSuffix')}
+                helpText={t(gone ? 'contentType.listTemplateSuffix.gone' : 'contentType.listTemplateSuffix.help')}
+                value={value.listTemplateSuffix ?? ''}
+                disabled={disabled}
+                error={errorFor('listTemplateSuffix')}
+                onChange={(suffix) => set({ listTemplateSuffix: suffix || null })}
+                options={[
+                  { value: '', label: t('contentType.listTemplateSuffix.none') },
+                  ...listTemplates.map((name) => ({ value: name, label: name })),
+                  // Kept in view: saving another setting must not quietly change this one.
+                  ...(gone
+                    ? [{
+                        value: value.listTemplateSuffix!,
+                        label: t('contentType.listTemplateSuffix.missing', { name: value.listTemplateSuffix! }),
+                      }]
+                    : []),
+                ]}
+              />
+            )}
             {field('seoTitleKey', ({ type }) => DESCRIBES.includes(type))}
             {field('seoDescriptionKey', ({ type }) => DESCRIBES.includes(type))}
           </>

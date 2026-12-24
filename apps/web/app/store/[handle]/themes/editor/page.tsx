@@ -38,13 +38,25 @@ interface EditorPayload {
   readonly version: number;
   readonly schemas: Schemas;
   readonly addable: readonly AddableSection[];
-  readonly preview: PreviewTarget;
+  /** `contentType` is the type of the entry that is shown, by its key. */
+  readonly preview: PreviewTarget & { readonly contentType?: string | null };
   readonly unusable: readonly { readonly type: string }[];
   readonly unsaved: readonly string[];
 }
 
 /** Template kinds that show one record, and so can be previewed with another. */
-const SAMPLE_TYPES = ['product', 'collection', 'page', 'blog', 'article'];
+const SAMPLE_TYPES: Readonly<Record<string, string>> = {
+  product: 'product',
+  collection: 'collection',
+  page: 'page',
+  blog: 'blog',
+  article: 'article',
+  metaobject: 'entry',
+  'metaobject-list': 'content_type',
+};
+
+/** The content type a template is for alone: `templates/metaobject/recipe.json`. */
+const ownTypeOf = (path: string): string | null => /^templates\/metaobject(?:-list)?\/([^./]+)/.exec(path)?.[1] ?? null;
 
 export default async function ThemeEditorPage({
   params,
@@ -81,6 +93,9 @@ export default async function ThemeEditorPage({
         (group.type === 'header') === above ? [opened(groups[index]!, 'group', group.name)] : [],
       );
     const { type } = readTemplatePath(main.templatePath);
+    const ownType = ownTypeOf(main.templatePath);
+    // The list of one type is that list: there is nothing else to see it with.
+    const sampleType = type === 'metaobject-list' && ownType ? null : (SAMPLE_TYPES[type] ?? null);
 
     return (
       <ThemeEditor
@@ -100,8 +115,13 @@ export default async function ThemeEditorPage({
           opened(settings, 'settings'),
         ]}
         preview={main.preview}
-        sampleType={SAMPLE_TYPES.includes(type) ? type : null}
+        sampleType={sampleType}
         sample={query.resource ?? null}
+        sampleFrom={type === 'metaobject' && ownType ? { of: ownType } : undefined}
+        about={{
+          record: type === 'metaobject' ? 'entry' : ['article', 'page', 'blog'].includes(type) ? type : null,
+          contentType: ownType ?? main.preview.contentType ?? null,
+        }}
         unusable={main.unusable}
         unsaved={main.unsaved}
       />

@@ -37,6 +37,15 @@ export async function alternateTemplates(kind: 'article' | 'blog' | 'page'): Pro
   return [...(asked?.suffixes ?? [])].sort();
 }
 
+/** The live theme's templates for the list of one content type. Null when they cannot be read. */
+export async function entryListTemplates(type: string): Promise<readonly string[] | null> {
+  const asked = await orElse<{ suffixes?: readonly string[] } | null>(
+    `/storefront/editor/templates?type=metaobject-list&of=${encodeURIComponent(type)}`,
+    null,
+  );
+  return asked ? [...(asked.suffixes ?? [])].sort() : null;
+}
+
 /** Store staff. A byline that is only a name on old posts is not a person to pick. */
 export async function staffAuthors(): Promise<readonly PostAuthor[]> {
   const all = await orElse<readonly PostAuthor[]>('/content/blog_posts/authors', []);

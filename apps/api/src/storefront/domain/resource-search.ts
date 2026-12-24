@@ -19,6 +19,8 @@
 export type SearchableType = 'product' | 'collection' | 'page' | 'blog' | 'article' | 'link_list';
 
 export interface ResourceMatch {
+  /** What it is called now, when the setting still names it by an older handle. */
+  readonly now?: string;
   readonly handle: string;
   readonly title: string;
   /** Context that distinguishes two similar titles — a status, a parent blog. */
@@ -94,4 +96,36 @@ export function normaliseSearchTerm(input: unknown): string {
     .slice(0, 100)
     // `_` matches any single character in SQL LIKE and appears in real handles.
     .replace(/[%_\\]/g, (character) => `\\${character}`);
+}
+
+/** What a store defines for itself: the types it made, their entries and fields. */
+export const CONTENT_PICK_TYPES = ['content_type', 'content_field', 'entry'] as const;
+export type ContentPickType = (typeof CONTENT_PICK_TYPES)[number];
+
+export const isContentPickType = (value: unknown): value is ContentPickType =>
+  (CONTENT_PICK_TYPES as readonly unknown[]).includes(value);
+
+/** Which of them a setting can take. */
+export interface ContentPick {
+  /** The content type to look in. Null offers the entries of all of them. */
+  readonly of: string | null;
+  /** `article`, `page` or `blog`: the custom fields of that kind of record instead. */
+  readonly record: string | null;
+  /** Only fields that this kind of setting can show. */
+  readonly fits: string | null;
+  /** Only fields of these kinds. */
+  readonly kinds: readonly string[];
+  /** Only fields whose entries are of this content type. */
+  readonly entryType: string | null;
+}
+
+export function contentPickFrom(query: URLSearchParams): ContentPick {
+  const said = (name: string): string | null => query.get(name)?.trim() || null;
+  return {
+    of: said('of'),
+    record: said('record'),
+    fits: said('fits'),
+    kinds: (said('kinds') ?? '').split(',').filter((kind) => kind !== ''),
+    entryType: said('entryType'),
+  };
 }

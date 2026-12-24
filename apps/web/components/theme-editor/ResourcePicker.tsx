@@ -2,200 +2,134 @@
 
 /**
  * Web · components/theme-editor/ResourcePicker.tsx
- * Choosing the product, collection or page a setting points at.
+ * Choosing the one page, post, entry, content type or field a setting points at.
  *
- * What this replaces: a text field, labelled "Product handle", into which a
- * merchant typed a URL slug from memory. That works if you know the slug. If
- * you do not — and six months after naming a product nobody does — the only
- * route was to open the catalogue in another tab, find the product, read its
- * handle out of the address bar, and come back. The section renders empty until
- * you get it exactly right, and nothing tells you which character is wrong.
+ * What is chosen is shown by its title, because that is what a merchant knows
+ * it by; its handle stands under it, because that is what the theme stores.
+ * The search takes either, so a handle from a spreadsheet can still be pasted.
  *
- * Three decisions worth stating:
- *
- * **The field stays.** A merchant who knows the handle, or is pasting one from
- * a spreadsheet, should not be made to search for it. The picker is offered
- * beside the field rather than instead of it.
- *
- * **Unpublished records are listed and marked.** Hiding them would break
- * setting up a homepage before launch, which is when this is used most. A
- * section pointing at a draft renders empty, so the badge is the warning.
- *
- * **Nothing is searched until the picker is opened.** A settings panel with
- * twelve resource settings would otherwise fire twelve queries to populate
- * fields the merchant is not looking at.
+ * Unpublished records are offered and marked: a home page is set up before
+ * launch. A record that was deleted or renamed stays in the setting and says
+ * so, while the page shows the section without it.
  * Layer: web.
  */
 
-import { useCallback, useEffect, useState, useTransition } from 'react';
+import { useId, useRef, useState } from 'react';
 
-import { Badge, BlockStack, Box, Button, InlineStack, Spinner, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { BlockStack, Box, Button, InlineStack, Text, useTranslate } from '@deservefirst/ui';
 
-import { searchThemeResources, type ResourceMatch } from '../../app/actions/theme-resources';
+import type { PickFrom } from '../../app/actions/theme-resources';
+import { MatchLine, MatchSearch, PICKER_KEYS, useMatchNote } from './MatchSearch';
+import { useChosen } from './use-chosen';
 
-/**
- * Each kind's own sentences.
- *
- * Whole sentences rather than a noun dropped into a template: gender, plural
- * and article all change with the noun in French, and adding an "s" is not how
- * even English makes every plural.
- */
-export const PICKER_KEYS: Readonly<Record<string, string>> = {
-  product: 'themes.picker.product',
-  collection: 'themes.picker.collection',
-  page: 'themes.picker.page',
-  blog: 'themes.picker.blog',
-  article: 'themes.picker.article',
-  link_list: 'themes.picker.menu',
-};
+export { PICKER_KEYS };
 
 export interface ResourcePickerProps {
   readonly type: string;
+  /** Where to look, for what is only unique inside something else. */
+  readonly from?: PickFrom;
   readonly label: string;
   readonly value: string;
   readonly onChange: (handle: string) => void;
   readonly disabled?: boolean;
   readonly helpText?: string;
-  /** Choosing only: the handle is shown and not typed. */
+  /** There is always one: it can be changed and not taken away. */
   readonly browseOnly?: boolean;
+  /** What is said when nothing is chosen and that means something. */
+  readonly emptyText?: string;
 }
 
 export function ResourcePicker({
-  type,
-  label,
-  value,
-  onChange,
-  disabled,
-  helpText,
-  browseOnly,
+  type, from, label, value, onChange, disabled, helpText, browseOnly, emptyText,
 }: ResourcePickerProps) {
   const t = useTranslate();
+  const note = useMatchNote(type);
   const [open, setOpen] = useState(false);
-  const [term, setTerm] = useState('');
-  const [matches, setMatches] = useState<readonly ResourceMatch[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
+  const toggle = useRef<HTMLDivElement>(null);
+  const labelId = useId();
+  const keys = PICKER_KEYS[type] ?? PICKER_KEYS.page!;
+  const chosen = useChosen(type, value === '' ? [] : [value], from);
+  const match = chosen?.[0]?.match ?? null;
+  const missing = value !== '' && chosen !== null && chosen.length > 0 && match === null;
 
-  const keys = PICKER_KEYS[type] ?? 'themes.picker.page';
-
-  const search = useCallback(
-    (query: string) => {
-      startTransition(async () => {
-        const result = await searchThemeResources(type, query);
-        setMatches(result.matches);
-        setError(result.ok ? null : (result.error ?? null));
-      });
-    },
-    [type],
-  );
-
-  /**
-   * Debounced, because this fires on every keystroke.
-   *
-   * 250ms is long enough that typing a word is one query rather than five, and
-   * short enough that it still feels like a type-ahead. The timer is cleared on
-   * every change, so only the last keystroke in a burst searches.
-   */
-  useEffect(() => {
-    if (!open) return undefined;
-    const timer = setTimeout(() => search(term), 250);
-    return () => clearTimeout(timer);
-  }, [open, term, search]);
+  /** The button that opened it is where the keyboard was. */
+  const close = () => {
+    setOpen(false);
+    toggle.current?.querySelector('button')?.focus();
+  };
 
   return (
-    <BlockStack gap="150">
-      <TextField
-        label={label}
-        value={value}
-        onChange={onChange}
-        disabled={disabled}
-        autoComplete="off"
-        helpText={helpText}
-        placeholder={t(`${keys}.handle`)}
-        readOnly={browseOnly}
-        // The merchant's own escape hatch: paste a handle and never open the
-        // picker at all.
-        connectedRight={
-          <Button disabled={disabled} onClick={() => setOpen((current) => !current)}>
-            {t(open ? 'themes.picker.close' : 'themes.picker.browse')}
-          </Button>
-        }
-      />
-
-      {open && (
-        <Box background="surfaceSecondary" padding="300" borderRadius="200">
+    <div role="group" aria-labelledby={labelId}>
+      <BlockStack gap="150">
+        <span id={labelId}>
+          <Text as="span" variant="bodyMd">
+            {label}
+          </Text>
+        </span>
+        <Box borderWidth="025" borderColor={missing ? 'critical' : 'border'} padding="200" borderRadius="200">
           <BlockStack gap="200">
-            <TextField
-              label={t(`${keys}.search`)}
-              labelHidden
-              autoComplete="off"
-              placeholder={t(`${keys}.search`)}
-              value={term}
-              onChange={setTerm}
-            />
-
-            {pending && (
-              <InlineStack gap="200" blockAlign="center">
-                <Spinner size="small" />
-                <Text as="span" variant="bodySm" tone="subdued">
-                  {t('themes.picker.searching')}
-                </Text>
-              </InlineStack>
+            {value === '' ? (
+              <Text as="span" variant="bodySm" tone="subdued">
+                {emptyText ?? t('themes.picker.nothing')}
+              </Text>
+            ) : match ? (
+              <MatchLine match={match} note={note(match)} type={type} />
+            ) : (
+              <Text as="span" variant="bodySm" fontWeight="medium">
+                {value}
+              </Text>
             )}
-
-            {error && (
+            {missing ? (
               <Text as="p" variant="bodySm" tone="critical">
-                {t('themes.picker.typeInstead')}
+                {t(`${keys}.missing`)}
               </Text>
-            )}
-
-            {!pending && !error && matches.length === 0 && (
-              <Text as="p" variant="bodySm" tone="subdued">
-                {term === ''
-                  ? t(`${keys}.none`)
-                  : t(`${keys}.noMatch`, { term })}
-              </Text>
-            )}
-
-            <BlockStack gap="100">
-              {matches.map((match) => (
-                <button
-                  key={match.handle}
-                  type="button"
-                  onClick={() => {
-                    onChange(match.handle);
-                    setOpen(false);
-                    setTerm('');
-                  }}
-                  style={{
-                    all: 'unset',
-                    cursor: 'pointer',
-                    padding: '6px 8px',
-                    borderRadius: 6,
-                    width: '100%',
-                  }}
+            ) : null}
+            <InlineStack gap="150">
+              <div ref={toggle}>
+                <Button
+                  size="slim"
+                  disabled={disabled}
+                  onClick={() => setOpen((now) => !now)}
+                  accessibilityLabel={`${t(open ? 'themes.picker.close' : value === '' ? 'themes.picker.choose' : 'themes.picker.change')}: ${label}`}
                 >
-                  <InlineStack align="space-between" blockAlign="center" gap="200">
-                    <BlockStack gap="0">
-                      <Text as="span" variant="bodySm" fontWeight="medium">
-                        {match.title}
-                      </Text>
-                      {/* The handle is shown because it is what gets stored,
-                          and a merchant checking their work looks for it. */}
-                      <Text as="span" variant="bodyXs" tone="subdued">
-                        {match.handle}
-                        {match.subtitle ? ` · ${match.subtitle}` : ''}
-                      </Text>
-                    </BlockStack>
-                    {!match.published && <Badge tone="warning">{t('themes.notPublished')}</Badge>}
-                  </InlineStack>
-                </button>
-              ))}
-            </BlockStack>
+                  {t(open ? 'themes.picker.close' : value === '' ? 'themes.picker.choose' : 'themes.picker.change')}
+                </Button>
+              </div>
+              {value !== '' && !browseOnly ? (
+                <Button
+                  size="slim"
+                  variant="tertiary"
+                  disabled={disabled}
+                  onClick={() => {
+                    onChange('');
+                    close();
+                  }}
+                  accessibilityLabel={`${t('themes.picker.clear')}: ${label}`}
+                >
+                  {t('themes.picker.clear')}
+                </Button>
+              ) : null}
+            </InlineStack>
           </BlockStack>
         </Box>
-      )}
-    </BlockStack>
+        {open ? (
+          <MatchSearch
+            type={type}
+            from={from}
+            onClose={close}
+            onPick={(picked) => {
+              onChange(picked.handle);
+              close();
+            }}
+          />
+        ) : null}
+        {helpText ? (
+          <Text as="p" variant="bodySm" tone="subdued">
+            {helpText}
+          </Text>
+        ) : null}
+      </BlockStack>
+    </div>
   );
 }
 

@@ -35,12 +35,15 @@ import {
   type BlockTag, type Bracket, type EditorState, type InlineStyle, type Mark,
 } from './rich-text/dom';
 import {
-  ImageDialog, LinkDialog, TableDialog, VideoDialog, linkAddress, markup,
+  ImageDialog, LinkDialog, TableDialog, linkAddress, markup,
 } from './rich-text/dialogs';
 import { EditHistory } from './rich-text/history';
 import { CLIPBOARD_MARK, cleanPastedHtml, htmlFromText } from './rich-text/paste';
 import { fromEditable, stripBrowserStyles, toEditable } from './rich-text/serialise';
 import { Toolbar, type ToolbarCommand } from './rich-text/Toolbar';
+import { VideoDialog, type RichTextVideoPickerProps } from './rich-text/VideoDialog';
+
+export type { RichTextVideo, RichTextVideoPickerProps } from './rich-text/VideoDialog';
 
 export interface RichTextImage {
   readonly url: string;
@@ -55,6 +58,8 @@ export interface RichTextImagePickerProps {
 
 export interface RichTextEditorProps {
   readonly label: string;
+  /** For a screen that already says it above. */
+  readonly labelHidden?: boolean;
   readonly value: string;
   readonly onChange: (next: string) => void;
   readonly disabled?: boolean;
@@ -66,6 +71,8 @@ export interface RichTextEditorProps {
    * button at all.
    */
   readonly renderImagePicker?: (props: RichTextImagePickerProps) => ReactNode;
+  /** The same, for a video from the store's own files. Without it only a link can be added. */
+  readonly renderVideoPicker?: (props: RichTextVideoPickerProps) => ReactNode;
 }
 
 type Dialog = 'link' | 'image' | 'image-details' | 'video' | 'table' | null;
@@ -74,7 +81,8 @@ type Pending = Partial<Record<Mark, boolean>> & Partial<Record<InlineStyle, stri
 const MARKS: readonly Mark[] = ['bold', 'italic', 'underline'];
 
 export function RichTextEditor({
-  label, value, onChange, disabled = false, helpText, error, renderImagePicker,
+  label, labelHidden = false, value, onChange, disabled = false, helpText, error,
+  renderImagePicker, renderVideoPicker,
 }: RichTextEditorProps) {
   const t = useTranslate();
   const id = useId();
@@ -640,7 +648,7 @@ export function RichTextEditor({
 
   return (
     <BlockStack gap="100">
-      <span id={`${id}-label`} className="df-rte__label">{label}</span>
+      <span id={`${id}-label`} className={labelHidden ? 'df-visually-hidden' : 'df-rte__label'}>{label}</span>
 
       <div className={`df-rte${error ? ' df-rte--error' : ''}${disabled ? ' df-rte--disabled' : ''}`}>
         <Toolbar
@@ -742,7 +750,12 @@ export function RichTextEditor({
         />
       ) : null}
       {dialog === 'video' ? (
-        <VideoDialog onClose={closeDialog} onSubmit={(html) => afterDialog(() => insert(`<p>${html}</p>`))} />
+        <VideoDialog
+          renderVideoPicker={renderVideoPicker}
+          renderImagePicker={renderImagePicker}
+          onClose={closeDialog}
+          onSubmit={(html) => afterDialog(() => insert(`<p>${html}</p>`))}
+        />
       ) : null}
       {dialog === 'table' ? (
         <TableDialog

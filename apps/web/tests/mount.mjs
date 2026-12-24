@@ -71,6 +71,9 @@ class Node extends Emitter {
     return child;
   }
   focus() { document.activeElement = this; }
+  /** The kit is stood in for, so there is no control in here to find. */
+  querySelector() { return null; }
+  querySelectorAll() { return []; }
   setAttribute() {}
   removeAttribute() {}
   get textContent() { return this.nodeValue ?? this.childNodes.map((node) => node.textContent).join(''); }
@@ -85,6 +88,7 @@ document.createElement = (name) => new Node(1, name.toUpperCase());
 document.createElementNS = (_, name) => new Node(1, name);
 document.createTextNode = (data) => Object.assign(new Node(3, '#text'), { nodeValue: data });
 document.documentElement = document.appendChild(new Node(1, 'HTML'));
+document.cookie = '';
 document.body = document.documentElement.appendChild(new Node(1, 'BODY'));
 document.activeElement = document.body;
 
@@ -127,6 +131,7 @@ const kit = {
   createTranslator: () => say,
   useAction: (run) => ({ pending: false, run }),
   themeMeta: { platformName: 'Platform' },
+  color: (token) => token,
   Layout: Object.assign(recorder('Layout'), { Section: recorder('Section') }),
 };
 

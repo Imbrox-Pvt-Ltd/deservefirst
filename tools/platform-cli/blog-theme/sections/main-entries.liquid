@@ -34,9 +34,9 @@
       { "value": "questions", "label": "t:options.questions" },
       { "value": "quotes", "label": "t:options.quotes" }
     ] },
-    { "type": "text", "id": "image_field", "label": "t:settings.image_field", "info": "t:settings.found_info" },
-    { "type": "text", "id": "text_field", "label": "t:settings.text_field", "info": "t:settings.found_info" },
-    { "type": "text", "id": "detail_fields", "label": "t:settings.detail_fields", "info": "t:settings.detail_fields_info" }
+    { "type": "content_field", "field_types": ["file_reference"], "id": "image_field", "label": "t:settings.image_field", "info": "t:settings.found_info" },
+    { "type": "content_field", "field_types": ["single_line_text", "multi_line_text", "rich_text"], "id": "text_field", "label": "t:settings.text_field", "info": "t:settings.found_info" },
+    { "type": "content_field_list", "id": "detail_fields", "label": "t:settings.detail_fields", "info": "t:settings.detail_fields_info" }
   ]
 }
 {% endschema %}

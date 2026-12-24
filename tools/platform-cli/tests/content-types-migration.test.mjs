@@ -48,7 +48,11 @@ describe('content types across the upgrade', { skip: process.env.DATABASE_URL ? 
       'INSERT INTO `metaobject_entries` (`id`, `store_id`, `handle`, `definition_id`, `values`, `status`, `created_at`) VALUES ' +
         `('e1', 's1', 'ada', 'd1', '{"name":"Ada \\\\"Countess\\\\" Lovelace"}', 'published', '2026-01-02 03:04:05'), ` +
         `('e2', 's1', 'draft', 'd1', '{"name":7}', 'draft', '2026-01-02 03:04:05'), ` +
-        `('e3', 's1', 'party', 'd2', '{}', 'draft', '2026-01-02 03:04:05')`,
+        `('e3', 's1', 'party', 'd2', '{}', 'draft', '2026-01-02 03:04:05'), ` +
+        // What a name without a Latin letter in it was given, the first time and the second.
+        `('N4', 's1', '', 'd1', '{"name":"\u6771\u4eac"}', 'published', '2026-01-02 03:04:05'), ` +
+        `('N5', 's1', '-2', 'd1', '{"name":"\u5927\u962a"}', 'published', '2026-01-02 03:04:05'), ` +
+        `('N6', 's1', 'top-2', 'd1', '{"name":"Top 2"}', 'published', '2026-01-02 03:04:05')`,
     );
     await migrate(ROOT, { url });
   });
@@ -67,7 +71,7 @@ describe('content types across the upgrade', { skip: process.env.DATABASE_URL ? 
 
   test('a published entry has a date, a draft has none, and each is called what it was', async () => {
     const entries = await rows(
-      "SELECT `id`, `display_name`, `published_at` IS NOT NULL AS `dated`, `published_at` = `created_at` AS `then` FROM `metaobject_entries` ORDER BY `id`",
+      "SELECT `id`, `display_name`, `published_at` IS NOT NULL AS `dated`, `published_at` = `created_at` AS `then` FROM `metaobject_entries` WHERE `id` IN ('e1', 'e2', 'e3') ORDER BY `id`",
     );
     assert.deepEqual(entries.map((row) => ({ ...row })), [
       { id: 'e1', display_name: 'Ada "Countess" Lovelace', dated: 1, then: 1 },
@@ -81,5 +85,13 @@ describe('content types across the upgrade', { skip: process.env.DATABASE_URL ? 
       pool.query('INSERT INTO `metaobject_entries` (`id`, `store_id`, `handle`, `definition_id`) VALUES (?, ?, ?, ?)', [id, 's1', 'ada', type]);
     await add('e4', 'd2');
     await assert.rejects(add('e5', 'd1'), { code: 'ER_DUP_ENTRY' });
+  });
+
+  test('an entry that had no address gets one of its own, and the others keep theirs', async () => {
+    const entries = await rows("SELECT `id`, `handle` FROM `metaobject_entries` WHERE `definition_id` = 'd1' ORDER BY `id`");
+    assert.deepEqual(entries.map((row) => ({ ...row })), [
+      { id: 'e1', handle: 'ada' }, { id: 'e2', handle: 'draft' },
+      { id: 'N4', handle: 'author-n4' }, { id: 'N5', handle: 'author-n5' }, { id: 'N6', handle: 'top-2' },
+    ]);
   });
 });

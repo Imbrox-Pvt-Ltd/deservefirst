@@ -24,13 +24,15 @@ import { SqlStorefrontData } from '../dist/storefront/infrastructure/index.js';
 import { SqlMenuTargets } from '../dist/storefront/infrastructure/sql-menu-targets.js';
 import { jobContext, withRequestContext } from '../dist/core/tenant-context/index.js';
 import { publishedEntries } from '../dist/storefront/infrastructure/sql-custom-data.js';
+import { SqlEditorContent } from '../dist/storefront/infrastructure/sql-editor-content.js';
+import { idsNamed } from '../dist/storefront/infrastructure/sql-setting-names.js';
 import { syntheticResource } from '../../../tools/platform-cli/src/manifests.mjs';
 import { skipNote } from './stack.mjs';
 
 const database = String(process.env.DF_TEST_PG_DATABASE ?? '').trim();
 const skip = !database && skipNote('Postgres database', 'DF_TEST_PG_DATABASE');
 const SCHEMA = 'content_types_check';
-const TABLES = ['blog_posts', 'blogs', 'content_address_moves', 'metaobject_definitions', 'metaobject_entries', 'pages', 'url_redirects'];
+const TABLES = ['blog_posts', 'blogs', 'content_address_moves', 'earlier_handles', 'metaobject_definitions', 'metaobject_entries', 'pages', 'url_redirects'];
 const entities = [contentManifest, storefrontManifest].flatMap((manifest) => manifest.entities.map((entity) => ({ entity, manifest })));
 
 const psql = (sql) =>
@@ -172,4 +174,44 @@ test('Postgres gives a field the pages, posts and blogs of its own store that an
   assert.deepEqual(await of('referencedArticles', 'post'), ['post']);
   assert.deepEqual(await of('referencedPages', 'page'), ['page']);
   assert.deepEqual(await of('referencedBlogs', 'news'), ['news']);
+});
+
+test('Postgres finds content for the theme editor, and records by the names settings hold', { skip }, async () => {
+  const picker = new SqlEditorContent(query, 's1');
+  const any = { of: null, record: null, fits: null, kinds: [], entryType: null };
+  const seen = (matches) => matches.map(({ handle, published }) => [handle, published]);
+  assert.deepEqual(seen(await picker.search('content_type', any, 'SHO')), [['shown', true]]);
+  assert.deepEqual(seen(await picker.resolve('content_type', any, ['kept', 'nothing'])), [['kept', false]]);
+  assert.deepEqual(seen(await picker.search('entry', { ...any, of: 'shown' }, 'DRA')), [['draft', false]]);
+  assert.deepEqual(seen(await picker.resolve('entry', any, ['shown/b', 'kept/b', 'shown/gone', 'shown/a'])), [['shown/b', true], ['shown/a', true]]);
+  assert.deepEqual(seen(await picker.search('content_field', { ...any, of: 'shown', fits: 'text' }, '')), [['name', true]]);
+  assert.equal((await picker.sample('shown', 'draft')).published, false);
+  assert.equal(await picker.sample('shown', 'gone'), null);
+  assert.deepEqual(await new SqlEditorContent(query, 's2').search('content_type', any, ''), []);
+
+  const page = psql("SELECT handle FROM pages WHERE store_id = 's1' AND deleted_at IS NULL LIMIT 1");
+  for (const [kind, name] of [['entry', 'shown/a'], ...(page ? [['page', page]] : [])]) {
+    assert.deepEqual([...(await idsNamed(query, 's1', kind, [name, 'nobody/here'])).keys()], [name]);
+    assert.equal((await idsNamed(query, 's2', kind, [name])).size, 0);
+  }
+});
+
+test('Postgres records the handle an entry gives up, and finds the entry by it', { skip }, async () => {
+  const picker = new SqlEditorContent(query, 's1');
+  const any = { of: null, record: null, fits: null, kinds: [], entryType: null };
+  const entries = new SqlEntryRepository(executor, postgresDialect);
+  const rename = (id, handle) =>
+    inStore(async () => {
+      const entry = await entries.findById(id);
+      return entries.update({ ...entry, handle, version: entry.version + 1 }, entry.version, [], entry.handle);
+    });
+  const id = [...(await idsNamed(query, 's1', 'entry', ['shown/b'])).values()][0];
+  await rename(id, 'b-later');
+  await rename(id, 'b-now');
+  await rename(id, 'b-now');
+  assert.equal(psql("SELECT string_agg(was, ',' ORDER BY was) FROM earlier_handles WHERE store_id = 's1' AND kind = 'entry'"), 'b,b-later');
+  assert.deepEqual([...(await idsNamed(query, 's1', 'entry', ['shown/b', 'shown/b-later', 'shown/b-now', 'kept/b-later']))].filter(([, found]) => found === id).map(([name]) => name).sort(), ['shown/b', 'shown/b-later', 'shown/b-now']);
+  assert.equal((await idsNamed(query, 's2', 'entry', ['shown/b'])).size, 0);
+  assert.deepEqual((await picker.resolve('entry', { ...any, of: 'shown' }, ['b', 'a'])).map(({ handle, now }) => [handle, now]), [['b', 'b-now'], ['a', undefined]]);
+  assert.equal((await picker.sample('shown', 'b')).handle, 'b-now');
 });

@@ -130,3 +130,23 @@ test('an undo is not a way to lose it either', async () => {
   assert.equal(edits().at(-1).kind, 'restore');
   assert.equal(field('text'), long);
 });
+
+test('a setting connected to a field while the server was away is sent with its fixed value', async () => {
+  let away = true;
+  server(() => { if (away) throw new TypeError('fetch failed'); });
+  leave = await mount(element(Screen, {}));
+  await act(() => {
+    editor.setSetting(PATH, 's1', null, 'heading:fixed', 'Before');
+    editor.setSetting(PATH, 's1', null, 'heading', '{{ metaobject.title.value }}');
+  });
+  await type('text', 'Words');
+  await act(() => editor.settle());
+  assert.equal(editor.held.length, 3);
+  away = false;
+  asked.length = 0;
+  assert.equal(await save(), true);
+  // The server lets go of a fixed value that comes without its field.
+  assert.deepEqual(edits().map(({ settings }) => settings), [
+    { 'heading:fixed': 'Before', heading: '{{ metaobject.title.value }}' }, { text: 'Words' },
+  ]);
+});

@@ -116,7 +116,7 @@ function lookup(answer: (name: string) => unknown): Readonly<Record<string, unkn
 
 /** One type: its entries by handle, in a loop, and how many there are. */
 function entriesByHandle(type: ContentTypeRow, budget: LookupBudget, context: DropContext) {
-  const named = context.load.entryNamed as ((typeId: string, handle: string) => Promise<PublicEntry | null>) | undefined;
+  const named = context.load.entryNamed as ((typeId: string, handle: string, type: string) => Promise<PublicEntry | null>) | undefined;
   const found = lookup((name) => {
     if (name === 'values') return firstEntries(type, context);
     if (name === 'values_count') return countOf(type, context);
@@ -127,7 +127,7 @@ function entriesByHandle(type: ContentTypeRow, budget: LookupBudget, context: Dr
       context.load.referencesCut?.();
       return null;
     }
-    return (named?.(type.id, handle) ?? Promise.resolve(null)).then((entry) => (entry ? entryPageDrop(entry, context) : null));
+    return (named?.(type.id, handle, type.type) ?? Promise.resolve(null)).then((entry) => (entry ? entryPageDrop(entry, context) : null));
   });
   return readByPage(found, { values: pageOf(type, context) });
 }

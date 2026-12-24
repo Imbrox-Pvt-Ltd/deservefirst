@@ -59,7 +59,8 @@ import {
   NodeDnsProbe,
   SqlDomainRepository,
   SqlDraftStore,
-  sampleEntryPath,
+  sampleEntry,
+  SqlEditorContent,
   SqlEditorResources,
   SqlMenuTargets,
   SqlMessageStatus,
@@ -266,6 +267,7 @@ import {
   SqlHeldFieldValues,
   SqlRecordLabels,
   SqlBlogPostTags,
+  SqlEarlierHandles,
   SqlDefinitionRepository,
   SqlEntryRepository,
   SqlMenuRepository,
@@ -326,6 +328,7 @@ import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
 import {
   FileDelivery,
+  MAX_LEFT_BEHIND,
   FileService,
   createServingGate,
   withCurrentVersions,
@@ -382,6 +385,7 @@ const JOB_WORK: Readonly<
       blogPostService: BlogPostService;
       metaobjectService: MetaobjectService;
       entryAddressMoves: EntryAddressMoves;
+      removeLeftBehind: () => Promise<unknown>;
     }) => StoreWork
   >
 > = {
@@ -431,6 +435,18 @@ const JOB_WORK: Readonly<
         .whereNull('finished_at')
         .get(),
     run: () => entryAddressMoves.work(requireStoreContext('content.move-addresses').storeId as string),
+  }),
+  /** Bytes of deleted files that storage refused to remove at the time. */
+  'files.remove-left-behind': ({ query, removeLeftBehind }) => ({
+    due: () =>
+      query
+        .table<{ store_id: string }>('files', { scope: 'none' })
+        .distinct()
+        .select('store_id')
+        .whereNotNull('deleted_at')
+        .where('status', '<>', 'removed')
+        .get(),
+    run: removeLeftBehind,
   }),
   /** The same two steps for posts whose own date has arrived. */
   'content.announce-scheduled-posts': ({ query, blogPostService }) => ({
@@ -735,6 +751,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     maxVideoBytes: storageConfig.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES,
   };
   const uploadSpool = new DiskSpool(storageConfig.spoolDir!);
+  /** What the public file route remembers about a store. */
+  const servedKey = (storeId: string) => cache.keyFor(storeId as StoreId, 'files-served');
   const makeFileService = (storeId: string): FileService =>
     new FileService(
       storeId as StoreId,
@@ -746,6 +764,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         quota: async () => storageConfig.quotaBytes ?? null,
         limits: uploadLimits,
         spool: uploadSpool,
+        leftBehind: {
+          forgetServed: (id) => cache.forget([servedKey(id)]),
+          // eslint-disable-next-line no-console
+          warn: (message, error) => console.warn(message, error),
+        },
         emit: async (type, payload) => {
           await events.emit(type, payload as never);
         },
@@ -918,9 +941,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           .first();
         return row ? String(row.status) : null;
       },
+      leftBehind: async (storeId) => {
+        const files = await new SqlFileRepository(executor, storeId, dialect).leftBehind(MAX_LEFT_BEHIND + 1);
+        return files.length > MAX_LEFT_BEHIND ? null : files.map((file) => file.storageKey);
+      },
+      isLeftBehind: (storeId, key) => new SqlFileRepository(executor, storeId, dialect).isLeftBehind(key),
       remember: (storeId, ttlSeconds, compute) =>
         cache.wrap(
-          cache.keyFor(storeId as StoreId, 'files-served'),
+          servedKey(storeId),
           { ttlSeconds, tags: [cacheTags.settings(storeId as StoreId)] },
           compute,
         ),
@@ -1184,7 +1212,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const menuTargets = new SqlMenuTargets(executor, dialect, (storeId, moduleId) =>
     moduleState.isEnabledForStore(storeId as StoreId, moduleId),
   );
+  const earlierHandles = new SqlEarlierHandles(executor, dialect);
   const menuService = new MenuService(menuRecords, {
+    earlier: earlierHandles,
     targets: menuTargets,
     // The write itself clears the store's pages.
     changed: async () => {},
@@ -1498,6 +1528,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     recordSystemRedirect,
     recordFields.page,
     pageAddresses,
+    earlierHandles,
   );
 
   /**
@@ -1538,6 +1569,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     // A translated address moves like any other (**B61-004**).
     recordSystemRedirect,
     {
+      earlier: earlierHandles,
       tags: new SqlBlogPostTags(executor, dialect),
       revisions: new SqlBlogPostRevisions(executor, dialect),
       toolkit: blogPostToolkit,
@@ -2146,7 +2178,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     resource?: string,
     designMode = true,
     themePaths: Iterable<string> = [],
-  ): Promise<{ url: string | null; needs: string | null; previewable: boolean; hidden?: boolean }> => {
+  ): Promise<{ url: string | null; needs: string | null; previewable: boolean; hidden?: boolean; contentType?: string }> => {
     const target = previewTargetFor(templatePath);
 
     if (!target.previewable) return { url: null, needs: null, previewable: false };
@@ -2154,22 +2186,24 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     let path = target.path;
     let hidden = false;
     let contentToken: string | null = null;
+    let contentType: string | undefined;
     if (path === null && target.needs) {
       // One a visitor could open when there is one. A draft or a scheduled post
       // is shown through a signed link, as it would be from its own editor.
-      const entryPath =
+      const entry =
         target.needs === 'entry'
-          ? await sampleEntryPath(new Query(executor, dialect, { storeScopedTables: [] }), storeId, templatePath, themePaths)
+          ? await sampleEntry(new Query(executor, dialect, { storeScopedTables: [] }), storeId, templatePath, themePaths, resource)
           : null;
       const sample =
         target.needs === 'entry'
-          ? entryPath && { id: entryPath, handle: entryPath, published: true }
+          ? entry && { id: entry.id, handle: entry.path, published: entry.published }
           : await new SqlEditorResources(executor, dialect).sample(target.needs as never, resource);
+      contentType = entry?.type;
       const resolved = previewTargetFor(templatePath, sample ? sample.handle : null);
       path = resolved.path;
       if (sample && !sample.published) {
         hidden = true;
-        if (target.needs === 'page' || target.needs === 'article') {
+        if (target.needs === 'page' || target.needs === 'article' || target.needs === 'entry') {
           contentToken = signContentPreview(sessionSecret, { storeId, kind: target.needs, id: sample.id }).token;
         }
       }
@@ -2199,6 +2233,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       needs: null,
       previewable: true,
       hidden,
+      ...(contentType ? { contentType } : {}),
     };
   };
 
@@ -2318,6 +2353,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         ).install(archive, name);
       }),
 
+    pickContent: async (type: never, pick: never, asked: { words: string } | { names: readonly string[] }) => {
+      const picker = new SqlEditorContent(
+        new Query(executor, dialect, { storeScopedTables: [] }),
+        String(requireStoreContext('storefront.editor').storeId),
+      );
+      return 'names' in asked ? picker.resolve(type, pick, asked.names) : picker.search(type, pick, asked.words);
+    },
+
     resolveResources: async (type: never, handles: readonly string[]) =>
       withRequestContext(storefrontContext(requireStoreContext('storefront.editor').storeId), () =>
         new SqlEditorResources(executor, dialect).resolve(type, handles),
@@ -2371,8 +2414,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * serve their own markup from the admin's origin.
    */
   const domainTarget = {
-    cname: process.env.DF_DOMAIN_CNAME ?? `shops.${branding.domains.marketing}`,
-    ipv4: process.env.DF_DOMAIN_IPV4 ?? '203.0.113.10',
+    // Nothing to stand in for these: a merchant would put it at their registrar.
+    cname: process.env.DF_DOMAIN_CNAME?.trim() || null,
+    ipv4: process.env.DF_DOMAIN_IPV4?.trim() || null,
   };
   const dnsProbe = new NodeDnsProbe({
     timeoutMs: Number(process.env.DF_DNS_TIMEOUT_MS ?? 5_000),
@@ -2953,7 +2997,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // Asked on every run, so a kill switch stops the schedule without a deploy.
       run: async () => {
         if (!(await moduleState.isEnabledPlatformWide(moduleId))) return;
-        await runInStores(work({ executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves }), {
+        await runInStores(work({
+          executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves,
+          removeLeftBehind: () =>
+            makeFileService(String(requireStoreContext('files.remove-left-behind').storeId)).removeLeftBehind(),
+        }), {
           isSuspended: isStoreSuspended,
           isAvailable: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, moduleId),
           acrossStores: (task) => withRequestContext(platformContext(), task),
@@ -3534,6 +3582,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         resizesImages: fileDelivery.resizes,
         limits: uploadLimits,
         spool: uploadSpool,
+        storeIsPrivate: async (storeId) =>
+          (await moduleState.isEnabledForStore(storeId as StoreId, 'storefront')) &&
+          (await accessFor(storeId).get()).state === 'private',
       }),
       paymentsController({
         offlineMethodServiceFor: (storeId) =>
@@ -3653,6 +3704,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
            */
           (blogId, locale) => blogPostAddresses.addressesIn(blogId, locale),
           {
+            earlier: earlierHandles,
             seo: new SqlSeoRepository(executor, 'blogs_seo', dialect),
             toolkit: blogToolkit,
             remove: (id) => blogRecords.softDelete(id),
@@ -3796,6 +3848,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         library: () => themeWorkbench.library(),
         save: (_storeId, themeId) => themeWorkbench.save(themeId),
         suffixes: (_storeId, type) => themeWorkbench.suffixes(type),
+        entrySuffixes: (_storeId, kind, of) => themeWorkbench.entrySuffixes(kind, of),
         previewLink: async (storeId, themeId) => {
           // Refuses a theme this store does not have, rather than sign a link to nothing.
           await editorServices.sessionFor(storeId, themeId);

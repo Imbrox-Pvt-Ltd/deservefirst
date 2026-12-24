@@ -19,6 +19,7 @@ export * from './urls';
 export * from './ui-extension';
 export * from './email';
 export * from './markup';
+export * from './plain-text';
 export * from './text-limits';
 
 export * from './navigation';
@@ -36,3 +37,4 @@ export * from './ready-made-fields';
 export * from './handles';
 export * from './content-types';
 export * from './field-index';
+export * from './connected-settings';

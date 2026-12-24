@@ -48,6 +48,7 @@ import { TemplateCard } from './content/TemplateCard';
 import { VersionsCard } from './content/VersionsCard';
 import { useAfterSave } from './content/use-after-save';
 import { contentWasEdited } from './content/use-fresh-list';
+import { chooseVideo } from './content/VideoChooser';
 import { VisibilityCard } from './content/VisibilityCard';
 import { FieldsCard, useFieldData, type FieldData } from './custom-fields/FieldsCard';
 import { useKeptForm } from './custom-fields/use-kept-form';
@@ -397,6 +398,7 @@ export function BlogPostEditor({
                     onChange={(body) => set({ body })}
                     error={errorFor('body')}
                     renderImagePicker={picker}
+                    renderVideoPicker={chooseVideo}
                   />
                 </BlockStack>
               </Card>
@@ -411,6 +413,7 @@ export function BlogPostEditor({
                     helpText={t('cms.excerpt.help')}
                     error={errorFor('excerpt')}
                     renderImagePicker={picker}
+                    renderVideoPicker={chooseVideo}
                   />
                 ) : (
                   <InlineStack align="space-between" blockAlign="center">
@@ -455,11 +458,13 @@ export function BlogPostEditor({
               {translations ? (
                 <TranslationsEditorPanel
                   translations={translations}
+                  kindOf={(field) => (field === 'body' || field === 'excerpt' ? 'rich' : 'line')}
+                  revision={record?.version}
                   emptyKey="article.translations.none"
                   readOnly={!rights.manage}
                   labelFor={(field) => t(`article.field.${field}`)}
                   read={(locale) => attempt(() => readArticleTranslations(record!.id, locale))}
-                  save={(locale, values) => attempt(() => saveLongText(handle, 'translations', 'blog_posts', record!.id, locale, values))}
+                  save={(locale, values, revisions) => attempt(() => saveLongText(handle, 'translations', 'blog_posts', record!.id, locale, values, revisions))}
                 />
               ) : null}
             </BlockStack>

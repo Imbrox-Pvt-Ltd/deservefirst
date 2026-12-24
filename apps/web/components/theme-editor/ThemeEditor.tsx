@@ -38,8 +38,9 @@ import { PreviewPane, type PreviewTarget } from './PreviewPane';
 import { ResourcePicker } from './ResourcePicker';
 import { SectionTree } from './SectionTree';
 import { SettingsPanel } from './SettingsPanel';
+import type { PickFrom } from '../../app/actions/theme-resources';
 import { useLeave, useUnsavedChanges } from '../platform/UnsavedGuard';
-import type { OpenDocument, Selection } from './types';
+import type { OpenDocument, Selection, ThemeAbout } from './types';
 import { useThemeDocuments } from './use-theme-documents';
 
 export interface ThemeEditorProps {
@@ -57,6 +58,10 @@ export interface ThemeEditorProps {
   /** The kind of record this template shows, when it shows one. */
   readonly sampleType: string | null;
   readonly sample: string | null;
+  /** Which of them: the entries of one content type. */
+  readonly sampleFrom?: PickFrom;
+  /** What the pages of this template are about. */
+  readonly about: ThemeAbout;
   /** Sections whose schema could not be read, so the merchant is told which. */
   readonly unusable: readonly { readonly type: string }[];
   readonly unsaved: readonly string[];
@@ -132,7 +137,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
   const editor = useThemeDocuments(props.themeId, props.documents, props.unsaved.length > 0);
   const { documents, undo, redo } = editor;
   const leave = useLeave();
-  useUnsavedChanges(editor.held.length > 0);
+  useUnsavedChanges(editor.held.length > 0 || editor.unsent, { settle: editor.settle });
 
   const [tab, setTab] = useState<'sections' | 'settings'>('sections');
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -406,6 +411,8 @@ export function ThemeEditor(props: ThemeEditorProps) {
                 <>
                   <ResourcePicker
                     type={props.sampleType}
+                    from={props.sampleFrom}
+                    emptyText={t('themes.editor.previewing.any')}
                     label={t('themes.editor.previewing')}
                     value={props.sample ?? ''}
                     onChange={(resource) => void go({ resource })}
@@ -459,6 +466,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
           <SettingsPanel
             document={selection ? documents[selection.path] : undefined}
             selection={selection}
+            about={props.about}
             // Still open after a conflict: what was typed last is only here, and may be copied.
             held={editor.held}
             onChange={(settingId, value) =>

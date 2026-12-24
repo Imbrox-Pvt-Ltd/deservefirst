@@ -168,6 +168,11 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
     >
       <DropArea disabled={!canManage} onFiles={queue.add}>
         <BlockStack gap="300">
+          {limits.storeIsPrivate ? (
+            <Banner tone="info" title={t('access.banner.title')}>
+              <Text as="p">{t('access.files')}</Text>
+            </Banner>
+          ) : null}
           {error ? (
             <Banner tone="critical" onDismiss={() => setError(null)}>
               {error}

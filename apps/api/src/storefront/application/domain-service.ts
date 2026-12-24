@@ -25,6 +25,7 @@ import {
   expectedRecords,
   isServable,
   normaliseDomain,
+  NOT_SET_UP,
   planPrimaryChange,
   type DomainStatus,
   type ExpectedRecords,
@@ -59,8 +60,8 @@ export interface DomainRepository {
 
 /** What the platform tells merchants to point their DNS at. */
 export interface DomainTarget {
-  readonly cname: string;
-  readonly ipv4: string;
+  readonly cname: string | null;
+  readonly ipv4: string | null;
 }
 
 export interface DnsProbe {
@@ -69,7 +70,7 @@ export interface DnsProbe {
 
 export class DomainError extends Error {
   constructor(
-    readonly code: 'invalid' | 'taken' | 'not_found' | 'not_verified' | 'last_primary',
+    readonly code: 'not_set_up' | 'invalid' | 'taken' | 'not_found' | 'not_verified' | 'last_primary',
     message: string,
     /** The catalogue key the same sentence has. */
     readonly reason: string,
@@ -96,6 +97,11 @@ export class DomainService {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
+  /** Whether any domain can be connected, so the screen does not ask for one in vain. */
+  get isSetUp(): boolean {
+    return this.target.cname !== null || this.target.ipv4 !== null;
+  }
+
   async list(): Promise<readonly ConnectedDomain[]> {
     const all = await this.domains.all();
     return all.map((domain) => ({
@@ -115,6 +121,9 @@ export class DomainService {
     if (!normalised.ok) throw new DomainError('invalid', normalised.message, `domains.error.${normalised.reason}`);
 
     const host = normalised.host;
+    if (!expectedRecords(host, '', this.target).connectivity) {
+      throw new DomainError('not_set_up', NOT_SET_UP, 'domains.error.notSetUp');
+    }
 
     /**
      * Whether anyone else has this name, and what state their claim is in.

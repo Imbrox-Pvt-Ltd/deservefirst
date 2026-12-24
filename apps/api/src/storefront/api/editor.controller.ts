@@ -25,7 +25,12 @@ import {
   documentKindOf,
   parseHandles,
   templateNameOf,
+  CONTENT_PICK_TYPES,
+  contentPickFrom,
+  isContentPickType,
   SEARCHABLE_TYPES,
+  type ContentPick,
+  type ContentPickType,
   type EditRequest,
   type ResourceMatch,
   type SearchableType,
@@ -56,6 +61,8 @@ export interface EditorServices {
       previewable: boolean;
       /** The record shown is one visitors cannot open yet. */
       hidden?: boolean;
+      /** The content type of the entry shown, by its key. */
+      contentType?: string;
     }>;
   }>;
   publish(storeId: string, themeId: string): Promise<void>;
@@ -63,6 +70,12 @@ export interface EditorServices {
   searchResources(type: SearchableType, term: string): Promise<readonly ResourceMatch[]>;
   /** The records a list setting already names, in the order it names them. */
   resolveResources(type: SearchableType, handles: readonly string[]): Promise<readonly ResourceMatch[]>;
+  /** Content types, entries and fields, for the same pickers. `names` are those a setting holds already. */
+  pickContent(
+    type: ContentPickType,
+    pick: ContentPick,
+    asked: { readonly words: string } | { readonly names: readonly string[] },
+  ): Promise<readonly ResourceMatch[]>;
   /** Installs a theme from an archive. Never publishes it. */
   installTheme: ThemeInstaller['installTheme'];
   /** Every theme on this store, live one first. */
@@ -168,11 +181,22 @@ export function editorController(services: EditorServices): ModuleController {
          * Refusing an unknown one here, by name, is what stops a settings panel
          * from becoming a way to read any table in the database.
          */
+        if (isContentPickType(type)) {
+          const pick = contentPickFrom(request.query);
+          const names = request.query.get('handles');
+          return {
+            matches: await services.pickContent(
+              type,
+              pick,
+              names === null ? { words: request.query.get('q') ?? '' } : { names: parseHandles(names) },
+            ),
+          };
+        }
         if (!isSearchableType(type)) {
           throw Object.assign(
             new Error(
               `"${String(type)}" is not a resource a setting can point at. ` +
-                `Use one of: ${SEARCHABLE_TYPES.join(', ')}.`,
+                `Use one of: ${[...SEARCHABLE_TYPES, ...CONTENT_PICK_TYPES].join(', ')}.`,
             ),
             { status: 422, code: 'validation_failed' },
           );

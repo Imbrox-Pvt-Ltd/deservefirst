@@ -26,6 +26,7 @@ export * from './dns-probe';
 export * from './sql-domains';
 
 export * from './entry-template-sample';
+export * from './sql-editor-content';
 export * from './sql-editor-resources';
 export * from './storefront-checkout';
 export * from './sql-redirects';

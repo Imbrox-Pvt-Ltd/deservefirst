@@ -22,21 +22,21 @@
  * Layer: web.
  */
 
-import { useCallback, useEffect, useState, useTransition } from 'react';
+import { useRef, useState } from 'react';
 
-import { Badge, BlockStack, Box, Button, InlineStack, Spinner, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { BlockStack, Box, Button, InlineStack, Spinner, Text, useTranslate } from '@deservefirst/ui';
 
-import {
-  resolveThemeResources,
-  searchThemeResources,
-  type ResourceMatch,
-} from '../../app/actions/theme-resources';
-import { PICKER_KEYS } from './ResourcePicker';
+import type { PickFrom } from '../../app/actions/theme-resources';
+import { MatchLine, MatchSearch, PICKER_KEYS, useMatchNote } from './MatchSearch';
+import { useChosen } from './use-chosen';
 
 /** Which record a list setting is a list OF. */
 const ELEMENT_TYPE: Readonly<Record<string, string>> = {
   product_list: 'product',
   collection_list: 'collection',
+  article_list: 'article',
+  metaobject_list: 'entry',
+  content_field_list: 'content_field',
 };
 
 export function isPickableListType(type: string): boolean {
@@ -45,17 +45,20 @@ export function isPickableListType(type: string): boolean {
 
 export interface ResourceListPickerProps {
   readonly type: string;
+  /** Where to look, for what is only unique inside something else. */
+  readonly from?: PickFrom;
   readonly label: string;
   readonly value: readonly string[];
   readonly onChange: (handles: readonly string[]) => void;
   readonly disabled?: boolean;
   readonly helpText?: string;
-  /** The theme's own cap, when its schema declares one. */
+  /** The most it takes. */
   readonly limit?: number;
 }
 
 export function ResourceListPicker({
   type,
+  from,
   label,
   value,
   onChange,
@@ -66,68 +69,17 @@ export function ResourceListPicker({
   const t = useTranslate();
   const element = ELEMENT_TYPE[type] ?? 'product';
   const keys = PICKER_KEYS[element] ?? 'themes.picker.product';
-
-  const [chosen, setChosen] = useState<readonly ResourceMatch[]>([]);
+  const note = useMatchNote(element);
   const [open, setOpen] = useState(false);
-  const [term, setTerm] = useState('');
-  const [matches, setMatches] = useState<readonly ResourceMatch[]>([]);
-  const [resolving, startResolve] = useTransition();
-  const [searching, startSearch] = useTransition();
+  const toggle = useRef<HTMLDivElement>(null);
+  const found = useChosen(element, value, from);
+  // The names are here before their titles are, so the list never jumps.
+  const chosen = found ?? value.map((name) => ({ name, match: null }));
 
-  /**
-   * Resolve the stored handles to titles when the list changes.
-   *
-   * Keyed on the joined handles rather than the array, because a new array with
-   * the same contents is a different object every render — depending on the
-   * array itself would resolve on every keystroke elsewhere in the panel.
-   */
-  const key = value.join(',');
-  useEffect(() => {
-    const handles = key === '' ? [] : key.split(',');
-    if (handles.length === 0) {
-      setChosen([]);
-      return;
-    }
-    startResolve(async () => {
-      const result = await resolveThemeResources(element, handles);
-      /**
-       * A handle the API did not return is kept, not dropped.
-       *
-       * It usually means the record was deleted or renamed — and quietly
-       * removing it from the merchant's list would be this component editing
-       * their theme on their behalf. Shown as unresolved instead, so they
-       * decide.
-       */
-      const byHandle = new Map(result.matches.map((match) => [match.handle, match]));
-      setChosen(
-        handles.map(
-          (handle) =>
-            byHandle.get(handle) ?? {
-              handle,
-              title: handle,
-              subtitle: t('state.notFoundInStore'),
-              published: false,
-            },
-        ),
-      );
-    });
-  }, [key, element]);
-
-  const search = useCallback(
-    (query: string) => {
-      startSearch(async () => {
-        const result = await searchThemeResources(element, query);
-        setMatches(result.matches);
-      });
-    },
-    [element],
-  );
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const timer = setTimeout(() => search(term), 250);
-    return () => clearTimeout(timer);
-  }, [open, term, search]);
+  const close = () => {
+    setOpen(false);
+    toggle.current?.querySelector('button')?.focus();
+  };
 
   const full = limit !== undefined && value.length >= limit;
 
@@ -158,72 +110,76 @@ export function ResourceListPicker({
         </Text>
       )}
 
-      {resolving && chosen.length === 0 && value.length > 0 && (
+      {found === null && value.length > 0 ? (
         <InlineStack gap="200" blockAlign="center">
           <Spinner size="small" />
           <Text as="span" variant="bodySm" tone="subdued">
             {t('themes.picker.loading')}
           </Text>
         </InlineStack>
-      )}
+      ) : null}
 
       <BlockStack gap="100">
-        {chosen.map((match, index) => (
-          <Box
-            key={`${match.handle}-${index}`}
-            background="surfaceSecondary"
-            padding="200"
-            borderRadius="200"
-          >
-            <InlineStack align="space-between" blockAlign="center" gap="200">
-              <BlockStack gap="0">
-                <Text as="span" variant="bodySm" fontWeight="medium">
-                  {match.title}
-                </Text>
-                <Text as="span" variant="bodyXs" tone="subdued">
-                  {match.handle}
-                  {match.subtitle ? ` · ${match.subtitle}` : ''}
-                </Text>
+        {chosen.map(({ name, match }, index) => {
+          const title = match?.title ?? name;
+          return (
+            <Box key={`${name}-${index}`} background="surfaceSecondary" padding="200" borderRadius="200">
+              <BlockStack gap="150">
+                {match ? (
+                  <MatchLine match={match} note={note(match)} type={element} />
+                ) : (
+                  <Text as="span" variant="bodySm" fontWeight="medium">
+                    {name}
+                  </Text>
+                )}
+                {found !== null && match === null ? (
+                  <Text as="p" variant="bodySm" tone="critical">
+                    {t(`${keys}.missing`)}
+                  </Text>
+                ) : null}
+                <InlineStack gap="100" blockAlign="center">
+                  <Button
+                    size="slim"
+                    disabled={disabled || index === 0}
+                    onClick={() => move(index, -1)}
+                    accessibilityLabel={t('themes.picker.earlier', { name: title })}
+                  >
+                    ↑
+                  </Button>
+                  <Button
+                    size="slim"
+                    disabled={disabled || index === chosen.length - 1}
+                    onClick={() => move(index, 1)}
+                    accessibilityLabel={t('themes.picker.later', { name: title })}
+                  >
+                    ↓
+                  </Button>
+                  <Button
+                    size="slim"
+                    variant="tertiary"
+                    disabled={disabled}
+                    onClick={() => {
+                      onChange(value.filter((_, at) => at !== index));
+                      // The button that was pressed is gone.
+                      toggle.current?.querySelector('button')?.focus();
+                    }}
+                    accessibilityLabel={t('themes.picker.remove', { name: title })}
+                  >
+                    {t('themes.remove')}
+                  </Button>
+                </InlineStack>
               </BlockStack>
-
-              <InlineStack gap="100" blockAlign="center">
-                {!match.published && <Badge tone="warning">{t('themes.notPublished')}</Badge>}
-                <Button
-                  size="slim"
-                  disabled={disabled || index === 0}
-                  onClick={() => move(index, -1)}
-                  accessibilityLabel={t('themes.picker.earlier', { name: match.title })}
-                >
-                  ↑
-                </Button>
-                <Button
-                  size="slim"
-                  disabled={disabled || index === chosen.length - 1}
-                  onClick={() => move(index, 1)}
-                  accessibilityLabel={t('themes.picker.later', { name: match.title })}
-                >
-                  ↓
-                </Button>
-                <Button
-                  size="slim"
-                  tone="critical"
-                  variant="tertiary"
-                  disabled={disabled}
-                  onClick={() => onChange(value.filter((_, at) => at !== index))}
-                  accessibilityLabel={t('themes.picker.remove', { name: match.title })}
-                >
-                  {t('themes.remove')}
-                </Button>
-              </InlineStack>
-            </InlineStack>
-          </Box>
-        ))}
+            </Box>
+          );
+        })}
       </BlockStack>
 
-      <InlineStack gap="200">
-        <Button disabled={disabled || full} onClick={() => setOpen((current) => !current)}>
-          {open ? t('themes.picker.close') : t(`${keys}.add`)}
-        </Button>
+      <InlineStack gap="200" blockAlign="center">
+        <div ref={toggle}>
+          <Button size="slim" disabled={disabled || (full && !open)} onClick={() => setOpen((now) => !now)}>
+            {open ? t('themes.picker.close') : t(`${keys}.add`)}
+          </Button>
+        </div>
         {full && (
           <Text as="span" variant="bodySm" tone="subdued">
             {t('themes.picker.full', { limit })}
@@ -231,55 +187,15 @@ export function ResourceListPicker({
         )}
       </InlineStack>
 
-      {open && (
-        <Box background="surfaceSecondary" padding="300" borderRadius="200">
-          <BlockStack gap="200">
-            <TextField
-              label={t(`${keys}.search`)}
-              labelHidden
-              autoComplete="off"
-              placeholder={t(`${keys}.search`)}
-              value={term}
-              onChange={setTerm}
-            />
-
-            {searching && <Spinner size="small" />}
-
-            {!searching && matches.length === 0 && (
-              <Text as="p" variant="bodySm" tone="subdued">
-                {term === '' ? t(`${keys}.none`) : t(`${keys}.noMatch`, { term })}
-              </Text>
-            )}
-
-            {matches
-              // Already in the list; offering it again is how duplicates happen.
-              .filter((match) => !value.includes(match.handle))
-              .map((match) => (
-                <button
-                  key={match.handle}
-                  type="button"
-                  onClick={() => {
-                    onChange([...value, match.handle]);
-                    setTerm('');
-                  }}
-                  style={{ all: 'unset', cursor: 'pointer', padding: '6px 8px', width: '100%' }}
-                >
-                  <InlineStack align="space-between" blockAlign="center" gap="200">
-                    <BlockStack gap="0">
-                      <Text as="span" variant="bodySm" fontWeight="medium">
-                        {match.title}
-                      </Text>
-                      <Text as="span" variant="bodyXs" tone="subdued">
-                        {match.handle}
-                      </Text>
-                    </BlockStack>
-                    {!match.published && <Badge tone="warning">{t('themes.notPublished')}</Badge>}
-                  </InlineStack>
-                </button>
-              ))}
-          </BlockStack>
-        </Box>
-      )}
+      {open && !full ? (
+        <MatchSearch
+          type={element}
+          from={from}
+          without={value}
+          onClose={close}
+          onPick={(match) => onChange([...value, match.handle])}
+        />
+      ) : null}
     </BlockStack>
   );
 }

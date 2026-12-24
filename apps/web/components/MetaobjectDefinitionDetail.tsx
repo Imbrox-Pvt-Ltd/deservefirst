@@ -59,6 +59,8 @@ export interface MetaobjectDefinitionDetailProps {
   /** How many there are on every page together. */
   readonly total: number;
   /** Whether this person may change the fields, and whether they may write entries. */
+  /** The live theme's templates for its list. Null when they cannot be read. */
+  readonly listTemplates?: readonly string[] | null;
   readonly canDefine: boolean;
   readonly canAdd: boolean;
   /** Every content type here, for a field that points at an entry. */
@@ -75,6 +77,7 @@ export function MetaobjectDefinitionDetail({
   total,
   contentTypes,
   hidden = [],
+  listTemplates = null,
   canDefine,
   canAdd,
 }: MetaobjectDefinitionDetailProps) {
@@ -228,6 +231,7 @@ export function MetaobjectDefinitionDetail({
           value={settings}
           disabled={fixed}
           redirects={redirects}
+          listTemplates={listTemplates}
           onChange={setSettings}
           onRedirects={setRedirects}
           errorFor={(setting) => errorAt(settingPlace(setting))}

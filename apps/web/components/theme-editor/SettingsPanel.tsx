@@ -10,17 +10,20 @@ import { Banner, BlockStack, Text, useTranslate } from '@deservefirst/ui';
 
 import { themeMessage } from '../../lib/theme-messages';
 import { samePlace, type Held } from './held-settings';
-import { SettingInput } from './SettingInput';
-import type { OpenDocument, Selection } from './types';
+import { SettingRow } from './SettingRow';
+import type { OpenDocument, Selection, ThemeAbout } from './types';
 
 export function SettingsPanel({
   document,
   selection,
+  about = null,
   held = [],
   onChange,
 }: {
   readonly document: OpenDocument | undefined;
   readonly selection: Selection | null;
+  /** What the template's pages are about, for fields to connect to. */
+  readonly about?: ThemeAbout | null;
   /** What was typed here and not taken. */
   readonly held?: Held;
   readonly onChange: (settingId: string, value: unknown) => void;
@@ -67,10 +70,13 @@ export function SettingsPanel({
           const problem = held.find((entry) => entry.settingId === setting.id && samePlace(entry, place))?.refusal;
           return (
             <BlockStack gap="100" key={`${section.id}:${block?.id ?? ''}:${setting.id ?? index}`}>
-              <SettingInput
+              <SettingRow
                 setting={setting}
-                value={setting.id ? (values[setting.id] ?? setting.default) : undefined}
-                onChange={(next) => setting.id && onChange(setting.id, next)}
+                values={values}
+                // A header and a footer are on every page, and so about none of them.
+                about={document.kind === 'template' ? about : null}
+                connectable={!forTheme}
+                onChange={onChange}
               />
               <div role="alert">
                 {problem ? (

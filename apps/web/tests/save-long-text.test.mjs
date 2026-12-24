@@ -45,11 +45,12 @@ test('a field with a name of the merchant’s own may be as long as the API lets
   for (const [kind, ...args] of [
     ['translations', 'blog_posts', 'p1', 'fr'], ['policyTranslations', 'refund', 'fr'],
   ]) {
+    const last = (values) => (kind === 'entryForm' ? { definitionId: 'd1', values } : values);
     api(() => ({ id: 'e1' }));
-    assert.equal((await saveLongText('shop', kind, ...args, { story })).ok, true, kind);
+    assert.equal((await saveLongText('shop', kind, ...args, last({ story }))).ok, true, kind);
     assert.equal(asked[0].body.values.story, story, kind);
     api(() => ({ id: 'e1' }));
-    assert.equal((await saveLongText('shop', kind, ...args, { story: story.repeat(2) })).reason, 'error.textTooLong', kind);
+    assert.equal((await saveLongText('shop', kind, ...args, last({ story: story.repeat(2) }))).reason, 'error.textTooLong', kind);
     assert.equal(asked.length, 0, kind);
   }
 });
