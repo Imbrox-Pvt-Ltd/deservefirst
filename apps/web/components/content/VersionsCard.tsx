@@ -69,9 +69,8 @@ export function VersionsCard({
   if (missing) return <UnreadPart title={t('page.versions.title')} read={read} onRead={onRead} />;
 
   return (
-    <Card>
+    <Card title={t('page.versions.title')}>
       <BlockStack gap="300">
-        <Text as="h2" variant="headingSm">{t('page.versions.title')}</Text>
         {versions.length === 0 ? (
           <Text as="p" tone="subdued" variant="bodySm">{t('page.versions.empty')}</Text>
         ) : null}

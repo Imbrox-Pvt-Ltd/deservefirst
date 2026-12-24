@@ -17,7 +17,7 @@
 
 import { sanitiseRichText } from '@deservefirst/contracts';
 
-import { EMBED_ATTRIBUTE, TAIL_ATTRIBUTE, isBlockLike, isEmptyBlock } from './dom';
+import { EMBED_ATTRIBUTE, TAIL_ATTRIBUTE, isBlockLike, isEmptyBlock, nestLists } from './dom';
 
 export const cleanBody = (html: string): string => sanitiseRichText(html, 'staffContent').html;
 
@@ -86,6 +86,7 @@ function keepSpaces(root: Element): void {
 export function toEditable(html: string, embedLabel: (title: string) => string): string {
   const template = document.createElement('template');
   template.innerHTML = cleanBody(html);
+  nestLists(template.content);
   tidySpaces(template.content);
   for (const frame of Array.from(template.content.querySelectorAll('iframe, video'))) {
     const block = document.createElement('span');

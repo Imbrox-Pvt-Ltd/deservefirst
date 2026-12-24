@@ -11,7 +11,7 @@ import { SessionUnreadable } from '../../../../../../components/SessionUnreadabl
 import { BlogPostEditor } from '../../../../../../components/BlogPostEditor';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import {
-  allBlogs, alternateTemplates, contentRights, customFields, staffAuthors, usedTags,
+  allBlogs, alternateTemplates, contentRights, customFields, frequentTags, staffAuthors,
 } from '../../../../../../lib/content-admin-read';
 import { keepOpen } from '../../../../../../lib/keep-open';
 import { storeClock } from '../../../../../../lib/store-clock';
@@ -34,7 +34,7 @@ export default keepOpen(async function NewPostPage({ params }: { params: Promise
     );
   }
   const [blogs, authors, tags, templates, clock, fields] = await Promise.all([
-    allBlogs(), staffAuthors(), usedTags(), alternateTemplates('article'), storeClock(),
+    allBlogs(), staffAuthors(), frequentTags(), alternateTemplates('article'), storeClock(),
     customFields('article'),
   ]);
 

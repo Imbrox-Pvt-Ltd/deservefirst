@@ -29,9 +29,10 @@ export function TemplateCard({
   const missing = value !== '' && !options.includes(value);
 
   return (
-    <Card>
+    <Card title={t('cms.template.label')}>
       <Select
         label={t('cms.template.label')}
+        labelHidden
         value={value}
         disabled={disabled}
         onChange={onChange}

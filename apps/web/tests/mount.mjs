@@ -121,7 +121,11 @@ function recorder(name) {
       return () => void mounted.delete(here);
     }, []);
     // A closed dialog has nothing in it to find.
-    return props.open === false ? null : (props.children ?? null);
+    if (props.open === false) return null;
+    // A card's title and actions stand above it, where a person reads them too.
+    return name === 'Card' && (props.title || props.actions)
+      ? React.createElement(React.Fragment, null, props.title, props.actions, props.children)
+      : (props.children ?? null);
   }
   return Recorded;
 }
@@ -147,6 +151,8 @@ const kit = {
 };
 
 export const navigations = [];
+/** What follows the question mark in the address. */
+export const address = { search: '' };
 const router = Object.fromEntries(
   ['push', 'replace', 'refresh'].map((name) => [name, (to) => void navigations.push(to ? `${name} ${to}` : name)]),
 );
@@ -157,7 +163,7 @@ const standIns = {
     useRouter: () => router,
     useParams: () => ({ handle: 'shop' }),
     usePathname: () => '/store/shop/here',
-    useSearchParams: () => new URLSearchParams(),
+    useSearchParams: () => new URLSearchParams(address.search),
     notFound() { throw new Error('notFound'); },
     redirect(to) { throw Object.assign(new Error('NEXT_REDIRECT'), { redirectTo: to }); },
     RedirectType: { push: 'push', replace: 'replace' },

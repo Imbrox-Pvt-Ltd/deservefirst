@@ -3246,13 +3246,14 @@ select.df-input {
   background: var(--df-surface-secondary);
 }
 .df-rte__group { display: flex; gap: 2px; padding-inline-end: 4px; border-inline-end: 1px solid var(--df-border); }
+/* Narrow enough for one row in the main column of an editor, in either language. */
 .df-rte__tool, .df-rte__text-tool, .df-rte__style {
-  min-width: 32px; height: 32px; border: 1px solid transparent; border-radius: 6px;
+  min-width: 28px; height: 32px; border: 1px solid transparent; border-radius: 6px;
   background: transparent; color: var(--df-text); cursor: pointer;
 }
 .df-rte__tool { display: inline-flex; align-items: center; justify-content: center; padding: 0; }
 .df-rte__text-tool { padding: 0 8px; font-size: 13px; border-color: var(--df-border); background: var(--df-surface); }
-.df-rte__style { padding: 0 6px; font-size: 13px; border-color: var(--df-border); background: var(--df-surface); }
+.df-rte__style { max-width: 120px; padding: 0 6px; font-size: 13px; border-color: var(--df-border); background: var(--df-surface); }
 .df-rte__tool:hover, .df-rte__text-tool:hover { background: var(--df-surface-hover); }
 .df-rte__tool[aria-pressed='true'], .df-rte__tool[aria-expanded='true'] {
   background: var(--df-surface-selected); border-color: var(--df-border-strong);
@@ -3283,6 +3284,8 @@ select.df-input {
 .df-auth__out:hover { color: var(--df-inverse-text); }
 .df-auth__out:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .df-rte__surface[hidden] { display: none; }
+.df-rte__surface--short { min-height: 144px; }
+.df-rte__surface--inline { min-height: 72px; }
 /* Something to read and compare with, so it scrolls rather than pushing the editor away. */
 .df-rte__surface--read {
   min-height: 0; max-height: 420px; overflow: auto; box-sizing: border-box; border-radius: 8px;
@@ -3327,9 +3330,10 @@ select.df-input {
   font-family: var(--df-font-mono); font-size: 13px; line-height: 1.5; resize: vertical;
 }
 @media (max-width: 480px) {
-  .df-rte__group { border-inline-end: 0; padding-inline-end: 0; }
+  /* The buttons run on, or every group would start a row of its own. */
+  .df-rte__group { display: contents; }
   .df-rte__tool, .df-rte__text-tool, .df-rte__style { min-width: 40px; height: 40px; }
-  .df-rte__style { flex: 1 1 100%; font-size: 16px; }
+  .df-rte__style { flex: 1 1 100%; max-width: none; font-size: 16px; }
 }
 
 /* ---- Signed-out screens and Settings (AuthShell, SettingsScreen) ---- */

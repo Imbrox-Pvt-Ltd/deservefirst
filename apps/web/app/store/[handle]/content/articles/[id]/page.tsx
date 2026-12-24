@@ -14,7 +14,7 @@ import { ErrorState } from '../../../../../../components/ErrorState';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import type { PostRecord, SavedRevision } from '../../../../../../lib/content-admin';
 import {
-  allBlogs, alternateTemplates, contentRights, customFields, staffAuthors, usedTags,
+  allBlogs, alternateTemplates, contentRights, customFields, frequentTags, staffAuthors,
 } from '../../../../../../lib/content-admin-read';
 import { keepOpen } from '../../../../../../lib/keep-open';
 import { partReader, type Part } from '../../../../../../lib/part-read';
@@ -39,7 +39,7 @@ export default keepOpen(async function BlogPostDetail({
       read<BlogPostSeoDto>('seo'),
       read<ProductTranslationsDto>('translations'),
       read<readonly SavedRevision[]>('revisions'),
-      allBlogs(), staffAuthors(), usedTags(), alternateTemplates('article'), storeClock(),
+      allBlogs(), staffAuthors(), frequentTags(), alternateTemplates('article'), storeClock(),
       contentRights(), currentSession(), customFields('article', id),
     ]);
 

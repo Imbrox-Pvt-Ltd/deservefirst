@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
-import { as, col, compare, contains, Query } from '../../../core/query';
+import { as, col, compare, contains, countDistinct, Query } from '../../../core/query';
 import { requireStoreContext } from '../../../core/tenant-context';
 import type { BlogPostRevision, BlogPostRevisionPort, PostTagPort } from '../application';
 import { snapshotFrom } from './field-snapshot';
@@ -68,16 +68,19 @@ export class SqlBlogPostTags implements PostTagPort {
     }
   }
 
-  async all(options: { blogId?: string; search?: string } = {}): Promise<readonly string[]> {
+  async all(
+    options: { blogId?: string; search?: string; mostUsed?: boolean } = {},
+  ): Promise<readonly string[]> {
     // Through the posts, so a tag only a deleted post carried is not offered.
     const query = this.query
       .table<Row>('blog_posts_tags', { alias: 't' })
-      .distinct()
-      .select(as(col('t.tag'), 'tag'))
+      .select(as(col('t.tag'), 'tag'), as(countDistinct('p.id'), 'posts'))
       .join('blog_posts', compare(col('p.id'), '=', col('t.owner_id')), 'p')
       .whereNull('p.deleted_at')
-      .orderBy('t.tag', 'ASC')
+      .groupBy('t.tag')
       .limit(PICKER_LIMIT);
+    if (options.mostUsed) query.orderByAlias('posts', 'DESC');
+    query.orderBy('t.tag', 'ASC');
     if (options.blogId) query.where('p.blog_id', options.blogId);
     if (options.search?.trim()) query.whereCondition(contains('t.tag', options.search.trim()));
 

@@ -183,7 +183,9 @@ export function cleanPastedHtml(source: string): PasteResult {
   body.normalize();
 
   // An address the sanitiser refused leaves a link to nowhere around the words.
+  // So does one to a note or heading in the document this came from: what it
+  // points at has lost its name, which no stored text may carry.
   body.innerHTML = cleanBody(body.innerHTML);
-  for (const anchor of Array.from(body.querySelectorAll('a:not([href])'))) unwrap(anchor);
+  for (const anchor of Array.from(body.querySelectorAll('a:not([href]), a[href^="#"]'))) unwrap(anchor);
   return { html: body.innerHTML.trim(), droppedImages };
 }

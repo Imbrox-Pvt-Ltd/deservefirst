@@ -56,6 +56,10 @@ const CASES = {
     [...'abcdefghij'].map((letter) => item(`${letter})`, letter)).join('') + '<p>-</p>' + item('1.', 'A') + item('1.1.', 'B', 2) + item('1.2.', 'C', 2),
     `<ol>${[...'abcdefghij'].map((letter) => `<li>${letter}</li>`).join('')}</ol><p>-</p><ol><li>A<ol><li>B</li><li>C</li></ol></li></ol>`,
   ],
+  'links to notes and headings of the other document are only words': [
+    '<p>Wool<a href="#_ftn1" name="_ftnref1"><sup>[1]</sup></a> is <a href="https://example.test/a#b">warm</a>.</p><p><a href="#_ftnref1">[1]</a> A note.</p>',
+    '<p>Wool<sup>[1]</sup> is<a href="https://example.test/a#b">warm</a>.</p><p>[1] A note.</p>',
+  ],
   'a real list with a start, as other programs write it': [
     '<ol start="5"><li>Five</li></ol><ol start="x"><li>One</li></ol>',
     '<ol start="5"><li>Five</li></ol><ol><li>One</li></ol>',

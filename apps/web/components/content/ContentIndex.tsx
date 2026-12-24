@@ -16,7 +16,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
 import { formatStoreTime, type Connection, type SavedView } from '@deservefirst/contracts';
-import { Badge, Banner, BlockStack, Modal, Text, useTranslate, type ViewActions } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Modal, Text, toast, useTranslate, type ViewActions } from '@deservefirst/ui';
 
 import { bulkPages, bulkPosts, type BulkOutcome } from '../../app/actions/content-admin';
 import type { BlogRecord, ContentResult, ContentRights, StoreClock } from '../../lib/content-admin';
@@ -69,13 +69,15 @@ export function ContentIndex({
 }) {
   const t = useTranslate();
   const router = useRouter();
-  const filtered = Boolean(useSearchParams().get('query'));
+  const address = useSearchParams();
+  /** By a view as well as by words: an empty Hidden says nothing about the store. */
+  const filtered = Boolean(address.get('query') || views.find(({ id }) => id === address.get('savedViewId'))?.query);
   useFreshList(now);
   const refusalText = useRefusalText();
   const [pending, startTransition] = useTransition();
   const [asking, setAsking] = useState<{ action: Action; ids: readonly string[] } | null>(null);
   const [chosenTags, setChosenTags] = useState<readonly string[]>([]);
-  const [note, setNote] = useState<{ tone: 'success' | 'warning' | 'critical'; text: string; details: readonly string[] } | null>(null);
+  const [note, setNote] = useState<{ tone: 'warning' | 'critical'; text: string; details: readonly string[] } | null>(null);
   /** Changing it starts the list again with nothing ticked. */
   const [round, setRound] = useState(0);
 
@@ -105,9 +107,12 @@ export function ContentIndex({
       const { succeeded, failed } = result.data;
       const nameOf = (id: string) =>
         String(connection.nodes.find((row) => row.id === id)?.title ?? id);
-      setNote({
-        tone: failed.length === 0 ? 'success' : succeeded.length === 0 ? 'critical' : 'warning',
-        text: t(failed.length === 0 ? 'cms.bulk.done' : 'cms.bulk.partial', {
+      if (failed.length === 0) {
+        setNote(null);
+        toast(t('cms.bulk.done', { done: succeeded.length }));
+      } else setNote({
+        tone: succeeded.length === 0 ? 'critical' : 'warning',
+        text: t('cms.bulk.partial', {
           done: succeeded.length,
           failed: failed.length,
         }),
@@ -147,7 +152,6 @@ export function ContentIndex({
         // Fifty rows would otherwise ask the API for fifty editors nobody opened.
         prefetch={false}
         onClick={(event) => event.stopPropagation()}
-        style={{ color: 'inherit', fontWeight: 600 }}
       >
         {String(row.title)}
       </Link>
@@ -286,7 +290,7 @@ export function ContentIndex({
           },
         }}
       >
-        <TagsField value={chosenTags} onChange={setChosenTags} used={tags} disabled={pending} />
+        <TagsField value={chosenTags} onChange={setChosenTags} used={tags} inDialog disabled={pending} />
       </Modal>
     </>
   );

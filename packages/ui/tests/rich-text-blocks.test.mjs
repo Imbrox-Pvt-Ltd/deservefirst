@@ -8,6 +8,8 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
+import { sanitiseRichText } from '@deservefirst/contracts';
+
 import { driver, engines, launch } from './browser.mjs';
 import { openEditor } from './editor-page.mjs';
 
@@ -66,6 +68,26 @@ for (const engine of engines) {
       await page.keyboard.press('ArrowDown');
       await page.keyboard.type('After');
       assert.match(await value(), /<\/figure><p>After<\/p>$/);
+    });
+
+    test('a list directly in a list goes into the item before it, once somebody edits', async () => {
+      const cases = [
+        ['<ul><li>a</li><ul><li>b</li><ul><li>c</li></ul></ul><li>d</li></ul>', '<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li><li>d</li></ul>'],
+        ['<ol><li>a</li><ul><li>b</li></ul><ul><li>c</li></ul></ol>', '<ol><li>a<ul><li>b</li><li>c</li></ul></li></ol>'],
+        ['<ul><ul><li>a</li></ul><li>b</li></ul>', '<ul><li>a</li><li>b</li></ul>'],
+        ['<ul><ol><ol><li>a</li></ol></ol></ul>', '<ol><li>a</li></ol>'],
+      ];
+      for (const [stored, tidy] of cases) {
+        await openEditor(page, `${stored}<p>end</p>`);
+        assert.equal(await value(), `${stored}<p>end</p>`, 'opening it changes nothing');
+        await page.locator('[role=textbox] > p').click();
+        assert.equal(await value(), `${stored}<p>end</p>`, 'nor does a click');
+        await page.keyboard.press('End');
+        await page.keyboard.type('!');
+        const saved = await value();
+        assert.equal(saved, `${tidy}<p>end!</p>`);
+        assert.equal(sanitiseRichText(saved, 'staffContent').html, saved, 'the server keeps it as it is');
+      }
     });
 
     test('Enter on an empty nested item goes up a level, and again leaves the list', async () => {

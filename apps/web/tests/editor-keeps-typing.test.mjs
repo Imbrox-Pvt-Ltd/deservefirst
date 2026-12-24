@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
 import { entry, props as entryProps } from './entry-form.mjs';
-import { act, all, api, asked, element, mount, navigations, one, refuse, source, tooMany } from './mount.mjs';
+import { act, all, api, asked, element, mount, navigations, one, refuse, source, toasts, tooMany } from './mount.mjs';
 
 const entryWords = { ...entry, values: { name: 'Before' } };
 const clock = { timeZone: 'Asia/Kolkata', locale: 'en' };
@@ -143,10 +143,24 @@ for (const kind of ['post', 'page', 'entry']) {
   });
 }
 
+for (const [kind, words] of [['post', 'cms.saved.post'], ['blog', 'blogs.saved']]) {
+  test(`${kind}: a save that worked is said once, a refused one is not`, async () => {
+    toasts.length = 0;
+    api(() => { throw refuse(500); });
+    leave = await mount(screens[kind]());
+    await type('Typed');
+    await save();
+    assert.deepEqual(toasts, []);
+    api(saves);
+    await tryAgain();
+    assert.deepEqual(toasts, [words]);
+  });
+}
+
 test('a refused restore or duplicate offers that again, not Save', async () => {
   api(() => { throw refuse(500); });
   leave = await mount(screens.post());
-  const duplicate = one('Page').secondaryActions.find((action) => action.content === 'page.duplicate');
+  const duplicate = one('Page').moreActions.find((action) => action.content === 'page.duplicate');
   await act(() => duplicate.onAction());
   api(() => ({ ...record, id: 'r2' }));
   await tryAgain();
@@ -174,7 +188,7 @@ test('every sentence used here exists in both languages', async () => {
 });
 
 test('a post links to its own comments, and a post that is not saved yet does not', async () => {
-  const manage = () => one('Page').secondaryActions.filter((action) => action.content === 'comments.manage');
+  const manage = () => one('Page').moreActions.filter((action) => action.content === 'comments.manage');
   leave = await mount(screens.post());
   assert.deepEqual(manage().map((action) => action.url), ['/store/shop/content/comments?query=postId%3Ar1']);
   await leave();

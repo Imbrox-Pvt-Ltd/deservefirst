@@ -12,7 +12,9 @@
 
 import { useState, type KeyboardEvent } from 'react';
 
-import { BlockStack, Button, InlineStack, Tag, Text, TextField, useTranslate } from '@deservefirst/ui';
+import {
+  BlockStack, Button, Checkbox, InlineStack, Modal, Tag, Text, TextField, useTranslate,
+} from '@deservefirst/ui';
 
 const MAX_LENGTH = 255;
 const MAX_TAGS = 250;
@@ -24,25 +26,30 @@ export function TagsField({
   value,
   onChange,
   used,
+  inDialog = false,
   disabled,
   error,
 }: {
   value: readonly string[];
   onChange(next: readonly string[]): void;
-  /** Tags already on other posts in this store. */
+  /** Tags already on other posts in this store, those on the most posts first. */
   used: readonly string[];
+  /** Asked in a dialog already, which does not open another over itself. */
+  inDialog?: boolean;
   disabled?: boolean;
   error?: string;
 }) {
   const t = useTranslate();
   const [text, setText] = useState('');
-  const [all, setAll] = useState(false);
+  /** What is ticked in the list of every tag, until it is applied. */
+  const [ticked, setTicked] = useState<readonly string[] | null>(null);
+  const [search, setSearch] = useState('');
   const [problem, setProblem] = useState<string | undefined>();
 
   const has = (tag: string) => value.some((held) => keyOf(held) === keyOf(tag));
   const typed = keyOf(text);
   const unused = used.filter((tag) => !has(tag) && (typed === '' || keyOf(tag).includes(typed)));
-  const offered = all || typed !== '' ? unused.slice(0, 100) : unused.slice(0, SHORT_LIST);
+  const offered = unused.slice(0, typed !== '' ? 100 : SHORT_LIST);
 
   const add = (raw: string) => {
     const next = [...value];
@@ -57,6 +64,23 @@ export function TagsField({
     setProblem(undefined);
     setText('');
     if (next.length !== value.length) onChange(next);
+  };
+
+  /** Every tag there is by name, the ones on this record and not saved yet among them. */
+  const everything = [...value, ...used.filter((tag) => !has(tag))].sort((a, b) => a.localeCompare(b));
+  const listed = everything.filter((tag) => keyOf(tag).includes(keyOf(search)));
+  const chosen = new Set((ticked ?? []).map(keyOf));
+
+  const open = () => {
+    setSearch('');
+    setTicked(value);
+  };
+  const apply = () => {
+    const next = ticked ?? [];
+    setTicked(null);
+    if (next.length > MAX_TAGS) return setProblem(t('cms.tags.tooMany', { max: MAX_TAGS }));
+    setProblem(undefined);
+    if (JSON.stringify(next) !== JSON.stringify(value)) onChange(next);
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -93,6 +117,52 @@ export function TagsField({
         </InlineStack>
       ) : null}
 
+      {used.length > 0 && !inDialog ? (
+        <div>
+          <Button size="slim" variant="tertiary" disabled={disabled} onClick={open}>
+            {t('cms.tags.all')}
+          </Button>
+        </div>
+      ) : null}
+
+      <Modal
+        open={ticked !== null}
+        title={t('cms.tags.label')}
+        onClose={() => setTicked(null)}
+        primaryAction={{ content: t('cms.tags.apply'), onAction: apply }}
+        secondaryAction={{ content: t('cms.cancel'), onAction: () => setTicked(null) }}
+      >
+        <BlockStack gap="300">
+          <TextField
+            label={t('cms.tags.search')}
+            type="search"
+            autoComplete="off"
+            value={search}
+            onChange={setSearch}
+          />
+          {listed.length === 0 ? (
+            <Text as="p" tone="subdued">{t('cms.tags.noMatch')}</Text>
+          ) : (
+            <div style={{ maxHeight: 320, overflowY: 'auto', overflowWrap: 'anywhere' }}>
+              <BlockStack gap="100">
+                {listed.map((tag) => (
+                  <Checkbox
+                    key={tag}
+                    label={tag}
+                    checked={chosen.has(keyOf(tag))}
+                    onChange={(checked) =>
+                      setTicked((current) => {
+                        const others = (current ?? []).filter((held) => keyOf(held) !== keyOf(tag));
+                        return checked ? [...others, tag] : others;
+                      })}
+                  />
+                ))}
+              </BlockStack>
+            </div>
+          )}
+        </BlockStack>
+      </Modal>
+
       {offered.length > 0 ? (
         // Pressing a suggestion must not first commit the half-typed word that found it.
         <div onMouseDown={(event) => event.preventDefault()}>
@@ -108,13 +178,6 @@ export function TagsField({
                 </Button>
               ))}
             </InlineStack>
-            {typed === '' && unused.length > SHORT_LIST ? (
-              <div>
-                <Button size="slim" variant="tertiary" onClick={() => setAll(!all)}>
-                  {t(all ? 'cms.tags.fewer' : 'cms.tags.all')}
-                </Button>
-              </div>
-            ) : null}
           </BlockStack>
         </div>
       ) : null}

@@ -19,6 +19,7 @@ import {
   Modal,
   Page,
   Text,
+  toast,
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
@@ -61,11 +62,11 @@ export function CommentDetail({
   const t = useTranslate();
   const router = useRouter();
   const [current, setCurrent] = useState({ status: comment.status, version: comment.version });
-  const [banner, setBanner] = useState<{ tone: 'success' | 'critical'; message: string } | null>(null);
+  const [banner, setBanner] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useFormWork((message) => {
     setConfirming(false);
-    setBanner({ tone: 'critical', message });
+    setBanner(message);
   });
 
   const list = `/store/${handle}/content/comments`;
@@ -77,15 +78,17 @@ export function CommentDetail({
       const result = await moderateComment(handle, comment.id, action, current.version);
       setConfirming(false);
       if (!result.ok) {
-        setBanner({ tone: 'critical', message: result.error });
+        setBanner(result.error);
         return;
       }
       if (action === 'delete') {
+        toast(t('comments.done.delete'));
         router.push(list);
         return;
       }
       setCurrent({ status: result.status, version: result.version });
-      setBanner({ tone: 'success', message: doneMessage(action, result.status) });
+      setBanner(null);
+      toast(t(doneMessage(action, result.status)));
       router.refresh();
     });
 
@@ -93,12 +96,17 @@ export function CommentDetail({
     <Page
       title={t('comments.detail.title', { name: comment.authorName })}
       titleMetadata={<Badge tone={COMMENT_TONE[current.status]}>{statusLabel(current.status)}</Badge>}
-      backAction={{ url: list }}
+      backAction={{ content: t('comments.title'), url: list }}
+      moreActions={
+        canManage
+          ? [{ content: t('comments.action.deleteOne'), destructive: true, disabled: pending, onAction: () => setConfirming(true) }]
+          : []
+      }
     >
       <BlockStack gap="400">
         {banner ? (
-          <Banner tone={banner.tone}>
-            <Text as="p">{t(banner.message)}</Text>
+          <Banner tone="critical">
+            <Text as="p">{t(banner)}</Text>
           </Banner>
         ) : null}
 
@@ -122,19 +130,13 @@ export function CommentDetail({
                     {t(ACTION_LABEL[action])}
                   </Button>
                 ))}
-                <Button tone="critical" disabled={pending} onClick={() => setConfirming(true)}>
-                  {t('comments.action.deleteOne')}
-                </Button>
               </InlineStack>
             ) : null}
           </BlockStack>
         </Card>
 
-        <Card>
+        <Card title={t('comments.column.post')}>
           <BlockStack gap="200">
-            <Text as="h2" variant="headingMd">
-              {t('comments.column.post')}
-            </Text>
             {comment.postTitle ? (
               <>
                 <Text as="p">{comment.postTitle}</Text>
@@ -165,11 +167,8 @@ export function CommentDetail({
         </Card>
 
         {comment.spam ? (
-          <Card>
+          <Card title={t('comments.check.title')}>
             <BlockStack gap="200">
-              <Text as="h2" variant="headingMd">
-                {t('comments.check.title')}
-              </Text>
               {comment.spam.reasons.length === 0 ? (
                 <Text as="p">{t('comments.check.none')}</Text>
               ) : (
@@ -194,11 +193,8 @@ export function CommentDetail({
           </Card>
         ) : null}
 
-        <Card>
+        <Card title={t('comments.detail.history')}>
           <BlockStack gap="200">
-            <Text as="h2" variant="headingMd">
-              {t('comments.detail.history')}
-            </Text>
             {comment.history.map((entry) => (
               <Text as="p" key={entry.id}>
                 {when(entry.at)}

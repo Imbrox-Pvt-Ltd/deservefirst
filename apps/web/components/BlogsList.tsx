@@ -4,30 +4,18 @@
  * Web · components/BlogsList.tsx
  * The blogs a store's posts are filed under, in the reader's language.
  *
- * **B82-014.** This screen's `h1` said `Blogs` on a French seat, and the reason
- * on record for three batches was that `useTranslate` is a client hook and the
- * route is a server component. That reason was false — `kit/Page` is already
- * `'use client'` and already calls the hook — but it was also beside the point,
- * because the fix never needed the primitive: the admin has resolved server
- * copy this way since **B38-002**, by putting a client component between the
- * route and its heading. `ErrorState`, `EntityList`, `BlogDetail` and the other
- * fifty-odd screens all do it. This is the same move, not a new one.
- *
- * Deliberately NOT a `titleKey` prop on `Page`. `Page` draws every `h1` in the
- * product and 35 of its 59 call sites already hand it `t('…')`; a second prop
- * meaning the same thing would be a parallel vocabulary for one sentence, and
- * the second one drifts — the objection this file's own test records against
- * `banner.saveFailed` beside `state.saveFailed`.
- *
- * The route keeps the fetch and the refusal. Everything a person reads is here.
+ * A client component between the route and its words, because the catalogue is
+ * read by a hook. The route keeps the fetch and the refusal. A plain table: a
+ * store has a handful of blogs, so there is nothing to search or page through,
+ * and nothing is done to several of them at once.
  * Layer: web.
  */
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 import { storefrontPaths } from '@deservefirst/contracts';
-
-import { BlockStack, Card, InlineStack, Page, Text, useTranslate } from '@deservefirst/ui';
+import { Card, EmptyState, IndexTable, Page, useTranslate } from '@deservefirst/ui';
 
 import type { BlogRecord } from '../lib/content-admin';
 import { useFreshList } from './content/use-fresh-list';
@@ -45,65 +33,60 @@ export function BlogsList({
   now: number;
 }) {
   const t = useTranslate();
+  const router = useRouter();
   useFreshList(now);
+  const add = `/store/${handle}/content/blogs/new`;
+  const none = blogs.length === 0;
 
   return (
     <Page
+      fullWidth
       title={t('blogs.title')}
       backAction={{ content: t('articles.title'), url: `/store/${handle}/content/articles` }}
-      primaryAction={
-        canManage ? { content: t('cms.blogs.add'), url: `/store/${handle}/content/blogs/new` } : undefined
-      }
+      // An empty store is offered it once, where the list would be.
+      primaryAction={canManage && !none ? { content: t('cms.blogs.add'), url: add } : undefined}
     >
-      <BlockStack gap="300">
-        <Text as="p" tone="subdued" variant="bodySm">
-          {t('blogs.subtitle')}
-        </Text>
-
-        {blogs.map((blog) => (
-          <Card key={blog.id}>
-            <Link
-              href={`/store/${handle}/content/blogs/${blog.id}`}
-              style={{ textDecoration: 'none', color: 'inherit' }}
-            >
-              <InlineStack align="space-between" blockAlign="center">
-                <BlockStack gap="50">
-                  <Text as="h2" variant="headingSm">
-                    {blog.title}
-                  </Text>
-                  {/* The address, changed on the blog itself. Built from the
-                      contract rather than spelled here, so it stays true if
-                      the storefront's routing ever moves. */}
-                  <Text as="p" tone="subdued" variant="bodySm">
-                    {storefrontPaths.blog(blog.handle)}
-                  </Text>
-                </BlockStack>
-                <Text as="span" tone="subdued" variant="bodySm">
-                  {t(`cms.comments.${blog.commentPolicy}`)}
-                </Text>
-              </InlineStack>
-            </Link>
-          </Card>
-        ))}
-
-        {blogs.length === 0 ? (
-          /**
-           * A store has no blog until its first post is written — the platform
-           * creates "News" then. Saying so beats an empty page that reads as a
-           * broken list.
-           *
-           * The ONE key this gap actually needed. `blogs.title` and
-           * `blogs.subtitle` were already in both catalogues and wired to
-           * nothing; this sentence had no key at all, and the gap that asked
-           * for two new keys never mentioned it.
-           */
-          <Card>
-            <Text as="p" tone="subdued" variant="bodySm">
-              {t('blogs.empty')}
-            </Text>
-          </Card>
-        ) : null}
-      </BlockStack>
+      <Card padding="0">
+        {none ? (
+          <EmptyState
+            heading={t('blogs.empty.title')}
+            description={t('blogs.empty')}
+            action={canManage ? { label: t('cms.blogs.create'), url: add } : undefined}
+          />
+        ) : (
+          <IndexTable
+            resourceName={{ singular: t('blogs.singular'), plural: t('blogs.plural') }}
+            itemCount={blogs.length}
+            selectable={false}
+            headings={[
+              { title: t('blogs.field.title') },
+              { title: t('blogs.column.address') },
+              { title: t('cms.comments.label') },
+            ]}
+          >
+            {blogs.map((blog, position) => {
+              const url = `/store/${handle}/content/blogs/${blog.id}`;
+              return (
+                <IndexTable.Row key={blog.id} id={blog.id} position={position} onClick={() => router.push(url)}>
+                  <IndexTable.Cell asHeader>
+                    <Link
+                      href={url}
+                      prefetch={false}
+                      onClick={(event) => event.stopPropagation()}
+                      style={{ color: 'inherit', fontWeight: 600 }}
+                    >
+                      {blog.title}
+                    </Link>
+                  </IndexTable.Cell>
+                  {/* From the contract, so it stays true if the storefront's routing moves. */}
+                  <IndexTable.Cell>{storefrontPaths.blog(blog.handle)}</IndexTable.Cell>
+                  <IndexTable.Cell>{t(`cms.comments.${blog.commentPolicy}`)}</IndexTable.Cell>
+                </IndexTable.Row>
+              );
+            })}
+          </IndexTable>
+        )}
+      </Card>
     </Page>
   );
 }

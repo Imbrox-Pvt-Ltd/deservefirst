@@ -18,11 +18,14 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { useTranslate } from '../../i18n/provider';
-import type { Alignment, BlockTag, EditorState, InlineStyle, TableEdit } from './dom';
+import type { Alignment, EditorState, InlineStyle, TableEdit, TextStyle } from './dom';
 import { RichTextIcon, type RichTextIconName } from './icons';
 
+/** How much of the toolbar a field offers: a setting of one line needs less than a post. */
+export type RichTextTools = 'all' | 'short' | 'inline';
+
 export type ToolbarCommand =
-  | 'bold' | 'italic' | 'underline' | 'ul' | 'ol' | 'indent' | 'outdent' | 'quote'
+  | 'bold' | 'italic' | 'underline' | 'ul' | 'ol' | 'indent' | 'outdent'
   | 'link' | 'image' | 'video' | 'table' | 'clear' | 'undo' | 'redo' | 'source';
 
 export interface ToolbarProps {
@@ -30,21 +33,22 @@ export interface ToolbarProps {
   readonly controls: string;
   readonly disabled: boolean;
   readonly source: boolean;
+  readonly tools: RichTextTools;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   /** False when nothing can supply an image, so there is no button that opens nothing. */
   readonly hasImages: boolean;
   readonly onCommand: (command: ToolbarCommand) => void;
-  readonly onBlock: (tag: BlockTag) => void;
+  readonly onBlock: (style: TextStyle) => void;
   readonly onAlign: (value: Alignment) => void;
   readonly onColor: (property: InlineStyle, value: string | null) => void;
   readonly onTable: (edit: TableEdit) => void;
 }
 
-const BLOCK_OPTIONS: readonly BlockTag[] = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'pre'];
+const STYLES: readonly TextStyle[] = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'quote', 'pre'];
 const ALIGNMENTS: readonly Alignment[] = ['left', 'center', 'right', 'justify'];
 const TABLE_EDITS: readonly TableEdit[] = [
-  'rowAfter', 'columnAfter', 'rowDelete', 'columnDelete', 'tableDelete',
+  'rowBefore', 'rowAfter', 'columnBefore', 'columnAfter', 'rowDelete', 'columnDelete', 'tableDelete',
 ];
 /** Dark enough to read as text and light enough to sit behind it, in pairs. */
 const SWATCHES: Readonly<Record<InlineStyle, readonly string[]>> = {
@@ -56,25 +60,31 @@ const isMac = (): boolean =>
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function Toolbar(props: ToolbarProps) {
-  const { state, disabled, source, onCommand } = props;
+  const { state, disabled, source, tools, onCommand } = props;
+  const all = tools === 'all';
+  const styled = tools !== 'inline';
   const t = useTranslate();
   const row = useRef<HTMLDivElement>(null);
-  const [current, setCurrent] = useState('block');
-  const [colors, setColors] = useState(false);
+  const [current, setCurrent] = useState(tools === 'inline' ? 'bold' : 'block');
+  /** Which row of choices is open under the toolbar. */
+  const [open, setOpen] = useState<'color' | 'align' | null>(null);
+  const colors = open === 'color';
+  const alignments = open === 'align';
 
   /** The one tab stop. Falls back when the remembered control is not drawn. */
   const available = source
     ? 'source'
     : (current.startsWith('table:') && !state.inTable) ||
-        (current.startsWith('image:') && !state.onImage) || (/^(color|background-color):/.test(current) && !colors)
-      ? 'block'
+        (current.startsWith('image:') && !state.onImage) || (/^(color|background-color):/.test(current) && !colors) ||
+        (current.startsWith('align:') && !alignments)
+      ? (styled ? 'block' : 'bold')
       : current;
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape' && colors) {
+    if (event.key === 'Escape' && open) {
       event.preventDefault();
-      setColors(false);
-      row.current?.querySelector<HTMLElement>('[data-tool="color"]')?.focus();
+      setOpen(null);
+      row.current?.querySelector<HTMLElement>(`[data-tool="${open}"]`)?.focus();
       return;
     }
     const tools = Array.from(row.current?.querySelectorAll<HTMLElement>('[data-tool]') ?? []);
@@ -134,7 +144,7 @@ export function Toolbar(props: ToolbarProps) {
   const command = (
     id: ToolbarCommand,
     options: { pressed?: boolean; off?: boolean; keys?: string } = {},
-  ) => button(id, id, t(`richtext.${id}`), () => onCommand(id), options);
+  ) => button(id, id, t(id === 'video' ? 'richtext.video.add' : `richtext.${id}`), () => onCommand(id), options);
 
   const group = (name: string, children: ReactNode) => (
     <div role="group" aria-label={t(name)} className="df-rte__group">
@@ -153,64 +163,63 @@ export function Toolbar(props: ToolbarProps) {
     >
       {source ? null : (
         <>
-          <select
+          {styled ? <select
             className="df-rte__style"
             aria-label={t('richtext.style')}
-            value={state.block}
+            value={state.quote ? 'quote' : state.block}
             disabled={disabled}
-            onChange={(event) => props.onBlock(event.target.value as BlockTag)}
+            onChange={(event) => props.onBlock(event.target.value as TextStyle)}
             {...stop('block')}
           >
-            {BLOCK_OPTIONS.map((tag) => (
+            {STYLES.map((tag) => (
               <option key={tag} value={tag}>
                 {t(`richtext.style.${tag}`)}
               </option>
             ))}
-          </select>
+          </select> : null}
           {group('richtext.group.format', (
             <>
               {command('bold', { pressed: state.bold, keys: 'Mod+B' })}
               {command('italic', { pressed: state.italic, keys: 'Mod+I' })}
-              {command('underline', { pressed: state.underline, keys: 'Mod+U' })}
-              {button('color', 'color', t('richtext.color'), () => setColors((open) => !open), {
+              {styled ? command('underline', { pressed: state.underline, keys: 'Mod+U' }) : null}
+              {all ? button('color', 'color', t('richtext.color'), () => setOpen(colors ? null : 'color'), {
                 expanded: colors,
-              })}
+              }) : null}
             </>
           ))}
-          {group('richtext.group.align', ALIGNMENTS.map((value) =>
-            button(`align:${value}`, value, t(`richtext.align.${value}`), () => props.onAlign(value), {
-              pressed: state.alignment === value,
-            }),
-          ))}
-          {group('richtext.group.lists', (
+          {all ? group('richtext.group.align', button(
+            // Shows how the text stands now, so nobody opens it only to find out.
+            'align', state.alignment, t('richtext.group.align'),
+            () => setOpen(alignments ? null : 'align'), { expanded: alignments },
+          )) : null}
+          {styled ? group('richtext.group.lists', (
             <>
               {command('ul', { pressed: state.list === 'ul', keys: 'Mod+Shift+8' })}
               {command('ol', { pressed: state.list === 'ol', keys: 'Mod+Shift+7' })}
-              {command('outdent', { off: state.list === null })}
-              {command('indent', { off: !state.canIndent })}
-              {command('quote', { pressed: state.quote })}
+              {all ? command('outdent', { off: state.list === null }) : null}
+              {all ? command('indent', { off: !state.canIndent }) : null}
             </>
-          ))}
+          )) : null}
           {group('richtext.group.insert', (
             <>
               {command('link', { pressed: state.link !== null, keys: 'Mod+K' })}
-              {props.hasImages ? command('image') : null}
-              {command('video')}
-              {command('table', { off: state.inTable })}
+              {all && props.hasImages ? command('image') : null}
+              {all ? command('video') : null}
+              {all ? command('table', { off: state.inTable }) : null}
             </>
           ))}
-          {group('richtext.group.edit', (
+          {all ? group('richtext.group.edit', (
             <>
               {command('clear', { keys: 'Mod+\\' })}
               {command('undo', { off: !props.canUndo, keys: 'Mod+Z' })}
               {command('redo', { off: !props.canRedo, keys: 'Mod+Shift+Z' })}
             </>
-          ))}
+          )) : null}
         </>
       )}
-      {command('source', { pressed: source })}
+      {all ? command('source', { pressed: source }) : null}
 
-      {state.onImage && !source ? (
+      {all && state.onImage && !source ? (
         <div role="group" aria-label={t('richtext.group.image')} className="df-rte__panel">
           <button
             type="button"
@@ -226,7 +235,7 @@ export function Toolbar(props: ToolbarProps) {
         </div>
       ) : null}
 
-      {state.inTable && !source ? (
+      {all && state.inTable && !source ? (
         <div role="group" aria-label={t('richtext.group.table')} className="df-rte__panel">
           {TABLE_EDITS.map((edit) => {
             const off = disabled || (edit !== 'tableDelete' && !state.plainTable);
@@ -246,6 +255,19 @@ export function Toolbar(props: ToolbarProps) {
           })}
           {state.plainTable ? null : (
             <span className="df-rte__note">{t('richtext.table.merged')}</span>
+          )}
+        </div>
+      ) : null}
+
+      {alignments && !source ? (
+        <div role="group" aria-label={t('richtext.group.align')} className="df-rte__panel">
+          {ALIGNMENTS.map((value) =>
+            button(`align:${value}`, value, t(`richtext.align.${value}`), () => {
+              props.onAlign(value);
+              setOpen(null);
+              // The choice that was pressed is gone; the button that opened it is not.
+              setCurrent('align');
+            }, { pressed: state.alignment === value }),
           )}
         </div>
       ) : null}

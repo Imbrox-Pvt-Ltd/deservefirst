@@ -32,7 +32,7 @@ import {
   IDLE_STATE, applyInlineStyle, applyMark, clearFormatting, closest, deleteSelection, editTable,
   ensureBlocks, ensureTail, imageIn, indentList, insertHtml, isEmptyBlock, neighbourCell, outdentList,
   readState, removeLink, setAlignment, setBlock, setInlineStyle, setLink, tableHtml, toggleList,
-  toggleMark, toggleQuote, withBracket,
+  toggleMark, setStyle, withBracket,
   type BlockTag, type Bracket, type EditorState, type InlineStyle, type Mark,
 } from './rich-text/dom';
 import {
@@ -41,7 +41,7 @@ import {
 import { EditHistory } from './rich-text/history';
 import { CLIPBOARD_MARK, cleanPastedHtml, htmlFromText } from './rich-text/paste';
 import { fromEditable, stripBrowserStyles, toEditable } from './rich-text/serialise';
-import { Toolbar, type ToolbarCommand } from './rich-text/Toolbar';
+import { Toolbar, type RichTextTools, type ToolbarCommand } from './rich-text/Toolbar';
 import { VideoDialog, type RichTextVideoPickerProps } from './rich-text/VideoDialog';
 
 export type { RichTextVideo, RichTextVideoPickerProps } from './rich-text/VideoDialog';
@@ -74,6 +74,11 @@ export interface RichTextEditorProps {
   readonly renderImagePicker?: (props: RichTextImagePickerProps) => ReactNode;
   /** The same, for a video from the store's own files. Without it only a link can be added. */
   readonly renderVideoPicker?: (props: RichTextVideoPickerProps) => ReactNode;
+  /**
+   * `short` has styles, marks, lists and links; `inline` has bold, italic and
+   * links. What is already in the text stays as it is, whatever is offered.
+   */
+  readonly tools?: RichTextTools;
 }
 
 type Dialog = 'link' | 'image' | 'image-details' | 'video' | 'table' | null;
@@ -83,7 +88,7 @@ const MARKS: readonly Mark[] = ['bold', 'italic', 'underline'];
 
 export function RichTextEditor({
   label, labelHidden = false, value, onChange, disabled = false, helpText, error,
-  renderImagePicker, renderVideoPicker,
+  renderImagePicker, renderVideoPicker, tools = 'all',
 }: RichTextEditorProps) {
   const t = useTranslate();
   const id = useId();
@@ -284,7 +289,6 @@ export function RichTextEditor({
       case 'ul': case 'ol': return edit((bracket) => toggleList(bracket, name));
       case 'indent': return edit(indentList);
       case 'outdent': return edit(outdentList);
-      case 'quote': return edit(toggleQuote);
       case 'clear':
         pending.current = {};
         return edit(clearFormatting);
@@ -460,15 +464,16 @@ export function RichTextEditor({
       };
       if (altKey) {
         const digit = /^Digit([0-6])$/.exec(code)?.[1];
-        if (digit) run(() => edit((bracket) => setBlock(bracket, (digit === '0' ? 'p' : `h${digit}`) as BlockTag)));
+        if (digit && tools !== 'inline') run(() => edit((bracket) => setBlock(bracket, (digit === '0' ? 'p' : `h${digit}`) as BlockTag)));
         return;
       }
+      if (shiftKey && tools === 'inline' && /^Digit[78]$/.test(code)) return event.preventDefault();
       if (shiftKey && code === 'Digit7') return run(() => command('ol'));
       if (shiftKey && code === 'Digit8') return run(() => command('ul'));
       switch (key.toLowerCase()) {
         case 'b': return shiftKey ? undefined : run(() => mark('bold'));
         case 'i': return shiftKey ? undefined : run(() => mark('italic'));
-        case 'u': return shiftKey ? undefined : run(() => mark('underline'));
+        case 'u': return shiftKey ? undefined : run(() => (tools === 'inline' ? undefined : mark('underline')));
         case 'k': return shiftKey ? undefined : run(() => command('link'));
         case '\\': return run(() => command('clear'));
         case 'z': return run(() => step(shiftKey ? 1 : -1));
@@ -672,6 +677,7 @@ export function RichTextEditor({
           controls={source ? `${id}-source` : `${id}-surface`}
           disabled={disabled}
           source={source}
+          tools={tools}
           canUndo={steps.undo}
           canRedo={steps.redo}
           hasImages={renderImagePicker !== undefined}
@@ -684,7 +690,7 @@ export function RichTextEditor({
               command(name);
             }
           }}
-          onBlock={(tag) => edit((bracket) => setBlock(bracket, tag))}
+          onBlock={(style) => edit((bracket) => setStyle(bracket, style))}
           onAlign={(next) => edit((bracket) => setAlignment(bracket, next))}
           onColor={color}
           onTable={(change) => edit((bracket) => editTable(bracket, change))}
@@ -703,7 +709,7 @@ export function RichTextEditor({
           suppressContentEditableWarning
           spellCheck
           hidden={source}
-          className="df-rte__surface"
+          className={`df-rte__surface${tools === 'all' ? '' : ` df-rte__surface--${tools}`}`}
           data-placeholder={empty ? t('richtext.placeholder') : undefined}
           onKeyDown={onKeyDown}
           onCopy={(event) => onCopy(event, false)}
