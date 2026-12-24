@@ -11,7 +11,7 @@
 
 import { useRef, useState, type HTMLAttributes } from 'react';
 
-import { Text, useTranslate } from '@deservefirst/ui';
+import { Icon, Text, useTranslate } from '@deservefirst/ui';
 
 import { ActionMenu } from './ActionMenu';
 import { Glyph } from './glyphs';
@@ -151,7 +151,7 @@ export function PartRow({
                 if (!busy && !(by === -1 ? first : last)) onStep(by);
               }}
             >
-              <Glyph name="grip" />
+              <Icon name="drag" />
             </Tool>
           </div>
         </>

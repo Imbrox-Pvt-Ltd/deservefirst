@@ -16,7 +16,6 @@ const PATHS = {
   open: 'M5 7.500l5 5 5-5',
   closed: 'M7.500 5l5 5-5 5',
   bin: 'M4 6h12M8 6V4h4v2M5.500 6l.7 10h7.6l.7-10M8.500 9v4.500M11.500 9v4.500',
-  grip: 'M8 5h.01M12 5h.01M8 10h.01M12 10h.01M8 15h.01M12 15h.01',
   sections: 'M3.500 4h13v4h-13zM3.500 12h13v4h-13z',
   settings: 'M3 6h8M15 6h2M3 14h2M9 14h8M13 4v4M7 12v4',
   inspector: 'M4 4h12v5M4 4v12h5M10.500 10.500l6 2.200-2.600 1.200-1.200 2.600z',
@@ -33,7 +32,7 @@ export function Glyph({ name }: { readonly name: GlyphName }) {
       viewBox="0 0 20 20"
       fill="none"
       stroke="currentColor"
-      strokeWidth={name === 'more' || name === 'grip' ? 2.6 : 1.6}
+      strokeWidth={name === 'more' ? 2.6 : 1.6}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
