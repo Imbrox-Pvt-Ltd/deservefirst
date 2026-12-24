@@ -194,6 +194,7 @@ the API. A machine used for development now has to say so: `run dev` does.
 |---|---|
 | `SESSION_SECRET` | The API does not start. It signs sessions, previews and file links. |
 | `SMTP_HOST`, or `MAIL_TRANSPORT=disabled` | The API does not start. |
+| `DATABASE_URL` | **Changed for MySQL 8 on another machine.** Without an ending that says how the connection is protected, the API does not start, because the password could be read on the way. Add `?tls=<certificate file>`, or on a private network `?allowPublicKeyRetrieval=true`: see [LAUNCH.md](../../../LAUNCH.md), "A database on another machine". Nothing changes for MariaDB, or for a database on the same machine. |
 | `HOST` | **Changed.** Both listen on `127.0.0.1` only. They used to accept connections from any machine. |
 | `TRUSTED_PROXIES` | **New.** Behind a proxy, everybody shares one sign-in limit, and store cookies are not `Secure`. |
 | `WEB_PUBLIC_URL` | **Changed.** Over plain HTTP, except on `localhost`, the admin refuses every save. Over HTTPS it works without. |

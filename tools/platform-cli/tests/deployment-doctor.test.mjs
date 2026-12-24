@@ -49,6 +49,20 @@ test('a server that does not say where domains point is warned, by the name that
   assert.deepEqual(levels({ ...good, DF_DOMAIN_IPV4: 'example-shops.com' }, 'problem'), ['DF_DOMAIN_IPV4']);
 });
 
+test('the restore exercise leaves the real database, whatever stands behind its name', () => {
+  const restore = /<!-- launch:restore -->\n```bash\n([\s\S]*?)\n```/.exec(guide)[1];
+  const change = /sed -e '([^']+)'/.exec(restore)[1];
+  const accepts = /grep -qE '([^']+)'/.exec(restore)[1];
+  const address = 'DATABASE_URL=mysql://blog:secret@db.example.com:3306';
+  for (const ending of ['', '?tls=/etc/blog/database-ca.pem', '?tls=system', '?allowPublicKeyRetrieval=true']) {
+    const changed = execFileSync('sed', ['-e', change], { input: `${address}/blog${ending}\n`, encoding: 'utf8' });
+    assert.equal(changed, `${address}/blog_restore${ending}\n`);
+    execFileSync('grep', ['-qE', accepts], { input: changed });
+  }
+  // A name the line does not know stops the exercise.
+  assert.throws(() => execFileSync('grep', ['-qE', accepts], { input: `${address}/blog?tls=system\n` }));
+});
+
 test('every setting the guide names is one the programs read', () => {
   for (const name of Object.keys(settings)) {
     const used = execFileSync('git', ['grep', '-l', name, '--', 'apps/*.ts', 'apps/*.mjs', 'packages/*.ts'], { cwd: ROOT, encoding: 'utf8' });
