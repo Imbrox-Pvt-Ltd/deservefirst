@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { downloadOf, formatOf } from '../lib/media.ts';
+import { SORTS, downloadOf, formatOf, sortOf, sortParts } from '../lib/media.ts';
 import { addedSince, addedWithinFrom } from '../lib/redirects.ts';
 
 test('a file is asked for as a download without losing its version', () => {
@@ -25,4 +25,11 @@ test('the date filter begins where its name says, and an unknown one narrows not
   assert.equal(addedWithinFrom('month'), 'month');
   assert.equal(addedWithinFrom('for-ever'), '');
   assert.equal(addedWithinFrom(null), '');
+});
+
+test('every order of the library is a field and a direction, and back', () => {
+  for (const sort of SORTS) {
+    const { selected, direction } = sortParts(sort);
+    assert.equal(sortOf(selected, direction), sort);
+  }
 });

@@ -227,7 +227,7 @@ export function FileDetails({
                   <Button url={file.url} external size="slim">
                     {t('files.open')}
                   </Button>
-                  <Button url={downloadOf(file)} size="slim">
+                  <Button url={downloadOf(file)} size="slim" icon="download">
                     {t('files.download')}
                   </Button>
                   {canManage ? (

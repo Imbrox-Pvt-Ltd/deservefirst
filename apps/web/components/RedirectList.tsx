@@ -288,6 +288,8 @@ export function RedirectList({
                     : [
                         {
                           key: 'added',
+                          choiceKey: 'added',
+                          value: added,
                           label: t('kit.about', {
                             name: t('redirect.filter.added'),
                             value: t(`redirect.added.${added}`),

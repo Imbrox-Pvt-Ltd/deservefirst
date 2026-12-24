@@ -24,6 +24,7 @@ export function CopyLink({ url, name }: { readonly url: string; readonly name: s
     <span aria-live="polite">
       <Button
         size="slim"
+        icon="link"
         accessibilityLabel={state === 'idle' ? t('files.copy.named', { name }) : label}
         onClick={() => {
           // Absent on an insecure origin, where calling it would throw.

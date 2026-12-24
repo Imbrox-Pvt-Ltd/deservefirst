@@ -22,7 +22,6 @@ import {
   Modal,
   Pagination,
   RADIUS,
-  Select,
   Spinner,
   Text,
   color,
@@ -36,9 +35,11 @@ import {
   ALTS,
   KINDS,
   SIZES,
-  SORTS,
+  SORT_FIELDS,
   failureText,
   isAccepted,
+  sortOf,
+  sortParts,
   viewFrom,
   type FileLimitsDto,
   type FilePageDto,
@@ -192,14 +193,6 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
             ) : (
               <span />
             )}
-            <Select
-              label={t('files.filter.sort')}
-              labelHidden
-              size="slim"
-              options={SORTS.map((value) => ({ value, label: t(`files.sort.${value}`) }))}
-              value={asked.sort}
-              onChange={(value) => narrow({ sort: value as LibraryView['sort'] })}
-            />
           </InlineStack>
           <IndexFilters
             queryValue={query}
@@ -213,9 +206,16 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
             }))}
             appliedFilters={applied.map(({ field }) => ({
               key: field,
+              choiceKey: field,
+              value: asked[field],
               label: t('kit.about', { name: t(`files.filter.${field}`), value: t(`files.${field}.${asked[field]}`) }),
               onRemove: () => narrow({ [field]: '' }),
             }))}
+            sort={{
+              options: SORT_FIELDS.map(({ id }) => ({ id, label: t(`files.sort.by.${id}`) })),
+              ...sortParts(asked.sort),
+              onChange: (id, direction) => narrow({ sort: sortOf(id, direction) }),
+            }}
             onClearAll={() => {
               setQuery('');
               narrow({ ...EVERY, query: '' });

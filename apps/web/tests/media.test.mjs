@@ -107,7 +107,7 @@ test('every filter value, use and refusal is written in both languages', () => {
     ...Object.keys(media.SIZES).map((value) => `files.size.${value}`),
     ...media.USED_IN.map((value) => `files.usedIn.${value}`),
     ...media.ALTS.map((value) => `files.alt.${value}`),
-    ...media.SORTS.map((value) => `files.sort.${value}`),
+    ...media.SORT_FIELDS.map(({ id }) => `files.sort.by.${id}`),
     ...media.USAGE_KINDS.map((value) => `files.used.${value}`),
     ...['waiting', 'sending', 'checking', 'done'].map((value) => `files.upload.state.${value}`),
   ];

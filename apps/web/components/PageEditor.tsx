@@ -271,6 +271,12 @@ export function PageEditor({
                     url: `${storePaths.page(handle, record.id)}/preview`,
                     external: true,
                   }]),
+            ]
+          : []
+      }
+      moreActions={
+        record
+          ? [
               ...(given.manage
                 ? [{ content: t('page.duplicate'), onAction: duplicate, disabled: pending }]
                 : []),

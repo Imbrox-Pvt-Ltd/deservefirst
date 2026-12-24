@@ -27,6 +27,7 @@ import {
   Page,
   Text,
   TextField,
+  toast,
   useTranslate,
 } from '@deservefirst/ui';
 
@@ -142,7 +143,6 @@ export function MenuEditor({
     setDeleting(false);
     setFailure(sentence);
   });
-  const [saved, setSaved] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [drag, setDrag] = useState<{ id: string; to: number; depth: number } | null>(null);
   const dragStart = useRef<{ x: number; depth: number } | null>(null);
@@ -166,7 +166,6 @@ export function MenuEditor({
   });
 
   const change = (patch: Partial<Draft>) => {
-    setSaved(false);
     setDraft((current) => ({ ...current, ...patch }));
   };
   const setItems = (items: readonly MenuItemDto[]) => change({ items });
@@ -189,7 +188,7 @@ export function MenuEditor({
       setDraft(draftOf(result.data));
       setLinks(linksOf(result.data));
       setHandleTyped(true);
-      setSaved(true);
+      toast(t('menu.saved.body'));
       if (!stored) router.replace(storePaths.menu(handle, result.data.id));
     });
 
@@ -315,7 +314,7 @@ export function MenuEditor({
           content: t('nav.store.menus'),
           onAction: () => leave(() => router.push(storePaths.menus(handle))),
         }}
-        secondaryActions={
+        moreActions={
           stored && !stored.isDefault && canManage
             ? [{ content: t('menu.delete'), destructive: true, onAction: () => setDeleting(true) }]
             : []
@@ -332,11 +331,6 @@ export function MenuEditor({
           {failure ? (
             <Banner tone="critical" title={t('state.saveFailed')}>
               <Text as="p">{failure}</Text>
-            </Banner>
-          ) : null}
-          {saved && !dirty ? (
-            <Banner tone="success" title={t('state.saved')}>
-              <Text as="p">{t('menu.saved.body')}</Text>
             </Banner>
           ) : null}
           {broken > 0 ? (
@@ -370,51 +364,44 @@ export function MenuEditor({
             </BlockStack>
           </Card>
 
-          <Card>
+          <Card
+            title={t('menu.items')}
+            description={canManage && rows.length > 0 ? t('menu.move.help') : undefined}
+          >
             <BlockStack gap="300">
-              <Text as="h2" variant="headingMd">
-                {t('menu.items')}
-              </Text>
               {rows.length === 0 ? (
                 <Text as="p" tone="subdued">
                   {t('menu.empty')}
                 </Text>
               ) : (
-                <>
-                  {canManage ? (
-                    <Text as="p" tone="subdued" variant="bodySm">
-                      {t('menu.move.help')}
-                    </Text>
-                  ) : null}
-                  <ul className="df-menutree" ref={list} aria-label={t('menu.items')}>
-                    {rows.map(({ item, depth }, index) => (
-                      <MenuItemRow
-                        key={item.id}
-                        item={item}
-                        name={nameOf(item)}
-                        depth={depth}
-                        lifted={within(index, lifted, liftedEnd)}
-                        drop={dropAt(item.id, depth)}
-                        link={links.get(item.id)}
-                        canManage={canManage}
-                        onStep={(direction) => step(item.id, direction)}
-                        onLift={(x) => {
-                          dragStart.current = { x, depth };
-                        }}
-                        onDrag={(x, y) => dragTo(item.id, x, y)}
-                        onDrop={() => drop(item.id)}
-                        onCancel={endDrag}
-                        onEdit={() => setEditing({ kind: 'edit', item })}
-                        onAdd={() => setEditing({ kind: 'add', parentId: item.id })}
-                        onRemove={() => setRemoving(item)}
-                      />
-                    ))}
-                  </ul>
-                </>
+                <ul className="df-menutree" ref={list} aria-label={t('menu.items')}>
+                  {rows.map(({ item, depth }, index) => (
+                    <MenuItemRow
+                      key={item.id}
+                      item={item}
+                      name={nameOf(item)}
+                      depth={depth}
+                      lifted={within(index, lifted, liftedEnd)}
+                      drop={dropAt(item.id, depth)}
+                      link={links.get(item.id)}
+                      canManage={canManage}
+                      onStep={(direction) => step(item.id, direction)}
+                      onLift={(x) => {
+                        dragStart.current = { x, depth };
+                      }}
+                      onDrag={(x, y) => dragTo(item.id, x, y)}
+                      onDrop={() => drop(item.id)}
+                      onCancel={endDrag}
+                      onEdit={() => setEditing({ kind: 'edit', item })}
+                      onAdd={() => setEditing({ kind: 'add', parentId: item.id })}
+                      onRemove={() => setRemoving(item)}
+                    />
+                  ))}
+                </ul>
               )}
               {canManage ? (
                 <InlineStack>
-                  <Button onClick={() => setEditing({ kind: 'add', parentId: null })}>
+                  <Button icon="plus" onClick={() => setEditing({ kind: 'add', parentId: null })}>
                     {t('menu.item.add')}
                   </Button>
                 </InlineStack>

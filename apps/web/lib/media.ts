@@ -89,6 +89,22 @@ export const SIZES = {
 
 export const KINDS = ['image', 'video', 'document'] as const;
 export const SORTS = ['newest', 'oldest', 'name', 'name-desc', 'largest', 'smallest'] as const;
+/** What files can be sorted by, with each direction's own word in an address. */
+export const SORT_FIELDS = [
+  { id: 'date', asc: 'oldest', desc: 'newest' },
+  { id: 'name', asc: 'name', desc: 'name-desc' },
+  { id: 'size', asc: 'smallest', desc: 'largest' },
+] as const;
+type Sort = (typeof SORTS)[number];
+
+export function sortParts(sort: Sort): { readonly selected: string; readonly direction: 'asc' | 'desc' } {
+  const field = SORT_FIELDS.find(({ asc, desc }) => asc === sort || desc === sort)!;
+  return { selected: field.id, direction: field.asc === sort ? 'asc' : 'desc' };
+}
+
+export const sortOf = (id: string, direction: 'asc' | 'desc'): Sort =>
+  (SORT_FIELDS.find((field) => field.id === id) ?? SORT_FIELDS[0])[direction];
+
 export const USED_IN = ['any', 'none', 'post', 'page', 'product', 'collection', 'theme'] as const;
 
 /** Whose content each choice is about. The rest are the library's own. */

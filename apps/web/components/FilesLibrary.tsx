@@ -24,7 +24,6 @@ import {
   Page,
   Pagination,
   RADIUS,
-  Select,
   Text,
   Checkbox,
   color,
@@ -40,7 +39,7 @@ import {
   ALTS,
   KINDS,
   SIZES,
-  SORTS,
+  SORT_FIELDS,
   USED_IN,
   failureText,
   formatOf,
@@ -48,6 +47,8 @@ import {
   pluralOf,
   sizePlural,
   sizeText,
+  sortOf,
+  sortParts,
   type FileLimitsDto,
   type FilePageDto,
   type LibraryView,
@@ -200,9 +201,16 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
               }))}
               appliedFilters={applied.map(({ field }) => ({
                 key: field,
+                choiceKey: field,
+                value: view[field],
                 label: t('kit.about', { name: t(`files.filter.${field}`), value: t(`files.${field}.${view[field]}`) }),
                 onRemove: () => go({ [field]: '' }),
               }))}
+              sort={{
+                options: SORT_FIELDS.map(({ id }) => ({ id, label: t(`files.sort.by.${id}`) })),
+                ...sortParts(view.sort),
+                onChange: (id, direction) => go({ sort: sortOf(id, direction) }),
+              }}
               onClearAll={() => go({ query: '', kind: '', size: '', usedIn: '', alt: '' })}
               loading={pending}
             />
@@ -212,14 +220,6 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
                   {t(`files.count.${pluralOf(files.total, locale)}`, { count: files.total })}
                 </Text>
                 <InlineStack gap="200" blockAlign="center">
-                  <Select
-                    label={t('files.filter.sort')}
-                    labelHidden
-                    size="slim"
-                    options={SORTS.map((value) => ({ value, label: t(`files.sort.${value}`) }))}
-                    value={view.sort}
-                    onChange={(value) => go({ sort: value as LibraryView['sort'] })}
-                  />
                   {(['list', 'grid'] as const).map((layout) => (
                     <Button
                       key={layout}
