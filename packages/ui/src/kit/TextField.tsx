@@ -18,9 +18,8 @@
 
 import { useId, useState, type ReactNode } from 'react';
 
-import { color } from '../system/colors';
 import { useTranslate } from '../i18n/provider';
-import { CONTROL_HEIGHT, RADIUS, SPACE, TYPE, type ControlSize } from '../system/scales';
+import { SPACE, type ControlSize } from '../system/scales';
 
 export interface TextFieldProps {
   readonly label: string;
@@ -154,64 +153,13 @@ export function TextField({
     'aria-invalid': hasError || undefined,
     'aria-describedby': describedBy || undefined,
     onChange: (event: { target: { value: string } }) => onChange(event.target.value),
-    style: {
-      boxSizing: 'border-box' as const,
-      width: '100%',
-      minHeight: multiline ? undefined : CONTROL_HEIGHT[size],
-      padding: `${SPACE['150']} ${SPACE['300']}`,
-      borderRadius: RADIUS['200'],
-      border: `1px solid ${hasError ? color('critical') : color('borderStrong')}`,
-      background: disabled ? color('surfaceSecondary') : color('surface'),
-      color: disabled ? color('textDisabled') : color('text'),
-      fontSize: TYPE.control.fontSize,
-      lineHeight: TYPE.control.lineHeight,
-      fontFamily: monospaced
-        ? 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
-        : 'inherit',
-      outline: 'none',
-      resize: multiline ? ('vertical' as const) : undefined,
-    },
-    /**
-     * The focus ring is drawn here rather than with `:focus-visible` in CSS,
-     * because the kit ships no stylesheet. It is a real 2px ring in a colour
-     * tested for 3:1 against both surfaces — a browser default outline is the
-     * first thing a custom border hides, and losing it makes the admin
-     * unusable by keyboard.
-     */
-    onFocus: (event: { currentTarget: HTMLElement }) => {
-      event.currentTarget.style.borderColor = color('focusRing');
-      event.currentTarget.style.boxShadow = `0 0 0 2px ${color('focusRing')}40`;
-    },
-    onBlur: (event: { currentTarget: HTMLElement }) => {
-      event.currentTarget.style.borderColor = hasError ? color('critical') : color('borderStrong');
-      event.currentTarget.style.boxShadow = 'none';
-      onBlur?.();
-    },
+    className: `df-input df-input--${size}${monospaced ? ' df-input--mono' : ''}`,
+    onBlur,
   };
 
   return (
-    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: SPACE['100'] }}>
-      <label
-        htmlFor={id}
-        style={
-          labelHidden
-            ? {
-                // Not `display: none` — that removes it from the accessibility
-                // tree, which is the one thing a hidden label must not lose.
-                position: 'absolute',
-                width: 1,
-                height: 1,
-                overflow: 'hidden',
-                clip: 'rect(0 0 0 0)',
-                whiteSpace: 'nowrap',
-              }
-            : {
-                fontSize: TYPE.bodyMd.fontSize,
-                lineHeight: TYPE.bodyMd.lineHeight,
-                color: color('text'),
-              }
-        }
-      >
+    <div className="df-field">
+      <label htmlFor={id} className={labelHidden ? 'df-visually-hidden' : 'df-field__label'}>
         {label}
       </label>
 
@@ -220,25 +168,9 @@ export function TextField({
       ) : prefix ? (
         /* The affix and the input share one bordered surface, so the pair
            reads as a single control rather than two adjacent ones. */
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: SPACE['100'],
-            paddingInlineStart: SPACE['300'],
-            borderRadius: RADIUS['200'],
-            border: `1px solid ${hasError ? color('critical') : color('borderStrong')}`,
-            background: color('surface'),
-          }}
-        >
-          <span style={{ color: color('textSecondary'), fontSize: TYPE.control.fontSize }}>
-            {prefix}
-          </span>
-          <input
-            {...field}
-            type={type}
-            style={{ ...field.style, border: 'none', background: 'transparent', paddingInlineStart: 0 }}
-          />
+        <div className={`df-affix${hasError ? ' df-affix--error' : ''}`}>
+          <span>{prefix}</span>
+          <input {...field} type={type} />
         </div>
       ) : connectedRight ? (
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: SPACE['200'] }}>
@@ -252,7 +184,7 @@ export function TextField({
           <input
             {...field}
             type={revealed ? 'text' : 'password'}
-            style={{ ...field.style, paddingInlineEnd: SPACE['1000'] }}
+            style={{ paddingInlineEnd: 72 }}
           />
           <button
             type="button"
@@ -268,19 +200,7 @@ export function TextField({
              */
             aria-label={revealed ? t('kit.password.hide') : t('kit.password.show')}
             aria-pressed={revealed}
-            style={{
-              position: 'absolute',
-              insetInlineEnd: SPACE['200'],
-              top: '50%',
-              transform: 'translateY(-50%)',
-              border: 0,
-              background: 'transparent',
-              color: color('textSecondary'),
-              cursor: 'pointer',
-              fontSize: 12,
-              padding: SPACE['100'],
-              fontFamily: 'inherit',
-            }}
+            className="df-button df-button--plain df-field__reveal"
           >
             {revealed ? t('kit.password.hideShort') : t('kit.password.showShort')}
           </button>
@@ -292,11 +212,7 @@ export function TextField({
       {helpText ? (
         <span
           id={helpId}
-          style={{
-            fontSize: TYPE.bodySm.fontSize,
-            lineHeight: TYPE.bodySm.lineHeight,
-            color: color('textSecondary'),
-          }}
+          className="df-field__help"
         >
           {helpText}
         </span>
@@ -305,11 +221,7 @@ export function TextField({
       {errorMessage ? (
         <span
           id={errorId}
-          style={{
-            fontSize: TYPE.bodySm.fontSize,
-            lineHeight: TYPE.bodySm.lineHeight,
-            color: color('criticalText'),
-          }}
+          className="df-field__error"
         >
           {errorMessage}
         </span>

@@ -19,18 +19,24 @@
 
 import { useId } from 'react';
 
-import { color } from '../system/colors';
-import { CONTROL_HEIGHT, RADIUS, SPACE, TYPE, type ControlSize } from '../system/scales';
+import { Icon } from '../components/icons';
+import type { ControlSize } from '../system/scales';
 
 export interface SelectOption {
   readonly label: string;
   readonly value: string;
 }
 
+/** Options under a heading of their own. */
+export interface SelectGroup {
+  readonly title: string;
+  readonly options: readonly SelectOption[];
+}
+
 export interface SelectProps {
   readonly label: string;
   readonly labelHidden?: boolean;
-  readonly options: readonly SelectOption[] | SelectOption[];
+  readonly options: readonly (SelectOption | SelectGroup)[];
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly disabled?: boolean;
@@ -39,6 +45,12 @@ export interface SelectProps {
   readonly error?: string | boolean;
   readonly name?: string;
 }
+
+const drawOption = (option: SelectOption) => (
+  <option key={option.value} value={option.value}>
+    {option.label}
+  </option>
+);
 
 export function Select({
   label,
@@ -54,92 +66,44 @@ export function Select({
 }: SelectProps) {
   const id = useId();
   const helpId = `${id}-help`;
+  const errorId = `${id}-error`;
   const hasError = Boolean(error);
   const errorMessage = typeof error === 'string' ? error : null;
 
   return (
-    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: SPACE['100'] }}>
-      <label
-        htmlFor={id}
-        style={
-          labelHidden
-            ? { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }
-            : { fontSize: TYPE.bodyMd.fontSize, lineHeight: TYPE.bodyMd.lineHeight, color: color('text') }
-        }
-      >
+    <div className="df-field">
+      <label htmlFor={id} className={labelHidden ? 'df-visually-hidden' : 'df-field__label'}>
         {label}
       </label>
 
-      <div style={{ position: 'relative', display: 'flex' }}>
+      <div className="df-select">
         <select
           id={id}
           name={name}
           value={value}
           disabled={disabled}
           aria-invalid={hasError || undefined}
-          aria-describedby={helpText ? helpId : undefined}
+          aria-describedby={[helpText ? helpId : null, errorMessage ? errorId : null].filter(Boolean).join(' ') || undefined}
           onChange={(event) => onChange(event.target.value)}
-          style={{
-            boxSizing: 'border-box',
-            width: '100%',
-            minHeight: CONTROL_HEIGHT[size],
-            // Room on the trailing side for the chevron drawn over it.
-            padding: `${SPACE['150']} ${SPACE['1000']} ${SPACE['150']} ${SPACE['300']}`,
-            borderRadius: RADIUS['200'],
-            border: `1px solid ${hasError ? color('critical') : color('borderStrong')}`,
-            background: disabled ? color('surfaceSecondary') : color('surface'),
-            color: disabled ? color('textDisabled') : color('text'),
-            fontSize: TYPE.control.fontSize,
-            lineHeight: TYPE.control.lineHeight,
-            fontFamily: 'inherit',
-            appearance: 'none',
-            outline: 'none',
-            cursor: disabled ? 'default' : 'pointer',
-          }}
-          onFocus={(event) => {
-            event.currentTarget.style.borderColor = color('focusRing');
-            event.currentTarget.style.boxShadow = `0 0 0 2px ${color('focusRing')}40`;
-          }}
-          onBlur={(event) => {
-            event.currentTarget.style.borderColor = hasError ? color('critical') : color('borderStrong');
-            event.currentTarget.style.boxShadow = 'none';
-          }}
+          className={`df-input df-input--${size}`}
         >
-          {options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          {options.map((option) =>
+            'options' in option ? (
+              <optgroup key={option.title} label={option.title}>
+                {option.options.map(drawOption)}
+              </optgroup>
+            ) : (
+              drawOption(option)
+            ),
+          )}
         </select>
-
         {/* Drawn over the control and not clickable, so a press still opens the
             native picker rather than landing on decoration. */}
-        <span
-          aria-hidden="true"
-          style={{
-            position: 'absolute',
-            insetInlineEnd: SPACE['300'],
-            top: '50%',
-            transform: 'translateY(-50%)',
-            pointerEvents: 'none',
-            color: color('textSecondary'),
-            fontSize: 11,
-          }}
-        >
-          ▼
-        </span>
+        <Icon name="chevron-select" size={16} />
       </div>
 
-      {helpText ? (
-        <span id={helpId} style={{ fontSize: TYPE.bodySm.fontSize, color: color('textSecondary') }}>
-          {helpText}
-        </span>
-      ) : null}
-      {errorMessage ? (
-        <span style={{ fontSize: TYPE.bodySm.fontSize, color: color('criticalText') }}>
-          {errorMessage}
-        </span>
-      ) : null}
+      {helpText ? <span id={helpId} className="df-field__help">{helpText}</span> : null}
+      {errorMessage ? <span id={errorId} className="df-field__error">{errorMessage}</span> : null}
     </div>
   );
 }

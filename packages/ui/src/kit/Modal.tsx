@@ -23,9 +23,9 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 
+import { Icon } from '../components/icons';
+import { useTranslate } from '../i18n/provider';
 import { Button } from './Button';
-import { color } from '../system/colors';
-import { RADIUS, SPACE, TYPE } from '../system/scales';
 
 export interface ModalAction {
   readonly content: string;
@@ -63,12 +63,22 @@ export function Modal({
 }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const t = useTranslate();
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
 
-    if (open && !dialog.open) dialog.showModal();
+    if (open && !dialog.open) {
+      dialog.showModal();
+      // The browser gives the focus to the first control, which is the cross.
+      // What the dialog asks comes first; the cross stays a Tab away.
+      if (document.activeElement?.classList?.contains('df-close')) {
+        dialog.querySelector<HTMLElement>(
+          ':is(.df-modal__body, .df-modal__foot) :is(input, select, textarea, a[href], button):not(:disabled)',
+        )?.focus();
+      }
+    }
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
@@ -113,48 +123,20 @@ export function Modal({
         if (destructive) return;
         if (event.target === ref.current) onClose();
       }}
-      style={{
-        padding: 0,
-        border: 0,
-        borderRadius: RADIUS['300'],
-        background: color('surface'),
-        color: color('text'),
-        maxWidth: `min(${size === 'large' ? 960 : 520}px, calc(100vw - 32px))`,
-        width: '100%',
-        // The admin frame stretches its last child to the window; a dialog rendered
-        // there is not the page and keeps its own height.
-        minHeight: 0,
-        overflowWrap: 'anywhere',
-        boxShadow: '0 12px 40px rgba(0,0,0,0.24)',
-      }}
+      className={`df-modal${size === 'large' ? ' df-modal--large' : ''}`}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE['400'], padding: SPACE['500'] }}>
-        <h2
-          id={titleId}
-          style={{
-            margin: 0,
-            fontSize: TYPE.headingLg.fontSize,
-            lineHeight: TYPE.headingLg.lineHeight,
-            fontWeight: TYPE.headingLg.fontWeight,
-          }}
-        >
-          {title}
-        </h2>
+      <div className="df-modal__panel">
+        <div className="df-modal__head">
+          <h2 id={titleId} className="df-modal__title">{title}</h2>
+          <button type="button" className="df-close" aria-label={t('kit.close')} onClick={onClose}>
+            <Icon name="close" size={16} />
+          </button>
+        </div>
 
-        {children ? (
-          <div
-            style={{
-              fontSize: TYPE.bodyMd.fontSize,
-              lineHeight: TYPE.bodyMd.lineHeight,
-              color: color('textSecondary'),
-            }}
-          >
-            {children}
-          </div>
-        ) : null}
+        {children ? <div className="df-modal__body">{children}</div> : null}
 
         {primaryAction || secondaryAction ? (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: SPACE['200'] }}>
+          <div className="df-modal__foot">
             {secondaryAction ? (
               <Button onClick={secondaryAction.onAction} disabled={secondaryAction.disabled}>
                 {secondaryAction.content}
