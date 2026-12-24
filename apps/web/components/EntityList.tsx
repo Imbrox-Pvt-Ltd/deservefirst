@@ -105,9 +105,7 @@ export interface EntityListProps<T extends { id: string }> {
    */
   readonly secondaryActions?: readonly {
     readonly label: string;
-    /** Where it leads, under the store. Or `onAction`, for one that stays here. */
-    readonly href?: string;
-    onAction?(): void;
+    readonly href: string;
     /** A file rather than a screen: the browser fetches it, once, and stays here. */
     readonly download?: boolean;
   }[];
@@ -400,7 +398,6 @@ export function EntityList<T extends { id: string }>({
       secondaryActions={(secondaryActions ?? []).map((action) => ({
         label: t(action.label),
         onAction: () => {
-          if (action.onAction) return action.onAction();
           const to = `/store/${handle}/${action.href}`;
           if (action.download) window.location.assign(to);
           else router.push(to);

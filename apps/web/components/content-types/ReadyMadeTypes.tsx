@@ -43,10 +43,8 @@ export function ReadyMadeTypes({ handle, taken }: { readonly handle: string; rea
     });
 
   return (
-    <Card>
+    <Card title={t('readyMade.types')} description={t('readyMade.types.lead')}>
       <BlockStack gap="300">
-        <Text as="h2" variant="headingSm">{t('readyMade.types')}</Text>
-        <Text as="p" tone="subdued" variant="bodySm">{t('readyMade.types.lead')}</Text>
         <div role="alert">
           {refusal ? (
             <Banner tone="critical" title={t('state.saveFailed')}>

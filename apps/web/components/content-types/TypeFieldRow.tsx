@@ -110,12 +110,8 @@ export function TypeFieldRow({
               >
                 *
               </Button>
-              <Button accessibilityLabel={about(t('contentType.field.rules'))} pressed={open} onClick={() => setAsked(!open)}>
-                {t('contentType.field.rules')}
-              </Button>
-              <Button variant="tertiary" disabled={fixed || count < 2} accessibilityLabel={t('customField.entry.remove', { name })} onClick={onRemove}>
-                {t('customField.remove')}
-              </Button>
+              <Button icon="edit" variant="tertiary" accessibilityLabel={about(t('contentType.field.rules'))} pressed={open} onClick={() => setAsked(!open)} />
+              <Button icon="delete" variant="tertiary" disabled={fixed || count < 2} accessibilityLabel={t('customField.entry.remove', { name })} onClick={onRemove} />
             </div>
           </div>
 

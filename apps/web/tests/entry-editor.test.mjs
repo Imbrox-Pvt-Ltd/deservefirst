@@ -50,7 +50,7 @@ test('a date is read on the clock of the store', async () => {
 test('a new entry says which type it is of and opens at its own address', async () => {
   api(({ path }) => (path === '/auth/session' ? null : { ...entry, id: 'new' }));
   await open({ entry: undefined });
-  assert.deepEqual(one('Page').secondaryActions, []);
+  assert.deepEqual([one('Page').secondaryActions, one('Page').moreActions], [[], []]);
   await act(() => name().onChange('Ann'));
   await save();
   assert.deepEqual(writes()[0].body, { definitionId: 'd', values: { name: 'Ann' }, status: 'published' });
@@ -139,7 +139,7 @@ test('a type without pages has a handle, and no listing, template or preview', a
   await open({ definition: { ...definition, settings: { ...definition.settings, hasPages: false } } });
   assert.ok(!all('Text').some(({ children }) => children === 'page.seo.title'));
   assert.deepEqual(all('Select').map(({ label }) => label), ['metaobject.status.title']);
-  assert.deepEqual(one('Page').secondaryActions.map(({ content }) => content), ['page.duplicate', 'metaobject.entry.delete']);
+  assert.deepEqual(one('Page').moreActions.map(({ content }) => content), ['page.duplicate', 'metaobject.entry.delete']);
   await act(() => one('TextField', ({ label }) => label === 'article.field.handle').onChange('new name'));
   await save();
   assert.deepEqual(writes()[0].body, { version: 3, handle: 'new-name' });
@@ -164,7 +164,7 @@ test('a restore shows what came back, and names the fields that did not', async 
 test('a copy is named in the language of whoever asks for it', async () => {
   api(() => ({ ...entry, id: 'e2' }));
   await open();
-  await act(() => one('Page').secondaryActions.find(({ content }) => content === 'page.duplicate').onAction());
+  await act(() => one('Page').moreActions.find(({ content }) => content === 'page.duplicate').onAction());
   assert.deepEqual(writes()[0].body, { name: 'entryEditor.copy {"name":"Ann"}' });
   assert.deepEqual(navigations, ['push /store/shop/content/metaobjects/d/entries/e2']);
 });

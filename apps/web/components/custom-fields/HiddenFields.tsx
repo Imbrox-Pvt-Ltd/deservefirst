@@ -61,10 +61,8 @@ export function HiddenFields({
   const filled = ({ published }: HiddenFieldDto) => held !== false && Boolean(published);
 
   return (
-    <Card>
+    <Card title={t('hiddenField.title')} description={t(onBringBack ? 'hiddenField.lead.type' : 'hiddenField.lead')}>
       <BlockStack gap="300">
-        <Text as="h2" variant="headingSm">{t('hiddenField.title')}</Text>
-        <Text as="p" tone="subdued" variant="bodySm">{t(onBringBack ? 'hiddenField.lead.type' : 'hiddenField.lead')}</Text>
         {fields.map((field) => (
           <BlockStack key={field.id ?? field.key} gap="100">
             <InlineStack align="space-between" blockAlign="center" gap="200">

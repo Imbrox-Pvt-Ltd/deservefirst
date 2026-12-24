@@ -130,11 +130,11 @@ export function EntryIndex({ handle, definition, connection, search, list, views
         views={views}
         createLabel={rights.manage ? 'metaobject.entry.add' : undefined}
         backAction={{ label: 'nav.store.metaobjects', url: storePaths.metaobjects(handle) }}
-        secondaryActions={[
-          { label: 'fieldList.type', href: `content/metaobjects/${definition.id}` },
-          { label: 'entryImport.export', onAction: transfer.run },
+        secondaryActions={[{ label: 'fieldList.type', href: `content/metaobjects/${definition.id}` }]}
+        moreActions={[
+          { content: t('entryImport.export'), icon: 'download', onAction: transfer.run },
           ...(rights.manage
-            ? [{ label: 'entryImport.import', href: `content/metaobjects/${definition.id}/entries/import` }]
+            ? [{ content: t('entryImport.import'), icon: 'upload' as const, url: `${storePaths.metaobjectEntries(handle, definition.id)}/import` }]
             : []),
         ]}
         renderers={renderers}

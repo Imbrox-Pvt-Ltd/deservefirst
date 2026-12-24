@@ -12,15 +12,14 @@
 import { CUSTOM_FIELD_TYPES, itemKind, type CustomFieldType } from '@deservefirst/contracts';
 import { Select, useTranslate } from '@deservefirst/ui';
 
-/** Words first, then numbers, dates, places to go and things to point at. */
-const KINDS: readonly CustomFieldType[] = [
-  'single_line_text', 'multi_line_text', 'rich_text',
-  'integer', 'decimal', 'rating',
-  'date', 'date_time',
-  'boolean', 'color',
-  'url', 'link',
-  'file_reference', 'metaobject_reference', 'page_reference', 'article_reference', 'blog_reference', 'mixed_reference',
-];
+/** Under the headings the list shows them by. */
+const KINDS: Readonly<Record<string, readonly CustomFieldType[]>> = {
+  text: ['single_line_text', 'multi_line_text', 'rich_text'],
+  number: ['integer', 'decimal', 'rating'],
+  date: ['date', 'date_time'],
+  reference: ['file_reference', 'metaobject_reference', 'page_reference', 'article_reference', 'blog_reference', 'mixed_reference'],
+  other: ['boolean', 'color', 'url', 'link'],
+};
 const listOf = (kind: string) => `list.${kind}` as CustomFieldType;
 const canBeListed = (kind: string) => CUSTOM_FIELD_TYPES.includes(listOf(kind));
 
@@ -48,7 +47,10 @@ export function KindSelect({ label, name, value, disabled, helpText, error, onCh
           disabled={disabled}
           helpText={helpText}
           error={error}
-          options={KINDS.map((one) => ({ value: one, label: t(`metaobject.fieldType.${one}`) }))}
+          options={Object.entries(KINDS).map(([group, kinds]) => ({
+            title: t(`fieldKind.group.${group}`),
+            options: kinds.map((one) => ({ value: one, label: t(`metaobject.fieldType.${one}`) })),
+          }))}
           onChange={(next) => onChange(listed && canBeListed(next) ? listOf(next) : (next as CustomFieldType))}
         />
       </div>

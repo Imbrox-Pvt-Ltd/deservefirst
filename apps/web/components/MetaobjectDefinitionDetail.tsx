@@ -14,7 +14,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
 
 import { storePaths } from '@deservefirst/contracts';
-import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Text, TextField, toast, useTranslate } from '@deservefirst/ui';
 
 import { deleteContentType } from '../app/actions/content-types';
 import { saveContentType } from '../app/actions/custom-fields';
@@ -133,6 +133,7 @@ export function MetaobjectDefinitionDetail({
       );
       setRefusal(result.ok ? null : result);
       if (!result.ok || !result.data) return;
+      toast(t('state.saved'));
       // Rules come back as they were read, so what is on the screen is what is stored.
       setRows(result.data.fields.map(savedRow));
       setSettings(result.data.settings);
@@ -193,12 +194,10 @@ export function MetaobjectDefinitionDetail({
       title={definition.name}
       titleMetadata={<Badge>{definition.type}</Badge>}
       backAction={{ content: t('nav.store.metaobjects'), onAction: () => go(list) }}
-      secondaryActions={[
-        { content: t('fieldList.open'), onAction: () => go(entries) },
-        ...(canDefine
-          ? [{ content: t('metaobject.type.delete'), destructive: true, disabled: held !== null, onAction: () => setDeleting(true) }]
-          : []),
-      ]}
+      secondaryActions={[{ content: t('fieldList.open'), onAction: () => go(entries) }]}
+      moreActions={canDefine
+        ? [{ content: t('metaobject.type.delete'), destructive: true, icon: 'delete', disabled: held !== null, onAction: () => setDeleting(true) }]
+        : []}
     >
       <SaveFrame
         dirty={dirty && canDefine}

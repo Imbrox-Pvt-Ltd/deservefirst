@@ -20,7 +20,7 @@ import {
   storePaths, type CustomFieldDefinition, type CustomFieldType, type FieldOwner,
 } from '@deservefirst/contracts';
 import {
-  Banner, BlockStack, Button, Checkbox, Link, Select, SettingsCard, Text, TextField, useTranslate,
+  Banner, BlockStack, Button, Checkbox, Link, Select, SettingsCard, Text, TextField, toast, useTranslate,
 } from '@deservefirst/ui';
 
 import { saveFieldDefinition } from '../../app/actions/custom-fields';
@@ -144,6 +144,7 @@ export function FieldDefinitionForm({
       if (!result.ok || !result.data) return setRefusal(result);
       const saved = formOf(result.data);
       setRefusal(null);
+      toast(t('state.saved'));
       setRecord(result.data);
       setBase(saved);
       setForm(saved);

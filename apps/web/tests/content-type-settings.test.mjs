@@ -89,7 +89,7 @@ test('while readers have entries, somebody who may not publish sees why the type
   const settings = { ...NEW_CONTENT_TYPE, hasPages: true, address: 'recipes' };
   const more = { ...definition, settings, hiddenFields: [field('old', 'single_line_text')] };
   const fixed = () => ({
-    delete: one('Page').secondaryActions.find(({ content }) => content === 'metaobject.type.delete').disabled,
+    delete: one('Page').moreActions.find(({ content }) => content === 'metaobject.type.delete').disabled,
     name: named('TextField', 'metaobjects.column.name').disabled,
     title: named('Select', 'metaobject.displayName').disabled,
     pages: named('Checkbox', 'contentType.hasPages').disabled,
@@ -166,7 +166,7 @@ test('an entry that waits for its day is not called active in the list', async (
   assert.match(words(entry('b', 'published', '2999-01-01T00:00:00Z')), /metaobject\.status\.scheduled.*metaobject\.schedule\.from/);
   assert.match(words(entry('c', 'draft', null)), /metaobject\.status\.draft/);
   // The list is the first screen of a type, so the type and the file are reached from here.
-  assert.deepEqual(screen.secondaryActions.map(({ label }) => label), ['fieldList.type', 'entryImport.export', 'entryImport.import']);
+  assert.deepEqual([...screen.secondaryActions.map(({ label }) => label), ...screen.moreActions.map(({ content }) => content)], ['fieldList.type', 'entryImport.export', 'entryImport.import']);
   assert.equal(screen.backAction.url, '/store/shop/content/metaobjects');
   assert.deepEqual(screen.bulkActions.map(({ label }) => label).slice(0, 2), ['cms.bulk.active', 'cms.bulk.draft']);
 });

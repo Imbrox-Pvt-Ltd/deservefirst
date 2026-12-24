@@ -25,7 +25,7 @@ const says = (key) => all('Text').some(({ children }) => String(children).starts
 const addField = () => act(() => one('Button', ({ children }) => children === 'metaobject.field.add').onClick());
 const save = () => act(() => one('ContextualSaveBar').saveAction.onAction());
 const posted = () => asked.filter(({ method }) => method === 'POST');
-const openRules = () => act(async () => { for (const { pressed, onClick } of all('Button', ({ children }) => children === 'contentType.field.rules')) if (!pressed) onClick(); });
+const openRules = () => act(async () => { for (const { pressed, onClick } of all('Button', ({ accessibilityLabel }) => /: contentType\.field\.rules$/.test(accessibilityLabel))) if (!pressed) onClick(); });
 
 test('the key is made from the name until somebody types their own', async () => {
   api(() => null);

@@ -12,7 +12,7 @@
 import { useState, type ReactNode } from 'react';
 
 import type { FieldRuleName } from '@deservefirst/contracts';
-import { BlockStack, Box, Button, Card, Text, useTranslate } from '@deservefirst/ui';
+import { Box, Button, Card, useTranslate } from '@deservefirst/ui';
 
 import type { FieldRow } from '../../lib/content-type-form';
 import type { MetaobjectFieldDto } from '../../lib/types';
@@ -40,13 +40,7 @@ export function TypeFields({
   const [drag, setDrag] = useState<{ readonly from: number; readonly to: number } | null>(null);
   const dropAt = (at: number) => (drag && drag.to === at && drag.to !== drag.from ? (drag.to < drag.from ? 'above' : 'below') : null);
   return (
-    <Card padding="0">
-      <Box padding="400" borderBlockEndWidth="025" borderColor="border">
-        <BlockStack gap="50">
-          <Text as="h2" variant="headingSm">{t('metaobject.fields')}</Text>
-          <Text as="p" tone="subdued" variant="bodySm">{t('contentType.fields.help')}</Text>
-        </BlockStack>
-      </Box>
+    <Card padding="0" title={t('metaobject.fields')} description={t('contentType.fields.help')}>
       {children}
       <div data-order>
         {rows.map((one, at) => (
@@ -72,7 +66,7 @@ export function TypeFields({
         ))}
       </div>
       <Box padding="300">
-        <Button disabled={disabled} onClick={onAdd}>{t('metaobject.field.add')}</Button>
+        <Button icon="plus" disabled={disabled} onClick={onAdd}>{t('metaobject.field.add')}</Button>
       </Box>
     </Card>
   );

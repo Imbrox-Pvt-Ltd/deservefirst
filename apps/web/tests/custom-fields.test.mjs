@@ -93,7 +93,8 @@ for (const [kind, screen] of Object.entries(screens)) {
   test(`${kind}: whoever may define fields is shown where, also while there are none`, async () => {
     api(answer);
     const none = { ...data, definitions: [] };
-    const add = () => all('Button', ({ children }) => children === 'customField.addDefinition').map(({ url }) => url);
+    const card = () => all('Card', ({ title }) => title === 'customField.title');
+    const add = () => card().flatMap(({ actions }) => (actions ? [actions.props.url] : []));
     const draw = (rights, fields) => {
       const drawn = screen();
       return element(drawn.type, { ...drawn.props, fields, rights: { manage: true, publish: true, ...rights } });
@@ -104,7 +105,7 @@ for (const [kind, screen] of Object.entries(screens)) {
       await leave();
       leave = await mount(draw({}, fields));
       assert.deepEqual(add(), []);
-      assert.equal(all('Text', ({ children }) => children === 'customField.title').length, fields === none ? 0 : 1);
+      assert.equal(card().length, fields === none ? 0 : 1);
       await leave();
     }
   });

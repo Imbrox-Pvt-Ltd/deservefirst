@@ -13,7 +13,7 @@
 import { useMemo, useState } from 'react';
 
 import { settingsPaths, type FieldOwner } from '@deservefirst/contracts';
-import { Banner, BlockStack, Button, Card, InlineStack, Text, useTranslate } from '@deservefirst/ui';
+import { Banner, BlockStack, Button, Card, Text, useTranslate } from '@deservefirst/ui';
 
 import { readFieldForm } from '../../app/actions/custom-fields';
 import { attempt } from '../../lib/content-attempt';
@@ -130,9 +130,15 @@ export function FieldsCard({
   const more = definitions.length - pinned.length;
 
   return (
-    <Card>
+    <Card
+      title={t('customField.title')}
+      actions={mayDefine ? (
+        <Button variant="plain" external url={settingsPaths.createMetafieldDefinition(handle, fields.owner)}>
+          {t('customField.addDefinition')}
+        </Button>
+      ) : undefined}
+    >
       <BlockStack gap="400">
-        <Text as="h2" variant="headingSm">{t('customField.title')}</Text>
         {kept.length > 0 ? (
           <Banner tone="warning" title={t('customField.kept.title')}>
             <Text as="p">{t('customField.kept.body', { fields: kept.join(', ') })}</Text>
@@ -163,18 +169,13 @@ export function FieldsCard({
           );
         })}
         {definitions.length === 0 ? <Text as="p" tone="subdued">{t('customField.none')}</Text> : null}
-        <InlineStack gap="200">
-          {more > 0 && !open ? (
-            <Button size="slim" onClick={() => setAll(true)}>
+        {more > 0 && !open ? (
+          <div>
+            <Button variant="plain" onClick={() => setAll(true)}>
               {t(more === 1 ? 'customField.more.one' : 'customField.more.many', { count: more })}
             </Button>
-          ) : null}
-          {mayDefine ? (
-            <Button size="slim" external url={settingsPaths.createMetafieldDefinition(handle, fields.owner)}>
-              {t('customField.addDefinition')}
-            </Button>
-          ) : null}
-        </InlineStack>
+          </div>
+        ) : null}
       </BlockStack>
     </Card>
   );

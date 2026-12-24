@@ -242,5 +242,5 @@ test('a kind is one value or a list of them, and a kind that has no list is not 
 test('every kind there is can be chosen', async () => {
   const { CUSTOM_FIELD_TYPES, itemKind } = await import('@deservefirst/contracts');
   leave = await mount(element(source('components/custom-fields/KindSelect.tsx').KindSelect, { label: 'K', value: 'integer', disabled: false, onChange: () => {} }));
-  assert.deepEqual(one('Select', ({ label }) => label === 'K').options.map(({ value }) => value).sort(), [...new Set(CUSTOM_FIELD_TYPES.map(itemKind))].sort());
+  assert.deepEqual(one('Select', ({ label }) => label === 'K').options.flatMap(({ options }) => options).map(({ value }) => value).sort(), [...new Set(CUSTOM_FIELD_TYPES.map(itemKind))].sort());
 });

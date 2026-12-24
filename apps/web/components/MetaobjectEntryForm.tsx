@@ -18,7 +18,7 @@ import { useMemo, useState, useTransition } from 'react';
 
 import { entryPath, entryTranslationKey, publishesPages, storePaths } from '@deservefirst/contracts';
 import {
-  Badge, Banner, BlockStack, Box, Card, Layout, Modal, Page, Text, TextField, useTranslate,
+  Badge, Banner, BlockStack, Box, Card, Layout, Modal, Page, Text, TextField, toast, useTranslate,
 } from '@deservefirst/ui';
 
 import {
@@ -245,6 +245,7 @@ export function MetaobjectEntryForm({
       setBase(saved);
       setForm(saved);
       contentWasEdited();
+      toast(t('state.saved'));
       // Still pending until the saved entry's own screen is there, so nothing is typed into this one.
       if (!record) return startTransition(() => router.replace(storePaths.metaobjectEntry(handle, definition.id, result.data!.id)));
       const shows = saved.visibility.state === 'visible';
@@ -324,23 +325,21 @@ export function MetaobjectEntryForm({
       }
       backAction={{ content: definition.name, url: storePaths.metaobjectEntries(handle, definition.id) }}
       secondaryActions={
-        record
-          ? [
-              ...(pages === null
-                ? []
-                : link
-                  ? [{ content: t('page.viewOnStore'), url: link, external: true }]
-                  : [{ content: t(dirty ? 'cms.preview.saved' : 'cms.preview'), url: previewPath!, external: true }]),
-              // Copying changes nothing readers see, so it is offered whatever this one is.
-              ...(rights.manage ? [{ content: t('page.duplicate'), onAction: duplicate, disabled: pending }] : []),
-              ...(may.manage
-                ? [
-                    { content: t('metaobject.entry.delete'), destructive: true, onAction: () => setDeleting(true), disabled: pending },
-                  ]
-                : []),
-            ]
+        record && pages !== null
+          ? [link
+              ? { content: t('page.viewOnStore'), url: link, external: true }
+              : { content: t(dirty ? 'cms.preview.saved' : 'cms.preview'), url: previewPath!, external: true }]
           : []
       }
+      moreActions={[
+        // Copying changes nothing readers see, so it is offered whatever this one is.
+        ...(record && rights.manage
+          ? [{ content: t('page.duplicate'), icon: 'duplicate' as const, onAction: duplicate, disabled: pending }]
+          : []),
+        ...(record && may.manage
+          ? [{ content: t('metaobject.entry.delete'), icon: 'delete' as const, destructive: true, onAction: () => setDeleting(true), disabled: pending }]
+          : []),
+      ]}
     >
       <SaveFrame
         dirty={dirty}
@@ -478,9 +477,8 @@ export function MetaobjectEntryForm({
               )}
 
               {record ? (
-                <Card>
+                <Card title={t('files.used.title')}>
                   <BlockStack gap="200">
-                    <Text as="h2" variant="headingSm">{t('files.used.title')}</Text>
                     {usedIn === null ? (
                       <Text as="p">{t('metaobject.used.unread')}</Text>
                     ) : usedIn.length === 0 ? (

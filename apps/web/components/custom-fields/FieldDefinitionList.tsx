@@ -15,7 +15,7 @@ import { useState, useTransition } from 'react';
 import {
   DEFAULT_FIELD_NAMESPACE, READY_MADE_FIELDS, settingsPaths, type CustomFieldDefinition, type FieldOwner, type ReadyMadeField,
 } from '@deservefirst/contracts';
-import { Badge, Banner, BlockStack, Button, InlineStack, Link, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, InlineStack, Link, SettingsCard, Text, toast, useTranslate } from '@deservefirst/ui';
 
 import { arrangeFields, saveFieldDefinition } from '../../app/actions/custom-fields';
 import { attempt } from '../../lib/content-attempt';
@@ -56,6 +56,7 @@ export function FieldDefinitionList({
     startTransition(async () => {
       const result = await attempt<unknown>(work);
       setRefusal(result.ok ? null : result);
+      if (result.ok) toast(t('state.saved'));
       router.refresh();
     });
   /** As a form shows them: the pinned ones, then the rest. Each is moved among its own. */
@@ -167,13 +168,12 @@ function DefinitionRow({ href, field, at, count, pending, onMove, onPin }: {
       <Text as="span" tone="subdued">{t(`metaobject.fieldType.${field.type}`)}</Text>
       {field.onStorefront ? null : <Badge tone="info">{t('customField.private')}</Badge>}
       <Button
-        size="slim"
+        icon={field.pinned ? 'pin-filled' : 'pin'}
+        variant="tertiary"
         disabled={pending}
         accessibilityLabel={t('kit.about', { name: field.name, value: t(field.pinned ? 'customField.unpin' : 'customField.pin') })}
         onClick={onPin}
-      >
-        {t(field.pinned ? 'customField.unpin' : 'customField.pin')}
-      </Button>
+      />
     </div>
   );
 }

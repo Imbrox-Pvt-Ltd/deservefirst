@@ -15,7 +15,7 @@
 import {
   CONTENT_TYPE_LIMITS, ENTRY_ORDERS, contentTypePath, mixesScripts, publishesPages, type ContentTypeSettings, type EntryOrder,
 } from '@deservefirst/contracts';
-import { BlockStack, Card, Checkbox, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { BlockStack, Card, Checkbox, Select, TextField, useTranslate } from '@deservefirst/ui';
 
 import { addressFrom, canName } from '../../lib/content-type-form';
 import type { MetaobjectFieldDto } from '../../lib/types';
@@ -85,9 +85,8 @@ export function TypeSettingsCard({
 
   return (
     <BlockStack gap="400">
-      <Card>
+      <Card title={t('contentType.fieldOptions')}>
         <BlockStack gap="400">
-          <Text as="h2" variant="headingSm">{t('contentType.fieldOptions')}</Text>
           <Select
             label={t('metaobject.displayName')}
             helpText={t('metaobject.displayName.help')}
@@ -100,9 +99,8 @@ export function TypeSettingsCard({
           {field('thumbnailKey', ({ type }) => type === 'file_reference')}
         </BlockStack>
       </Card>
-      <Card>
+      <Card title={t('contentType.options')}>
         <BlockStack gap="400">
-          <Text as="h2" variant="headingSm">{t('contentType.options')}</Text>
           <Checkbox
             label={t('contentType.onStorefront')}
             helpText={t('contentType.onStorefront.help')}
