@@ -14,6 +14,7 @@ import { useContext, type ReactNode } from 'react';
 
 import { Icon, type IconName } from '../components/icons';
 import { SectionIcon } from '../components/section-icon';
+import { useWindowTitle } from '../components/window-title';
 import { useTranslate } from '../i18n/provider';
 import { SPACE } from '../system/scales';
 import { Button } from './Button';
@@ -120,6 +121,7 @@ export function Page({
   const t = useTranslate();
 
   const icon = useContext(SectionIcon);
+  useWindowTitle(title);
   const secondary = Array.isArray(secondaryActions) ? (secondaryActions as readonly PageAction[]) : [];
   const asItem = (action: PageAction): MenuAction => ({
     ...action,

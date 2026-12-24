@@ -37,9 +37,11 @@ const frame = () =>
 const hrefs = (markup) => [...markup.matchAll(/<a [^>]*href="([^"]+)"/g)].map(([, href]) => href);
 
 test('every row of the rail is a link to where it goes', () => {
-  assert.deepEqual(hrefs(renderToStaticMarkup(frame())), [
+  const [rail, below] = renderToStaticMarkup(frame()).split('<main');
+  assert.deepEqual(hrefs(rail), [
     '/store/shop', '/store/shop/pages', '/store/shop/content/menus', '/store/shop/settings',
   ]);
+  assert.deepEqual(hrefs(below), ['/store/shop'], 'Home, in the bar of a phone');
 });
 
 test('a list row is a link in its first cell, and settings rows are links', () => {
