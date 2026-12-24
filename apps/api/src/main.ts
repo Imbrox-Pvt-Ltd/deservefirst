@@ -4491,8 +4491,6 @@ async function start(): Promise<void> {
       const options = {
         ...(route.bodyLimit ? { bodyLimit: route.bodyLimit } : {}),
         config: { asks: moduleController.moduleId, ...(route.streams ? { streams: true } : {}) },
-=======
-        ...(route.streams ? { config: { streams: true } } : {}),
         ...(route.streams || route.bodyLimit ? { onRequest: admit } : {}),
       };
 
