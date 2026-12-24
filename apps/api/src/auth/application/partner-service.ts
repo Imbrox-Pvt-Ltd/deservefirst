@@ -88,6 +88,8 @@ export interface PartnerServicePorts {
    * is built: the store's owner has to confirm it anew.
    */
   readonly offersClientAccess?: boolean;
+  /** Whether a store can be handed to a client. Off: nobody is asked who the client is. */
+  readonly offersHandover?: boolean;
 }
 
 /**
@@ -433,6 +435,13 @@ export class PartnerService {
     storeId: StoreId,
   ): Promise<PartnerStoreLink> {
     const member = await this.seat(partnerId, actingUserId);
+
+    if (!this.ports.offersHandover) {
+      throw new PartnerAccessError(
+        'Handing a store to a client is not available yet.',
+        'partner.error.handoverNotOffered',
+      );
+    }
 
     const link = await this.ports.partners.findLink(partnerId, storeId);
     if (!link) throw new IdentityRuleError('storeId', 'this partner has no link to that store');

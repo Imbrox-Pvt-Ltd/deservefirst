@@ -2,16 +2,14 @@
 
 /**
  * Web · components/DeveloperStores.tsx
- * The three ways a builder relates to a store, as three tabs.
+ * The two ways a builder relates to a store, as two tabs.
  *
  * The rows and the create form come from `PartnerStores` — this only decides which stores belong under which tab and
  * draws the tabs. Reimplementing the table here would be the second copy that
  * disagrees with the first the next time either changes (R3).
  *
- * Every tab shows something true. `Client transfer` lists the stores you built
- * that can actually be handed over, because that is the set the action applies
- * to — a tab claiming to track transfers in flight would be describing state
- * this platform does not record, which is parity theatre (R12).
+ * There was a tab for handing a store to a client. Nobody was asked who the
+ * client is, so nothing was handed over, and it is not offered for now.
  * Layer: web.
  */
 
@@ -43,12 +41,6 @@ const TABS: readonly {
     whenEmpty: 'developer.stores.empty.dev',
   },
   {
-    id: 'client_transfer',
-    labelKey: 'stores.type.clientTransfer',
-    whenEmpty:
-      'developer.stores.empty.transfer',
-  },
-  {
     id: 'collaborations',
     labelKey: 'developer.stores.tab.collaborations',
     whenEmpty:
@@ -60,17 +52,13 @@ const TABS: readonly {
  * Which stores belong under a tab.
  *
  * `createdByPartner` is the whole distinction: a store you made is yours to
- * develop in and to transfer, a store you were let into is somebody else's.
+ * develop in, a store you were let into is somebody else's.
  */
 function storesFor(tab: DevStoreTab, stores: readonly PartnerStoreDto[]): PartnerStoreDto[] {
   switch (tab) {
     case 'dev':
       return stores.filter((entry) => entry.createdByPartner);
-    case 'client_transfer':
-      // Only what the transfer action can actually be used on: a store you
-      // built and still hold. Anything else would be a row with a dead button.
-      return stores.filter((entry) => entry.createdByPartner && entry.status === 'active');
-    case 'collaborations':
+    default:
       return stores.filter((entry) => !entry.createdByPartner);
   }
 }
@@ -79,8 +67,9 @@ export function DeveloperStores({ orgId, tab, stores, open, canRequest }: Develo
   const t = useTranslate();
   const router = useRouter();
   const selected = Math.max(0, TABS.findIndex((entry) => entry.id === tab));
-  const shown = storesFor(tab, stores);
+  // An address with the old transfer tab opens the first one.
   const active = TABS[selected]!;
+  const shown = storesFor(active.id, stores);
 
   return (
     <Page title={t('nav.developer.stores')} subtitle={t('page.developerStores.sub')}>

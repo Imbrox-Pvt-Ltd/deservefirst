@@ -31,7 +31,7 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 
-import { createDevStore, transferStore } from '../app/actions/partners';
+import { createDevStore } from '../app/actions/partners';
 import type { PartnerStoreDto } from '../lib/types';
 
 const TONE = { active: 'success', pending: 'attention', revoked: 'critical' } as const;
@@ -41,7 +41,7 @@ export interface PartnerStoresProps {
   readonly stores: readonly PartnerStoreDto[];
   /** Handles of the stores this person can enter. */
   readonly open: readonly string[];
-  /** Members may look; creating a store or handing one over is an admin's call. */
+  /** Members may look; creating a store is an admin's call. */
   readonly canRequest: boolean;
 }
 
@@ -52,9 +52,8 @@ export function PartnerStores({ partnerId, stores, open, canRequest }: PartnerSt
   const [error, setError] = useState<string | null>(null);
   const [devName, setDevName] = useState('');
   const [devHandle, setDevHandle] = useState('');
-  const [transferring, setTransferring] = useState<string | null>(null);
   const opens = (entry: PartnerStoreDto) => entry.storeHandle !== null && open.includes(entry.storeHandle);
-  const approvedOnly = (entry: PartnerStoreDto) => entry.status === 'active' && !opens(entry);
+  const approvedOnly = (entry: PartnerStoreDto) => entry.status === 'active' && !entry.createdByPartner && !opens(entry);
 
   return (
     <Page title={t('partnerStores.title')}>
@@ -114,6 +113,8 @@ export function PartnerStores({ partnerId, stores, open, canRequest }: PartnerSt
                         ? (entry.revokedReason ?? t('partnerStores.reach.removed'))
                         : approvedOnly(entry)
                           ? t('partnerStores.reach.notUsable')
+                          : !opens(entry)
+                            ? t('partnerStores.reach.noSeat')
                           : entry.accessLevel === 'full'
                             ? t('partnerStores.reach.full')
                             : t(entry.permissions.length === 1 ? 'partnerStores.reach.one' : 'partnerStores.reach.many', { count: entry.permissions.length, })}
@@ -129,11 +130,6 @@ export function PartnerStores({ partnerId, stores, open, canRequest }: PartnerSt
                         {t('partnerStores.open')}
                       </Button>
                     ) : null}
-                    {entry.createdByPartner && canRequest ? (
-                      <Button variant="tertiary" onClick={() => setTransferring(entry.storeId)}>
-                        {t('partnerStores.hand')}
-                      </Button>
-                    ) : null}
                   </InlineStack>
                 </IndexTable.Cell>
               </IndexTable.Row>
@@ -141,49 +137,6 @@ export function PartnerStores({ partnerId, stores, open, canRequest }: PartnerSt
           </IndexTable>
         )}
       </Card>
-
-      {transferring ? (
-        <Card>
-          <BlockStack gap="300">
-            <Text as="h2" variant="headingMd">
-              {t('partnerStores.hand.title')}
-            </Text>
-            {/*
-              * Said before the click. This is the one action on the screen a
-              * partner cannot undo on their own — after it, they are waiting on
-              * the client like any other agency.
-              */}
-            <Banner tone="warning" title={t('partnerStores.hand.warning')}>
-              <Text as="p">
-                {t('partnerStores.hand.warning.body')}
-              </Text>
-            </Banner>
-            <InlineStack gap="200">
-              <Button
-                variant="primary"
-                disabled={pending}
-                onClick={() =>
-                  startTransition(async () => {
-                    setError(null);
-                    const result = await transferStore(partnerId, transferring);
-                    if (!result.ok) {
-                      setError(result.error ?? t('state.actionFailed'));
-                      return;
-                    }
-                    setTransferring(null);
-                    router.refresh();
-                  })
-                }
-              >
-                {t('partnerStores.hand.confirm')}
-              </Button>
-              <Button variant="tertiary" disabled={pending} onClick={() => setTransferring(null)}>
-                {t('partnerStores.cancel')}
-              </Button>
-            </InlineStack>
-          </BlockStack>
-        </Card>
-      ) : null}
 
       {canRequest ? (
         <Card>

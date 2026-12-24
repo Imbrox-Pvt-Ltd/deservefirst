@@ -51,6 +51,10 @@ const enrol = async (owner, partnerId, name, role) => {
   return data.id;
 };
 
+/** All that "Hand to client" ever wrote. */
+const HANDED_OVER =
+  "UPDATE partner_store_links SET created_by_partner = 0, status = 'pending', access_level = 'limited', permissions = '[]', decided_at = NULL WHERE store_id = ?";
+
 before(async () => {
   if (!OWN_API_WANTED) {
     console.log(skipNote('partner store', OWN_API_NEEDS));
@@ -186,8 +190,8 @@ describe('a store a partner builds', { concurrency: 1 }, () => {
       list.map((row) => [row.finding, row.store_id, row.opened_by ?? row.person, row.may_create]),
       [['4 partner store', store, address('editor'), 0], ['5 partner store seat', store, address('author'), undefined]],
     );
-    // Handing it over to a client does not hide it.
-    assert.equal((await editor('POST', `/partners/${partnerId}/stores/${store}/transfer`)).status, 200);
+    // Handing it over to a client, as an earlier release did, does not hide it.
+    await pool.query(HANDED_OVER, [store]);
     assert.equal((await found()).length, 2);
   });
 });
@@ -238,6 +242,39 @@ describe('access to a client’s store', { concurrency: 1 }, () => {
       assert.equal((await decide(id, { grant: false, reason: 'No longer needed' })).status, 200);
       assert.deepEqual({ ...(await linkOf(id)) }, { status: 'revoked', access_level: 'full', revoked_reason: 'No longer needed' });
     }
+  });
+});
+
+describe('a store handed to a client', { concurrency: 1 }, () => {
+  test('cannot be handed over now, and one from before is the partner’s again', async (t) => {
+    if (!api) return t.skip();
+    const maker = await signUp('maker');
+    const partnerId = await partner(maker, `Maker ${run}`);
+    const { id: store } = (await build(maker, partnerId, 'handed')).data;
+    const listed = async () => {
+      const { data } = await maker('GET', `/partners/${partnerId}/stores`);
+      return data.map(({ storeId, status, createdByPartner, accessLevel }) => [storeId, status, createdByPartner, accessLevel]);
+    };
+    const theirs = [[store, 'active', true, 'full']];
+    assert.deepEqual(await listed(), theirs);
+    const record = async () => (await rows('SELECT * FROM partner_store_links WHERE store_id = ?', [store]))[0];
+
+    const written = await record();
+    const refused = await maker('POST', `/partners/${partnerId}/stores/${store}/transfer`);
+    assert.deepEqual([refused.status, refused.reason], [403, 'partner.error.handoverNotOffered']);
+    assert.deepEqual(await record(), written);
+
+    await pool.query(HANDED_OVER, [store]);
+    const old = await record();
+    assert.deepEqual(await listed(), theirs);
+    assert.equal((await maker('POST', '/auth/switch-store', { storeId: store })).status, 200);
+    const [shown] = (await maker('GET', '/auth/partner-access')).data;
+    assert.deepEqual([shown.status, shown.createdByPartner, shown.partnerOwnsStore], ['active', true, true]);
+    assert.deepEqual(await record(), old, 'what was written stays');
+
+    // The same record in a client's store is not theirs.
+    await pool.query('UPDATE partner_store_links SET store_id = ? WHERE store_id = ?', [US, store]);
+    assert.deepEqual(await listed(), [[US, 'pending', false, 'limited']]);
   });
 });
 

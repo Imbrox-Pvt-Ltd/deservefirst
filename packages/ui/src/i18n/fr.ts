@@ -600,6 +600,8 @@ export const FR: Catalogue = {
     'Ce compte partenaire n’est pas actif : il ne peut pas créer de boutique.',
   'partner.error.accessNotOffered':
     'L’accès des partenaires à la boutique d’un client n’est pas encore possible.',
+  'partner.error.handoverNotOffered':
+    'Transférer une boutique à un client n’est pas encore possible.',
   'state.agreement.required': 'Acceptez l’entente de partenariat pour continuer.',
   'state.notFoundInStore': 'introuvable dans cette boutique',
   'state.extension.loadFailed': 'Cette extension n’a pas pu être chargée.',
@@ -774,11 +776,12 @@ export const FR: Catalogue = {
   'page.partnerCatalogs.sub':
     'Ensembles de produits que les agences avec qui vous travaillez ont publiés dans cette boutique',
   'page.developerStores.sub':
-    'Boutiques de développement, transferts, et boutiques sur lesquelles vous collaborez',
+    'Les boutiques que vous créez pour développer et tester',
   'page.developerMailbox.sub':
     'Messages que le transport local a capturés au lieu de les envoyer. Les plus récents d’abord.',
   'page.partnerLeads.sub': 'Marchands que vous avez recommandés, et ce qu’il en est advenu',
-  'page.partnerOverview.sub': 'Ce que cette organisation attend, et ce qu’elle peut atteindre',
+  'page.partnerOverview.sub':
+    'Vos boutiques, et ce que vous pouvez ouvrir d’ici',
   'page.storePicker.sub': 'Les boutiques que vous pouvez ouvrir',
   'auth.emailConfirmed.sub': 'Merci — nous savons comment vous joindre.',
   'auth.resetPassword.sub': 'Nous vous enverrons un lien par e-mail pour en choisir un nouveau.',
@@ -1638,27 +1641,25 @@ export const FR: Catalogue = {
   'partnerStores.empty.body': 'Créez une boutique de développement ci-dessous pour travailler.',
   'partnerStores.builtByYou': 'Vous avez créé cette boutique',
   'partnerStores.open': 'Ouvrir',
-  'partnerStores.hand': 'Transférer au client',
-  'partnerStores.hand.title': 'Transférer cette boutique à votre client',
-  'partnerStores.hand.warning': 'Vous perdez votre accès permanent',
-  'partnerStores.hand.confirm': 'Transférer',
-  'partnerStores.cancel': 'Annuler',
   'partnerStores.failed': 'Impossible de terminer',
   'partnerStores.dev.title': 'Créer une boutique de développement',
   'partnerStores.dev.body':
-    'La vôtre, sans rien demander à personne. Transférez-la au client lorsqu’elle est prête.',
+    'La vôtre, sans rien demander à personne.',
   'partnerStores.dev.action': 'Créer la boutique de développement',
   'partnerStores.dev.name': 'Nom de la boutique',
   'partnerStores.dev.address': 'Adresse',
   'partnerStores.dev.address.help':
     'Lettres minuscules, chiffres et tirets. C’est l’URL de la boutique.',
-  'partnerStores.ask.title': 'Accès à la boutique d’un client',
+  'partnerStores.ask.title':
+    'Travailler avec des clients',
   'partnerStores.ask.notOffered':
-    'Demander à un client l’accès à sa boutique n’est pas encore possible. Vos propres boutiques ne sont pas concernées.',
+    'Travailler dans la boutique d’un client et transférer une boutique à un client ne sont pas encore possibles. Vos propres boutiques ne sont pas concernées.',
   'partnerStores.status.notUsable':
     'Pas encore utilisable',
   'partnerStores.reach.notUsable':
     'La boutique vous a accepté, mais les partenaires ne peuvent pas encore entrer dans la boutique d’un client.',
+  'partnerStores.reach.noSeat':
+    'Vous n’avez pas accès à cette boutique. Son propriétaire peut vous le donner.',
   'partnerApps.title': 'Applications',
   'partnerApps.empty.title': 'Aucune application',
   'partnerApps.empty.body':
@@ -3043,8 +3044,6 @@ export const FR: Catalogue = {
   'catalogs.views.archived': 'Archivés',
   'developer.stores.tab.dev': 'Dév.',
   'developer.stores.tab.collaborations': 'Collaborations',
-  'partner.overview.clientStores': 'Boutiques clientes',
-  'partner.overview.waiting': 'En attente d’un marchand',
   'partner.overview.built': 'Boutiques que vous avez créées',
   'partner.overview.apps': 'Applications',
   'app.overview.versions': 'Versions',
@@ -3090,11 +3089,10 @@ export const FR: Catalogue = {
   'app.overview.hint.logs': 'Chaque appel, filtrable par type et par résultat.',
   'app.overview.hint.webhooks':
     'Les sujets demandés par cette application, et si nous l’avons jointe.',
-  'partner.overview.hint.clientStores': 'Vous y avez accès aujourd’hui',
-  'partner.overview.hint.waiting': 'C’est à eux de décider, pas à vous',
-  'partner.overview.hint.built': 'À vous jusqu’à ce que vous les transfériez',
+  'partner.overview.hint.built':
+    'Vous pouvez y travailler sans rien demander',
   'partner.overview.hint.stores':
-    'Boutiques de développement, transferts clients et boutiques où vous collaborez.',
+    'Les boutiques que vous créez pour développer et tester.',
   'partner.overview.hint.sales': 'Les marchands que vous avez recommandés, et ce qu’il en est advenu.',
   'partner.overview.hint.apps': 'Les applications que cette organisation publie.',
   'partner.overview.hint.themes': 'Les thèmes que vous proposez aux marchands.',
@@ -4272,10 +4270,7 @@ export const FR: Catalogue = {
   'partner.picker.role.admin': 'Vous êtes administrateur',
   'partner.picker.role.member': 'Vous êtes membre',
   'partner.overview.next': 'Et maintenant ?',
-  'partner.overview.asked.full': '{store} : vous avez demandé un accès complet',
-  'partner.overview.asked.limited': '{store} : vous avez demandé un accès limité',
   'partnerStores.gone': 'Cette boutique n’existe plus',
-  'partnerStores.hand.warning.body': 'La boutique cesse d’être à vous. L’accès des partenaires n’est pas encore proposé : le nouveau propriétaire ne pourra pas vous y laisser revenir.',
   'partnerStores.status.pending': 'En attente du propriétaire',
   'partnerStores.status.active': 'Actif',
   'partnerStores.status.revoked': 'Retiré',
@@ -4287,8 +4282,6 @@ export const FR: Catalogue = {
   'developer.stores.empty': 'Rien pour l’instant',
   'developer.stores.empty.dev':
     'Les boutiques que vous créez pour développer et tester apparaissent ici. Créez-en une ci-dessous.',
-  'developer.stores.empty.transfer':
-    'Une boutique que vous avez créée apparaît ici lorsqu’elle est prête à être remise à son propriétaire.',
   'developer.stores.empty.collaborations': 'Les boutiques de vos clients apparaissent ici. Travailler dans la boutique d’un client n’est pas encore possible.',
   'partner.search.help':
     'Saisissez au moins {min} caractères. La recherche porte sur les boutiques où vous travaillez, les applications que vous publiez et les catalogues que vous proposez.',

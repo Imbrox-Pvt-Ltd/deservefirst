@@ -53,6 +53,7 @@ export function PartnerAccessSettings({ handle, access, canManage }: PartnerAcce
   const [pending, startTransition] = useFormWork(setError);
   const t = useTranslate();
 
+  const removable = access.filter((entry) => entry.status !== 'revoked' && !entry.partnerOwnsStore);
   const [reason, setReason] = useState('');
   useUnsavedChanges(reason.trim() !== '');
 
@@ -124,7 +125,7 @@ export function PartnerAccessSettings({ handle, access, canManage }: PartnerAcce
                     </Text>
                   </BlockStack>
 
-                  {canManage && entry.status !== 'revoked' ? (
+                  {canManage && removable.includes(entry) ? (
                     <ButtonGroup>
                       <Button
                         tone="critical"
@@ -148,7 +149,7 @@ export function PartnerAccessSettings({ handle, access, canManage }: PartnerAcce
             ))
           )}
 
-          {canManage && access.some((entry) => entry.status !== 'revoked') ? (
+          {canManage && removable.length > 0 ? (
             <TextField
               label={t('partnerAccess.reason')}
               value={reason}

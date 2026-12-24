@@ -41,6 +41,7 @@ export function partnerController(deps: PartnerControllerDeps): ModuleController
           accessLevel: link.accessLevel,
           permissions: link.permissions,
           createdByPartner: link.createdByPartner,
+          partnerOwnsStore: link.partnerOwnsStore === true,
           requestedAt: link.requestedAt.toISOString(),
           decidedAt: link.decidedAt?.toISOString() ?? null,
           revokedReason: link.revokedReason,

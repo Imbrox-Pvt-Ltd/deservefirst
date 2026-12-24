@@ -749,6 +749,8 @@ export const EN: Catalogue = {
   'partner.error.notActive': 'This partner account is not active, so it cannot create stores.',
   'partner.error.accessNotOffered':
     'Partner access to a client’s store is not available yet.',
+  'partner.error.handoverNotOffered':
+    'Handing a store to a client is not available yet.',
   'state.agreement.required': 'Accept the partner agreement to continue.',
   'state.notFoundInStore': 'not found in this store',
   'state.extension.loadFailed': 'This extension could not be loaded.',
@@ -959,11 +961,13 @@ export const EN: Catalogue = {
     'Sets of products this organisation offers to the merchants it works with',
   'page.partnerCatalogs.sub':
     'Sets of products the agencies you work with have published to this store',
-  'page.developerStores.sub': 'Development stores, transfers, and stores you collaborate on',
+  'page.developerStores.sub':
+    'Stores you create to build and test in',
   'page.developerMailbox.sub':
     'Messages the local transport captured instead of sending. Newest first.',
   'page.partnerLeads.sub': 'Merchants you have referred, and what came of them',
-  'page.partnerOverview.sub': 'What this organisation is waiting on, and what it can reach',
+  'page.partnerOverview.sub':
+    'Your stores, and what you can open from here',
   'page.storePicker.sub': 'The stores you can open',
   'auth.emailConfirmed.sub': 'Thanks — we know we can reach you.',
   'auth.resetPassword.sub': 'We will email you a link to set a new one.',
@@ -1829,30 +1833,28 @@ export const EN: Catalogue = {
   'partnerStores.empty.body': 'Create a development store below to build in.',
   'partnerStores.builtByYou': 'You built this store',
   'partnerStores.open': 'Open',
-  'partnerStores.hand': 'Hand to client',
-  'partnerStores.hand.title': 'Hand this store to your client',
-  'partnerStores.hand.warning': 'You lose standing access',
-  'partnerStores.hand.confirm': 'Hand it over',
-  'partnerStores.cancel': 'Cancel',
   'partnerStores.failed': 'Could not complete that',
   'partnerStores.dev.title': 'Build a development store',
   'partnerStores.dev.body':
-    'Yours to work in without asking anybody. Hand it to the client when it is ready.',
+    'Yours to work in without asking anybody.',
   'partnerStores.dev.action': 'Create development store',
   'partnerStores.dev.name': 'Store name',
   'partnerStores.dev.address': 'Address',
   'partnerStores.dev.address.help':
     'Lowercase letters, digits and hyphens. This is the store’s URL.',
-  'partnerStores.ask.title': 'Access to a client’s store',
+  'partnerStores.ask.title':
+    'Working with clients',
 
   // Partner · apps. The client secret line matters most: it is shown once and
   // a partner who dismisses it unsaved has to register the app again.
   'partnerStores.ask.notOffered':
-    'Asking a client for access to their store is not available yet. Your own stores are not affected.',
+    'Working in a client’s store, and handing a store over to a client, are not available yet. Your own stores are not affected.',
   'partnerStores.status.notUsable':
     'Not usable yet',
   'partnerStores.reach.notUsable':
     'The store approved you, but partners cannot enter a client’s store yet.',
+  'partnerStores.reach.noSeat':
+    'You have no access to this store. Its owner can give it to you.',
   'partnerApps.title': 'Apps',
   'partnerApps.empty.title': 'No apps yet',
   'partnerApps.empty.body':
@@ -3244,8 +3246,6 @@ export const EN: Catalogue = {
   'catalogs.views.archived': 'Archived',
   'developer.stores.tab.dev': 'Dev',
   'developer.stores.tab.collaborations': 'Collaborations',
-  'partner.overview.clientStores': 'Client stores',
-  'partner.overview.waiting': 'Waiting on a merchant',
   'partner.overview.built': 'Stores you built',
   'partner.overview.apps': 'Apps',
   'app.overview.versions': 'Versions',
@@ -3303,15 +3303,15 @@ export const EN: Catalogue = {
   'app.overview.hint.apiHealth': 'What this app called, and what came back.',
   'app.overview.hint.logs': 'Every call, filterable by type and outcome.',
   'app.overview.hint.webhooks': 'The topics this app asked for, and whether we reached it.',
-  'partner.overview.hint.clientStores': 'You have access today',
-  'partner.overview.hint.waiting': 'They decide, not you',
-  'partner.overview.hint.built': 'Yours until you transfer them',
-  'partner.overview.hint.stores': 'Development stores, client transfers, and stores you collaborate on.',
+  'partner.overview.hint.built':
+    'You can work in them without asking anybody',
+  'partner.overview.hint.stores':
+    'Stores you create to build and test in.',
   'partner.overview.hint.sales': 'Merchants you have referred, and what came of them.',
-  'partner.overview.hint.apps': 'The apps this organisation publishes.',
+  'partner.overview.hint.apps': 'The apps this organization publishes.',
   'partner.overview.hint.themes': 'Themes you offer to merchants.',
   'partner.overview.hint.payouts': 'Earnings from referrals, and how they are paid out.',
-  'partner.overview.hint.settings': 'The organisation, its people, and API access.',
+  'partner.overview.hint.settings': 'The organization, its people, and API access.',
   'company.hold': 'Put on hold',
   'company.resume': 'Resume trading',
   'company.close': 'Close account',
@@ -4461,10 +4461,7 @@ export const EN: Catalogue = {
   'partner.picker.role.admin': 'You are an administrator',
   'partner.picker.role.member': 'You are a member',
   'partner.overview.next': 'Where to go next',
-  'partner.overview.asked.full': '{store}: you asked for full access',
-  'partner.overview.asked.limited': '{store}: you asked for limited access',
   'partnerStores.gone': 'This store no longer exists',
-  'partnerStores.hand.warning.body': 'The store stops being yours. Partner access is not available yet, so the new owner cannot let you back in.',
   'partnerStores.status.pending': 'Waiting for the owner',
   'partnerStores.status.active': 'Active',
   'partnerStores.status.revoked': 'Removed',
@@ -4476,8 +4473,6 @@ export const EN: Catalogue = {
   'developer.stores.empty': 'Nothing here yet',
   'developer.stores.empty.dev':
     'Stores you create to build and test in appear here. Create one below.',
-  'developer.stores.empty.transfer':
-    'A store you built appears here when it is ready to hand to its owner.',
   'developer.stores.empty.collaborations': 'Stores of your clients appear here. Working in a client’s store is not available yet.',
   'partner.search.help':
     'Type at least {min} characters. This looks through the stores you work on, the apps you publish and the catalogs you offer.',

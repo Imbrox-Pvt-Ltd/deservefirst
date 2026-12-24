@@ -37,10 +37,27 @@ test('a partner opens the stores they can enter, by name, and no other', async (
   assert.match(text(), /partnerStores\.status\.notUsable/);
   assert.match(text(), /partnerStores\.reach\.notUsable/);
   assert.match(text(), /partnerStores\.ask\.notOffered/);
-  // Creating a store stays; asking for one is gone.
+  // Creating a store stays; asking for one and handing one over are gone.
+  assert.deepEqual([...new Set(all('Button').map((props) => props.children))].sort(), ['partnerStores.dev.action', 'partnerStores.open']);
   assert.equal(button('partnerStores.dev.action').length, 1);
   assert.equal(all('Select').length, 0);
   assert.equal(all('TextField').length, 2);
+});
+
+test('a store of their own is theirs, whether or not this person can enter it', async () => {
+  const stores = [link('ours', { createdByPartner: true })];
+  unmount = await mount(element(PartnerStores, { partnerId: 'p', stores, open: [], canRequest: false }));
+  assert.match(text(), /partnerStores\.status\.active/);
+  assert.match(text(), /partnerStores\.reach\.noSeat/);
+  assert.equal(all('Button').length, 0);
+});
+
+test('the overview counts what the partner owns, and waits for nobody', async () => {
+  const { PartnerOverview } = source('components/PartnerOverview.tsx');
+  const stores = [link('mine', { createdByPartner: true }), link('client'), link('asked', { status: 'pending' })];
+  unmount = await mount(element(PartnerOverview, { partnerId: 'p', partnerName: 'P', stores }));
+  assert.deepEqual(all('Text', ({ variant }) => variant === 'heading2xl').map((props) => props.children), ['1']);
+  assert.doesNotMatch(text(), /asked/);
 });
 
 test('an owner is offered no way to let a partner in, and can still remove one', async () => {
@@ -48,11 +65,13 @@ test('an owner is offered no way to let a partner in, and can still remove one',
     link('approved', { partnerName: 'North' }),
     link('waiting', { partnerName: 'South', status: 'pending' }),
     link('builder', { partnerName: 'East', createdByPartner: true }),
+    link('self', { partnerName: 'West', createdByPartner: true, partnerOwnsStore: true }),
   ];
   api(() => ({}));
   unmount = await mount(element(PartnerAccessSettings, { handle: 'shop', access, canManage: true }));
   assert.deepEqual([...new Set(all('Button').map((props) => props.children))], ['partnerAccess.remove']);
   assert.equal(all('Checkbox').length, 0);
+  assert.equal(all('Button').length, 3, 'nobody is removed from a store of their own');
   assert.match(text(), /partnerAccess\.notOffered/);
   assert.equal(all('Badge', (props) => props.children === 'partnerAccess.status.notUsable').length, 1);
   // The one who built this store does work in it, and is shown as before.
@@ -96,6 +115,6 @@ test('the sentences exist in both languages', () => {
   for (const key of [
     'partnerStores.ask.notOffered', 'partnerStores.status.notUsable', 'partnerStores.reach.notUsable',
     'partnerAccess.notOffered', 'partnerAccess.status.notUsable', 'partnerAccess.opensNothing', 'partnerAccess.asked',
-    'partner.error.accessNotOffered', 'store.notYours.title', 'store.notYours.body', 'store.notYours.others',
+    'partner.error.accessNotOffered', 'partner.error.handoverNotOffered', 'partnerStores.reach.noSeat', 'store.notYours.title', 'store.notYours.body', 'store.notYours.others',
   ]) assert.ok(en[key] && fr[key] && en[key] !== fr[key], key);
 });

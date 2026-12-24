@@ -2211,7 +2211,6 @@ test('every labelKey a component declares has an entry in BOTH catalogues', () =
     'products.status.draft',
     'products.archive.action',
     'page.visibility.publish',
-    'stores.type.clientTransfer',
     'nav.partner.stores',
     'nav.section.apps',
   ]) {
