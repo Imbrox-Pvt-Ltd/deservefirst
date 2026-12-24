@@ -23,8 +23,9 @@ import type {
 } from '../../lib/content-admin';
 import type { EntryNames } from '../../lib/custom-field-form';
 import { entryVersion, type EntryRevision } from '../../lib/entry-versions';
+import { storeNavigation, type StoreNavigation } from '../../lib/navigation-read';
 import { currentSession } from '../../lib/stores';
-import type { MetaobjectEntryDto, PageDto, ProductTranslationsDto } from '../../lib/types';
+import type { BlogPostSeoDto, MetaobjectEntryDto, PageDto, ProductTranslationsDto } from '../../lib/types';
 
 /** An ended session is answered like a store that was never chosen, so ask. */
 async function signedOut(error: ApiError): Promise<boolean> {
@@ -70,19 +71,16 @@ async function send<T>(path: string, method: string, body?: unknown): Promise<T>
 
 const orNull = (text: string): string | null => (text.trim() === '' ? null : text.trim());
 
-const listingBody = (listing: ListingForm) => ({
-  title: orNull(listing.title),
-  description: orNull(listing.description),
-  canonicalUrl: orNull(listing.canonicalUrl),
-  noIndex: listing.noIndex,
-  noFollow: listing.noFollow,
-});
+const listingBody = (listing: Partial<ListingForm>) =>
+  Object.fromEntries(
+    Object.entries(listing).map(([name, value]) => [name, typeof value === 'string' ? orNull(value) : value]),
+  );
 
-/** The record, then its listing. The listing never costs the record. */
+/** The record, then the fields of its listing that were changed. The listing never costs the record. */
 async function withListing<T extends { readonly id: string }>(
   saved: T,
   path: string,
-  listing: ListingForm | null,
+  listing: Partial<ListingForm> | null,
 ): Promise<ContentResult<T>> {
   if (!listing) return { ok: true, data: saved };
   try {
@@ -100,7 +98,7 @@ export async function savePost(
   handle: string,
   target: { readonly id: string; readonly version: number } | null,
   patch: Readonly<Record<string, unknown>>,
-  listing: ListingForm | null,
+  listing: Partial<ListingForm> | null,
 ): Promise<ContentResult<PostRecord>> {
   const elsewhere = target ? null : await otherStore(handle);
   if (elsewhere) return elsewhere;
@@ -175,7 +173,7 @@ export async function saveBlog(
   handle: string,
   target: { readonly id: string; readonly version: number } | null,
   patch: Readonly<Record<string, unknown>>,
-  listing: ListingForm | null,
+  listing: Partial<ListingForm> | null,
 ): Promise<ContentResult<BlogRecord>> {
   const elsewhere = target ? null : await otherStore(handle);
   if (elsewhere) return elsewhere;
@@ -220,7 +218,7 @@ export async function savePageRecord(
   handle: string,
   target: { readonly id: string; readonly version: number } | null,
   patch: Readonly<Record<string, unknown>>,
-  listing: ListingForm | null,
+  listing: Partial<ListingForm> | null,
   visibility: PageVisibilityChange | null,
 ): Promise<ContentResult<SavedPage>> {
   const elsewhere = target ? null : await otherStore(handle);
@@ -311,7 +309,7 @@ export async function saveEntry(
   handle: string,
   target: { readonly id: string; readonly version: number } | null,
   patch: Readonly<Record<string, unknown>>,
-  listing: ListingForm | null,
+  listing: Partial<ListingForm> | null,
 ): Promise<ContentResult<MetaobjectEntryDto>> {
   const elsewhere = target ? null : await otherStore(handle);
   if (elsewhere) return elsewhere;
@@ -426,6 +424,27 @@ export async function readAfterSave(
   }
 }
 
+/** A record's listing alone, for a screen that opened without it. */
+export async function readListing(
+  kind: 'pages' | 'blog_posts' | 'blogs' | 'metaobjects',
+  id: string,
+): Promise<ContentResult<BlogPostSeoDto>> {
+  try {
+    return { ok: true, data: (await apiFetch<BlogPostSeoDto>(`/content/${kind}/${id}/seo`)).data };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
+/** The menu alone, for a frame that was drawn without it. */
+export async function readNavigation(): Promise<ContentResult<StoreNavigation>> {
+  try {
+    return { ok: true, data: await storeNavigation() };
+  } catch (error) {
+    return await refused(error);
+  }
+}
+
 /** One record in another of the store's languages, saved beside a form that may be unsaved. */
 export async function saveTranslations(
   kind: 'pages' | 'blog_posts' | 'blogs' | 'menus' | 'metaobjects',
@@ -448,13 +467,13 @@ export async function saveTranslations(
 
 /** The same, read. A language that is not named is the store's first other one. */
 export async function readTranslations(
-  kind: 'menus' | 'metaobjects',
+  kind: 'pages' | 'blog_posts' | 'blogs' | 'menus' | 'metaobjects',
   id: string,
-  locale: string,
+  locale?: string,
 ): Promise<ContentResult<ProductTranslationsDto>> {
   try {
     const { data } = await apiFetch<ProductTranslationsDto>(
-      `/content/${kind}/${id}/translations?${new URLSearchParams({ locale }).toString()}`,
+      `/content/${kind}/${id}/translations${locale ? `?locale=${encodeURIComponent(locale)}` : ''}`,
     );
     return { ok: true, data };
   } catch (error) {

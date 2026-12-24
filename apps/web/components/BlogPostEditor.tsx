@@ -27,18 +27,21 @@ import {
 
 import {
   deletePost, duplicatePost, restorePost, saveBlog,
+  readAfterSave, readListing, readTranslations,
 } from '../app/actions/content-admin';
 import { readArticleTranslations } from '../app/actions/content-editing';
 import {
-  contentToShow, listingForm, plainText, postVisibility, postVisibilityPatch, REDIRECT_CHOICE_READY, rightsOver,
+  changedListing, contentToShow, listingForm, listingWords, plainText, postVisibility, postVisibilityPatch, REDIRECT_CHOICE_READY, rightsOver,
   type BlogRecord, type ContentRights, type ListingForm, type PostAuthor, type PostImage, type PostRecord,
   type SavedRevision,
   type StoreClock, type VisibilityValue,
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
 import { fieldForm, fieldsPatch, type FieldValues } from '../lib/custom-field-form';
+import type { Part } from '../lib/part-read';
 import { saveLongText } from '../lib/save-long-text';
 import type { BlogPostSeoDto, ProductTranslationsDto } from '../lib/types';
+import { useListing } from '../lib/use-listing';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { ImageChooser } from './content/ImageChooser';
 import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
@@ -55,6 +58,7 @@ import { useKeptForm } from './custom-fields/use-kept-form';
 import { DraftOffersPlace, useDeviceDraft } from './platform/DeviceDraft';
 import { useLeave } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
+import { UnreadPart } from './UnreadPart';
 
 const TITLE_MAX = 255;
 const DESCRIPTION_ADVICE = 320;
@@ -106,7 +110,7 @@ export function BlogPostEditor({
   handle,
   post,
   seo,
-  translations,
+  translations: givenTranslations,
   blogs: givenBlogs,
   authors,
   tags,
@@ -116,6 +120,7 @@ export function BlogPostEditor({
   revisions,
   viewerId,
   fields,
+  unread = [],
 }: {
   handle: string;
   /** Null for a post nobody has saved yet. */
@@ -133,6 +138,8 @@ export function BlogPostEditor({
   viewerId?: string;
   /** The store's own fields for a post. */
   fields?: FieldData;
+  /** What could not be read, and is said to be missing instead of drawn empty. */
+  unread?: readonly Part[];
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -140,7 +147,8 @@ export function BlogPostEditor({
   const [pending, startTransition] = useTransition();
 
   const [record, setRecord] = useState(post);
-  const after = useAfterSave('blog_posts', { previewUrl: post?.previewUrl, revisions });
+  const after = useAfterSave('blog_posts', { previewUrl: post?.previewUrl, revisions }, unread);
+  const [translations, setTranslations] = useState(givenTranslations);
   const [blogs, setBlogs] = useState(givenBlogs);
   const [base, setBase] = useState<PostForm>(() =>
     formOf(post, listingForm(seo ?? post?.seo), clock.timeZone, {
@@ -149,6 +157,10 @@ export function BlogPostEditor({
     }),
   );
   const [form, setForm] = useState(base);
+  const listing = useListing(post === null, seo, (stored) => {
+    setBase((current) => ({ ...current, listing: stored }));
+    setForm((current) => ({ ...current, listing: stored }));
+  });
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [removed, setRemoved] = useState<readonly string[]>([]);
   const [redirect, setRedirect] = useState(true);
@@ -158,7 +170,7 @@ export function BlogPostEditor({
   const [newBlog, setNewBlog] = useState<string | null>(null);
   const [blogProblem, setBlogProblem] = useState<string | undefined>();
 
-  const own = useFieldData('article', fields);
+  const own = useFieldData('article', fields, record?.id);
   const live = record?.status === 'published' && base.visibility.state === 'visible';
   const rights = rightsOver(given, live ? 'live' : record?.status === 'published' ? 'scheduled' : 'draft');
   const locked = pending || !rights.manage;
@@ -166,11 +178,12 @@ export function BlogPostEditor({
   const leave = useLeave();
   const set = (patch: Partial<PostForm>) => setForm((current) => ({ ...current, ...patch }));
   const { withRestored, nameLater, ...kept } = useKeptForm(own, base, form, RICH);
-  const { offer } = useDeviceDraft<Record<string, unknown>>({
+  const { offer, held } = useDeviceDraft<Record<string, unknown>>({
     kind: 'post',
     record: record?.id ?? null,
     ...kept,
     locked: !rights.manage,
+    waiting: !listing.known || own.data === null,
     onRestore: (restored) => {
       setForm((current) => withRestored(current, restored));
       nameLater(restored);
@@ -197,11 +210,7 @@ export function BlogPostEditor({
     }
 
     const changed = <K extends keyof PostForm>(key: K) => !record || differs(form[key], base[key]);
-    const listingChanged = differs(form.listing, base.listing);
-    const extra =
-      form.listing.canonicalUrl !== base.listing.canonicalUrl ||
-      form.listing.noIndex !== base.listing.noIndex ||
-      form.listing.noFollow !== base.listing.noFollow;
+    const { title: _title, description: _description, ...extra } = changedListing(form.listing, base.listing) ?? {};
     const moved = record !== null && form.handle.trim() !== base.handle;
 
     const patch: Record<string, unknown> = {
@@ -218,9 +227,7 @@ export function BlogPostEditor({
         ? { image: form.image ? { fileId: form.image.fileId, alt: form.image.alt } : null }
         : {}),
       ...(changed('templateSuffix') ? { templateSuffix: form.templateSuffix || null } : {}),
-      ...(listingChanged
-        ? { seo: { title: form.listing.title.trim() || null, description: form.listing.description.trim() || null } }
-        : {}),
+      ...listingWords(changedListing(form.listing, base.listing) ?? {}),
       ...postVisibilityPatch(record ? base.visibility : null, form.visibility, clock.timeZone),
       ...fieldsPatch(record ? base.fields : {}, form.fields),
       ...(REDIRECT_CHOICE_READY && moved && live ? { createRedirect: redirect } : {}),
@@ -232,7 +239,7 @@ export function BlogPostEditor({
         'post',
         record ? { id: record.id, version: record.version } : null,
         patch,
-        extra ? form.listing : null,
+        Object.keys(extra).length > 0 ? extra : null,
       ));
       if (result.data) setRecord(result.data);
       if (!result.ok || !result.data) return setRefusal(result);
@@ -435,26 +442,31 @@ export function BlogPostEditor({
                 )}
               </Card>
 
-              <SearchListingCard
-                value={form.listing}
-                onChange={(listing) => set({ listing })}
-                address={form.handle}
-                onAddress={(next) => set({ handle: next })}
-                savedAddress={record ? base.handle : ''}
-                wasLive={live}
-                path={storefrontPaths.blogPost(blogHandle || '…', '')}
-                fallbackTitle={form.title}
-                fallbackDescription={plainText(form.excerpt) || plainText(form.body)}
-                descriptionAdvice={DESCRIPTION_ADVICE}
-                redirects={[{ labelKey: 'cms.redirect.one', checked: redirect, onChange: setRedirect }]}
-                disabled={locked}
-                readOnly={!rights.manage}
-                errorFor={errorFor}
-              />
+              {listing.known ? (
+                <SearchListingCard
+                  value={form.listing}
+                  onChange={(listing) => set({ listing })}
+                  address={form.handle}
+                  onAddress={(next) => set({ handle: next })}
+                  savedAddress={record ? base.handle : ''}
+                  wasLive={live}
+                  path={storefrontPaths.blogPost(blogHandle || '…', '')}
+                  fallbackTitle={form.title}
+                  fallbackDescription={plainText(form.excerpt) || plainText(form.body)}
+                  descriptionAdvice={DESCRIPTION_ADVICE}
+                  redirects={[{ labelKey: 'cms.redirect.one', checked: redirect, onChange: setRedirect }]}
+                  disabled={locked}
+                  readOnly={!rights.manage}
+                  errorFor={errorFor}
+                />
+              ) : (
+                <UnreadPart title={t('page.seo.title')} kept={held} read={() => readListing('blog_posts', record!.id)} onRead={listing.take} />
+              )}
 
               <FieldsCard
                 handle={handle}
                 fields={own}
+                held={held}
                 value={form.fields}
                 disabled={locked}
                 onChange={(fields) => set({ fields })}
@@ -472,6 +484,13 @@ export function BlogPostEditor({
                   labelFor={(field) => t(`article.field.${field}`)}
                   read={(locale) => attempt(() => readArticleTranslations(record!.id, locale))}
                   save={(locale, values, revisions) => attempt(() => saveLongText(handle, 'translations', 'blog_posts', record!.id, locale, values, revisions))}
+                />
+              ) : unread.includes('translations') && record ? (
+                <UnreadPart
+                  title={t('product.translations.title')}
+                  keep={`post:${record.id}`}
+                  read={() => readTranslations('blog_posts', record.id)}
+                  onRead={setTranslations}
                 />
               ) : null}
             </BlockStack>
@@ -588,6 +607,9 @@ export function BlogPostEditor({
               />
               {record ? (
                 <VersionsCard
+                  missing={after.missing.includes('revisions')}
+                  read={() => readAfterSave('blog_posts', record.id, false)}
+                  onRead={after.take}
                   current={record}
                   versions={after.shown.revisions ?? []}
                   note={t('article.versions.note')}

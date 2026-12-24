@@ -61,17 +61,23 @@ const text = (value: unknown): string | null => {
   return trimmed === '' ? null : trimmed;
 };
 
-const fieldsFrom = (body: Readonly<Record<string, unknown>>): SeoFields => ({
-  title: text(body.title),
-  description: text(body.description),
-  canonicalUrl: text(body.canonicalUrl),
-  ogImageUrl: text(body.ogImageUrl),
-  // Absent is false, deliberately: a form that omits the checkbox is a form
-  // that did not tick it, and defaulting to noindex would hide a page nobody
-  // asked to hide.
-  noIndex: body.noIndex === true,
-  noFollow: body.noFollow === true,
-});
+/**
+ * What was sent, over what is stored. A field that is not sent stays as it is:
+ * a screen that could not read one must not be able to empty it.
+ */
+const fieldsFrom = (body: Readonly<Record<string, unknown>>, stored: SeoFields): SeoFields => {
+  const words = (name: 'title' | 'description' | 'canonicalUrl' | 'ogImageUrl') =>
+    body[name] === undefined ? stored[name] : text(body[name]);
+  const ticked = (name: 'noIndex' | 'noFollow') => (body[name] === undefined ? stored[name] : body[name] === true);
+  return {
+    title: words('title'),
+    description: words('description'),
+    canonicalUrl: words('canonicalUrl'),
+    ogImageUrl: words('ogImageUrl'),
+    noIndex: ticked('noIndex'),
+    noFollow: ticked('noFollow'),
+  };
+};
 
 /**
  * The read and the write for one entity's search listing.
@@ -112,7 +118,8 @@ export function seoRoutes(config: SeoRouteConfig): RouteDefinition[] {
       permission: config.writePermission,
       handle: async (request) => {
         const id = request.params.id!;
-        return answer(request, id, await config.write(request, id, fieldsFrom(request.body)));
+        const fields = fieldsFrom(request.body, await config.read(request, id));
+        return answer(request, id, await config.write(request, id, fields));
       },
     },
   ];

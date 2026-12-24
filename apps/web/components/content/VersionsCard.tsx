@@ -14,8 +14,10 @@ import { useState } from 'react';
 import { formatStoreTime } from '@deservefirst/contracts';
 import { Badge, BlockStack, Box, Button, Card, InlineStack, Text, useTranslate } from '@deservefirst/ui';
 
-import type { SavedRevision, StoreClock } from '../../lib/content-admin';
+import type { AfterSave } from '../../app/actions/content-admin';
+import type { ContentResult, SavedRevision, StoreClock } from '../../lib/content-admin';
 import { sameValues, type FieldValues } from '../../lib/custom-field-form';
+import { UnreadPart } from '../UnreadPart';
 
 const numberOf = (version: SavedRevision): number => version.postVersion ?? version.pageVersion ?? version.entryVersion ?? 0;
 
@@ -27,6 +29,9 @@ export function VersionsCard({
   pending,
   onRestore,
   fieldLines,
+  missing = false,
+  read,
+  onRead,
 }: {
   /**
    * The words the record holds now. Compared, rather than its version number:
@@ -45,6 +50,10 @@ export function VersionsCard({
   onRestore?(versionId: string): void;
   /** The store's own fields as a version held them, a line for each. */
   fieldLines?(version: SavedRevision): readonly string[];
+  /** They could not be read, which is not the same as there being none. */
+  missing?: boolean;
+  read?(): Promise<ContentResult<AfterSave>>;
+  onRead?(data: AfterSave): void;
 }) {
   const t = useTranslate();
   /** Which version is expanded for a look before anybody restores it. */
@@ -56,6 +65,8 @@ export function VersionsCard({
         (version.excerpt ?? '') === (current.excerpt ?? '')
       : sameValues(version.fields ?? {}, current.fields),
   );
+
+  if (missing) return <UnreadPart title={t('page.versions.title')} read={read} onRead={onRead} />;
 
   return (
     <Card>

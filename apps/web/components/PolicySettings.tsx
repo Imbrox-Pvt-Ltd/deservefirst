@@ -35,9 +35,11 @@ import { readPolicyTranslations } from '../app/actions/policies';
 import { ImageChooser } from './content/ImageChooser';
 import { chooseVideo } from './content/VideoChooser';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
+import { UnreadPart } from './UnreadPart';
+import { attempt } from '../lib/content-attempt';
 import { saveLongText } from '../lib/save-long-text';
 import type { ProductTranslationsDto } from '../lib/types';
-import { useDeviceDraft } from './platform/DeviceDraft';
+import { useDeviceDraft, useKeptRecords } from './platform/DeviceDraft';
 import { useFormWork } from './platform/use-form-work';
 import { policyWords } from '../lib/declared-words';
 
@@ -57,6 +59,8 @@ export interface PolicySettingsProps {
   readonly policies: readonly PolicyDto[];
   readonly canManage: boolean;
 }
+
+const ALL = ['all'] as const;
 
 export function PolicySettings({ handle, policies, canManage }: PolicySettingsProps) {
   const router = useRouter();
@@ -97,6 +101,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
    * because that is how a policy is addressed everywhere else.
    */
   const [translations, setTranslations] = useState<Record<string, ProductTranslationsDto>>({});
+  const [unread, setUnread] = useState<Readonly<Record<string, boolean>>>({});
 
   const open_ = (policy: PolicyDto) =>
     startTransition(async () => {
@@ -106,10 +111,11 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
       );
       if (translations[policy.policyType] || !policy.published) return;
 
-      const result = await readPolicyTranslations(policy.policyType);
+      const result = await attempt(() => readPolicyTranslations(policy.policyType));
       if (result.ok && result.data) {
         setTranslations((current) => ({ ...current, [policy.policyType]: result.data! }));
       }
+      setUnread((current) => ({ ...current, [policy.policyType]: !result.ok }));
       // A failure costs the panel, not the editor: a merchant fixing their
       // refund policy should not be stopped by a satellite table.
     });
@@ -244,6 +250,14 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                           saveLongText(handle, 'policyTranslations', policy.policyType, locale, values, revisions)
                         }
                       />
+                    ) : policy.published && unread[policy.policyType] ? (
+                      <UnreadPart
+                        bare
+                        title={t('product.translations.title')}
+                        keep={`policy:${policy.policyType}`}
+                        read={() => readPolicyTranslations(policy.policyType)}
+                        onRead={(data) => setTranslations((current) => ({ ...current, [policy.policyType]: data }))}
+                      />
                     ) : null}
                   </BlockStack>
                   </div>
@@ -255,4 +269,11 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
       </SettingsCard>
     </>
   );
+}
+
+/** In place of the list when it could not be read. Nothing can be written over what is not known. */
+export function UnreadPolicies() {
+  const t = useTranslate();
+  const kept = useKeptRecords('policies', ALL, '').length > 0;
+  return <UnreadPart title={t('settings.policies.title')} kept={kept} />;
 }

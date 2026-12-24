@@ -82,6 +82,11 @@ export interface DeviceDraftForm<T extends object> {
   readonly locked?: boolean;
   /** The language the form is in, for one of several on a screen. */
   readonly language?: string;
+  /**
+   * Part of the form could not be read yet, so what is kept cannot be compared
+   * with it. Compared all the same, it would count as spent and be deleted.
+   */
+  readonly waiting?: boolean;
 }
 
 /**
@@ -90,8 +95,8 @@ export interface DeviceDraftForm<T extends object> {
  * screen with the form still filled in.
  */
 export function useDeviceDraft<T extends object>({
-  kind, record, base, form, onRestore, rich = NONE, locked = false, language,
-}: DeviceDraftForm<T>): { readonly offer: ReactNode; readonly forget: () => void } {
+  kind, record, base, form, onRestore, rich = NONE, locked = false, language, waiting = false,
+}: DeviceDraftForm<T>): { readonly offer: ReactNode; readonly forget: () => void; readonly held: boolean } {
   const t = useTranslate();
   const when = useStoreTime();
   const owner = useContext(Owner);
@@ -179,7 +184,8 @@ export function useDeviceDraft<T extends object>({
     removeDraft(draft.key);
   };
 
-  const draft = found.find(({ key }) => key !== mine.current?.key);
+  const first = found.find(({ key }) => key !== mine.current?.key);
+  const draft = waiting ? undefined : first;
   const { safe, behind } = useMemo(
     () => (draft ? sortDraft(draft, base, form, locked) : { safe: {}, behind: {} }),
     [draft, base, form, locked],
@@ -244,7 +250,7 @@ export function useDeviceDraft<T extends object>({
     </Banner>
   ) : null;
 
-  return { offer, forget };
+  return { offer, forget, held: waiting && first !== undefined };
 }
 
 const PLACE = 'kept-text-offers';
@@ -282,5 +288,23 @@ export function useKeptRecords(
       gone = true;
     };
   }, [owner, kind, all, asked]);
+  return kept;
+}
+
+/** Whether text is kept for any record whose name starts so. For when the records themselves could not be read. */
+export function useKeptUnder(kind: DeviceDraftForm<object>['kind'], record: string): boolean {
+  const owner = useContext(Owner);
+  const [kept, setKept] = useState(false);
+  useEffect(() => {
+    if (!owner || !record) return;
+    let gone = false;
+    const place = draftPlace(owner, kind, `${record}:`).slice(0, -1);
+    void heldLocks().then((held) => {
+      if (!gone) setKept(draftsIn(place).some(({ key }) => !held.has(key)));
+    });
+    return () => {
+      gone = true;
+    };
+  }, [owner, kind, record]);
   return kept;
 }

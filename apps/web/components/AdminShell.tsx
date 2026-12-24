@@ -13,7 +13,7 @@
  */
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useMemo, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, useTransition, type ReactNode } from 'react';
 
 import { branding } from '@deservefirst/config';
 import {
@@ -25,11 +25,16 @@ import {
   type StoreModuleAccess,
 } from '@deservefirst/contracts';
 
-import { AdminFrame, composeNavigation, type ContributedNavItem } from '@deservefirst/ui';
+import {
+  AdminFrame, BlockStack, Button, composeNavigation, Text, useTranslate, type ContributedNavItem,
+} from '@deservefirst/ui';
 
+import { readNavigation } from '../app/actions/content-admin';
+import { attempt } from '../lib/content-attempt';
 import { leaveAccount } from '../lib/leave-account';
 import { CREATE_FORMS } from '../lib/create-forms';
 
+import type { StoreNavigation } from '../lib/navigation-read';
 import type { NavigationDto } from '../lib/types';
 import { NotForThisStore } from './NotForThisStore';
 import { UnsavedGuardProvider, useLeave } from './platform/UnsavedGuard';
@@ -39,6 +44,8 @@ export interface AdminShellProps {
   readonly storeName: string;
   readonly stores: readonly { handle: string; name: string }[];
   readonly contributed: readonly NavigationDto[];
+  /** The menu's rows and modules could not be read, so what is here is not all of it. */
+  readonly navigationUnread?: boolean;
   readonly permissions: readonly string[];
   /** What the store has; the rail and the Add menu offer nothing else. */
   readonly access: readonly StoreModuleAccess[];
@@ -60,9 +67,10 @@ function Shell({
   handle,
   storeName,
   stores,
-  contributed,
+  contributed: givenContributed,
+  navigationUnread = false,
   permissions,
-  access,
+  access: givenAccess,
   counts,
   children,
 }: AdminShellProps) {
@@ -70,6 +78,11 @@ function Shell({
   const leave = useLeave();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+
+  /** The last menu there was an answer for: one busy moment does not take it away. */
+  const [read, setRead] = useState<StoreNavigation | null>(null);
+  if (!navigationUnread && read?.access !== givenAccess) setRead({ contributed: givenContributed, access: givenAccess });
+  const { contributed, access } = read ?? { contributed: givenContributed, access: givenAccess };
 
   const sections = useMemo(
     () =>
@@ -145,6 +158,7 @@ function Shell({
       release={branding.release}
       sections={sections}
       counts={counts}
+      navNotice={navigationUnread && !read ? <UnreadMenu onRead={setRead} /> : undefined}
       settingsPath={settingsEntry(handle, permissions, availableModuleIds(access)) ?? undefined}
       settingsSelected={pathname.startsWith(settingsPaths.root(handle))}
       createOptions={createOptions}
@@ -192,5 +206,26 @@ function Shell({
     >
       {missing ? <NotForThisStore handle={handle} screen={missing} onHome={go} /> : children}
     </AdminFrame>
+  );
+}
+
+/** Said where the missing rows would be, with a way to ask for them. */
+function UnreadMenu({ onRead }: { readonly onRead: (navigation: StoreNavigation) => void }) {
+  const t = useTranslate();
+  const [pending, startTransition] = useTransition();
+  const again = () =>
+    startTransition(async () => {
+      const result = await attempt(readNavigation);
+      if (result.ok && result.data) onRead(result.data);
+    });
+  return (
+    <BlockStack gap="200">
+      <Text as="p" variant="bodySm">{t('nav.unread.menu')}</Text>
+      <div>
+        <Button size="slim" loading={pending} onClick={again}>
+          {t(pending ? 'platform.retrying' : 'platform.retry')}
+        </Button>
+      </div>
+    </BlockStack>
   );
 }

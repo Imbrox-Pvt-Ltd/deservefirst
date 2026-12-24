@@ -26,10 +26,10 @@ import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { StoreSuspended } from '../../../components/platform/StoreSuspended';
 import { VerifyEmailNotice } from '../../../components/account/VerifyEmailNotice';
 import { apiFetch } from '../../../lib/api';
-import { moduleAccess } from '../../../lib/module-access';
+import { storeNavigation, type StoreNavigation } from '../../../lib/navigation-read';
+import { isNoAnswer } from '../../../lib/unreachable';
 import { unreadMessages } from '../../../lib/unread-messages';
 import { readSession } from '../../../lib/stores';
-import type { NavigationDto } from '../../../lib/types';
 
 export default async function StoreLayout({
   children,
@@ -108,7 +108,8 @@ export default async function StoreLayout({
     // which is the right failure: the notice is a nudge, not a gate.
   }
 
-  let contributed: NavigationDto[] = [];
+  let navigation: StoreNavigation = { contributed: [], access: [] };
+  let navigationUnread = false;
   try {
     /**
      * This shell's own entries only — asked for, not filtered afterwards.
@@ -123,11 +124,11 @@ export default async function StoreLayout({
      * The API answers for one shell now, through a registered `admin.menu`
      * filter (**B-HOOK-001**). Absent still means `store` — decided there.
      */
-    const response = await apiFetch<NavigationDto[]>('/platform/navigation?shell=store');
-    contributed = response.data;
-  } catch {
-    // The shell must render even when the API is down — a merchant seeing an
-    // empty nav is better than a merchant seeing a stack trace.
+    navigation = await storeNavigation();
+  } catch (error) {
+    // The shell must render even when the API is down. The menu then says that
+    // it could not be read, instead of looking like a store that has nothing.
+    navigationUnread = isNoAnswer(error);
   }
 
   return (
@@ -135,11 +136,12 @@ export default async function StoreLayout({
       handle={handle}
       storeName={store.name}
       stores={session.stores}
-      contributed={contributed}
+      contributed={navigation.contributed}
+      navigationUnread={navigationUnread}
       // The grants the session actually carries, so a nav entry the person
       // cannot open is not shown to them at all.
       permissions={session.permissions}
-      access={await moduleAccess()}
+      access={navigation.access}
       counts={{ messages: await unreadMessages(session.permissions) }}
     >
       {/* Above the screen rather than inside it, so it is on every page until

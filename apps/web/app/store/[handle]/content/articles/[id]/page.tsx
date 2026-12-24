@@ -15,6 +15,7 @@ import type { PostRecord, SavedRevision } from '../../../../../../lib/content-ad
 import {
   allBlogs, alternateTemplates, contentRights, customFields, staffAuthors, usedTags,
 } from '../../../../../../lib/content-admin-read';
+import { partReader, type Part } from '../../../../../../lib/part-read';
 import { storeClock } from '../../../../../../lib/store-clock';
 import { currentSession } from '../../../../../../lib/stores';
 import type { BlogPostSeoDto, ProductTranslationsDto } from '../../../../../../lib/types';
@@ -29,14 +30,12 @@ export default async function BlogPostDetail({
   try {
     const { data: post } = await apiFetch<PostRecord>(`/content/blog_posts/${id}/detail`);
     // The rest costs its own control when it fails, never the screen.
+    const parts = partReader();
+    const read = <T,>(part: Part) => parts.read<T>(part, `/content/blog_posts/${id}/${part}`);
     const [seo, translations, revisions, blogs, authors, tags, templates, clock, rights, session, fields] = await Promise.all([
-      apiFetch<BlogPostSeoDto>(`/content/blog_posts/${id}/seo`).then((r) => r.data).catch(() => null),
-      apiFetch<ProductTranslationsDto>(`/content/blog_posts/${id}/translations`)
-        .then((r) => r.data)
-        .catch(() => null),
-      apiFetch<readonly SavedRevision[]>(`/content/blog_posts/${id}/revisions`)
-        .then((r) => r.data)
-        .catch(() => []),
+      read<BlogPostSeoDto>('seo'),
+      read<ProductTranslationsDto>('translations'),
+      read<readonly SavedRevision[]>('revisions'),
       allBlogs(), staffAuthors(), usedTags(), alternateTemplates('article'), storeClock(),
       contentRights(), currentSession(), customFields('article', id),
     ]);
@@ -54,9 +53,10 @@ export default async function BlogPostDetail({
         templates={templates}
         clock={clock}
         rights={rights}
-        revisions={revisions}
+        revisions={revisions ?? []}
         viewerId={session?.userId}
         fields={fields}
+        unread={parts.unread}
       />
     );
   } catch (error) {

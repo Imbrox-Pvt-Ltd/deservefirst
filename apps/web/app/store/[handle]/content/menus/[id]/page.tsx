@@ -12,6 +12,7 @@ import { ErrorState } from '../../../../../../components/ErrorState';
 import { MenuEditor } from '../../../../../../components/MenuEditor';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import { contentRightsFrom, rightsOver } from '../../../../../../lib/content-admin';
+import { partReader } from '../../../../../../lib/part-read';
 import { currentSession } from '../../../../../../lib/stores';
 import type { MenuDetailDto, ProductTranslationsDto } from '../../../../../../lib/types';
 
@@ -22,14 +23,13 @@ export default async function MenuDetail({
 }) {
   const { handle, id } = await params;
 
+  const parts = partReader();
   try {
     const [response, session, translations] = await Promise.all([
       apiFetch<MenuDetailDto>(`/content/menus/${id}/detail`),
       currentSession(),
       // Worth showing, never worth blocking an edit for.
-      apiFetch<ProductTranslationsDto>(`/content/menus/${id}/translations`)
-        .then(({ data }) => data)
-        .catch(() => null),
+      parts.read<ProductTranslationsDto>('translations', `/content/menus/${id}/translations`),
     ]);
     const may = (permission: string) => session?.permissions.includes(permission) ?? false;
     const rights = rightsOver(contentRightsFrom(session?.permissions), 'always');
@@ -40,6 +40,7 @@ export default async function MenuDetail({
         canManage={rights.manage}
         locked={rights.locked}
         translations={translations}
+        unread={parts.unread}
         languagesUrl={may('store.settings.read') ? settingsPaths.general(handle) : undefined}
       />
     );

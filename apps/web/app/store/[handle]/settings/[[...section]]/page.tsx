@@ -25,6 +25,7 @@ import { ApiError, apiFetch } from '../../../../../lib/api';
 import { customDataView } from '../../../../../lib/custom-data-paths';
 import { localChoices } from '../../../../../lib/local-choices';
 import { availableSettings, hiddenSettingsSections, isSettingsSection } from '../../../../../lib/settings-sections';
+import { partReader } from '../../../../../lib/part-read';
 import { moduleAccess } from '../../../../../lib/module-access';
 import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
 import { readSession } from '../../../../../lib/stores';
@@ -206,14 +207,9 @@ export default async function SettingsPage({
     }
   }
 
-  let policies: PolicyDto[] = [];
-  if (active === 'policies') {
-    try {
-      policies = (await apiFetch<PolicyDto[]>('/content/policies')).data;
-    } catch {
-      policies = [];
-    }
-  }
+  const parts = partReader();
+  const policies =
+    (active === 'policies' ? await parts.read<readonly PolicyDto[]>('policies', '/content/policies') : null) ?? [];
 
   /** Real rows behind two sections that used to claim they were not built. */
   let locations: LocationSettingsDto[] = [];
@@ -312,6 +308,7 @@ export default async function SettingsPage({
       paymentMethods={paymentMethods}
       canApproveCharges={session.permissions.includes('store.billing.approve')}
       policies={policies}
+      policiesUnread={parts.unread.includes('policies')}
       staff={staff}
       staffOverview={staffOverview}
       viewerId={session.userId}

@@ -30,6 +30,7 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 
+import { readTranslations } from '../app/actions/content-admin';
 import { deleteMenu, storeMenu } from '../app/actions/menus';
 import type { LockedReach } from '../lib/content-admin';
 import {
@@ -43,10 +44,12 @@ import {
   within,
   type MenuStep,
 } from '../lib/menu-tree';
+import type { Part } from '../lib/part-read';
 import type { MenuDetailDto, MenuItemDto, MenuLinkDto, ProductTranslationsDto } from '../lib/types';
 import { MenuItemDialog } from './MenuItemDialog';
 import { MENU_LEVEL_WIDTH, MenuItemRow, type MenuDropMark } from './MenuItemRow';
 import { MenuTranslations } from './MenuTranslations';
+import { UnreadPart } from './UnreadPart';
 import { useLeave, useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
 
@@ -61,6 +64,8 @@ export interface MenuEditorProps {
   readonly translations?: ProductTranslationsDto | null;
   /** Where languages are added, for somebody who may open it. */
   readonly languagesUrl?: string;
+  /** What could not be read, and is said to be missing. */
+  readonly unread?: readonly Part[];
 }
 
 interface Draft {
@@ -104,13 +109,15 @@ export function MenuEditor({
   menu,
   canManage,
   locked,
-  translations = null,
+  translations: givenTranslations = null,
+  unread = [],
   languagesUrl,
 }: MenuEditorProps) {
   const router = useRouter();
   const leave = useLeave();
   const t = useTranslate();
     const [stored, setStored] = useState(menu);
+  const [translations, setTranslations] = useState(givenTranslations);
   const [draft, setDraft] = useState<Draft>(() => draftOf(menu));
   const [links, setLinks] = useState(() => linksOf(menu));
   const [handleTyped, setHandleTyped] = useState(menu !== null);
@@ -400,6 +407,13 @@ export function MenuEditor({
               translations={translations}
               canManage={canManage}
               languagesUrl={languagesUrl}
+            />
+          ) : stored && unread.includes('translations') ? (
+            <UnreadPart
+              title={t('product.translations.title')}
+              keep={`menu:${stored.id}`}
+              read={() => readTranslations('menus', stored.id)}
+              onRead={setTranslations}
             />
           ) : null}
         </BlockStack>

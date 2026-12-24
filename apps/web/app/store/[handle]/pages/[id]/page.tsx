@@ -11,6 +11,7 @@ import { PageEditor } from '../../../../../components/PageEditor';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
 import type { PageHistoryEntry, SavedRevision } from '../../../../../lib/content-admin';
 import { alternateTemplates, contentRights, customFields } from '../../../../../lib/content-admin-read';
+import { partReader, type Part } from '../../../../../lib/part-read';
 import { storeClock } from '../../../../../lib/store-clock';
 import type { PageDto, PageSeoDto, ProductTranslationsDto } from '../../../../../lib/types';
 
@@ -21,16 +22,16 @@ export default async function PageDetail({
 }) {
   const { handle, id } = await params;
   /** Worth showing, never worth blocking an edit for. */
-  const orElse = <T,>(path: string, fallback: T): Promise<T> =>
-    apiFetch<T>(`/content/pages/${id}/${path}`).then((result) => result.data).catch(() => fallback);
+  const parts = partReader();
+  const read = <T,>(part: Part) => parts.read<T>(part, `/content/pages/${id}/${part}`);
 
   try {
     const { data: page } = await apiFetch<PageDto>(`/content/pages/${id}/detail`);
     const [seo, history, revisions, translations, templates, clock, rights, fields] = await Promise.all([
-      orElse<PageSeoDto | null>('seo', null),
-      orElse<readonly PageHistoryEntry[]>('history', []),
-      orElse<readonly SavedRevision[]>('revisions', []),
-      orElse<ProductTranslationsDto | null>('translations', null),
+      read<PageSeoDto>('seo'),
+      read<readonly PageHistoryEntry[]>('history'),
+      read<readonly SavedRevision[]>('revisions'),
+      read<ProductTranslationsDto>('translations'),
       alternateTemplates('page'),
       storeClock(),
       contentRights(),
@@ -43,13 +44,14 @@ export default async function PageDetail({
         handle={handle}
         page={page}
         seo={seo}
-        history={history}
-        revisions={revisions}
+        history={history ?? []}
+        revisions={revisions ?? []}
         translations={translations}
         templates={templates}
         clock={clock}
         rights={rights}
         fields={fields}
+        unread={parts.unread}
       />
     );
   } catch (error) {

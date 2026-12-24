@@ -23,15 +23,18 @@ import {
 import { readPageTranslations } from '../app/actions/content';
 import {
   deletePage, duplicatePage, restorePage, type PageVisibilityChange,
+  readAfterSave, readListing, readTranslations,
 } from '../app/actions/content-admin';
 import {
-  contentToShow, listingForm, pageVisibility, plainText, REDIRECT_CHOICE_READY, rightsOver,
+  changedListing, contentToShow, listingForm, pageVisibility, plainText, REDIRECT_CHOICE_READY, rightsOver,
   type ContentRights, type ListingForm, type PageHistoryEntry, type SavedRevision, type StoreClock, type VisibilityValue,
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
 import { fieldForm, fieldsPatch, type FieldValues } from '../lib/custom-field-form';
+import type { Part } from '../lib/part-read';
 import { saveLongText } from '../lib/save-long-text';
 import type { PageDto, PageSeoDto, ProductTranslationsDto } from '../lib/types';
+import { useListing } from '../lib/use-listing';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { ImageChooser } from './content/ImageChooser';
 import { PageHistory } from './content/PageHistory';
@@ -47,6 +50,7 @@ import { useKeptForm } from './custom-fields/use-kept-form';
 import { DraftOffersPlace, useDeviceDraft } from './platform/DeviceDraft';
 import { useLeave } from './platform/UnsavedGuard';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
+import { UnreadPart } from './UnreadPart';
 
 interface PageForm {
   readonly title: string;
@@ -87,13 +91,14 @@ export function PageEditor({
   handle,
   page,
   seo,
-  translations,
+  translations: givenTranslations,
   templates,
   clock,
   rights: given,
   history,
   revisions,
   fields,
+  unread = [],
 }: {
   handle: string;
   /** Null for a page nobody has saved yet. */
@@ -107,21 +112,28 @@ export function PageEditor({
   revisions?: readonly SavedRevision[];
   /** The store's own fields for a page. */
   fields?: FieldData;
+  /** What could not be read, and is said to be missing instead of drawn empty. */
+  unread?: readonly Part[];
 }) {
   const t = useTranslate();
   const router = useRouter();
   const refusalText = useRefusalText();
   const [pending, startTransition] = useTransition();
   const [record, setRecord] = useState(page);
-  const after = useAfterSave('pages', { previewUrl: page?.previewUrl, history, revisions });
+  const after = useAfterSave('pages', { previewUrl: page?.previewUrl, history, revisions }, unread);
+  const [translations, setTranslations] = useState(givenTranslations);
   const [base, setBase] = useState(() => formOf(page, listingForm(seo), clock.timeZone));
   const [form, setForm] = useState(base);
+  const listing = useListing(page === null, seo, (stored) => {
+    setBase((current) => ({ ...current, listing: stored }));
+    setForm((current) => ({ ...current, listing: stored }));
+  });
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [removed, setRemoved] = useState<readonly string[]>([]);
   const [redirect, setRedirect] = useState(true);
   const [deleting, setDeleting] = useState(false);
 
-  const own = useFieldData('page', fields);
+  const own = useFieldData('page', fields, record?.id);
   const rights = rightsOver(
     given,
     record?.status === 'published' ? 'live' : record?.scheduledAt ? 'scheduled' : 'draft',
@@ -131,11 +143,12 @@ export function PageEditor({
   const leave = useLeave();
   const set = (patch: Partial<PageForm>) => setForm((current) => ({ ...current, ...patch }));
   const { withRestored, nameLater, ...kept } = useKeptForm(own, base, form, RICH);
-  const { offer } = useDeviceDraft<Record<string, unknown>>({
+  const { offer, held } = useDeviceDraft<Record<string, unknown>>({
     kind: 'page',
     record: record?.id ?? null,
     ...kept,
     locked: !rights.manage,
+    waiting: !listing.known || own.data === null,
     onRestore: (restored) => {
       setForm((current) => withRestored(current, restored));
       nameLater(restored);
@@ -182,7 +195,7 @@ export function PageEditor({
         'page',
         record ? { id: record.id, version: record.version } : null,
         patch,
-        differs(form.listing, base.listing) ? form.listing : null,
+        changedListing(form.listing, base.listing),
         visibilityChange(base.visibility, form.visibility, clock.timeZone),
       ));
       if (result.data) setRecord(result.data);
@@ -309,26 +322,31 @@ export function PageEditor({
                 </BlockStack>
               </Card>
 
-              <SearchListingCard
-                value={form.listing}
-                onChange={(listing) => set({ listing })}
-                address={form.handle}
-                onAddress={(next) => set({ handle: next })}
-                savedAddress={record ? base.handle : ''}
-                wasLive={live}
-                path={storefrontPaths.page('')}
-                fallbackTitle={form.title}
-                fallbackDescription={plainText(form.body)}
-                descriptionAdvice={160}
-                redirects={[{ labelKey: 'cms.redirect.one', checked: redirect, onChange: setRedirect }]}
-                disabled={locked}
-                readOnly={!rights.manage}
-                errorFor={errorFor}
-              />
+              {listing.known ? (
+                <SearchListingCard
+                  value={form.listing}
+                  onChange={(listing) => set({ listing })}
+                  address={form.handle}
+                  onAddress={(next) => set({ handle: next })}
+                  savedAddress={record ? base.handle : ''}
+                  wasLive={live}
+                  path={storefrontPaths.page('')}
+                  fallbackTitle={form.title}
+                  fallbackDescription={plainText(form.body)}
+                  descriptionAdvice={160}
+                  redirects={[{ labelKey: 'cms.redirect.one', checked: redirect, onChange: setRedirect }]}
+                  disabled={locked}
+                  readOnly={!rights.manage}
+                  errorFor={errorFor}
+                />
+              ) : (
+                <UnreadPart title={t('page.seo.title')} kept={held} read={() => readListing('pages', record!.id)} onRead={listing.take} />
+              )}
 
               <FieldsCard
                 handle={handle}
                 fields={own}
+                held={held}
                 value={form.fields}
                 disabled={locked}
                 onChange={(fields) => set({ fields })}
@@ -346,6 +364,13 @@ export function PageEditor({
                   labelFor={(field) => t(`page.field.${field}`)}
                   read={(locale) => attempt(() => readPageTranslations(record!.id, locale))}
                   save={(locale, values, revisions) => attempt(() => saveLongText(handle, 'translations', 'pages', record!.id, locale, values, revisions))}
+                />
+              ) : unread.includes('translations') && record ? (
+                <UnreadPart
+                  title={t('product.translations.title')}
+                  keep={`page:${record.id}`}
+                  read={() => readTranslations('pages', record.id)}
+                  onRead={setTranslations}
                 />
               ) : null}
             </BlockStack>
@@ -374,6 +399,9 @@ export function PageEditor({
                   page={record}
                   revisions={after.shown.revisions ?? []}
                   history={after.shown.history ?? []}
+                  missing={after.missing}
+                  read={() => readAfterSave('pages', record.id, false)}
+                  onRead={after.take}
                   clock={clock}
                   pending={pending}
                   onRestore={rights.manage ? restore : undefined}
