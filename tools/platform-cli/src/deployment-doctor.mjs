@@ -142,7 +142,7 @@ export function checkSettings(root, env) {
   });
 
   if (env.DF_CSP_ENFORCE !== 'true' || env.DF_CSP === 'off') {
-    found.push(warning('DF_CSP_ENFORCE', 'Not "true": a script a theme should not have is reported and still runs.'));
+    found.push(warning('DF_CSP_ENFORCE', 'Not "true": any script in a theme runs for everybody who opens that site. See UPGRADE.md, "Content policy".'));
   } else found.push(ok('DF_CSP_ENFORCE', 'Browsers refuse scripts the theme does not own.'));
   if (env.DF_WEBHOOK_ALLOW_LOOPBACK === 'true') {
     found.push(problem('DF_WEBHOOK_ALLOW_LOOPBACK', 'For development only: a webhook could reach services on this machine.'));

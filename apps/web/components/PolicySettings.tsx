@@ -33,6 +33,7 @@ import { useMemo, useState } from 'react';
 
 import { readPolicyTranslations } from '../app/actions/policies';
 import { ImageChooser } from './content/ImageChooser';
+import { chooseVideo } from './content/VideoChooser';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 import { saveLongText } from '../lib/save-long-text';
 import type { ProductTranslationsDto } from '../lib/types';
@@ -204,6 +205,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                       }
                       helpText={t('settings.policies.body.help')}
                       renderImagePicker={({ onSelect, onClose }) => <ImageChooser onSelect={onSelect} onClose={onClose} />}
+                      renderVideoPicker={chooseVideo}
                     />
                     {canManage ? (
                       <InlineStack gap="200">

@@ -180,3 +180,17 @@ export function isUsableNonce(nonce: string): boolean {
 export function usableNonce(nonce: string | null | undefined): string | null {
   return typeof nonce === 'string' && isUsableNonce(nonce) ? nonce : null;
 }
+
+/**
+ * What an operator is told at every start while themes may run any script, or
+ * null once browsers refuse. Said in the log because nothing on a page shows it.
+ */
+export function scriptPolicyWarning(env: Readonly<Record<string, string | undefined>>): string | null {
+  const off = env.DF_CSP === 'off';
+  if (!off && env.DF_CSP_ENFORCE === 'true') return null;
+  return (
+    `WARN [api] ${off ? 'DF_CSP is "off"' : 'DF_CSP_ENFORCE is not "true"'}, so any script in a theme runs in ` +
+    'the browser of everybody who opens that site, whoever wrote it. ' +
+    `${off ? 'Remove DF_CSP and check' : 'Check'} the themes as described in UPGRADE.md, "Content policy", then set DF_CSP_ENFORCE=true.`
+  );
+}

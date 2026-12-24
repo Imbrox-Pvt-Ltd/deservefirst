@@ -361,6 +361,10 @@ class OrganizationRecords implements StaffRecords {
       .whereCondition(inList(col('m.status'), ['pending', 'undelivered', 'revoked']))
       .whereNull('m.deleted_at')
       .orderBy('m.created_at', 'DESC')
+      // The seats of one invitation are made in the same instant, and the first
+      // names it. Without this the name could change, and a screen would throw
+      // away what is being typed beside it.
+      .orderBy('m.id', 'DESC')
       .get();
     const roles = await this.rolesOf();
 

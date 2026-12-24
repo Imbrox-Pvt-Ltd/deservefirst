@@ -9,7 +9,7 @@
  * Layer: core.
  */
 
-import type { PartnerModuleAccess, StoreId } from '@deservefirst/contracts';
+import type { PartnerModuleAccess, SettingDeclaration, StoreId } from '@deservefirst/contracts';
 
 import type { ModuleRegistry } from '../module-registry/registry';
 import type { ModuleAvailability } from './module-state.service';
@@ -48,6 +48,34 @@ export async function moduleAccessFor(
 export function availabilityForStore(answer: ModuleAvailability): ModuleAvailability {
   if (answer.available || answer.blockedBy === 'store') return answer;
   return { ...answer, reason: 'Not available to this store.' };
+}
+
+/**
+ * The settings of the modules a store has, as its settings screen draws them.
+ *
+ * Field by field, so what is added to a declaration later stays here until
+ * somebody decides that a store may read it. A module the store does not have is
+ * not named: that one exists, or is being prepared, is the operator's to tell.
+ */
+export function settingsForStore(
+  declared: readonly { readonly moduleId: string; readonly item: SettingDeclaration }[],
+  access: readonly ModuleAccess[],
+) {
+  const has = new Set(access.filter((entry) => entry.available).map((entry) => entry.id));
+  return declared
+    .filter(({ moduleId, item }) => has.has(moduleId) && item.scope === 'store')
+    .map(({ moduleId, item }) => ({
+      moduleId,
+      key: item.key,
+      label: item.label,
+      description: item.description,
+      group: item.group,
+      section: item.section,
+      kind: item.kind,
+      scope: item.scope,
+      defaultValue: item.defaultValue,
+      options: item.options,
+    }));
 }
 
 const PARTNER_SCREENS = ['/partners/:partnerId/', '/dashboard/:orgId/'];

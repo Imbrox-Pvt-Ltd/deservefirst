@@ -29,16 +29,16 @@ import {
   PagedResult,
   availabilityForStore,
   moduleAccessFor,
+  settingsForStore,
   partnerModuleAccess,
   paginated,
   ModuleReleaseController,
-  modulesBehind,
   serializeRow,
   storeHeaderRefusal,
   success,
   withRequestContext,
 } from './core';
-import { boundaryOf, cookieValue, parseMultipartAll, requestTokenFrom } from './storefront/domain';
+import { boundaryOf, cookieValue, listsOf, parseMultipartAll, requestTokenFrom, scriptPolicyWarning } from './storefront/domain';
 import { preferredLocale, ResponseEncoder } from './storefront/api';
 import { renderLimitPage, shopperMessage } from './storefront/application';
 import { AccessDeniedError, denialDetail } from './auth/application';
@@ -74,7 +74,9 @@ import { AuthController, deviceLabelFor, platformTenancyRoutes, signupPolicyRout
 import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
 import { partnerPermissionsFor, reasonFor, sentenceFor } from './auth/domain';
 import { FINISH_MS, endsWithin, gracefulStop } from './core/graceful-stop';
+import { askedAddress, askedText, matchedRoute, namesAnotherHost } from './core/http/asked-address';
 import { OpenRequests } from './core/http/open-requests';
+import { assertRouteIsNamed, isAdminApi, modulesBehind, type MountedFor } from './core/http/route-modules';
 import { rateLimitBuckets } from './core/rate-limit/rate-limiter';
 import { queryCost } from './core/rate-limit/query-cost';
 
@@ -164,10 +166,6 @@ const SESSION_COOKIE = 'df_session';
  */
 
 
-/** Two slashes would be read as a host, and nothing after them as no address at all. */
-const addressOf = (asked: string): URL =>
-  new URL(asked.startsWith('//') ? `http://internal${asked}` : asked, 'http://internal');
-
 const cookieFrom = (header: string | null): string | null => cookieValue(header, SESSION_COOKIE);
 
 /**
@@ -249,13 +247,9 @@ async function storefrontFormBody(request: {
     }
   }
 
-  const lists: Record<string, string[]> = {};
-  for (const [key, value] of new URLSearchParams(text)) {
-    // Kept in order: a cart posts `updates[]` once per line and the order is
-    // the meaning. `fields` still answers with the first, as it always has.
-    (lists[key] ??= []).push(value);
-  }
-  return withinLimits(lists);
+  // Kept in order: a cart posts `updates[]` once per line and the order is the
+  // meaning. `fields` still answers with the first, as it always has.
+  return withinLimits(listsOf(new URLSearchParams(text)));
 }
 
 /** The fields of a form, unless one is longer than anybody types into it. */
@@ -279,6 +273,8 @@ async function start(): Promise<void> {
         'sign-in limit. Set it to the addresses of both.',
     );
   }
+  const openToScripts = scriptPolicyWarning(process.env);
+  if (platformEnv(process.env.NODE_ENV) === 'production' && openToScripts) console.warn(openToScripts);
   /** What a browser is shown before any store or theme is known. */
   const brokenPage = (status: number, acceptLanguage: string | null): string => {
     const locale = preferredLocale(acceptLanguage);
@@ -301,7 +297,7 @@ async function start(): Promise<void> {
           .type('text/html; charset=utf-8')
           .send(brokenPage(400, request.headers['accept-language'] ?? null));
       }
-      return void reply.status(400).send(
+      return void reply.status(400).header('cache-control', 'no-store').send(
         failure([apiError('validation_failed', 'Bad address', 'That address could not be read.')], { requestId: request.id }),
       );
     },
@@ -310,6 +306,7 @@ async function start(): Promise<void> {
   openRequests.watch(app.server);
   // Before the first route, so that every one of them is followed.
   app.addHook('onRoute', (route) => {
+    assertRouteIsNamed(route.url, API_VERSION, route.config as MountedFor | undefined);
     route.handler = openRequests.following(route.handler);
   });
 
@@ -377,11 +374,20 @@ async function start(): Promise<void> {
     }
   });
 
+  // First of all: what follows believes the header.
+  app.addHook('onRequest', async (request, reply) => {
+    if (!namesAnotherHost(request)) return;
+    return reply.status(400).header('cache-control', 'no-store').send(
+      failure([apiError('validation_failed', 'Bad address', 'The address and the Host header name different hosts.')], {
+        requestId: request.id,
+      }),
+    );
+  });
+
   // Before anything else reads them: see `entry-limits.ts`.
   app.addHook('onRequest', async (request, reply) => {
-    // Split by hand: `//` is an address somebody can ask for and `URL` throws on it.
-    const [path = '', ...query] = request.url.split('?');
-    if (addressFits(path, new URLSearchParams(query.join('?')))) return;
+    const { path, query } = askedText(request);
+    if (addressFits(path, query)) return;
     if (isStorefrontHost(String(request.headers.host ?? ''))) {
       return reply
         .status(414)
@@ -630,19 +636,20 @@ async function start(): Promise<void> {
     const context = (request as { deserveContext?: RequestContext }).deserveContext;
     if (!context || context.actorType !== 'app' || !context.appId || !context.storeId) return;
 
-    const url = addressOf(request.url);
+    const { pathname } = askedAddress(request);
+    const route = matchedRoute(request) ?? pathname;
     platform.appRequestLogger.record({
       appId: context.appId,
       storeId: context.storeId,
-      type: logTypeFor(url.pathname),
+      type: logTypeFor(route),
       method: request.method,
       // The path without the query: a health page groups by endpoint, and
       // keeping the query would make every filtered list its own row.
-      path: url.pathname,
+      path: pathname,
       status: reply.statusCode,
       durationMs: Math.round(reply.elapsedTime),
       apiVersion: API_VERSION,
-      deprecation: deprecationFor(url.pathname),
+      deprecation: deprecationFor(route),
       at: new Date(),
     });
   });
@@ -733,7 +740,7 @@ async function start(): Promise<void> {
      * those are one POST by one person, not a flood.
      */
     const address = request.ip ?? 'unknown';
-    const url = addressOf(request.url);
+    const url = askedAddress(request);
     let budget = await platform.rateLimiter.check(
       `storefront:ip:${address}`,
       rateLimitBuckets.storefrontApi,
@@ -956,7 +963,8 @@ async function start(): Promise<void> {
    * admin budget — and the host check below is the belt to that braces, because
    * the dispatch falls through for the platform's own hostnames.
    *
-   * Scoped to `/<version>/` because that is what "the admin API" means. `/health`
+   * Everything on our own hosts is "the admin API" unless it is named as public,
+   * and an address with no route counts: looking for one is not free. `/health`
    * is deliberately outside it: refusing an orchestrator's liveness probe is how
    * a rate limit gets a healthy node killed, which would make this control the
    * outage rather than the thing that prevented one. `/files/...` is outside it
@@ -969,13 +977,17 @@ async function start(): Promise<void> {
    */
   app.addHook('onRequest', async (request) => {
     if (isStorefrontHost(String(request.headers.host ?? ''))) return;
-    if (!request.url.startsWith(`/${API_VERSION}/`)) return;
+    if (!isAdminApi(matchedRoute(request))) return;
     await platform.rateLimiter.enforce(adminApiKey(request), rateLimitBuckets.adminApi);
   });
 
   app.addHook('onSend', async (request, reply) => {
     // People's names, addresses and messages: no proxy or browser keeps a copy.
-    if (request.url.startsWith(`/${API_VERSION}/`) && !reply.hasHeader('cache-control')) {
+    if (
+      !reply.hasHeader('cache-control') &&
+      isAdminApi(matchedRoute(request)) &&
+      !isStorefrontHost(String(request.headers.host ?? ''))
+    ) {
       reply.header('cache-control', 'no-store');
     }
     // Correlation ids propagate end to end so a log line can be traced to a
@@ -992,9 +1004,10 @@ async function start(): Promise<void> {
    * reason the limits above are hooks. The answer is cached: no query here.
    */
   app.addHook('onRequest', async (request) => {
-    const path = request.url.split('?', 1)[0]!;
-    if (!path.startsWith(`/${API_VERSION}/`)) return;
-    for (const moduleId of modulesBehind(path.slice(API_VERSION.length + 1))) {
+    const route = matchedRoute(request);
+    if (route === null) return;
+    // Never null: a route that names nothing was refused when it was registered.
+    for (const moduleId of modulesBehind(route, API_VERSION, request.routeOptions.config as MountedFor) ?? []) {
       await platform.access.assertModule(moduleId);
     }
   });
@@ -1612,8 +1625,7 @@ async function start(): Promise<void> {
      * module that runs inside every installed merchant's checkout.
      */
     if (context.actorType === 'system' && context.partnerId) {
-      const url = new URL(request.url, 'http://internal');
-      const needed = capabilityFor(url.pathname);
+      const needed = capabilityFor(matchedRoute(request) ?? '');
       const automation = (request as { deserveAutomation?: AutomationToken }).deserveAutomation;
 
       if (needed !== null && automation && can(automation, needed)) return context;
@@ -3163,12 +3175,12 @@ async function start(): Promise<void> {
   app.get('/health', async () => ({ status: 'ok', version: API_VERSION }));
 
   /**
-   * Five addresses describe how this install is built: its modules, extension
-   * points, routes, settings and permissions. Nothing that runs before sign-in reads them,
-   * so they ask for a session. The published API description stays open.
+   * Four addresses describe how this install is built: its modules, extension
+   * points, routes and permissions. They ask for the operator. A store reads its
+   * own settings further down, and the published API description stays open.
    */
   app.get(`/${API_VERSION}/platform/modules`, async (request, reply) => {
-    const context = await requireUser(request, reply);
+    const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
     if (!context) return reply;
     const meta = { requestId: context.requestId };
     return success(
@@ -3195,7 +3207,7 @@ async function start(): Promise<void> {
    * is Functions, UI extensions, webhooks and metafields.
    */
   app.get(`/${API_VERSION}/platform/hooks`, async (request, reply) => {
-    const context = await requireUser(request, reply);
+    const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
     if (!context) return reply;
     return success(
       platform.hooks.declared().map((declaration) => ({
@@ -3211,7 +3223,7 @@ async function start(): Promise<void> {
 
   /** The queryable route registry (§24.2) — every route, and who owns it. */
   app.get(`/${API_VERSION}/platform/routes`, async (request, reply) => {
-    const context = await requireUser(request, reply);
+    const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
     return context ? success(platform.routes, { requestId: context.requestId }) : reply;
   });
 
@@ -3334,7 +3346,7 @@ async function start(): Promise<void> {
    * it. One request now answers it.
    */
   app.get(`/${API_VERSION}/platform/permissions`, async (request, reply) => {
-    const context = await requireUser(request, reply);
+    const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
     if (!context) return reply;
     const declared = platform.registry.permissions().map((entry) => ({
       moduleId: entry.moduleId,
@@ -3393,15 +3405,6 @@ async function start(): Promise<void> {
   app.get(`/${API_VERSION}/platform/openapi.json`, async (request) => {
     void request;
     return generateOpenApi(API_VERSION, PUBLIC_API_URL);
-  });
-
-  app.get(`/${API_VERSION}/platform/settings`, async (request, reply) => {
-    const context = await requireUser(request, reply);
-    if (!context) return reply;
-    return success(
-      platform.registry.settings().map((entry) => ({ moduleId: entry.moduleId, ...entry.item })),
-      { requestId: context.requestId },
-    );
   });
 
   // --- platform administration ----------------------------------------------
@@ -4062,12 +4065,24 @@ async function start(): Promise<void> {
     }),
   );
 
-  app.get(`/${API_VERSION}/platform/effective-settings`, async (request, reply) =>
+  const storeSettings = async (storeId: StoreId) =>
+    settingsForStore(platform.registry.settings(), await moduleAccess(storeId));
+
+  /** What a store may set, for its settings screen. */
+  app.get(`/${API_VERSION}/platform/settings`, async (request, reply) =>
     withStore(request as never, reply as never, 'store.settings.read', async (storeId, context) =>
+      success(await storeSettings(storeId), { requestId: context.requestId }),
+    ),
+  );
+
+  app.get(`/${API_VERSION}/platform/effective-settings`, async (request, reply) =>
+    withStore(request as never, reply as never, 'store.settings.read', async (storeId, context) => {
+      const own = new Set((await storeSettings(storeId)).map((setting) => setting.key));
       // Each value carries the level that supplied it. A settings screen that
       // hides that is how somebody "changes" a value that was never theirs.
-      success(await platform.settings.all(storeId), { requestId: context.requestId }),
-    ),
+      const values = await platform.settings.all(storeId);
+      return success(values.filter((value) => own.has(value.key)), { requestId: context.requestId });
+    }),
   );
 
   app.put(`/${API_VERSION}/platform/effective-settings/:key`, async (request, reply) =>
@@ -4145,7 +4160,8 @@ async function start(): Promise<void> {
       return context;
     };
 
-    app.get(base, async (request, reply) => {
+    const mounted = { config: { asks: binding.moduleId } };
+    app.get(base, mounted, async (request, reply) => {
       const context = await guardStore(request as never, reply as never);
       if (!context) return reply;
 
@@ -4157,8 +4173,8 @@ async function start(): Promise<void> {
       });
 
       return withRequestContext(context, async () => {
-        const url = new URL(request.url, 'http://internal');
-        const connection = await reader.list(binding, parseListQuery(url.searchParams));
+        const query = new URL(request.url, 'http://internal').searchParams;
+        const connection = await reader.list(binding, parseListQuery(query));
         return paginated(
           { ...connection, nodes: connection.nodes.map((row) => serializeRow(binding.resource, row)) },
           { requestId: context.requestId },
@@ -4177,7 +4193,7 @@ async function start(): Promise<void> {
      * caller may already read, so a separate permission would be ceremony that
      * protects nothing.
      */
-    app.get(`${base}/facets`, async (request, reply) => {
+    app.get(`${base}/facets`, mounted, async (request, reply) => {
       const context = await guardStore(request as never, reply as never);
       if (!context) return reply;
 
@@ -4193,7 +4209,7 @@ async function start(): Promise<void> {
       );
     });
 
-    app.get(`${base}/:id`, async (request, reply) => {
+    app.get(`${base}/:id`, mounted, async (request, reply) => {
       const context = await guardStore(request as never, reply as never);
       if (!context) return reply;
       const { id } = request.params as { id: string };
@@ -4308,7 +4324,10 @@ async function start(): Promise<void> {
         });
       };
 
-      const options = route.bodyLimit ? { bodyLimit: route.bodyLimit } : {};
+      const options = {
+        ...(route.bodyLimit ? { bodyLimit: route.bodyLimit } : {}),
+        config: { asks: moduleController.moduleId },
+      };
 
       switch (route.method) {
         case 'GET': app.get(url, options, handler); break;
@@ -4397,7 +4416,7 @@ async function start(): Promise<void> {
       // rest keep Fastify's own default, which is the point of asking.
       const options = {
         ...(route.bodyLimit ? { bodyLimit: route.bodyLimit } : {}),
-        ...(route.streams ? { config: { streams: true } } : {}),
+        config: { asks: moduleController.moduleId, ...(route.streams ? { streams: true } : {}) },
       };
 
       switch (route.method) {
