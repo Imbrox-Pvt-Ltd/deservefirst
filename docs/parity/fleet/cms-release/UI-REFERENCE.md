@@ -108,7 +108,7 @@ about ..." line. VERIFIED [index].
 |---|---|---|
 | L1 | Views as tabs above the rows, "+" to add one, search and filter together behind one button pair, sort in its own button | VERIFIED [list-views]; VERIFIED-CAPTURE |
 | L2 | A newer layout exists on some lists: one search bar with filters as tags, a view menu instead of tabs, and Save > Update view / Save as new view. The help page describes both and does not say which lists have which | VERIFIED [list-views]. **Decision: tabs for all our lists**; do not mix |
-| L3 | A click on the selected own view opens Rename view, Duplicate view, Delete view; built-in views cannot be changed | VERIFIED [list-views]. Dialogs: "Create new view" (name, "Create view"), "Rename view" ("Save"), "Duplicate view" ("Create view", keeps search and filters), "Delete view?" ("Delete view"). The order of rows is not kept in a view. Being built (D2); no "+" and no menu until it works |
+| L3 | A click on the selected own view opens Rename view, Duplicate view, Delete view; built-in views cannot be changed | VERIFIED [list-views]. Dialogs: "Create new view" (name, "Create view"), "Rename view" ("Save"), "Duplicate view" ("Create view", keeps search and filters), "Delete view?" ("Delete view"). The order of rows is kept in a view on orders, products, customers, discounts, collections and metaobjects (VERIFIED [cl-views], 13 April 2026), so for us in the entries of a content type; on other lists it is not. Built by ui/api-lists (D2); a view does not keep columns |
 | L4 | 50 rows a page; a click on a column name sorts and turns the order round | VERIFIED [list-views] |
 | L5 | The whole row opens the record, the checkbox only selects. With a selection, the bulk actions take the place of the column heads, lowest ones move to "..." ; none of them is a primary button | VERIFIED [table]; place VERIFIED-CAPTURE (older look) |
 | L6 | Selection is cleared after an action, a new search or filter | VERIFIED [table] [index] |
@@ -214,6 +214,7 @@ Words. Where our word and SC's differ and both are in this table, use SC's label
 [save-bar]: https://shopify.dev/docs/api/app-home/v2.1-rc/apis/user-interface-and-interactions/save-bar-api
 [toast]: https://shopify.dev/docs/api/app-home/v2.1-rc/apis/user-interface-and-interactions/toast-api
 [admin-overview]: https://help.shopify.com/en/manual/shopify-admin/shopify-admin-overview
+[cl-views]: https://changelog.shopify.com/posts/search-filter-and-saved-views-for-orders-products-and-more
 [list-views]: https://help.shopify.com/en/manual/shopify-admin/productivity-tools/searching-filtering-views
 [general]: https://help.shopify.com/en/manual/intro-to-shopify/initial-setup/setup-business-settings
 [users]: https://help.shopify.com/en/manual/your-account/users
