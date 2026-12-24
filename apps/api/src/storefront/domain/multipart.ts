@@ -18,6 +18,20 @@
  */
 
 /**
+ * Every value of each field, in the order sent. By way of a map, because on a
+ * plain object a field named `constructor` is there before anybody sent it.
+ */
+export function listsOf(fields: Iterable<readonly [string, string]>): Record<string, string[]> {
+  const lists = new Map<string, string[]>();
+  for (const [name, value] of fields) {
+    const values = lists.get(name);
+    if (values) values.push(value);
+    else lists.set(name, [value]);
+  }
+  return Object.fromEntries(lists);
+}
+
+/**
  * The boundary from a content-type header, or null.
  *
  * Quoted or bare, and case-insensitively named — `Content-Type` is written by
@@ -63,7 +77,7 @@ export function parseMultipart(body: string, boundary: string): Record<string, s
  * the rest.
  */
 export function parseMultipartAll(body: string, boundary: string): Record<string, string[]> {
-  const fields: Record<string, string[]> = {};
+  const fields: [string, string][] = [];
   const delimiter = `--${boundary}`;
 
   for (const raw of body.split(delimiter)) {
@@ -81,8 +95,8 @@ export function parseMultipartAll(body: string, boundary: string): Record<string
     // The CRLF before the next delimiter belongs to the delimiter, not the
     // value — keeping it appends a newline to every field.
     const value = raw.slice(split.index + split[0].length).replace(/\r?\n$/, '');
-    (fields[name] ??= []).push(value);
+    fields.push([name, value]);
   }
 
-  return fields;
+  return listsOf(fields);
 }

@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { boundaryOf, parseMultipart } from '../../../dist/storefront/domain/multipart.js';
+import { boundaryOf, listsOf, parseMultipart } from '../../../dist/storefront/domain/multipart.js';
 
 const B = '----WebKitFormBoundaryABC';
 const part = (name, value, extra = '') =>
@@ -76,4 +76,12 @@ test('an empty or malformed body yields no fields rather than throwing', () => {
   assert.deepEqual(parseMultipart('', B), {});
   assert.deepEqual(parseMultipart('nonsense with no boundary at all', B), {});
   assert.deepEqual(parseMultipart(`--${B}\r\nno headers no blank line`, B), {});
+});
+
+test('a field may have the name of something every object has', () => {
+  for (const name of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
+    assert.deepEqual(Object.entries(parseMultipart(body(part(name, 'a'), part('id', 'b')), B)), [[name, 'a'], ['id', 'b']]);
+    assert.deepEqual(Object.entries(listsOf([[name, 'a'], ['id', 'b'], [name, 'c']])), [[name, ['a', 'c']], ['id', ['b']]]);
+  }
+  assert.equal({}.a, undefined);
 });

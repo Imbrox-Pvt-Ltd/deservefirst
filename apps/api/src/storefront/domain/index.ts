@@ -61,7 +61,7 @@ export {
 export type { PreviewTarget, ResourceKind } from './preview';
 export { defaultsOf, schemaOf, withDefaults, NO_DEFAULTS } from './section-defaults';
 export type { SectionDefaults } from './section-defaults';
-export { boundaryOf, parseMultipart, parseMultipartAll } from './multipart';
+export { boundaryOf, listsOf, parseMultipart, parseMultipartAll } from './multipart';
 export { renderThemeGlobal, themeGlobalValues } from './theme-global';
 export type { ThemeGlobalFacts } from './theme-global';
 export { openPreview, signPreview } from './preview-token';

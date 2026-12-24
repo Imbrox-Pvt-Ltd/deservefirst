@@ -38,7 +38,7 @@ import {
   success,
   withRequestContext,
 } from './core';
-import { boundaryOf, cookieValue, parseMultipartAll, requestTokenFrom } from './storefront/domain';
+import { boundaryOf, cookieValue, listsOf, parseMultipartAll, requestTokenFrom } from './storefront/domain';
 import { preferredLocale, ResponseEncoder } from './storefront/api';
 import { renderLimitPage, shopperMessage } from './storefront/application';
 import { AccessDeniedError, denialDetail } from './auth/application';
@@ -249,13 +249,9 @@ async function storefrontFormBody(request: {
     }
   }
 
-  const lists: Record<string, string[]> = {};
-  for (const [key, value] of new URLSearchParams(text)) {
-    // Kept in order: a cart posts `updates[]` once per line and the order is
-    // the meaning. `fields` still answers with the first, as it always has.
-    (lists[key] ??= []).push(value);
-  }
-  return withinLimits(lists);
+  // Kept in order: a cart posts `updates[]` once per line and the order is the
+  // meaning. `fields` still answers with the first, as it always has.
+  return withinLimits(listsOf(new URLSearchParams(text)));
 }
 
 /** The fields of a form, unless one is longer than anybody types into it. */
@@ -3115,10 +3111,10 @@ async function start(): Promise<void> {
   /**
    * Five addresses describe how this install is built: its modules, extension
    * points, routes, settings and permissions. Nothing that runs before sign-in reads them,
-   * so they ask for a session. The published API description stays open.
+   * so they ask for the operator. The published API description stays open.
    */
   app.get(`/${API_VERSION}/platform/modules`, async (request, reply) => {
-    const context = await requireUser(request, reply);
+    const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
     if (!context) return reply;
     const meta = { requestId: context.requestId };
     return success(
@@ -3145,7 +3141,7 @@ async function start(): Promise<void> {
    * is Functions, UI extensions, webhooks and metafields.
    */
   app.get(`/${API_VERSION}/platform/hooks`, async (request, reply) => {
-    const context = await requireUser(request, reply);
+    const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
     if (!context) return reply;
     return success(
       platform.hooks.declared().map((declaration) => ({
@@ -3161,7 +3157,7 @@ async function start(): Promise<void> {
 
   /** The queryable route registry (§24.2) — every route, and who owns it. */
   app.get(`/${API_VERSION}/platform/routes`, async (request, reply) => {
-    const context = await requireUser(request, reply);
+    const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
     return context ? success(platform.routes, { requestId: context.requestId }) : reply;
   });
 
@@ -3284,7 +3280,7 @@ async function start(): Promise<void> {
    * it. One request now answers it.
    */
   app.get(`/${API_VERSION}/platform/permissions`, async (request, reply) => {
-    const context = await requireUser(request, reply);
+    const context = await platformGuard(request as never, reply as never, 'platform.modules.manage');
     if (!context) return reply;
     const declared = platform.registry.permissions().map((entry) => ({
       moduleId: entry.moduleId,
