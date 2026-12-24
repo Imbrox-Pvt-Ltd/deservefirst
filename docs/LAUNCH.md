@@ -20,7 +20,8 @@ trust everything under one domain a little more than they should.
 ## 1. What you need
 
 - **A server** with Linux (this guide uses Ubuntu or Debian), 4 GB of memory and
-  20 GB of free disk, more if people will upload videos. Building needs the memory; running needs about 1 GB.
+  20 GB of free disk, more if people will upload videos. Building needs the memory, and so do busy
+  moments: the API alone can take close to 1 GB while many people upload.
 - **Node.js 22**, version 22.17 or later. Not 23 or 24.
 - **MariaDB 11** or MySQL 8. The release is tested on MariaDB 11.7.
 - **nginx**, and a TLS certificate for the three names below.
@@ -250,10 +251,11 @@ Wants=network-online.target
 [Service]
 User=blog
 WorkingDirectory=/srv/blog/current
-ExecStart=/usr/bin/env node --env-file=/etc/blog/platform.env apps/api/dist/main.js
+ExecStart=/usr/bin/env node --max-old-space-size=1024 --env-file=/etc/blog/platform.env apps/api/dist/main.js
 Restart=always
 RestartSec=3
 TimeoutStopSec=30
+MemoryMax=1500M
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/var/lib/blog
@@ -288,6 +290,13 @@ sudo systemctl enable --now blog-api blog-admin
 
 *See:* `curl http://127.0.0.1:4000/health` answers `{"status":"ok",...}`, and
 `curl -I http://127.0.0.1:5200/lookup` answers `200`.
+
+**Memory of the API.** It rests at 100 to 300 MB and reached 944 MB in our
+heaviest upload test, which ran on macOS and not on Linux. `MemoryMax` ends and
+restarts it before it can take the memory of the database. Keep it well above
+`--max-old-space-size`: a file being uploaded is held outside that number. If
+`journalctl -u blog-api` names `oom-kill`, give the server more memory and raise
+`MemoryMax`.
 
 After changing a setting: `sudo systemctl restart blog-api blog-admin`. Visitors
 get an error for the few seconds that takes.
@@ -332,14 +341,17 @@ server {
     # A picture may be 20 MB, a theme 50 MB and a video 1 GB. nginx allows 1 MB
     # unless told. Lower it, with STORAGE_MAX_VIDEO_BYTES, if you want no videos.
     client_max_body_size 1100m;
-    # How long a phone may go silent while sending, and how long storing a large
-    # file may take once it has arrived.
+    # The API is stricter with whoever sends: it hangs up after 20 seconds of
+    # silence, or when less than 16 KB a second arrives for a minute. The last
+    # one is how long storing a large file may take once it has arrived.
     client_body_timeout 120s;
     proxy_send_timeout  120s;
     proxy_read_timeout  600s;
 
     location / {
         proxy_pass http://127.0.0.1:5200;
+        # Uploads pass through as they arrive. Collected here first, a slow
+        # sender would fill this server's disk, and the API could not hang up.
         proxy_request_buffering off;
     }
 }
@@ -373,6 +385,12 @@ server {
     location / { return 404; }
 }
 ```
+
+**When many upload at once**, the API takes 4 files at a time from one account, 6
+for one blog and 16 in all. Beyond that it answers 429 or 503 and says when to
+try again, and the upload screen does so by itself for up to 15 minutes. Leave
+these two answers as they are: no `error_page` for them and no
+`proxy_intercept_errors`.
 
 If you add a `proxy_set_header` inside a `server` or `location`, nginx forgets
 the ones at the top for that place: repeat them there.
