@@ -182,7 +182,9 @@ import {
   shopperMessage,
   renderOrderConfirmationPage,
   renderStoreNotFoundPage,
+  SharedDrawings,
   withTitleFallback,
+  type Drawing,
 } from '../application';
 import {
   compatMap,
@@ -744,6 +746,9 @@ function storeWithSaved(store: ResolvedStore, saved: SavedContent): ResolvedStor
 /** Writing one of these is changing the theme, and nothing a store says. */
 const THEME_TABLES: ReadonlySet<string> = new Set(['themes', 'theme_versions', 'theme_drafts']);
 
+/** How often a reader waits for somebody else's drawing before asking for one alone. */
+const SHARED_TURNS = 3;
+
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
@@ -764,6 +769,8 @@ export class StorefrontHandler {
   private readonly settings = new Map<string, Record<string, unknown>>();
   /** Every store this process has answered for, so a write can be matched to one. */
   private readonly served = new Set<string>();
+  /** The pages being drawn now for more than one reader. */
+  readonly drawings = new SharedDrawings();
 
   constructor(
     private readonly resolver: StoreResolver,
@@ -1446,38 +1453,74 @@ export class StorefrontHandler {
      * it can only have been learned from an earlier render of this same path.
      * A path nobody has rendered under this epoch is simply a miss.
      */
-    if (!hasCart && !input.hasSession) {
+    const kept = async (): Promise<StorefrontResponse | null> => {
       const vary = await cache.get(varyKey(store.storeId, epoch, path));
-      if (vary) {
-        const keys = parseVary(vary.body);
-        const hit = await cache.get(
-          fullCacheKey(store.storeId, epoch, cacheKeyFor(path, input.query, keys)),
-        );
-        if (hit) return fromCache(hit);
+      if (!vary) return null;
+      const hit = await cache.get(
+        fullCacheKey(store.storeId, epoch, cacheKeyFor(path, input.query, parseVary(vary.body))),
+      );
+      return hit && fromCache(hit);
+    };
+
+    const draw = async (asked: StorefrontRequestInput): Promise<Drawing<StorefrontResponse>> => {
+      // Asked before the page is made: what shows itself in between must end it too.
+      const until = await this.keptUntil(cache, store, epoch);
+      const response = await this.serve(store, asked);
+
+      const decision = decideCacheable({
+        method: asked.method,
+        status: response.status,
+        cacheKey: response.cacheKey,
+        hasSession: asked.hasSession ?? false,
+        hasCart,
+        contentType: response.headers['content-type'] ?? '',
+      });
+
+      if (!decision.cacheable) {
+        // The reason travels in the header. "Why is this page not cached" is
+        // otherwise a question that costs somebody an afternoon.
+        return {
+          result: withHeader(response, 'x-cache', `bypass: ${decision.reason}`),
+          end: response.status >= 500 ? 'failed' : 'own',
+        };
       }
+
+      const squeezed = await this.keep(cache, store.storeId, epoch, path, response, until);
+      return {
+        result: { ...sharedUntil(withHeader(response, 'x-cache', 'miss'), until), squeezed },
+        end: 'kept',
+      };
+    };
+
+    // A page that belongs to one visitor is neither looked up nor shared.
+    if (hasCart || input.hasSession) return (await draw(input)).result;
+    // Nor is one behind the password, or what is never kept: a file, a feed, a form.
+    const shares =
+      !store.closed && !store.visited && ['GET', 'HEAD'].includes(input.method) &&
+      !path.slice(path.lastIndexOf('/')).includes('.');
+
+    /**
+     * Everybody here asked before any save that comes now: `epoch` is part of
+     * the key, so whoever asks after it waits for a drawing of their own.
+     */
+    for (let turn = 0; turn < SHARED_TURNS; turn += 1) {
+      const ready = await kept();
+      if (ready) return ready;
+      if (!shares) return (await draw(input)).result;
+
+      const answer = await this.drawings.share(
+        `${normaliseHost(input.host)} ${fullCacheKey(store.storeId, epoch, `${input.path}?${input.query}`)}`,
+        input.gone,
+        // For a reader of the headers alone too: the server leaves the page out.
+        (gone) => draw({ ...input, method: 'GET', gone }),
+      );
+      if ('mine' in answer) return answer.mine;
+      if (input.gone?.aborted) {
+        return { status: 503, headers: { 'cache-control': 'no-store' }, body: '', cacheKey: null };
+      }
+      if (answer.end === 'own') break;
     }
-
-    // Asked before the page is made: what shows itself in between must end it too.
-    const until = await this.keptUntil(cache, store, epoch);
-    const response = await this.serve(store, input);
-
-    const decision = decideCacheable({
-      method: input.method,
-      status: response.status,
-      cacheKey: response.cacheKey,
-      hasSession: input.hasSession ?? false,
-      hasCart,
-      contentType: response.headers['content-type'] ?? '',
-    });
-
-    if (!decision.cacheable) {
-      // The reason travels in the header. "Why is this page not cached" is
-      // otherwise a question that costs somebody an afternoon.
-      return withHeader(response, 'x-cache', `bypass: ${decision.reason}`);
-    }
-
-    const squeezed = await this.keep(cache, store.storeId, epoch, path, response, until);
-    return { ...sharedUntil(withHeader(response, 'x-cache', 'miss'), until), squeezed };
+    return (await draw(input)).result;
   }
 
   /**
