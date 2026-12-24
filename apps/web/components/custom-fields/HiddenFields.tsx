@@ -73,7 +73,7 @@ export function HiddenFields({
                     {t('hiddenField.back')}
                   </Button>
                 ) : null}
-                <Button size="slim" tone="critical" disabled={disabled || held === true || filled(field)} accessibilityLabel={`${t('hiddenField.erase')}: ${field.name}`} onClick={() => setAsked(field)}>
+                <Button size="slim" tone="critical" disabled={disabled || held === true || filled(field)} accessibilityLabel={t('kit.about', { name: t('hiddenField.erase'), value: field.name })} onClick={() => setAsked(field)}>
                   {t('hiddenField.erase')}
                 </Button>
               </InlineStack>

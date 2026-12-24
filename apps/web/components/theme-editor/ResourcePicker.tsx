@@ -90,7 +90,7 @@ export function ResourcePicker({
                   size="slim"
                   disabled={disabled}
                   onClick={() => setOpen((now) => !now)}
-                  accessibilityLabel={`${t(open ? 'themes.picker.close' : value === '' ? 'themes.picker.choose' : 'themes.picker.change')}: ${label}`}
+                  accessibilityLabel={t('kit.about', { name: t(open ? 'themes.picker.close' : value === '' ? 'themes.picker.choose' : 'themes.picker.change'), value: label })}
                 >
                   {t(open ? 'themes.picker.close' : value === '' ? 'themes.picker.choose' : 'themes.picker.change')}
                 </Button>
@@ -104,7 +104,7 @@ export function ResourcePicker({
                     onChange('');
                     close();
                   }}
-                  accessibilityLabel={`${t('themes.picker.clear')}: ${label}`}
+                  accessibilityLabel={t('kit.about', { name: t('themes.picker.clear'), value: label })}
                 >
                   {t('themes.picker.clear')}
                 </Button>

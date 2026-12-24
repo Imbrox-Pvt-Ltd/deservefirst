@@ -129,7 +129,7 @@ export function ValueInput({ kind, label, labelHidden, value, rules = {}, disabl
           <InlineStack gap="200" blockAlign="start">
             <div style={GROWS}>
               <TextField
-                label={labelHidden ? t('customField.link.text') : `${label}: ${t('customField.link.text')}`}
+                label={labelHidden ? t('customField.link.text') : t('kit.about', { name: label, value: t('customField.link.text') })}
                 value={words} autoComplete="off" disabled={disabled} maxLength={255}
                 onChange={(next) => set({ text: next })}
               />

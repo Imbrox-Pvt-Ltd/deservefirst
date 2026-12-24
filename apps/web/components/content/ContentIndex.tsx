@@ -110,7 +110,7 @@ export function ContentIndex({
           failed: failed.length,
         }),
         details: failed.map(
-          (entry) => `${nameOf(entry.id)}: ${entry.reason ? t(entry.reason) : entry.message}`,
+          (entry) => t('kit.about', { name: nameOf(entry.id), value: entry.reason ? t(entry.reason) : entry.message }),
         ),
       });
       setRound((current) => current + 1);

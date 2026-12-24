@@ -126,7 +126,8 @@ function recorder(name) {
   return Recorded;
 }
 
-const say = (key, params) => (params && Object.keys(params).length > 0 ? `${key} ${JSON.stringify(params)}` : key);
+// A name with what it is about reads as in English: labels are found by it.
+const say = (key, params) => key === 'kit.about' ? `${params.name}: ${params.value}` : (params && Object.keys(params).length > 0 ? `${key} ${JSON.stringify(params)}` : key);
 const kit = {
   useTranslate: () => say,
   useLocale: () => 'fr-CA',

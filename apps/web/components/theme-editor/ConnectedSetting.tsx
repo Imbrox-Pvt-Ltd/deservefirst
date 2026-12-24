@@ -127,7 +127,7 @@ export function ConnectedSetting({
                 size="slim"
                 disabled={disabled}
                 onClick={onChange}
-                accessibilityLabel={`${t('themes.connect.change')}: ${label}`}
+                accessibilityLabel={t('kit.about', { name: t('themes.connect.change'), value: label })}
               >
                 {t('themes.connect.change')}
               </Button>
@@ -136,7 +136,7 @@ export function ConnectedSetting({
                 variant="tertiary"
                 disabled={disabled}
                 onClick={onDisconnect}
-                accessibilityLabel={`${t('themes.connect.disconnect')}: ${label}`}
+                accessibilityLabel={t('kit.about', { name: t('themes.connect.disconnect'), value: label })}
               >
                 {t('themes.connect.disconnect')}
               </Button>

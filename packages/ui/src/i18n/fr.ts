@@ -913,6 +913,8 @@ export const FR: Catalogue = {
   'kit.banner.success': 'Terminé',
   'kit.banner.warning': 'Avertissement',
   'kit.banner.critical': 'Erreur',
+  'kit.colon': ' :',
+  'kit.about': '{name} : {value}',
   'kit.saveBar.unsaved': 'Modifications non enregistrées',
   'kit.save': 'Enregistrer',
   'kit.discard': 'Annuler les modifications',

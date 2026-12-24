@@ -103,7 +103,7 @@ export function Banner({ tone = 'info', title, onDismiss, action, children }: Ba
             whiteSpace: 'nowrap',
           }}
         >
-          {t(skin.wordKey)}:
+          {t(skin.wordKey)}{t('kit.colon')}
         </span>
       )}
 

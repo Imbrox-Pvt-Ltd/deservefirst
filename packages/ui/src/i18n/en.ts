@@ -1095,6 +1095,8 @@ export const EN: Catalogue = {
   'kit.banner.success': 'Done',
   'kit.banner.warning': 'Warning',
   'kit.banner.critical': 'Error',
+  'kit.colon': ':',
+  'kit.about': '{name}: {value}',
   'kit.saveBar.unsaved': 'Unsaved changes',
   'kit.save': 'Save',
   'kit.discard': 'Discard',

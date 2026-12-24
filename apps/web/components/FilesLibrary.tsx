@@ -199,7 +199,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
               }))}
               appliedFilters={applied.map(({ field }) => ({
                 key: field,
-                label: `${t(`files.filter.${field}`)}: ${t(`files.${field}.${view[field]}`)}`,
+                label: t('kit.about', { name: t(`files.filter.${field}`), value: t(`files.${field}.${view[field]}`) }),
                 onRemove: () => go({ [field]: '' }),
               }))}
               onClearAll={() => go({ query: '', kind: '', size: '', usedIn: '', alt: '' })}
