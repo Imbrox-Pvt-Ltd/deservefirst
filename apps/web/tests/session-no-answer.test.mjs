@@ -57,7 +57,7 @@ for (const [name, make, reason] of [
       savePageRecord('shop', null, { title: 'New' }, null, null),
       saveBlog('shop', null, { title: 'New' }, null),
     ])) {
-      assert.equal(result.reason, reason ?? 'cms.save.unreachable');
+      assert.equal(result.reason, reason ?? 'error.unreachable');
     }
     assert.deepEqual(writes(), []);
   });

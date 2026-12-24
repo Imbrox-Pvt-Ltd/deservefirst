@@ -11,13 +11,14 @@
 /** No answer, or an answer from something in between that is not the API. */
 export class UnreachableError extends Error {
   /** The catalogue key. `message` is the same sentence, already translated. */
-  readonly reason = 'error.unreachable';
+  readonly reason: string;
   /** Kept when something did answer: a 401 is still a 401. */
   readonly status: number | undefined;
-  constructor(message: string, status?: number, options?: ErrorOptions) {
+  constructor(message: string, status?: number, options?: ErrorOptions, reason = 'error.unreachable') {
     super(message, options);
     this.name = 'UnreachableError';
     this.status = status;
+    this.reason = reason;
   }
 }
 
@@ -45,10 +46,19 @@ export function browserLocale(
   );
 }
 
-/** Runs one call and reads its JSON, or throws the sentence above. */
+/** Refused at the door, or never found: what was asked cannot have been done. */
+const NEVER_ARRIVED = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN']);
+
+/**
+ * Runs one call and reads its JSON, or throws the sentence above.
+ *
+ * A write whose answer is lost may have been done all the same. It is never
+ * sent again by itself, and the person is told that it is not known.
+ */
 export async function answerOf<T>(
   send: () => Promise<Response>,
-  say: () => Promise<string>,
+  say: (reason: string) => Promise<string>,
+  writes = false,
 ): Promise<{ response: Response; body: T }> {
   let response: Response | undefined;
   try {
@@ -56,6 +66,8 @@ export async function answerOf<T>(
     return { response, body: (await response.json()) as T };
   } catch (cause) {
     console.error('The API gave no usable answer.', response?.status ?? '', cause);
-    throw new UnreachableError(await say(), response?.status, { cause });
+    const code = (cause as { cause?: { code?: string } } | null)?.cause?.code ?? '';
+    const reason = writes && !NEVER_ARRIVED.has(code) ? 'error.notKnown' : 'error.unreachable';
+    throw new UnreachableError(await say(reason), response?.status, { cause }, reason);
   }
 }

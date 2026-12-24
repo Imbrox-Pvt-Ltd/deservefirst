@@ -569,6 +569,8 @@ export const EN: Catalogue = {
   'error.requestTooLarge': 'That is more than can be sent at once. Shorten it and try again.',
   'error.tooLongToStore': 'One of those texts is too long to save. Shorten it and try again.',
   'error.unreachable': 'The server did not answer. Try again in a moment.',
+  'error.notKnown':
+    'The server did not answer, so it is not known whether this was done. Reload the page to see before you do it again.',
   'stores.none.title': 'You have no store to open yet',
   'stores.none.body': 'Write posts, build pages and choose a design. A new store is private until you open it.',
   'stores.none.create': 'Create store',
@@ -1692,6 +1694,8 @@ export const EN: Catalogue = {
   'files.upload.state.held': 'Waiting for the server. Continues by itself.',
   'files.upload.state.done': 'Uploaded',
   'files.upload.network': 'The server could not be reached. Check your connection, then try again.',
+  'files.upload.notKnown':
+    'The connection was lost at the very end, so it is not known whether this file was stored. Reload the page and look for it before you send it again.',
   'files.upload.cancelled': 'The upload was cancelled.',
   'files.upload.tooMany': 'Only {count} files can be uploaded at once.',
   'files.upload.signedOut': 'Your session has ended. Sign in again.',
@@ -2158,6 +2162,8 @@ export const EN: Catalogue = {
   'themes.upload.refused': 'This theme was not added',
   'themes.error.generic': 'That did not work. Try again.',
   'themes.error.unreachable': 'The server did not answer. Check your connection and try again.',
+  'themes.upload.notKnown':
+    'The connection was lost at the very end, so it is not known whether this theme was added. Reload the page and look for it before you send it again.',
   'themes.error.notFound': 'That theme no longer exists. Reload the page.',
   'themes.error.nameRequired': 'Give the theme a name.',
   'themes.error.nameTooLong': 'A theme name can have at most 50 characters.',
@@ -4146,6 +4152,8 @@ export const EN: Catalogue = {
   'cms.outOfDate.title': 'Saved, but the rest of this screen may be out of date',
   'cms.save.unreachable':
     'The server could not be reached, so this may not have been saved. Everything you typed is still here.',
+  'cms.create.notKnown':
+    'The server did not answer, so it is not known whether this was created. Look in the list in another tab before you try again, or there may be two. Everything you typed is still here.',
   'cms.save.unreadable':
     'The server gave an answer we could not read. You may have been signed out. Everything you typed is still here.',
   'cms.save.signedOut': 'Your session has ended. Sign in again, then come back to this tab. Everything you typed is still here.',

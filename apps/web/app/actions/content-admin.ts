@@ -60,7 +60,10 @@ async function refused(error: unknown): Promise<ContentResult<never>> {
  */
 async function otherStore(handle: string): Promise<ContentResult<never> | null> {
   const read = await readSession();
-  if (read.kind === 'failed') return refused(read.error);
+  // Nothing was sent, so nothing about it is uncertain.
+  if (read.kind === 'failed') {
+    return read.error instanceof ApiError ? refused(read.error) : { ok: false, reason: 'error.unreachable' };
+  }
   const session = read.kind === 'session' ? read.session : null;
   const current = session?.stores.find((store) => store.id === session.storeId);
   return current && current.handle !== handle ? { ok: false, reason: 'cms.save.otherStore' } : null;
