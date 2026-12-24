@@ -6,6 +6,7 @@
  */
 
 export * from './current-addresses';
+export * from './drawing-line';
 export * from './file-delivery';
 export * from './file-service';
 export * from './ports';
