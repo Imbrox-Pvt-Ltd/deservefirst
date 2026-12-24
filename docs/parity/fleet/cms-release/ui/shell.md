@@ -21,7 +21,7 @@ Severity: S1 blocks work, S2 a person notices, S3 detail. "Was" is the state at 
 
 | Ref | Was | Sev | Now |
 |---|---|---|---|
-| P1 P4 P5 | One large title on every page | S2 | Slim row; lists have the title in it, records below it |
+| P1 P4 P5 | One large title on every page | S2 | Slim row; lists have the title in it, also those with a way back; records below it |
 | P2 | Every secondary action was a button | S2 | `moreActions`; on phones the others fold into it |
 | P3 | Previous and next arrows | S3 | Not built. No record page reads its neighbours |
 | P6 | - | S3 | Not built |
@@ -33,7 +33,17 @@ Severity: S1 blocks work, S2 a person notices, S3 detail. "Was" is the state at 
 | L5 | Bulk bar above the table | S2 | In the place of the column heads, last ones under "..." |
 | L7 | A phone scrolled the table sideways | S2 | Rows as a list, still read out as a table |
 | 5.1 | No "Learn more" line | S3 | Not built: there is no help page to lead to |
+| 5.5 | An empty list: small text at the left | S2 | Heading, one line and one button in the middle of the card, one part for all lists; nothing matches has its own words and "Clear". `list-head-and-empty.test.mjs` |
 | 5.4 5.6 5.7 | Dialog without a cross; bar over the whole width; no toast | S2 | Dialog with a cross; floating bar; toast that waits while pointed at |
+
+## Different on purpose
+
+| What | Why |
+|---|---|
+| Field borders are darker than the hairline of the reference | A field must be told from the page by those who see little contrast |
+| Phone fields 40 px high with 16 px text | A thumb, and no zooming |
+| The box that picks all rows has its words beside it on a phone | A line with a box and nothing else says nothing. The reference there: UNVERIFIED |
+| "Hidden" and "Draft" in the info tint | The measure names the tone, not which word has it: UNVERIFIED |
 
 ## Function faults found
 

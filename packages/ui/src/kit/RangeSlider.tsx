@@ -59,7 +59,7 @@ export function RangeSlider({
           value={value}
           disabled={disabled}
           onChange={(event) => onChange(Number(event.target.value))}
-          style={{ flex: 1, accentColor: color('brand') }}
+          style={{ flex: 1, accentColor: color('primary') }}
         />
         {/* The number, not only the position. */}
         <span style={{ minWidth: 48, textAlign: 'end', fontSize: TYPE.bodySm.fontSize, color: color('textSecondary') }}>

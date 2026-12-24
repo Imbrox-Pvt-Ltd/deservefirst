@@ -40,6 +40,33 @@ textarea {
   font-family: inherit;
 }
 
+.df-skip {
+  position: fixed;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 70;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--df-surface);
+  color: var(--df-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.df-skip:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+main:focus {
+  outline: none;
+}
+
+/* A choice of one and a slider take the colour of a tick box. */
+input:is([type='radio'], [type='range']) {
+  accent-color: var(--df-primary);
+}
+
 /* Design-system stylesheet, re-exported so screens import it from
    @deservefirst/ui rather than the vendor package (§8.1). */
 
@@ -127,8 +154,8 @@ textarea {
   width: 24px;
   height: 24px;
   border-radius: 7px;
-  background: linear-gradient(160deg, #5bc17f, #2f9e5e);
-  color: #ffffff;
+  background: var(--df-brand);
+  color: var(--df-text-on-brand);
   font-size: 14px;
   font-weight: 700;
 }
@@ -1841,6 +1868,16 @@ html.df-scheme-dark .dfp-main .df-card {
   max-width: none;
 }
 
+/* Outside a frame there is no sheet whose edges the row could follow. */
+.df-page:not(:is(.df-main, .dfp-main) *) > .df-page__bar {
+  max-width: 1084px;
+  margin-inline: auto;
+}
+
+.df-page--narrow:not(:is(.df-main, .dfp-main) *) > .df-page__bar {
+  max-width: 784px;
+}
+
 /* The slim row at the top of the sheet: the way back and where that leads, or
    the title of a list, and the actions of the screen. */
 .df-page__bar {
@@ -1929,6 +1966,14 @@ html.df-scheme-dark .dfp-main .df-card {
 }
 
 @media (max-width: 600px) {
+  .df-savebar .df-savebar__long {
+    display: none;
+  }
+
+  .df-savebar .df-savebar__short {
+    display: inline;
+  }
+
   .df-page {
     padding-inline: 16px;
   }
@@ -2159,7 +2204,6 @@ html.df-scheme-dark .dfp-main .df-card {
   width: 16px;
   height: 16px;
   margin: 2px 0 0;
-  accent-color: var(--df-brand);
 }
 
 /* Announced, never drawn: what a press in the store picker just did. */
@@ -2800,6 +2844,13 @@ select.df-input {
   border-radius: 4px;
 }
 
+.df-list__empty {
+  display: grid;
+  justify-items: center;
+  padding: 40px 20px;
+  text-align: center;
+}
+
 .df-list__foot {
   padding: 6px 8px;
   border-block-start: 1px solid var(--df-border);
@@ -2879,14 +2930,14 @@ select.df-input {
     color: var(--df-text-secondary);
   }
 
-  /* What state it is in stands beside its name. */
-  .df-main .df-table tbody td:has(.df-status):not(:first-child) {
+  /* A cell that is only a state stands beside the name. */
+  .df-main .df-table tbody td:has(> .df-table__value > .df-status:only-child):not(:first-child) {
     flex: 0 0 auto;
     order: 1;
     margin-inline-start: auto;
   }
 
-  .df-main .df-table td:has(.df-status) .df-table__name {
+  .df-main .df-table td:has(> .df-table__value > .df-status:only-child) .df-table__name {
     display: none;
   }
 
@@ -2926,8 +2977,11 @@ select.df-input {
     width: auto;
   }
 
+  /* An address without a space breaks rather than leave the card. */
   .df-main .df-table__value {
+    min-width: 0;
     max-width: none !important;
+    overflow-wrap: anywhere !important;
   }
 
   /* The column heads are not drawn, but still name each value when it is read
@@ -2941,10 +2995,16 @@ select.df-input {
     clip-path: inset(50%);
   }
 
+  .df-main .df-table thead .df-table__pick {
+    width: auto;
+  }
+
+  /* Said beside the box, or the line would hold a box and nothing else. */
   .df-main .df-table thead .df-table__pick .df-visually-hidden {
     position: static;
     width: auto;
     height: auto;
+    overflow: visible;
     clip-path: none;
   }
 }
@@ -2986,9 +3046,7 @@ select.df-input {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 12px 12px 20px;
-  border-block-end: 1px solid var(--df-border);
-  background: var(--df-surface-secondary);
+  padding: 12px 12px 4px 20px;
 }
 
 .df-modal__head .df-close {
@@ -3011,7 +3069,7 @@ select.df-input {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 20px 20px;
+  padding: 8px 20px 16px;
   font-size: 13px;
   line-height: 20px;
 }
@@ -3021,8 +3079,7 @@ select.df-input {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
-  padding: 12px 20px;
-  border-block-start: 1px solid var(--df-border);
+  padding: 8px 20px 20px;
 }
 
 /* --- what floats over the sheet ----------------------------------------------- */
@@ -3054,6 +3111,10 @@ select.df-input {
   font-size: 13px;
   font-weight: 550;
   line-height: 20px;
+}
+
+.df-savebar__short {
+  display: none;
 }
 
 .df-savebar > :last-child {
@@ -3134,6 +3195,10 @@ select.df-input {
   .df-savebar,
   .df-toasts {
     inset-inline-start: 50%;
+  }
+
+  .df-status {
+    border-radius: 999px;
   }
 
   /* Below 16px a phone zooms the page when a field takes the focus. */
@@ -3347,7 +3412,7 @@ select.df-input {
 .df-settings__whose strong, .df-settings__whose small { display: block; overflow-wrap: anywhere; }
 .df-settings__whose strong { font-weight: 650; }
 .df-settings__whose small { color: var(--df-text-secondary); font-size: 12px; line-height: 18px; }
-.df-settings__initial {
+:is(.df-settings__whose, .df-setrow) > .df-store__avatar {
   flex: 0 0 32px; height: 32px; border-radius: 8px; font-size: 12px;
 }
 .df-settings__row {

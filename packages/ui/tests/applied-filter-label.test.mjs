@@ -105,7 +105,7 @@ test('ListScreen builds chip labels from filterChoices, not from the raw token',
 
   assert.match(
     screen,
-    /appliedFilterLabel\(filter, filterChoices\)/,
+    /appliedFilterLabel\(filter, filterChoices\b/,
     'ListScreen still never asks the chooser for the words the chip should print',
   );
   assert.doesNotMatch(

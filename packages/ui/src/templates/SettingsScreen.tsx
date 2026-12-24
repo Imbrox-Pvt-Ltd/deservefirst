@@ -13,7 +13,7 @@ import { TextField } from '../kit/TextField';
 import { useState, type ReactNode } from 'react';
 
 import { SETTINGS_NAV, SETTINGS_ORG_NAV, type SettingsNavRow } from '../navigation';
-import { initialsOf } from '../components/StoreMenu';
+import { StoreAvatar } from '../components/StoreMenu';
 import { appLink } from '../components/app-link';
 import { Icon, isIconName } from '../components/icons';
 import { useWindowTitle } from '../components/window-title';
@@ -187,15 +187,11 @@ function BackLink({ href, name, narrow = false, onGo }: { href: string; name: st
   );
 }
 
-const Initial = ({ of }: { of: string }) => (
-  <span aria-hidden="true" className="df-store__avatar df-settings__initial">{initialsOf(of)}</span>
-);
-
 /** Whose settings the rows under it are. */
 function RailHeading({ name, line }: { name: string; line?: string }) {
   return (
     <div className="df-settings__whose">
-      <Initial of={name} />
+      <StoreAvatar name={name} />
       <span>
         <strong>{name}</strong>
         {line ? <small>{line}</small> : null}
@@ -283,7 +279,7 @@ export function SettingsRow({
 }) {
   const inside = (
     <>
-      {mark ? <Initial of={mark} /> : null}
+      {mark ? <StoreAvatar name={mark} /> : null}
       <span className="df-setrow__main">
         <span className="df-setrow__name">{name}</span>
         {line ? <span className="df-setrow__line">{line}</span> : null}

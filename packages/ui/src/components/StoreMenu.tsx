@@ -26,11 +26,18 @@ export interface FrameStore {
 const RECENT = 5;
 
 /** Two letters, and the number a name ends in. */
-export function initialsOf(name: string): string {
+function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '?';
   if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
   return words.map((word) => word[0]!).join('').toUpperCase().slice(0, 3);
+}
+
+/** A store's picture until it has one of its own: the letters of its name. */
+export function StoreAvatar({ name, small = false }: { readonly name: string; readonly small?: boolean }) {
+  return (
+    <span className={`df-store__avatar${small ? ' df-store__avatar--sm' : ''}`} aria-hidden="true">{initialsOf(name)}</span>
+  );
 }
 
 export function StoreMenu({ store, stores, below = false, onNavigate, onSwitchStore, onSignOut }: {
@@ -64,7 +71,7 @@ export function StoreMenu({ store, stores, below = false, onNavigate, onSwitchSt
         title={store.name}
         onClick={() => setOpen((now) => !now)}
       >
-        <span className="df-store__avatar" aria-hidden="true">{initialsOf(store.name)}</span>
+        <StoreAvatar name={store.name} />
         <span className="df-store__name">{store.name}</span>
       </button>
 
@@ -81,7 +88,7 @@ export function StoreMenu({ store, stores, below = false, onNavigate, onSwitchSt
                 if (entry.handle !== store.handle) onSwitchStore(entry.handle);
               })}
             >
-              <span className="df-store__avatar df-store__avatar--sm" aria-hidden="true">{initialsOf(entry.name)}</span>
+              <StoreAvatar name={entry.name} small />
               <span className="df-storemenu__name">{entry.name}</span>
               {entry.handle === store.handle ? <span className="df-menu__tick"><Icon name="check" size={16} /></span> : null}
             </button>

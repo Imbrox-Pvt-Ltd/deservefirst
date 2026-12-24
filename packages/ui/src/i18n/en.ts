@@ -14,6 +14,7 @@ import type { Catalogue } from './translate';
 export const EN: Catalogue = {
   // Lists — shared chrome
   'list.empty': 'No {plural} yet.',
+  'list.empty.description': 'Your {plural} will show here.',
   'list.empty.filtered': 'No {plural} match these filters.',
   'list.filters.clear': 'Clear filters',
   'list.search': 'Search {plural}',
@@ -1128,6 +1129,7 @@ export const EN: Catalogue = {
   'kit.banner.critical': 'Error',
   'kit.colon': ':',
   'kit.about': '{name}: {value}',
+  'kit.saveBar.short': 'Unsaved',
   'kit.saveBar.unsaved': 'Unsaved changes',
   'kit.save': 'Save',
   'kit.discard': 'Discard',
@@ -1175,6 +1177,7 @@ export const EN: Catalogue = {
   'chrome.alerts.noneUnread': 'Nothing unread',
   'chrome.alerts.new': 'Not read',
   'chrome.fold': 'Collapse navigation',
+  'chrome.skip': 'Skip to content',
   'chrome.unfold': 'Expand navigation',
   'chrome.navPhone': 'Shortcuts',
   'chrome.more': 'More',

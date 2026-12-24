@@ -74,6 +74,7 @@ export function Dashboard({ handle, storeName, widgets: given, titleKey, subtitl
   return (
     <Page
       title={titleKey ? t(titleKey) : t('page.storeHome.welcome', { name: storeName ?? handle })}
+      windowTitle={titleKey ? undefined : t('nav.store.home')}
       subtitle={subtitleKey ? t(subtitleKey) : undefined}
     >
       <BlockStack gap="400">
@@ -222,7 +223,13 @@ function Widget({ widget, onOpen }: { widget: DashboardWidgetDto; onOpen?: () =>
           {onOpen ? (
             <Box paddingBlockStart="100">
               <Text as="span" variant="bodySm">
-                <button type="button" className="df-widget-link" onClick={onOpen}>
+                {/* Seven of them stand side by side, so each says what it opens. */}
+                <button
+                  type="button"
+                  className="df-widget-link"
+                  aria-label={t('kit.about', { name: t('dashboard.view'), value: cardWords(t, widget, 'label') })}
+                  onClick={onOpen}
+                >
                   {t('dashboard.view')}
                 </button>
               </Text>
