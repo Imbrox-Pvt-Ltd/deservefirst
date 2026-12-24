@@ -41,6 +41,9 @@ export interface PackageProblem {
   readonly reason: string;
   /** What the person holding this archive should do about it. */
   readonly suggestion: string;
+  /** The reason as a catalogue key, when it has one. */
+  readonly key?: string;
+  readonly params?: Readonly<Record<string, string>>;
 }
 
 export interface PackageResult {

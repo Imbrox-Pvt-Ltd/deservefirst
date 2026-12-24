@@ -68,6 +68,7 @@ export type ThemeCheckJob = {
       readonly kind: 'publish-check';
       readonly files: readonly { readonly path: string; readonly contents: string }[];
       readonly theme: { readonly id: string; readonly versionRef: string };
+      readonly whole: boolean;
     }
 );
 

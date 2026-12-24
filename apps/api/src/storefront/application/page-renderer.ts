@@ -26,8 +26,10 @@ import {
 } from '../domain/template-resolution';
 import { themeSettingsSchema } from '../domain/editor-documents';
 import { resolveFontSettings } from '../domain/font-handle';
+import { placeOf, type ThemeProblem } from '../domain/theme-problem';
 import type { ThemeSource } from '../domain/theme-source';
-import { RenderAllocationRefused, RenderBudgetExhausted, compatMap, resolveColorSettings, type ThemeEngine } from '../engine';
+import { RenderAllocationRefused, RenderBudgetExhausted, compatMap, problemOf, resolveColorSettings, type ThemeEngine } from '../engine';
+import { escapeHtml } from '../engine/markup';
 import { resolveLinkSettings } from '../domain/internal-links';
 import { withoutUnavailableLinks, type StorefrontSurface } from '../domain/storefront-surface';
 import {
@@ -54,6 +56,8 @@ export interface SectionFailure {
   readonly sectionId: string;
   readonly sectionType: string;
   readonly message: string;
+  /** The file and line, and the reason in words anybody may be shown. */
+  readonly problem?: ThemeProblem;
 }
 
 export interface RenderedPage {
@@ -63,6 +67,8 @@ export interface RenderedPage {
   readonly considered: readonly string[];
   readonly missingSuffix?: string;
   readonly failures: readonly SectionFailure[];
+  /** In the editor: what is said in place of each part that could not be shown. */
+  readonly notices?: readonly ThemeProblem[];
 }
 
 /** The longest page, in characters, that is copied from the thread that rendered it. */
@@ -141,6 +147,9 @@ function blockSettings(schema: unknown): SectionMeta['blocks'] {
   );
 }
 
+const isEditing = (scope: Record<string, unknown>): boolean =>
+  (scope.request as { design_mode?: unknown } | undefined)?.design_mode === true;
+
 export class PageRenderer {
   constructor(
     private readonly engine: ThemeEngine,
@@ -168,6 +177,10 @@ export class PageRenderer {
    * the four sections on a page.
    */
   private readonly defaults = new Map<string, SectionMeta>();
+
+  /** Whether this page is the editor's preview, and what it could not show there. */
+  private editing = false;
+  private readonly notices: ThemeProblem[] = [];
 
   /**
    * Whether this page has already been cut off by the render ceiling.
@@ -266,6 +279,7 @@ export class PageRenderer {
 
   async render(asked: PageRequest): Promise<RenderedPage> {
     const request = { ...asked, scope: await this.withThemeFiles(asked.scope) };
+    this.editing = isEditing(asked.scope);
     const available = await this.source.manifest();
     const choice = resolveTemplate(
       { pageType: request.pageType, suffix: request.suffix ?? null, type: request.type ?? null },
@@ -437,7 +451,7 @@ export class PageRenderer {
   ): Promise<string> {
     const rendered: string[] = [];
     // Only the editor needs to know which markup is which block.
-    const editing = (scope.request as { design_mode?: unknown } | undefined)?.design_mode === true;
+    const editing = isEditing(scope);
 
     // All of them first, so that what they name is read in one go.
     const values = new SettingValues(scope, this.engine.escaped);
@@ -588,8 +602,11 @@ export class PageRenderer {
       if (error instanceof RenderBudgetExhausted) this.exhausted = true;
 
       const message = (error as Error).message.split('\n')[0] ?? 'unknown error';
-      failures.push({ sectionId: section.id, sectionType: section.type, message });
+      const problem = problemOf(error, file);
+      failures.push({ sectionId: section.id, sectionType: section.type, message, problem });
 
+      // Whoever is arranging the page is told, where the section would be. A visitor never is.
+      if (this.editing) return problemNotice(problem, this.notices.push(problem) - 1);
       return this.options.explainFailures
         // slow-pattern: one line of an error, on a render thread that is stopped when it takes too long.
         ? `<!-- section "${section.type}" failed to render: ${message.replace(/--+>/g, '')} -->`
@@ -608,8 +625,21 @@ export class PageRenderer {
       considered: choice.considered,
       ...(choice.missingSuffix ? { missingSuffix: choice.missingSuffix } : {}),
       failures,
+      ...(this.editing ? { notices: this.notices } : {}),
     };
   }
+}
+
+/**
+ * Stands in the editor's preview for what could not be shown. The words are
+ * put into the editor's own language there; these are for a page without it.
+ */
+function problemNotice(problem: ThemeProblem, at: number): string {
+  return (
+    `<div data-theme-problem="${at}" role="note" style="box-sizing:border-box;margin:8px;padding:12px 16px;border:2px dashed #8e1f0b;` +
+    'border-radius:8px;background:#fee9e8;color:#5f1412;font:14px/1.5 system-ui,sans-serif;overflow-wrap:anywhere">' +
+    `${escapeHtml(`${placeOf(problem)}: ${problem.reason}`)}</div>`
+  );
 }
 
 /** An id from a theme file, as the value of an attribute. */

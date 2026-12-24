@@ -18,5 +18,7 @@ export interface ThemeChecks {
   publish(
     theme: { readonly id: string; readonly versionRef: string },
     files: readonly { path: string; contents: string }[],
+    /** Whether every file is read as well, for a theme that is about to go live. */
+    whole: boolean,
   ): Promise<PreflightResult> | null;
 }

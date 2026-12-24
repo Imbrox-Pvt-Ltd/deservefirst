@@ -12,8 +12,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { FOLLOWED_REFERENCES } from '@deservefirst/contracts';
-import { EmptyState, RADIUS, Spinner, Text, color, useTranslate } from '@deservefirst/ui';
+import { Banner, EmptyState, RADIUS, Spinner, Text, color, useTranslate } from '@deservefirst/ui';
 
+import { problemText } from '../../lib/theme-messages';
 import type { Selection } from './types';
 
 export interface PreviewTarget {
@@ -22,6 +23,15 @@ export interface PreviewTarget {
   readonly previewable: boolean;
   /** Visitors cannot open the record shown: a draft, or a post still to come. */
   readonly hidden?: boolean;
+}
+
+/** One part of the page that cannot be shown, as the page reports it. */
+interface PreviewProblem {
+  readonly file: string;
+  readonly line: number | null;
+  readonly reason: string;
+  readonly key: string;
+  readonly params: Readonly<Record<string, string>>;
 }
 
 const PHONE_WIDTH = 390;
@@ -48,6 +58,7 @@ export function PreviewPane({
   const t = useTranslate();
   const frame = useRef<HTMLIFrameElement>(null);
   const [cut, setCut] = useState(false);
+  const [problems, setProblems] = useState<readonly string[]>([]);
   const chosen = useRef(selection);
   chosen.current = selection;
 
@@ -72,17 +83,35 @@ export function PreviewPane({
         sectionId?: string;
         blockId?: string | null;
         referencesCut?: boolean;
+        problems?: readonly PreviewProblem[];
       } | null;
       if (data?.source !== 'theme-preview') return;
       if (data.type === 'ready') {
         point();
         setCut(data.referencesCut === true);
+        const told = (data.problems ?? []).map(({ file, line, reason, key, params }) =>
+          problemText(t, { detail: reason, pointer: line === null ? file : `${file}:${line}`, reason: key, params }),
+        );
+        setProblems(told);
+        // In place of each part, in the language of whoever is editing.
+        if (preview.url && told.length > 0) {
+          frame.current.contentWindow?.postMessage(
+            { source: 'theme-editor', notices: told.map((what) => t('themes.editor.partBroken', { what })) },
+            new URL(preview.url).origin,
+          );
+        }
       }
       if (data.type === 'select' && data.sectionId) onPick(data.sectionId, data.blockId ?? null);
     };
     window.addEventListener('message', listen);
     return () => window.removeEventListener('message', listen);
-  }, [onPick, point]);
+  }, [onPick, point, preview.url, t]);
+
+  // The first page is drawn with the editor and may have reported before anything here listened.
+  useEffect(() => {
+    if (!preview.url) return;
+    frame.current?.contentWindow?.postMessage({ source: 'theme-editor', type: 'ask' }, new URL(preview.url).origin);
+  }, [preview.url]);
 
   if (!preview.url) {
     return preview.needs ? (
@@ -117,6 +146,17 @@ export function PreviewPane({
           </p>
         ) : null}
       </div>
+      {problems.length > 0 ? (
+        <div style={{ padding: '0 0 8px', maxHeight: 180, overflowY: 'auto' }}>
+          <Banner tone="critical" title={t('themes.editor.partsBroken')}>
+            {[...new Set(problems)].map((what) => (
+              <Text as="p" variant="bodySm" breakWord key={what}>
+                {what}
+              </Text>
+            ))}
+          </Banner>
+        </div>
+      ) : null}
       {busy ? (
         <div style={{ position: 'absolute', top: 12, insetInlineEnd: 12, zIndex: 2 }}>
           <Spinner accessibilityLabel={t('themes.editor.updatingPreview')} size="small" />

@@ -15,6 +15,7 @@
  * Layer: engine (infrastructure).
  */
 
+import { readThemeProblem, type ThemeProblem } from '../domain/theme-problem';
 import { Liquid } from 'liquidjs';
 
 import { writtenMoment } from '../domain/store-moment';
@@ -794,6 +795,15 @@ class ThemeEngineCore {
     return Boolean((this.liquid.tags as Record<string, unknown>)[name]);
   }
 
+  problemIn(file: string, source: string): ThemeProblem | null {
+    try {
+      this.liquid.parse(source);
+      return null;
+    } catch (error) {
+      return problemOf(error, file);
+    }
+  }
+
   /**
    * What one template reaches for.
    *
@@ -1184,6 +1194,10 @@ class LiquidThemeEngine implements ThemeEngine {
     return this.sync().analyse(file, source);
   }
 
+  problemIn(file: string, source: string): ThemeProblem | null {
+    return this.sync().problemIn(file, source);
+  }
+
   /**
    * The ceiling, as liquidjs's render options want it.
    *
@@ -1258,6 +1272,16 @@ class LiquidThemeEngine implements ThemeEngine {
       }),
     );
   }
+}
+
+/** What an error of the parser or of a render says about the theme. */
+export function problemOf(error: unknown, file: string): ThemeProblem {
+  let unreadable = false;
+  // A broken snippet arrives inside the error of the section that asked for it.
+  for (let at = error as { name?: unknown; originalError?: unknown } | undefined; at; at = at.originalError as typeof at) {
+    unreadable ||= at.name === 'ParseError' || at.name === 'TokenizationError';
+  }
+  return readThemeProblem(error instanceof Error ? error.message : String(error), file, unreadable);
 }
 
 /**

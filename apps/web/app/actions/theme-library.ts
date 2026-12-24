@@ -11,7 +11,7 @@
 
 import { revalidatePath } from 'next/cache';
 
-import { ApiError, apiFetch } from '../../lib/api';
+import { ApiError, apiFetch, type ApiProblem } from '../../lib/api';
 import { currentSession } from '../../lib/stores';
 import type { SectionSchemaSummary, EditorSection } from '../../components/theme-editor/types';
 
@@ -20,7 +20,10 @@ export interface ThemeResult<T = unknown> {
   readonly data?: T;
   readonly code?: string;
   readonly error?: string;
-  readonly problems?: readonly { readonly detail: string; readonly pointer?: string }[];
+  /** A catalogue key for the refusal itself, with what fills it in. */
+  readonly reason?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
+  readonly problems?: readonly ApiProblem[];
 }
 
 async function attempt<T>(work: () => Promise<{ data: T }>): Promise<ThemeResult<T>> {
@@ -28,7 +31,8 @@ async function attempt<T>(work: () => Promise<{ data: T }>): Promise<ThemeResult
     return { ok: true, data: (await work()).data };
   } catch (error) {
     if (error instanceof ApiError) {
-      return { ok: false, code: error.code, error: error.message, problems: error.problems };
+      const { code, message, reason, params, problems } = error;
+      return { ok: false, code, error: message, reason, params, problems };
     }
     return { ok: false, code: 'unreachable' };
   }
@@ -61,11 +65,12 @@ export async function deleteTheme(handle: string, themeId: string): Promise<Them
   return result;
 }
 
-export async function publishThemeLive(handle: string, themeId: string): Promise<ThemeResult> {
+/** `acceptErrors`: whoever publishes was shown the files with errors, and goes on. */
+export async function publishThemeLive(handle: string, themeId: string, acceptErrors = false): Promise<ThemeResult> {
   const result = await attempt(() =>
     apiFetch<unknown>('/storefront/editor/publish', {
       method: 'POST',
-      body: JSON.stringify({ themeId }),
+      body: JSON.stringify({ themeId, ...(acceptErrors ? { acceptErrors } : {}) }),
     }),
   );
   if (result.ok) revalidatePath(`/store/${handle}/themes`);

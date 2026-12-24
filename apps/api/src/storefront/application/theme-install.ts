@@ -28,6 +28,7 @@ import {
   formatFindings,
   hasBlockingFinding,
   lintTemplate,
+  placeOf,
   readThemePackage,
   schemaProblemsInTheme,
   themeNameFrom,
@@ -39,6 +40,7 @@ import {
 } from '../domain';
 import type { ThemeVersionStore } from './publish-service';
 import type { ThemeChecks } from './theme-checks';
+import { isRead, themeProblems } from './theme-syntax';
 
 export interface InstalledTheme {
   readonly themeId: string;
@@ -209,6 +211,11 @@ export class ThemeInstallService {
    * Schema errors refuse, like a lint error. **B82-044**: until this ran,
    * `assertSchemaValid` had no production caller and a theme with a nameless
    * section or a `<script>` wrapper installed as though it were fine.
+   *
+   * A file nobody can read refuses as well, as the reference product refuses to
+   * save one: its section would vanish from the page without a word. A filter or
+   * a tag this platform does not have is told and let through, since the rest of
+   * a theme from elsewhere still works.
    */
   check(
     files: readonly PackagedFile[],
@@ -246,10 +253,40 @@ export class ThemeInstallService {
       );
     }
 
-    const findings = liquid.flatMap((file) => {
-      entering(file.path);
-      return lintTemplate(file.path, file.contents);
-    });
+    const read = files.filter((file) => isRead(file.path));
+    const problems = themeProblems(read.map(({ path, contents }) => ({ path, contents: String(contents) })), entering);
+    const unreadable = problems.filter(({ kind }) => kind === 'syntax');
+    if (unreadable.length > 0) {
+      throw new ThemeInstallError(
+        'will-not-run',
+        `This theme has ${unreadable.length} file${unreadable.length === 1 ? '' : 's'} that cannot be read, ` +
+          'and what they show would be missing from its pages.',
+        unreadable.map((problem) => ({
+          path: placeOf(problem),
+          reason: problem.reason,
+          suggestion: '',
+          key: problem.key,
+          params: problem.params,
+        })),
+      );
+    }
+
+    const findings: TemplateFinding[] = [
+      ...problems.map((problem) => ({
+        file: problem.file,
+        line: problem.line ?? 1,
+        rule: 'unsupported-name',
+        severity: 'warning' as const,
+        message: `Shows nothing: ${problem.reason}.`,
+        suggestion: 'Remove it, or do without the part that uses it.',
+        key: problem.key,
+        params: problem.params,
+      })),
+      ...liquid.flatMap((file) => {
+        entering(file.path);
+        return lintTemplate(file.path, file.contents);
+      }),
+    ];
 
     const schemaProblems = schemaProblemsInTheme(files);
     if (schemaProblems.length > 0) {

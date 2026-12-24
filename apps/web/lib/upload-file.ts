@@ -39,11 +39,20 @@ export function uploadFileBytes(upload: UploadRequest): Promise<MediaResult<File
   });
 }
 
+/** What the check noted in a theme it took. With a key it says which part shows nothing. */
+export interface ThemeWarning {
+  readonly file: string;
+  readonly line: number;
+  readonly message: string;
+  readonly key?: string;
+  readonly params?: Readonly<Record<string, string>>;
+}
+
 /** Adds a theme archive to the drafts. The first error sums up; the rest are each problem found. */
 export async function uploadThemeArchive(
   upload: Pick<UploadRequest, 'handle' | 'file' | 'onProgress'>,
-): Promise<ThemeResult<{ name: string; fileCount: number; warnings: readonly unknown[] }> & ThemeRefusal> {
-  const answer = await send<{ name: string; fileCount: number; warnings: readonly unknown[] }>(
+): Promise<ThemeResult<{ name: string; fileCount: number; warnings: readonly ThemeWarning[] }> & ThemeRefusal> {
+  const answer = await send<{ name: string; fileCount: number; warnings: readonly ThemeWarning[] }>(
     `/uploads/${encodeURIComponent(upload.handle)}/theme`,
     upload,
   );

@@ -22,5 +22,6 @@ export type { FilterArgs, FilterDefinition, FilterGroup, ThemeEngine } from './t
 export { FILTER_GROUPS, allFilters, handleize } from './filters';
 export { imageUrl } from './filters/url';
 export { compatMap } from './compat';
+export { problemOf } from './liquid';
 export { attributes, escapeHtml, isSafeAttribute, safeUrl } from './markup';
 export { ColorValue, resolveColorSettings } from '../domain/color-value';

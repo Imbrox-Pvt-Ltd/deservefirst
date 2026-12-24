@@ -193,7 +193,7 @@ import {
   imageUrl,
 } from '../engine';
 import { SETTING_RECORDS, SettingRecords } from '../application/setting-records';
-import { contentTypeDrop, entryLoaders, metaobjectsDrop, referenceBudget, resolveLinkSettings } from '../domain';
+import { contentTypeDrop, entryLoaders, metaobjectsDrop, referenceBudget, resolveLinkSettings, type ThemeProblem } from '../domain';
 import { randomUUID } from 'node:crypto';
 
 import { contentTypePath } from '@deservefirst/contracts';
@@ -237,6 +237,8 @@ export interface StorefrontResponse {
   readonly cacheVary?: readonly string[];
   /** The theme asked for more entries and files than a page may show. Editor only. */
   readonly referencesCut?: boolean;
+  /** What of the theme could not be shown. Editor only. */
+  readonly problems?: readonly ThemeProblem[];
   /**
    * The nonce in this response, for the cache to swap out before storing.
    *
@@ -1280,6 +1282,7 @@ export class StorefrontHandler {
               preview,
               nonce: response.nonce ?? null,
               referencesCut: response.referencesCut ?? false,
+              problems: response.problems,
               sectionIdPrefix: (await this.foreignNames(store)).wrapper
                 ? (this.options.sectionIdPrefix ?? '')
                 : 'section-',
@@ -2762,6 +2765,7 @@ export class StorefrontHandler {
       cacheVary: varyKeys,
       nonce,
       ...(input.designMode && references.cut ? { referencesCut: true } : {}),
+      ...(page.notices ? { problems: page.notices } : {}),
     };
   }
 
