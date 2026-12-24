@@ -45,11 +45,15 @@ const textOf = (value: unknown): string | null =>
   value === null || value === undefined || String(value).trim() === '' ? null : String(value);
 
 export class SqlStaffAccessRepository {
-  constructor(private readonly query: Query) {}
+  constructor(
+    private readonly query: Query,
+    /** Everything a store's role may hold, as the installed modules declare it. */
+    private readonly storePermissions: () => readonly string[],
+  ) {}
 
   /** Reads alone, for a screen. */
   records(organizationId: OrganizationId): StaffRecords {
-    return new OrganizationRecords(this.query, organizationId);
+    return new OrganizationRecords(this.query, organizationId, this.storePermissions);
   }
 
   exclusively<T>(
@@ -61,7 +65,7 @@ export class SqlStaffAccessRepository {
         .table('organizations', { scope: 'none' })
         .where('id', organizationId)
         .update({ updated_at: now() });
-      return body(new OrganizationRecords(tx, organizationId));
+      return body(new OrganizationRecords(tx, organizationId, this.storePermissions));
     });
   }
 
@@ -101,6 +105,7 @@ class OrganizationRecords implements StaffRecords {
   constructor(
     private readonly query: Query,
     private readonly organizationId: OrganizationId,
+    private readonly storePermissions: () => readonly string[],
   ) {}
 
   private ours(table: string, alias?: string) {
@@ -221,7 +226,12 @@ class OrganizationRecords implements StaffRecords {
     const used = new Set(rows.map((row) => String(row.handle ?? '')));
     const unused = READY_MADE_ROLES.filter(
       (role) => !used.has(presetHandle(role.preset)) && !roles.has(role.name.toLowerCase()),
-    ).map((role) => ({ ...role, id: notStoredId(role.preset), system: false }));
+    ).map((role) => ({
+      ...role,
+      permissions: role.permissions === 'store' ? this.storePermissions() : role.permissions,
+      id: notStoredId(role.preset),
+      system: false,
+    }));
     return [...unused, ...roles.values()];
   }
 
@@ -375,7 +385,7 @@ class OrganizationRecords implements StaffRecords {
       .join('users', compare(col('u.id'), '=', col('m.user_id')), 'u')
       // LEFT: an invitation outlives whoever sent it.
       .leftJoin('users', compare(col('i.id'), '=', col('m.invited_by')), 'i')
-      .whereCondition(inList(col('m.status'), ['pending', 'revoked']))
+      .whereCondition(inList(col('m.status'), ['pending', 'undelivered', 'revoked']))
       .whereNull('m.deleted_at')
       .orderBy('m.created_at', 'DESC')
       .get();
@@ -391,14 +401,15 @@ class OrganizationRecords implements StaffRecords {
         continue;
       }
       const userId = String(row.user_id);
-      const status = row.status === 'pending' ? 'pending' : 'revoked';
-      const role = status === 'pending' ? roles.find((held) => held.userId === userId) : undefined;
+      const status = row.status as InvitationMember['status'];
+      const role = status === 'revoked' ? undefined : roles.find((held) => held.userId === userId);
       list.set(key, {
         membershipId: String(row.membership_id),
         userId,
         email: String(row.email ?? ''),
         name: fullName({ firstName: row.first_name, lastName: row.last_name }),
         status,
+        roleId: role?.roleId ?? null,
         roleName: role?.name ?? null,
         rolePreset: role?.preset ?? null,
         roleSystem: role?.system ?? false,
@@ -414,19 +425,21 @@ class OrganizationRecords implements StaffRecords {
   }
 
   /** Closes the invitation, everything it promised, and the link itself. */
-  async closeInvitation(membershipId: string): Promise<void> {
+  async closeInvitation(membershipId: string, as: 'revoked' | 'undelivered' = 'revoked'): Promise<void> {
     const row = await this.ours('memberships')
       .select('user_id', 'invitation_id')
       .where('id', membershipId)
       .first();
     if (!row) return;
     const link = textOf(row.invitation_id);
-    const seats = this.ours('memberships').where('status', 'pending');
+    const seats = this.ours('memberships').whereIn('status', ['pending', 'undelivered']);
     if (link) seats.where('invitation_id', link);
     else seats.where('id', membershipId);
-    await seats.update({ status: 'revoked', updated_at: now(), version: add(col('version'), 1) });
-    // Somebody still waiting to join holds no other role here.
-    await this.clearRoles(String(row.user_id), 'everywhere');
+    await seats.update({ status: as, updated_at: now(), version: add(col('version'), 1) });
+    // Somebody still waiting to join holds no other role here. One whose email
+    // came back keeps it beside the closed seats, where it grants nothing, so
+    // that sending again gives what was meant the first time.
+    if (as === 'revoked') await this.clearRoles(String(row.user_id), 'everywhere');
     if (link) {
       await this.query
         .table('verification_tokens', { scope: 'none' })
@@ -434,6 +447,14 @@ class OrganizationRecords implements StaffRecords {
         .where('status', 'pending')
         .update({ status: 'revoked' });
     }
+  }
+
+  /** An invitation that never arrived, replaced by one that was sent since. */
+  async replaceUndelivered(userId: string): Promise<void> {
+    await this.ours('memberships')
+      .where('user_id', userId)
+      .where('status', 'undelivered')
+      .update({ status: 'revoked', deleted_at: now(), updated_at: now() });
   }
 
   async saveLink(link: {

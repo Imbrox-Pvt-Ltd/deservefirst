@@ -26,7 +26,7 @@
  * Layer: application.
  */
 
-import { branding } from '@deservefirst/config';
+import { branding, publicContact } from '@deservefirst/config';
 
 import { escapeHtml } from '../engine';
 import { shopperMessage } from './shopper-messages';
@@ -80,8 +80,9 @@ export interface PlatformPageOptions {
  */
 export function renderStoreNotFoundPage(options: PlatformPageOptions = {}): string {
   const platform = escapeHtml(branding.platformName);
-  const marketing = escapeHtml(`https://${branding.domains.marketing}`);
-  const support = escapeHtml(branding.supportEmail);
+  const contact = publicContact(process.env);
+  const site = contact.site && escapeHtml(contact.site);
+  const support = contact.support && escapeHtml(contact.support);
   const host = options.host ? escapeHtml(options.host) : null;
   const locale = options.locale ?? '';
   const t = (key: string, values: Readonly<Record<string, string | number>> = {}): string =>
@@ -99,6 +100,11 @@ export function renderStoreNotFoundPage(options: PlatformPageOptions = {}): stri
   const tWithHost = (key: string): string =>
     shopperMessage(locale, key, { host: `<code>${escapeHtml(options.host ?? '')}</code>` });
   const lang = escapeHtml((locale === '' ? 'en' : locale).toLowerCase());
+  const about = site
+    ? `<div class="actions">
+    <a class="button" href="${site}">${t('store.notFound.about', { platform: branding.platformName })}</a>
+  </div>`
+    : '';
 
   return `<!doctype html>
 <html lang="${lang}">
@@ -127,7 +133,6 @@ ${options.reason === 'unavailable' ? '' : '<meta name="robots" content="noindex,
     display: inline-block; padding: 0.6rem 1.1rem; border-radius: 8px; text-decoration: none;
     background: #1a1a1a; color: #fff; font-weight: 500;
   }
-  a.quiet { color: #565656; text-decoration: underline; align-self: center; }
   footer { margin-top: 2rem; font-size: 0.875rem; color: #767676; }
   footer a { color: inherit; }
   @media (prefers-color-scheme: dark) {
@@ -135,7 +140,7 @@ ${options.reason === 'unavailable' ? '' : '<meta name="robots" content="noindex,
     p { color: #a8a8a8; }
     code { background: rgba(255,255,255,0.1); }
     a.button { background: #f2f2f2; color: #141414; }
-    a.quiet, footer { color: #a8a8a8; }
+    footer { color: #a8a8a8; }
   }
 </style>
 </head>
@@ -152,20 +157,19 @@ ${options.reason === 'unavailable' ? '' : '<meta name="robots" content="noindex,
       ? `<h1>${t('store.noTheme.heading')}</h1>
   ${host ? `<p>${tWithHost('store.noTheme.host')}</p>` : ''}
   <p>${t('store.noTheme.body')}</p>
-  <div class="actions">
-    <a class="button" href="${marketing}">${t('store.notFound.about', { platform: branding.platformName })}</a>
-  </div>`
+  ${about}`
       : `<h1>${t('store.notFound.heading')}</h1>
   ${host ? `<p>${tWithHost('store.notFound.host')}</p>` : ''}
   <p>${t('store.notFound.body')}</p>
-  <div class="actions">
-    <a class="button" href="${marketing}">${t('store.notFound.about', { platform: branding.platformName })}</a>
-    <a class="quiet" href="${marketing}/start">${t('store.notFound.start')}</a>
-  </div>`
+  ${about}`
   }
-  <footer>
+  ${
+    support
+      ? `<footer>
     ${t('store.footer', { platform: branding.platformName })} <a href="mailto:${support}">${support}</a>
-  </footer>
+  </footer>`
+      : ''
+  }
 </main>
 </body>
 </html>

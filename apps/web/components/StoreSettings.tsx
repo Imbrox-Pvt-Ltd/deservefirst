@@ -97,7 +97,7 @@ export interface StoreSettingsProps {
   readonly customData?: CustomData;
   readonly domains: readonly DomainDto[];
   /** The hostname this store always answers on, whatever else is connected. */
-  readonly platformHost: string;
+  readonly platformHost: string | null;
   /** Shown under the store name in the rail, as the reference does. */
   readonly storeDomain?: string;
   readonly hiddenSections: readonly string[];
@@ -106,8 +106,8 @@ export interface StoreSettingsProps {
   /** The store record's own fields. Null when the read failed. */
   readonly profile: StoreProfileDto | null;
   readonly canManageSettings: boolean;
-  /** Policies are content, so they follow the content permission, not settings. */
-  readonly canManageContent: boolean;
+  /** A policy is public as soon as it is saved, so writing one is publishing. */
+  readonly canPublishContent: boolean;
   /** Locations belong to inventory, and follow its permission. */
   readonly canManageInventory: boolean;
 }
@@ -174,7 +174,7 @@ export function StoreSettings({
   sells,
   profile,
   canManageSettings,
-  canManageContent,
+  canPublishContent,
   canManageInventory,
 }: StoreSettingsProps) {
   const router = useRouter();
@@ -313,7 +313,7 @@ export function StoreSettings({
           policies={policies.filter(
             (policy) => sells || policy.published || !SELLING_POLICIES.has(policy.policyType),
           )}
-          canManage={canManageContent}
+          canManage={canPublishContent}
         />
       ) : null}
 

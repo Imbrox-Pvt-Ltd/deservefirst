@@ -34,7 +34,7 @@ export default async function BlogsPage({
       contentRights(),
     ]);
 
-    return <BlogsList handle={handle} blogs={response.data} canManage={rights.manage} now={Date.now()} />;
+    return <BlogsList handle={handle} blogs={response.data} canManage={rights.publish} now={Date.now()} />;
   } catch (error) {
     return (
       <ErrorState

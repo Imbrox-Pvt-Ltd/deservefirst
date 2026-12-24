@@ -73,7 +73,7 @@ export function AcceptInvitation({
       const joined = await form.ask(() =>
         joinByInvitation({ token, ...(needsPassword ? { password, firstName, lastName } : {}) }),
       );
-      if (joined) router.push('/lookup');
+      if (joined) router.replace(email ? `/lookup?email=${encodeURIComponent(email)}` : '/lookup');
     });
 
   return (

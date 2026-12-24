@@ -77,6 +77,7 @@ const NO_CONTENT: Partial<StorefrontData> = {
   referencedPages: async () => [],
   referencedArticles: async () => [],
   referencedBlogs: async () => [],
+  nextVisibleAt: none,
 };
 
 const NOTHING: StorefrontSurface = {
@@ -114,8 +115,8 @@ export function dataForSurface(data: StorefrontData, surface: StorefrontSurface)
     ...(surface.cart
       ? {}
       : { draftRequest: async () => ({ items: [], currency: (await data.shop()).currency }) }),
-    search: async (terms, limit) => {
-      const found = await data.search(terms, limit, kinds);
+    search: async (terms, limit, _kinds, locales) => {
+      const found = await data.search(terms, limit, kinds, locales);
       // Filtered again here: a source that ignores `kinds` must not leak.
       return {
         products: surface.catalog ? found.products : [],

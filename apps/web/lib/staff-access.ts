@@ -39,7 +39,8 @@ export interface StaffInvitationDto {
   readonly membershipId: string;
   readonly email: string;
   readonly name: string | null;
-  readonly status: 'pending' | 'revoked';
+  /** `undelivered`: the address refused the email. */
+  readonly status: 'pending' | 'undelivered' | 'revoked';
   readonly roleName: string | null;
   readonly rolePreset: string | null;
   readonly roleSystem: boolean;

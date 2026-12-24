@@ -11,6 +11,7 @@
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
 import { seoRoutes } from '../../../core/http/seo-routes';
 import { translationRoutes } from '../../../core/http/translation-routes';
+import { publishRight } from '../../../core/entity-toolkit';
 import type {
   CustomFieldService,
   EntryPageService,
@@ -204,7 +205,7 @@ export function contentController(services: ContentServices): ModuleController {
         return { title: page.title, description: page.body, url: `/pages/${page.handle}` };
       },
       read: (_request, id) => pages.seoFor(id),
-      write: (_request, id, fields) => pages.saveSeo(id, fields),
+      write: (request, id, fields) => pages.saveSeo(id, fields, publishRight(request.context)),
     }),
     /**
      * This page in the store's other languages (**B53-005**).
@@ -219,7 +220,8 @@ export function contentController(services: ContentServices): ModuleController {
       readPermission: 'content.read',
       writePermission: 'content.manage',
       read: (_request, id, locale) => pages.translationsFor(id, locale),
-      write: (_request, id, locale, values) => pages.saveTranslations(id, locale, values),
+      write: (request, id, locale, values) =>
+        pages.saveTranslations(id, locale, values, publishRight(request.context)),
     }),
     {
       /**
@@ -261,7 +263,9 @@ export function contentController(services: ContentServices): ModuleController {
           (await services.timeZoneFor?.(request.storeId as string)) ?? 'UTC',
           'scheduledAt',
         );
-        return onePage(await pages.schedule(request.params.id!, expectedVersion(request), at));
+        return onePage(
+          await pages.schedule(request.params.id!, expectedVersion(request), at, publishRight(request.context)),
+        );
       },
     },
     {
@@ -289,7 +293,7 @@ export function contentController(services: ContentServices): ModuleController {
           request.params.id!,
           request.params.revisionId!,
           request.context.userId,
-          fieldReader(request),
+          actorOf(request),
         );
         return { ...restored, fields: await pages.fieldsOf(restored.id) };
       },
@@ -327,7 +331,7 @@ export function contentController(services: ContentServices): ModuleController {
         return services.policies.save(kind, {
           title: body.title === undefined ? undefined : String(body.title),
           body: body.body === undefined ? undefined : String(body.body),
-        });
+        }, publishRight(request.context));
       },
     },
 
@@ -344,8 +348,8 @@ export function contentController(services: ContentServices): ModuleController {
       readPermission: 'content.read',
       writePermission: 'content.manage',
       read: (_request, kind, locale) => services.policies.translationsFor(kind, locale),
-      write: (_request, kind, locale, values) =>
-        services.policies.saveTranslations(kind, locale, values),
+      write: (request, kind, locale, values) =>
+        services.policies.saveTranslations(kind, locale, values, publishRight(request.context)),
     }),
 
     // --- menus ---------------------------------------------------------------
@@ -354,7 +358,8 @@ export function contentController(services: ContentServices): ModuleController {
       readPermission: 'content.read',
       writePermission: 'content.manage',
       read: (_request, id, locale) => services.menus.translationsFor(id, locale),
-      write: (_request, id, locale, values) => services.menus.saveTranslations(id, locale, values),
+      write: (request, id, locale, values) =>
+        services.menus.saveTranslations(id, locale, values, publishRight(request.context)),
     }),
     {
       method: 'GET',
@@ -374,7 +379,7 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/menus/:id',
       permission: 'content.manage',
       handle: async (request) => {
-        await services.menus.remove(request.params.id!);
+        await services.menus.remove(request.params.id!, publishRight(request.context));
         return { id: request.params.id! };
       },
     },
@@ -390,7 +395,7 @@ export function contentController(services: ContentServices): ModuleController {
           title: String(body.title ?? ''),
           handle: String(body.handle ?? ''),
           items: menuItems(body.items),
-        });
+        }, publishRight(request.context));
       },
     },
     {
@@ -404,7 +409,7 @@ export function contentController(services: ContentServices): ModuleController {
           title: body.title === undefined ? undefined : String(body.title),
           handle: body.handle === undefined ? undefined : String(body.handle),
           items: menuItems(body.items),
-        });
+        }, publishRight(request.context));
       },
     },
 
@@ -459,7 +464,7 @@ export function contentController(services: ContentServices): ModuleController {
             fields: fieldValuesFrom(body.fields),
           },
           request.context.userId,
-          fieldReader(request),
+          actorOf(request),
         );
 
         /**
@@ -490,7 +495,11 @@ export function contentController(services: ContentServices): ModuleController {
           throw publishNotAllowed();
         }
         const { ids } = request.body;
-        return pages.bulk(action, Array.isArray(ids) ? ids.map(String) : []);
+        return pages.bulk(
+          action,
+          Array.isArray(ids) ? ids.map(String) : [],
+          publishRight(request.context),
+        );
       },
     },
     {
@@ -498,7 +507,7 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/pages/:id',
       permission: 'content.manage',
       handle: async (request) => {
-        await pages.delete(request.params.id!);
+        await pages.delete(request.params.id!, publishRight(request.context));
         return { deleted: true };
       },
     },
@@ -517,7 +526,12 @@ export function contentController(services: ContentServices): ModuleController {
           );
         }
         return onePage(
-          await pages.setStatus(request.params.id!, expectedVersion(request), status),
+          await pages.setStatus(
+            request.params.id!,
+            expectedVersion(request),
+            status,
+            publishRight(request.context),
+          ),
         );
       },
     },

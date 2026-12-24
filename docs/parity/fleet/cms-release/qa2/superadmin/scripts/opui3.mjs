@@ -1,0 +1,16 @@
+import {chrome,as,Http,sleep,WEB,check,tally} from './lib.mjs';import {readFileSync} from 'node:fs';const {A,B}=JSON.parse(readFileSync('ids.json'));
+const b=await chrome();const dlg=t=>t.js(`return document.querySelector('dialog[open],[role=dialog],[role=alertdialog]')?.innerText??''`);const main=async t=>(await t.js(`return (document.querySelector('main')||document.body).innerText`)).replace(/\n+/g,'\n');
+const find='input[type=search]';const foc=t=>t.js(`const e=document.activeElement;return e.tagName+'|'+(e.getAttribute('aria-label')||e.innerText||e.id).slice(0,40)`);
+try{const {t,http,p}=await as(b,'op@example.com');const st=async()=>(await http.get('/platform/module-states')).d.find(m=>m.moduleId==='discounts');
+await t.go('/platform/modules/discounts');let s=await http.put('/platform/module-states/discounts',{releaseState:'selected',reason:'reset'});await t.go('/platform/modules/discounts');
+// zero stores
+await t.click(/Remove Nora Second/);console.log((await main(t)).match(/When you save[\s\S]{0,250}/)?.[0]);await t.click('Save');console.log('DLG0',await dlg(t),'|',(await main(t)).slice(0,300));await t.shot('ui-zero');
+await t.go('/platform/modules/discounts');
+// two tabs
+const t2=await p.tab();await t2.go('/platform/modules/discounts');await t.click(/^Public/,'label');await t.click('Save');console.log('DLGP',await dlg(t));await t.click(/^(Save release|Release to every store)/).catch(()=>console.log('(no question asked)'));await sleep(1000);
+await t2.click(/^Off/,'label');await t2.click('Save');console.log('no reason:',await dlg(t2),(await main(t2)).slice(0,250));await t2.shot('ui-noreason');const ta=await t2.js(`return document.querySelector('textarea')?.id`);await t2.fill('#'+ta,'Two tabs');await t2.click('Save');console.log('DLGOFF',await dlg(t2));await t2.click(/^(Save release|Turn off)/);await sleep(1200);console.log('CONFLICT',await dlg(t2),(await main(t2)).slice(0,500));await t2.shot('ui-conflict');s=await st();check('X-5 second tab does not overwrite',s.releaseState==='public',s.releaseState);
+// keyboard only: public -> selected with none? -> off with reason
+await t.go('/platform/modules/discounts');for(let i=0;i<30;i++){await t.key('Tab');if(/^INPUT/.test(await foc(t))&&/-(public|off|selected)$/.test(await foc(t)))break}console.log('focus',await foc(t));for(let i=0;i<3&&!/-off$/.test(await foc(t));i++)await t.key('ArrowUp');console.log('focus',await foc(t));await t.key('Tab');console.log('focus',await foc(t));await t.c('Input.insertText',{text:'Keyboard off'});
+for(let i=0;i<60;i++){await t.key('Tab');if(/^BUTTON\|Save/.test(await foc(t)))break}console.log('save focus',await foc(t));await t.key('Enter');await sleep(600);console.log('in dialog',await foc(t));await t.key('Escape');await sleep(400);console.log('after esc',await foc(t),'dlg:',await dlg(t));await t.key('Enter');await sleep(600);for(let i=0;i<5;i++){if(/Save release|Turn off/.test(await foc(t)))break;await t.key('Tab')}console.log('confirm',await foc(t));await t.key('Enter');await sleep(1500);s=await st();check('SU-8 keyboard only turn off',s.releaseState==='off'&&s.reason==='Keyboard off',s.releaseState+' '+s.reason);console.log('focus after',await foc(t));
+console.log('errors',t.errors(),t2.errors());tally();
+}finally{await b.close()}

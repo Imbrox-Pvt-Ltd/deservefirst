@@ -93,6 +93,12 @@ export const FR: Catalogue = {
   'richtext.video.invalid': 'Ce n’est pas une vidéo YouTube ou Vimeo.',
   'richtext.video.title': 'Titre',
   'richtext.video.title.help': 'Lu à voix haute aux personnes qui ne voient pas la vidéo.',
+  'richtext.video.file.choose': 'Choisir dans Fichiers',
+  'richtext.video.file.remove': 'Utiliser une autre vidéo',
+  'richtext.video.file.unplayable': 'Ce navigateur ne peut pas lire la vidéo : certains lecteurs ne la verront pas. Un fichier MP4 est lu presque partout.',
+  'richtext.video.cover.add': 'Ajouter une image de couverture',
+  'richtext.video.cover.change': 'Changer l’image de couverture',
+  'richtext.video.cover.remove': 'Retirer l’image de couverture',
   'richtext.image.hint': 'Texte alternatif, taille et alignement. Vous pouvez aussi double-cliquer sur l’image.',
   'richtext.image.edit': 'Détails de l’image',
   'richtext.image.remove': 'Supprimer l’image',
@@ -298,7 +304,9 @@ export const FR: Catalogue = {
     'Personne ne peut visiter votre boutique. Définissez un mot de passe pour la montrer aux personnes de votre choix.',
   'access.also.open': 'Les brouillons et les pages masquées restent invisibles.',
   'access.also.private':
-    'Vos flux, votre plan de site et la recherche sont masqués aussi. Un fichier reste accessible à qui possède son lien direct, et les liens d’aperçu que vous partagez fonctionnent jusqu’à leur expiration.',
+    'Vos flux, votre plan de site et la recherche sont masqués aussi. Les liens d’aperçu que vous partagez fonctionnent jusqu’à leur expiration.',
+  'access.files':
+    'Une boutique privée est fermée aux visiteurs, mais toute personne qui a l’adresse d’un fichier peut ouvrir ce fichier. Ne téléversez rien qui doive rester secret.',
   'access.open': 'Ouvrir la boutique',
   'access.close': 'Rendre privée',
   'access.save': 'Enregistrer le mot de passe et le message',
@@ -2047,11 +2055,15 @@ export const FR: Catalogue = {
   'staff.role.blog-author':
     'Auteur du blog',
   'staff.role.blog-author.help':
-    'Rédige et modifie des pages et des articles, et ajoute des images. Ne peut ni publier, ni modérer les commentaires.',
+    'Rédige et modifie des brouillons de pages et d’articles, et ajoute des images. Ne peut ni publier, ni modifier ce qui est déjà en ligne, ni modérer les commentaires.',
   'staff.role.content-editor':
     'Éditeur de contenu',
   'staff.role.content-editor.help':
-    'Tout ce que peut faire un auteur du blog, avec la publication et la modération des commentaires.',
+    'Tout ce que peut faire un auteur du blog, avec la publication, la modification de ce qui est en ligne, y compris les menus, les blogs et les politiques, et la modération des commentaires.',
+  'staff.role.store-administrator':
+    'Administrateur de boutique',
+  'staff.role.store-administrator.help':
+    'Gère les boutiques choisies : contenu, design, paramètres, applications et leurs utilisateurs. N’intervient ni sur l’organisation, ni sur ses autres boutiques, ni sur sa facturation.',
   'staff.error.lastOwner':
     'Cette personne est la seule propriétaire de l’organisation. Donnez d’abord ce rôle à quelqu’un d’autre.',
   'staff.error.lastAdministrator':
@@ -2326,8 +2338,6 @@ export const FR: Catalogue = {
   'settings.policies.body.help':
     'Texte simple ou HTML basique. Vider ce champ retire le lien de votre boutique en ligne.',
   'settings.policies.save': 'Enregistrer',
-  'settings.policies.readOnly':
-    'Votre accès permet de lire les politiques mais pas de les modifier.',
 
   'organization.noEntity': 'Aucune entité',
 
@@ -2359,12 +2369,8 @@ export const FR: Catalogue = {
   'team.owner.transfer': 'Transférez la propriété pour changer',
   'team.remove': 'Retirer',
   'team.add.title': 'Ajouter quelqu’un',
-  'team.add.help':
-    'Leur rôle ici s’applique dans chaque boutique cliente, dans la limite de ce que chaque marchand a accordé à l’agence — jamais au-delà.',
-  'team.add.action': 'Ajouter',
-  'team.field.userId': 'Identifiant utilisateur',
-  'team.field.userId.help': 'Ils doivent déjà avoir un compte.',
   'team.field.role': 'Rôle',
+  'team.add.help': 'L’ajout de personnes à un compte partenaire n’est pas encore disponible.',
 
   /**
    * Les 130 clés qui n’existaient qu’en anglais (**B82-00X**).
@@ -2633,7 +2639,7 @@ export const FR: Catalogue = {
   'organization.invitations.empty': 'Aucune invitation en attente.',
   'organization.invitations.role': 'Peut agir en tant que',
   'organization.invitations.sent.body':
-    'Un e-mail est en route vers {email}. Cette personne rejoindra vos collègues dès qu’elle aura accepté. Si l’adresse le refuse, l’invitation est retirée.',
+    'Un e-mail est en route vers {email}. Cette personne rejoindra vos collègues dès qu’elle aura accepté. Si l’adresse le refuse, la liste ci-dessous l’indique et vous pourrez la corriger.',
   'organization.invitations.cannot': 'Votre accès ne permet pas d’inviter des personnes.',
   /**
    * Ces deux badges s’affichent à côté du NOM d’une personne. « Invité » aurait
@@ -2641,6 +2647,10 @@ export const FR: Catalogue = {
    */
   'organization.invitations.invited': 'Invitation envoyée',
   'organization.invitations.withdrawn': 'Invitation retirée',
+  'organization.invitations.undelivered': 'Non remise',
+  'organization.invitations.undelivered.body':
+    'L’e-mail envoyé à {email} a été refusé : personne n’a été invité. Vérifiez l’adresse et renvoyez-le.',
+  'organization.invitations.correct': 'Corriger et renvoyer',
   'organization.invitations.withdraw': 'Retirer',
   'organization.invitations.invitedBy': 'invitation envoyée par {name}',
 
@@ -3249,6 +3259,7 @@ export const FR: Catalogue = {
   'access.denied.storeSuspended': 'Cette boutique est suspendue. Contactez l’assistance pour en savoir plus.',
   'store.suspended.title': '{name} est suspendue',
   'store.suspended.body': 'Son administration et sa boutique en ligne sont indisponibles, et rien n’y a été supprimé. Pour en connaître la raison ou demander sa réactivation, écrivez-nous.',
+  'store.suspended.bodyNoAddress': 'Son administration et sa boutique en ligne sont indisponibles, et rien n’y a été supprimé. La personne qui gère cette plateforme peut vous en donner la raison et la réactiver.',
   'store.suspended.others': 'Ouvrir une autre boutique',
   'platform.stores.title': 'Boutiques',
   'platform.stores.singular': 'boutique',
@@ -3278,9 +3289,11 @@ export const FR: Catalogue = {
   'platform.storeStatus.paused': 'Suspendue',
   'platform.storeStatus.closed': 'Fermée',
   'platform.userStatus.active': 'Actif',
+  'platform.userStatus.invited': 'Invité',
   'platform.userStatus.suspended': 'Suspendu',
   'platform.userStatus.closed': 'Fermé',
   'platform.membershipStatus.pending': 'Invité',
+  'platform.membershipStatus.undelivered': 'Invitation non remise',
   'platform.membershipStatus.revoked': 'Retiré',
   'platform.domainStatus.verified': 'Vérifié',
   'platform.domainStatus.pending': 'En attente',
@@ -3528,6 +3541,14 @@ export const FR: Catalogue = {
   'platform.leave.body': 'Vos modifications sur cette page n’ont pas été enregistrées.',
   'platform.leave.stay': 'Continuer la modification',
   'platform.leave.confirm': 'Quitter sans enregistrer',
+  'unsaved.device.title': 'Texte non enregistré du {when}',
+  'unsaved.device.body': 'Il a été conservé sur cet appareil quand ce formulaire a été fermé sans enregistrer. Rétablissez-le pour reprendre où vous en étiez. Rien n’est enregistré tant que vous n’enregistrez pas.',
+  'unsaved.device.behind': 'Ce contenu a été enregistré ou modifié depuis : le texte ne le remplacera pas. Copiez-le si vous en avez encore besoin.',
+  'unsaved.device.locked': 'Vous ne pouvez plus modifier ce contenu : le texte n’est donc pas rétabli. Copiez-le si vous en avez encore besoin.',
+  'unsaved.device.partly': 'Une partie a été enregistrée ou modifiée depuis. Elle n’est pas rétablie, mais vous pouvez la copier.',
+  'unsaved.device.restore': 'Rétablir',
+  'unsaved.device.copy': 'Copier le texte',
+  'unsaved.device.delete': 'Supprimer',
   // Le nom de chaque module pour l’opérateur. Par identifiant, sans toucher aux manifestes.
   'platform.moduleName.platform': 'Plateforme',
   'platform.moduleAbout.platform':
@@ -3859,6 +3880,8 @@ export const FR: Catalogue = {
     'Ce contenu est en ligne dès son enregistrement : seule une personne autorisée à publier peut le modifier.',
   'content.live.file':
     'Ce fichier est affiché sur votre site : seule une personne autorisée à publier peut le modifier ou le supprimer.',
+  'files.delete.kept':
+    'Fichiers qui seront conservés : {count}',
   'cms.readOnly.title': 'Vous pouvez consulter ce contenu, mais pas le modifier',
   'cms.readOnly.body':
     'Demandez à la personne qui gère les rôles de cette boutique l’autorisation de modifier le contenu.',
@@ -4206,6 +4229,7 @@ export const FR: Catalogue = {
   'customField.file.unknown': 'Un fichier supprimé, ou que vous ne pouvez pas voir.',
   'customField.entry.noType':
     'Choisissez d’abord le type de contenu de ce champ, sur la page du type de contenu.',
+  'customField.entry.nameToCome': 'Choisi précédemment. Son nom s’affichera après l’enregistrement.',
   'customField.entry.gone': 'Un contenu supprimé',
   'customField.entry.up': 'Monter {name}',
   'customField.entry.down': 'Descendre {name}',

@@ -31,6 +31,7 @@ import {
 } from '@deservefirst/ui';
 
 import { deleteMenu, storeMenu } from '../app/actions/menus';
+import type { LockedReach } from '../lib/content-admin';
 import {
   blockEnd,
   landing,
@@ -54,6 +55,8 @@ export interface MenuEditorProps {
   /** Null for a menu that does not exist yet. */
   readonly menu: MenuDetailDto | null;
   readonly canManage: boolean;
+  /** Why not, when the person may write content and only publishing is missing. */
+  readonly locked?: LockedReach;
   /** Null when they could not be read, which is not the same as having none. */
   readonly translations?: ProductTranslationsDto | null;
   /** Where languages are added, for somebody who may open it. */
@@ -100,6 +103,7 @@ export function MenuEditor({
   handle,
   menu,
   canManage,
+  locked,
   translations = null,
   languagesUrl,
 }: MenuEditorProps) {
@@ -288,6 +292,11 @@ export function MenuEditor({
         }
       >
         <BlockStack gap="400">
+          {canManage ? null : (
+            <Banner tone="info" title={t('cms.readOnly.title')}>
+              <Text as="p">{t(locked ? `content.live.${locked}` : 'cms.readOnly.body')}</Text>
+            </Banner>
+          )}
           {failure ? (
             <Banner tone="critical" title={t('state.saveFailed')}>
               <Text as="p">{failure}</Text>

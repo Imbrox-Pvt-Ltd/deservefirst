@@ -60,6 +60,7 @@ const PANELS = ['tags', 'metafields', 'seo', 'translations', 'timeline'] as cons
 
 export function ProductDetail({
   handle,
+  storeAddress,
   product,
   seo,
   metafields,
@@ -67,6 +68,8 @@ export function ProductDetail({
   translations,
 }: {
   handle: string;
+  /** Where the store answers, or null while the operator has not said. */
+  storeAddress: string | null;
   product: ProductDto;
   /**
    * The merchant's stored search listing, or null when it could not be read.
@@ -279,7 +282,7 @@ export function ProductDetail({
   const set = <K extends keyof ProductDto>(key: K, value: ProductDto[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
 
-  const storefrontUrl = `https://${handle}.example.test/products/${draft.handle}`;
+  const storefrontUrl = `${storeAddress ? `https://${storeAddress}` : ''}/products/${draft.handle}`;
 
   const sections: DetailSection[] = [
     {

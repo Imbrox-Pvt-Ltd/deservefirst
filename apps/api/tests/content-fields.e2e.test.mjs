@@ -145,10 +145,16 @@ test('a field is defined, filled, versioned, shown and withdrawn', { skip: !OWN_
       await ask('127.0.0.1', '/2026-01/auth/invitations/accept', { method: 'POST', body: { token, password, firstName: 'A', lastName: 'B', locale: 'en' } });
       return (await merchantOf(ask, { storeId: HERE, email })).admin;
     };
-    const fill = async (say, value) => (await say('PATCH', path, { version: (await now()).version, fields: f({ minutes: value }) })).status;
+    const fill = async (say, value, at = path) => {
+      const { version } = await ok('GET', `${at}/detail`);
+      return (await say('PATCH', at, { version, fields: f({ minutes: value }) })).status;
+    };
     const define = async (say) => (await say('POST', '/content/field-definitions', { owner: 'article', key: `by_${run}`, name: 'x', type: 'integer' })).status;
     const [author, editor, reader] = [await join('blog-author'), await join('content-editor'), await join(null)];
-    assert.deepEqual([await fill(author, 11), await define(author)], [200, 403]);
+    // An author writes drafts; a post readers see is for somebody who may publish.
+    const draft = await ok('POST', '/content/blog_posts', { title: `Draft ${run}` });
+    assert.deepEqual([await fill(author, 11, `/content/blog_posts/${draft.id}`), await fill(author, 11), await define(author)], [200, 403, 403]);
+    await ok('DELETE', `/content/blog_posts/${draft.id}`);
     assert.deepEqual([await fill(editor, 12), await define(editor)], [200, 403]);
     assert.deepEqual([await fill(reader, 13), await define(reader)], [403, 403]);
     assert.equal((await reader('GET', `/content/custom-fields/article/${made.id}`)).status, 200);

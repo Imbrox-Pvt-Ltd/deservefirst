@@ -1,0 +1,8 @@
+/** node shots.mjs <engine> <width> <host> <outdir> path=name ... : full-page pictures plus layout facts */
+import {open} from './br.mjs'; import {mkdirSync} from 'node:fs';
+const [,,engine,w,host,dir,...paths]=process.argv; mkdirSync(dir,{recursive:true}); const o=await open(engine,{viewport:{width:+w,height:+w<500?844:900},...(+w<500&&engine!=='firefox'?{isMobile:true,hasTouch:true}:{})});
+for(const e of paths){const [p,n]=e.split('=>'); const pg=await o.c.newPage(); const err=[]; pg.on('console',m=>m.type()==='error'&&err.push(m.text().slice(0,160))); pg.on('pageerror',x=>err.push('PE '+x.message.slice(0,160))); pg.on('requestfailed',r=>err.push('RF '+r.url().slice(0,120)));
+ let st; try{const r=await pg.goto(`http://${host}:6122${p}`,{waitUntil:'load',timeout:20000}); st=r.status();}catch(x){console.log(engine,w,n,'NAV',x.message.split('\n')[0]);await pg.close();continue;}
+ const f=await pg.evaluate(()=>({over:document.documentElement.scrollWidth-innerWidth,wide:[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1&&!e.closest('.skip-link,.visually-hidden')}).slice(0,3).map(e=>e.tagName+'.'+e.className),h1:document.querySelectorAll('h1').length,broken:[...document.images].filter(i=>i.complete&&!i.naturalWidth&&i.loading!=='lazy').map(i=>i.src),title:document.title,lang:document.documentElement.lang,dir:document.documentElement.dir}));
+ await pg.screenshot({path:`${dir}/${engine[0]}${w}-${n}.png`,fullPage:true}); console.log(engine,w,n,st,JSON.stringify(f),err.length?'ERR '+err.join(' | '):''); await pg.close();}
+await o.close();

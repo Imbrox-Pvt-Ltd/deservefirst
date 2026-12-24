@@ -387,7 +387,7 @@ export const contentManifest: ModuleManifest = {
 
   routes: [
     { path: '/store/:handle/content/menus', screen: 'ListScreen', entity: 'Menu', permission: 'content.read' },
-    { path: '/store/:handle/content/menus/new', screen: 'CreateScreen', entity: 'Menu', permission: 'content.manage' },
+    { path: '/store/:handle/content/menus/new', screen: 'CreateScreen', entity: 'Menu', permission: 'content.publish' },
     { path: '/store/:handle/content/menus/:id', screen: 'DetailScreen', entity: 'Menu', permission: 'content.read' },
     { path: '/store/:handle/content/articles', screen: 'ListScreen', entity: 'BlogPost', permission: 'content.read' },
     { path: '/store/:handle/content/articles/new', screen: 'CreateScreen', entity: 'BlogPost', permission: 'content.manage' },
@@ -481,8 +481,8 @@ export const contentManifest: ModuleManifest = {
 
   permissions: [
     { key: 'content.read', label: 'View content', description: 'Open pages and content types.', categories: ['organization', 'store'] },
-    { key: 'content.manage', label: 'Manage content', description: 'Create and edit pages and entries.', categories: ['organization', 'store'] },
-    { key: 'content.publish', label: 'Publish content', description: 'Make pages publicly visible.', categories: ['organization', 'store'] },
+    { key: 'content.manage', label: 'Manage content', description: 'Write pages, posts and entries, and edit them until they are on the site.', categories: ['organization', 'store'] },
+    { key: 'content.publish', label: 'Publish content', description: 'Put content on the site and change what is there, including menus, blogs and policies.', categories: ['organization', 'store'] },
     { key: 'content.definitions.manage', label: 'Manage content types', description: 'Define new content types and their fields.', categories: ['organization'] },
   ],
 

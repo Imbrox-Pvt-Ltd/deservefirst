@@ -96,6 +96,15 @@ export class SqlPageRepository
     };
   }
 
+  /** Gives the address back: the unique index covers deleted rows too. */
+  override async softDelete(id: string): Promise<void> {
+    await this.adapter
+      .table('pages')
+      .where('id', id)
+      .whereNull('deleted_at')
+      .update({ handle: `deleted--${id}`, deleted_at: now() });
+  }
+
   /**
    * Drafts whose moment has arrived.
    *

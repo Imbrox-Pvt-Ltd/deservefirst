@@ -30,7 +30,7 @@ import { branding } from '@deservefirst/config';
 import { partnerPaths } from '@deservefirst/contracts';
 import { PartnerFrame, composePartnerNavigation, type ContributedNavItem } from '@deservefirst/ui';
 
-import { signOut } from '../app/actions/auth';
+import { leaveAccount } from '../lib/leave-account';
 import type { NavigationDto } from '../lib/types';
 
 export interface PartnerShellProps {
@@ -115,7 +115,7 @@ export function PartnerShell({
         );
       }}
       onSwitchOrganisation={(id) => router.push(partnerPaths.root(id))}
-      onSignOut={() => void signOut()}
+      onSignOut={() => void leaveAccount()}
     >
       {children}
     </PartnerFrame>

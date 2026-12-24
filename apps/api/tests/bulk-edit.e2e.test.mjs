@@ -130,7 +130,7 @@ test('an author changes fields and deletes, and decides nothing that readers see
   const live = await newEntry(type.id, { name: 'Live' }, { status: 'published' });
   const page = await ok(owner, 'POST', '/content/pages', { title: `Bulk ${run}`, body: 'x' });
   const blog = await ok(owner, 'POST', '/content/blogs', { title: `Author ${run}` });
-  const post = await ok(owner, 'POST', '/content/blog_posts', { blogId: blog.id, title: `Bulk ${run}` });
+  const post = await ok(owner, 'POST', '/content/blog_posts', { blogId: blog.id, title: `Bulk ${run}`, body: 'x' });
 
   const reasonFor = async (kind, action, item, more) => {
     const { data } = await bulk(author, kind, action, [item], more);
@@ -149,18 +149,20 @@ test('an author changes fields and deletes, and decides nothing that readers see
       assert.equal(await reasonFor('entry', action, item, { field: 'stars', value: 'many' }), reason, action);
     }
   }
-  assert.deepEqual((await listed(type.id, 'query=status:published')).names, ['Live']);
+  assert.deepEqual((await listed(type.id, 'query=status:published')).names, ['Live', 'Waiting']);
   assert.equal((await ok(owner, 'GET', `/content/metaobjects/${waiting.id}`)).version, waiting.version);
   await ok(owner, 'DELETE', `/content/metaobjects/${waiting.id}`);
 
   assert.equal((await bulk(author, 'entry', 'set', [draft], { field: 'stars', value: 2 })).data.succeeded.length, 1);
   for (const [kind, item] of [['page', page], ['article', post]]) {
-    assert.deepEqual((await ok(owner, 'POST', '/content/bulk-edits', { kind, action: 'publish', items: [seen(item)] })).succeeded, [item.id]);
+    assert.deepEqual(await ok(owner, 'POST', '/content/bulk-edits', { kind, action: 'publish', items: [seen(item)] }), { succeeded: [item.id], failed: [] });
   }
   for (const [kind, item] of [['page', page], ['article', post]]) {
     const shown = { id: item.id, version: (await ok(owner, 'GET', kind === 'page' ? `/content/pages/${item.id}` : `/content/blog_posts/${item.id}`)).version };
-    for (const action of ['set', 'hide', 'delete']) {
-      assert.equal(await reasonFor(kind, action, shown, { field: 'custom.none', value: 'x' }), 'content.live.live', `${action} a ${kind}`);
+    // Showing and hiding a page has its own refusal: it takes the right whatever the page is.
+    const hide = kind === 'page' ? 'access.denied.permissionMissing' : 'content.live.live';
+    for (const [action, reason] of [['set', 'content.live.live'], ['hide', hide], ['delete', 'content.live.live']]) {
+      assert.equal(await reasonFor(kind, action, shown, { field: 'custom.none', value: 'x' }), reason, `${action} a ${kind}`);
     }
   }
   const all = (await listed(type.id)).entries;

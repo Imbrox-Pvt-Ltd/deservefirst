@@ -237,3 +237,50 @@ test('every layout the editor can set survives the save and reads back as it was
     }
   }
 });
+
+test('a picture keeps its caption', () => {
+  const body = '<figure><img src="/a.jpg" alt="Loom"><figcaption>The loom, <em>1902</em></figcaption></figure>';
+  assert.match(staff(body), /<figure><img[^>]*><figcaption>The loom, <em>1902<\/em><\/figcaption><\/figure>/);
+  assert.doesNotMatch(sanitiseRichText(body).html, /<fig/, 'a visitor’s comment has none');
+});
+
+const FILE = 'https://shop.test/files/s1/files/0000-tour.mp4?v=ab';
+const PLAYER = `<video src="${FILE}" title="Tour" controls="" preload="metadata" playsinline="" style="max-width: 100%; height: auto"></video>`;
+
+test('a video file becomes a player with controls that never plays by itself', () => {
+  const html = staff(
+    `<video src="${FILE}" poster="/files/s1/files/cover.jpg" autoplay loop muted onplay="x()" style="position:fixed" title="Tour" width="1280" height="720">old browser</video>`,
+  );
+  assert.equal(
+    html,
+    `<video src="${FILE}" poster="/files/s1/files/cover.jpg" title="Tour" width="1280" height="720" controls="" preload="metadata" playsinline="" style="max-width: 100%; height: auto; aspect-ratio: 1280 / 720"></video>`,
+  );
+  assert.equal(staff(html), html, 'saving again changes nothing');
+  assert.equal(staff(`<video controls title="Tour"><source src="${FILE}" type="video/mp4"><p>No player</p></video>`), PLAYER);
+});
+
+test('a video anybody else writes is still taken out', () => {
+  const result = sanitiseRichText(`<p>a</p>${PLAYER}`);
+  assert.equal(result.html, '<p>a</p>');
+  assert.deepEqual(result.removed, ['video']);
+});
+
+test('a video with an address that could run or hide something is no video', () => {
+  for (const src of ['javascript:alert(1)', 'java\tscript:alert(1)', '&#106;avascript:alert(1)', 'data:video/mp4;base64,AA', 'blob:https://x/1', '//evil.test/a.mp4', 'mailto:a@b.co', '#a', '']) {
+    const result = sanitiseRichText(`<p>a</p><video src="${src}"></video>`, 'staffContent');
+    assert.equal(result.html, '<p>a</p>', src);
+    assert.deepEqual(result.removed, ['video'], src);
+  }
+  assert.doesNotMatch(staff(`<video src="${FILE}" poster="javascript:alert(1)"></video>`), /poster/);
+  assert.doesNotMatch(staff(`<video src="${FILE}" title='"><script>alert(1)</script>'></video>`), /<script/);
+  assert.doesNotMatch(staff(`<video src="${FILE}"><script>alert(1)</script></video>`), /alert/);
+  assert.equal(staff(`<video src="${FILE}" title="Tour"><p>After</p>`), `${PLAYER}<p>After</p>`, 'an unclosed one does not swallow the post');
+});
+
+test('many videos that are never closed are read in one pass', () => {
+  const started = Date.now();
+  staff(`<video src="${FILE}">`.repeat(40_000));
+  staff('<video><source'.repeat(80_000));
+  staff(`${'<video>'.repeat(200_000)}</video>`);
+  assert.ok(Date.now() - started < 4000);
+});

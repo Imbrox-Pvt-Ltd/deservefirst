@@ -24,6 +24,9 @@ import {
   PageService,
 } from '../../../../dist/modules/content/application/index.js';
 
+/** Everybody who writes says whether they may publish. */
+const PUBLISHER = { userId: null, canPublish: true };
+
 /** An in-memory page store and version store, so the rules are tested, not the SQL. */
 const build = () => {
   const page = {
@@ -123,7 +126,7 @@ const build = () => {
 
 test('a save keeps a copy of the title and body, with who saved it', async () => {
   const { service, rows } = build();
-  await service.update('p1', 4, { title: 'About us', body: '<p>Second</p>' }, 'u1');
+  await service.update('p1', 4, { title: 'About us', body: '<p>Second</p>' }, 'u1', PUBLISHER);
 
   assert.equal(rows.length, 1);
   assert.equal(rows[0].body, '<p>Second</p>');
@@ -133,33 +136,33 @@ test('a save keeps a copy of the title and body, with who saved it', async () =>
 
 test('a save that changed neither title nor body writes no version', async () => {
   const { service, rows } = build();
-  await service.update('p1', 4, { title: 'About us', body: '<p>First</p>' }, 'u1');
+  await service.update('p1', 4, { title: 'About us', body: '<p>First</p>' }, 'u1', PUBLISHER);
   assert.equal(rows.length, 0, 'an unchanged save must not fill the list with identical rows');
 });
 
 test('restoring brings back that version’s title and body', async () => {
   const { service, page, rows } = build();
-  await service.update('p1', 4, { title: 'About us', body: '<p>Second</p>' }, 'u1');
+  await service.update('p1', 4, { title: 'About us', body: '<p>Second</p>' }, 'u1', PUBLISHER);
   const first = rows[0];
 
-  await service.update('p1', 5, { title: 'About us', body: '<p>Third</p>' }, 'u1');
+  await service.update('p1', 5, { title: 'About us', body: '<p>Third</p>' }, 'u1', PUBLISHER);
   assert.equal(page.body, '<p>Third</p>');
 
-  await service.restoreRevision('p1', first.id, 'u1');
+  await service.restoreRevision('p1', first.id, 'u1', PUBLISHER);
   assert.equal(page.body, '<p>Second</p>');
 });
 
 test('restoring does NOT move the page’s address or change who can see it', async () => {
   const { service, page, rows } = build();
-  await service.update('p1', 4, { title: 'About us', body: '<p>Second</p>' }, 'u1');
+  await service.update('p1', 4, { title: 'About us', body: '<p>Second</p>' }, 'u1', PUBLISHER);
   const revision = rows[0];
 
   // The page is renamed and unpublished after that version was saved.
-  await service.update('p1', 5, { handle: 'about-us-2026' }, 'u1');
+  await service.update('p1', 5, { handle: 'about-us-2026' }, 'u1', PUBLISHER);
   const movedTo = page.handle;
   page.status = 'draft';
 
-  await service.restoreRevision('p1', revision.id, 'u1');
+  await service.restoreRevision('p1', revision.id, 'u1', PUBLISHER);
 
   assert.equal(page.handle, movedTo, 'a restore that moved the URL would break every link to it');
   assert.equal(page.status, 'draft', 'a restore must not republish a page the merchant took down');
@@ -167,28 +170,28 @@ test('restoring does NOT move the page’s address or change who can see it', as
 
 test('the restore is itself a version, so the state being left can be returned to', async () => {
   const { service, page, rows } = build();
-  await service.update('p1', 4, { title: 'About us', body: '<p>Second</p>' }, 'u1');
+  await service.update('p1', 4, { title: 'About us', body: '<p>Second</p>' }, 'u1', PUBLISHER);
   const second = rows[0];
-  await service.update('p1', 5, { title: 'About us', body: '<p>Third</p>' }, 'u1');
+  await service.update('p1', 5, { title: 'About us', body: '<p>Third</p>' }, 'u1', PUBLISHER);
   const third = rows[0];
 
-  await service.restoreRevision('p1', second.id, 'u1');
+  await service.restoreRevision('p1', second.id, 'u1', PUBLISHER);
 
   assert.equal(rows[0].reason, 'restored');
   assert.equal(rows[0].restoredFromVersion, second.pageVersion);
 
   // …and the version we walked away from is still restorable.
-  await service.restoreRevision('p1', third.id, 'u1');
+  await service.restoreRevision('p1', third.id, 'u1', PUBLISHER);
   assert.equal(page.body, '<p>Third</p>');
 });
 
 test('a version id from another page cannot be restored onto this one', async () => {
   const { service, rows } = build();
-  await service.update('p1', 4, { title: 'About us', body: '<p>Second</p>' }, 'u1');
+  await service.update('p1', 4, { title: 'About us', body: '<p>Second</p>' }, 'u1', PUBLISHER);
   rows[0].pageId = 'someone-elses-page';
 
   await assert.rejects(
-    () => service.restoreRevision('p1', rows[0].id, 'u1'),
+    () => service.restoreRevision('p1', rows[0].id, 'u1', PUBLISHER),
     (error) => error instanceof PageRevisionNotFoundError && error.status === 404,
   );
 });
@@ -219,7 +222,7 @@ test('a page whose versions cannot be written still saves', async () => {
 
   // Losing a version entry is a gap in a history. Refusing the save would lose
   // the merchant's work, which is the larger harm by a distance.
-  const saved = await broken.update('p1', 4, { title: 'About us', body: '<p>Second</p>' }, 'u1');
+  const saved = await broken.update('p1', 4, { title: 'About us', body: '<p>Second</p>' }, 'u1', PUBLISHER);
   assert.equal(saved.body, '<p>Second</p>');
 });
 
@@ -229,7 +232,7 @@ test('a page can be promised to a future moment', async () => {
   const { service, page } = build();
   page.status = 'draft';
 
-  await service.schedule('p1', 4, new Date('2027-01-01T09:00:00Z'));
+  await service.schedule('p1', 4, new Date('2027-01-01T09:00:00Z'), PUBLISHER);
   assert.equal(page.scheduledAt.toISOString(), '2027-01-01T09:00:00.000Z');
   assert.equal(page.status, 'draft', 'promising must not publish it now');
 });
@@ -246,7 +249,7 @@ test('a moment that has already passed is refused', async () => {
   page.status = 'draft';
 
   await assert.rejects(
-    () => service.schedule('p1', 4, new Date('2020-01-01T00:00:00Z')),
+    () => service.schedule('p1', 4, new Date('2020-01-01T00:00:00Z'), PUBLISHER),
     (error) => /already passed/.test(error.message),
   );
 });
@@ -261,7 +264,7 @@ test('a published page cannot also be waiting to publish', async () => {
    */
   const { service } = build();
   await assert.rejects(
-    () => service.schedule('p1', 4, new Date('2027-01-01T09:00:00Z')),
+    () => service.schedule('p1', 4, new Date('2027-01-01T09:00:00Z'), PUBLISHER),
     (error) => /nothing left to schedule/.test(error.message),
   );
 });
@@ -273,9 +276,9 @@ test('publishing clears the promise in the same write', async () => {
    */
   const { service, page } = build();
   page.status = 'draft';
-  await service.schedule('p1', 4, new Date('2027-01-01T09:00:00Z'));
+  await service.schedule('p1', 4, new Date('2027-01-01T09:00:00Z'), PUBLISHER);
 
-  await service.setStatus('p1', page.version, 'published');
+  await service.setStatus('p1', page.version, 'published', PUBLISHER);
   assert.equal(page.status, 'published');
   assert.equal(page.scheduledAt, null);
 });
@@ -294,9 +297,9 @@ test('publishDue publishes what is due and nothing else', async () => {
 test('null cancels the promise', async () => {
   const { service, page } = build();
   page.status = 'draft';
-  await service.schedule('p1', 4, new Date('2027-01-01T09:00:00Z'));
+  await service.schedule('p1', 4, new Date('2027-01-01T09:00:00Z'), PUBLISHER);
 
-  await service.schedule('p1', page.version, null);
+  await service.schedule('p1', page.version, null, PUBLISHER);
   assert.equal(page.scheduledAt, null);
 });
 

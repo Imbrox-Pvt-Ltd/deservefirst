@@ -13,6 +13,7 @@ import { CUSTOM_FIELD_LIMITS, RATING_SCALE, instantFromStoreTime, storeTimeFrom,
 import { InlineStack, RichTextEditor, Select, TextField, useTranslate } from '@deservefirst/ui';
 
 import { ImageChooser } from '../content/ImageChooser';
+import { chooseVideo } from '../content/VideoChooser';
 import { useStoreClock } from '../StoreTime';
 import { GROWS } from './field-parts';
 
@@ -72,6 +73,7 @@ export function ValueInput({ kind, label, labelHidden, value, rules = {}, disabl
           helpText={helpText}
           onChange={onChange}
           renderImagePicker={({ onSelect, onClose }) => <ImageChooser onSelect={onSelect} onClose={onClose} />}
+          renderVideoPicker={chooseVideo}
         />
       );
     case 'multi_line_text':

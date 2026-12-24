@@ -36,7 +36,7 @@ const listOf = (address) => ({ ...EMPTY_LIST_QUERY, ...parseListQuery(new URLSea
 
 for (const engine of ENGINES) {
   const { skip } = engine;
-  describe(`field index on ${engine.name}`, { skip, concurrency: 1 }, () => {
+  describe(`field index on ${engine.name}`, { skip, concurrency: 1, timeout: 300_000 }, () => {
     let stores;
     let shop;
     let types = 0;
@@ -268,9 +268,9 @@ for (const engine of ENGINES) {
         };
         assert.deepEqual(await titles('order=fields.custom.stars desc'), ['High', 'Low', 'None']);
         assert.deepEqual(await titles('query=fields.custom.stars:>=2'), ['High']);
-        await own.pages.update(low.id, 1, { fields: { 'custom.stars': 9 } });
+        await own.pages.update(low.id, 1, { fields: { 'custom.stars': 9 } }, EDITOR);
         assert.deepEqual(await titles('order=fields.custom.stars desc'), ['Low', 'High', 'None']);
-        await own.pages.delete(low.id);
+        await own.pages.delete(low.id, EDITOR);
         assert.deepEqual(await titles('query=fields.custom.stars:*'), ['High']);
       });
     });

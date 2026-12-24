@@ -11,7 +11,7 @@ import { adminOrigins, isOwnWrite, listenHost, platformEnv } from '@deservefirst
 import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
 import { isDatabaseUnavailable } from './core/database';
-import { OPENED_STORE_HEADER, OtherStoreError, assertTextFits, discardRest, errorStatusOf, isTooLongToStore, streamedBody } from './core/http';
+import { OPENED_STORE_HEADER, OtherStoreError, answerBrokenRequest, plainPage, assertTextFits, discardRest, errorStatusOf, isTooLongToStore, streamedBody } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
 import { Readable } from 'node:stream';
 import { createHash, randomUUID } from 'node:crypto';
@@ -279,7 +279,33 @@ async function start(): Promise<void> {
         'sign-in limit. Set it to the addresses of both.',
     );
   }
-  const app = Fastify({ logger: false, trustProxy: (address: string) => trusts(address) });
+  /** What a browser is shown before any store or theme is known. */
+  const brokenPage = (status: number, acceptLanguage: string | null): string => {
+    const locale = preferredLocale(acceptLanguage);
+    const key = { 400: 'storefront.address.broken', 414: 'storefront.address.tooLong' }[status] ?? 'storefront.request.broken';
+    return plainPage(locale, shopperMessage(locale, key), shopperMessage(locale, 'storefront.home'));
+  };
+  const app = Fastify({
+    logger: false,
+    trustProxy: (address: string) => trusts(address),
+    clientErrorHandler: answerBrokenRequest({
+      // Not known to be the address: anything in the request may be what could not be read.
+      page: (_status, acceptLanguage) => brokenPage(0, acceptLanguage),
+    }),
+    // An address that cannot be decoded, which no route or hook is ever given.
+    frameworkErrors: (_error, request, reply: FastifyReply) => {
+      if (isStorefrontHost(String(request.headers.host ?? ''))) {
+        return void reply
+          .status(400)
+          .headers({ 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+          .type('text/html; charset=utf-8')
+          .send(brokenPage(400, request.headers['accept-language'] ?? null));
+      }
+      return void reply.status(400).send(
+        failure([apiError('validation_failed', 'Bad address', 'That address could not be read.')], { requestId: request.id }),
+      );
+    },
+  });
   const openRequests = new OpenRequests();
   openRequests.watch(app.server);
   // Before the first route, so that every one of them is followed.
@@ -360,8 +386,8 @@ async function start(): Promise<void> {
       return reply
         .status(414)
         .header('cache-control', 'no-store')
-        .type('text/plain; charset=utf-8')
-        .send(`${shopperMessage(preferredLocale(request.headers['accept-language'] ?? null), 'storefront.address.tooLong')}\n`);
+        .type('text/html; charset=utf-8')
+        .send(brokenPage(414, request.headers['accept-language'] ?? null));
     }
     throw Object.assign(new Error('That address is longer than any of ours.'), {
       status: 414, code: 'validation_failed', reason: 'error.requestTooLarge',
@@ -1510,6 +1536,14 @@ async function start(): Promise<void> {
    * the partner dashboard, the app registry, the consent decision. An app is
    * never the person, however it got its token.
    */
+  /** Nobody at all, rather than somebody who has not chosen a store. */
+  const signedOut = (context: RequestContext): boolean =>
+    context.userId === null && context.actorType === 'user';
+  const notSignedIn = (context: RequestContext) =>
+    failure([apiError('unauthenticated', 'Not signed in', 'Sign in first.')], {
+      requestId: context.requestId,
+    });
+
   const requireUser = async (
     request: FastifyRequest,
     reply: FastifyReply,
@@ -1577,11 +1611,7 @@ async function start(): Promise<void> {
     }
 
     if (context.userId === null) {
-      reply.status(401).send(
-        failure([apiError('unauthenticated', 'Not signed in', 'Sign in first.')], {
-          requestId: context.requestId,
-        }),
-      );
+      reply.status(401).send(notSignedIn(context));
       return null;
     }
     return context;
@@ -2130,6 +2160,9 @@ async function start(): Promise<void> {
       );
     }
 
+    // Every store, legal entity and head count: not for somebody who runs one store.
+    await platform.access.assert({ context, permission: 'organization.read', moduleId: 'auth' });
+
     const profile = await platform.organizations.profile(context.organizationId);
     if (!profile) {
       return reply.status(404).send(
@@ -2286,6 +2319,22 @@ async function start(): Promise<void> {
         membershipId: (request.params as { membershipId: string }).membershipId,
       });
       return success({ revoked: true }, { requestId: context.requestId });
+    },
+  );
+
+  // The one whose email came back, to the corrected address.
+  app.post(
+    `/${API_VERSION}/auth/organization/invitations/:membershipId/resend`,
+    async (request, reply) => {
+      const context = await requireStaffAccess(request, reply, 'organization.users.manage');
+      if (!context) return reply;
+      const invited = await platform.invitations.resend({
+        organizationId: context.organizationId,
+        invitedBy: context.userId,
+        membershipId: (request.params as { membershipId: string }).membershipId,
+        email: String((request.body as { email?: unknown } | null)?.email ?? ''),
+      });
+      return reply.status(201).send(success(invited, { requestId: context.requestId }));
     },
   );
 
@@ -3897,6 +3946,7 @@ async function start(): Promise<void> {
   ) => {
     const context = await contextFor(request);
     if (context.storeId === null) {
+      if (signedOut(context)) return reply.status(401).send(notSignedIn(context));
       return reply.status(400).send(
         failure(
           [
@@ -4021,6 +4071,10 @@ async function start(): Promise<void> {
         return null;
       }
 
+      if (context.storeId === null && signedOut(context)) {
+        reply.status(401).send(notSignedIn(context));
+        return null;
+      }
       if (context.storeId === null) {
         reply
           .status(400)
@@ -4235,6 +4289,7 @@ async function start(): Promise<void> {
         if (refusedAutomation) return reply.status(403).send(refusedAutomation);
 
         if (context.storeId === null) {
+          if (signedOut(context)) return reply.status(401).send(notSignedIn(context));
           return reply.status(400).send(
             failure(
               [

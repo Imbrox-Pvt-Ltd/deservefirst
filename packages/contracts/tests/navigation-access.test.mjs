@@ -117,7 +117,7 @@ test('a writer is offered what a writer can use, even in a store that sells', ()
 
   const rows = [...SETTINGS_ORG_NAV, ...SETTINGS_NAV].map((entry) => entry.id);
   const closed = closedSettings(author);
-  assert.deepEqual(rows.filter((id) => !closed.includes(id)), ['policies']);
+  assert.deepEqual(rows.filter((id) => !closed.includes(id)), ['policies'], 'to read: saving one is publishing');
   const available = new Set(everything);
   assert.equal(settingsEntry('acme', author, available), '/store/acme/settings/policies');
   assert.equal(settingsEntry('acme', ['store.settings.read'], available), '/store/acme/settings/general');

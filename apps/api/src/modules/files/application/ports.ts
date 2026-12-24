@@ -6,6 +6,7 @@
  * unlimited, no usage source reports nothing used. Layer: application.
  */
 
+import type { Reach } from '../../../core/entity-toolkit';
 import type { FocalPoint, ImageVariant } from '../domain';
 
 /** Something that can make a sized copy of an image. */
@@ -38,6 +39,8 @@ export interface FileUsage {
   /** What the admin address needs besides the id: a post's blog, an entry's definition. */
   readonly parentId: string | null;
   readonly title: string;
+  /** Whether readers see it there. A draft that shows a file shows it to nobody. */
+  readonly reach: Reach;
 }
 
 export interface FoundUsage extends FileUsage {
@@ -49,6 +52,13 @@ export interface UsageSource {
   readonly kind: UsageKind;
   /** Uses of these files, or of every file when `files` is null. */
   find(storeId: string, files: readonly string[] | null): Promise<readonly FoundUsage[]>;
+}
+
+/** What the service tells the outside when bytes may outlive their file. */
+export interface LeftBehind {
+  /** The public route must look again at which files it may not serve. */
+  forgetServed(storeId: string): Promise<void>;
+  warn(message: string, error: unknown): void;
 }
 
 /** A large upload on disk, not yet part of any library. */

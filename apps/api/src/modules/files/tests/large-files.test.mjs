@@ -17,6 +17,9 @@ import { FileDelivery, FileService, receiveUpload } from '../../../../dist/modul
 import { publicFileUrl, storageConfigFromEnv } from '../../../../dist/modules/files/config/index.js';
 import { DiskSpool, LocalStorageProvider } from '../../../../dist/modules/files/infrastructure/index.js';
 
+/** Everybody who writes says whether they may publish. */
+const PUBLISHER = { userId: null, canPublish: true };
+
 const MB = 1024 * 1024;
 const LIMITS = { maxBytes: 2 * MB, maxVideoBytes: 6 * MB };
 let root;
@@ -121,7 +124,7 @@ test('a video whose replacement fails is put back', async () => {
   const file = await service.upload({ name: 'clip.mp4', body: await receiveUpload(first.stream(), LIMITS, spool) });
   down = true;
   const second = await receiveUpload(video(4 * MB, 2).stream(), LIMITS, spool);
-  await assert.rejects(service.replace(file.id, second), /database down/);
+  await assert.rejects(service.replace(file.id, second, undefined, PUBLISHER), /database down/);
   await second.discard();
   assert.ok((await text((await get(file.storageKey)).body)).equals(first.whole));
   assert.deepEqual(await waiting(), []);

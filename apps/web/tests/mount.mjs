@@ -85,6 +85,7 @@ document.createElement = (name) => new Node(1, name.toUpperCase());
 document.createElementNS = (_, name) => new Node(1, name);
 document.createTextNode = (data) => Object.assign(new Node(3, '#text'), { nodeValue: data });
 document.documentElement = document.appendChild(new Node(1, 'HTML'));
+document.cookie = '';
 document.body = document.documentElement.appendChild(new Node(1, 'BODY'));
 document.activeElement = document.body;
 
@@ -92,7 +93,7 @@ export const window = Object.assign(new Emitter(), {
   document,
   HTMLIFrameElement: class {},
   location: { reload() {} },
-  history: { go() {} },
+  history: { state: null, go() {}, pushState() {}, replaceState() {} },
   getSelection: () => null,
 });
 document.defaultView = window;
@@ -143,6 +144,8 @@ const standIns = {
     usePathname: () => '/store/shop/here',
     useSearchParams: () => new URLSearchParams(),
     notFound() { throw new Error('notFound'); },
+    redirect(to) { throw Object.assign(new Error('NEXT_REDIRECT'), { redirectTo: to }); },
+    RedirectType: { push: 'push', replace: 'replace' },
   },
   'next/cache': { revalidatePath: (path) => void navigations.push(`revalidate ${path}`) },
   'next/headers': {

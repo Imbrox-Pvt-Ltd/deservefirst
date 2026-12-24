@@ -333,6 +333,7 @@ import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
 import {
   FileDelivery,
+  MAX_LEFT_BEHIND,
   FileService,
   createServingGate,
   withCurrentVersions,
@@ -390,6 +391,7 @@ const JOB_WORK: Readonly<
       metaobjectService: MetaobjectService;
       entryAddressMoves: EntryAddressMoves;
       fieldIndex: SqlFieldIndex;
+      removeLeftBehind: () => Promise<unknown>;
     }) => StoreWork
   >
 > = {
@@ -439,6 +441,18 @@ const JOB_WORK: Readonly<
         .whereNull('finished_at')
         .get(),
     run: () => entryAddressMoves.work(requireStoreContext('content.move-addresses').storeId as string),
+  }),
+  /** Bytes of deleted files that storage refused to remove at the time. */
+  'files.remove-left-behind': ({ query, removeLeftBehind }) => ({
+    due: () =>
+      query
+        .table<{ store_id: string }>('files', { scope: 'none' })
+        .distinct()
+        .select('store_id')
+        .whereNotNull('deleted_at')
+        .where('status', '<>', 'removed')
+        .get(),
+    run: removeLeftBehind,
   }),
   /** The same two steps for posts whose own date has arrived. */
   'content.announce-scheduled-posts': ({ query, blogPostService }) => ({
@@ -747,6 +761,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     maxVideoBytes: storageConfig.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES,
   };
   const uploadSpool = new DiskSpool(storageConfig.spoolDir!);
+  /** What the public file route remembers about a store. */
+  const servedKey = (storeId: string) => cache.keyFor(storeId as StoreId, 'files-served');
   const makeFileService = (storeId: string): FileService =>
     new FileService(
       storeId as StoreId,
@@ -758,6 +774,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         quota: async () => storageConfig.quotaBytes ?? null,
         limits: uploadLimits,
         spool: uploadSpool,
+        leftBehind: {
+          forgetServed: (id) => cache.forget([servedKey(id)]),
+          // eslint-disable-next-line no-console
+          warn: (message, error) => console.warn(message, error),
+        },
         emit: async (type, payload) => {
           await events.emit(type, payload as never);
         },
@@ -930,9 +951,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           .first();
         return row ? String(row.status) : null;
       },
+      leftBehind: async (storeId) => {
+        const files = await new SqlFileRepository(executor, storeId, dialect).leftBehind(MAX_LEFT_BEHIND + 1);
+        return files.length > MAX_LEFT_BEHIND ? null : files.map((file) => file.storageKey);
+      },
+      isLeftBehind: (storeId, key) => new SqlFileRepository(executor, storeId, dialect).isLeftBehind(key),
       remember: (storeId, ttlSeconds, compute) =>
         cache.wrap(
-          cache.keyFor(storeId as StoreId, 'files-served'),
+          servedKey(storeId),
           { ttlSeconds, tags: [cacheTags.settings(storeId as StoreId)] },
           compute,
         ),
@@ -1052,6 +1078,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     },
   });
 
+  const storePermissions = () =>
+    registry
+      .permissions()
+      .filter((entry) => isStoreGrantable(entry.item))
+      .map((entry) => entry.item.key);
   const ownerPermissions = () =>
     registry
       .permissions()
@@ -2982,7 +3013,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // Asked on every run, so a kill switch stops the schedule without a deploy.
       run: async () => {
         if (!(await moduleState.isEnabledPlatformWide(moduleId))) return;
-        await runInStores(work({ executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves, fieldIndex }), {
+        await runInStores(work({
+          executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves, fieldIndex,
+          removeLeftBehind: () =>
+            makeFileService(String(requireStoreContext('files.remove-left-behind').storeId)).removeLeftBehind(),
+        }), {
           isSuspended: isStoreSuspended,
           isAvailable: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, moduleId),
           acrossStores: (task) => withRequestContext(platformContext(), task),
@@ -2992,7 +3027,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     });
   }
 
-  const staffRecords = new SqlStaffAccessRepository(query);
+  const staffRecords = new SqlStaffAccessRepository(query, storePermissions);
   /** Permissions that reach past any one store, into the organisation's own settings. */
   const isOrganizationOnly = (key: string): boolean => {
     const declared = registry.permissions().filter((entry) => entry.item.key === key);
@@ -3263,11 +3298,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
        * merchant's own store role, and handing them out with a store would be
        * an escalation.
        */
-      storePermissions: () =>
-        registry
-          .permissions()
-          .filter((entry) => isStoreGrantable(entry.item))
-          .map((entry) => entry.item.key),
+      storePermissions,
       ownerPermissions,
       recordPartnerStore: async (partnerId, storeId) => {
         await partnerService.recordCreatedStore(partnerId as never, storeId);
@@ -3566,6 +3597,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         resizesImages: fileDelivery.resizes,
         limits: uploadLimits,
         spool: uploadSpool,
+        storeIsPrivate: async (storeId) =>
+          (await moduleState.isEnabledForStore(storeId as StoreId, 'storefront')) &&
+          (await accessFor(storeId).get()).state === 'private',
       }),
       paymentsController({
         offlineMethodServiceFor: (storeId) =>

@@ -11,6 +11,9 @@ export const FOLIO_SHIPPED = {
   'assets/theme.css': [
     '393130a08136067c11d9f3349d34d3f6e2946ffe',
     '3a100696e17bf837a3a76b4aaed28bde7b5fd597',
+    'fd9a041b0df1e38b1c13b03b071d3ffe1751077c',
+    'fa4aa9b604413c09a5f17697caefa6f666550929',
+    'f1be26bcdafda88098b3ccb4f3e8ea4f161a9a99',
   ],
   'assets/theme.js': [
     '703a9ccddfabd9f2beaf61c011e137095d809ebd',
@@ -62,6 +65,7 @@ export const FOLIO_SHIPPED = {
   'sections/article-navigation.liquid': [
     '91a949189f4897546208a30709db046ddd0c0443',
     'ad7ea0f434b6c5c94db01ba261bd765ba9572d08',
+    'e3d6a2a52d04ce1696eac11850732866ad73fc8c',
   ],
   'sections/contact-form.liquid': [
     'c3301765c1f976bc482217c59a08c496d6cfd28b',

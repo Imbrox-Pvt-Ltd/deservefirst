@@ -1,0 +1,3 @@
+cd /private/tmp/claude-501/s/268579897983/scratchpad/qa2sa; B=deservefirst_qa2_superadmin
+for x in $B ${B}_up ${B}_up3; do mysql -uroot -proot -h127.0.0.1 -N -e "select table_name,column_name,column_type,is_nullable,column_default from information_schema.columns where table_schema='$x' order by 1,2" > sch-$x; mysql -uroot -proot -h127.0.0.1 -N -e "select table_name,group_concat(column_name order by seq_in_index),non_unique from information_schema.statistics where table_schema='$x' group by table_name,index_name,non_unique order by 1,2" > idx-$x; wc -l sch-$x idx-$x | head -2; done
+for x in ${B}_up ${B}_up3; do echo "--- fresh vs $x"; diff sch-$B sch-$x | head -20; diff idx-$B idx-$x | head -20; done

@@ -243,3 +243,11 @@ test('a blog’s tags are the store’s own, on the tag rows as well as on the p
   assert.match(seen[0].sql, /`t`\.`store_id` = \?/);
   assert.match(seen[0].sql, /`a`\.`store_id` = \?/);
 });
+
+test('a video in a feed has whole addresses and a link for readers without a player', () => {
+  const player = '<video src="/files/s1/files/a.mp4" poster="/files/s1/files/c.jpg" title="Tour" controls=""></video>';
+  const xml = renderAtomFeed({ ...FEED, entries: [{ ...FEED.entries[0], content: `<p>${player}</p>` }] });
+  const origin = new URL(FEED.pageUrl).origin;
+  assert.ok(xml.includes(`src=&quot;${origin}/files/s1/files/a.mp4&quot; poster=&quot;${origin}/files/s1/files/c.jpg&quot;`), xml);
+  assert.ok(xml.includes(`&lt;a href=&quot;${origin}/files/s1/files/a.mp4&quot;&gt;Tour&lt;/a&gt;&lt;/video&gt;`), xml);
+});
