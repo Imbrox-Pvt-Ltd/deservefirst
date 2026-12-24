@@ -96,6 +96,7 @@ export interface ReleasedStore {
   readonly storeId: string;
   readonly name: string;
   readonly handle: string;
+  readonly organizationName: string | null;
 }
 
 /** One recorded change, as the operator's history shows it. */
@@ -382,9 +383,10 @@ export class ModuleStateService {
     const text = page.query?.trim();
 
     const read = this.query()
-      .table<{ id: string; name: string; handle: string }>(GRANT_TABLE, { scope: 'none', alias: 'g' })
-      .select(as(col('s.id'), 'id'), as(col('s.name'), 'name'), as(col('s.handle'), 'handle'))
+      .table<{ id: string; name: string; handle: string; organization_name: string | null }>(GRANT_TABLE, { scope: 'none', alias: 'g' })
+      .select(as(col('s.id'), 'id'), as(col('s.name'), 'name'), as(col('s.handle'), 'handle'), as(col('o.name'), 'organization_name'))
       .join('stores', compare(col('s.id'), '=', col('g.store_id')), 's')
+      .leftJoin('organizations', compare(col('o.id'), '=', col('s.organization_id')), 'o')
       .where('g.module_id', moduleId)
       .whereNull('s.deleted_at');
 
@@ -407,7 +409,7 @@ export class ModuleStateService {
       rows,
       limit,
       position !== null,
-      (row) => ({ storeId: row.id, name: row.name, handle: row.handle }),
+      (row) => ({ storeId: row.id, name: row.name, handle: row.handle, organizationName: row.organization_name }),
       (row) => ({ sortValue: row.name, id: row.id }),
     );
   }
