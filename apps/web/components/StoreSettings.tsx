@@ -39,7 +39,7 @@ import { StoreProfileSettings } from './StoreProfileSettings';
 import { DomainSettings, type DomainDto } from './DomainSettings';
 import { PolicySettings, UnreadPolicies, type PolicyDto } from './PolicySettings';
 import { LocationSettings, type LocationSettingsDto } from './LocationSettings';
-import { CustomDataSettings, type CustomData } from './CustomDataSettings';
+import { CustomDataSettings, customDataHead, type CustomData } from './CustomDataSettings';
 import type { StaffOverviewDto } from '../lib/staff-access';
 import { StaffSettings, type StaffMemberDto } from './StaffSettings';
 import { RoleEditor } from './staff/RoleEditor';
@@ -275,7 +275,8 @@ export function StoreSettings({
   const usersHref = usersPath(handle);
   const inside = inviting || roleView !== undefined;
   const role = roleView?.role;
-  const title = inviting
+  const own = customData ? customDataHead(t, handle, customData) : null;
+  const title = own ? own.title : inviting
     ? t('staff.addUsers')
     : !roleView
       ? sectionTitle(t, section)
@@ -295,7 +296,7 @@ export function StoreSettings({
       listFirst={listFirst}
       listHref={settingsPaths.root(handle)}
       onList={() => go(settingsPaths.root(handle))}
-      parent={inside ? { title: sectionTitle(t, section), href: usersHref, onGo: go } : undefined}
+      parent={own ? { ...own.parent, onGo: go } : inside ? { title: sectionTitle(t, section), href: usersHref, onGo: go } : undefined}
       titleMetadata={role?.system ? <Badge>{t('organization.roles.builtIn')}</Badge> : undefined}
       actions={
         role && canManageRoles ? (
@@ -308,6 +309,14 @@ export function StoreSettings({
         ) : section === 'organization-account' && !inside && staffOverview?.roles.length ? (
           <Button variant="primary" url={`${usersHref}/new`} onClick={() => go(`${usersHref}/new`)}>
             {t('staff.addUsers')}
+          </Button>
+        ) : customData?.view?.field === null && customData.fields ? (
+          <Button
+            variant="primary"
+            url={settingsPaths.createMetafieldDefinition(handle, customData.view.owner)}
+            onClick={() => go(settingsPaths.createMetafieldDefinition(handle, customData.view!.owner))}
+          >
+            {t('customField.addDefinition')}
           </Button>
         ) : undefined
       }

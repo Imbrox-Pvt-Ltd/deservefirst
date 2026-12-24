@@ -169,9 +169,8 @@ export function FieldDefinitionForm({
         setTimeout(() => window.location.reload());
       }}
     >
-      <SettingsCard title={record ? base.name : t('customField.add')}>
+      <SettingsCard>
         <BlockStack gap="400">
-          <Link url={list}>{t(`customField.back.${owner}`)}</Link>
           {held ? (
             <Banner tone="info" title={t('contentType.held.title')}>
               <Text as="p">{t(`content.live.${held}`)}</Text>
@@ -238,7 +237,7 @@ export function FieldDefinitionForm({
             helpText={t('customField.description.help')}
             error={errorFor('description')}
           />
-          {rulesFor(form.type).length > 0 ? <Text as="h3" variant="headingSm">{t('contentType.field.rules')}</Text> : null}
+          {rulesFor(form.type).length > 0 ? <Text as="h3" variant="headingSm">{t('customField.validation')}</Text> : null}
           <RuleInputs
             type={form.type}
             value={form.rules}

@@ -11,7 +11,7 @@
  */
 
 import { FIELD_OWNERS, settingsPaths, storePaths, type CustomFieldDefinition } from '@deservefirst/contracts';
-import { Banner, BlockStack, Button, InlineStack, Link, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
+import { Banner, BlockStack, Button, InlineStack, Link, SettingsCard, Text, useTranslate, type Translator } from '@deservefirst/ui';
 
 import type { CustomDataView } from '../lib/custom-data-paths';
 import { FieldDefinitionForm, type ContentTypeChoice } from './custom-fields/FieldDefinitionForm';
@@ -19,6 +19,18 @@ import { FieldDefinitionList } from './custom-fields/FieldDefinitionList';
 import type { ErasedFieldDto } from './custom-fields/ErasedFields';
 import type { HiddenFieldDto } from './custom-fields/HiddenFields';
 import type { FieldReach } from './custom-fields/held-fields';
+
+/** The page's own name and what is above it, for a list of fields or for one. */
+export function customDataHead(t: Translator, handle: string, { view, fields }: CustomData) {
+  if (!view) return null;
+  const list = t(`customField.fields.${view.owner}`);
+  return view.field === null
+    ? { title: list, parent: { title: t('settings.section.custom_data'), href: settingsPaths.customData(handle) } }
+    : {
+        title: fields?.find(({ id }) => id === view.field)?.name ?? t('customField.addDefinition'),
+        parent: { title: list, href: settingsPaths.entityMetafields(handle, view.owner) },
+      };
+}
 
 export interface CustomData {
   readonly view: CustomDataView | null;

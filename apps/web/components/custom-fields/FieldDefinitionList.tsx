@@ -47,7 +47,6 @@ export function FieldDefinitionList({
   const text = useRefusalText();
   const [pending, startTransition] = useTransition();
   const [refusal, setRefusal] = useState<Refusal | null>(null);
-  const heading = t(`customField.owner.${owner}`);
   const missing = READY_MADE_FIELDS[owner].filter(
     ({ key }) => !fields.some((field) => field.namespace === DEFAULT_FIELD_NAMESPACE && field.key === key),
   );
@@ -73,9 +72,8 @@ export function FieldDefinitionList({
 
   return (
     <BlockStack gap="400">
-      <SettingsCard title={heading}>
+      <SettingsCard>
         <BlockStack gap="400">
-          <Link url={settingsPaths.customData(handle)}>{t('customField.back')}</Link>
           <Text as="p" tone="subdued" variant="bodySm">
             {t(`customField.lead.${owner}`)}
           </Text>
@@ -108,9 +106,6 @@ export function FieldDefinitionList({
               </div>
             </BlockStack>
           ))}
-          <div>
-            <Button url={settingsPaths.createMetafieldDefinition(handle, owner)}>{t('customField.addDefinition')}</Button>
-          </div>
         </BlockStack>
       </SettingsCard>
 
@@ -157,16 +152,19 @@ function DefinitionRow({ href, field, at, count, pending, onMove, onPin }: {
   const t = useTranslate();
   const [over, setOver] = useState<number | null>(null);
   return (
-    <div data-order-row style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '6px 0' }}>
+    <div data-order-row style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0' }}>
       <OrderHandle name={field.name} at={at} count={count} disabled={pending} onMove={onMove} onOver={setOver} />
-      <div style={GROWS}>
-        <Link url={href}>{field.name}</Link>
-        <Text as="p" tone="subdued" variant="bodySm" breakWord>
-          {over === null || over === at ? `${field.namespace}.${field.key}` : t('customField.order.to', { position: over + 1 })}
-        </Text>
+      {/* The kind goes under the name where there is no room beside it; the handle and the pin stay at the ends. */}
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '2px 8px' }}>
+        <div style={GROWS}>
+          <Link url={href}>{field.name}</Link>
+          <Text as="p" tone="subdued" variant="bodySm" breakWord>
+            {over === null || over === at ? `${field.namespace}.${field.key}` : t('customField.order.to', { position: over + 1 })}
+          </Text>
+        </div>
+        <Text as="span" tone="subdued">{t(`metaobject.fieldType.${field.type}`)}</Text>
+        {field.onStorefront ? null : <Badge tone="info">{t('customField.private')}</Badge>}
       </div>
-      <Text as="span" tone="subdued">{t(`metaobject.fieldType.${field.type}`)}</Text>
-      {field.onStorefront ? null : <Badge tone="info">{t('customField.private')}</Badge>}
       <Button
         icon={field.pinned ? 'pin-filled' : 'pin'}
         variant="tertiary"

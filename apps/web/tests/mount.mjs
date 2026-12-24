@@ -140,7 +140,6 @@ const kit = {
   useLocale: () => 'fr-CA',
   useListState: () => ({ query: { filters: [], sort: null, text: '', columns: [] } }),
   createTranslator: () => say,
-  toast: (words) => void toasts.push(words),
   useOwnViews: () => ({ actionsFor: () => [], dialog: null }),
   useAction: (run) => ({ pending: false, run }),
   // Not a component: a stand-in with hooks in it must not run inside a memo.

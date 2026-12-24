@@ -105,7 +105,7 @@ export function EntryImportScreen({ handle, type, imports, clock }: {
   return (
     <Page
       title={t('entryImport.title', { type: type.name })}
-      backAction={{ url: `/store/${handle}/content/metaobjects/${type.id}/entries` }}
+      backAction={{ content: type.name, url: `/store/${handle}/content/metaobjects/${type.id}/entries` }}
     >
       <BlockStack gap="400">
         {refusal ? (

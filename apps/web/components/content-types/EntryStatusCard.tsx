@@ -50,10 +50,12 @@ export function EntryStatusCard({ value, onChange, settings, clock, disabled, er
             .map((one) => ({ value: one, label: t(`metaobject.status.${one}`) }))}
         />
         {value.at === '' ? null : (
-          <Text as="p" tone="subdued" variant="bodySm">
-            {t(status === 'scheduled' ? 'metaobject.schedule.from' : 'cms.schedule.asOf', { date })}{' '}
-            {t('cms.schedule.zone', { zone: clock.timeZone })}
-          </Text>
+          <BlockStack gap="100">
+            <Text as="p" variant="bodySm">
+              {t(status === 'scheduled' ? 'metaobject.schedule.from' : 'cms.schedule.asOf', { date })}
+            </Text>
+            <Text as="p" tone="subdued" variant="bodySm">{t('cms.schedule.zone', { zone: clock.timeZone })}</Text>
+          </BlockStack>
         )}
         <InlineStack gap="200">
           <Button size="slim" disabled={disabled} onClick={() => setAsking(true)}>

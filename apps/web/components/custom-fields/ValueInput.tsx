@@ -111,7 +111,8 @@ export function ValueInput({ kind, label, labelHidden, value, rules = {}, disabl
             <input
               type="color"
               aria-label={t('customField.color.pick', { name: label })}
-              value={/^#[0-9a-f]{6}$/i.test(text) ? text : '#000000'}
+              // It always shows a colour; white looks the least like one was chosen.
+              value={/^#[0-9a-f]{6}$/i.test(text) ? text : '#ffffff'}
               disabled={disabled}
               onChange={(event) => onChange(event.target.value)}
               style={{ width: 44, minHeight: 32, padding: 2 }}
