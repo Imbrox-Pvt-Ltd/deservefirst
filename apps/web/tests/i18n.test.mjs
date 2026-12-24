@@ -226,3 +226,9 @@ test('a tenant’s sample values are not translated', () => {
     );
   }
 });
+
+test('a French mark never starts a line of its own', () => {
+  // With an ordinary space before it, a narrow screen breaks the line there.
+  const loose = Object.keys(FR).filter((key) => / [?!:;]/.test(FR[key]));
+  assert.deepEqual(loose, []);
+});
