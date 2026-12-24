@@ -16,6 +16,9 @@
  * Uploads are cleaned before they are stored. A file from before that was so is
  * cleaned here, on its way out, until the job has replaced the stored one.
  *
+ * When storage fails, or the server cannot clean a file now, the answer is "try
+ * again", never the file as it is: only one that cannot be read goes out so.
+ *
  * Making copies is bounded in three ways, because anybody may ask: two at a
  * time, a short queue behind them, and a fixed amount of memory for finished
  * ones. Past the queue the original is served — larger than asked for, and
@@ -114,6 +117,18 @@ export class FileDelivery {
       };
     }
 
+    try {
+      return await this.answer(request);
+    } catch (error) {
+      // Nobody could say whether it is clean, so it is not sent. Not a word about
+      // the file either: the same address works again as soon as the server does.
+      console.error(`[files] ${request.key} of store ${request.storeId} could not be sent now`, error);
+      this.notClean(request.storeId, request.key);
+      return NOT_NOW;
+    }
+  }
+
+  private async answer(request: DeliveryRequest): Promise<Delivery> {
     if (isVideo(contentTypeOf(request.key))) return this.video(request);
 
     let key = request.key;
@@ -210,6 +225,10 @@ export class FileDelivery {
     if (this.clean.get(id) === version) return { body: stored, version };
 
     const work = () => withoutPrivateParts(contentTypeOf(key), stored, { reuse: true });
+    // Half a picture may look like one that cannot be read, and that is not its fault.
+    if ((await this.storage.sizeOf(storeId as StoreId, key)) !== stored.byteLength) {
+      throw new Error('Storage gave only part of a picture.');
+    }
     const { body } = stored.byteLength > WORTH_A_TURN ? await inTurn(work) : work();
     if (body === stored) {
       if (this.clean.size >= REMEMBERED) this.clean.clear();
@@ -338,6 +357,9 @@ export class FileDelivery {
     }
   }
 }
+
+/** Never kept anywhere: the next request may be the one that works. */
+const NOT_NOW: Delivery = { status: 503, headers: { 'Cache-Control': 'no-store', 'Retry-After': '5' }, body: null };
 
 /** Briefly, so a deleted file that returns under a CDN is not gone for a year. */
 const NOT_HERE: Delivery = { status: 404, headers: { 'Cache-Control': 'public, max-age=30' }, body: null };

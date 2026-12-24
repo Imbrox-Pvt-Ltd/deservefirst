@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -143,6 +143,10 @@ test('nobody who asks for a photo learns where, with what or by whom it was take
   ]) {
     const taken = await ask('POST', `/files/uploads?name=${name}&alt=x`, body);
     assert.equal(taken.unchecked, unchecked, name);
+    // The way for apps: the whole file in the request.
+    const whole = await ask('POST', '/files/files', { name, contentBase64: body.toString('base64') });
+    assert.equal(whole.unchecked, unchecked, `${name}, from an app`);
+    assert.ok((await silent(whole.url, `${name}, from an app`)).includes(keeps));
     assert.equal((await ask('GET', `/files/files/${taken.id}`)).unchecked, unchecked, name);
     const sent = await silent(taken.url, name);
     assert.ok(sent.includes(keeps), name);
@@ -160,6 +164,47 @@ test('nobody who asks for a photo learns where, with what or by whom it was take
     const kept = await readFile(place);
     assert.ok(kept.includes(keeps) && !TELLS.test(kept.toString('latin1')), name);
   }
+
+  // The server fails, and not the file: nothing is said about it, and it is not sent as it is.
+  for (const [name, body] of [['shut.jpg', photo], ['shut.mp4', film(Buffer.alloc(0))], ['shut-odd.mp4', film(odd)]]) {
+    const shut = await ask('POST', `/files/uploads?name=${name}&alt=x`, body);
+    const [[stored]] = await db.query('SELECT storage_key FROM files WHERE id = ?', [shut.id]);
+    const place = join(root, 'files', STORE, stored.storage_key);
+    await writeFile(place, body);
+    await chmod(place, 0o000);
+    await db.query('UPDATE files SET cleaned = NULL, content_version = ?, size_bytes = ? WHERE id = ?', ['0123456789abcdef', body.length, shut.id]);
+    const answer = await fetch(new URL(shut.url, api.url));
+    assert.deepEqual([answer.status, answer.headers.get('cache-control'), answer.headers.get('retry-after'), await answer.text()], [503, 'no-store', '5', ''], name);
+    for (const until = Date.now() + 90_000; ; await new Promise((done) => setTimeout(done, 500))) {
+      const [[now]] = await db.query('SELECT cleaned FROM files WHERE id = ?', [shut.id]);
+      if (now.cleaned !== null) { assert.ok(now.cleaned < 0, `${name}: ${now.cleaned}`); break; }
+      assert.ok(Date.now() < until, `${name}: never tried`);
+    }
+    await chmod(place, 0o600);
+    await silent(shut.url, `${name}, when the disk is well again`);
+    for (const until = Date.now() + 90_000; ; await new Promise((done) => setTimeout(done, 500))) {
+      const [[now]] = await db.query('SELECT cleaned FROM files WHERE id = ?', [shut.id]);
+      if (now.cleaned > 0) { assert.equal(now.cleaned, name === 'shut-odd.mp4' ? 2 : 1, name); break; }
+      assert.ok(Date.now() < until, `${name}: never taken up again`);
+    }
+  }
+  const folders = [join(root, 'files', STORE), ...(await readdir(join(root, 'files', STORE), { recursive: true, withFileTypes: true }))
+    .filter((entry) => entry.isDirectory()).map((entry) => join(entry.parentPath ?? entry.path, entry.name))];
+  const [[{ before }]] = await db.query('SELECT COUNT(*) AS `before` FROM files');
+  for (const folder of folders) await chmod(folder, 0o500);
+  try {
+    for (const [path, body] of [['/files/uploads?name=new.jpg', photo], ['/files/uploads?name=new.mp4', film(odd)], ['/files/files', { name: 'new.jpg', contentBase64: photo.toString('base64') }]]) {
+      const raw = Buffer.isBuffer(body);
+      const answer = await fetch(`${V}${path}`, { method: 'POST', headers: { cookie, ...(raw ? { 'content-type': 'application/octet-stream' } : json) }, body: raw ? body : JSON.stringify(body) });
+      const { errors } = await answer.json();
+      assert.deepEqual([answer.status, errors[0].reason], [503, 'error.busy'], path);
+      assert.ok(Number(answer.headers.get('retry-after')) > 0);
+    }
+  } finally {
+    for (const folder of folders) await chmod(folder, 0o700);
+  }
+  const [[{ now }]] = await db.query('SELECT COUNT(*) AS `now` FROM files');
+  assert.equal(now, before, 'nothing is kept of what was refused');
 
   // Deleted: gone from the page, and still named in the text that is stored.
   await ask('DELETE', `/files/files/${file.id}`);

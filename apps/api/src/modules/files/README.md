@@ -79,8 +79,14 @@ knows, a size that makes no sense and bytes behind the end stay as they are, byt
 for byte. The file is accepted and sent all the same, and `unchecked` says that a
 position may still be in it: the person reads so at the upload and on the file's
 page, and the job counts such files in the log and does not try them again
-(`files.cleaned` is 2). A changed file is compared with the stored one before it
+(`files.cleaned` is 2, `core/media/unreadable.ts` says what counts). A changed file is compared with the stored one before it
 takes its place, and must draw or play the same bytes.
+
+**A failure of the server is something else.** A disk, storage or memory that fails
+says nothing about the file, so it is never marked as clean or as unreadable. An
+upload is refused with 503, to be sent again; a file from before is not sent but
+answers 503 with `no-store`. The row counts the failed tries below zero. After
+five it is tried in the first five minutes of every hour, and never given up.
 
 A copy that a browser or a CDN took before that stays where it is for up to a
 year, under the old address. Purge `/files` at the CDN once after the upgrade.

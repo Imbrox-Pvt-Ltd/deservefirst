@@ -14,6 +14,7 @@ import { onlyZeros, type Patch, type Range } from './patches';
 import { EXIF, shortNote } from './turn';
 import { notesInFilm } from './video-privacy';
 import { shownBy } from './xmp';
+import { Unreadable } from './unreadable';
 
 /** A section to take out, or to have others in its place. */
 export interface Note extends Range {
@@ -100,7 +101,7 @@ function sections(body: Buffer, start: number): Sections {
       at += 2;
       continue;
     }
-    if ((count += 1) > SECTIONS_MAX) throw new Error('Too many parts.');
+    if ((count += 1) > SECTIONS_MAX) throw new Unreadable('Too many parts.');
     if (marker === 0xda) {
       at = pastScan(body, end);
       continue;
@@ -187,7 +188,7 @@ function tailOf(body: Buffer, main: Sections): { patches: readonly Patch[]; end:
   let picture = main.end;
   let count = 0;
   for (let at = main.end; at < body.length; ) {
-    if ((count += 1) > BEHIND_MAX || patches.length > SECTIONS_MAX) throw new Error('Too many parts.');
+    if ((count += 1) > BEHIND_MAX || patches.length > SECTIONS_MAX) throw new Unreadable('Too many parts.');
     while (at < body.length && body[at] === 0) at += 1;
     if (at >= body.length) break;
     if (body[at] === 0xff && body[at + 1] === 0xd8 && body[at + 2] === 0xff) {

@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { Query, and, as, col, compare, contains, inList, isNull, like, never, not, now, or, sum } from '../../../core/query';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
-import { CLEANED, GIVEN_UP, NOT_CHECKED, TYPES_TO_CLEAN, fileIdOfKey, type FileFilter, type FileStatus, type FocalPoint, type StoredFile } from '../domain';
+import { CLEANED, NOT_CHECKED, SELDOM, TYPES_TO_CLEAN, fileIdOfKey, triesSeldom, type FileFilter, type FileStatus, type FocalPoint, type StoredFile } from '../domain';
 
 interface Row extends Record<string, unknown> {}
 
@@ -338,7 +338,7 @@ export class SqlFileRepository {
 
   /** `CLEANED`, `NOT_CHECKED`, or how many tries failed as a number below zero. Only while the file is still at this version. */
   async markCleaned(id: string, version: number, cleaned: number): Promise<void> {
-    await this.files().where('id', id).where('version', version).update({ cleaned: Math.max(cleaned, GIVEN_UP) });
+    await this.files().where('id', id).where('version', version).update({ cleaned: Math.max(cleaned, SELDOM) });
   }
 
   /** Bytes put back after a failed replacement may be older than the cleaning. */
@@ -352,6 +352,6 @@ export class SqlFileRepository {
   }
 }
 
-/** Not cleaned yet, and not given up. */
-export const waitsForCleaning = () =>
-  or(isNull(col('cleaned')), and(compare(col('cleaned'), '<', 0), compare(col('cleaned'), '>', GIVEN_UP)));
+/** Not cleaned yet. One that failed often waits for its minutes, and is never given up. */
+export const waitsForCleaning = (now = new Date()) =>
+  or(isNull(col('cleaned')), and(compare(col('cleaned'), '<', 0), compare(col('cleaned'), triesSeldom(now) ? '>=' : '>', SELDOM)));

@@ -9,6 +9,7 @@
 
 import { boxesIn, itemsOf } from './avif-items';
 import type { Range } from './patches';
+import { isMovie, notesInFilm } from './video-privacy';
 
 /** In order; throws when the file cannot be followed. */
 export function drawnParts(mimeType: string, body: Buffer): readonly Range[] {
@@ -17,6 +18,7 @@ export function drawnParts(mimeType: string, body: Buffer): readonly Range[] {
   if (mimeType === 'image/webp') return webp(body);
   if (mimeType === 'image/gif') return gif(body);
   if (mimeType === 'image/avif') return avif(body);
+  if (isMovie(mimeType)) return notesInFilm(body, true).played;
   return [{ from: 0, to: body.length }];
 }
 

@@ -11,6 +11,10 @@
  * the picture, the sound and the captions have to be the same bytes. A part that
  * cannot be read stays, and the row says that nobody could look into it.
  *
+ * Storage that does not answer, or a server that cannot do it now, says nothing
+ * about the file: that is one failed try, never a word that it is clean or that
+ * it cannot be read.
+ *
  * The row says what the bytes will be before they are written, so an owner who
  * replaces the picture at the same moment is never written over by the old one.
  * Stopped anywhere, it starts that file again.
@@ -55,14 +59,20 @@ export async function cleanStored(
 ): Promise<CleaningResult> {
   const started = Date.now();
   const result = { checked: 0, changed: 0, failed: 0, unread: 0 };
+  let first: unknown;
   if (deps.stopping?.()) return result;
   for (const file of await deps.files.toClean(limits.files)) {
     if (Date.now() - started > limits.forMs || deps.stopping?.()) break;
     result.checked += 1;
-    const { changed, state } = await cleanOne(deps, file);
+    const { changed, state, error } = await cleanOne(deps, file);
     if (changed) result.changed += 1;
-    if (state === 'failed') result.failed += 1;
-    else if (state === NOT_CHECKED) result.unread += 1;
+    if (state === 'failed') {
+      result.failed += 1;
+      first ??= error;
+    } else if (state === NOT_CHECKED) result.unread += 1;
+  }
+  if (result.failed > 0) {
+    deps.warn(`[files] ${result.failed} stored files of store ${deps.storeId} could not be cleaned now. They are tried again. The first:`, first);
   }
   if (result.unread > 0) {
     deps.warn(`[files] ${result.unread} stored files of store ${deps.storeId} could not be read to the end. They stay as they are, and may say where they were taken.`);
@@ -73,6 +83,7 @@ export async function cleanStored(
 interface Outcome {
   readonly changed: boolean;
   readonly state: typeof CLEANED | typeof NOT_CHECKED | 'failed' | 'gone';
+  readonly error?: unknown;
 }
 
 /** One file, which is never left worse than it was. */
@@ -81,12 +92,11 @@ async function cleanOne(deps: CleaningDeps, file: StoredFile & { readonly tries:
     return await (isVideo(file.mimeType) ? film : picture)(deps, file);
   } catch (error) {
     // Not the file's fault, so not one of its tries.
-    if (isServerFull(error)) return { changed: false, state: 'failed' };
-    deps.warn(`[files] file ${file.id} of store ${deps.storeId} could not be cleaned`, error);
+    if (isServerFull(error)) return { changed: false, state: 'failed', error };
     // It may have failed before or after the row was claimed.
     await deps.files.markCleaned(file.id, file.version, -(file.tries + 1));
     await deps.files.markCleaned(file.id, file.version + 1, -(file.tries + 1));
-    return { changed: false, state: 'failed' };
+    return { changed: false, state: 'failed', error };
   }
 }
 
@@ -128,7 +138,9 @@ export class CleaningLine {
       if (deps.stopping?.()) return;
       try {
         const file = await deps.files.waitingAt(key);
-        if (file && (await cleanOne(deps, file)).state === NOT_CHECKED) {
+        const { state, error }: Outcome = file ? await cleanOne(deps, file) : { changed: false, state: 'gone' };
+        if (file && state === 'failed') deps.warn(`[files] file ${file.id} of store ${storeId} could not be cleaned now. It is tried again.`, error);
+        if (file && state === NOT_CHECKED) {
           deps.warn(`[files] file ${file.id} of store ${storeId} could not be read to the end. It stays as it is, and may say where it was taken.`);
         }
       } catch (error) {
@@ -143,10 +155,12 @@ export class CleaningLine {
 const assertWhole = (read: number, stored: number | null): void => {
   if (read !== stored) throw new Error(`Only ${read} of ${stored} bytes could be read.`);
 };
+/** A disk that is not there looks just like a file that is not there. */
+const notThere = () => new Error('Storage has nothing under its address.');
 
 async function picture({ storeId, files, storage }: CleaningDeps, file: StoredFile): Promise<Outcome> {
   const stored = await storage.get(storeId, file.storageKey);
-  if (!stored) return keep(files, file, CLEANED);
+  if (!stored?.byteLength) throw notThere();
   assertWhole(stored.byteLength, await storage.sizeOf(storeId, file.storageKey));
   // Compares what draws the picture before it hands out another version.
   const work = () => withoutPrivateParts(file.mimeType, stored);
@@ -162,7 +176,7 @@ async function picture({ storeId, files, storage }: CleaningDeps, file: StoredFi
 async function film({ storeId, files, storage, spool }: CleaningDeps, file: StoredFile): Promise<Outcome> {
   const size = await storage.sizeOf(storeId, file.storageKey);
   const bytes = size ? await storage.read(storeId, file.storageKey, { start: 0, end: size - 1 }) : null;
-  if (!size || !bytes) return keep(files, file, CLEANED);
+  if (!size || !bytes) throw notThere();
   const waiting = await spool.receive(bytes, size);
   try {
     assertWhole(waiting.size, size);

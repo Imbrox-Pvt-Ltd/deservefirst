@@ -3807,9 +3807,16 @@ export class StorefrontHandler {
     if (bytes === null) return text(404, 'Not found');
 
     const decided = assetResponseFor(themePath, versioned);
-    // A photograph packed with a theme says where it was taken like any other.
+    // A photograph or a film packed with a theme says where it was taken like any other.
     const type = decided.contentType;
-    const body = type.startsWith('image/') ? withoutPrivateParts(type, bytes).body : bytes;
+    let body: Buffer;
+    try {
+      body = /^(?:image|video)\//.test(type) ? withoutPrivateParts(type, bytes).body : bytes;
+    } catch (error) {
+      // The server could not do it now. Not sent as it is, and not kept anywhere.
+      console.error(`[storefront] ${themePath} could not be cleaned now`, error);
+      return text(503, 'Try again in a moment.', { 'cache-control': 'no-store', 'retry-after': '5' });
+    }
 
     return {
       status: 200,

@@ -16,7 +16,8 @@
  * Layer: core (pure; the bytes come from the caller).
  */
 
-import { cross, inOrder, onlyZeros, type Patch, type Range } from './patches';
+import { firstPast, inOrder, onlyZeros, type Patch, type Range } from './patches';
+import { readable } from './unreadable';
 
 /** Part of the file from `from`, shorter when the file ends first. */
 export type ReadPart = (from: number, length: number) => Promise<Buffer>;
@@ -108,20 +109,39 @@ export function kindOf(type: string, body: Buffer): 'note' | 'harmless' | 'unkno
   return NOTE_IDS.has(id) ? 'note' : HARMLESS_IDS.has(id) ? 'harmless' : 'unknown';
 }
 
-/** What to write over in a film, read a part at a time. */
+/** A film nobody can follow stays as it is. */
+const UNKNOWN: FilmNotes = { patches: [], played: [], checked: false };
+
+/**
+ * What to write over in a film, read a part at a time.
+ *
+ * Throws when the bytes do not come, or come only in part: that says nothing
+ * about the film.
+ */
 export async function privatePartsOfVideo(read: ReadPart, size: number): Promise<FilmNotes> {
   const looking = look(size, true);
-  let next = looking.next();
-  while (!next.done) next = looking.next(await read(...next.value));
-  return next.value;
+  let next = readable(() => looking.next(), null);
+  while (next && !next.done) {
+    const [from, length] = next.value;
+    const part = await read(from, length);
+    const wanted = Math.max(0, Math.min(length, size - from));
+    if (part.length !== wanted) throw new Error(`Only ${part.length} of ${wanted} bytes of a film could be read.`);
+    next = readable(() => looking.next(part), null);
+  }
+  return next ? next.value : UNKNOWN;
 }
 
-/** The same for a film in memory, behind a photograph. `end` is where it stops being one; what follows is not looked at. */
-export function notesInFilm(film: Buffer): FilmNotes & { readonly end: number } {
-  const looking = look(film.length, false);
-  let next = looking.next();
-  while (!next.done) next = looking.next(film.subarray(next.value[0], next.value[0] + next.value[1]));
-  return next.value;
+/**
+ * The same for a film in memory. Behind a photograph, `end` is where it stops
+ * being one, and what follows is not looked at.
+ */
+export function notesInFilm(film: Buffer, toTheEnd = false): FilmNotes & { readonly end: number } {
+  return readable(() => {
+    const looking = look(film.length, toTheEnd);
+    let next = looking.next();
+    while (!next.done) next = looking.next(film.subarray(next.value[0], next.value[0] + next.value[1]));
+    return next.value;
+  }, { ...UNKNOWN, end: 0 });
 }
 
 function* look(
@@ -157,7 +177,8 @@ function* look(
     checked = false;
     break;
   }
-  if (indexes.length === 0) checked = false;
+  // Without an index nobody can say what plays.
+  if (indexes.length === 0) return { patches: [], played: [], checked: false, end };
 
   const played: Range[] = [];
   const measured: Range[] = [];
@@ -169,7 +190,7 @@ function* look(
       if (track.measures) {
         // In a film sent in pieces the places are in the pieces.
         if (pieces || !track.places) checked = false;
-        for (const { from, to } of track.places ?? []) {
+        for (const { from, to } of (pieces ? null : track.places) ?? []) {
           // Only ever inside the film's own data, whatever the index claims.
           for (const data of media) {
             const part = { from: Math.max(from, data.from), to: Math.min(to, data.to) };
@@ -180,20 +201,32 @@ function* look(
       } else played.push(...track.described.map(({ from, to }) => ({ from: from + base, to: to + base })));
     }
   }
-  if (measured.length === 0) played.push(...media);
-  else {
-    for (const { bytes } of indexes) {
-      for (const track of tracksOf(bytes)) {
-        if (track.measures) continue;
-        // Without its places nobody can say what must not be touched.
-        for (const place of track.places ?? [{ from: 0, to: size }]) if (played.push(place) > RANGES_MAX) break;
-      }
+  // A player goes where the index sends it, whatever the box there is called.
+  for (const { bytes } of indexes) {
+    for (const track of tracksOf(bytes)) {
+      if (track.measures) continue;
+      // Without its places nobody can say what must not be touched.
+      for (const place of track.places ?? [{ from: 0, to: size }]) if (played.push(place) > RANGES_MAX) break;
     }
-    if (played.length > RANGES_MAX || measured.length > RANGES_MAX || cross(measured, played)) checked = false;
-    else for (const part of measured) patches.push(part);
   }
-  if (cross(patches, played)) return { patches: [], played, checked: false, end };
-  return { patches: inOrder(patches), played: inOrder(played), checked, end };
+  for (const part of measured) patches.push(part);
+  if (played.length > RANGES_MAX || measured.length > RANGES_MAX) return { ...UNKNOWN, end };
+  const kept = inOrder(played);
+  const apart = clearOf(patches, kept);
+  return { patches: inOrder(apart), played: kept, checked: checked && apart.length === patches.length, end };
+}
+
+/** The patches that touch none of these ranges. A box is emptied and renamed, or neither. */
+function clearOf(patches: readonly Patch[], ranges: readonly Range[]): readonly Patch[] {
+  const touches = ({ from, to }: Range) => from < to && (ranges[firstPast(ranges, from)]?.from ?? Infinity) < to;
+  const out: Patch[] = [];
+  for (let at = 0; at < patches.length; at += 1) {
+    // `blank` names the box anew, then empties it.
+    const box = patches[at]!.bytes ? patches.slice(at, at + 2) : [patches[at]!];
+    if (!box.some(touches)) out.push(...box);
+    at += box.length - 1;
+  }
+  return out;
 }
 
 function childrenOf(buffer: Buffer, from: number, to: number): { readonly boxes: readonly Box[]; readonly rest: number } {

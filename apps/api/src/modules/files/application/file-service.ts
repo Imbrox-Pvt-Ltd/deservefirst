@@ -20,6 +20,7 @@
  */
 
 import { WORTH_A_TURN, inTurn } from '../../../core/http/in-turn';
+import { BusyError } from '../../../core/http/large-bodies';
 import { LiveContentError, mayPublish, type PublishRight } from '../../../core/entity-toolkit';
 import { isMovie, withoutPrivateParts } from '../../../core/media';
 import type { StoreId } from '@deservefirst/contracts';
@@ -50,6 +51,9 @@ import {
 import type { FileChanges, FileQuery, SqlFileRepository } from '../infrastructure/sql-file.repository';
 import { DrawingLine } from './drawing-line';
 import type { FileUsage, LeftBehind, SpooledFile, StorageQuota, UploadSpool, UsageKind, UsageSource } from './ports';
+
+/** How long a sender waits before it sends a file again that the server could not take. */
+const AGAIN_S = 5;
 
 /** A file as the admin needs it: the row, plus where the bytes answer. */
 export interface FileView extends StoredFile {
@@ -234,7 +238,11 @@ export class FileService {
         name, mimeType, bytes: received.size,
         limitBytes: this.ports.limits?.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES,
       });
-      const film = isMovie(mimeType!) && this.ports.spool ? await this.ports.spool.clean(received) : { ...received, checked: true };
+      const film = await this.now('cleaning', async () => {
+        if (!isMovie(mimeType!)) return { ...received, checked: false };
+        if (!this.ports.spool) throw new Error('There is no place to clean a film in.');
+        return this.ports.spool.clean(received);
+      });
       return {
         body: film, bytes: film.size, mimeType: mimeType!,
         width: null, height: null, version: film.sha256.slice(0, VERSION_LENGTH), unchecked: !film.checked,
@@ -259,9 +267,10 @@ export class FileService {
       // Where it was taken, and with whose camera, goes before anything is
       // stored. In the buffer it came in, so it is never held twice.
       const clean = () => withoutPrivateParts(type, received, { reuse: true });
-      const cleaned = received.byteLength > WORTH_A_TURN ? await inTurn(clean) : clean();
+      const cleaned = await this.now('cleaning', async () => (received.byteLength > WORTH_A_TURN ? inTurn(clean) : clean()));
       body = cleaned.body;
-      unchecked = !cleaned.checked;
+      // A film of a kind that nobody here can look into is not called clean.
+      unchecked = !cleaned.checked || (isVideo(type) && !isMovie(type));
       size = imageSizeOf(type, body);
     }
     assertImageAllowed(size);
@@ -281,8 +290,24 @@ export class FileService {
   }
 
   private async write(key: string, body: Buffer | SpooledFile, mimeType: string): Promise<void> {
-    if (Buffer.isBuffer(body)) await this.storage.put(this.storeId, key, body, mimeType);
-    else await this.storage.putFile(this.storeId, key, body, mimeType);
+    await this.now('storing', async () => {
+      if (Buffer.isBuffer(body)) await this.storage.put(this.storeId, key, body, mimeType);
+      else await this.storage.putFile(this.storeId, key, body, mimeType);
+    });
+  }
+
+  /**
+   * What the server could not do now is asked for again. It is no fault of the
+   * file, so nothing is stored and nothing is said about it.
+   */
+  private async now<T>(doing: string, work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof FileRuleError || error instanceof BusyError) throw error;
+      console.error(`[files] ${doing} an upload of store ${this.storeId} failed. It was refused, to be sent again.`, error);
+      throw new BusyError(AGAIN_S);
+    }
   }
 
   /** What is stored now, kept aside the way it will be put back if the edit fails. */

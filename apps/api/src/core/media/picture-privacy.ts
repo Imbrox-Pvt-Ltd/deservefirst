@@ -23,8 +23,9 @@ import { drawnParts, samePicture } from './drawn';
 import { inPlace, jpegNotes } from './jpeg-notes';
 import { cross, inOrder, onlyZeros, type Patch, type Range } from './patches';
 import { shortNote } from './turn';
-import { blank, kindOf, notesInMovie } from './video-privacy';
+import { blank, isMovie, kindOf, notesInFilm, notesInMovie } from './video-privacy';
 import { shownBy } from './xmp';
+import { Unreadable, readable } from './unreadable';
 
 /** A stretch of the original, or bytes that stand in its place. */
 type Part = readonly [from: number, to: number] | Buffer;
@@ -43,25 +44,25 @@ export interface CleanPicture {
 }
 
 /**
- * The picture without its private parts.
+ * The picture without its private parts; a film that is in memory as well.
  *
  * `reuse` writes the result into the buffer that was given, which is used up:
  * an upload of 20 MB then needs no second 20 MB. Otherwise the result is
  * compared with the original before it is handed out.
+ *
+ * Throws only when the server could not do it, which says nothing about the file.
  */
 export function withoutPrivateParts(
   mimeType: string,
   body: Buffer,
   { reuse = false }: { readonly reuse?: boolean } = {},
 ): CleanPicture {
-  let found: Kept;
-  try {
-    found = notesIn(mimeType, body);
-    if (found.isWhole(body)) return { body, checked: found.checked };
-    if (!holds(found.parts, drawnParts(mimeType, body))) return { body, checked: false };
-  } catch {
-    return { body, checked: false };
-  }
+  const found = readable(() => {
+    const kept = notesIn(mimeType, body);
+    return kept.isWhole(body) || holds(kept.parts, drawnParts(mimeType, body)) ? kept : null;
+  }, null);
+  if (!found) return { body, checked: false };
+  if (found.isWhole(body)) return { body, checked: found.checked };
   const { parts, checked } = found;
   if (!reuse) {
     const clean = Buffer.concat(parts.map((part) => (Buffer.isBuffer(part) ? part : body.subarray(...part))));
@@ -96,6 +97,10 @@ function notesIn(mimeType: string, body: Buffer): Kept {
   if (mimeType === 'image/webp') return webp(body);
   if (mimeType === 'image/gif') return gif(body);
   if (mimeType === 'image/avif') return avif(body);
+  if (isMovie(mimeType)) {
+    const { patches, checked } = notesInFilm(body, true);
+    return Kept.patched(body, patches, checked);
+  }
   return Kept.all(body);
 }
 
@@ -122,7 +127,7 @@ class Kept {
   }
 
   put(part: Part): void {
-    if (this.parts.length >= PARTS_MAX) throw new Error('Too many parts.');
+    if (this.parts.length >= PARTS_MAX) throw new Unreadable('Too many parts.');
     this.parts.push(part);
   }
 
@@ -362,7 +367,7 @@ function avif(body: Buffer): Kept {
       const parts = boxesIn(body, box.body + 4, box.end);
       for (const part of parts) if (!META_KNOWN.has(part.type)) other(part);
       const items = itemsOf(body, parts);
-      if (cross(items.notes, items.pictures)) throw new Error('A note that is also the picture.');
+      if (cross(items.notes, items.pictures)) throw new Unreadable('A note that is also the picture.');
       patches.push(...items.notes);
       if (!items.checked) checked = false;
       read = true;

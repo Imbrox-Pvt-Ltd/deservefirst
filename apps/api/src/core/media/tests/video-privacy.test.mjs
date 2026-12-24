@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 
-import { overwritten, privatePartsOfVideo } from '../../../../dist/core/media/index.js';
+import { overwritten, privatePartsOfVideo, withoutPrivateParts } from '../../../../dist/core/media/index.js';
 import { DiskSpool } from '../../../../dist/modules/files/infrastructure/index.js';
 
 const box = (type, ...parts) => {
@@ -88,8 +88,12 @@ test('an index that claims other places cannot make anything else disappear', as
 
 test('an index too large to hold is left alone, and that is said', async () => {
   const size = 65 * 1024 * 1024;
-  const body = Buffer.concat([u32(size), Buffer.from('moov')]);
-  const found = await privatePartsOfVideo(async (from, length) => body.subarray(from, from + length), size);
+  const start = Buffer.concat([u32(size), Buffer.from('moov')]);
+  const found = await privatePartsOfVideo(async (from, length) => {
+    const part = Buffer.alloc(Math.min(length, size - from));
+    if (from < start.length) start.copy(part, 0, from);
+    return part;
+  }, size);
   assert.deepEqual([found.patches, found.checked], [[], false]);
 });
 
@@ -170,6 +174,52 @@ test('a track of positions that claims the pictures too takes nothing with it', 
   const clean = await cleaned(body);
   assert.ok(clean.includes('PICTURE1') && clean.includes('POSITION-A'));
   assert.equal((await lookedAt(body)).checked, false);
+});
+
+test('a note whose size is wrong does not take the pictures with it', async () => {
+  // Players do not walk the boxes for a sample: the index says where it lies.
+  for (const name of ['free', 'udta', 'skip']) {
+    const body = film(box(name, 'nothing'));
+    body.writeUInt32BE(15 + 40, START);
+    const clean = await cleaned(body);
+    for (const kept of ['PICTURE1', 'PICTURE2', 'SOUND']) assert.equal(clean.indexOf(kept), body.indexOf(kept), `${name}: ${kept}`);
+    assert.equal((await lookedAt(body)).checked, false);
+  }
+});
+
+test('a film that does not come, or only in part, is an error and not an unreadable film', async () => {
+  for (const body of [film(), film(Buffer.from([0, 0, 0, 12, 1, 2, 3, 4, 9, 9, 9, 9]))]) {
+    let reads = 0;
+    await privatePartsOfVideo(async (from, length) => { reads += 1; return body.subarray(from, from + length); }, body.length);
+    for (let bad = 1; bad <= reads; bad += 1) {
+      for (const answer of [async () => { throw new Error('refused'); }, async (part) => part.subarray(0, -1), async () => Buffer.alloc(0)]) {
+        let at = 0;
+        await assert.rejects(privatePartsOfVideo(async (from, length) => {
+          const part = body.subarray(from, from + length);
+          return (at += 1) === bad ? answer(part) : part;
+        }, body.length), `read ${bad}`);
+      }
+    }
+  }
+});
+
+test('a note beside one that cannot be touched still goes', async () => {
+  const body = film(box('free', 'SHOWN'));
+  // The index sends the player into the box that is named unused.
+  body.writeUInt32BE(START + 6, body.indexOf('stco') + 12);
+  const clean = await cleaned(body);
+  assert.equal((await lookedAt(body)).checked, false);
+  assert.deepEqual(clean.subarray(0, START + 13), body.subarray(0, START + 13));
+  assert.equal(clean.includes('SECRET'), false);
+});
+
+test('a film in memory is cleaned as one on disk', async () => {
+  for (const body of [film(), film(Buffer.from([0, 0, 0, 12, 1, 2, 3, 4, 9, 9, 9, 9]))]) {
+    const { body: clean, checked } = withoutPrivateParts('video/quicktime', body);
+    assert.deepEqual(clean, await cleaned(body));
+    assert.equal(checked, (await lookedAt(body)).checked);
+    assert.ok(withoutPrivateParts('video/mp4', Buffer.from(body), { reuse: true }).body.equals(clean));
+  }
 });
 
 test('one damaged byte never costs a byte outside the notes', async () => {

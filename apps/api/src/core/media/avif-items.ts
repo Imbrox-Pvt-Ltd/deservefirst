@@ -10,6 +10,7 @@
 
 import type { Patch, Range } from './patches';
 import { shownBy } from './xmp';
+import { Unreadable } from './unreadable';
 
 const BOXES_MAX = 20_000;
 
@@ -27,7 +28,7 @@ export function boxesIn(body: Buffer, from: number, to: number): readonly Box[] 
     const wide = size === 1;
     if (wide) size = Number(body.readBigUInt64BE(at + 8));
     if (size === 0) size = to - at;
-    if (size < (wide ? 16 : 8) || at + size > to || boxes.length >= BOXES_MAX) throw new Error('Not a box.');
+    if (size < (wide ? 16 : 8) || at + size > to || boxes.length >= BOXES_MAX) throw new Unreadable('Not a box.');
     boxes.push({ type: body.toString('latin1', at + 4, at + 8), at, body: at + (wide ? 16 : 8), end: at + size });
     at += size;
   }
@@ -49,12 +50,12 @@ export function itemsOf(body: Buffer, parts: readonly Box[]): Items {
   const part = (type: string) => parts.find((box) => box.type === type);
   const items = part('iinf');
   const places = part('iloc');
-  if (!items || !places) throw new Error('No picture in it.');
+  if (!items || !places) throw new Unreadable('No picture in it.');
   const unwanted = new Map<number, string>();
   const list = items.body + (body[items.body] === 0 ? 6 : 8);
   for (const entry of boxesIn(body, list, items.end)) {
     const version = body[entry.body]!;
-    if (entry.type !== 'infe' || version < 2) throw new Error('An entry of an unknown kind.');
+    if (entry.type !== 'infe' || version < 2) throw new Unreadable('An entry of an unknown kind.');
     const wide = version > 2;
     const id = wide ? body.readUInt32BE(entry.body + 4) : body.readUInt16BE(entry.body + 4);
     const type = body.toString('latin1', entry.body + (wide ? 10 : 8), entry.body + (wide ? 14 : 12));
@@ -75,7 +76,7 @@ export function itemsOf(body: Buffer, parts: readonly Box[]): Items {
   const extents = [...extentsOf(body, places)];
   for (const { id, from, length, inside } of extents) {
     if (length === 0 || inside > 1 || (inside === 1 && !store)) {
-      if (unwanted.has(id)) throw new Error('A place that cannot be followed.');
+      if (unwanted.has(id)) throw new Unreadable('A place that cannot be followed.');
       continue;
     }
     const start = inside === 1 ? store!.body + from : from;
@@ -85,7 +86,7 @@ export function itemsOf(body: Buffer, parts: readonly Box[]): Items {
       pictures.push(range);
       continue;
     }
-    if (range.to > body.length) throw new Error('A place outside the file.');
+    if (range.to > body.length) throw new Unreadable('A place outside the file.');
     if (type === 'mime') {
       const alone = extents.filter((extent) => extent.id === id).length === 1;
       const shown = alone ? shownBy(body.subarray(range.from, range.to)) : null;
@@ -113,7 +114,7 @@ function* extentsOf(body: Buffer, box: Box): Generator<Extent> {
   let at = box.body + 4;
   const number = (bytes: number): number => {
     if (bytes === 0) return 0;
-    if (at + bytes > box.end) throw new Error('Past its end.');
+    if (at + bytes > box.end) throw new Unreadable('Past its end.');
     const value = bytes === 8 ? Number(body.readBigUInt64BE(at)) : body.readUIntBE(at, bytes);
     at += bytes;
     return value;
@@ -121,7 +122,7 @@ function* extentsOf(body: Buffer, box: Box): Generator<Extent> {
   const widths = number(2);
   const [offsetBytes, lengthBytes, baseBytes] = [widths >> 12, (widths >> 8) & 15, (widths >> 4) & 15];
   const indexBytes = version > 0 ? widths & 15 : 0;
-  if ([offsetBytes, lengthBytes, baseBytes, indexBytes].some((bytes) => ![0, 4, 8].includes(bytes))) throw new Error('Unknown widths.');
+  if ([offsetBytes, lengthBytes, baseBytes, indexBytes].some((bytes) => ![0, 4, 8].includes(bytes))) throw new Unreadable('Unknown widths.');
   const count = number(version < 2 ? 2 : 4);
   for (let item = 0; item < count; item += 1) {
     const id = number(version < 2 ? 2 : 4);
