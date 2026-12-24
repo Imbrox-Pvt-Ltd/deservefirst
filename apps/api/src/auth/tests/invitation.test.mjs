@@ -30,7 +30,7 @@ import {
 import { hashToken } from '../../../dist/auth/domain/credentials.js';
 import { isOrganizationOnly, staffMemory } from './staff-memory.mjs';
 
-const build = ({ sendFails = false, off = false } = {}) => {
+const build = ({ sendFails = false, off = false, wait = 0 } = {}) => {
   const memory = staffMemory();
   const { state } = memory;
   state.sent = [];
@@ -42,6 +42,7 @@ const build = ({ sendFails = false, off = false } = {}) => {
       now: () => new Date('2026-08-09T10:00:00Z'),
       baseUrl: () => 'http://localhost:5200',
       brandName: () => 'DeserveFirst',
+      mailWait: async () => wait,
       organizationName: async () => 'Acme Group',
       findToken: async (hash) => state.tokens.find((token) => token.tokenHash === hash) ?? null,
       displayName: async () => 'Dev User',
@@ -307,4 +308,11 @@ test('the token is stored only as a hash — the link itself is never persisted'
   const token = emailedToken(state);
   assert.equal(state.tokens[0].tokenHash, hashToken(token));
   assert.doesNotMatch(JSON.stringify(state.tokens), new RegExp(token));
+});
+
+test('an address that was invited too often is not written to, and nobody is added', async () => {
+  const { state, invite } = build({ wait: 1700 });
+  const before = JSON.stringify(state);
+  await assert.rejects(invite(), { reason: 'mail.error.tooMany', params: { minutes: 29 } });
+  assert.equal(JSON.stringify(state), before);
 });

@@ -35,6 +35,7 @@ import {
   type TokenPurpose,
   type VerificationToken,
 } from '../domain';
+import { refuseWait } from '../domain/mail-limit';
 
 export interface VerificationTokenRepository {
   create(token: VerificationToken): Promise<void>;
@@ -71,6 +72,8 @@ export interface VerificationPorts {
   /** Where links point — the accounts host, absolute. */
   baseUrl(): string;
   brandName(): string;
+  /** Counts one mail to this address: 0 when it may be sent, else the seconds to wait. */
+  mailWait(purpose: TokenPurpose, email: string): Promise<number>;
   revokeAllSessions(userId: UserId): Promise<number>;
   audit(event: {
     action: string;
@@ -89,14 +92,16 @@ export class VerificationService {
   ) {}
 
   /**
-   * Mints a token, retires any earlier one, and sends the email.
+   * Mints a token and sends the email.
    *
-   * Retiring first is what stops a mailbox accumulating working keys: asking
-   * twice should leave one live link, not two.
+   * A newer confirmation retires the earlier ones. A newer reset does not:
+   * anybody can ask for one, and could keep ending the link its owner is about
+   * to follow. Few can be open at once, because they are few per address and
+   * short-lived.
    */
   private async issue(user: Addressee, purpose: TokenPurpose): Promise<void> {
     const { id: userId, email } = user;
-    await this.tokens.revokeOutstanding(userId, purpose);
+    if (purpose !== 'password-reset') await this.tokens.revokeOutstanding(userId, purpose);
 
     const now = this.ports.now();
     const expiresAt = expiryFor(purpose, now);
@@ -148,6 +153,7 @@ export class VerificationService {
     const user = await this.identity.findUserById(userId);
     if (!user) throw new VerificationError('No such account.');
 
+    refuseWait(await this.ports.mailWait('email-verification', normalizeEmail(user.email)));
     await this.issue(user, 'email-verification');
     await this.ports.audit({
       action: 'auth.email_verification.sent',
@@ -158,10 +164,21 @@ export class VerificationService {
   }
 
   /**
+   * Whether a reset may be asked for: email is on, and this address was not
+   * sent too much already. Counted for unknown addresses too, so the answer
+   * says nothing about which exist.
+   */
+  async admitPasswordReset(rawEmail: string): Promise<void> {
+    this.mailer.assertEnabled();
+    refuseWait(await this.ports.mailWait('password-reset', normalizeEmail(rawEmail)));
+  }
+
+  /**
    * Starts a reset. Says nothing about whether the address exists.
    *
    * Returns void rather than a result, so a caller cannot accidentally branch
-   * on something that would leak the answer.
+   * on something that would leak the answer. Who asked is answered before this
+   * is done, because a known address takes longer.
    */
   async requestPasswordReset(rawEmail: string): Promise<void> {
     // Before the lookup, so the answer is the same for every address.
