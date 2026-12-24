@@ -4267,6 +4267,8 @@ export const FR: Catalogue = {
   'entryImport.error.nothingToUndo': 'Cet import ne peut plus être annulé. C’est possible pendant 30 jours.',
   'entryImport.error.changedSince': 'Entrées de cet import modifiées ou supprimées depuis : {count}. Rien n’a été annulé.',
   'entryImport.error.changedMeanwhile': 'Quelqu’un a modifié cette entrée pendant l’annulation ; elle a été laissée telle quelle.',
+  'entryImport.error.status': 'Écrivez « published » (publiée) ou « draft » (brouillon). « Publiée » et « brouillon » sont aussi compris.',
+  'entryImport.error.tooManyCells': 'Cette ligne a {cells} cellules pour {columns} colonnes. Si un texte contient une virgule ou un autre séparateur, mettez-le entre guillemets.',
   'entryImport.error.unknown': 'Une erreur est survenue sur le serveur. Cette ligne n’a pas été importée.',
   'fieldRule.value.patternTime': 'La vérification de « {field} » avec le motif {pattern} a pris trop de temps. Raccourcissez le texte, ou demandez un motif plus simple.',
   'fieldRule.value.precision': '« {field} » peut avoir jusqu’à {max} chiffres après la virgule.',

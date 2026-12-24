@@ -4457,6 +4457,8 @@ export const EN: Catalogue = {
   'entryImport.error.nothingToUndo': 'This import can no longer be undone. That is possible for 30 days.',
   'entryImport.error.changedSince': 'Entries of this import that were changed or deleted since: {count}. Nothing was undone.',
   'entryImport.error.changedMeanwhile': 'Somebody changed this entry while the import was being undone, so it was left as it is.',
+  'entryImport.error.status': 'Write “published” or “draft”. “Visible” and “hidden” are understood too.',
+  'entryImport.error.tooManyCells': 'This row has {cells} cells for {columns} columns. If a text holds a comma or another separator, put it in quotation marks.',
   'entryImport.error.unknown': 'Something went wrong on the server. This was not imported.',
   'fieldRule.value.patternTime': '“{field}” took too long to check against the pattern {pattern}. Shorten the text, or ask for a simpler pattern.',
   'fieldRule.value.precision': '“{field}” can have up to {max} digits after the point.',

@@ -122,6 +122,17 @@ test('an export read back changes nothing, and one changed cell changes one entr
   assert.deepEqual((await entriesOf(type)).map(({ displayName }) => displayName).sort(), ['=HYPERLINK("http://evil.test")', 'Plainer']);
 });
 
+test('visible and hidden are understood, and a text its commas broke is not cut short', { skip }, async () => {
+  const type = await typeOf({ name: 'single_line_text' });
+  const seen = await preview(type, 'status,name\nvisible,A\nmasquée,B\ngone,C\npublished,Salt, fine, white\n');
+  assert.deepEqual(counts(seen), [2, 0, 0, 2]);
+  assert.deepEqual(seen.problems.map(({ row, column, reason, params }) => [row, column, reason, params]), [
+    [4, 'status', 'entryImport.error.status', {}], [5, null, 'entryImport.error.tooManyCells', { cells: 4, columns: 2 }],
+  ]);
+  await confirm(seen);
+  assert.deepEqual((await entriesOf(type)).map(({ displayName, status }) => [displayName, status]).sort(), [['A', 'published'], ['B', 'draft']]);
+});
+
 test('every mistake has its row; the rest is imported, and undone as a whole', { skip }, async () => {
   const type = await typeOf({ name: { type: 'single_line_text', required: true }, count: 'integer', page: 'page_reference', file: 'file_reference' }, { settings: { hasPages: true, address: `imp-${run}` } });
   await ok('POST', '/content/metaobjects', { definitionId: type.id, status: 'published', handle: 'old', values: { name: 'Old', count: 1 } });

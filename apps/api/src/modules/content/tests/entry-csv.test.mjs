@@ -95,10 +95,24 @@ test('an empty cell clears, a missing column says nothing', () => {
 test('each mistake is told by its row and its column, and the rest of the row is still read', () => {
   const { rows } = read('handle,count,day,status,hue,title\na,many,2026-02-30,gone,red,fine\nb,1,2026-02-28,draft,#fff,fine');
   assert.deepEqual(rows[0].problems.map(({ row, column, reason }) => [row, column, reason]), [
-    [2, 'count', 'content.error.wholeNumber'], [2, 'day', 'content.error.date'], [2, 'hue', 'customField.error.color'], [2, 'status', 'content.pageStatus.invalid'],
+    [2, 'count', 'content.error.wholeNumber'], [2, 'day', 'content.error.date'], [2, 'hue', 'customField.error.color'], [2, 'status', 'entryImport.error.status'],
   ]);
   assert.equal(rows[0].values.title, 'fine');
   assert.deepEqual(rows[1].problems, []);
+});
+
+test('a status is understood in the words of the screens, in English and French', () => {
+  const words = ['published', 'Visible', 'publiée', 'draft', 'Hidden', 'brouillon', ''];
+  const { rows } = read(`title,status\n${words.map((word) => `x,${word}`).join('\n')}`);
+  assert.deepEqual(rows.map(({ status }) => status), ['published', 'published', 'published', 'draft', 'draft', 'draft', null]);
+  assert.ok(rows.every(({ problems }) => problems.length === 0));
+});
+
+test('text past the last column is told, not dropped; empty cells there are nothing', () => {
+  const { rows } = read('title\nSalt, fine, white\n"Salt, fine, white"\nSalt,,');
+  assert.deepEqual(rows.map(({ problems }) => problems.map(({ row, column, reason, params }) => [row, column, reason, params])), [
+    [[2, null, 'entryImport.error.tooManyCells', { cells: 3, columns: 1 }]], [], [],
+  ]);
 });
 
 test('a field called like a column of the entry has a column of its own', () => {

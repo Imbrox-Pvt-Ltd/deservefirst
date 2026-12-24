@@ -74,6 +74,8 @@ export type ContentRefusal =
   | 'entryImport.error.nothingToUndo'
   | 'entryImport.error.changedSince'
   | 'entryImport.error.changedMeanwhile'
+  | 'entryImport.error.status'
+  | 'entryImport.error.tooManyCells'
   | 'entryImport.error.unknown'
   | 'content.publishDate.invalid'
   | 'cms.body.required'
