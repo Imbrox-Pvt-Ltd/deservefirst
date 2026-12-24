@@ -14,6 +14,10 @@ The media library: what a merchant has uploaded, and where it is stored.
 - **Rename** — changes the name people see and nothing else. The key is settled at
   upload, so nothing that shows the file has to be found and rewritten. An address
   is answered by the id in it: one written under another name still works.
+- **Folder** — where a file lies in the library, and nothing else: not part of its
+  key or its address, so a file moves without anything that shows it noticing. A
+  folder may hold folders. Deleting one deletes the files in it, after the person
+  was told how many, and nothing when the number has changed since.
 - **Storage key** — where the bytes live *inside a store*. Always store-prefixed
   by the provider, never by the caller.
 - **Address** — the public URL the bytes answer on. Built by the storage

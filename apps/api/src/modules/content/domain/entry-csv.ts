@@ -254,7 +254,7 @@ export function problemOf(row: number, column: string | null, error: unknown): I
 }
 
 /** Entries are published or drafts; pages and posts are called visible or hidden. Both are understood. */
-const PUBLISHED = new Set(['published', 'visible', 'publié', 'publiée']);
+const PUBLISHED = new Set(['published', 'visible', 'publié', 'publiée', 'active']);
 const DRAFT = new Set(['draft', 'hidden', 'brouillon', 'masqué', 'masquée']);
 
 /** A spreadsheet writes these in capitals, and in its own language. */

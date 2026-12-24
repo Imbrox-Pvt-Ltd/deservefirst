@@ -57,12 +57,12 @@ const forms = {
     field: 'settings.policies.bodyLabel {"policy":"refund"}', save: 'settings.policies.save', actions: 'policies',
   },
   'metaobject definition': {
-    file: 'MetaobjectDefinitionDetail', props: { definition, entries: [], total: 0, pageInfo: {}, contentTypes: [], canDefine: true, canAdd: true, canPublish: true, reach: 'live' },
-    field: 'metaobjects.column.name', save: 'kit.save', actions: 'custom-fields',
+    file: 'MetaobjectDefinitionDetail', props: { definition, total: 0, contentTypes: [], canDefine: true, canPublish: true, reach: 'live' },
+    field: 'metaobjects.column.name', save: 'bar', actions: 'custom-fields',
   },
   'new metaobject definition': {
     file: 'content-types/NewTypeForm', props: { contentTypes: [] },
-    field: (props) => props === all('TextField')[0], also: (props) => props === all('TextField')[2], save: 'form', actions: 'custom-fields',
+    field: (props) => props === all('TextField')[0], also: (props) => props.label === 'metaobject.field.name', save: 'bar', actions: 'custom-fields',
   },
   locations: {
     file: 'LocationSettings', props: { locations: [place('l1')], countries: [], canManage: true },

@@ -197,6 +197,15 @@ export interface SavedView {
   readonly position: number;
 }
 
+/** A view somebody saved for themselves, as `/views/...` answers it. */
+export interface OwnListView extends SavedView {
+  readonly shared: false;
+  /** Sent back with a change, so that one made in another tab is not lost. */
+  readonly version: number;
+  /** Something it asked for is gone from the list, and was left out. */
+  readonly stale: boolean;
+}
+
 /** Relay-style page result — cursor pagination everywhere, never offset (§13.6). */
 export interface Connection<T> {
   readonly nodes: readonly T[];

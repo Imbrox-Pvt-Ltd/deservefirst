@@ -251,6 +251,7 @@ export function BlogDetail({
                 handle={handle}
                 fields={own}
                 held={held}
+                mayDefine={given.define}
                 value={form.fields}
                 disabled={locked}
                 onChange={(fields) => set({ fields })}

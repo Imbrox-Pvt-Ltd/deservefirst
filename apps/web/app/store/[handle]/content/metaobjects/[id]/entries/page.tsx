@@ -14,6 +14,8 @@ import { contentRights } from '../../../../../../../lib/content-admin-read';
 import { fieldListOf } from '../../../../../../../lib/field-lists-read';
 import { keepOpen } from '../../../../../../../lib/keep-open';
 import { storeClock } from '../../../../../../../lib/store-clock';
+import { ownViews, viewActions } from '../../../../../../../lib/saved-views';
+import { entriesOf } from '../../../../../../../lib/view-lists';
 import { listQueryFrom } from '../../../../../../../lib/stores';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../../../../../../lib/types';
 
@@ -22,8 +24,8 @@ const view = (id: string, name: string, query: string, position: number): SavedV
 });
 const VIEWS: SavedView[] = [
   view('all', 'pages.views.all', '', 0),
-  view('published', 'page.visibility.visible', 'status:published', 1),
-  view('draft', 'page.visibility.hidden', 'status:draft', 2),
+  view('published', 'metaobject.status.published', 'status:published', 1),
+  view('draft', 'metaobject.status.draft', 'status:draft', 2),
 ];
 
 export default keepOpen(async function EntriesPage({ params, searchParams }: {
@@ -31,7 +33,9 @@ export default keepOpen(async function EntriesPage({ params, searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle, id } = await params;
-  const query = listQueryFrom(await searchParams, VIEWS);
+  const viewed = entriesOf(id);
+  const views = [...VIEWS, ...(await ownViews(viewed))];
+  const query = listQueryFrom(await searchParams, views);
 
   try {
     const [response, list, clock, rights] = await Promise.all([
@@ -53,7 +57,8 @@ export default keepOpen(async function EntriesPage({ params, searchParams }: {
         connection={{ nodes: entries, pageInfo, ...(matching === undefined ? {} : { totalCount: matching }) }}
         search={query.toString()}
         list={list}
-        views={VIEWS}
+        views={views}
+        viewActions={viewActions(viewed)}
         clock={clock}
         now={Date.now()}
         rights={rights}

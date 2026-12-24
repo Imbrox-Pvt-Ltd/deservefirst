@@ -114,9 +114,8 @@ export function EntryImportScreen({ handle, type, imports, clock }: {
           </Banner>
         ) : null}
 
-        <Card>
+        <Card title={t('entryImport.file')}>
           <BlockStack gap="300">
-            <Text as="h2" variant="headingSm">{t('entryImport.file')}</Text>
             <Text as="p">{t('entryImport.help')}</Text>
             <Text as="p" tone="subdued" variant="bodySm">
               {t('entryImport.limits', { rows: ENTRY_IMPORT_LIMITS.rows.toLocaleString(clock.locale) })}
@@ -155,9 +154,8 @@ export function EntryImportScreen({ handle, type, imports, clock }: {
         </div>
 
         {history.length > 0 ? (
-          <Card>
+          <Card title={t('entryImport.history')}>
             <BlockStack gap="300">
-              <Text as="h2" variant="headingSm">{t('entryImport.history')}</Text>
               {history.map((one) => (
                 <div key={one.id} data-import={one.state}>
                   <BlockStack gap="100">

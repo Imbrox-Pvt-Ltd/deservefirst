@@ -11,11 +11,16 @@
  */
 
 import { controller, type ModuleController, type RouteRequest } from '../../core/http/controller';
+import { listViewRoutes, viewListOf, type SqlListViews } from '../../core/list-views';
+import { urlRedirectResource } from '../contracts';
 import { RedirectRefused, type RedirectService } from '../application/redirect-service';
 
 export interface RedirectServices {
   redirects(): RedirectService;
+  readonly listViews: SqlListViews;
 }
+
+const VIEWED = viewListOf('url-redirects', urlRedirectResource);
 
 /**
  * Turns a refusal into the status code it deserves.
@@ -53,6 +58,9 @@ function asHttp(error: unknown): never {
 
 export function redirectsController(services: RedirectServices): ModuleController {
   return controller('storefront', [
+    ...listViewRoutes({
+      path: 'url-redirects', permission: 'store.redirects.manage', entity: 'UrlRedirect', views: services.listViews, list: () => VIEWED,
+    }),
     {
       method: 'POST',
       path: '/url-redirects',

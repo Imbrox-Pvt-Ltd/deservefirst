@@ -70,6 +70,8 @@ export interface StoredFile {
   readonly unchecked: boolean;
   /** What a crop must keep in view, or null for the middle. */
   readonly focalPoint: FocalPoint | null;
+  /** The folder it lies in, or null at the top of the library. */
+  readonly folderId: string | null;
 }
 
 /** The types a merchant may upload: exactly those the library can recognise. */

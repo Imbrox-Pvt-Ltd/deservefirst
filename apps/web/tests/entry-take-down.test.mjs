@@ -1,6 +1,6 @@
 /**
  * Web · tests/entry-take-down.test.mjs
- * Hiding an entry says what will lose it, before it does.
+ * Setting an entry as draft says what will lose it, before it does.
  * Layer: web/tests.
  */
 
@@ -22,13 +22,13 @@ const open = async (usedIn) => {
   asked.length = 0;
   api(({ path }) => (/revisions/.test(path ?? '') ? [] : { ...live, status: 'draft', version: 4 }));
   leave = await mount(element(MetaobjectEntryForm, { ...props, entry: live, usedIn }));
-  await act(() => choose('hidden'));
+  await act(() => choose('draft'));
   await act(() => one('ContextualSaveBar').saveAction.onAction());
 };
 const dialog = () => all('Modal', (shown) => shown.open);
 const writes = () => asked.filter(({ method }) => method === 'PATCH');
 
-test('an entry a post shows is hidden only after the post is named', async () => {
+test('an entry a post shows is a draft again only after the post is named', async () => {
   await open([post]);
   assert.equal(writes().length, 0);
   assert.equal(all('Link', (link) => link.children === 'A post').length, 2);
@@ -36,7 +36,7 @@ test('an entry a post shows is hidden only after the post is named', async () =>
   assert.deepEqual(writes()[0].body, { version: 3, status: 'draft' });
 });
 
-test('one that nothing shows is hidden at once', async () => {
+test('one that nothing shows is a draft again at once', async () => {
   await open([]);
   assert.equal(dialog().length, 0);
   assert.equal(writes().length, 1);

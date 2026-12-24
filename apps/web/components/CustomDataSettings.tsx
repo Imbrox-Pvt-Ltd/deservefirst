@@ -5,14 +5,13 @@
  * Settings for custom data: a store's own fields, and its content types.
  *
  * Fields are defined here, for each kind of record that can carry them.
- * Content types have had screens of their own under Content since the module
- * was built, so this points at them; a rival editor for the same rows would
- * drift from the first.
+ * Content types are listed here and changed on their own screens under Content;
+ * a rival editor for the same rows would drift from the first.
  * Layer: web.
  */
 
-import { FIELD_OWNERS, settingsPaths, type CustomFieldDefinition } from '@deservefirst/contracts';
-import { Banner, BlockStack, InlineStack, Link, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
+import { FIELD_OWNERS, settingsPaths, storePaths, type CustomFieldDefinition } from '@deservefirst/contracts';
+import { Banner, BlockStack, Button, InlineStack, Link, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
 
 import type { CustomDataView } from '../lib/custom-data-paths';
 import { FieldDefinitionForm, type ContentTypeChoice } from './custom-fields/FieldDefinitionForm';
@@ -66,7 +65,6 @@ export function CustomDataSettings({ handle, data }: { readonly handle: string; 
     );
   }
 
-  const count = contentTypes.length;
   return (
     <BlockStack gap="400">
       <SettingsCard title={t('customField.title')}>
@@ -89,14 +87,13 @@ export function CustomDataSettings({ handle, data }: { readonly handle: string; 
           <Text as="p" tone="subdued" variant="bodySm">
             {t('settings.customData.lead')}
           </Text>
-          <Text as="p">
-            {count === 0
-              ? t('settings.customData.none')
-              : count === 1
-                ? t('settings.customData.one')
-                : t('settings.customData.many', { count })}{' '}
-            <Link url={`/store/${handle}/content/metaobjects`}>{t('settings.customData.manage')}</Link>
-          </Text>
+          {contentTypes.length === 0 ? <Text as="p">{t('settings.customData.none')}</Text> : null}
+          {contentTypes.map(({ id, name }) => (
+            <Link key={id} url={storePaths.metaobject(handle, id)}>{name}</Link>
+          ))}
+          <div>
+            <Button url={storePaths.metaobjectNew(handle)}>{t('customField.addDefinition')}</Button>
+          </div>
         </BlockStack>
       </SettingsCard>
     </BlockStack>

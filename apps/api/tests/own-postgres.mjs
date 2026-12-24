@@ -14,7 +14,9 @@ import { execFileSync } from 'node:child_process';
 
 import { buildEntityDdl, buildToolkitDdl } from '../dist/core/database/schema-builder.js';
 import { postgresDialect } from '../dist/core/list-engine/dialect.js';
+import { platformManifest } from '../dist/core/platform.manifest.js';
 import { contentManifest } from '../dist/modules/content/content.manifest.js';
+import { filesManifest } from '../dist/modules/files/files.manifest.js';
 import { storefrontManifest } from '../dist/storefront/storefront.manifest.js';
 import { syntheticResource } from '../../../tools/platform-cli/src/manifests.mjs';
 import { skipNote } from './stack.mjs';
@@ -51,7 +53,7 @@ export function postgresSchema(name, tables, satellites = []) {
       psql(`INSERT INTO ${table} (${Object.keys(row).map((column) => `"${column}"`).join(', ')}) VALUES (${Object.values(row).map(literal).join(', ')});`),
     create() {
       psql(`DROP SCHEMA IF EXISTS ${name} CASCADE; CREATE SCHEMA ${name};`);
-      const entities = [contentManifest, storefrontManifest].flatMap((manifest) => manifest.entities.map((entity) => ({ entity, manifest })));
+      const entities = [contentManifest, storefrontManifest, filesManifest, platformManifest].flatMap((manifest) => manifest.entities.map((entity) => ({ entity, manifest })));
       const ddls = entities
         .filter(({ entity }) => tables.includes(entity.tableName))
         .map(({ entity, manifest }) => buildEntityDdl(postgresDialect, entity, manifest.resources?.find((resource) => resource.entity === entity.name) ?? syntheticResource(entity)));

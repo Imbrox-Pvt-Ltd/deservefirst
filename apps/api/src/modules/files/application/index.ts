@@ -10,6 +10,7 @@ export * from './current-addresses';
 export * from './drawing-line';
 export * from './file-delivery';
 export * from './file-service';
+export * from './folder-service';
 export { withoutDeletedPictures } from './deleted-pictures';
 export * from './pictures-in-text';
 export * from './ports';

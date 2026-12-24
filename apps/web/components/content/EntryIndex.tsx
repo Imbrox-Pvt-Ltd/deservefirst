@@ -8,8 +8,8 @@
 
 import { useMemo } from 'react';
 
-import { ENTRY_FIELD_PREFIX, formatStoreTime, itemKind, type Connection, type SavedView } from '@deservefirst/contracts';
-import { Badge, BlockStack, Text, useTranslate } from '@deservefirst/ui';
+import { ENTRY_FIELD_PREFIX, formatStoreTime, itemKind, storePaths, type Connection, type SavedView } from '@deservefirst/contracts';
+import { Badge, BlockStack, Text, useTranslate, type ViewActions } from '@deservefirst/ui';
 
 import type { ContentRights, StoreClock } from '../../lib/content-admin';
 import { chipFor, type FieldListData, type ListedField } from '../../lib/field-lists';
@@ -17,19 +17,19 @@ import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../lib/type
 import { EntityList, type DeclaredColumn } from '../EntityList';
 import { FieldTools } from './FieldTools';
 import { useBulkEdit } from './use-bulk-edit';
-import { EntryTransfer } from '../content-types/EntryTransfer';
+import { useEntryExport } from '../content-types/use-entry-export';
 import { useFreshList } from './use-fresh-list';
 
-/** Beside the name and the visibility, so that a row still fits. */
+/** Beside the name and the status, so that a row still fits. */
 const FIELD_COLUMNS = 3;
 
 const FILTERS = [
   {
     field: 'status',
-    label: 'pages.filters.status',
+    label: 'metaobject.status.title',
     options: [
-      { label: 'page.visibility.visible', value: 'published' },
-      { label: 'page.visibility.hidden', value: 'draft' },
+      { label: 'metaobject.status.published', value: 'published' },
+      { label: 'metaobject.status.draft', value: 'draft' },
     ],
   },
 ];
@@ -37,7 +37,7 @@ const FILTERS = [
 /** Only what reads as itself in a cell. A picked record would show its id. */
 const showsInCell = ({ type }: ListedField) => !itemKind(type).endsWith('_reference');
 
-export function EntryIndex({ handle, definition, connection, search, list, views, clock, now, rights }: {
+export function EntryIndex({ handle, definition, connection, search, list, views, viewActions, clock, now, rights }: {
   readonly handle: string;
   readonly definition: MetaobjectDefinitionDto;
   readonly connection: Connection<MetaobjectEntryDto>;
@@ -45,6 +45,7 @@ export function EntryIndex({ handle, definition, connection, search, list, views
   readonly search: string;
   readonly list: FieldListData;
   readonly views: readonly SavedView[];
+  readonly viewActions: ViewActions;
   readonly clock: StoreClock;
   /** When the server drew this, so a row reads the same before and after hydration. */
   readonly now: number;
@@ -52,6 +53,7 @@ export function EntryIndex({ handle, definition, connection, search, list, views
 }) {
   const t = useTranslate();
   useFreshList(now);
+  const transfer = useEntryExport({ typeId: definition.id, typeKey: definition.type, search });
   const bulk = useBulkEdit({
     kind: 'entry',
     handle,
@@ -70,7 +72,7 @@ export function EntryIndex({ handle, definition, connection, search, list, views
 
   const columns: DeclaredColumn[] = [
     { field: 'displayName', label: 'metaobjects.column.name', defaultVisible: true, sortable: true },
-    { field: 'status', label: 'pages.column.status', defaultVisible: true },
+    { field: 'status', label: 'metaobject.status.title', defaultVisible: true },
     ...shown.map((field) => ({
       field: field.token, label: field.name, defaultVisible: true, sortable: field.sortable && list.ready,
     })),
@@ -89,15 +91,16 @@ export function EntryIndex({ handle, definition, connection, search, list, views
   const renderers = {
     status: (entry: MetaobjectEntryDto) => {
       const waits = entry.status === 'published' && entry.publishedAt !== null && Date.parse(entry.publishedAt) > now;
-      const visible = entry.status === 'published' && !waits;
       return (
         <BlockStack gap="50">
           <div>
-            <Badge tone={visible ? 'success' : 'info'}>{t(`page.visibility.${visible ? 'visible' : 'hidden'}`)}</Badge>
+            <Badge tone={entry.status === 'published' && !waits ? 'success' : 'info'}>
+              {t(`metaobject.status.${waits ? 'scheduled' : entry.status}`)}
+            </Badge>
           </div>
           {waits ? (
             <Text as="span" tone="subdued" variant="bodySm">
-              {t('cms.schedule.until', { date: formatStoreTime(entry.publishedAt, { ...clock, withTime: true }) ?? '' })}
+              {t('metaobject.schedule.from', { date: formatStoreTime(entry.publishedAt, { ...clock, withTime: true }) ?? '' })}
             </Text>
           ) : null}
         </BlockStack>
@@ -115,6 +118,7 @@ export function EntryIndex({ handle, definition, connection, search, list, views
   return (
     <>
       {bulk.note}
+      {transfer.note}
       <EntityList<MetaobjectEntryDto>
         key={bulk.round}
         title={definition.name}
@@ -125,16 +129,19 @@ export function EntryIndex({ handle, definition, connection, search, list, views
         filters={FILTERS}
         connection={connection}
         views={views}
+        viewActions={viewActions}
         createLabel={rights.manage ? 'metaobject.entry.add' : undefined}
+        backAction={{ label: 'nav.store.metaobjects', url: storePaths.metaobjects(handle) }}
         secondaryActions={[{ label: 'fieldList.type', href: `content/metaobjects/${definition.id}` }]}
+        moreActions={[
+          { content: t('entryImport.export'), icon: 'download', onAction: transfer.run },
+          ...(rights.manage
+            ? [{ content: t('entryImport.import'), icon: 'upload' as const, url: `${storePaths.metaobjectEntries(handle, definition.id)}/import` }]
+            : []),
+        ]}
         renderers={renderers}
         rowsLink
-        tools={
-          <>
-            <EntryTransfer handle={handle} typeId={definition.id} typeKey={definition.type} search={search} mayImport={rights.manage} />
-            <FieldTools list={list} />
-          </>
-        }
+        tools={<FieldTools list={list} views={views} />}
         filterLabel={(filter) => chipFor(list.fields, filter, t)}
         bulkActions={[...bulk.publish, ...bulk.hide, ...bulk.setField, ...bulk.remove]}
       />

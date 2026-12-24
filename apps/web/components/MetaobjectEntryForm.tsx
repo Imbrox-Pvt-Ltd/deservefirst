@@ -18,7 +18,7 @@ import { useMemo, useState, useTransition } from 'react';
 
 import { entryPath, entryTranslationKey, publishesPages, storePaths } from '@deservefirst/contracts';
 import {
-  Badge, Banner, BlockStack, Box, Card, Layout, Modal, Page, Text, TextField, useTranslate,
+  Badge, Banner, BlockStack, Box, Card, Layout, Modal, Page, Text, TextField, toast, useTranslate,
 } from '@deservefirst/ui';
 
 import {
@@ -40,7 +40,7 @@ import type { Part } from '../lib/part-read';
 import { saveLongText } from '../lib/save-long-text';
 import type { BlogPostSeoDto, MetaobjectDefinitionDto, MetaobjectEntryDto, ProductTranslationsDto } from '../lib/types';
 import { useListing } from '../lib/use-listing';
-import { tellField, tellForm, visibilityWords, type KeptLabels } from '../lib/kept-words';
+import { tellField, tellForm, entryStatusWords, type KeptLabels } from '../lib/kept-words';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
 import { SearchListingCard } from './content/SearchListingCard';
@@ -48,7 +48,7 @@ import { TemplateCard } from './content/TemplateCard';
 import { useAfterSave } from './content/use-after-save';
 import { contentWasEdited } from './content/use-fresh-list';
 import { VersionsCard } from './content/VersionsCard';
-import { VisibilityCard } from './content/VisibilityCard';
+import { EntryStatusCard, entryStatusOf } from './content-types/EntryStatusCard';
 import { FieldInput } from './custom-fields/FieldInput';
 import { UsageList } from './FileParts';
 import { DraftOffersPlace, useDeviceDraft } from './platform/DeviceDraft';
@@ -96,14 +96,15 @@ interface EntryForm {
 const LABELS: KeptLabels<EntryForm> = {
   handle: 'article.field.handle',
   templateSuffix: 'cms.template.label',
-  visibility: 'page.visibility.title',
+  visibility: 'metaobject.status.title',
 };
 
-const formOf = (entry: MetaobjectEntryDto | undefined, listing: ListingForm, timeZone: string): EntryForm => ({
+/** A new entry starts active for whoever may publish; the API still makes a draft of one that does not say. */
+const formOf = (entry: MetaobjectEntryDto | undefined, listing: ListingForm, timeZone: string, mayPublish = false): EntryForm => ({
   values: fieldForm(entry?.values),
   handle: entry?.handle ?? '',
   templateSuffix: entry?.templateSuffix ?? '',
-  visibility: entry ? postVisibility(entry, timeZone, Date.now()) : { state: 'hidden', at: '' },
+  visibility: entry ? postVisibility(entry, timeZone, Date.now()) : { state: mayPublish ? 'visible' : 'hidden', at: '' },
   listing,
 });
 
@@ -128,7 +129,7 @@ export function MetaobjectEntryForm({
   const [record, setRecord] = useState(entry);
   const after = useAfterSave('metaobjects', { previewUrl, revisions }, unread);
   const [translations, setTranslations] = useState(givenTranslations);
-  const [base, setBase] = useState(() => formOf(entry, listingForm(seo), clock.timeZone));
+  const [base, setBase] = useState(() => formOf(entry, listingForm(seo), clock.timeZone, rights.publish));
   const [form, setForm] = useState(base);
   const listing = useListing(entry === undefined, pages === null ? undefined : seo, (stored) => {
     setBase((current) => ({ ...current, listing: stored }));
@@ -160,7 +161,7 @@ export function MetaobjectEntryForm({
     () => definition.fields.filter(({ type }) => type === 'rich_text').map(({ key }) => valuePart(key)),
     [definition.fields],
   );
-  const tellPart = tellForm<EntryForm>(t, LABELS, { visibility: (value) => visibilityWords(value, t) });
+  const tellPart = tellForm<EntryForm>(t, LABELS, { visibility: (value) => entryStatusWords(value, t) });
   const { offer, reload, held } = useDeviceDraft<Record<string, unknown>>({
     kind: 'entry',
     // A new entry has no id, and its text is only right for its own type.
@@ -219,7 +220,7 @@ export function MetaobjectEntryForm({
       ...(form.handle.trim() !== base.handle ? { handle: form.handle.trim() } : {}),
       ...(form.templateSuffix === base.templateSuffix ? {} : { templateSuffix: form.templateSuffix || null }),
       ...listingWords(changedListing(form.listing, base.listing) ?? {}),
-      ...postVisibilityPatch(base.visibility, form.visibility, clock.timeZone),
+      ...postVisibilityPatch(record ? base.visibility : null, form.visibility, clock.timeZone),
       ...(moved && live ? { createRedirect: redirect } : {}),
     };
 
@@ -244,6 +245,7 @@ export function MetaobjectEntryForm({
       setBase(saved);
       setForm(saved);
       contentWasEdited();
+      toast(t('state.saved'));
       // Still pending until the saved entry's own screen is there, so nothing is typed into this one.
       if (!record) return startTransition(() => router.replace(storePaths.metaobjectEntry(handle, definition.id, result.data!.id)));
       const shows = saved.visibility.state === 'visible';
@@ -319,27 +321,25 @@ export function MetaobjectEntryForm({
     <Page
       title={record ? record.displayName : t('page.newOfType', { name: definition.name.toLowerCase() })}
       titleMetadata={
-        <Badge tone={live ? 'success' : 'info'}>{t(`page.visibility.${live ? 'visible' : 'hidden'}`)}</Badge>
+        record ? <Badge tone={live ? 'success' : 'info'}>{t(`metaobject.status.${entryStatusOf(base.visibility)}`)}</Badge> : undefined
       }
-      backAction={{ content: definition.name, url: storePaths.metaobject(handle, definition.id) }}
+      backAction={{ content: definition.name, url: storePaths.metaobjectEntries(handle, definition.id) }}
       secondaryActions={
-        record
-          ? [
-              ...(pages === null
-                ? []
-                : link
-                  ? [{ content: t('page.viewOnStore'), url: link, external: true }]
-                  : [{ content: t(dirty ? 'cms.preview.saved' : 'cms.preview'), url: previewPath!, external: true }]),
-              // Copying changes nothing readers see, so it is offered whatever this one is.
-              ...(rights.manage ? [{ content: t('page.duplicate'), onAction: duplicate, disabled: pending }] : []),
-              ...(may.manage
-                ? [
-                    { content: t('metaobject.entry.delete'), destructive: true, onAction: () => setDeleting(true), disabled: pending },
-                  ]
-                : []),
-            ]
+        record && pages !== null
+          ? [link
+              ? { content: t('page.viewOnStore'), url: link, external: true }
+              : { content: t(dirty ? 'cms.preview.saved' : 'cms.preview'), url: previewPath!, external: true }]
           : []
       }
+      moreActions={[
+        // Copying changes nothing readers see, so it is offered whatever this one is.
+        ...(record && rights.manage
+          ? [{ content: t('page.duplicate'), icon: 'duplicate' as const, onAction: duplicate, disabled: pending }]
+          : []),
+        ...(record && may.manage
+          ? [{ content: t('metaobject.entry.delete'), icon: 'delete' as const, destructive: true, onAction: () => setDeleting(true), disabled: pending }]
+          : []),
+      ]}
     >
       <SaveFrame
         dirty={dirty}
@@ -457,9 +457,8 @@ export function MetaobjectEntryForm({
 
           <Layout.Section variant="oneThird">
             <BlockStack gap="400">
-              <VisibilityCard
-                allowPast
-                words="page.visibility"
+              <EntryStatusCard
+                settings={settings}
                 value={form.visibility}
                 onChange={(visibility) => set({ visibility })}
                 clock={clock}
@@ -478,9 +477,8 @@ export function MetaobjectEntryForm({
               )}
 
               {record ? (
-                <Card>
+                <Card title={t('files.used.title')}>
                   <BlockStack gap="200">
-                    <Text as="h2" variant="headingSm">{t('files.used.title')}</Text>
                     {usedIn === null ? (
                       <Text as="p">{t('metaobject.used.unread')}</Text>
                     ) : usedIn.length === 0 ? (
@@ -532,7 +530,7 @@ export function MetaobjectEntryForm({
           body={t('metaobject.entry.delete.body')}
           run={() => deleteEntry(record.id)}
           onClose={() => setDeleting(false)}
-          onDone={() => router.push(storePaths.metaobject(handle, definition.id))}
+          onDone={() => router.push(storePaths.metaobjectEntries(handle, definition.id))}
         />
       ) : null}
     </Page>

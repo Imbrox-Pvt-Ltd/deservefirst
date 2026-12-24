@@ -262,6 +262,16 @@ export function one(name, matches) {
   return found[0];
 }
 
+/** What a plain element here was given, read where React keeps it. */
+export function given(matches) {
+  const below = (node) => node.childNodes.flatMap((child) => [child, ...below(child)]);
+  return below(document.body).map((node) => node[Object.keys(node).find((key) => key.startsWith('__reactProps'))]).find((props) => props && matches(props));
+}
+
+/** Moves a row with the arrow keys of its handle. `label` is all of what the handle says. */
+export const arrow = (label, key) =>
+  act(() => given((props) => props['aria-label'] === label).onKeyDown({ key, preventDefault() {} }));
+
 /** Does something as a person would, and waits for everything it sets off. */
 export const act = (run) =>
   React.act(async () => {

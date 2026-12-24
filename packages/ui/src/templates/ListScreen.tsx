@@ -224,7 +224,7 @@ export function ListScreen<T extends { id: string }>({
             }))}
             onCreateView={ownViews.onCreateView}
             onSaveView={ownViews.onSaveView}
-            narrowed={state.narrowed}
+            narrowed={state.narrowed || ownViews.sortChanged}
             onCancel={() => state.selectView(activeView)}
             sort={{
               options: columns

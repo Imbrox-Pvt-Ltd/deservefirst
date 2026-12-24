@@ -26,9 +26,8 @@ export function ErasedFields({ erased }: { readonly erased: readonly ErasedField
   const clock = useStoreClock();
   if (erased.length === 0) return null;
   return (
-    <Card>
+    <Card title={t('erasedField.title')}>
       <BlockStack gap="300">
-        <Text as="h2" variant="headingSm">{t('erasedField.title')}</Text>
         {erased.map(({ id, name, records, by, at }) => (
           <BlockStack key={id} gap="50">
             <Text as="p" breakWord>{t(records === 1 ? 'erasedField.one' : 'erasedField.many', { name, count: records })}</Text>

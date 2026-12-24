@@ -5,14 +5,14 @@
  * The store's own fields on a post, a page or a blog.
  *
  * Part of the editor's one form: its Save sends them, its Discard puts them
- * back. A store that has defined none sees nothing here. When the fields could
+ * back. Without fields only somebody who may add them sees it. When they could
  * not be read the card says so, since an empty form would look like lost work.
  * Layer: web.
  */
 
 import { useMemo, useState } from 'react';
 
-import type { FieldOwner } from '@deservefirst/contracts';
+import { settingsPaths, type FieldOwner } from '@deservefirst/contracts';
 import { Banner, BlockStack, Button, Card, Text, useTranslate } from '@deservefirst/ui';
 
 import { readFieldForm } from '../../app/actions/custom-fields';
@@ -44,6 +44,7 @@ export function useFieldData(owner: FieldOwner, given: FieldData, id?: string) {
     if (result.data) setData(result.data);
   };
   return {
+    owner,
     data,
     kept,
     /** Asks for the fields a screen opened without. */
@@ -100,6 +101,7 @@ export function FieldsCard({
   onChange,
   errorFor,
   held = false,
+  mayDefine = false,
 }: {
   readonly handle: string;
   readonly fields: ReturnType<typeof useFieldData>;
@@ -109,13 +111,15 @@ export function FieldsCard({
   errorFor(field: string): string | undefined;
   /** Text for this form is kept on the device, and waits for the fields. */
   readonly held?: boolean;
+  /** Whether this person may add fields, and so is shown where. */
+  readonly mayDefine?: boolean;
 }) {
   const t = useTranslate();
   const { data, kept, picked } = fields;
   const entries = useMemo(() => byId([...(data?.records ?? []), ...(data?.entries ?? [])]), [data]);
   const [all, setAll] = useState(false);
   const files = useMemo(() => byId(data?.files ?? []), [data]);
-  if (data === undefined || data?.definitions.length === 0) return null;
+  if (data === undefined || (data?.definitions.length === 0 && !mayDefine)) return null;
   if (data === null) {
     return <UnreadPart title={t('customField.title')} kept={held} read={fields.readAgain} onRead={fields.take} />;
   }
@@ -126,9 +130,15 @@ export function FieldsCard({
   const more = definitions.length - pinned.length;
 
   return (
-    <Card>
+    <Card
+      title={t('customField.title')}
+      actions={mayDefine ? (
+        <Button variant="plain" external url={settingsPaths.createMetafieldDefinition(handle, fields.owner)}>
+          {t('customField.addDefinition')}
+        </Button>
+      ) : undefined}
+    >
       <BlockStack gap="400">
-        <Text as="h2" variant="headingSm">{t('customField.title')}</Text>
         {kept.length > 0 ? (
           <Banner tone="warning" title={t('customField.kept.title')}>
             <Text as="p">{t('customField.kept.body', { fields: kept.join(', ') })}</Text>
@@ -137,23 +147,31 @@ export function FieldsCard({
         {(open ? [...pinned, ...definitions.filter((field) => !field.pinned)] : pinned).map((field) => {
           const name = fieldName(field);
           return (
-            <FieldInput
-              key={field.id}
-              handle={handle}
-              field={field}
-              value={value[name]}
-              entries={entries}
-              files={files}
-              disabled={disabled}
-              error={errorFor(`fields.${name}`)}
-              onPicked={picked}
-              onChange={(next) => onChange(withField(value, name, next))}
-            />
+            <div key={field.id} style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}>
+              <div style={{ flex: '1 1 160px', minWidth: 0 }} aria-hidden>
+                <Text as="span" fontWeight="medium" breakWord>{field.name}</Text>
+              </div>
+              <div style={{ flex: '3 1 260px', minWidth: 0 }}>
+                <FieldInput
+                  handle={handle}
+                  field={field}
+                  labelHidden
+                  value={value[name]}
+                  entries={entries}
+                  files={files}
+                  disabled={disabled}
+                  error={errorFor(`fields.${name}`)}
+                  onPicked={picked}
+                  onChange={(next) => onChange(withField(value, name, next))}
+                />
+              </div>
+            </div>
           );
         })}
+        {definitions.length === 0 ? <Text as="p" tone="subdued">{t('customField.none')}</Text> : null}
         {more > 0 && !open ? (
           <div>
-            <Button size="slim" onClick={() => setAll(true)}>
+            <Button variant="plain" onClick={() => setAll(true)}>
               {t(more === 1 ? 'customField.more.one' : 'customField.more.many', { count: more })}
             </Button>
           </div>

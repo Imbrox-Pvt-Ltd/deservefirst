@@ -16,7 +16,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
 import { formatStoreTime, type Connection, type SavedView } from '@deservefirst/contracts';
-import { Badge, Banner, BlockStack, Modal, Text, useTranslate } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Modal, Text, useTranslate, type ViewActions } from '@deservefirst/ui';
 
 import { bulkPages, bulkPosts, type BulkOutcome } from '../../app/actions/content-admin';
 import type { BlogRecord, ContentResult, ContentRights, StoreClock } from '../../lib/content-admin';
@@ -42,6 +42,7 @@ export function ContentIndex({
   columns,
   filters,
   views,
+  viewActions,
   blogs = [],
   tags = [],
   clock,
@@ -56,6 +57,7 @@ export function ContentIndex({
   columns: readonly DeclaredColumn[];
   filters: readonly DeclaredFilter[];
   views: readonly SavedView[];
+  viewActions: ViewActions;
   blogs?: readonly BlogRecord[];
   tags?: readonly string[];
   clock: StoreClock;
@@ -204,6 +206,7 @@ export function ContentIndex({
         filters={filters}
         connection={connection}
         views={views}
+        viewActions={viewActions}
         createLabel={rights.manage ? `${noun}.add` : undefined}
         secondaryActions={
           kind === 'post'
@@ -217,7 +220,7 @@ export function ContentIndex({
             : []
         }
         renderers={renderers}
-        tools={<FieldTools list={list} />}
+        tools={<FieldTools list={list} views={views} />}
         filterLabel={(filter) => chipFor(list.fields, filter, t)}
         bulkActions={[
           ...(rights.publish

@@ -115,8 +115,8 @@ export function useBulkEdit<T extends Row>({ kind, handle, rows, fields, rights,
     setField: when(rights.manage && fields.length > 0, {
       id: 'set', label: t('bulkEdit.set'), onAction: chosen((ids) => setAsking({ action: 'set', ids })),
     }),
-    publish: when(rights.publish, { id: 'publish', label: t('cms.bulk.visible'), onAction: chosen((ids) => run({ action: 'publish' }, ids)) }),
-    hide: when(rights.publish, { id: 'hide', label: t('cms.bulk.hidden'), onAction: chosen((ids) => run({ action: 'hide' }, ids)) }),
+    publish: when(rights.publish, { id: 'publish', label: t(kind === 'entry' ? 'cms.bulk.active' : 'cms.bulk.visible'), onAction: chosen((ids) => run({ action: 'publish' }, ids)) }),
+    hide: when(rights.publish, { id: 'hide', label: t(kind === 'entry' ? 'cms.bulk.draft' : 'cms.bulk.hidden'), onAction: chosen((ids) => run({ action: 'hide' }, ids)) }),
     remove: when(rights.manage, {
       id: 'delete', label: t('cms.bulk.delete'), destructive: true, onAction: chosen((ids) => setAsking({ action: 'delete', ids })),
     }),

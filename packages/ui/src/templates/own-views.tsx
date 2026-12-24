@@ -12,7 +12,7 @@
 
 import { useState, type ReactNode } from 'react';
 
-import { serializeListQuery, type SavedView } from '@deservefirst/contracts';
+import { serializeListQuery, serializeSort, type SavedView } from '@deservefirst/contracts';
 
 import { useTranslate } from '../i18n/provider';
 import type { MenuAction } from '../kit/Menu';
@@ -22,8 +22,11 @@ import type { ListState } from './use-list-state';
 export type ViewResult<T extends object> = ({ readonly ok: true } & T) | { readonly ok: false; readonly message: string };
 
 export interface ViewActions {
-  create(name: string, query: string): Promise<ViewResult<{ view: SavedView }>>;
-  save(id: string, query: string): Promise<ViewResult<object>>;
+  /** The order of the rows is part of a view here, so a changed one can be saved. */
+  readonly keepsSort?: boolean;
+  /** `order` only where it is kept: as in the address, or null for the list's own. */
+  create(name: string, query: string, order?: string | null): Promise<ViewResult<{ view: SavedView }>>;
+  save(id: string, query: string, order?: string | null): Promise<ViewResult<object>>;
   rename(id: string, name: string): Promise<ViewResult<object>>;
   duplicate(id: string, name: string): Promise<ViewResult<{ view: SavedView }>>;
   remove(id: string): Promise<ViewResult<object>>;
@@ -39,9 +42,11 @@ export interface OwnViews {
   readonly onSaveView?: () => void;
   actionsFor(view: SavedView): readonly MenuAction[];
   readonly dialog: ReactNode;
+  /** The rows are in another order than the open view keeps. */
+  readonly sortChanged: boolean;
 }
 
-const NOTHING: OwnViews = { actionsFor: () => [], dialog: null };
+const NOTHING: OwnViews = { actionsFor: () => [], dialog: null, sortChanged: false };
 
 export function useOwnViews(views: readonly SavedView[], state: Pick<ListState, 'query' | 'selectView'>, actions?: ViewActions): OwnViews {
   const t = useTranslate();
@@ -54,6 +59,7 @@ export function useOwnViews(views: readonly SavedView[], state: Pick<ListState, 
   const present = views.find((view) => view.id === state.query.savedViewId);
   const own = present && !present.shared ? present : undefined;
   const text = () => serializeListQuery(state.query).get('query') ?? '';
+  const order = actions.keepsSort ? serializeSort(state.query.sort) : undefined;
 
   const ask = (next: Asking, startsAs = '') => {
     setAsking(next);
@@ -84,7 +90,7 @@ export function useOwnViews(views: readonly SavedView[], state: Pick<ListState, 
     const called = name.trim();
     if (what !== 'delete' && called === '') return;
     if (what === 'create' || what === 'duplicate') {
-      const made = await run(() => (view ? actions.duplicate(view.id, called) : actions.create(called, text())));
+      const made = await run(() => (view ? actions.duplicate(view.id, called) : actions.create(called, text(), order)));
       if (!made) return;
       state.selectView(made.view.id);
     } else if (what === 'rename' && view) {
@@ -107,9 +113,10 @@ export function useOwnViews(views: readonly SavedView[], state: Pick<ListState, 
       : t(titles[asking.what]);
 
   return {
+    sortChanged: order !== undefined && own !== undefined && order !== serializeSort(own.sort),
     onCreateView: () => ask({ what: 'create' }),
     onSaveView: own
-      ? () => void run(() => actions.save(own.id, text())).then((saved) => saved && toast(t('kit.views.saved')))
+      ? () => void run(() => actions.save(own.id, text(), order)).then((saved) => saved && toast(t('kit.views.saved')))
       : undefined,
     actionsFor: (view) =>
       view.shared
