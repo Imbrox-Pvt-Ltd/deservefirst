@@ -157,7 +157,7 @@ export function ListScreen<T extends { id: string }>({
    */
   const appliedFilters = state.query.filters.map((filter) => ({
     key: `${filter.field}${filter.operator}`,
-    label: filterLabel?.(filter) ?? appliedFilterLabel(filter, filterChoices),
+    label: filterLabel?.(filter) ?? appliedFilterLabel(filter, filterChoices, (name, value) => t('kit.about', { name, value })),
     choiceKey: filter.field,
     value: filter.value,
     onRemove: () => state.removeFilter(filter.field, filter.operator),
@@ -175,11 +175,17 @@ export function ListScreen<T extends { id: string }>({
   const narrowed = listIsNarrowed(state.query, views);
   const defaultEmptyState = narrowed ? (
     <EmptySearchResult
-      title={t('list.empty.search.title', { plural: resourceName.plural })}
+      title={t('list.empty.filtered', { plural: resourceName.plural })}
       description={t('list.empty.search.description')}
+      // Words typed over a tab go first; an empty tab leads back to the whole list.
+      action={{ label: t('list.filters.clear'), onAction: () => state.selectView(state.narrowed ? state.query.savedViewId : null) }}
     />
   ) : (
-    <EmptySearchResult title={t('list.empty', { plural: resourceName.plural })} />
+    <EmptySearchResult
+      title={t('list.empty', { plural: resourceName.plural })}
+      description={t('list.empty.description', { plural: resourceName.plural })}
+      action={primaryAction ? { ...primaryAction, primary: true } : undefined}
+    />
   );
 
   return (

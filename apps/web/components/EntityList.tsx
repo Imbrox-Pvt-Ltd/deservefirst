@@ -11,14 +11,13 @@
  * Layer: web.
  */
 
-import { Badge, BlockStack, Button, Text } from '@deservefirst/ui';
+import { Badge } from '@deservefirst/ui';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, type ReactNode } from 'react';
 
 import type { Connection, FilterToken, SavedView } from '@deservefirst/contracts';
 import {
   enumLabel,
-  listIsNarrowed,
   ListScreen,
   useListState,
   useTranslate,
@@ -356,11 +355,6 @@ export function EntityList<T extends { id: string }>({
     [facets, filters, state, t],
   );
 
-  /** Whether the merchant narrowed the list themselves — a search counts. */
-  const typed = state.narrowed;
-  /** A tab narrows it too: an empty "Hidden" tab is not an empty store. */
-  const filtered = listIsNarrowed(state.query, views);
-
   const base = `/store/${handle}/${urlSegment}`;
 
   /**
@@ -422,33 +416,6 @@ export function EntityList<T extends { id: string }>({
             onRowClick: (row: T) => router.push(`${base}/${row.id}`),
           }
         : {})}
-      emptyState={
-        /**
-         * "None yet" and "none match" are different answers (§3.3.1).
-         *
-         * This said "No customers match this view yet" to a shop with no
-         * customers at all, which reads as a filter problem and sends somebody
-         * looking for the filter they did not set. With a filter applied the
-         * opposite mistake is worse: "you have no customers" to a merchant with
-         * four of them, none of whom are declined.
-         */
-        filtered ? (
-          <BlockStack gap="200">
-            <Text as="p" tone="subdued">
-              {t('list.empty.filtered', { plural: named.plural })}
-            </Text>
-            <div>
-              <Button size="slim" onClick={() => state.selectView(typed ? state.query.savedViewId : null)}>
-                {t('list.filters.clear')}
-              </Button>
-            </div>
-          </BlockStack>
-        ) : (
-          <Text as="p" tone="subdued">
-            {t('list.empty', { plural: named.plural })}
-          </Text>
-        )
-      }
     />
   );
 }

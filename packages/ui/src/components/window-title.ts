@@ -12,6 +12,8 @@
 
 import { createContext, useContext, useEffect } from 'react';
 
+import { themeMeta } from '../theme/tokens';
+
 export interface WindowPlace {
   readonly brand: string;
   /** The store or the organisation. Absent on screens that belong to none. */
@@ -23,11 +25,9 @@ export const WindowPlaceContext = createContext<WindowPlace | null>(null);
 export const windowTitle = ({ brand, place }: WindowPlace, screen: string): string =>
   [place, screen, brand].filter((part, at, all) => part && all.indexOf(part) === at).join(' · ');
 
-/** `within` for a screen that is not inside a frame. */
 export function useWindowTitle(screen: string | undefined, within?: WindowPlace): void {
   const around = useContext(WindowPlaceContext);
-  const whole = around ?? within;
-  const title = whole && screen ? windowTitle(whole, screen) : null;
+  const title = screen ? windowTitle(around ?? within ?? { brand: themeMeta.platformName }, screen) : null;
 
   useEffect(() => {
     if (!title) return undefined;

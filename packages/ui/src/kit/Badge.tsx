@@ -33,7 +33,8 @@ export type BadgeTone =
 
 const TONES: Record<BadgeTone, { bg: string; fg: string }> = {
   neutral: { bg: color('surfaceSelected'), fg: color('text') },
-  info: { bg: color('surfaceSelected'), fg: color('link') },
+  // Tinted like the others. On the neutral grey it read as a neutral one with a link in it.
+  info: { bg: `color-mix(in srgb, ${color('link')} 11%, ${color('surface')})`, fg: color('link') },
   success: { bg: color('successSurface'), fg: color('successText') },
   warning: { bg: color('warningSurface'), fg: color('warningText') },
   attention: { bg: color('warningSurface'), fg: color('warningText') },
