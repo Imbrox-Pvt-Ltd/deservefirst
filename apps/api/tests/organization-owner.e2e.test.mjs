@@ -133,7 +133,9 @@ describe('whoever creates an organisation', { concurrency: 1 }, () => {
     const token = /token=([A-Za-z0-9_-]+)/.exec(
       JSON.stringify(mail.messages.find((message) => JSON.stringify(message.to).includes(email) && /invitation/.test(JSON.stringify(message)))),
     )[1];
-    assert.equal((await ask(null, 'POST', '/auth/invitations/accept', { token })).status, 200);
+    // The address was never confirmed, so whoever reads its mail decides about the account.
+    const accepted = await ask(null, 'POST', '/auth/invitations/accept', { token, password: PASSWORD, choice: 'keep' });
+    assert.equal(accepted.status, 200);
 
     const guest = await signIn(email);
     assert.equal((await guest('POST', '/auth/switch-store', { storeId: US })).status, 200);
