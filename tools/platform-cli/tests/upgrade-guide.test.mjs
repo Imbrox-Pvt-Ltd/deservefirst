@@ -14,7 +14,7 @@ import { test } from 'node:test';
 
 import { ROOT } from '../../../apps/api/tests/stack.mjs';
 import { EN as en } from '../../../packages/ui/src/i18n/en.ts';
-import { CONFIRM_FIRST } from '../src/grant-owners.mjs';
+import { OWNER_CONFIRMS, PERSON_CONFIRMS } from '../src/confirm-address.mjs';
 import { manifestsOf } from '../src/manifests.mjs';
 
 const guide = readFileSync(join(ROOT, 'docs/parity/fleet/cms-release/UPGRADE.md'), 'utf8');
@@ -51,7 +51,14 @@ test('confirming an address is told in the words of the screens', () => {
     'banner.email.confirm', 'banner.email.resend', 'auth.forgotPassword', 'auth.choice.question', 'auth.choice.keep',
     'auth.choice.fresh', 'access.review.allow',
   ), 'Never confirmed'].sort());
-  assert.deepEqual(quoted(CONFIRM_FIRST, /“([^”]+)”/g), said('banner.email.confirm', 'banner.email.resend', 'auth.choice.keep'));
+  const first = ['banner.email.confirm', 'banner.email.resend', 'auth.choice.keep'];
+  assert.deepEqual(quoted(OWNER_CONFIRMS, /“([^”]+)”/g), said(...first));
+  assert.deepEqual(quoted(PERSON_CONFIRMS, /“([^”]+)”/g), said(...first, 'auth.choice.fresh'));
+  // Both commands that refuse such an account say it from there.
+  for (const [command, words] of [['grant-owners', 'OWNER_CONFIRMS'], ['create-operator', 'PERSON_CONFIRMS']]) {
+    const source = readFileSync(join(ROOT, `tools/platform-cli/src/${command}.mjs`), 'utf8');
+    assert.ok(source.includes(`never confirmed. \${${words}}`), command);
+  }
 
   // And the screens still say them by these keys.
   for (const [file, ...keys] of [
