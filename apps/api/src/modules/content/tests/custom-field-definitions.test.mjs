@@ -69,6 +69,17 @@ test('what a field may be is refused by name', async () => {
   for (const [change, reason] of tries) await assert.rejects(service.create(field(change)), refused(reason));
 });
 
+test('a field that asks for a place on the form gets one, or is told there is none', async () => {
+  const { service, rows } = store();
+  for (let at = 0; at < 50; at += 1) await service.create(field({ key: `k${at}`, pinned: true }));
+  await assert.rejects(service.create(field({ key: 'over', pinned: true })), (error) =>
+    refused('customField.error.pinned')(error) && error.field === 'pinned' && error.params.max === 50);
+  assert.equal(rows.length, 50, 'nothing was added');
+  assert.equal((await service.create(field({ key: 'over', pinned: false }))).pinned, false);
+  // Somebody who did not ask gets the field, behind the button.
+  assert.equal((await service.create(field({ key: 'quiet' }))).pinned, false);
+});
+
 test('one record kind has a key once, and another kind may use it too', async () => {
   const { service } = store();
   await service.create(field());

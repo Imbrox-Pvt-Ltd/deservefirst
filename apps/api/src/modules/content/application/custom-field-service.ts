@@ -167,6 +167,8 @@ export class CustomFieldService {
     const same = await this.definitions.named(ownerEntity, field.namespace, field.key);
     if (same.some((row) => !row.deleted)) throw taken(field);
 
+    // Asked for and not possible is said; not asked for, it waits behind the button.
+    if (field.pinned === true) await this.assertRoomToPin(ownerEntity);
     const existing = await this.definitions.list([ownerEntity]);
     if (existing.length >= CUSTOM_FIELD_LIMITS.definitions) {
       throw new ContentInvariantError(
