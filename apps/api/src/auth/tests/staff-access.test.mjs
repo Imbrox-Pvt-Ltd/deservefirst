@@ -162,13 +162,25 @@ test('removing somebody leaves no seat, no role and no session', async () => {
 });
 
 test('a store manager sees the people of that store, and offers only what they may give', async () => {
-  const { service, set } = build();
+  const { service, set, state } = build();
+  state.users.push({ id: 'ann', email: 'ann@acme.test', name: 'Ann' }, { id: 'ben', email: 'ben@acme.test', name: 'Ben' });
   await set('ada', 'gil', { roleId: 'author', storeIds: ['in'] });
   const seen = await service.overview('org', 'sam');
   assert.deepEqual(seen.stores.map((store) => store.id), ['us']);
   assert.deepEqual(seen.roles.map((role) => role.id), ['manager', 'editor', 'author']);
   // Gil works in India too, and that is not Sam's to know.
   assert.deepEqual(seen.people.find((person) => person.userId === 'gil').stores.map((s) => s.id), ['us']);
+
+  // Nor the ids of the stores somebody is invited to elsewhere: Ann and Ben are waiting.
+  state.memberships.push(
+    { id: 'w1', userId: 'ann', storeId: 'us', status: 'pending', link: 'l1' },
+    { id: 'w2', userId: 'ann', storeId: 'in', status: 'pending', link: 'l1' },
+    { id: 'w3', userId: 'ben', storeId: 'in', status: 'pending', link: 'l2' },
+  );
+  const waiting = async (reader) =>
+    (await service.overview('org', reader)).invitations.map((entry) => [entry.userId, entry.storeIds, entry.storeNames.length]);
+  assert.deepEqual(await waiting('sam'), [['ann', ['us'], 1]]);
+  assert.deepEqual(await waiting('ada'), [['ann', ['us', 'in'], 2], ['ben', ['in'], 1]]);
 
   const all = await service.overview('org', 'ada');
   assert.equal(all.roles.find((role) => role.id === 'owner').wholeOrganization, true);

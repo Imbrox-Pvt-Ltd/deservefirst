@@ -141,10 +141,11 @@ export class StaffAccessService {
         })),
       invitations: invitations
         .filter((entry) => all || entry.storeIds.some((id) => visible.has(id)))
-        .map((entry) => ({
-          ...entry,
-          storeNames: entry.storeIds.filter((id) => visible.has(id)).map((id) => nameOf.get(id) ?? ''),
-        })),
+        .map((entry) => {
+          // Not the ids either: they say how many other stores there are.
+          const storeIds = entry.storeIds.filter((id) => visible.has(id));
+          return { ...entry, storeIds, storeNames: storeIds.map((id) => nameOf.get(id) ?? '') };
+        }),
     };
   }
 

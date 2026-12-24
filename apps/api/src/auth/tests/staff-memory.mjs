@@ -112,8 +112,13 @@ export function staffMemory(over = {}) {
     invitations: async () =>
       state.memberships
         .filter((m) => m.status === 'pending' || m.status === 'undelivered')
+        // One invitation may open several stores: one entry, as the database gives it.
+        .filter((m, index, all) => all.findIndex((other) => other.link === m.link && other.userId === m.userId) === index)
         .map((m) => ({
-          membershipId: m.id, userId: m.userId, status: m.status, storeIds: [m.storeId], wholeOrganization: false,
+          membershipId: m.id, userId: m.userId, status: m.status, wholeOrganization: false,
+          storeIds: state.memberships
+            .filter((other) => other.link === m.link && other.userId === m.userId && other.status === m.status)
+            .map((other) => other.storeId),
           roleId: state.assignments.find((entry) => entry.userId === m.userId)?.roleId ?? null,
         })),
     closeInvitation: async (membershipId, as = 'revoked') => {
