@@ -28,13 +28,21 @@ export type ModuleMatches =
   | { readonly ok: true; readonly modules: readonly PlatformModuleStateDto[] }
   | { readonly ok: false; readonly error: ReleaseFailure };
 
+export type PeopleMatches =
+  | {
+      readonly ok: true;
+      readonly people: readonly { readonly id: string; readonly email: string; readonly name: string | null }[];
+      readonly more: boolean;
+    }
+  | { readonly ok: false; readonly error: ReleaseFailure };
+
 export function PlatformSearch({
   query,
   found,
 }: {
   readonly query: string;
   /** Null before anything has been searched for. */
-  readonly found: { readonly modules: ModuleMatches; readonly stores: StorePageResult } | null;
+  readonly found: { readonly modules: ModuleMatches; readonly stores: StorePageResult; readonly people?: PeopleMatches } | null;
 }) {
   const t = useTranslate();
 
@@ -46,7 +54,8 @@ export function PlatformSearch({
     );
   }
 
-  const { modules, stores } = found;
+  const { modules, stores, people } = found;
+  const usersFor = (words: string) => `/platform/users?query=${encodeURIComponent(words)}`;
   const none = <Text tone="subdued">{t('platform.search.none', { query })}</Text>;
 
   return (
@@ -110,6 +119,40 @@ export function PlatformSearch({
             ) : null}
           </BlockStack>
         </Card>
+
+        {people ? (
+          <Card>
+            <BlockStack gap="300">
+              <Text as="h2" variant="headingMd">
+                {t('platform.nav.users')}
+              </Text>
+              {!people.ok ? (
+                <LoadErrorBanner resourceKey="platform.users.plural" error={people.error} />
+              ) : people.people.length === 0 ? (
+                none
+              ) : (
+                <ul className="df-oprows" aria-label={t('platform.nav.users')}>
+                  {people.people.map((person) => (
+                    <li key={person.id}>
+                      <BlockStack>
+                        {/* A person has no page of their own: the list, with only them in it. */}
+                        <Link url={usersFor(person.email)}>{person.email}</Link>
+                        {person.name ? (
+                          <Text tone="subdued" variant="bodySm" breakWord>
+                            {person.name}
+                          </Text>
+                        ) : null}
+                      </BlockStack>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {people.ok && people.more ? (
+                <Link url={usersFor(query)}>{t('platform.search.allUsers')}</Link>
+              ) : null}
+            </BlockStack>
+          </Card>
+        ) : null}
       </BlockStack>
     </Page>
   );

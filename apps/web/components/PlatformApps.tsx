@@ -15,7 +15,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { Badge, Banner, BlockStack, Button, Card, IndexTable, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, Card, EmptyState, IndexTable, Modal, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { setSuspension, type OperatorResult } from '../app/actions/platform';
 import { unansweredKey } from '../lib/content-attempt';
@@ -55,17 +55,15 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
   return (
     <Page title={t('nav.section.apps')}>
       <BlockStack gap="400">
-        {error ? (
+        {error && !suspendingApp ? (
           <Banner tone="critical" title={t('state.actionFailed')}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}
 
-        <Card>
+        <Card padding="0">
           {apps.length === 0 ? (
-            <Text as="p" tone="subdued">
-              {t('platform.apps.empty')}
-            </Text>
+            <EmptyState heading={t('platform.apps.empty')} description={t('platform.apps.empty.body')} />
           ) : (
             <IndexTable
               resourceName={{ singular: t('platform.apps.singular'), plural: t('platform.apps.plural') }}
@@ -126,6 +124,7 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
                         onClick={() => {
                           setSuspending(app.id);
                           setReason('');
+                          setError(null);
                         }}
                       >
                         {t('platform.apps.suspend')}
@@ -137,42 +136,50 @@ export function PlatformApps({ apps }: { apps: readonly PlatformAppDto[] }) {
             </IndexTable>
           )}
         </Card>
-
-        {suspendingApp ? (
-          <Card>
-            <BlockStack gap="300">
-              <Text as="h2" variant="headingMd">
-                {t('platform.apps.suspend.title', { name: suspendingApp.name })}
-              </Text>
-              <Text as="p" tone="subdued">
-                {suspendingApp.installCount === 1
-                  ? t('platform.apps.suspend.body.one')
-                  : t('platform.apps.suspend.body.many', { count: suspendingApp.installCount })}
-              </Text>
-              <TextField
-                label={t('platform.reason')}
-                value={reason}
-                onChange={setReason}
-                autoComplete="off"
-                multiline={2}
-              />
-              <InlineStack gap="200">
-                <Button
-                  tone="critical"
-                  variant="primary"
-                  disabled={pending || !reason.trim()}
-                  onClick={() => run(suspendingApp.id, true)}
-                >
-                  {t('platform.apps.suspend.confirm')}
-                </Button>
-                <Button variant="tertiary" disabled={pending} onClick={() => setSuspending(null)}>
-                  {t('platform.confirm.cancel')}
-                </Button>
-              </InlineStack>
-            </BlockStack>
-          </Card>
-        ) : null}
       </BlockStack>
+
+      <Modal
+        open={suspendingApp !== undefined}
+        destructive
+        title={t('platform.apps.suspend.title', { name: suspendingApp?.name ?? '' })}
+        onClose={() => {
+          if (!pending) setSuspending(null);
+        }}
+        secondaryAction={{
+          content: t('platform.confirm.cancel'),
+          disabled: pending,
+          onAction: () => setSuspending(null),
+        }}
+        primaryAction={{
+          content: t('platform.apps.suspend.confirm'),
+          loading: pending,
+          disabled: pending || !reason.trim(),
+          onAction: () => {
+            if (suspendingApp) run(suspendingApp.id, true);
+          },
+        }}
+      >
+        <BlockStack gap="300">
+          {error ? (
+            <Banner tone="critical" title={t('state.actionFailed')}>
+              <Text as="p">{error}</Text>
+            </Banner>
+          ) : null}
+          <Text as="p">
+            {suspendingApp?.installCount === 1
+              ? t('platform.apps.suspend.body.one')
+              : t('platform.apps.suspend.body.many', { count: suspendingApp?.installCount ?? 0 })}
+          </Text>
+          <TextField
+            label={t('platform.reason')}
+            value={reason}
+            onChange={setReason}
+            autoComplete="off"
+            multiline={3}
+            required
+          />
+        </BlockStack>
+      </Modal>
     </Page>
   );
 }

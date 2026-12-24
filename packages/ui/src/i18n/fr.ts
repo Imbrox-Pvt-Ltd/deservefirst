@@ -796,7 +796,6 @@ export const FR: Catalogue = {
   'banner.apps.failureBlocks': 'Si votre fonction échoue, cette action est bloquée',
   'banner.apps.failureAllows': 'Si votre fonction échoue, le marchand continue',
   'banner.apps.worthLooking': 'À regarder de près',
-  'banner.platform.everyStore': 'Ceci s’applique à toutes les boutiques',
   'banner.explorer.realApi': 'Ceci est la véritable API',
   'banner.mailbox.unavailable': 'Indisponible',
   'banner.company.onHold': 'En attente',
@@ -3556,12 +3555,9 @@ export const FR: Catalogue = {
   'platform.stores.module.on': 'Activé pour cette boutique',
   'platform.stores.module.off': 'Désactivé pour cette boutique',
   'platform.stores.module.decidedBy': 'Décidé par : {who}',
-  'platform.stores.module.public':
-    'Toutes les boutiques l’ont ; il ne peut donc pas être retiré ici à une seule. Pour cela, réservez-le d’abord aux boutiques choisies.',
-  'platform.stores.module.offEverywhere':
-    'Désactivé pour toutes les boutiques ; il ne peut donc pas être donné ici à une seule. Pour cela, réservez-le d’abord aux boutiques choisies.',
-  'platform.stores.module.undecided':
-    'Personne ne l’a encore diffusé. Pour le donner à cette boutique, réservez-le d’abord aux boutiques choisies.',
+  'platform.stores.module.public': 'Ouvert à toutes les boutiques.',
+  'platform.stores.module.offEverywhere': 'Désactivé pour toutes les boutiques.',
+  'platform.stores.module.undecided': 'Personne ne l’a encore diffusé.',
   'platform.stores.module.listed': 'Réservé aux boutiques choisies, dont celle-ci.',
   'platform.stores.module.notListed': 'Réservé aux boutiques choisies. Celle-ci n’en fait pas partie.',
   'platform.stores.module.waiting': 'Cette boutique est sur sa liste et l’aura dès qu’il sera ouvert aux boutiques choisies.',
@@ -3733,7 +3729,6 @@ export const FR: Catalogue = {
   'platform.home.title': 'Plateforme',
   'platform.home.subtitle': 'Tout ce qui est ici agit sur l’ensemble des boutiques.',
   'platform.home.releases': 'Diffusion des modules',
-  'platform.home.count': '{state} : {count}',
   'platform.home.modules': 'Choisissez quelles boutiques peuvent utiliser chaque module.',
   'platform.home.stores': 'Trouvez n’importe quelle boutique de la plateforme.',
   'platform.home.users': 'Trouvez n’importe quelle personne ayant un compte.',
@@ -3882,20 +3877,24 @@ export const FR: Catalogue = {
   'platform.moduleAbout.payments':
     'Les prestataires de paiement installés par le marchand, et les sessions qui font circuler l’argent.',
 
-  'platform.modules.subtitle': 'À qui chaque module est ouvert.',
-  'platform.modules.warning':
-    'La diffusion choisie ici l’emporte sur le réglage de chaque boutique. Une boutique ne peut pas activer un module qui ne lui a pas été ouvert.',
+  'platform.modules.subtitle':
+    'Choisissez quelles boutiques peuvent utiliser chaque module. Une boutique ne peut pas activer un module qui ne lui a pas été ouvert.',
+  'platform.modules.singular': 'module',
+  'platform.modules.plural': 'modules',
+  'platform.modules.tab': '{state} ({count})',
+  'platform.modules.tab.all': 'Tous',
+  'platform.modules.column.module': 'Module',
+  'platform.modules.column.reach': 'Disponible pour',
+  'platform.modules.alwaysOn': 'Toujours actif',
+  'platform.module.blocked': 'Impossible d’enregistrer pour l’instant',
+  'platform.module.blocked.check': 'Vérifier à nouveau',
   'platform.modules.search': 'Rechercher un module',
-  'platform.modules.filter': 'État de diffusion',
-  'platform.modules.filter.all': 'Tous les états',
   'platform.modules.state.off': 'Désactivé',
   'platform.modules.state.selected': 'Boutiques choisies',
   'platform.modules.state.public': 'Public',
   'platform.modules.count': '{shown} sur {total} affichés',
   'platform.modules.none': 'Aucun module trouvé',
   'platform.modules.none.help': 'Essayez une autre recherche ou un autre état.',
-  'platform.modules.needs': 'Dépend de : {names}',
-  'platform.modules.neededBy': 'Nécessaire à : {names}',
   'platform.modules.offBecause': 'Désactivé, motif : {reason}',
   'platform.modules.fixed': 'Ce module ne peut pas être modifié.',
   'platform.modules.fixed.noReason':
@@ -4005,9 +4004,10 @@ export const FR: Catalogue = {
   'platform.search.title': 'Résultats de recherche',
   'platform.search.for': 'Pour « {query} »',
   'platform.search.prompt':
-    'Utilisez la barre de recherche pour trouver un module ou une boutique.',
+    'Écrivez dans la barre de recherche pour trouver un module, une boutique ou une personne.',
   'platform.search.none': 'Rien ne correspond à « {query} ».',
   'platform.search.allStores': 'Voir toutes les boutiques correspondantes',
+  'platform.search.allUsers': 'Voir tous les utilisateurs correspondants',
   'platform.modules.state.neverReleased': 'Désactivé, jamais diffusé',
   'platform.module.neverReleased':
     'Personne n’a encore diffusé ce module. Aucun motif n’est nécessaire.',
@@ -4017,6 +4017,7 @@ export const FR: Catalogue = {
   'platform.module.conflict.load': 'Charger l’état actuel',
   'platform.picker.missing': 'Ajoutez au moins une boutique, ou choisissez Désactivé.',
   'platform.apps.empty': 'Aucune application n’est enregistrée sur cette plateforme.',
+  'platform.apps.empty.body': 'Une application apparaît ici dès qu’un partenaire en crée une.',
   'platform.apps.singular': 'application',
   'platform.apps.plural': 'applications',
   'platform.apps.noScopes': 'Aucune portée',

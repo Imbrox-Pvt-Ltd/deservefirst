@@ -10,6 +10,9 @@
  * Adding a store to a list is the one edit that saves without asking — it takes
  * nothing from anybody.
  *
+ * A change the server is certain to refuse, because of what another module needs,
+ * is said at once, with the way to that module, and Save leads to it.
+ *
  * Turning a module off never waits on the store list. If that list cannot be
  * loaded the page still opens and the switch still works, because the moment
  * something is broken is the moment this control is for.
@@ -20,11 +23,13 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import {
+  Badge,
   Banner,
   BlockStack,
   Card,
   ContextualSaveBar,
   InlineStack,
+  Layout,
   Link,
   Modal,
   Page,
@@ -41,7 +46,7 @@ import {
 } from '../../app/actions/platform-modules';
 import { unansweredKey } from '../../lib/content-attempt';
 import type { ModuleHistoryResult } from '../../app/actions/platform-module-history';
-import { nameModules, releaseImpact } from '../../lib/module-release';
+import { nameModules, releaseBlocker, releaseImpact } from '../../lib/module-release';
 import type { ModuleReleaseState, PlatformModuleStateDto, PlatformStoreRef } from '../../lib/types';
 import { reachText } from '../PlatformModules';
 import { ImpactText } from './ImpactText';
@@ -167,6 +172,8 @@ export function PlatformModuleDetail({
     removed: listEdited ? removed : [],
   });
   const byId = new Map(modules.map((entry) => [entry.moduleId, entry]));
+  const blocker = state === base.state ? null : releaseBlocker({ ...module, releaseState: base.state }, state, byId);
+  const names = (ids: readonly string[]) => ids.map((id) => byId.get(id)?.label ?? id).join(', ');
   const dependents = module.requiredBy.map((id) => byId.get(id)?.label ?? id);
 
   const discard = () => {
@@ -249,7 +256,13 @@ export function PlatformModuleDetail({
     router.refresh();
   });
 
+  const blocked = useRef<HTMLDivElement>(null);
   const save = () => {
+    // Asking "turn it off?" and then refusing would be a promise broken.
+    if (blocker) {
+      blocked.current?.focus();
+      return;
+    }
     if (state === 'off' && reason.trim() === '') {
       setReasonMissing(true);
       return;
@@ -290,7 +303,13 @@ export function PlatformModuleDetail({
       <Page
         title={module.label}
         subtitle={module.description}
-        titleMetadata={<ReleaseStateBadge state={base.state} decided={base.decided} />}
+        titleMetadata={
+          module.switchable ? (
+            <ReleaseStateBadge state={base.state} decided={base.decided} />
+          ) : (
+            <Badge>{t('platform.modules.alwaysOn')}</Badge>
+          )
+        }
         backAction={{ content: t('page.modules'), url: '/platform/modules' }}
       >
         <BlockStack gap="400">
@@ -318,110 +337,140 @@ export function PlatformModuleDetail({
             </div>
           ) : null}
 
-          {module.switchable ? (
-            <Card>
+          <Layout>
+            <Layout.Section>
               <BlockStack gap="400">
-                <ReleaseStateChooser
-                  value={state}
-                  disabled={pending}
-                  onChange={(next) => {
-                    setState(next);
-                    setReasonMissing(false);
-                    setStoresMissing(false);
-                    setNotice(null);
-                  }}
+                {module.switchable ? (
+                  <Card>
+                    <BlockStack gap="400">
+                      <ReleaseStateChooser
+                        value={state}
+                        disabled={pending}
+                        onChange={(next) => {
+                          setState(next);
+                          setReasonMissing(false);
+                          setStoresMissing(false);
+                          setNotice(null);
+                        }}
+                      />
+                      {neverReleased ? (
+                        <Text as="p" tone="subdued">
+                          {t('platform.module.neverReleased')}
+                        </Text>
+                      ) : state === 'off' ? (
+                        <div id="module-reason">
+                          <TextField
+                            label={t('platform.module.reason')}
+                            required
+                            multiline={2}
+                            autoComplete="off"
+                            disabled={pending}
+                            value={reason}
+                            error={reasonMissing ? t('platform.module.reason.missing') : undefined}
+                            helpText={t('platform.modules.reason.help')}
+                            onChange={(value) => {
+                              setReason(value);
+                              setReasonMissing(false);
+                            }}
+                          />
+                        </div>
+                      ) : null}
+                      {blocker ? (
+                        <div ref={blocked} tabIndex={-1} style={{ outline: 'none' }}>
+                          <Banner
+                            tone="critical"
+                            title={t('platform.module.blocked')}
+                            action={{ content: t('platform.module.blocked.check'), onAction: () => router.refresh() }}
+                          >
+                            <Text as="p">
+                              {t(blocker.message, {
+                                module: module.label,
+                                dependencies: names(blocker.moduleIds),
+                                dependents: names(blocker.moduleIds),
+                              })}
+                            </Text>
+                            <InlineStack gap="300">
+                              {blocker.moduleIds.map((id) => (
+                                <Link key={id} url={`/platform/modules/${encodeURIComponent(id)}`}>
+                                  {names([id])}
+                                </Link>
+                              ))}
+                            </InlineStack>
+                          </Banner>
+                        </div>
+                      ) : state !== base.state || listEdited ? (
+                        <Banner
+                          tone={impact.losing.kind === 'none' ? 'info' : 'warning'}
+                          title={t('platform.impact.title')}
+                        >
+                          <ImpactText impact={impact} dependents={dependents} />
+                        </Banner>
+                      ) : null}
+                    </BlockStack>
+                  </Card>
+                ) : (
+                  <Card>
+                    <BlockStack gap="200">
+                      <Text as="h2" variant="headingMd">
+                        {t('platform.module.release')}
+                      </Text>
+                      <Text as="p">{t('platform.modules.fixed')}</Text>
+                      <Text as="p" tone="subdued">
+                        {module.reason ?? module.disabledReason ?? t('platform.modules.fixed.noReason')}
+                      </Text>
+                    </BlockStack>
+                  </Card>
+                )}
+
+                {module.switchable && state === 'selected' ? (
+                  <ModuleStorePicker
+                    missing={storesMissing && reachesNobody}
+                    saved={saved}
+                    added={added}
+                    removed={removed}
+                    disabled={pending}
+                    onAdd={(store) => setAdded((list) => [...without(list, store.storeId), store])}
+                    onRemove={(store) => setRemoved((list) => [...without(list, store.storeId), store])}
+                    onUndo={(store) => {
+                      setAdded((list) => without(list, store.storeId));
+                      setRemoved((list) => without(list, store.storeId));
+                    }}
+                  />
+                ) : null}
+
+                {/* Started again when the newest entry changes, which is how a save
+                    made on this page appears in it. */}
+                <ModuleHistory
+                  key={history.ok ? (history.entries[0]?.id ?? 'empty') : 'failed'}
+                  moduleId={module.moduleId}
+                  first={history}
+                  locale={locale}
                 />
-                {neverReleased ? (
-                  <Text as="p" tone="subdued">
-                    {t('platform.module.neverReleased')}
+              </BlockStack>
+            </Layout.Section>
+            <Layout.Section variant="oneThird">
+              <Card>
+                <BlockStack gap="300">
+                  <Text as="h2" variant="headingMd">
+                    {t('platform.module.about')}
                   </Text>
-                ) : state === 'off' ? (
-                  <div id="module-reason">
-                    <TextField
-                      label={t('platform.module.reason')}
-                      required
-                      multiline={2}
-                      autoComplete="off"
-                      disabled={pending}
-                      value={reason}
-                      error={reasonMissing ? t('platform.module.reason.missing') : undefined}
-                      helpText={t('platform.modules.reason.help')}
-                      onChange={(value) => {
-                        setReason(value);
-                        setReasonMissing(false);
-                      }}
-                    />
-                  </div>
-                ) : null}
-                {state !== base.state || listEdited ? (
-                  <Banner
-                    tone={impact.losing.kind === 'none' ? 'info' : 'warning'}
-                    title={t('platform.impact.title')}
-                  >
-                    <ImpactText impact={impact} dependents={dependents} />
-                  </Banner>
-                ) : null}
-              </BlockStack>
-            </Card>
-          ) : (
-            <Card>
-              <BlockStack gap="200">
-                <Text as="h2" variant="headingMd">
-                  {t('platform.module.release')}
-                </Text>
-                <Text as="p">{t('platform.modules.fixed')}</Text>
-                <Text as="p" tone="subdued">
-                  {module.reason ?? module.disabledReason ?? t('platform.modules.fixed.noReason')}
-                </Text>
-              </BlockStack>
-            </Card>
-          )}
-
-          {module.switchable && state === 'selected' ? (
-            <ModuleStorePicker
-              missing={storesMissing && reachesNobody}
-              saved={saved}
-              added={added}
-              removed={removed}
-              disabled={pending}
-              onAdd={(store) => setAdded((list) => [...without(list, store.storeId), store])}
-              onRemove={(store) => setRemoved((list) => [...without(list, store.storeId), store])}
-              onUndo={(store) => {
-                setAdded((list) => without(list, store.storeId));
-                setRemoved((list) => without(list, store.storeId));
-              }}
-            />
-          ) : null}
-
-          <Card>
-            <BlockStack gap="300">
-              <Text as="h2" variant="headingMd">
-                {t('platform.module.about')}
-              </Text>
-              <Text as="p">{reachText(t, module)}</Text>
-              <Related
-                titleKey="platform.module.dependsOn"
-                emptyKey="platform.module.dependsOn.none"
-                ids={module.dependsOn}
-                byId={byId}
-              />
-              <Related
-                titleKey="platform.module.requiredBy"
-                emptyKey="platform.module.requiredBy.none"
-                ids={module.requiredBy}
-                byId={byId}
-              />
-            </BlockStack>
-          </Card>
-
-          {/* Started again when the newest entry changes, which is how a save
-              made on this page appears in it. */}
-          <ModuleHistory
-            key={history.ok ? (history.entries[0]?.id ?? 'empty') : 'failed'}
-            moduleId={module.moduleId}
-            first={history}
-            locale={locale}
-          />
+                  <Text as="p">{reachText(t, module)}</Text>
+                  <Related
+                    titleKey="platform.module.dependsOn"
+                    emptyKey="platform.module.dependsOn.none"
+                    ids={module.dependsOn}
+                    byId={byId}
+                  />
+                  <Related
+                    titleKey="platform.module.requiredBy"
+                    emptyKey="platform.module.requiredBy.none"
+                    ids={module.requiredBy}
+                    byId={byId}
+                  />
+                </BlockStack>
+              </Card>
+            </Layout.Section>
+          </Layout>
         </BlockStack>
       </Page>
 

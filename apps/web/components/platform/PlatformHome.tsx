@@ -13,10 +13,12 @@
 import { BlockStack, Card, InlineGrid, Link, Page, Text, useTranslate } from '@deservefirst/ui';
 
 import type { ReleaseFailure } from '../../app/actions/platform-modules';
-import { RELEASE_STATES } from '../../lib/module-release';
 import { OPERATOR_DESTINATIONS } from '../../lib/operator-nav';
-import type { PlatformModuleStateDto } from '../../lib/types';
+import type { ModuleReleaseState, PlatformModuleStateDto } from '../../lib/types';
 import { LoadErrorBanner } from './PlatformLoadError';
+
+/** Widest first, in the order of the Modules list's own tabs. */
+const SHOWN: readonly ModuleReleaseState[] = ['public', 'selected', 'off'];
 
 export function PlatformHome({
   modules,
@@ -38,13 +40,18 @@ export function PlatformHome({
                 {t('platform.home.releases')}
               </Text>
               <InlineGrid columns={{ xs: 1, sm: 3 }} gap="300">
-                {RELEASE_STATES.map((state) => (
-                  <Link key={state} url={`/platform/modules?state=${state}`}>
-                    {t('platform.home.count', {
-                      state: t(`platform.modules.state.${state}`),
-                      count: modules.filter((module) => module.releaseState === state).length,
-                    })}
-                  </Link>
+                {SHOWN.map((state) => (
+                  <BlockStack key={state} gap="100">
+                    <Link url={`/platform/modules?state=${state}`}>
+                      {t(`platform.modules.state.${state}`)}
+                    </Link>
+                    <Text as="p" variant="headingXl">
+                      {String(modules.filter((module) => module.releaseState === state).length)}
+                    </Text>
+                    <Text as="p" tone="subdued" variant="bodySm">
+                      {t(`platform.module.release.${state}.help`)}
+                    </Text>
+                  </BlockStack>
                 ))}
               </InlineGrid>
             </BlockStack>
