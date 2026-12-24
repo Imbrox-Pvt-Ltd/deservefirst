@@ -102,9 +102,9 @@ test('each mistake is told by its row and its column, and the rest of the row is
 });
 
 test('a status is understood in the words of the screens, in English and French', () => {
-  const words = ['published', 'Visible', 'publiée', 'draft', 'Hidden', 'brouillon', ''];
+  const words = ['published', 'Visible', 'publiée', 'Active', 'draft', 'Hidden', 'brouillon', ''];
   const { rows } = read(`title,status\n${words.map((word) => `x,${word}`).join('\n')}`);
-  assert.deepEqual(rows.map(({ status }) => status), ['published', 'published', 'published', 'draft', 'draft', 'draft', null]);
+  assert.deepEqual(rows.map(({ status }) => status), ['published', 'published', 'published', 'published', 'draft', 'draft', 'draft', null]);
   assert.ok(rows.every(({ problems }) => problems.length === 0));
 });
 

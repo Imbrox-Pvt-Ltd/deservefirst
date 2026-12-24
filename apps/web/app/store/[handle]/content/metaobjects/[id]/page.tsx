@@ -1,10 +1,10 @@
 /**
  * Web · app/store/[handle]/content/metaobjects/[id]/page.tsx
- * One content type: its fields, and the entries using them.
+ * One content type: its fields, and what it does.
  * Layer: web.
  */
 
-import { LIST_QUERY_PARAMS, type Connection } from '@deservefirst/contracts';
+import { LIST_QUERY_PARAMS } from '@deservefirst/contracts';
 import { notFound } from 'next/navigation';
 
 import { ErrorState } from '../../../../../../components/ErrorState';
@@ -15,35 +15,25 @@ import { apiFetch, isNotFound, refusal, withSearch } from '../../../../../../lib
 import { keepOpen } from '../../../../../../lib/keep-open';
 import { currentSession } from '../../../../../../lib/stores';
 import { entryListTemplates } from '../../../../../../lib/content-admin-read';
-import type { MetaobjectDefinitionDto, MetaobjectEntryDto, ProductTranslationsDto } from '../../../../../../lib/types';
+import type { MetaobjectDefinitionDto, ProductTranslationsDto } from '../../../../../../lib/types';
 
 export default keepOpen(async function DefinitionDetail({
   params,
-  searchParams,
 }: {
   params: Promise<{ handle: string; id: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle, id } = await params;
-  const asked = await searchParams;
-  const place = new URLSearchParams();
-  for (const side of [LIST_QUERY_PARAMS.cursor, LIST_QUERY_PARAMS.before]) {
-    if (typeof asked[side] === 'string') place.set(side, asked[side]);
-  }
 
   try {
     const session = await currentSession();
     const canDefine = session?.permissions.includes('content.definitions.manage') ?? false;
-    // One call: the entry list already carries its definition, because rendering
-    // entries without it would mean guessing which field names each row.
+    // The list of entries says how many there are and how far they reach, which decides what may change.
     const [response, types, hidden, erased, translations] = await Promise.all([
       apiFetch<{
         definition: MetaobjectDefinitionDto;
-        entries: MetaobjectEntryDto[];
-        pageInfo: Connection<unknown>['pageInfo'];
         total: number;
         reach: 'live' | 'scheduled' | 'draft';
-      }>(withSearch(`/content/metaobject-definitions/${id}/entries`, place)),
+      }>(withSearch(`/content/metaobject-definitions/${id}/entries`, new URLSearchParams({ [LIST_QUERY_PARAMS.limit]: '1' }))),
       apiFetch<readonly MetaobjectDefinitionDto[]>('/content/metaobject-definitions?limit=250'),
       // Not being able to read what was taken away must not keep anybody from the type.
       canDefine
@@ -59,8 +49,6 @@ export default keepOpen(async function DefinitionDetail({
       <MetaobjectDefinitionDetail
         handle={handle}
         definition={response.data.definition}
-        entries={response.data.entries}
-        pageInfo={response.data.pageInfo}
         total={response.data.total}
         contentTypes={types.data}
         hidden={hidden}
@@ -70,7 +58,6 @@ export default keepOpen(async function DefinitionDetail({
         canDefine={canDefine}
         reach={response.data.reach}
         canPublish={session?.permissions.includes('content.publish') ?? false}
-        canAdd={session?.permissions.includes('content.manage') ?? false}
       />
     );
   } catch (error) {

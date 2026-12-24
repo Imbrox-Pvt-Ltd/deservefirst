@@ -32,6 +32,13 @@ export interface HiddenFieldDto {
   readonly published?: number;
 }
 
+/** How many records hold a value of it, in words. */
+export function useHolds(): (field: HiddenFieldDto) => string {
+  const t = useTranslate();
+  return ({ records }) =>
+    t(records === 0 ? 'hiddenField.holds.none' : records === 1 ? 'hiddenField.holds.one' : 'hiddenField.holds.many', { count: records });
+}
+
 export function HiddenFields({
   from, fields, disabled = false, held = false, onBringBack,
 }: {
@@ -48,11 +55,10 @@ export function HiddenFields({
 }) {
   const t = useTranslate();
   const router = useRouter();
+  const holds = useHolds();
   const [asked, setAsked] = useState<HiddenFieldDto | null>(null);
   if (fields.length === 0) return null;
   const filled = ({ published }: HiddenFieldDto) => held !== false && Boolean(published);
-  const holds = ({ records }: HiddenFieldDto) =>
-    t(records === 0 ? 'hiddenField.holds.none' : records === 1 ? 'hiddenField.holds.one' : 'hiddenField.holds.many', { count: records });
 
   return (
     <Card>

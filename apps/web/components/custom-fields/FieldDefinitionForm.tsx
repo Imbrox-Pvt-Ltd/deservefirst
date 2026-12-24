@@ -15,22 +15,23 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
 import {
-  CUSTOM_FIELD_LIMITS, CUSTOM_FIELD_TYPES, DEFAULT_FIELD_NAMESPACE, canBeUnique, canFilterBy, fieldKeyFrom, holdsEntries,
+  CUSTOM_FIELD_LIMITS, DEFAULT_FIELD_NAMESPACE, canBeUnique, canFilterBy, fieldKeyFrom, holdsEntries,
   rulesFor, settingsPaths,
   storePaths, type CustomFieldDefinition, type CustomFieldType, type FieldOwner,
 } from '@deservefirst/contracts';
 import {
-  Banner, BlockStack, Button, Checkbox, InlineStack, Link, Select, SettingsCard, Text, TextField, useTranslate,
+  Banner, BlockStack, Button, Checkbox, Link, Select, SettingsCard, Text, TextField, useTranslate,
 } from '@deservefirst/ui';
 
-import { deleteFieldDefinition, saveFieldDefinition } from '../../app/actions/custom-fields';
+import { saveFieldDefinition } from '../../app/actions/custom-fields';
 import { attempt } from '../../lib/content-attempt';
 import { fieldPath } from '../../lib/custom-data-paths';
-import { ConfirmDelete } from '../content/ConfirmDelete';
 import { SaveFrame, useRefusalText, type Refusal } from '../content/SaveFrame';
 import { useUnsavedChanges } from '../platform/UnsavedGuard';
+import { DeleteField } from './DeleteField';
 import type { HiddenFieldDto } from './HiddenFields';
 import { bringsBack, type FieldReach } from './held-fields';
+import { KindSelect } from './KindSelect';
 import { RuleInputs, ruleForm, type RuleForm } from './RuleInputs';
 
 export interface ContentTypeChoice {
@@ -197,13 +198,12 @@ export function FieldDefinitionForm({
             helpText={t(record ? 'customField.fixed' : 'customField.key.help')}
             error={errorFor('key', 'namespace')}
           />
-          <Select
+          <KindSelect
             label={t('customField.type')}
             value={form.type}
             disabled={pending || record !== null}
             // Rules belong to a kind, so they go with it.
-            onChange={(type) => set({ type: type as CustomFieldType, rules: {}, filterable: false, uniqueValues: false })}
-            options={CUSTOM_FIELD_TYPES.map((value) => ({ value, label: t(`metaobject.fieldType.${value}`) }))}
+            onChange={(type) => set({ type, rules: {}, filterable: false, uniqueValues: false })}
             helpText={t(record ? 'customField.fixed' : 'customField.type.help')}
             error={errorFor('type')}
           />
@@ -237,23 +237,6 @@ export function FieldDefinitionForm({
             helpText={t('customField.description.help')}
             error={errorFor('description')}
           />
-          <Checkbox
-            label={t('customField.onStorefront')}
-            helpText={t('customField.onStorefront.help')}
-            checked={form.onStorefront}
-            disabled={pending || held !== null}
-            onChange={(onStorefront) => set({ onStorefront })}
-          />
-          <Checkbox
-            label={t('customField.pinned')}
-            helpText={t('customField.pinned.help')}
-            checked={form.pinned}
-            disabled={pending}
-            onChange={(pinned) => set({ pinned })}
-          />
-          <div role="alert">
-            {errorFor('pinned') ? <Text as="p" tone="critical" variant="bodySm">{errorFor('pinned')}</Text> : null}
-          </div>
           {rulesFor(form.type).length > 0 ? <Text as="h3" variant="headingSm">{t('contentType.field.rules')}</Text> : null}
           <RuleInputs
             type={form.type}
@@ -282,31 +265,47 @@ export function FieldDefinitionForm({
               onChange={(uniqueValues) => set({ uniqueValues })}
             />
           ) : null}
-          <InlineStack gap="200">
-            {record ? (
+          <Checkbox
+            label={t('customField.onStorefront')}
+            helpText={t('customField.onStorefront.help')}
+            checked={form.onStorefront}
+            disabled={pending || held !== null}
+            onChange={(onStorefront) => set({ onStorefront })}
+          />
+          <Checkbox
+            label={t('customField.pinned')}
+            helpText={t('customField.pinned.help')}
+            checked={form.pinned}
+            disabled={pending}
+            onChange={(pinned) => set({ pinned })}
+          />
+          <div role="alert">
+            {errorFor('pinned') ? <Text as="p" tone="critical" variant="bodySm">{errorFor('pinned')}</Text> : null}
+          </div>
+          {record ? (
+            <div>
               <Button tone="critical" disabled={pending || shown} onClick={() => setDeleting(true)}>
                 {t('customField.delete')}
               </Button>
-            ) : (
-              <Button variant="primary" loading={pending} disabled={pending || back} onClick={save}>
-                {t('kit.save')}
-              </Button>
-            )}
-          </InlineStack>
+            </div>
+          ) : null}
         </BlockStack>
       </SettingsCard>
-      <ConfirmDelete
-        open={deleting}
-        title={t('customField.delete.title', { name: base.name })}
-        body={t('customField.delete.body')}
-        run={() => deleteFieldDefinition(record!.id)}
-        onClose={() => setDeleting(false)}
-        onDone={() => {
-          setForm(base);
-          router.push(list);
-          router.refresh();
-        }}
-      />
+      {record ? (
+        <DeleteField
+          owner={owner}
+          id={record.id}
+          name={base.name}
+          open={deleting}
+          mayErase={canPublish || reach === 'draft'}
+          onClose={() => setDeleting(false)}
+          onDone={() => {
+            setForm(base);
+            router.push(list);
+            router.refresh();
+          }}
+        />
+      ) : null}
     </SaveFrame>
   );
 }

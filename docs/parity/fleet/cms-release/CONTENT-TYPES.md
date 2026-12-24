@@ -30,7 +30,7 @@ appears only inside source URLs. The reference was read on its public pages on t
 
 | Capability | Reference | Ours now | Plan |
 |---|---|---|---|
-| Draft or active | Can be switched on per type; new entries start active | Always on; starts as draft | R. Starting as draft is ours |
+| Draft or active | Can be switched on per type; new entries start active | Always on | R. In the form a new entry starts active for whoever may publish, and as a draft for an author. The API, an import and a copy still make a draft unless told otherwise |
 | Translations | Can be switched on per type | Entry handle only | R: every text field |
 | Web pages, SEO fields | Two switches; title and description come from chosen fields | None | R, plus a per-entry override, ours |
 | Display name; thumbnail | Both | Name only | R: both |

@@ -2,7 +2,7 @@
 
 /**
  * Web · components/MetaobjectDefinitionDetail.tsx
- * A content type: the fields it has, and the entries that use them.
+ * A content type: the fields it has, and what it does. Its entries are a list of their own.
  *
  * The field list is deliberately conservative about editing. The API refuses to
  * change a field's type or add a required one while entries exist, so this screen says so up front rather than letting someone build a change the
@@ -13,23 +13,22 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
 
-import { isListKind, pointsAt, type Connection } from '@deservefirst/contracts';
-import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Pagination, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { storePaths } from '@deservefirst/contracts';
+import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { deleteContentType } from '../app/actions/content-types';
 import { saveContentType } from '../app/actions/custom-fields';
 import { attempt } from '../lib/content-attempt';
-import { isSavedRow, newRow, rulePlace, savedRow, settingPlace, settingsPatch, type FieldRow } from '../lib/content-type-form';
+import { followKey, followKeys, isSavedRow, newRow, rulePlace, savedRow, settingPlace, settingsPatch, type FieldRow } from '../lib/content-type-form';
 import type { LockedReach } from '../lib/content-admin';
 import type {
   MetaobjectDefinitionDto,
-  MetaobjectEntryDto,
   MetaobjectFieldDto,
   ProductTranslationsDto,
 } from '../lib/types';
 import { ConfirmDelete } from './content/ConfirmDelete';
-import { ReadOnlyNote, useRefusalText, type Refusal } from './content/SaveFrame';
-import { TypeFieldRow } from './content-types/TypeFieldRow';
+import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
+import { TypeFields } from './content-types/TypeFields';
 import { TypeSettingsCard } from './content-types/TypeSettingsCard';
 import { TypeTranslations } from './content-types/TypeTranslations';
 import { ErasedFields, type ErasedFieldDto } from './custom-fields/ErasedFields';
@@ -54,23 +53,15 @@ import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
  */
 const seedFieldName = (position: number) => `Field ${position}`;
 
-/** One that is to be shown on a later day is not visible yet. */
-const statusOf = ({ status, publishedAt }: MetaobjectEntryDto) =>
-  status === 'published' && publishedAt !== null && new Date(publishedAt).getTime() > Date.now() ? 'scheduled' : status;
-
 export interface MetaobjectDefinitionDetailProps {
   readonly handle: string;
   readonly definition: MetaobjectDefinitionDto;
-  /** One page of them. */
-  readonly entries: readonly MetaobjectEntryDto[];
-  readonly pageInfo: Connection<unknown>['pageInfo'];
-  /** How many there are on every page together. */
+  /** How many entries there are. */
   readonly total: number;
-  /** Whether this person may change the fields, and whether they may write entries. */
   /** The live theme's templates for its list. Null when they cannot be read. */
   readonly listTemplates?: readonly string[] | null;
+  /** Whether this person may change the type. */
   readonly canDefine: boolean;
-  readonly canAdd: boolean;
   /** Whether readers have entries of it, or will, and whether this person may decide what readers see. */
   readonly reach: Exclude<LockedReach, 'always'> | 'draft';
   readonly canPublish: boolean;
@@ -86,8 +77,6 @@ export interface MetaobjectDefinitionDetailProps {
 export function MetaobjectDefinitionDetail({
   handle,
   definition,
-  entries,
-  pageInfo,
   total,
   contentTypes,
   hidden = [],
@@ -95,7 +84,6 @@ export function MetaobjectDefinitionDetail({
   translations = null,
   listTemplates = null,
   canDefine,
-  canAdd,
   reach,
   canPublish,
 }: MetaobjectDefinitionDetailProps) {
@@ -107,6 +95,7 @@ export function MetaobjectDefinitionDetail({
   const made = useRef(0);
   const t = useTranslate();
   const [name, setName] = useState(definition.name);
+  const [description, setDescription] = useState(definition.description ?? '');
   const [displayKey, setDisplayKey] = useState(definition.displayNameKey ?? '');
   const [settings, setSettings] = useState(definition.settings);
   const [redirects, setRedirects] = useState(true);
@@ -115,7 +104,8 @@ export function MetaobjectDefinitionDetail({
 
   const refusalText = useRefusalText();
   const [deleting, setDeleting] = useState(false);
-  const here = `/store/${handle}/content/metaobjects`;
+  const list = storePaths.metaobjects(handle);
+  const entries = storePaths.metaobjectEntries(handle, definition.id);
   const fixed = pending || !canDefine;
   const locked = total > 0;
   /** What readers see of it stays as it is. A type with live entries has no draft, so it is `always`. */
@@ -123,6 +113,7 @@ export function MetaobjectDefinitionDetail({
   const fixedForReaders = fixed || held !== null;
   const dirty =
     name !== definition.name ||
+    description !== (definition.description ?? '') ||
     displayKey !== (definition.displayNameKey ?? '') ||
     JSON.stringify(fields) !== JSON.stringify(definition.fields) ||
     JSON.stringify(settings) !== JSON.stringify(definition.settings);
@@ -135,13 +126,17 @@ export function MetaobjectDefinitionDetail({
   const save = () =>
     startTransition(async () => {
       const result = await attempt(() =>
-        saveContentType(definition, { name, fields, displayNameKey: displayKey || null, ...settingsPatch(definition.settings, settings), createRedirects: redirects }),
+        saveContentType(definition, {
+          name, fields, ...(description === (definition.description ?? '') ? {} : { description: description.trim() || null }),
+          displayNameKey: displayKey || null, ...settingsPatch(definition.settings, settings), createRedirects: redirects,
+        }),
       );
       setRefusal(result.ok ? null : result);
       if (!result.ok || !result.data) return;
       // Rules come back as they were read, so what is on the screen is what is stored.
       setRows(result.data.fields.map(savedRow));
       setSettings(result.data.settings);
+      setDescription(result.data.description ?? '');
       setRedirects(true);
       setDisplayKey(result.data.displayNameKey ?? '');
       router.refresh();
@@ -169,45 +164,54 @@ export function MetaobjectDefinitionDetail({
     ]);
   };
   const putBack = (field: MetaobjectFieldDto) => setRows((current) => [...current, savedRow(field)]);
+  /** What names a field by its key keeps naming it when the key is typed. */
+  const change = (next: readonly FieldRow[]) => {
+    setRows(next);
+    setDisplayKey(followKey(displayKey, rows, next) ?? '');
+    setSettings(followKeys(settings, rows, next));
+  };
   const patchField = (row: string, patch: Partial<MetaobjectFieldDto>) =>
-    setRows((current) => current.map((one) => (one.row === row ? { ...one, field: { ...one.field, ...patch } } : one)));
+    change(rows.map((one) => (one.row === row ? { ...one, field: { ...one.field, ...patch } } : one)));
   const move = (from: number, to: number) =>
     setRows((current) => {
       const next = [...current];
       next.splice(to, 0, ...next.splice(from, 1));
       return next;
     });
+  const discard = () => {
+    setRows(definition.fields.map(savedRow));
+    setName(definition.name);
+    setDescription(definition.description ?? '');
+    setDisplayKey(definition.displayNameKey ?? '');
+    setSettings(definition.settings);
+    setRedirects(true);
+    setRefusal(null);
+  };
 
   return (
     <Page
       title={definition.name}
       titleMetadata={<Badge>{definition.type}</Badge>}
-      backAction={{
-        content: t('nav.store.metaobjects'),
-        onAction: () => go(`/store/${handle}/content/metaobjects`),
-      }}
-      primaryAction={{
-        content: t('kit.save'),
-        disabled: !dirty || !canDefine,
-        loading: pending,
-        onAction: save,
-      }}
+      backAction={{ content: t('nav.store.metaobjects'), onAction: () => go(list) }}
       secondaryActions={[
-        { content: t('fieldList.open'), onAction: () => go(`${here}/${definition.id}/entries`) },
-        ...(canAdd
-          ? [{ content: t('metaobject.entry.add'), onAction: () => go(`${here}/${definition.id}/entries/new`) }]
+        { content: t('fieldList.open'), onAction: () => go(entries) },
+        ...(canDefine
+          ? [{ content: t('metaobject.type.delete'), destructive: true, disabled: held !== null, onAction: () => setDeleting(true) }]
           : []),
-        ...(canDefine ? [{ content: t('metaobject.type.delete'), disabled: held !== null, onAction: () => setDeleting(true) }] : []),
       ]}
     >
-      <BlockStack gap="400">
-        {refusal ? (
-          <Banner tone="critical" title={t('state.saveFailed')}>
-            <Text as="p">{refusalText(refusal)}</Text>
-          </Banner>
-        ) : null}
-
-        {canDefine ? null : <ReadOnlyNote />}
+      <SaveFrame
+        dirty={dirty && canDefine}
+        saving={pending}
+        refusal={refusal}
+        readOnly={!canDefine}
+        onSave={save}
+        onDiscard={discard}
+        onReload={() => {
+          discard();
+          setTimeout(() => window.location.reload());
+        }}
+      >
         {held ? (
           <Banner tone="info" title={t('contentType.held.title')}>
             <Text as="p">{t(`content.live.${held}`)}</Text>
@@ -221,60 +225,41 @@ export function MetaobjectDefinitionDetail({
         ) : null}
 
         <Card>
-          <Box padding="400">
-            <BlockStack gap="400">
-              <TextField
-                label={t('metaobjects.column.name')}
-                value={name}
-                autoComplete="off"
-                onChange={setName}
-                disabled={fixedForReaders}
-              />
-              <Select
-                label={t('metaobject.displayName')}
-                /**
-                 * The merchant's own field names, unchanged.
-                 *
-                 * `field.name` is a value they typed (or the seed above, which
-                 * they then rename) and travels as a value — the catalogue
-                 * translates the platform's words and never the tenant's
-                 * (**B67-003**).
-                 */
-                options={fields
-                  .filter(({ key, type }) => key === displayKey || !(pointsAt(type) !== null || isListKind(type)))
-                  .map((field) => ({ label: field.name, value: field.key }))}
-                value={displayKey}
-                onChange={setDisplayKey}
-                disabled={fixedForReaders}
-                helpText={t('metaobject.displayName.help')}
-              />
-            </BlockStack>
-          </Box>
+          <BlockStack gap="400">
+            <TextField
+              label={t('metaobjects.column.name')}
+              value={name}
+              maxLength={255}
+              autoComplete="off"
+              onChange={setName}
+              disabled={fixedForReaders}
+            />
+            <TextField
+              label={t('metaobjects.column.description')}
+              helpText={t('contentType.description.help')}
+              value={description}
+              multiline={2}
+              autoComplete="off"
+              error={errorAt('description')}
+              onChange={setDescription}
+              disabled={fixed}
+            />
+          </BlockStack>
         </Card>
 
-        <TypeSettingsCard
-          typeName={name}
-          fields={fields}
-          saved={definition.settings}
-          value={settings}
-          disabled={fixedForReaders}
-          redirects={redirects}
-          listTemplates={listTemplates}
-          onChange={setSettings}
-          onRedirects={setRedirects}
-          errorFor={(setting) => errorAt(settingPlace(setting))}
-        />
-
-        <Card padding="0">
-          <Box padding="400" borderBlockEndWidth="025" borderColor="border">
-            <InlineStack align="space-between" blockAlign="center">
-              <Text as="h2" variant="headingSm">{t('metaobject.fields')}</Text>
-              <Button size="slim" onClick={addField} disabled={fixed}>
-                {t('metaobject.field.add')}
-              </Button>
-            </InlineStack>
-          </Box>
-
+        <TypeFields
+          rows={rows}
+          locked={locked}
+          held={held !== null}
+          isShown={(row) => definition.fields.some(({ key }) => isSavedRow(row, key))}
+          disabled={fixed}
+          contentTypes={contentTypes}
+          onAdd={addField}
+          onChange={patchField}
+          onMove={move}
+          onRemove={(row) => change(rows.filter((one) => one.row !== row))}
+          errorFor={(key, rule) => errorAt(rulePlace(key, rule))}
+        >
           {removed.map((field) => (
             <Box key={field.key} padding="300" borderBlockEndWidth="025" borderColor="border">
               <InlineStack align="space-between" blockAlign="center" gap="200">
@@ -285,25 +270,22 @@ export function MetaobjectDefinitionDetail({
               </InlineStack>
             </Box>
           ))}
-          {rows.map(({ row, saved, field }, index) => (
-            <TypeFieldRow
-              key={row}
-              field={field}
-              saved={saved}
-              locked={locked}
-              held={held !== null}
-              shown={definition.fields.some(({ key }) => isSavedRow({ row, saved, field }, key))}
-              disabled={fixed}
-              first={index === 0}
-              last={index === rows.length - 1}
-              contentTypes={contentTypes}
-              onChange={(patch) => patchField(row, patch)}
-              onMove={(by) => move(index, index + by)}
-              onRemove={() => setRows((current) => current.filter((one) => one.row !== row))}
-              errorFor={(rule) => errorAt(rulePlace(field.key, rule))}
-            />
-          ))}
-        </Card>
+        </TypeFields>
+
+        <TypeSettingsCard
+          typeName={name}
+          fields={fields}
+          saved={definition.settings}
+          value={settings}
+          displayKey={displayKey}
+          disabled={fixedForReaders}
+          redirects={redirects}
+          listTemplates={listTemplates}
+          onChange={setSettings}
+          onDisplayKey={setDisplayKey}
+          onRedirects={setRedirects}
+          errorFor={(setting) => errorAt(settingPlace(setting))}
+        />
 
         {canDefine ? (
           <HiddenFields
@@ -321,52 +303,7 @@ export function MetaobjectDefinitionDetail({
         {definition.settings.translatable && translations ? (
           <TypeTranslations definition={definition} translations={translations} readOnly={!canDefine || held !== null} />
         ) : null}
-
-        <Card padding="0">
-          <Box padding="400" borderBlockEndWidth="025" borderColor="border">
-            <Text as="h2" variant="headingSm">{t('metaobject.entries')}</Text>
-          </Box>
-
-          {entries.length === 0 ? (
-            <Box padding="500">
-              <Text as="p" tone="subdued">{t('metaobject.entries.none')}</Text>
-            </Box>
-          ) : (
-            entries.map((entry) => (
-              <Box key={entry.id} padding="400" borderBlockEndWidth="025" borderColor="border">
-                <InlineStack align="space-between" blockAlign="center">
-                  <BlockStack gap="50">
-                    <Button
-                      variant="tertiary"
-                      onClick={() =>
-                        go(
-                          `/store/${handle}/content/metaobjects/${definition.id}/entries/${entry.id}`,
-                        )
-                      }
-                    >
-                      {entry.displayName}
-                    </Button>
-                    <Text as="span" tone="subdued" variant="bodySm">{entry.handle}</Text>
-                  </BlockStack>
-                  <Badge tone={statusOf(entry) === 'published' ? 'success' : 'info'}>
-                    {t(`metaobject.status.${statusOf(entry)}`)}
-                  </Badge>
-                </InlineStack>
-              </Box>
-            ))
-          )}
-          {pageInfo.hasNextPage || pageInfo.hasPreviousPage ? (
-            <Box padding="300">
-              <Pagination
-                hasPrevious={pageInfo.hasPreviousPage}
-                hasNext={pageInfo.hasNextPage}
-                onPrevious={() => go(`${here}/${definition.id}?before=${encodeURIComponent(pageInfo.startCursor ?? '')}`)}
-                onNext={() => go(`${here}/${definition.id}?after=${encodeURIComponent(pageInfo.endCursor ?? '')}`)}
-              />
-            </Box>
-          ) : null}
-        </Card>
-      </BlockStack>
+      </SaveFrame>
 
       <ConfirmDelete
         open={deleting}
@@ -374,7 +311,7 @@ export function MetaobjectDefinitionDetail({
         body={t(total === 0 ? 'metaobject.type.delete.none' : total === 1 ? 'metaobject.type.delete.one' : 'metaobject.type.delete.many', { count: total })}
         run={() => deleteContentType(definition.id, total)}
         onClose={() => setDeleting(false)}
-        onDone={() => router.push(here)}
+        onDone={() => router.push(list)}
       />
     </Page>
   );

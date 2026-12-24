@@ -9,7 +9,7 @@ import { afterEach, test } from 'node:test';
 
 import { NEW_CONTENT_TYPE, READY_MADE_FIELDS } from '@deservefirst/contracts';
 
-import { act, all, api, asked, element, mount, one, refuse, source } from './mount.mjs';
+import { act, all, api, arrow, asked, element, mount, one, refuse, source } from './mount.mjs';
 
 const { FieldInput } = source('components/custom-fields/FieldInput.tsx');
 const { FieldsCard } = source('components/custom-fields/FieldsCard.tsx');
@@ -127,19 +127,18 @@ const type = {
 };
 const openType = async (more = {}) => {
   leave = await mount(element(source('components/MetaobjectDefinitionDetail.tsx').MetaobjectDefinitionDetail, {
-    handle: 'shop', definition: type, entries: [], total: 2, contentTypes: [], canDefine: true, canAdd: true, canPublish: true, reach: 'live',
-    hidden: [{ key: 'old', name: 'old', type: 'single_line_text', records: 2 }],
-    pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null }, ...more,
+    handle: 'shop', definition: type, total: 2, contentTypes: [], canDefine: true, canPublish: true, reach: 'live',
+    hidden: [{ key: 'old', name: 'old', type: 'single_line_text', records: 2 }], ...more,
   }));
 };
-const saveType = () => act(() => one('Page').primaryAction.onAction());
+const saveType = () => act(() => one('ContextualSaveBar').saveAction.onAction());
 
 test('fields of a type are ruled, moved, removed and put back with the one Save', async () => {
   api(({ body }) => ({ ...type, ...body, version: 5 }));
   await openType();
   await act(() => button('servings: contentType.field.rules').onClick());
   await act(() => text('fieldRule.min').onChange('1'));
-  await act(() => button('customField.entry.up {"name":"servings"}').onClick());
+  await arrow('customField.order {"name":"servings","position":2,"count":2}', 'ArrowUp');
   await act(() => button('customField.entry.remove {"name":"name"}').onClick());
   assert.ok(all('Text').some(({ children }) => children === 'contentType.field.removed {"name":"name"}'));
   await act(() => button('hiddenField.back.named {"name":"old"}').onClick());
@@ -151,6 +150,7 @@ test('a new field keeps its place while its key is typed, even through a key tha
   api(() => type);
   await openType({ total: 0 });
   await act(() => one('Button', (props) => props.children === 'metaobject.field.add').onClick());
+  await act(() => all('Button', (props) => /: contentType\.field\.rules$/.test(props.accessibilityLabel)).at(-1).onClick());
   const key = () => all('TextField', (props) => props.label === 'metaobject.field.key').at(-1);
   await act(() => key().onChange('name'));
   assert.equal(key().disabled, false);
@@ -200,6 +200,47 @@ test('a post’s fields are reordered at once, and a ready-made one is offered o
     handle: 'shop', owner: 'article', fields: [own('subtitle'), own('b')], hidden: [], erased: [], canPublish: true,
   }));
   assert.equal(all('Button', (props) => String(props.accessibilityLabel).startsWith('readyMade.add.named')).length, missing.length);
-  await act(() => button('customField.entry.up {"name":"b"}').onClick());
+  await arrow('customField.order {"name":"b","position":2,"count":2}', 'ArrowUp');
   assert.deepEqual(sent('PUT').map(({ body }) => body), [{ ids: ['b', 'subtitle'] }]);
+});
+
+test('pinned fields come first, each group is ordered by itself, and one press pins', async () => {
+  api(() => []);
+  leave = await mount(element(source('components/custom-fields/FieldDefinitionList.tsx').FieldDefinitionList, {
+    handle: 'shop', owner: 'article', fields: [own('x', { pinned: false }), own('a'), own('y', { pinned: false, version: 7 }), own('b')],
+    hidden: [], erased: [], canPublish: true,
+  }));
+  assert.deepEqual(all('Link', ({ url }) => /metafields\//.test(url)).map(({ children }) => children), ['a', 'b', 'x', 'y']);
+  await arrow('customField.order {"name":"y","position":2,"count":2}', 'ArrowUp');
+  await arrow('customField.order {"name":"x","position":1,"count":2}', 'ArrowUp');
+  assert.deepEqual(sent('PUT').map(({ body }) => body), [{ ids: ['a', 'b', 'y', 'x'] }], 'the first of a group stays in it');
+  await act(() => button('y: customField.pin').onClick());
+  await act(() => button('a: customField.unpin').onClick());
+  assert.deepEqual(sent('PATCH').map(({ path, body }) => [path.split('/').at(-1), body]), [['y', { version: 7, pinned: true }], ['a', { version: 1, pinned: false }]]);
+});
+
+test('a kind is one value or a list of them, and a kind that has no list is not asked', async () => {
+  const chosen = [];
+  api(() => []);
+  const draw = async (value) => {
+    await leave();
+    leave = await mount(element(source('components/custom-fields/KindSelect.tsx').KindSelect, { label: 'K', value, disabled: false, onChange: (kind) => chosen.push(kind) }));
+  };
+  const many = () => all('Select', ({ label }) => label === 'fieldKind.many');
+  await draw('integer');
+  await act(() => many()[0].onChange('list'));
+  await draw('list.integer');
+  assert.deepEqual([one('Select', ({ label }) => label === 'K').value, many()[0].value], ['integer', 'list']);
+  await act(() => one('Select', ({ label }) => label === 'K').onChange('date'));
+  await act(() => one('Select', ({ label }) => label === 'K').onChange('boolean'));
+  await act(() => many()[0].onChange('one'));
+  assert.deepEqual(chosen, ['list.integer', 'list.date', 'boolean', 'integer']);
+  await draw('boolean');
+  assert.equal(many().length, 0);
+});
+
+test('every kind there is can be chosen', async () => {
+  const { CUSTOM_FIELD_TYPES, itemKind } = await import('@deservefirst/contracts');
+  leave = await mount(element(source('components/custom-fields/KindSelect.tsx').KindSelect, { label: 'K', value: 'integer', disabled: false, onChange: () => {} }));
+  assert.deepEqual(one('Select', ({ label }) => label === 'K').options.map(({ value }) => value).sort(), [...new Set(CUSTOM_FIELD_TYPES.map(itemKind))].sort());
 });

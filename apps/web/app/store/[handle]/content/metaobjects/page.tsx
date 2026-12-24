@@ -4,7 +4,8 @@
  *
  * Metaobjects are browsed definition-first — a merchant thinks "edit an Author",
  * not "edit entry 41" — so this lists definitions and the entries live one level
- * down, under the type they belong to.
+ * down, under the type they belong to. A row opens those entries, because that
+ * is the daily work; the type itself is one step further.
  * Layer: web.
  */
 
@@ -66,8 +67,9 @@ export default async function MetaobjectsPage({
         resourceName={{ singular: 'metaobjects.singular', plural: 'metaobjects.plural' }}
         columns={COLUMNS}
         connection={connection}
+        rowPart="entries"
         views={VIEWS}
-        createLabel={permissions.includes('content.definitions.manage') ? 'metaobjects.add' : undefined}
+        createLabel={permissions.includes('content.definitions.manage') ? 'customField.addDefinition' : undefined}
       />
     );
   } catch (error) {

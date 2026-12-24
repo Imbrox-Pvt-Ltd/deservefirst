@@ -30,6 +30,7 @@ export function ConfirmDelete({
   onClose,
   onDone,
   remedy,
+  children,
 }: {
   open: boolean;
   title: string;
@@ -41,6 +42,8 @@ export function ConfirmDelete({
   onDone(): void;
   /** A way out of a refusal, offered under it. Pressing Delete again uses it. */
   remedy?(refusal: Refusal): ReactNode;
+  /** What else there is to decide, under the question. */
+  children?: ReactNode;
 }) {
   const t = useTranslate();
   const text = useRefusalText();
@@ -83,6 +86,7 @@ export function ConfirmDelete({
           ) : null}
         </div>
         {refusal && remedy ? remedy(refusal) : <Text as="p">{body}</Text>}
+        {children}
         {open && linked?.id ? <MenuItemsTo target={linked.target} ids={[linked.id]} /> : null}
       </BlockStack>
     </Modal>

@@ -9,7 +9,7 @@ import { afterEach, test } from 'node:test';
 
 import { NEW_CONTENT_TYPE } from '@deservefirst/contracts';
 
-import { act, all, api, asked, element, mount, one, source } from './mount.mjs';
+import { act, all, api, arrow, asked, element, mount, one, source } from './mount.mjs';
 
 const field = (key, type) => ({ key, name: key, type, required: false, description: null });
 const definition = {
@@ -23,12 +23,11 @@ afterEach(() => leave());
 
 const open = async (over = {}, more = {}) => {
   leave = await mount(element(source('components/MetaobjectDefinitionDetail.tsx').MetaobjectDefinitionDetail, {
-    handle: 'shop', definition: { ...definition, ...over }, entries: [], total: 0, contentTypes: [], canDefine: true, canAdd: true, canPublish: true, reach: 'live',
-    pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null }, ...more,
+    handle: 'shop', definition: { ...definition, ...over }, total: 0, contentTypes: [], canDefine: true, canPublish: true, reach: 'live', ...more,
   }));
 };
 const named = (kind, label) => one(kind, (props) => props.label === label);
-const save = () => act(() => one('Page').primaryAction.onAction());
+const save = () => act(() => one('ContextualSaveBar').saveAction.onAction());
 const sent = () => asked.findLast(({ method }) => method === 'PATCH').body;
 
 test('turning pages on proposes an address, and only what changed is sent', async () => {
@@ -60,7 +59,7 @@ test('somebody who may not define types can look and not change', async () => {
   api(() => definition);
   await open({}, { canDefine: false });
   assert.equal(named('Checkbox', 'contentType.hasPages').disabled, true);
-  assert.equal(one('Page').primaryAction.disabled, true);
+  assert.ok(all('Banner', ({ title }) => title === 'cms.readOnly.title').length === 1);
 });
 
 test('moving an address says what happens to the old one, and lets it be declined', async () => {
@@ -96,7 +95,7 @@ test('while readers have entries, somebody who may not publish sees why the type
     pages: named('Checkbox', 'contentType.hasPages').disabled,
     themes: named('Checkbox', 'contentType.onStorefront').disabled,
     address: named('TextField', 'contentType.address').disabled,
-    kind: all('Select', ({ label }) => label === 'metaobjects.column.type')[0].disabled,
+    kind: all('Select', ({ label }) => label === 'name: metaobjects.column.type')[0].disabled,
     fieldName: all('TextField', ({ label }) => label === 'metaobject.field.name')[0].disabled,
     remove: one('Button', (props) => props.accessibilityLabel === 'customField.entry.remove {"name":"photo"}').disabled,
     back: one('Button', (props) => props.accessibilityLabel === 'hiddenField.back.named {"name":"old"}').disabled,
@@ -127,7 +126,7 @@ test('and they can still add a field, take that one away again, move fields and 
   await press('customField.entry.remove {"name":"old"}');
   await act(() => one('Button', (props) => props.children === 'metaobject.field.add').onClick());
   await act(() => all('TextField', ({ label }) => label === 'metaobject.field.name').at(-1).onChange('Time'));
-  await press('customField.entry.up {"name":"photo"}');
+  await arrow('customField.order {"name":"photo","position":2,"count":4}', 'ArrowUp');
   await press('photo: contentType.field.rules');
   await act(() => named('TextField', 'customField.description').onChange('Square'));
   await save();
@@ -154,10 +153,34 @@ test('a type that is not translated offers no other language', async () => {
   assert.equal(all('TranslationsPanel').length, 0);
 });
 
-test('an entry that waits for its day is not called visible', async () => {
-  api(() => definition);
+test('an entry that waits for its day is not called active in the list', async () => {
+  const now = Date.parse('2026-01-02T00:00:00Z');
   const entry = (id, status, publishedAt) => ({ id, handle: id, displayName: id, status, publishedAt, values: {}, version: 1 });
-  await open({}, { total: 3, entries: [entry('a', 'published', '2020-01-01T00:00:00Z'), entry('b', 'published', '2999-01-01T00:00:00Z'), entry('c', 'draft', null)] });
-  assert.deepEqual(all('Badge').map(({ children }) => children).filter((text) => String(text).startsWith('metaobject.status')),
-    ['metaobject.status.published', 'metaobject.status.scheduled', 'metaobject.status.draft']);
+  leave = await mount(element(source('components/content/EntryIndex.tsx').EntryIndex, {
+    handle: 'shop', definition, connection: { nodes: [], pageInfo: {} }, search: '', views: [], clock: { timeZone: 'UTC', locale: 'en' }, now,
+    list: { fields: [], ready: true, done: 0, total: 0, repeated: 0 }, rights: { manage: true, publish: true },
+  }));
+  const screen = one('ListScreen');
+  const words = (row) => JSON.stringify(screen.columns.find(({ id }) => id === 'status').render(row));
+  assert.match(words(entry('a', 'published', '2020-01-01T00:00:00Z')), /metaobject\.status\.published/);
+  assert.match(words(entry('b', 'published', '2999-01-01T00:00:00Z')), /metaobject\.status\.scheduled.*metaobject\.schedule\.from/);
+  assert.match(words(entry('c', 'draft', null)), /metaobject\.status\.draft/);
+  // The list is the first screen of a type, so the type and the file are reached from here.
+  assert.deepEqual(screen.secondaryActions.map(({ label }) => label), ['fieldList.type', 'entryImport.export', 'entryImport.import']);
+  assert.equal(screen.backAction.url, '/store/shop/content/metaobjects');
+  assert.deepEqual(screen.bulkActions.map(({ label }) => label).slice(0, 2), ['cms.bulk.active', 'cms.bulk.draft']);
+});
+
+test('a description is changed on its own, and Discard puts everything back', async () => {
+  api(() => definition);
+  await open();
+  const bar = () => all('ContextualSaveBar');
+  assert.equal(bar().length, 0);
+  await act(() => named('TextField', 'metaobjects.column.description').onChange('What we cook'));
+  await act(() => one('Button', (props) => props.accessibilityLabel === 'customField.entry.remove {"name":"photo"}').onClick());
+  await act(() => bar()[0].discardAction.onAction());
+  assert.deepEqual([bar().length, named('TextField', 'metaobjects.column.description').value, all('TextField', ({ label }) => label === 'metaobject.field.name').length], [0, '', 3]);
+  await act(() => named('TextField', 'metaobjects.column.description').onChange('What we cook'));
+  await save();
+  assert.equal(sent().description, 'What we cook');
 });

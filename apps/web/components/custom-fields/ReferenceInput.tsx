@@ -28,7 +28,7 @@ const ACCEPTS: Readonly<Record<FileKind, string>> = {
 };
 
 export function ReferenceInput({
-  handle, field, value, entries, files, disabled, error, helpText, onChange, onPicked,
+  handle, field, value, labelHidden, entries, files, disabled, error, helpText, onChange, onPicked,
 }: FieldInputProps & { readonly helpText: string }) {
   const t = useTranslate();
   /** What is being chosen just now, or null. */
@@ -55,7 +55,7 @@ export function ReferenceInput({
   return (
     <div role="group" aria-label={field.name}>
       <BlockStack gap="200">
-        <Text as="p">{field.name}</Text>
+        {labelHidden ? null : <Text as="p">{field.name}</Text>}
         {chosen.map((one, at) => {
           const file = one.kind === 'file' ? files.get(one.id) : undefined;
           const entry = one.kind === 'file' ? undefined : entries.get(one.id);

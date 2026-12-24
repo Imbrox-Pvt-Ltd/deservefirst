@@ -67,6 +67,14 @@ export function EntryPicker({
     });
   }, [asksType, contentTypeIds]);
 
+  /** One added in another tab is there on the way back. */
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    const again = () => setRound((current) => current + 1);
+    window.addEventListener('focus', again);
+    return () => window.removeEventListener('focus', again);
+  }, []);
+
   useEffect(() => {
     // Only the newest question may answer; a slow earlier one is out of date.
     const mine = ++turn.current;
@@ -78,7 +86,7 @@ export function EntryPicker({
       if (result.data) setFound(result.data);
     }, search === '' ? 0 : 250);
     return () => clearTimeout(timer);
-  }, [kind, type, search]);
+  }, [kind, type, search, round]);
 
   return (
     <Modal
@@ -117,10 +125,7 @@ export function EntryPicker({
             <Spinner />
           ) : found.length === 0 ? (
             <Text as="p">
-              {t(search === '' ? (kind === 'entry' ? 'customField.picker.none' : `customField.picker.none.${kind}`) : 'customField.picker.noMatch')}{' '}
-              {search === '' && kind === 'entry' ? (
-                <Link url={storePaths.metaobject(handle, type)}>{t('customField.picker.add')}</Link>
-              ) : null}
+              {t(search === '' ? (kind === 'entry' ? 'customField.picker.none' : `customField.picker.none.${kind}`) : 'customField.picker.noMatch')}
             </Text>
           ) : null}
         </div>
@@ -146,6 +151,9 @@ export function EntryPicker({
             </InlineStack>
           );
         })}
+        {kind === 'entry' && type !== '' ? (
+          <Link external url={storePaths.metaobjectEntry(handle, type, 'new')}>{t('customField.picker.add')}</Link>
+        ) : null}
       </BlockStack>
     </Modal>
   );

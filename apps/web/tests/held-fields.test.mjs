@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-import { act, all, api, asked, element, mount, one, source } from './mount.mjs';
+import { act, all, api, asked, element, given, mount, navigations, one, refuse, source } from './mount.mjs';
 
 const { CustomDataSettings } = source('components/CustomDataSettings.tsx');
 
@@ -81,15 +81,16 @@ test('a deleted one that published content fills is not added again nor erased, 
 
 test('typing the name of such a field says so before Save, and keeping it private is free', async () => {
   await open('create', { hidden: [gone(1)] });
-  const save = () => one('Button', ({ children }) => children === 'kit.save').disabled;
+  const save = () => act(() => one('ContextualSaveBar').saveAction.onAction());
+  const posted = () => asked.filter(({ method }) => method === 'POST').length;
   await act(() => named('TextField', 'customField.name').onChange('Subtitle'));
-  assert.equal(save(), true);
   assert.ok(said().includes('customField.held.back'));
+  await save();
+  assert.equal(posted(), 0);
+  assert.equal(named('TextField', 'customField.key').error, 'customField.held.back');
   await act(() => named('Checkbox', 'customField.onStorefront').onChange(false));
-  assert.equal(save(), false);
-  await act(() => named('Checkbox', 'customField.onStorefront').onChange(true));
-  await act(() => named('TextField', 'customField.name').onChange('Subtitles'));
-  assert.equal(save(), false);
+  await save();
+  assert.equal(posted(), 1);
 });
 
 test('erasing names the number first and sends it, and what was erased stays on the list', async () => {
@@ -102,4 +103,54 @@ test('erasing names the number first and sends it, and what was erased stays on 
   assert.ok(said().some((words) => String(words).startsWith('hiddenField.holds.many {"count":2}')));
   await act(() => question.primaryAction.onAction());
   assert.match(asked.find(({ method }) => method === 'DELETE').path, /hidden-fields\/article\/f2\?records=2$/);
+});
+
+const remove = async (more, answer) => {
+  await open('f1', { canPublish: true, ...more });
+  api(answer);
+  await act(() => one('Button', ({ children }) => children === 'customField.delete').onClick());
+};
+const question = () => all('Modal', ({ open: shown }) => shown)[0];
+const choice = (value) => given((props) => props.name === 'delete-field' && props.value === value);
+const deleted = () => asked.filter(({ method }) => method === 'DELETE').map(({ path }) => path.replace('/content/', ''));
+
+test('deleting a field keeps its values unless somebody chooses otherwise', async () => {
+  await remove({}, () => ({ deleted: true }));
+  assert.deepEqual([choice('field').checked, choice('values').checked], [true, false]);
+  await act(() => question().primaryAction.onAction());
+  assert.deepEqual(deleted(), ['field-definitions/f1']);
+  assert.ok(navigations.includes('push /store/shop/settings/custom_data/article/metafields'));
+});
+
+test('its values are destroyed only after a second question that names how many', async () => {
+  const hidden = { ...gone(1), id: 'f1', name: 'Mood' };
+  await remove({}, ({ method }) => (method === 'GET' ? [hidden] : { deleted: true }));
+  await act(() => choice('values').onChange());
+  await act(() => question().primaryAction.onAction());
+  assert.deepEqual(deleted(), ['field-definitions/f1']);
+  assert.match(question().title, /^hiddenField\.erase\.title/);
+  assert.ok(said().some((words) => String(words).startsWith('hiddenField.holds.many {"count":2}')));
+  await act(() => question().primaryAction.onAction());
+  assert.deepEqual(deleted(), ['field-definitions/f1', 'hidden-fields/article/f1?records=2']);
+});
+
+test('when the number cannot be read nothing is erased, it is said, and trying again does not delete twice', async () => {
+  let broken = true;
+  await remove({}, ({ method }) => {
+    if (method !== 'GET') return { deleted: true };
+    if (broken) throw refuse(500, { reason: 'state.unexpected' });
+    return [{ ...gone(1), id: 'f1' }];
+  });
+  await act(() => choice('values').onChange());
+  await act(() => question().primaryAction.onAction());
+  assert.ok(said().includes('state.unexpected'));
+  broken = false;
+  await act(() => question().primaryAction.onAction());
+  assert.deepEqual(deleted(), ['field-definitions/f1']);
+  assert.match(question().title, /^hiddenField\.erase\.title/);
+});
+
+test('whoever may not publish cannot choose to destroy what published content holds', async () => {
+  await remove({ canPublish: false, fields: [{ ...field, onStorefront: false }], reaches: [{ id: 'f1', reach: 'live' }] }, () => ({ deleted: true }));
+  assert.equal(choice('values').disabled, true);
 });

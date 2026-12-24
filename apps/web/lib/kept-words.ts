@@ -43,12 +43,15 @@ export function wordsOf(value: unknown, t: Translator): string {
   return String(value);
 }
 
-/** Visible or hidden, and the store's date with it. */
-export const visibilityWords = (value: unknown, t: Translator): string => {
+const stateWords = (visible: string, hidden: string) => (value: unknown, t: Translator): string => {
   const { state, at } = value as VisibilityValue;
-  const word = t(state === 'visible' ? 'page.visibility.visible' : 'page.visibility.hidden');
+  const word = t(state === 'visible' ? visible : hidden);
   return at ? `${word} (${at.replace('T', ' ')})` : word;
 };
+/** Visible or hidden, and the store's date with it. */
+export const visibilityWords = stateWords('page.visibility.visible', 'page.visibility.hidden');
+/** The same of an entry, which is active or a draft. */
+export const entryStatusWords = stateWords('metaobject.status.published', 'metaobject.status.draft');
 
 /** A form's own parts, and the lines of its search listing. */
 export function tellForm<F>(
