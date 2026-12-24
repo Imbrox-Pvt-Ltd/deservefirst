@@ -56,7 +56,12 @@ Severity: S1 blocks work, S2 a person notices, S3 detail. "Was" is the state at 
 | Home, analytics and growth said "nothing to show" when their cards could not be read | S2 | Repaired, `alerts-and-search.test.mjs` |
 | Home wrote numbers and "days" in English in every language | S2 | Repaired, same test |
 | Every browser tab had the same name (found by qa) | S2 | Repaired for pages in a frame, `window-title.test.mjs`; settings and sign-in screens add their line on ui/settings |
+| Lists on a phone put any cell with a badge beside the name and cut its text (found by pages) | S2 | Repaired, `list-phone-table.test.mjs` |
+| No way past the navigation for the keyboard (found by qa) | S3 | "Skip to content", `links-and-menus.test.mjs` |
+| A box asked for one edge drew a frame (found by types) | S3 | Repaired, `box-edges.test.mjs` |
 
 ## Left
 
 - "Select all results" beyond the page: no list has an action on all results in the API.
+- What has been read among the alerts is kept on the device, not on the server.
+- A cell that holds bare text and then a state is still taken for a state on a phone: a stylesheet cannot see bare text. No list has one.
