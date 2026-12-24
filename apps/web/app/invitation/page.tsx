@@ -42,6 +42,7 @@ export default async function InvitationPage({
 
   if (preview.ok) {
     const offer = await invitationOffer(token);
+    const { startsAfresh } = preview as { readonly startsAfresh?: boolean };
     return (
       <AcceptInvitation
         token={token}
@@ -58,7 +59,7 @@ export default async function InvitationPage({
         email={preview.email ?? null}
         offer={offer}
         needsPassword={preview.needsPassword ?? false}
-        startsAfresh={'startsAfresh' in preview && preview.startsAfresh === true}
+        startsAfresh={startsAfresh}
         brandName={platformName}
       />
     );
