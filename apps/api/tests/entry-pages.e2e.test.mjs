@@ -232,6 +232,46 @@ test('every kind of value is drawn, and nothing hidden is named', { skip }, asyn
       { key: 'near', name: 'Near', type: 'list.metaobject_reference', contentTypeId: other.id },
       { key: 'pages', name: 'Pages', type: 'list.page_reference' },
       { key: 'day', name: 'Day', type: 'date' }, { key: 'vegan', name: 'Vegan', type: 'boolean' }, { key: 'tint', name: 'Tint', type: 'color' },
+test('search in French finds what an entry says in French, and nothing a visitor may not see', { skip }, async () => {
+  const word = `zf${run}`;
+  const type = await typeOf(`trouve_${run}`, 'Trouve', { ...RECIPE, tips: 'list.single_line_text', extra: 'single_line_text' });
+  const quiet = await typeOf(`muet_${run}`, 'Muet', RECIPE);
+  const said = async (query, language = '/fr-fr') => (await visit(`${language}/search?q=${encodeURIComponent(query)}&type=page`)).body;
+  const make = async (name, values, more, of = type) => {
+    const one = await entryOf(of, { name }, more);
+    await ok('PATCH', `/content/metaobjects/${one.id}/translations`, { locale: 'fr-FR', values });
+  };
+  await make(`Titled ${run}`, { 'values.name': `Tarte ${word}a` });
+  await make(`Listed ${run}`, { 'values.name': `Liste ${run}`, 'values.tips': `Farine\nSel ${word}b` });
+  await make(`Written ${run}`, { 'values.name': `Texte ${run}`, 'values.steps': `<p>Pétrir <strong>${word}c</strong></p>` });
+  await make(`Gone ${run}`, { 'values.name': `Parti ${run}`, 'values.extra': `${word}d` });
+  await make(`Drafted ${run}`, { 'values.name': `Brouillon ${word}a` }, { status: 'draft' });
+  await make(`Later ${run}`, { 'values.name': `Demain ${word}a` }, { publishedAt: '2099-01-01T00:00:00Z' });
+  await make(`Mute ${run}`, { 'values.name': `Muet ${word}a` }, {}, quiet);
+
+  assert.match(await said(`${word}a`), new RegExp(`Tarte ${word}a`));
+  assert.match(await said(`${word}a`), new RegExp(`Muet ${word}a`));
+  assert.match(await said(`${word}b`), new RegExp(`Liste ${run}`));
+  assert.match(await said(`${word}c`), new RegExp(`Texte ${run}`));
+  assert.match(await said(`${word}d`), new RegExp(`Parti ${run}`));
+  assert.match(await said(`Titled ${run}`), new RegExp(`Tarte ${word}a`), 'the original words still find it');
+  assert.doesNotMatch(await said('strong'), new RegExp(`Texte ${run}`), 'markup is not what it says');
+  assert.doesNotMatch(await said(`${word}a`), /Brouillon|Demain|Drafted|Later/);
+  assert.doesNotMatch(await said(`${word}a`, ''), new RegExp(`Tarte|Titled ${run}`), 'French words find nothing in English');
+
+  // A type closed to other languages or to visitors, and a field taken off its type, say nothing.
+  const change = async (id, sent) => {
+    const { version } = await ok('GET', `/content/metaobject-definitions/${id}/detail`);
+    return ok('PATCH', `/content/metaobject-definitions/${id}`, { version, ...sent });
+  };
+  await change(quiet.id, { settings: { translatable: false } });
+  assert.doesNotMatch(await said(`${word}a`), new RegExp(`Mu[et]+ (${word}a|${run})`));
+  await change(type.id, { fields: type.fields.filter(({ key }) => key !== 'extra') });
+  assert.doesNotMatch(await said(`${word}d`), new RegExp(`(Parti|Gone) ${run}`));
+  await change(type.id, { settings: { onStorefront: false } });
+  assert.doesNotMatch(await said(`${word}a`), new RegExp(`Tarte ${word}a`));
+});
+
     ],
     settings: { hasPages: true, address: `all-${run}` },
   });
