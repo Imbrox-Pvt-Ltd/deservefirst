@@ -74,7 +74,7 @@ describe('the mail queue', { skip: database ? false : skipNote?.('DATABASE_URL')
 
   const transport = (over = {}) =>
     new SmtpTransport({
-      host: 'localhost', port: server.port, tls: 'none', auth: null, fromName: '', fromEmail: 'no-reply@shop.test',
+      host: '127.0.0.1', port: server.port, tls: 'none', auth: null, fromName: '', fromEmail: 'no-reply@shop.test',
       connectTimeoutMs: 1000, sendTimeoutMs: 2000, ...over,
     });
   const queueWith = (deliverer = transport()) =>
