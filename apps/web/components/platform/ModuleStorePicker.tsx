@@ -378,7 +378,7 @@ function StoreRow({
             {badge ? <Badge tone="warning">{badge}</Badge> : null}
           </InlineStack>
           <Text tone="subdued" variant="bodySm" breakWord>
-            {store.handle}
+            {[store.handle, store.organizationName].filter(Boolean).join(' · ')}
           </Text>
         </BlockStack>
         {children}

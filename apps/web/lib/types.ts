@@ -841,7 +841,7 @@ export interface PlatformStoreRef {
   readonly storeId: string;
   readonly name: string;
   readonly handle: string;
-  /** Sent by the store search, which finds stores by it too. */
+  /** Tells two stores of one name apart. The search finds stores by it too. */
   readonly organizationName?: string | null;
 }
 

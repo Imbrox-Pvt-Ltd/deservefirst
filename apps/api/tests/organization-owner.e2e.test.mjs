@@ -166,13 +166,92 @@ describe('whoever creates an organisation', { concurrency: 1 }, () => {
 
     const report = await grantOwners(ROOT, { url: api.database });
     assert.deepEqual(report.granted.filter((entry) => entry.id === organization).map((entry) => entry.email), [address('early')]);
-    assert.ok(report.skipped.some((entry) => entry.name === 'Acme Group'));
+    assert.ok(report.owned.some((entry) => entry.name === 'Acme Group' && entry.emails.includes('dev@acme.test')));
     assert.deepEqual(await rows('SELECT id FROM role_assignments ORDER BY id', []), before, 'a report writes nothing');
 
     const done = await grantOwners(ROOT, { url: api.database, write: true });
     assert.deepEqual(done.granted, report.granted);
     assert.equal((await rows('SELECT id FROM role_assignments', [])).length, before.length + done.granted.length);
     assert.equal((await define(early, 'at_last')).status, 201);
-    assert.deepEqual((await grantOwners(ROOT, { url: api.database, write: true })).granted, [], 'a second run finds nobody');
+    const again = await grantOwners(ROOT, { url: api.database, write: true });
+    assert.deepEqual(again.granted, [], 'a second run finds nobody');
+    assert.deepEqual(again.owned.find((entry) => entry.id === organization)?.emails, [address('early')]);
+    assert.ok(!again.skipped.some((entry) => entry.id === organization));
+  });
+
+  test('is named by the operator where it is unclear, and a partner only on purpose', async (t) => {
+    if (!api) return t.skip();
+    // As the release before the owner role left them: a seat, "Store
+    // administrator", and the record of a partner.
+    const client = await signUp('client');
+    const store = await openStore(client, 'client');
+    const organization = await organizationOf(store);
+    await pool.query('DELETE FROM role_assignments WHERE organization_id = ? AND store_id IS NULL', [organization]);
+    const agency = await signUp('agency');
+    const { data: partner } = await agency('POST', '/partners', { name: `Agency ${run}` });
+    const link = (status) =>
+      pool.query('UPDATE partner_store_links SET status = ? WHERE store_id = ?', [status, store]);
+    await pool.query(
+      `INSERT INTO partner_store_links (id, partner_id, store_id, status, access_level, permissions, created_by_partner, requested_at)
+       VALUES (?, ?, ?, 'pending', 'full', '[]', 0, UTC_TIMESTAMP())`,
+      [`link-${run}`, partner.id, store],
+    );
+    const lists = async () => grantOwners(ROOT, { url: api.database });
+    const reason = async () => (await lists()).skipped.find((entry) => entry.id === organization)?.reason;
+    assert.match(await reason(), /Agency .* is linked to its store client \(pending\)/);
+    await link('revoked');
+    assert.equal((await lists()).granted.find((entry) => entry.id === organization)?.email, address('client'));
+    await link('active');
+
+    const said = [];
+    const name = (owner, over = {}) =>
+      grantOwners(ROOT, { url: api.database, organization, owner, tell: (line) => said.push(line), ...over });
+    const held = () => rows('SELECT user_id FROM role_assignments WHERE organization_id = ? AND store_id IS NULL', [organization]);
+    const logged = () => rows("SELECT subject_id, reason FROM operator_actions WHERE action = 'user.owner_granted' AND reason LIKE ?", [`%${organization}%`]);
+
+    await assert.rejects(name(undefined), /go together/);
+    await assert.rejects(grantOwners(ROOT, { url: api.database, althoughPartner: true }), /goes with/);
+    await assert.rejects(name(address('client'), { organization: 'no-such' }), /no organization has the id/);
+    await assert.rejects(name(address('nobody'), { write: true }), /no active account/);
+    // Sign-up is open: an address nobody confirmed may be anybody's.
+    await assert.rejects(name(address('client'), { write: true }), /never confirmed/);
+    await pool.query('UPDATE users SET email_verified_at = UTC_TIMESTAMP() WHERE email IN (?, ?)', [address('client'), address('agency')]);
+    await assert.rejects(name(address('agency'), { write: true, althoughPartner: true }), /can enter none/);
+
+    // The agency's own person works in the store: refused until it is said.
+    const [{ id: agent }] = await rows('SELECT id FROM users WHERE email = ?', [address('agency')]);
+    await pool.query(
+      `INSERT INTO memberships (id, user_id, organization_id, store_id, status) VALUES (?, ?, ?, ?, 'active')`,
+      [`seat-${run}`, agent, organization, store],
+    );
+    await assert.rejects(name(address('agency'), { write: true }), /works for the partner Agency .*--although-partner/);
+    assert.deepEqual([await held(), await logged(), said], [[], [], []], 'a refusal writes nothing');
+    assert.equal((await name(address('agency'), { althoughPartner: true })).granted.length, 1);
+    assert.deepEqual([await held(), await logged()], [[], []], 'a report writes nothing');
+    assert.match(said.join('\n'), /note .*works for the partner Agency/);
+
+    // The account is suspended while the command is on its way to it.
+    const meanwhile = await pool.getConnection();
+    await meanwhile.beginTransaction();
+    await meanwhile.query("UPDATE users SET status = 'suspended' WHERE email = ?", [address('client')]);
+    const late = name(address('client'), { write: true }).then(() => 'written', (error) => error.message);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await meanwhile.commit();
+    meanwhile.release();
+    assert.match(await late, /changed just now/);
+    assert.deepEqual([await held(), await logged()], [[], []]);
+    await pool.query("UPDATE users SET status = 'active' WHERE email = ?", [address('client')]);
+
+    said.length = 0;
+    const others = await rows('SELECT id FROM role_assignments ORDER BY id', []);
+    await name(` ${address('client').toUpperCase()} `, { write: true });
+    assert.match(said.join('\n'), new RegExp(`${organization}[\\s\\S]*client[\\s\\S]*${address('client')}`));
+    assert.equal((await held()).length, 1);
+    assert.equal((await rows('SELECT id FROM role_assignments', [])).length, others.length + 1, 'and nobody else');
+    const [entry] = await logged();
+    assert.equal(entry.subject_id, (await held())[0].user_id);
+    assert.match(entry.reason, /named from the terminal/);
+    assert.equal((await define(client, 'named')).status, 201);
+    await assert.rejects(name(address('agency'), { write: true, althoughPartner: true }), /already has an owner/);
   });
 });

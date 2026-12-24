@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { UserId } from '@deservefirst/contracts';
 
-import { add, as, col, compare, type Query } from '../../core/query';
+import { add, as, col, compare, now, type Query } from '../../core/query';
 import type { NewCredentials, ProvenAccount } from '../application/staff-ports';
 import {
   holdsSomething,
@@ -63,7 +63,7 @@ export class SqlAddressProof {
     choice: AddressChoice | null;
     at: Date;
   }): Promise<(ProvenAccount & { sessionsRevoked: number }) | null> {
-    return this.query.transaction(async (tx) => {
+    return withAccountHeld(this.query, link.userId, null, async (tx) => {
       const account = await settleAccount(
         tx,
         link.userId,
@@ -87,6 +87,53 @@ export class SqlAddressProof {
       throw error;
     });
   }
+}
+
+/** The companies an account has a seat in, and those of the partners it works for. */
+async function companiesOf(query: Query, userId: string): Promise<readonly string[]> {
+  const seats = await query.table<Row>('memberships', { scope: 'none' })
+    .distinct().select('organization_id')
+    .where('user_id', userId).whereNull('deleted_at').get();
+  const partners = await query.table<Row>('partner_staff', { scope: 'none', alias: 's' })
+    .select(as(col('p.organization_id'), 'organization_id'))
+    .join('partners', compare(col('p.id'), '=', col('s.partner_id')), 'p')
+    .where('s.user_id', userId).whereNull('s.deleted_at').get();
+  return [...seats, ...partners]
+    .filter((row) => row.organization_id !== null)
+    .map((row) => String(row.organization_id));
+}
+
+/**
+ * One transaction that holds the companies of an account and then the account
+ * itself, before it reads anything. Whoever gives access in one of them takes
+ * the same rows in the same order (`core/lasting-access`): what they wrote is
+ * seen here, or they find out here what was decided.
+ */
+export async function withAccountHeld<T>(
+  query: Query,
+  userId: string,
+  company: string | null,
+  body: (tx: Query) => Promise<T>,
+): Promise<T> {
+  const held = new Set([...(await companiesOf(query, userId)), ...(company ? [company] : [])]);
+  return query.transaction(async (tx) => {
+    // Always in one order, so that two of these cannot each wait for the other.
+    for (const id of [...held].sort()) {
+      await tx.table('organizations', { scope: 'none' }).where('id', id).update({ updated_at: now() });
+    }
+    await tx.table('users', { scope: 'none' }).where('id', userId).update({ updated_at: now() });
+    const missed = (await companiesOf(tx, userId)).filter((id) => !held.has(id));
+    if (missed.length > 0) {
+      for (const id of missed) held.add(id);
+      throw new CompanyMissedError();
+    }
+    return body(tx);
+  });
+}
+
+/** Begun again from the start, as the database asks for it, with the new company held too. */
+class CompanyMissedError extends Error {
+  readonly code = '40001';
 }
 
 /** Thrown to undo the transaction: the same link was used a moment earlier. */
@@ -161,9 +208,8 @@ export async function settleAccount(
   const theirs = () => users().where('id', userId).whereNull('deleted_at');
   const same = { userId, replaced: false, kept: false, toReview: false };
 
-  // Written before it is read: whoever comes second waits here, and then reads
+  // Held by `withAccountHeld`: whoever came second waited there, and reads here
   // what the first one left.
-  await theirs().update({ updated_at: at });
   const row = await theirs().first();
   if (!row || row.status === 'closed') return null;
 

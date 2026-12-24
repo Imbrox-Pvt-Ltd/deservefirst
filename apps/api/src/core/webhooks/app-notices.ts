@@ -14,6 +14,8 @@ import { randomUUID } from 'node:crypto';
 
 import type { EventDeclaration, StoreId } from '@deservefirst/contracts';
 
+import type { Allowed, GivesAccess } from '../lasting-access';
+import type { Query } from '../query';
 import { WebhookError, type WebhookSubscription } from './webhook';
 
 /** An app that is installed and running on a store. */
@@ -27,9 +29,10 @@ export interface AppNoticePorts {
   readonly events: () => readonly { readonly moduleId: string; readonly item: EventDeclaration }[];
   /** Null once it is removed or stopped. */
   readonly app: (appId: string, storeId: StoreId) => Promise<HearingApp | null>;
+  readonly access: Pick<GivesAccess, 'give'>;
   readonly subscriptions: {
-    forApp(storeId: StoreId, appId: string): Promise<readonly WebhookSubscription[]>;
-    insert(subscription: WebhookSubscription): Promise<void>;
+    forApp(storeId: StoreId, appId: string, tx?: Query): Promise<readonly WebhookSubscription[]>;
+    insert(allowed: Allowed, storeId: StoreId, subscription: WebhookSubscription): Promise<void>;
     remove(id: string): Promise<unknown>;
   };
 }
@@ -85,18 +88,22 @@ export class AppNotices {
     if (!app?.url || !app.secret) {
       throw new WebhookError('url', 'the app has no address for notices — set its webhook URL first');
     }
-    const existing = await this.ports.subscriptions.forApp(storeId, appId);
-    if (existing.some((one) => one.eventType === eventType)) return;
-    await this.ports.subscriptions.insert({
-      id: randomUUID(),
-      appId,
-      eventType,
-      url: app.url,
-      secret: app.secret,
-      status: 'active',
-      consecutiveFailures: 0,
-      disabledReason: null,
-      version: 1,
+    const { url, secret } = app;
+    // Lasting access: refused when the app or its token ended a moment ago.
+    await this.ports.access.give({ storeId }, async (allowed) => {
+      const existing = await this.ports.subscriptions.forApp(storeId, appId, allowed.tx);
+      if (existing.some((one) => one.eventType === eventType)) return;
+      await this.ports.subscriptions.insert(allowed, storeId, {
+        id: randomUUID(),
+        appId,
+        eventType,
+        url,
+        secret,
+        status: 'active',
+        consecutiveFailures: 0,
+        disabledReason: null,
+        version: 1,
+      });
     });
   }
 

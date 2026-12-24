@@ -108,7 +108,7 @@ export function DeveloperStores({ orgId, tab, stores, open, canRequest }: Develo
          * The list and its form, unchanged. `PartnerStores` renders the create
          * panel itself, which is why it is reachable from every tab.
          */}
-        <PartnerStores partnerId={orgId} stores={shown} open={open} canRequest={canRequest} />
+        <PartnerStores partnerId={orgId} own={active.id === 'dev'} stores={shown} open={open} canRequest={canRequest} />
       </BlockStack>
     </Page>
   );

@@ -16,6 +16,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { OrganizationId } from '@deservefirst/contracts';
 import { fullName } from '@deservefirst/contracts';
 
+import type { GivesAccess } from '../../core/lasting-access';
 import { add, as, ciEquals, col, compare, inList, isNull, now, or, type Query } from '../../core/query';
 import type {
   InvitationMember,
@@ -36,7 +37,7 @@ import {
   type StaffSeat,
   type StaffStore,
 } from '../domain';
-import { settleAccount } from './address-proof.repository';
+import { settleAccount, withAccountHeld } from './address-proof.repository';
 import { heldRoles, permissionsOf, textOf } from './held-roles';
 
 type Row = Record<string, unknown>;
@@ -46,6 +47,7 @@ export class SqlStaffAccessRepository {
     private readonly query: Query,
     /** Everything a store's role may hold, as the installed modules declare it. */
     private readonly storePermissions: () => readonly string[],
+    private readonly access: GivesAccess,
   ) {}
 
   /** Reads alone, for a screen. */
@@ -58,13 +60,28 @@ export class SqlStaffAccessRepository {
     /** `tx`: for another repository that has to write under the same lock. */
     body: (records: StaffRecords, tx: Query) => Promise<T>,
   ): Promise<T> {
-    return this.query.transaction(async (tx) => {
-      await tx
-        .table('organizations', { scope: 'none' })
-        .where('id', organizationId)
-        .update({ updated_at: now() });
-      return body(new OrganizationRecords(tx, organizationId, this.storePermissions), tx);
-    });
+    return this.access.give({ organizationId }, ({ tx }) =>
+      body(new OrganizationRecords(tx, organizationId, this.storePermissions), tx),
+    );
+  }
+
+  takingBack<T>(
+    organizationId: OrganizationId,
+    body: (records: StaffRecords) => Promise<T>,
+  ): Promise<T> {
+    return this.access.onProof({ organizationId }, ({ tx }) =>
+      body(new OrganizationRecords(tx, organizationId, this.storePermissions)),
+    );
+  }
+
+  /** With the person's own companies held too: accepting may settle their account. */
+  byLink<T>(
+    link: { organizationId: OrganizationId; userId: string },
+    body: (records: StaffRecords) => Promise<T>,
+  ): Promise<T> {
+    return withAccountHeld(this.query, link.userId, link.organizationId, (tx) =>
+      body(new OrganizationRecords(tx, link.organizationId, this.storePermissions)),
+    );
   }
 
   /** The invitation a link opened. The link decides, never the request. */

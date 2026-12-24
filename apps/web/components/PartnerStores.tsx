@@ -38,6 +38,8 @@ const TONE = { active: 'success', pending: 'attention', paused: 'attention', rev
 
 export interface PartnerStoresProps {
   readonly partnerId: string;
+  /** The partner's own stores, or those of their clients. */
+  readonly own: boolean;
   readonly stores: readonly PartnerStoreDto[];
   /** Handles of the stores this person can enter. */
   readonly open: readonly string[];
@@ -45,7 +47,7 @@ export interface PartnerStoresProps {
   readonly canRequest: boolean;
 }
 
-export function PartnerStores({ partnerId, stores, open, canRequest }: PartnerStoresProps) {
+export function PartnerStores({ partnerId, own, stores, open, canRequest }: PartnerStoresProps) {
   const t = useTranslate();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -56,7 +58,7 @@ export function PartnerStores({ partnerId, stores, open, canRequest }: PartnerSt
   const approvedOnly = (entry: PartnerStoreDto) => entry.status === 'active' && !entry.createdByPartner && !opens(entry);
 
   return (
-    <Page title={t('partnerStores.title')}>
+    <Page title={t(own ? 'partnerStores.title.own' : 'partnerStores.title')}>
     <BlockStack gap="400">
       {error ? (
         <Banner tone="critical" title={t('partnerStores.failed')}>
@@ -68,7 +70,7 @@ export function PartnerStores({ partnerId, stores, open, canRequest }: PartnerSt
         {stores.length === 0 ? (
           <BlockStack gap="200">
             <Text as="h2" variant="headingMd">
-              {t('partnerStores.empty.title')}
+              {t(own ? 'partnerStores.empty.title.own' : 'partnerStores.empty.title')}
             </Text>
             <Text as="p" tone="subdued">
               {t('partnerStores.empty.body')}
