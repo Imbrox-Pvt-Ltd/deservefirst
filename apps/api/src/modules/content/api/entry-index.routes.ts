@@ -12,10 +12,11 @@ import {
   type FieldOwner,
 } from '@deservefirst/contracts';
 
-import type { RouteDefinition } from '../../../core/http/controller';
+import type { RouteDefinition, RouteRequest } from '../../../core/http/controller';
 import { BULK_EDITS, BULK_EDIT_KINDS, bulkEdit, type BulkEdit } from '../application';
+import { permissionMissing } from '../application/blog-post-service';
 import { ContentInvariantError } from '../domain';
-import { actorOf } from './blog.routes';
+import { actorOf, entryActorOf } from './blog.routes';
 import type { ContentServices } from './content.controller';
 
 const oneOf = <T extends string>(allowed: readonly T[], value: unknown, field: string): T => {
@@ -38,17 +39,26 @@ function itemsFrom(sent: unknown): BulkEdit['items'] {
   });
 }
 
+/**
+ * The routes here ask for the right to entries, which is the narrower one: the
+ * right to content gives it too. Posts, pages and blogs need that wider one.
+ */
+function assertHolds(request: RouteRequest, permission: 'content.read' | 'content.manage'): void {
+  if (!request.context.permissions.includes(permission)) throw permissionMissing(permission);
+}
+
 export function entryIndexRoutes(services: ContentServices): readonly RouteDefinition[] {
   return [
     {
       /** `article`, `page`, `blog`, or a content type's id. */
       method: 'GET',
       path: '/field-lists/:scope',
-      permission: 'content.read',
+      permission: 'content.entries.read',
       handle: async (request) => {
         const scope = request.params.scope!;
         const owner = FIELD_OWNERS.find((known) => known === scope);
-        if (!owner) await services.metaobjects.getDefinition(scope);
+        if (owner) assertHolds(request, 'content.read');
+        else await services.metaobjects.getDefinition(scope);
         const state = await services.fieldLists.state(owner ? { kind: owner as FieldOwner } : { kind: 'entry', typeId: scope });
         return {
           ready: state.ready,
@@ -64,20 +74,22 @@ export function entryIndexRoutes(services: ContentServices): readonly RouteDefin
     {
       method: 'POST',
       path: '/bulk-edits',
-      permission: 'content.manage',
+      permission: 'content.entries.manage',
       bodyLimit: RICH_TEXT_REQUEST_BYTES,
       handle: async (request) => {
-        const { kind, action, items, field, value } = request.body;
+        const { action, items, field, value } = request.body;
+        const kind = oneOf(BULK_EDIT_KINDS, request.body.kind, 'kind');
+        if (kind !== 'entry') assertHolds(request, 'content.manage');
         return bulkEdit(
           services,
           {
-            kind: oneOf(BULK_EDIT_KINDS, kind, 'kind'),
+            kind,
             action: oneOf(BULK_EDITS, action, 'action'),
             items: itemsFrom(items),
             ...(typeof field === 'string' ? { field } : {}),
             value,
           },
-          actorOf(request),
+          kind === 'entry' ? entryActorOf(request) : actorOf(request),
         );
       },
     },

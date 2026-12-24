@@ -138,6 +138,31 @@ test('an app shows an entry to visitors only when it was given that right', { sk
   assert.equal((await ok('POST', '/content/metaobjects', wanted, publisher.call)).status, 'published');
 });
 
+test('an app changes many entries at once by the rights it has to one, and no page by them', { skip }, async () => {
+  const type = await newType();
+  const make = () => ok('POST', '/content/metaobjects', { definitionId: type.id, values: { name: 'Pie' } });
+  const [one, two] = [await make(), await make()];
+  const page = await ok('POST', '/content/pages', { title: `Many ${run}` });
+  const reader = await installed(['read_metaobjects']);
+  const writer = await installed(['write_metaobjects']);
+  const publisher = await installed(['write_metaobjects', 'publish_metaobjects']);
+  const edit = (app, action, { id, version }, more = {}) => app.call('POST', '/content/bulk-edits', { kind: 'entry', action, items: [{ id, version }], ...more });
+  const now = async ({ id }) => ok('GET', `/content/metaobjects/${id}/detail`);
+
+  assert.equal((await edit(reader, 'set', one, { field: 'name', value: 'Tart' })).status, 403);
+  assert.ok((await edit(writer, 'set', one, { field: 'name', value: 'Tart' })).status < 300);
+  assert.equal((await now(one)).values.name, 'Tart');
+  await edit(writer, 'publish', two);
+  assert.equal((await now(two)).status, 'draft', 'writing is not publishing');
+  await edit(publisher, 'publish', two);
+  assert.equal((await now(two)).status, 'published');
+
+  const { version } = await ok('GET', `/content/pages/${page.id}/detail`);
+  assert.equal((await edit(publisher, 'hide', { id: page.id, version }, { kind: 'page' })).status, 403);
+  assert.equal((await reader.call('GET', `/content/field-lists/${type.id}`)).status, 200);
+  assert.equal((await reader.call('GET', '/content/field-lists/page')).status, 403);
+});
+
 test('an app is not told the names of drafts it may not read', { skip }, async () => {
   const page = await ok('POST', '/content/pages', { title: `Secret plan ${run}`, body: '<p>x</p>', status: undefined });
   const type = await ok('POST', '/content/metaobject-definitions', {
