@@ -13,6 +13,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 
 import { ROOT } from '../../../apps/api/tests/stack.mjs';
+import { EN as en } from '../../../packages/ui/src/i18n/en.ts';
+import { CONFIRM_FIRST } from '../src/grant-owners.mjs';
 import { manifestsOf } from '../src/manifests.mjs';
 
 const guide = readFileSync(join(ROOT, 'docs/parity/fleet/cms-release/UPGRADE.md'), 'utf8');
@@ -39,4 +41,26 @@ test('it names every address the doctor asks for', () => {
   for (const name of ['DF_STOREFRONT_HOST', 'DF_PUBLIC_SITE_URL', 'DF_SUPPORT_EMAIL', 'DF_DOMAIN_CNAME', 'DF_DOMAIN_IPV4']) {
     assert.ok(guide.includes(`\`${name}`), name);
   }
+});
+
+test('confirming an address is told in the words of the screens', () => {
+  const guideWords = guide.slice(guide.indexOf('**"Never confirmed".**'), guide.indexOf("- **Stores in somebody else's organization.**")).replace(/\s+/g, ' ');
+  const quoted = (text, marks) => [...text.matchAll(marks)].map((found) => found[1]).sort();
+  const said = (...keys) => keys.map((key) => en[key]).sort();
+  assert.deepEqual(quoted(guideWords, /"([^"]+)"/g), [...said(
+    'banner.email.confirm', 'banner.email.resend', 'auth.forgotPassword', 'auth.choice.question', 'auth.choice.keep',
+    'auth.choice.fresh', 'access.review.allow',
+  ), 'Never confirmed'].sort());
+  assert.deepEqual(quoted(CONFIRM_FIRST, /“([^”]+)”/g), said('banner.email.confirm', 'banner.email.resend', 'auth.choice.keep'));
+
+  // And the screens still say them by these keys.
+  for (const [file, ...keys] of [
+    ['account/VerifyEmailNotice.tsx', 'banner.email.confirm', 'banner.email.resend'], ['auth/PasswordStep.tsx', 'auth.forgotPassword'],
+    ['auth/AddressChoice.tsx', 'auth.choice.question'], ['account/AccessReview.tsx', 'access.review.allow'],
+  ]) {
+    const screen = readFileSync(join(ROOT, 'apps/web/components', file), 'utf8');
+    for (const key of keys) assert.ok(screen.includes(`'${key}'`), `${file} ${key}`);
+  }
+  const choice = readFileSync(join(ROOT, 'apps/web/components/auth/AddressChoice.tsx'), 'utf8');
+  assert.match(choice, /CHOICES = \['keep', 'fresh'\][\s\S]*t\(`auth\.choice\.\$\{choice\}`\)/);
 });

@@ -1839,7 +1839,9 @@ export const EN: Catalogue = {
   // hands over, or a request a merchant approves. The handover copy carries the
   // consequence, because "hand to client" sounds reversible and is not.
   'partnerStores.title': 'Client stores',
+  'partnerStores.title.own': 'Your stores',
   'partnerStores.empty.title': 'No client stores yet',
+  'partnerStores.empty.title.own': 'You have no stores yet',
   'partnerStores.empty.body': 'Create a development store below to build in.',
   'partnerStores.builtByYou': 'You built this store',
   'partnerStores.open': 'Open',

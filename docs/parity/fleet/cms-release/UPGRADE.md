@@ -145,11 +145,25 @@ about since is public again, and one an operator switched off stays off.
   P owners:grant --organization=<id> --owner=<email> --write
   ```
   Both print the organization, its stores and the person. The command refuses if
-  there is an owner already, if the person cannot enter any of its stores, or if
-  their address was never confirmed: a password reset confirms it. It also refuses somebody who works for a partner linked to the store, because the
+  there is an owner already, or if the person cannot enter any of its stores. It
+  also refuses somebody who works for a partner linked to the store, because the
   store may be a client's and an owner can remove everybody else from it. Add
   `--although-partner` only when you know that the store is the partner's own.
   Each role given is in the audit log, the table `operator_actions`.
+
+  **"Never confirmed".** The command also refuses an address that was never
+  confirmed, as most are after this upgrade. The owner confirms it, not you:
+  1. The owner signs in as always and opens their store. Above its pages stands
+     "Confirm your email". They press "Resend confirmation" and open the link in
+     the email. Nobody is interrupted. Then run the command again.
+  2. Only if they forgot their password: they choose "Forgot password?" on the
+     sign-in page and open the link themselves. The page asks "Did you make
+     this?". They must choose "This is mine, keep it". Tell them so beforehand:
+     "I did not make this, start fresh" gives them an empty account and takes
+     the store away from them for good.
+     Keeping it signs out every device, turns two-step codes off and withdraws
+     open invitations. Colleagues, partners and apps cannot get in until the
+     owner has pressed "Let back in" for each of them.
 - **Stores in somebody else's organization.** Before this release a new account
   could place a store in another organization. This query lists stores, seats and
   permissions that may have crossed. It only reads. The answer holds names and

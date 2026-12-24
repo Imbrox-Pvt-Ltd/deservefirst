@@ -46,6 +46,17 @@ const RUNS_STORE = ['store.staff.manage', 'store.settings.manage'];
 
 const listOf = (value) => (typeof value === 'string' ? JSON.parse(value) : (value ?? []));
 
+/** The people who hold the owner role in the whole organisation. */
+const ownersOf = (grants, ownerRole) => grants
+  .filter((grant) => grant.store_id === null && Number(grant.system) === 1 && grant.name === ownerRole)
+  .map((grant) => grant.user_id);
+
+/** Words in quotation marks are the screens' own; `upgrade-guide.test.mjs` holds them to that. */
+export const CONFIRM_FIRST =
+  'the address of that account was never confirmed. The owner signs in themselves, opens the store and presses ' +
+  '“Resend confirmation” under “Confirm your email”; nobody is interrupted. Only if they forgot the password do they ask for a reset, ' +
+  'themselves, and answer “This is mine, keep it”: the other answer gives them an empty account without the store';
+
 /** The link of a partner this person works for, or worked for, if there is one. */
 const linkOf = (links, userId) => links.find((link) => link.people.has(userId));
 
@@ -86,15 +97,10 @@ const entered = ({ stores, seats }, userId) =>
 
 /** Why the person the operator named cannot be the owner, or what is known of them. */
 export function namedOwner(facts, user, { ownerRole, althoughPartner = false }) {
-  const owned = facts.grants.some(
-    (grant) => grant.store_id === null && Number(grant.system) === 1 && grant.name === ownerRole,
-  );
-  if (owned) return { refuse: 'it already has an owner' };
+  if (ownersOf(facts.grants, ownerRole).length > 0) return { refuse: 'it already has an owner' };
   if (user?.status !== 'active') return { refuse: 'no active account has that email address' };
   // Sign-up is open, so anybody can hold an unconfirmed account in this name.
-  if (!user.email_verified_at) {
-    return { refuse: 'the address of that account was never confirmed. Resetting its password from the sign-in page confirms it' };
-  }
+  if (!user.email_verified_at) return { refuse: CONFIRM_FIRST };
   const stores = entered(facts, user.id);
   if (stores.length === 0) return { refuse: 'that person can enter none of its stores' };
 
@@ -141,6 +147,7 @@ export async function grantOwners(root, { url, write = false, organization: only
 
   const pool = await createMysqlPool(databaseUrl);
   const granted = [];
+  const owned = [];
   const skipped = [];
 
   /**
@@ -229,6 +236,12 @@ export async function grantOwners(root, { url, write = false, organization: only
           throw new Error(`the account ${person.email} changed just now. Run the command again.`);
         }
         const facts = await read(within, organization.id);
+        const owners = ownersOf(facts.grants, owner.name);
+        if (!named && owners.length > 0) {
+          owned.push({ ...organization, emails: owners.map((id) => facts.users.get(id)?.email).filter(Boolean) });
+          await tx?.rollback();
+          continue;
+        }
         const { userId, skip, refuse, notes = [] } = named
           ? namedOwner(facts, person, { ownerRole: owner.name, althoughPartner })
           : certainOwner(facts);
@@ -281,14 +294,15 @@ export async function grantOwners(root, { url, write = false, organization: only
   } finally {
     await pool.end();
   }
-  return { granted, skipped, written: write };
+  return { granted, owned, skipped, written: write };
 }
 
 /** What the command prints. The person who runs it decides from this list. */
-export function printOwners({ granted, skipped, written }) {
+export function printOwners({ granted, owned, skipped, written }) {
   for (const entry of granted) console.log(`  ${written ? 'owner now' : 'would own'}  ${entry.name} (${entry.id})  ${entry.email}`);
+  for (const entry of owned) console.log(`  has an owner  ${entry.name} (${entry.id})  ${entry.emails.join(', ')}`);
   for (const entry of skipped) console.log(`  left alone  ${entry.name} (${entry.id})  ${entry.reason}`);
-  console.log(`\n${granted.length} ${written ? 'made owner' : 'would be made owner'}, ${skipped.length} left alone.`);
+  console.log(`\n${granted.length} ${written ? 'made owner' : 'would be made owner'}, ${owned.length} with an owner already, ${skipped.length} left alone.`);
   if (skipped.length > 0) {
     console.log('To name the owner of one that was left alone: owners:grant --organization=<id> --owner=<email>');
   }

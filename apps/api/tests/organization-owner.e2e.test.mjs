@@ -164,14 +164,17 @@ describe('whoever creates an organisation', { concurrency: 1 }, () => {
 
     const report = await grantOwners(ROOT, { url: api.database });
     assert.deepEqual(report.granted.filter((entry) => entry.id === organization).map((entry) => entry.email), [address('early')]);
-    assert.ok(report.skipped.some((entry) => entry.name === 'Acme Group'));
+    assert.ok(report.owned.some((entry) => entry.name === 'Acme Group' && entry.emails.includes('dev@acme.test')));
     assert.deepEqual(await rows('SELECT id FROM role_assignments ORDER BY id', []), before, 'a report writes nothing');
 
     const done = await grantOwners(ROOT, { url: api.database, write: true });
     assert.deepEqual(done.granted, report.granted);
     assert.equal((await rows('SELECT id FROM role_assignments', [])).length, before.length + done.granted.length);
     assert.equal((await define(early, 'at_last')).status, 201);
-    assert.deepEqual((await grantOwners(ROOT, { url: api.database, write: true })).granted, [], 'a second run finds nobody');
+    const again = await grantOwners(ROOT, { url: api.database, write: true });
+    assert.deepEqual(again.granted, [], 'a second run finds nobody');
+    assert.deepEqual(again.owned.find((entry) => entry.id === organization)?.emails, [address('early')]);
+    assert.ok(!again.skipped.some((entry) => entry.id === organization));
   });
 
   test('is named by the operator where it is unclear, and a partner only on purpose', async (t) => {
