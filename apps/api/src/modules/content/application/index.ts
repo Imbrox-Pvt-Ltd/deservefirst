@@ -116,6 +116,7 @@ import { cleanTranslatedBody, cleanTranslatedHandle } from './body';
 import { mergeListing } from './menu-blog-service';
 import { eachOf, type BulkResult } from './bulk';
 import { rememberHandle, type EarlierHandlesPort } from './earlier-handles';
+import { typeTexts } from './entry-page-service';
 
 export { type BulkResult } from './bulk';
 
@@ -1348,7 +1349,9 @@ export class MetaobjectService {
     const saved = await this.extras.index.typeChanged(id, () =>
       retyped.length > 0 ? this.retype(next, expectedVersion, retyped) : this.definitions.update(next, expectedVersion),
     );
-    if (current.settings.listTitle !== saved.settings.listTitle) await this.extras.languages.outdated('type', id, ['listTitle']);
+    const said = typeTexts(saved);
+    const reworded = [...typeTexts(current)].filter(([key, words]) => said.get(key) !== words).map(([key]) => key);
+    if (reworded.length > 0) await this.extras.languages.outdated('type', id, reworded);
     await this.toolkit.emit(CONTENT_EVENTS.definitionUpdated, {
       ...typeIdentity(saved),
       previousAddress: current.settings.address,

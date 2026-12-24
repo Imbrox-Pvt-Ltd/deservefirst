@@ -97,6 +97,61 @@ test('an entry and the list of its type each have a page, in this store only', {
 });
 
 test('a scheduled entry is on kept pages the moment it is due', { skip }, async () => {
+test('the names of a type and of its fields are read in the language of the page', { skip }, async () => {
+  const type = await typeOf(`names_${run}`, `Dish ${run}`, { name: 'single_line_text', summary: 'multi_line_text' });
+  const { address } = type.settings;
+  const one = await entryOf(type, { name: 'Soup', summary: 'Warm.' });
+  const path = `/content/metaobject-definitions/${type.id}`;
+  const read = async () => (await ok('GET', `${path}/translations?locale=fr-FR`)).entries;
+  assert.deepEqual((await read()).map(({ field, source }) => [field, source]), [
+    ['name', `Dish ${run}`], ['fields.name', 'name'], ['fields.summary', 'summary'],
+  ]);
+  const long = await owner.admin('PATCH', `${path}/translations`, { locale: 'fr-FR', values: { name: 'x'.repeat(256) } });
+  assert.deepEqual([long.status, long.errors[0].reason], [422, 'error.tooLong']);
+
+  const before = await visit(`/fr-fr/pages/${address}`);
+  assert.match(before.body, new RegExp(`Dish ${run}`));
+  await ok('PATCH', `${path}/translations`, { locale: 'fr-FR', values: { name: `Plat ${run}`, 'fields.summary': `Résumé ${run}` } });
+  const list = await visit(`/fr-fr/pages/${address}`);
+  assert.match(list.body, new RegExp(`<h1[^>]*>\\s*Plat ${run}`));
+  assert.doesNotMatch(list.body, new RegExp(`Dish ${run}`));
+  assert.match((await visit(`/fr-fr/pages/${address}/${one.handle}`)).body, new RegExp(`Résumé ${run}`));
+  assert.doesNotMatch((await visit(`/pages/${address}`)).body, new RegExp(`Plat ${run}`));
+
+  // The original changed, so what was made from it needs another look.
+  const { version, fields } = await ok('GET', `${path}/detail`);
+  await ok('PATCH', path, { version, fields: fields.map((field) => (field.key === 'summary' ? { ...field, name: 'In short' } : field)) });
+  assert.deepEqual((await read()).filter(({ outdated }) => outdated).map(({ field }) => field), ['fields.summary']);
+  const { version: next } = await ok('GET', `${path}/detail`);
+  await ok('PATCH', path, { version: next, settings: { translatable: false } });
+  assert.deepEqual(await read(), []);
+  assert.match((await visit(`/fr-fr/pages/${address}`)).body, new RegExp(`Dish ${run}`));
+});
+
+test('an entry whose address has a space opens under it, and its page keeps one address', { skip }, async () => {
+  const type = await typeOf(`spaced_${run}`, 'Spaced', RECIPE);
+  const one = await entryOf(type, { name: 'Old soup' });
+  // No screen makes such an address any more; stores have them from before.
+  const pool = await createMysqlPool(api.database);
+  await pool.query('UPDATE metaobject_entries SET handle = ? WHERE id = ?', ['old soup', one.id]).finally(() => pool.end());
+  // Saved once, so that nothing kept from before is asked.
+  await patchEntry(one.id, { values: { name: 'Older soup' } });
+  const path = `/pages/${type.settings.address}/old%20soup`;
+  assert.ok((await visit(`/pages/${type.settings.address}`)).body.includes(path));
+  const page = await visit(path);
+  assert.equal(page.status, 200);
+  assert.match(page.body, new RegExp(`<link rel="canonical" href="[^"]*${path}"`));
+});
+
+test('a page with a template of its own is shown without a text', { skip }, async () => {
+  const make = (templateSuffix) => ok('POST', '/content/pages', { title: `Drawn ${run}`, body: '', templateSuffix });
+  const show = (page) => owner.admin('POST', `/content/pages/${page.id}/status`, { status: 'published', version: page.version });
+  const drawn = await make('wide');
+  assert.equal((await show(drawn)).status, 200);
+  const plain = await show(await make(null));
+  assert.deepEqual([plain.status, plain.errors[0].reason], [422, 'cms.body.required']);
+});
+
   const type = await typeOf(`due_${run}`, 'Due', RECIPE);
   const due = Date.now() + 6000;
   const cake = await entryOf(type, { name: 'Punctual cake' }, { publishedAt: new Date(due).toISOString() });

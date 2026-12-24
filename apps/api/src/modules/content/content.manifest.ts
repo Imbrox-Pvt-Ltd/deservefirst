@@ -233,7 +233,8 @@ export const contentManifest: ModuleManifest = {
       toolkit: { metafields: false, tags: false, savedViews: false, seo: true, importExport: false },
       // Two types cannot answer one address. A type without one has none here.
       indexes: [{ name: 'address', fields: ['address'], unique: true }],
-      translatableFields: ['listTitle'],
+      // And the names of its fields, one by one.
+      translatableFields: ['name', 'listTitle'],
     },
     {
       name: 'MetaobjectEntry',
