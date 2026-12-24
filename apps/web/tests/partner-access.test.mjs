@@ -29,7 +29,7 @@ const button = (words) => all('Button', (props) => props.children === words);
 
 test('a partner opens the stores they can enter, by name, and no other', async () => {
   const stores = [link('mine', { createdByPartner: true }), link('client'), link('waiting', { status: 'pending' })];
-  unmount = await mount(element(PartnerStores, { partnerId: 'p', stores, open: ['mine'], canRequest: true }));
+  unmount = await mount(element(PartnerStores, { partnerId: 'p', own: false, stores, open: ['mine'], canRequest: true }));
   assert.equal(button('partnerStores.open').length, 1);
   await act(() => button('partnerStores.open')[0].onClick());
   assert.equal(navigations.at(-1), 'push /enter/mine');
@@ -46,10 +46,24 @@ test('a partner opens the stores they can enter, by name, and no other', async (
 
 test('a store of their own is theirs, whether or not this person can enter it', async () => {
   const stores = [link('ours', { createdByPartner: true })];
-  unmount = await mount(element(PartnerStores, { partnerId: 'p', stores, open: [], canRequest: false }));
+  unmount = await mount(element(PartnerStores, { partnerId: 'p', own: true, stores, open: [], canRequest: false }));
   assert.match(text(), /partnerStores\.status\.active/);
   assert.match(text(), /partnerStores\.reach\.noSeat/);
   assert.equal(all('Button').length, 0);
+});
+
+test('their own stores and those of clients stand under different headings', async () => {
+  const { DeveloperStores } = source('components/DeveloperStores.tsx');
+  const stores = [link('mine', { createdByPartner: true }), link('client')];
+  for (const [tab, title, shown, hidden] of [
+    ['dev', 'partnerStores.title.own', 'mine', 'client'], ['collaborations', 'partnerStores.title', 'client', 'mine'],
+  ]) {
+    const leave = await mount(element(DeveloperStores, { orgId: 'p', tab, stores, open: [], canRequest: false }));
+    assert.deepEqual(all('Page').map((props) => props.title).sort(), ['nav.developer.stores', title]);
+    const names = all('Text').map((props) => props.children);
+    assert.ok(names.includes(shown) && !names.includes(hidden), tab);
+    await leave();
+  }
 });
 
 test('the overview counts what the partner owns, and waits for nobody', async () => {

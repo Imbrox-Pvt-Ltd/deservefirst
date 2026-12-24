@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { certainOwner, namedOwner } from '../src/grant-owners.mjs';
+import { certainOwner, namedOwner, printOwners } from '../src/grant-owners.mjs';
 
 const MADE = 'Created with the store, for whoever created it.';
 const admin = (user_id, store_id, over = {}) => ({
@@ -96,3 +96,14 @@ for (const [why, over, user, reason] of [
 ]) {
   test(`refused, although named: ${why}`, () => assert.match(name(over, user, true).refuse, reason));
 }
+
+test('an organisation that has its owner is said to have one, without advice that would be refused', (t) => {
+  const said = [];
+  t.mock.method(console, 'log', (line) => said.push(line));
+  const acme = { id: 'o1', name: 'Acme', emails: ['mina@acme.test'] };
+  printOwners({ granted: [], owned: [acme], skipped: [], written: true });
+  assert.match(said.join('\n'), /has an owner {2}Acme \(o1\) {2}mina@acme\.test/);
+  assert.doesNotMatch(said.join('\n'), /--owner=|left alone {2}/);
+  printOwners({ granted: [], owned: [acme], skipped: [{ id: 'o2', name: 'Beta', reason: 'nobody administers it' }], written: true });
+  assert.match(said.join('\n'), /left alone {2}Beta[\s\S]*--organization=<id> --owner=<email>/);
+});
