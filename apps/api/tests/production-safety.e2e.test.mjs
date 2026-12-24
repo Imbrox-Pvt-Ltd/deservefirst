@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
 import { createMysqlPool } from '../dist/core/database/mysql-executor.js';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, runApi, startOwnApi } from './own-api.mjs';
 import { ROOT, skipNote } from './stack.mjs';
 
 const V = '2026-01';
@@ -102,6 +102,22 @@ describe('a production API', { skip: SKIP }, () => {
     cookie = await signIn(api);
   });
   after(() => api?.stop());
+
+  test('says at every start that themes may run any script, until browsers refuse', async () => {
+    const warnings = (from) => from.output().split('\n').filter((line) => /any script in a theme runs/.test(line));
+    for (const [settings, says] of [
+      [{ DF_CSP: '', DF_CSP_ENFORCE: '' }, /^WARN .*DF_CSP_ENFORCE is not "true".*UPGRADE\.md/],
+      [{ DF_CSP: 'off', DF_CSP_ENFORCE: 'true' }, /^WARN .*DF_CSP is "off"/],
+      [{ DF_CSP: '', DF_CSP_ENFORCE: 'true' }, null],
+      [{ NODE_ENV: 'development', MAIL_TRANSPORT: 'memory', DF_CSP: '', DF_CSP_ENFORCE: '' }, null],
+    ]) {
+      const started = await runApi(api.database, { ...PRODUCTION, ...settings });
+      await started.stop();
+      const said = warnings(started);
+      assert.equal(said.length, says ? 1 : 0, `${JSON.stringify(settings)}: ${said}`);
+      if (says) assert.match(said[0], says);
+    }
+  });
 
   test('listens on this machine only', async (t) => {
     assert.equal(await reaches('127.0.0.1', api.port), true);

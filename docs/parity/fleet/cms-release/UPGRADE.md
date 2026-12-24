@@ -132,17 +132,34 @@ about since is public again, and one an operator switched off stays off.
   not: add menus with the handles `main-menu` and `footer` under Content, Menus.
   Until then the Folio theme shows Home and the main blog.
 
-- **Content policy.** Browsers can now be told to refuse any script or style on
-  a storefront that neither the platform nor the theme's own files wrote. An
-  upgraded install only reports, as before, until `DF_CSP_ENFORCE=true` is set;
-  a new one gets that line from `.env.example`. Set `DF_ADMIN_ORIGIN` with it,
-  or the theme editor's preview stays empty.
-  Both built-in themes run with it on. The platform marks a theme's own script
-  files by itself. It does not mark a theme's inline `<script>`, an `onclick`
-  attribute, or a script from another address: those stop. Run
-  `P theme:check <folder>` on an uploaded theme, which lists the inline scripts.
-  To go back to reporting, set `DF_CSP_ENFORCE=false` and restart the API.
-  `DF_CSP=off` sends no policy at all.
+### Content policy: three steps, in this order
+
+**Until you finish them, any script in a theme runs in the browser of everybody
+who opens that site, whoever wrote it.** An upgraded install starts this way,
+because a theme with scripts of its own may stop working when they are refused.
+The API says so in its log at every start. A new install has the policy on.
+
+1. **Look at what would be refused.** The platform marks a theme's own script
+   files by itself. It does not mark an inline `<script>`, an `onclick`
+   attribute, or a script from another address. Two ways to find them:
+   - `P theme:check <folder>` lists the inline scripts of a theme.
+   - Open the pages of each site with the browser's console open. Each thing
+     that would be refused is a line that names the Content Security Policy.
+     This needs `DF_CSP` unset.
+
+   **The platform does not collect these reports.** To receive the ones from
+   visitors' browsers, set `DF_CSP_REPORT_URI` to the address of a service that
+   does, restart the API, and wait some days.
+2. **Repair those themes.** Move an inline script and what an `onclick` did into
+   a file in the theme's `assets` folder. Do the same with a script from another
+   address, or leave it out. Both built-in themes need nothing.
+3. **Turn it on.** Set `DF_CSP_ENFORCE=true`, and `DF_ADMIN_ORIGIN` to the
+   admin's address, or the theme editor's preview stays empty. Restart the API.
+   The warning is gone from the log, and `P doctor` says that browsers refuse
+   scripts the theme does not own.
+
+To go back to reporting, set `DF_CSP_ENFORCE=false` and restart the API.
+`DF_CSP=off` sends no policy at all; the warning stays.
 
 ## A new install
 
