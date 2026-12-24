@@ -17,12 +17,14 @@
 import { publishRight } from '../../../core/entity-toolkit';
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
 import { inTurn } from '../../../core/http/in-turn';
+import { listViewRoutes, viewListOf, type SqlListViews } from '../../../core/list-views';
 import {
   USAGE_KINDS,
   receiveUpload,
   type FilePageQuery,
   type FileRight,
   type FileService,
+  type FolderService,
   type SpooledFile,
   type UploadSpool,
   type UsageKind,
@@ -47,6 +49,8 @@ const COUNTED_ON_ARRIVAL = Number.MAX_SAFE_INTEGER;
 export interface FilesServices {
   /** Per store, like every service here — one built outside a scope edits whichever store made it. */
   fileServiceFor(storeId: string): FileService;
+  folderServiceFor(storeId: string): FolderService;
+  readonly listViews: SqlListViews;
   /** Whether this install can make sized copies, so a screen offers only what works. */
   readonly resizesImages?: boolean;
   readonly limits: UploadLimits;
@@ -87,6 +91,19 @@ const SORTS: readonly string[] = ['newest', 'oldest', 'name', 'name-desc', 'larg
 const KINDS: readonly string[] = ['image', 'video', 'document'];
 const USED_IN: readonly string[] = ['any', 'none', ...USAGE_KINDS];
 
+/** What a saved view of the library may hold. The folder is not kept: a view is of the whole library. */
+const VIEWED = viewListOf(
+  'files',
+  { fields: [{ name: 'name', type: 'string', sortable: true }, { name: 'sizeBytes', type: 'integer', sortable: true }] },
+  {
+    filters: {
+      kind: KINDS, usedIn: USED_IN, status: ['ready', 'archived'], alt: ['present', 'missing'],
+      // The ranges the screen offers, by the names it writes in its address.
+      size: ['small', 'medium', 'large'],
+    },
+  },
+);
+
 /**
  * The narrowing an address asks for.
  *
@@ -124,6 +141,13 @@ function pageFrom(query: URLSearchParams): FilePageQuery {
     pageSize: whole(query, 'pageSize'),
   };
 }
+
+/** An absent or empty folder is the top. */
+const folderFrom = (value: unknown): string | null =>
+  typeof value === 'string' && value !== '' && value !== 'root' ? value : null;
+
+const idList = (value: unknown): readonly string[] =>
+  Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
 
 function idsFrom(value: unknown): readonly string[] {
   if (!Array.isArray(value) || value.length === 0 || !value.every((id) => typeof id === 'string')) {
@@ -165,7 +189,70 @@ export function filesController(services: FilesServices): ModuleController {
       path: '/library',
       permission: 'files.read',
       handle: async (request: RouteRequest) =>
-        services.fileServiceFor(request.storeId).page(pageFrom(request.query)),
+        request.query.has('folder')
+          ? services.folderServiceFor(request.storeId).open(folderFrom(request.query.get('folder')), pageFrom(request.query))
+          : services.fileServiceFor(request.storeId).page(pageFrom(request.query)),
+    },
+
+    ...listViewRoutes({ path: 'files', permission: 'files.read', entity: 'File', views: services.listViews, list: () => VIEWED }),
+
+    // --- folders ---------------------------------------------------------------
+    {
+      method: 'GET',
+      path: '/folders',
+      permission: 'files.read',
+      handle: async (request: RouteRequest) => services.folderServiceFor(request.storeId).all(),
+    },
+    {
+      method: 'POST',
+      path: '/folders',
+      permission: 'files.write',
+      status: 201,
+      handle: async (request: RouteRequest) =>
+        services.folderServiceFor(request.storeId).create(request.body.name, folderFrom(request.body.parentId)),
+    },
+    {
+      method: 'PATCH',
+      path: '/folders/:id',
+      permission: 'files.write',
+      handle: async (request: RouteRequest) =>
+        services.folderServiceFor(request.storeId).rename(
+          String(request.params.id),
+          request.body.name,
+          request.body.version === undefined ? undefined : Number(request.body.version),
+        ),
+    },
+    {
+      /** What deleting it would delete, for the question that comes first. */
+      method: 'GET',
+      path: '/folders/:id/contents',
+      permission: 'files.read',
+      handle: async (request: RouteRequest) =>
+        services.folderServiceFor(request.storeId).contents(String(request.params.id), rightOf(request)),
+    },
+    {
+      /** `files` and `folders` are the numbers the person was told of. */
+      method: 'DELETE',
+      path: '/folders/:id',
+      permission: 'files.write',
+      handle: async (request: RouteRequest) =>
+        services.folderServiceFor(request.storeId).remove(
+          String(request.params.id),
+          { files: whole(request.query, 'files') ?? 0, folders: whole(request.query, 'folders') ?? 0 },
+          rightOf(request),
+        ),
+    },
+    {
+      method: 'POST',
+      path: '/move',
+      permission: 'files.write',
+      handle: async (request: RouteRequest) =>
+        services.folderServiceFor(request.storeId).move({
+          fileIds: idList(request.body.fileIds),
+          folderIds: idList(request.body.folderIds),
+          to: folderFrom(request.body.to),
+          newFolder: request.body.newFolder,
+        }),
     },
 
     {
@@ -198,13 +285,13 @@ export function filesController(services: FilesServices): ModuleController {
       streams: true,
       bodyLimit: COUNTED_ON_ARRIVAL,
       handle: async (request: RouteRequest) =>
-        withUpload(request, (body) =>
-          services.fileServiceFor(request.storeId).upload({
-            name: request.query.get('name') ?? '',
-            alt: request.query.get('alt') ?? undefined,
-            body,
-          }),
-        ),
+        withUpload(request, (body) => {
+          const command = { name: request.query.get('name') ?? '', alt: request.query.get('alt') ?? undefined, body };
+          const folder = folderFrom(request.query.get('folder'));
+          return folder === null
+            ? services.fileServiceFor(request.storeId).upload(command)
+            : services.folderServiceFor(request.storeId).upload(command, folder);
+        }),
     },
 
     {

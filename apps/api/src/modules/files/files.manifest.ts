@@ -59,6 +59,7 @@ const fileResource: ResourceDefinition = {
     },
     { name: 'focalX', type: 'integer', description: 'What a crop keeps in view, in percent from the left.' },
     { name: 'focalY', type: 'integer', description: 'What a crop keeps in view, in percent from the top.' },
+    { name: 'folderId', type: 'reference', references: 'FileFolder', description: 'The folder it lies in; empty at the top.' },
     {
       name: 'status',
       type: 'enum',
@@ -126,6 +127,30 @@ export const filesManifest: ModuleManifest = {
         seo: false,
       },
       translatableFields: ['alt'],
+      indexes: [{ name: 'folder', fields: ['folderId'] }],
+    },
+    {
+      /**
+       * Where people put their files. No part of a file's address.
+       * `handle` is a hash of the parent and the name, so the base entity's
+       * unique index allows one name once in one place.
+       */
+      name: 'FileFolder',
+      tableName: 'file_folders',
+      toolkit: {
+        softDelete: false,
+        metafields: false,
+        metaobjects: false,
+        tags: false,
+        timeline: false,
+        savedViews: false,
+        importExport: false,
+        seo: false,
+      },
+      fields: [
+        { name: 'name', type: 'string', required: true },
+        { name: 'parentId', type: 'reference', references: 'FileFolder' },
+      ],
     },
   ],
 

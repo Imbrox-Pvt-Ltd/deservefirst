@@ -10,6 +10,7 @@
 
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
 import { seoRoutes } from '../../../core/http/seo-routes';
+import type { SqlListViews } from '../../../core/list-views';
 import { translationRoutes } from '../../../core/http/translation-routes';
 import { publishRight } from '../../../core/entity-toolkit';
 import type {
@@ -25,6 +26,7 @@ import type {
 } from '../application';
 import { entryReferences, referenceLabels } from '../application';
 import { acceptOnly, assertAppMay, fieldReader, fieldValuesFrom, listOf, mayAlso, refusePageStatus } from './accept';
+import { contentListViewRoutes } from './list-views.routes';
 import { actorOf, blogRoutes, entryActorOf, listingFrom, previewLink, yesNo, type BlogServices } from './blog.routes';
 import { customFieldRoutes, type RecordLookup } from './custom-field.routes';
 import { entryHistoryRoutes } from './entry-history.routes';
@@ -57,6 +59,7 @@ export interface EntryUse {
 }
 
 export interface ContentServices extends BlogServices {
+  readonly listViews: SqlListViews;
   readonly pages: PageService;
   readonly policies: PolicyService;
   readonly metaobjects: MetaobjectService;
@@ -440,6 +443,7 @@ export function contentController(services: ContentServices): ModuleController {
     },
 
     ...blogRoutes(services),
+    ...contentListViewRoutes(services),
 
     {
       method: 'POST',
