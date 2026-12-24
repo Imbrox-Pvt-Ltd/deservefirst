@@ -23,8 +23,6 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 import { formatMoney, type OrderDto } from '../lib/types';
 import {
   Badge,
-  BlockStack,
-  Button,
   ListScreen,
   Text,
   type ListColumn,
@@ -194,9 +192,6 @@ export function OrdersList({
     [state, t],
   );
 
-  /** Same rule as every other list: "none yet" and "none match" differ (§3.3.1). */
-  const filtered = state.query.filters.length > 0 || state.query.text.trim() !== '';
-
   return (
     <ListScreen<OrderDto>
       title={t('orders.title')}
@@ -206,22 +201,6 @@ export function OrdersList({
       views={views}
       state={state}
       filterChoices={filterChoices}
-      emptyState={
-        filtered ? (
-          <BlockStack gap="200">
-            <Text as="p" tone="subdued">
-              {t('list.empty.filtered', { plural: t('orders.plural') })}
-            </Text>
-            <div>
-              <Button size="slim" onClick={() => state.clearFilters()}>
-                {t('list.filters.clear')}
-              </Button>
-            </div>
-          </BlockStack>
-        ) : (
-          <Text as="p" tone="subdued">{t('list.empty', { plural: t('orders.plural') })}</Text>
-        )
-      }
       rowHref={(row) => `/store/${handle}/orders/${row.id}`}
       onRowClick={(row) => router.push(`/store/${handle}/orders/${row.id}`)}
     />

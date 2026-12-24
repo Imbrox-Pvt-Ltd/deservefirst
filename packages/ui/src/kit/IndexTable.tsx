@@ -24,7 +24,6 @@ import { Children, createContext, useContext, type ReactNode } from 'react';
 
 import { Icon } from '../components/icons';
 import { useTranslate } from '../i18n/provider';
-import { SPACE } from '../system/scales';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import { Menu } from './Menu';
@@ -129,7 +128,7 @@ export function IndexTable({
   const selectable = selectableProp ?? Boolean(onSelectionChange);
 
   if (itemCount === 0 && emptyState) {
-    return <div style={{ padding: SPACE['1000'] }}>{emptyState}</div>;
+    return <div className="df-list__empty">{emptyState}</div>;
   }
 
   return (

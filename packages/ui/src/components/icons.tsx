@@ -16,7 +16,7 @@ import { ACTIONS, type ActionIconName } from './action-icons';
 
 export type IconName =
   | ActionIconName
-  | 'home' | 'orders' | 'products' | 'customers' | 'growth' | 'discounts'
+  | 'home' | 'orders' | 'requests' | 'products' | 'customers' | 'growth' | 'discounts'
   | 'content' | 'markets' | 'finance' | 'analytics' | 'online-store' | 'agentic'
   | 'settings' | 'add' | 'search' | 'bell' | 'assistant' | 'view'
   | 'chevron-right' | 'inventory' | 'transfers' | 'purchase-orders'
@@ -45,6 +45,9 @@ const PATHS: Record<Exclude<IconName, ActionIconName>, ReactElement> = {
   ),
   orders: (
     <path d="M4 3.5A1.5 1.5 0 0 0 2.5 5v10A1.5 1.5 0 0 0 4 16.5h12a1.5 1.5 0 0 0 1.5-1.5V5A1.5 1.5 0 0 0 16 3.5H4Zm0 1.5h12v6h-2.6a.75.75 0 0 0-.71.5 2.85 2.85 0 0 1-5.38 0 .75.75 0 0 0-.71-.5H4V5Z" />
+  ),
+  requests: (
+    <path d="M5 2.5A1.5 1.5 0 0 0 3.5 4v12A1.5 1.5 0 0 0 5 17.5h10a1.5 1.5 0 0 0 1.5-1.5V4A1.5 1.5 0 0 0 15 2.5H5ZM7 6h6v1.5H7V6Zm0 3.3h6v1.5H7V9.3Zm0 3.2h3.5V14H7v-1.5Z" />
   ),
   products: (
     <path d="M10.6 2.5H16A1.5 1.5 0 0 1 17.5 4v5.4a2 2 0 0 1-.59 1.42l-6.09 6.09a2 2 0 0 1-2.83 0l-4.9-4.9a2 2 0 0 1 0-2.83l6.09-6.09a2 2 0 0 1 1.42-.59Zm3.15 2.75a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z" />
@@ -200,6 +203,7 @@ const PATHS: Record<Exclude<IconName, ActionIconName>, ReactElement> = {
 const OUTLINE: Partial<Record<IconName, ReactElement>> = {
   ...ACTIONS,
   orders: <path d="M3.4 11.2h3.2a1 1 0 0 1 .9.6 2.8 2.8 0 0 0 5 0 1 1 0 0 1 .9-.6h3.2M5.3 3.6h9.4a1 1 0 0 1 .9.7l1.4 6.5v3.7a1.9 1.9 0 0 1-1.9 1.9H4.9A1.9 1.9 0 0 1 3 14.5v-3.7l1.4-6.5a1 1 0 0 1 .9-.7Z" />,
+  requests: <path d="M5.3 3.2h9.4a1.3 1.3 0 0 1 1.3 1.3v11a1.3 1.3 0 0 1-1.3 1.3H5.3A1.3 1.3 0 0 1 4 15.5v-11a1.3 1.3 0 0 1 1.3-1.3ZM7 7h6M7 10h6M7 13h3.2" />,
   products: <path d="M11 3.3h4a1.7 1.7 0 0 1 1.7 1.7v4a1.7 1.7 0 0 1-.5 1.2l-5.7 5.7a1.7 1.7 0 0 1-2.4 0l-4-4a1.7 1.7 0 0 1 0-2.4l5.7-5.7a1.7 1.7 0 0 1 1.2-.5Zm2.7 3v.01" />,
   customers: <path d="M12.9 6.4a2.9 2.9 0 1 1-5.8 0 2.9 2.9 0 0 1 5.8 0ZM4.3 16.5c0-2.8 2.5-4.5 5.7-4.5s5.7 1.7 5.7 4.5" />,
   growth: <path d="M4.7 15.3a7.2 7.2 0 1 1 10.6 0M10 11.5l3.2-4.3m-2.2 4.3a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" />,

@@ -42,3 +42,10 @@ test('on a phone the headings are hidden, not removed', () => {
   assert.ok(rule);
   assert.doesNotMatch(rule[1], /display:\s*none/);
 });
+
+test('only a cell that is nothing but a state stands beside the name', () => {
+  // An address with a state under it needs its column's name and the whole width.
+  const beside = [...styles.matchAll(/td:has\(([^)]*df-status[^)]*)\)/g)].map(([, inside]) => inside);
+  assert.ok(beside.length > 0);
+  for (const inside of beside) assert.equal(inside, '> .df-table__value > .df-status:only-child');
+});

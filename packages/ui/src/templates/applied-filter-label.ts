@@ -39,6 +39,8 @@ export interface AppliedFilterChoice {
 export function appliedFilterLabel(
   filter: AppliedFilterToken,
   choices: readonly AppliedFilterChoice[] = [],
+  /** Joins the two as the reader's language does: French has a space before the colon. */
+  about: (field: string, value: string) => string = (field, value) => `${field}: ${value}`,
 ): string {
   const choice = choices.find((item) => item.key === filter.field);
   const field = choice?.label ?? filter.field;
@@ -46,6 +48,6 @@ export function appliedFilterLabel(
   const value = option?.label ?? filter.value;
   const operator = filter.operator && filter.operator !== ':' ? filter.operator : ':';
 
-  if (operator === ':') return `${field}: ${value}`;
+  if (operator === ':') return about(field, value);
   return `${field} ${operator} ${value}`;
 }

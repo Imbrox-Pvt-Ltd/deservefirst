@@ -29,6 +29,7 @@ import {
   Modal,
   Page,
   Pagination,
+  EmptySearchResult,
   Text,
   TextField,
   useIndexResourceState,
@@ -261,6 +262,7 @@ export function RedirectList({
   return (
     <Page
       title={t('redirect.page.title')}
+      fullWidth
       backAction={{ content: t('nav.store.menus'), url: `/store/${handle}/content/menus` }}
       subtitle={t('redirect.page.subtitle')}
       primaryAction={{
@@ -356,7 +358,7 @@ export function RedirectList({
                     onAction: () => setRemoving(selection.selectedResources),
                   },
                 ]}
-                emptyState={<Text as="p">{t('redirect.search.none')}</Text>}
+                emptyState={<EmptySearchResult title={t('redirect.search.none')} />}
                 headings={[
                   { title: t('redirect.table.from') },
                   { title: t('redirect.table.to') },

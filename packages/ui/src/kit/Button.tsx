@@ -158,7 +158,6 @@ export function Button({
         rel={external ? 'noopener noreferrer' : undefined}
         aria-disabled={inert || undefined}
         aria-label={accessibilityLabel}
-        role="button"
         {...look}
       >
         {content}

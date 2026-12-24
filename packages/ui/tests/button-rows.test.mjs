@@ -72,8 +72,10 @@ for (const engine of engines) {
         await page.addStyleTag({ content: styles });
         await page.addScriptTag({ content: script });
         await page.evaluate(([row, words]) => window.start(row, words), [name, WORDS]);
-        await page.locator('button').first().waitFor();
-        const outside = await page.locator('button').evaluateAll((buttons) =>
+        // Some of them wait in a menu on a phone; what is drawn has to fit.
+        const drawn = page.locator('button:visible');
+        await drawn.first().waitFor();
+        const outside = await drawn.evaluateAll((buttons) =>
           buttons.filter((button) => {
             const { left, right } = button.getBoundingClientRect();
             return left < 0 || right > 390;
