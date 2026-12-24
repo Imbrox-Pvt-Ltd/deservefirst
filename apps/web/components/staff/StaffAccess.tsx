@@ -19,10 +19,11 @@ import {
   Banner,
   BlockStack,
   Button,
-  Card,
   InlineStack,
   Link,
   Modal,
+  SettingsCard,
+  SettingsRows,
   Text,
   TextField,
   useTranslate,
@@ -49,6 +50,7 @@ import {
   type StaffOverviewDto,
   type StaffPersonDto,
 } from '../../lib/staff-access';
+import { useGuardedPush, useUnsavedChanges } from '../platform/UnsavedGuard';
 import { useStoreTime } from '../StoreTime';
 import { AccessChooser, isComplete, startingChoice } from './AccessChooser';
 
@@ -65,13 +67,20 @@ export function StaffAccess({
   overview,
   viewerId,
   storeId = null,
+  part,
+  inviteHref,
 }: {
   readonly overview: StaffOverviewDto;
   /** Whose session this is: nobody changes their own access. */
   readonly viewerId: string;
   /** The store being looked at. None on the organisation's own screen. */
   readonly storeId?: string | null;
+  /** One half of it, where each has a page of its own. */
+  readonly part?: 'people' | 'invite';
+  /** The page with the other half. */
+  readonly inviteHref?: string;
 }) {
+  const go = useGuardedPush();
   const t = useTranslate();
   const writeDate = useStoreTime();
   const router = useRouter();
@@ -116,14 +125,44 @@ export function StaffAccess({
     setAsking({ kind: 'access', person });
   };
 
+  useUnsavedChanges(email.trim() !== '');
+
   const people = peopleOf(overview, storeId);
   const canGive = overview.roles.length > 0;
   const problem = refused?.error ? (
     <Banner tone="critical">{t(refused.error, refused.params)}</Banner>
   ) : null;
 
+  const waiting = overview.invitations.map((invitation) => (
+    <li key={invitation.membershipId} className="df-setrow">
+    <InvitationRow
+      invitation={invitation}
+      date={writeDate(invitation.invitedAt)}
+      disabled={pending}
+      onWithdraw={
+        canGive
+          ? () =>
+              run(
+                () => withdrawInvitation(invitation.membershipId),
+                t('staff.withdrawn', { email: invitation.email }),
+              )
+          : undefined
+      }
+      onResend={
+        canGive
+          ? (address) =>
+              run(
+                () => resendInvitation(invitation.membershipId, address),
+                t('organization.invitations.sent.body', { email: address }),
+              )
+          : undefined
+      }
+    />
+    </li>
+  ));
+
   return (
-    <BlockStack gap="400">
+    <BlockStack gap="600">
       {asking ? null : problem}
       {done ? (
         <Banner tone="success" onDismiss={() => setDone(null)}>
@@ -131,13 +170,21 @@ export function StaffAccess({
         </Banner>
       ) : null}
 
-      <Card>
-        <BlockStack gap="300">
-          <Text as="h2" variant="headingSm">
-            {t('organization.users.title')}
-          </Text>
+      {part === 'invite' ? null : (
+      <SettingsCard
+        title={t('organization.users.title')}
+        actions={
+          inviteHref && canGive ? (
+            <Button variant="primary" url={inviteHref} onClick={() => go(inviteHref)}>
+              {t('staff.addUsers')}
+            </Button>
+          ) : undefined
+        }
+      >
+        <SettingsRows>
           {people.map((person) => (
-            <InlineStack key={person.userId} align="space-between" blockAlign="start" gap="300">
+            <li key={person.userId} className="df-setrow">
+            <InlineStack align="space-between" blockAlign="start" gap="300">
               <BlockStack gap="50">
                 <InlineStack gap="200" blockAlign="center">
                   <Text as="h3" variant="headingSm">
@@ -225,21 +272,15 @@ export function StaffAccess({
                 </InlineStack>
               ) : null}
             </InlineStack>
+            </li>
           ))}
-        </BlockStack>
-      </Card>
+          {part === 'people' ? waiting : null}
+        </SettingsRows>
+      </SettingsCard>
+      )}
 
-      <Card>
-        <BlockStack gap="300">
-          <BlockStack gap="100">
-            <Text as="h2" variant="headingSm">
-              {t('organization.invitations.title')}
-            </Text>
-            <Text as="p" tone="subdued" variant="bodySm">
-              {t('organization.invitations.description')}
-            </Text>
-          </BlockStack>
-
+      {part === 'people' ? null : (
+        <SettingsCard title={t('organization.invitations.title')} description={t('organization.invitations.description')}>
           {canGive ? (
             <BlockStack form gap="300">
               <TextField
@@ -279,40 +320,15 @@ export function StaffAccess({
             </Text>
           )}
 
-          {overview.invitations.length === 0 ? (
+          {part === 'invite' ? null : overview.invitations.length === 0 ? (
             <Text as="p" tone="subdued">
               {t('organization.invitations.empty')}
             </Text>
           ) : (
-            overview.invitations.map((invitation) => (
-              <InvitationRow
-                key={invitation.membershipId}
-                invitation={invitation}
-                date={writeDate(invitation.invitedAt)}
-                disabled={pending}
-                onWithdraw={
-                  canGive
-                    ? () =>
-                        run(
-                          () => withdrawInvitation(invitation.membershipId),
-                          t('staff.withdrawn', { email: invitation.email }),
-                        )
-                    : undefined
-                }
-                onResend={
-                  canGive
-                    ? (address) =>
-                        run(
-                          () => resendInvitation(invitation.membershipId, address),
-                          t('organization.invitations.sent.body', { email: address }),
-                        )
-                    : undefined
-                }
-              />
-            ))
+            <SettingsRows>{waiting}</SettingsRows>
           )}
-        </BlockStack>
-      </Card>
+        </SettingsCard>
+      )}
 
       <Modal
         open={asking?.kind === 'access'}

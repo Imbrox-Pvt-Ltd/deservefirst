@@ -49,7 +49,7 @@ const forms = {
   },
   'general settings': {
     file: 'StoreProfileSettings', props: { profile, canManage: true },
-    field: 'settings.general.name', save: 'settings.general.save', actions: 'store-profile',
+    field: 'settings.general.name', save: 'bar', actions: 'store-identity',
   },
   policies: {
     file: 'PolicySettings', props: { policies: [policy('refund')], canManage: true },
@@ -141,6 +141,7 @@ for (const [name, form] of Object.entries(forms)) {
     lost(form.actions);
     if (form.save === 'submit') await submit();
     else if (form.save === 'form') await act(() => one('Page').primaryAction.onAction());
+    else if (form.save === 'bar') await act(() => one('ContextualSaveBar').saveAction.onAction());
     else await press(form.save);
     assert.equal(field(form.field).value, 'Typed');
     assert.ok(said().includes('cms.save.unreachable'), said());
@@ -178,13 +179,15 @@ test('store access: a password is never there again on a later visit, nor offere
   }
 });
 
-test('saving one card of General keeps what is typed in the others', async () => {
+test('General is one form: a save sends what was changed, and nothing else', async () => {
   await open(forms['general settings']);
   await act(() => field('settings.general.address.line1').onChange('New street'));
   await act(() => field('settings.general.phone').onChange('123'));
-  api(({ body }) => ({ ...profile, ...body }));
-  const address = all('Button', (props) => props.children === 'settings.general.save').at(-1);
-  await act(() => address.onClick());
+  let sent;
+  api(({ body }) => { sent = body; return { ...profile, ...body }; });
+  await act(() => one('ContextualSaveBar').saveAction.onAction());
+  assert.deepEqual(sent, { contactPhone: '123', address: { ...profile.address, line1: 'New street' } });
+  assert.equal(all('ContextualSaveBar').length, 0);
   assert.equal(field('settings.general.phone').value, '123');
 });
 

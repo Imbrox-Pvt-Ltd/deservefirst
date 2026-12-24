@@ -45,7 +45,7 @@ export default keepOpen(async function MenuDetail({
             canManage={rights.manage}
             locked={rights.locked}
             translations={translations}
-            languagesUrl={may('store.settings.read') ? settingsPaths.general(handle) : undefined}
+            languagesUrl={may('store.settings.read') ? settingsPaths.languages(handle) : undefined}
             unread={parts.unread}
           />
         }

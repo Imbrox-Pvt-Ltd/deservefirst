@@ -27,10 +27,11 @@ import {
   Box,
   Button,
   ButtonGroup,
-  Card,
-  Divider,
   InlineStack,
   Modal,
+  SettingsCard,
+  SettingsRow,
+  SettingsRows,
   Text,
   TextField,
   useTranslate,
@@ -94,24 +95,15 @@ export function DomainSettings({ handle, domains, platformHost, setUp = true }: 
   const primary = domains.find((domain) => domain.role === 'primary' && domain.status === 'verified');
 
   return (
-    <BlockStack gap="400">
+    <BlockStack gap="600">
       {error && (
         <Banner tone="critical" onDismiss={() => setError(null)}>
           {error}
         </Banner>
       )}
 
-      <Card>
+      <SettingsCard title={t('domains.title')} description={t(setUp ? 'domains.subtitle' : 'domains.error.notSetUp')}>
         <BlockStack form gap="300">
-          <BlockStack gap="100">
-            <Text as="h2" variant="headingMd">
-              {t('domains.title')}
-            </Text>
-            <Text as="p" tone="subdued" variant="bodySm">
-              {t(setUp ? 'domains.subtitle' : 'domains.error.notSetUp')}
-            </Text>
-          </BlockStack>
-
           {setUp ? <InlineStack gap="200" blockAlign="end">
             <Box width="100%">
               <TextField
@@ -140,38 +132,32 @@ export function DomainSettings({ handle, domains, platformHost, setUp = true }: 
             </Button>
           </InlineStack> : null}
         </BlockStack>
-      </Card>
+      </SettingsCard>
 
-      {platformHost ? (
-        <Card>
-          <BlockStack gap="300">
-            <BlockStack gap="100">
-              <Text as="h2" variant="headingMd">
-                {platformHost}
-              </Text>
-              <Text as="p" tone="subdued" variant="bodySm">
-                {/**
-                 * Said plainly, because it is the reassurance that makes somebody
-                 * willing to try the rest of this screen.
-                 */}
-                {primary ? t('domains.own.redirects', { host: primary.host }) : t('domains.own')}
-              </Text>
-            </BlockStack>
-          </BlockStack>
-        </Card>
-      ) : null}
-
-      {domains.map((domain) => (
-        <DomainCard
-          key={domain.id}
-          domain={domain}
-          finding={findings[domain.id]}
-          pending={pending}
-          onVerify={() => run(() => checkDomain(handle, domain.id), domain.id)}
-          onPrimary={() => run(() => makeDomainPrimary(handle, domain.id))}
-          onDisconnect={() => setLeaving(domain)}
-        />
-      ))}
+      <SettingsCard title={t('domains.list')}>
+        <SettingsRows>
+          {platformHost ? (
+            <SettingsRow
+              name={platformHost}
+              // The reassurance that makes somebody willing to try the rest of this screen.
+              line={primary ? t('domains.own.redirects', { host: primary.host }) : t('domains.own')}
+              end={primary ? undefined : <Badge tone="info">{t('domains.primary')}</Badge>}
+            />
+          ) : null}
+          {/* The primary first: it is the address people see. */}
+          {[...domains].sort((a, b) => Number(b.role === 'primary') - Number(a.role === 'primary')).map((domain) => (
+            <DomainRow
+              key={domain.id}
+              domain={domain}
+              finding={findings[domain.id]}
+              pending={pending}
+              onVerify={() => run(() => checkDomain(handle, domain.id), domain.id)}
+              onPrimary={() => run(() => makeDomainPrimary(handle, domain.id))}
+              onDisconnect={() => setLeaving(domain)}
+            />
+          ))}
+        </SettingsRows>
+      </SettingsCard>
 
       <Modal
         open={leaving !== null}
@@ -209,7 +195,7 @@ function effectOf(domain: DomainDto | null): string {
   return domain.role === 'primary' ? 'domains.disconnect.primary' : 'domains.disconnect.verified';
 }
 
-function DomainCard({
+function DomainRow({
   domain,
   finding,
   pending,
@@ -228,11 +214,12 @@ function DomainCard({
   const verified = domain.status === 'verified';
 
   return (
-    <Card>
+    <li className="df-setrow">
+      <div className="df-setrow__main">
       <BlockStack gap="300">
         <InlineStack align="space-between" blockAlign="center">
           <InlineStack gap="200" blockAlign="center">
-            <Text as="h3" variant="headingMd">
+            <Text as="h3" variant="headingSm">
               {domain.host}
             </Text>
             {domain.role === 'primary' && <Badge tone="info">{t('domains.primary')}</Badge>}
@@ -272,7 +259,8 @@ function DomainCard({
          * that verified once and shows nothing is impossible to re-create
          * without asking us what it used to say.
          */}
-        <Divider />
+        <details open={!verified}>
+        <summary>{t('domains.records')}</summary>
         <BlockStack gap="200">
           {domain.records.connectivity ? (
             <Text as="p" variant="bodySm" tone="subdued">
@@ -288,8 +276,10 @@ function DomainCard({
             </Text>
           )}
         </BlockStack>
+        </details>
       </BlockStack>
-    </Card>
+      </div>
+    </li>
   );
 }
 

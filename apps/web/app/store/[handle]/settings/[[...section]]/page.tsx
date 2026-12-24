@@ -48,6 +48,7 @@ import type { DomainDto } from '../../../../../components/DomainSettings';
 import type { PolicyDto } from '../../../../../components/PolicySettings';
 import type { LocationSettingsDto } from '../../../../../components/LocationSettings';
 import type { StaffMemberDto } from '../../../../../components/StaffSettings';
+import { roleAt, usersPath, type RolesOverview } from '../../../../../lib/roles';
 import type { StaffOverviewDto } from '../../../../../lib/staff-access';
 import type {
   ResolvedSettingDto,
@@ -66,17 +67,25 @@ const CHANGING = [
   'store.billing.approve', 'content.manage', 'content.publish', 'inventory.manage',
 ] as const;
 
+/** The address says `roles`; the list has them under Users. */
+const USERS: readonly string[] = ['organization-account', 'roles'];
+/** Inside Users every page is a screen of its own; the other sections are one each. */
+const screenKey = (section: readonly string[] = []): string =>
+  USERS.includes(section[0] ?? '') ? section.join('/') : (section[0] ?? 'general');
+
 export default keepOpen(async function SettingsPage({
   params,
 }: {
   params: Promise<{ handle: string; section?: string[] }>;
 }) {
   const { handle, section } = await params;
-  const active = section?.[0] ?? 'general';
+  const inUsers = USERS.includes(section?.[0] ?? '');
+  const asked = inUsers ? 'organization-account' : section?.[0];
 
   const read = await readSession();
-  // Keyed, so that one section never stands in for another.
-  const unread = (error: unknown) => <KeepScreen key={active} instead={<SessionUnreadable error={error} />} />;
+  // Keyed, so that one screen never stands in for another.
+  const key = screenKey(section);
+  const unread = (error: unknown) => <KeepScreen key={key} instead={<SessionUnreadable error={error} />} />;
   if (read.kind === 'failed') return unread(read.error);
   if (read.kind === 'signedOut') redirect(signInUrl());
   const { session } = read;
@@ -85,6 +94,11 @@ export default keepOpen(async function SettingsPage({
   // A handle this operator has no membership for is a 404 to them, not a
   // silent fallback to whichever store happens to be first.
   if (!store) redirect('/');
+  // Without a section it is the first this person has: what stands beside the list.
+  const active = asked
+    ?? (session.permissions.includes('store.settings.read') ? 'general' : undefined)
+    ?? settingsEntry(handle, session.permissions, availableModuleIds((await readModuleAccess().catch(() => null)) ?? []))?.split('/').at(-1)
+    ?? 'general';
 
   /** Set when something this screen is drawn from got no answer. */
   let unanswered: unknown = null;
@@ -206,6 +220,19 @@ export default keepOpen(async function SettingsPage({
     } catch (error) {
       staff = orNoList<typeof staff>([])(error);
     }
+  }
+
+  /** The roles, for somebody who may read the organisation's people; a refusal leaves them out. */
+  let roles: RolesOverview | null = null;
+  const inRoles = section?.[0] === 'roles';
+  if (active === 'organization-account' && session.permissions.includes('organization.users.read')) {
+    roles = await apiFetch<RolesOverview>('/auth/organization/roles').then(({ data }) => data, orNoList(null));
+  }
+  const roleView = inRoles && roles ? roleAt(section?.slice(1) ?? [], roles.roles) : undefined;
+  const canManageRoles = session.permissions.includes('organization.users.manage');
+  // A role that is gone, or one to write by somebody who may not: the list is where to look.
+  if (inRoles && !listUnanswered && (!roleView || (!roleView.role && !canManageRoles))) {
+    redirect(usersPath(handle));
   }
 
   if (active === 'organization-account') {
@@ -345,6 +372,11 @@ export default keepOpen(async function SettingsPage({
       policiesUnread={parts.unread.includes('policies')}
       staff={staff}
       staffOverview={staffOverview}
+      roles={roles}
+      roleView={roleView}
+      inviting={section?.[0] === 'organization-account' && section[1] === 'new' && staffOverview !== null}
+      canManageRoles={canManageRoles}
+      listFirst={!section?.length}
       viewerId={session.userId}
       locale={session.locale ?? 'en'}
       storeId={store.id}
@@ -367,6 +399,6 @@ export default keepOpen(async function SettingsPage({
   const whole = parts.unread.length === 0 && (!customData || Boolean(customData.fields && customData.contentTypes));
   const rights = whole ? CHANGING.filter((right) => session.permissions.includes(right)) : undefined;
   return unanswered || parts.unread.length > 0
-    ? <KeepScreen key={active} instead={screen} rights={rights} />
-    : <KeepScreen key={active} screen={screen} rights={rights} />;
-}, async ({ params }) => (await params).section?.[0] ?? 'general');
+    ? <KeepScreen key={key} instead={screen} rights={rights} />
+    : <KeepScreen key={key} screen={screen} rights={rights} />;
+}, async ({ params }) => screenKey((await params).section));
