@@ -42,8 +42,8 @@ for (const [method, status, reason, unanswered] of [
 }
 
 test('a name and what it is about are joined by the catalogue, not in English', () => {
-  assert.equal(FR['kit.colon'], ' :');
-  assert.equal(FR['kit.about'], '{name} : {value}');
+  assert.equal(FR['kit.colon'], '\u00a0:');
+  assert.equal(FR['kit.about'], '{name}\u00a0: {value}');
   const files = globSync(['apps/web/{app,components}/**/*.tsx', 'packages/ui/src/kit/**/*.tsx'], { cwd: ROOT.pathname })
     .filter((file) => !file.includes('.next'));
   assert.ok(files.length > 200);
