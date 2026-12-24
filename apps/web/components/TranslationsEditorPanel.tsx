@@ -36,6 +36,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ProductTranslationsDto } from '../lib/types';
 import type { ActionResult } from '../app/actions/products';
 import { ImageChooser } from './content/ImageChooser';
+import { chooseVideo } from './content/VideoChooser';
 import { useLanguageName } from './LanguageNames';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
@@ -279,6 +280,7 @@ export function TranslationsEditorPanel({
         {...shared}
         labelHidden
         renderImagePicker={({ onSelect, onClose }) => <ImageChooser onSelect={onSelect} onClose={onClose} />}
+        renderVideoPicker={chooseVideo}
       />
     );
   };

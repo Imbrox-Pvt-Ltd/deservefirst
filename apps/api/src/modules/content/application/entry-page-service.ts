@@ -16,6 +16,7 @@ import {
 } from '@deservefirst/contracts';
 
 import {
+  mayPublish,
   readSeo,
   readTranslations,
   writeSeo,
@@ -141,8 +142,10 @@ export class EntryPageService {
     });
 
     const was = before.handle?.value.trim() ?? '';
-    const now = values.handle ?? was;
-    if (was !== '' && now !== '' && was !== now && publishesPages(definition.settings)) {
+    // What is kept, not what was sent: one sent back as it was read gives way to a newer one.
+    const now = saved.entries.find(({ field }) => field === 'handle')?.value.trim() ?? '';
+    // A redirect is public, whoever's draft it is for.
+    if (mayPublish(actor) && was !== '' && now !== '' && was !== now && publishesPages(definition.settings)) {
       const at = (handle: string) => `/${locale.trim().toLowerCase()}${entryPath(definition.settings.address!, handle)}`;
       await this.recordRedirect(at(was), at(now));
     }
