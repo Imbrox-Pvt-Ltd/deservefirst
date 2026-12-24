@@ -312,7 +312,6 @@ export const FR: Catalogue = {
     'Une boutique privée est fermée aux visiteurs, mais toute personne qui a l’adresse d’un fichier peut ouvrir ce fichier. Ne téléversez rien qui doive rester secret.',
   'access.open': 'Ouvrir la boutique',
   'access.close': 'Rendre privée',
-  'access.save': 'Enregistrer le mot de passe et le message',
   'access.password.set': 'Mot de passe',
   'access.password.change': 'Nouveau mot de passe',
   'access.password.help':

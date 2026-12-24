@@ -26,6 +26,7 @@ import { useState, type ReactNode } from 'react';
 import { saveOnlineStorePreferences } from '../app/actions/online-store-preferences';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
+import { SharedSave, usePartToSave } from './shared-save';
 
 const TITLE_MAX = 70;
 const DESCRIPTION_MAX = 320;
@@ -45,7 +46,7 @@ export interface OnlineStorePreferencesProps {
   };
   /** Pictures from the store's own library that sharing services can draw. */
   readonly images: readonly { readonly id: string; readonly name: string; readonly url: string }[];
-  /** Who can see the store, drawn first. It saves by itself. */
+  /** Who can see the store, drawn first. Its fields are saved with the page's. */
   readonly access?: ReactNode;
 }
 
@@ -53,7 +54,7 @@ export function OnlineStorePreferences({
   handle,
   preferences,
   images,
-  access,
+  access: accessCard,
 }: OnlineStorePreferencesProps) {
   const t = useTranslate();
   const router = useRouter();
@@ -74,6 +75,12 @@ export function OnlineStorePreferences({
 
   const save = () =>
     startTransition(async () => {
+      setNotice(null);
+      const taken = access.dirty ? await access.part.current?.save() : true;
+      if (!dirty) {
+        if (taken) toast(t('state.saved'));
+        return;
+      }
       const result = await saveOnlineStorePreferences(handle, {
         homeTitle: title,
         homeDescription: description,
@@ -86,21 +93,23 @@ export function OnlineStorePreferences({
         );
         return;
       }
-      setNotice(null);
-      toast(t('state.saved'));
+      // Said only of the whole: what was refused above stands there with its reason.
+      if (taken) toast(t('state.saved'));
       router.refresh();
     });
+  const access = usePartToSave(save);
 
   const discard = () => {
     setTitle(preferences.homeTitle ?? '');
     setDescription(preferences.homeDescription ?? '');
     setImage(preferences.socialImage);
     setNotice(null);
+    access.part.current?.discard();
   };
 
   return (
     <Page title={t('preferences.page.title')} narrowWidth>
-      {dirty ? (
+      {dirty || access.dirty ? (
         <ContextualSaveBar
           saveAction={{ onAction: save, formId: 'home-listing', loading: pending, disabled: pending }}
           discardAction={{ onAction: discard }}
@@ -113,7 +122,7 @@ export function OnlineStorePreferences({
           </Banner>
         ) : null}
 
-        {access}
+        <SharedSave value={access.bar}>{accessCard}</SharedSave>
 
         <Card title={t('preferences.sharing.heading')} description={t('preferences.home.help')}>
           <BlockStack form="home-listing" gap="300">

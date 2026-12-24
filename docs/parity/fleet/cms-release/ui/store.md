@@ -31,7 +31,7 @@ Size: S1 broken, S2 clearly different, S3 detail. Who: store unless named.
 | E18 | Editor | The browser's tab names the screen | Only the brand | S3 | repaired |
 | E19 | Editor | V The editor's window holds nothing else [measure, section 6] | Account notices above it | S2 | repaired: they stay on every other page |
 | P1 | Preferences | V Store access; Social sharing image and SEO in one group: title, description, image [preferences] | Two cards with other headings | S2 | repaired |
-| P2 | Preferences | V One floating save bar [measure, 5.6] | Save at the top right | S2 | repaired; password and message keep a button of their own, because the change closes or opens the store by itself |
+| P2 | Preferences | V One floating save bar for the page [measure, 5.6] | Save at the top right; the password and message with a button of their own | S2 | repaired: one bar saves and discards both. Opening and closing the store ask first, by themselves |
 
 ## Left out
 

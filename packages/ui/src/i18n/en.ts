@@ -421,7 +421,6 @@ export const EN: Catalogue = {
     'A private store is closed to visitors, but anyone who has a file’s own address can open that file. Do not upload anything that must stay secret.',
   'access.open': 'Open store',
   'access.close': 'Make private',
-  'access.save': 'Save password and message',
   'access.password.set': 'Password',
   'access.password.change': 'New password',
   'access.password.help':

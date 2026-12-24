@@ -5,8 +5,9 @@
  * Opening the store to everybody or making it private, and what a private
  * store asks and tells its visitors.
  *
- * Its buttons save by themselves, apart from the page's own Save: changing who
- * can see the whole store must never happen along with a home page title.
+ * Opening and closing save by themselves, after a question: that must never
+ * happen along with a home page title. The password and the message are fields
+ * like the others and are saved by the page's one bar.
  * Layer: web.
  */
 
@@ -20,6 +21,7 @@ import {
   Modal,
   Text,
   TextField,
+  toast,
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
@@ -29,6 +31,7 @@ import { saveStoreAccess } from '../app/actions/store-access';
 import type { StoreAccessDto } from '../lib/store-access';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
+import { useSharedSave } from './shared-save';
 
 const PASSWORD_MAX = 100;
 const MESSAGE_MAX = 1000;
@@ -66,11 +69,12 @@ export function StoreAccess({
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState(access.message ?? '');
   const [asking, setAsking] = useState<keyof typeof QUESTIONS | null>(null);
-  const [notice, setNotice] = useState<{ tone: 'success' | 'critical'; text: string } | null>(null);
+  /** Why it was not saved. */
+  const [notice, setNotice] = useState<string | null>(null);
   const [pending, startTransition] = useFormWork((text) => {
     // The sentence is on the page, under the question that was just answered.
     setAsking(null);
-    setNotice({ tone: 'critical', text });
+    setNotice(text);
   });
 
   const isOpen = access.state === 'open';
@@ -81,23 +85,23 @@ export function StoreAccess({
   // written nowhere a later visit to the page could bring it back from.
   useUnsavedChanges(dirty);
 
+  const send = async (change: Change): Promise<boolean> => {
+    const result = await saveStoreAccess(handle, { ...change, expectedVersion: access.version });
+    if (!result.ok) {
+      setNotice(result.reason ? t(result.reason, result.params ?? {}) : (result.error ?? t('state.saveFailed')));
+      return false;
+    }
+    setNotice(null);
+    if (change.password !== undefined) setPassword('');
+    router.refresh();
+    return true;
+  };
+
   const save = (change: Change, done: string) =>
     startTransition(async () => {
-      const result = await saveStoreAccess(handle, { ...change, expectedVersion: access.version });
+      const taken = await send(change);
       setAsking(null);
-      setNotice(
-        result.ok
-          ? { tone: 'success', text: t(done) }
-          : {
-              tone: 'critical',
-              text: result.reason
-                ? t(result.reason, result.params ?? {})
-                : (result.error ?? t('state.saveFailed')),
-            },
-      );
-      if (!result.ok) return;
-      if (change.password !== undefined) setPassword('');
-      router.refresh();
+      if (taken) toast(t(done));
     });
 
   // Whatever is typed goes with it, so closing a store never leaves behind the
@@ -106,6 +110,15 @@ export function StoreAccess({
     ...(password === '' ? {} : { password }),
     ...(newMessage ? { message } : {}),
   };
+
+  const submit = useSharedSave(dirty, {
+    save: () => send(typed),
+    discard: () => {
+      setPassword('');
+      setMessage(access.message ?? '');
+      setNotice(null);
+    },
+  });
 
   return (
     <div id="store-access" style={{ scrollMarginTop: 80 }}>
@@ -119,8 +132,8 @@ export function StoreAccess({
       >
         <BlockStack gap="400">
           {notice ? (
-            <Banner tone={notice.tone} onDismiss={() => setNotice(null)}>
-              <Text as="p">{notice.text}</Text>
+            <Banner tone="critical" onDismiss={() => setNotice(null)}>
+              <Text as="p">{notice}</Text>
             </Banner>
           ) : null}
 
@@ -153,7 +166,7 @@ export function StoreAccess({
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              if (dirty && !pending) save(typed, 'state.saved');
+              if (dirty && !pending) submit();
             }}
           >
             <BlockStack gap="300">
@@ -175,11 +188,8 @@ export function StoreAccess({
                 onChange={setMessage}
                 helpText={t('access.message.help')}
               />
-              <InlineStack gap="200">
-                <Button submit loading={pending} disabled={!dirty || pending}>
-                  {t('access.save')}
-                </Button>
-                {access.hasPassword ? (
+              {access.hasPassword ? (
+                <InlineStack>
                   <Button
                     variant="tertiary"
                     disabled={pending}
@@ -187,8 +197,8 @@ export function StoreAccess({
                   >
                     {t('access.password.remove')}
                   </Button>
-                ) : null}
-              </InlineStack>
+                </InlineStack>
+              ) : null}
             </BlockStack>
           </form>
         </BlockStack>
