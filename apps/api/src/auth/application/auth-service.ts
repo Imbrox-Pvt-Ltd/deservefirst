@@ -37,10 +37,10 @@ import {
   type User,
   needsRehash,
   normalizeEmail,
+  ownerIsTold,
   REFRESH_TOKEN_TTL_SECONDS,
   SignupClosedError,
   tokensMatch,
-  totpStepOf,
   verifyPassword,
 } from '../domain';
 
@@ -51,7 +51,6 @@ export interface IdentityRepository {
   membershipsFor(userId: UserId): Promise<readonly (Membership & { store: Store })[]>;
   permissionsFor(userId: UserId, storeId: StoreId): Promise<readonly string[]>;
   roleKeysFor(userId: UserId, storeId: StoreId): Promise<readonly string[]>;
-  mfaSecretFor(userId: UserId): Promise<string | null>;
 }
 
 export interface SessionRepository {
@@ -84,22 +83,35 @@ export interface LoginFlowRepository {
     to: LoginFlow,
     checked: { readonly hash: string; readonly rehashed: string | null },
   ): Promise<'passed' | 'changed' | 'moved'>;
-  /** Spends the code and moves the flow on, both or neither. */
-  passSecondFactor(from: LoginFlow, to: LoginFlow, factor: SecondFactor): Promise<SecondFactorOutcome>;
+  /** Takes one of the attempts a flow has, before anything is checked. False when none is left. */
+  takeAttempt(flow: LoginFlow): Promise<boolean>;
+  /**
+   * Checks a code, and spends it and moves the flow on, or counts it as wrong.
+   * One at a time for one person, however many arrive at once.
+   */
+  weighSecondFactor(
+    from: LoginFlow,
+    to: LoginFlow,
+    given: SecondFactorCode,
+    at: Date,
+  ): Promise<SecondFactorOutcome>;
   /** Finishes the flow and opens its session, both or neither. */
   openSession(from: LoginFlow, session: Session): Promise<boolean>;
-  recordAttempt(rid: string): Promise<void>;
 }
 
-/** A correct authenticator code, or a recovery code still to be looked for. */
-export type SecondFactor =
-  | { readonly kind: 'authenticator'; readonly secret: string; readonly step: number }
-  | { readonly kind: 'recovery'; readonly code: string };
+export interface SecondFactorCode {
+  readonly kind: 'authenticator' | 'recovery';
+  readonly code: string;
+}
 
 export type SecondFactorOutcome =
   | { readonly outcome: 'passed'; readonly recoveryCodesLeft: number | null }
-  /** `spent`: not this one, or not any more. `moved`: the flow was not waiting. */
-  | { readonly outcome: 'spent' | 'moved' };
+  /** `used`: right, and used already. The count is the account's; a recovery code has none. */
+  | { readonly outcome: 'wrong' | 'used'; readonly wrongCodes: number | null }
+  /** Not looked at: too many wrong ones before it. */
+  | { readonly outcome: 'paused'; readonly until: Date }
+  /** The flow was not waiting for it, or not any more. */
+  | { readonly outcome: 'moved' };
 
 export interface AuthPorts {
   newId(): string;
@@ -114,6 +126,8 @@ export interface AuthPorts {
     severity: 'info' | 'warning' | 'critical';
     metadata: Record<string, unknown>;
   }): Promise<void>;
+  /** Writes to somebody whose password is known to whoever is guessing their codes. */
+  warnOfGuesses(userId: UserId): Promise<void>;
 }
 
 export interface DeviceInfo {
@@ -133,6 +147,7 @@ export class AuthenticationError extends Error {
     detail: string,
     /** The catalogue key, for the refusals a sign-in form shows. */
     readonly reason?: string,
+    readonly params?: Readonly<Record<string, string | number>>,
   ) {
     super(detail);
     this.name = 'AuthenticationError';
@@ -331,12 +346,12 @@ export class AuthService {
     const email = normalizeEmail(input.email);
     const user = await this.identity.findUserByEmail(email);
 
+    if (!(await this.flows.takeAttempt(flow))) throw alreadyAnswered(flow.rid);
     AuthService.nobodysHash ??= hashPassword(generateToken(32));
     const matches = await verifyPassword(input.password, user?.passwordHash ?? (await AuthService.nobodysHash));
     const passwordOk = user?.passwordHash != null && matches;
 
     const refuse = async (): Promise<never> => {
-      await this.flows.recordAttempt(flow.rid);
       await this.ports.audit({
         action: 'auth.login.failed',
         userId: user?.id ?? null,
@@ -374,30 +389,34 @@ export class AuthService {
     assertAdvance('mfa', 'store-select', flow.rid);
     const updated: LoginFlow = { ...flow, step: 'store-select' };
 
-    let factor: SecondFactor | null = null;
-    if (input.useRecoveryCode) {
-      factor = { kind: 'recovery', code: input.code };
-    } else {
-      const secret = await this.identity.mfaSecretFor(flow.userId);
-      const step = secret ? totpStepOf(secret, input.code, this.ports.now().getTime()) : null;
-      if (secret && step !== null) factor = { kind: 'authenticator', secret, step };
-    }
+    const at = this.ports.now();
+    const kind = input.useRecoveryCode ? 'recovery' : 'authenticator';
+    const result = await this.flows.weighSecondFactor(flow, updated, { kind, code: input.code }, at);
+    if (result.outcome === 'moved') throw alreadyAnswered(flow.rid);
 
-    const result = factor && (await this.flows.passSecondFactor(flow, updated, factor));
-    if (result?.outcome === 'moved') throw alreadyAnswered(flow.rid);
-
-    if (result?.outcome !== 'passed') {
-      await this.flows.recordAttempt(flow.rid);
+    if (result.outcome !== 'passed') {
       await this.ports.audit({
-        action: 'auth.mfa.failed',
+        action: result.outcome === 'paused' ? 'auth.mfa.paused' : 'auth.mfa.failed',
         userId: flow.userId,
         storeId: null,
         severity: 'warning',
         metadata: { rid: flow.rid },
       });
+    }
+    if (result.outcome === 'paused') {
+      const minutes = Math.max(1, Math.ceil((result.until.getTime() - at.getTime()) / 60_000));
+      throw new AuthenticationError(
+        `Too many wrong codes for this account. No code is checked for another ${minutes} min. ` +
+          'A recovery code works now, and so does a new code after a password reset.',
+        'auth.error.codesPaused',
+        { minutes },
+      );
+    }
+    if (result.outcome !== 'passed') {
+      if (result.wrongCodes !== null && ownerIsTold(result.wrongCodes)) await this.ports.warnOfGuesses(flow.userId);
       // A correct code that was used already: whoever has just turned two-step
       // on meets this, and "not valid" would tell them their app is wrong.
-      if (factor?.kind === 'authenticator') {
+      if (result.outcome === 'used') {
         throw new AuthenticationError(
           'That code has been used. Wait for the next one in your app.',
           'auth.error.codeUsed',
