@@ -187,6 +187,8 @@ export function NewTypeForm({
               errorFor={(setting) => errorAt(settingPlace(setting))}
             />
           </BlockStack>
+          {/* The save bar is outside the form; without a button of its own, Enter would do nothing. */}
+          <button type="submit" hidden />
         </form>
       </SaveFrame>
     </Page>

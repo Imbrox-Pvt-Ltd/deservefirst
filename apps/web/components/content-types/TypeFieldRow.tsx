@@ -102,14 +102,16 @@ export function TypeFieldRow({
               </div>
             ) : null}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-              <Button
-                pressed={field.required}
-                disabled={disabled || (locked && !saved)}
-                accessibilityLabel={about(t('metaobject.field.required'))}
-                onClick={() => onChange({ required: !field.required })}
-              >
-                *
-              </Button>
+              <span title={t('metaobject.field.required')}>
+                <Button
+                  pressed={field.required}
+                  disabled={disabled || (locked && !saved)}
+                  accessibilityLabel={about(t('metaobject.field.required'))}
+                  onClick={() => onChange({ required: !field.required })}
+                >
+                  *
+                </Button>
+              </span>
               <Button icon="edit" variant="tertiary" accessibilityLabel={about(t('contentType.field.rules'))} pressed={open} onClick={() => setAsked(!open)} />
               <Button icon="delete" variant="tertiary" disabled={fixed || count < 2} accessibilityLabel={t('customField.entry.remove', { name })} onClick={onRemove} />
             </div>

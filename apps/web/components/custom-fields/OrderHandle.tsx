@@ -12,7 +12,7 @@
 
 import { useEffect, useRef } from 'react';
 
-import { useTranslate } from '@deservefirst/ui';
+import { Icon, useTranslate } from '@deservefirst/ui';
 
 export function OrderHandle({ name, at, count, disabled, onMove, onOver }: {
   readonly name: string;
@@ -67,9 +67,7 @@ export function OrderHandle({ name, at, count, disabled, onMove, onOver }: {
       }}
       onPointerCancel={() => onOver(null)}
     >
-      <svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden>
-        {[3, 8, 13].flatMap((y) => [3, 9].map((x) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.4" />))}
-      </svg>
+      <Icon name="drag" />
     </button>
   );
 }

@@ -34,7 +34,7 @@ export function EntryStatusCard({ value, onChange, settings, clock, disabled, er
   const [asking, setAsking] = useState(false);
   const status = entryStatusOf(value);
   const date = formatStoreTime(instantFromStoreTime(value.at, clock.timeZone), { ...clock, withTime: true }) ?? value.at;
-  const reach = publishesPages(settings) ? 'pages' : settings.onStorefront ? 'themes' : 'private';
+  const reach = t(`metaobject.status.reach.${publishesPages(settings) ? 'pages' : settings.onStorefront ? 'themes' : 'private'}`);
 
   return (
     <Card>
@@ -44,7 +44,7 @@ export function EntryStatusCard({ value, onChange, settings, clock, disabled, er
           value={status}
           disabled={disabled}
           error={error}
-          helpText={t(`metaobject.status.reach.${reach}`)}
+          helpText={reach}
           onChange={(next) => next !== status && onChange({ state: next === 'published' ? 'visible' : 'hidden', at: '' })}
           options={(['published', 'draft', ...(status === 'scheduled' ? ['scheduled'] : [])] as const)
             .map((one) => ({ value: one, label: t(`metaobject.status.${one}`) }))}
