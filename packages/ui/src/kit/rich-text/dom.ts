@@ -131,6 +131,15 @@ export function withBracket(
   operate: (bracket: Bracket) => void,
 ): Range {
   const document = root.ownerDocument;
+  // Firefox puts the caret beside the empty line it was asked to enter.
+  if (range.collapsed && range.startContainer === root) {
+    const beside = [root.childNodes[range.startOffset], root.childNodes[range.startOffset - 1]]
+      .find((node) => isElement(node ?? null) && PLAIN_BLOCKS.has((node as Element).tagName) && isEmptyBlock(node as Element));
+    if (beside) {
+      range = document.createRange();
+      range.setStart(beside, 0);
+    }
+  }
   const marker = (): HTMLElement => {
     const element = document.createElement('span');
     element.setAttribute(MARKER, '');
@@ -729,16 +738,14 @@ export function insertHtml(root: HTMLElement, range: Range, html: string): Range
     while (isElement(target) && !isEmbed(target) && target.tagName !== 'TABLE' && isBlockLike(target.lastChild)) {
       target = target.lastChild as Node;
     }
-    const holdsText = isElement(target) && BLOCK_TAGS.has(target.tagName) && !isEmptyBlock(target);
-    // A list, a table or another video has no place for a caret at its start.
-    const next = tail.nextElementSibling;
-    const nextLine = next && PLAIN_BLOCKS.has(next.tagName) && !next.querySelector(`[${EMBED_ATTRIBUTE}]`) ? next : null;
-    if (isEmptyBlock(tail) && (nextLine || holdsText)) {
-      if (holdsText) (target as HTMLElement).append(start, end);
-      else nextLine!.prepend(start, end);
+    // Behind a video it does not: engines disagree on where a caret there would type.
+    const holdsText =
+      isElement(target) && BLOCK_TAGS.has(target.tagName) && !isEmptyBlock(target) && !isEmbed(target.lastChild);
+    if (isEmptyBlock(tail) && holdsText) {
+      (target as HTMLElement).append(start, end);
       tail.remove();
     } else {
-      // Left only to type into; it is not content until used.
+      // Left only to type into, before the next text too; it is not content until used.
       if (isEmptyBlock(tail)) tail.setAttribute(TAIL_ATTRIBUTE, '');
       fill(tail);
     }

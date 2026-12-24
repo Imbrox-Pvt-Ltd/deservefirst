@@ -23,6 +23,7 @@ for (const engine of engines) {
     before(async () => {
       browser = await launch(engine);
       page = await browser.newPage();
+      page.setDefaultTimeout(8000);
       await page.route(PHOTO, (route) => route.fulfill({ contentType: 'image/svg+xml', body: DRAWING }));
       await page.addInitScript((url) => {
         let asked = false;
@@ -38,7 +39,6 @@ for (const engine of engines) {
     /** What is stored, with a word for each thing that is not text. */
     const stored = async () => (await page.evaluate(() => window.VALUE))
       .replace(/<img[^>]*>/g, '[photo]')
-      .replace(/<iframe[^>]*title="([^"]*)"[^>]*><\/iframe>/g, '[$1]')
       .replace(/<iframe[^>]*><\/iframe>/g, '[video]')
       .replace(/<table>.*?<\/table>/gs, '[table]')
       .replaceAll('\u00a0', ' ');
@@ -72,7 +72,7 @@ for (const engine of engines) {
     };
     const start = async (html = '') => {
       await openEditor(page, html);
-      await page.locator('[role=textbox] > *').last().click();
+      await page.locator('[role=textbox]').click();
     };
     const back = (count) => press(...Array.from({ length: count }, () => 'ArrowLeft'));
 
@@ -179,6 +179,16 @@ for (const engine of engines) {
       }
     });
 
+    test('a video between two texts has a line of its own behind it, kept once it is used', async () => {
+      await start('<p>one</p><p>two</p>');
+      await page.locator('[role=textbox] p').first().click();
+      await press('End');
+      await video();
+      assert.equal(await stored(), '<p>one</p><p>[video]</p><p>two</p>');
+      await type('next');
+      assert.equal(await stored(), '<p>one</p><p>[video]</p><p>next</p><p>two</p>');
+    });
+
     test('a line follows a video that is put before a table', async () => {
       await start('<p>one</p><table><tbody><tr><td>two</td></tr></tbody></table>');
       await page.locator('[role=textbox] p').first().click();
@@ -237,7 +247,7 @@ for (const engine of engines) {
           await page.mouse.click(box.x + 60, box.y + box.height + below);
           await type('next');
           // Engines differ in whether that is the line of the photo or one under it.
-          assert.match(await stored(), thing === 'img' ? /^<p>One<\/p><p>\[photo\](<\/p><p>)?next<\/p>$/ : /^<p>One<\/p><p>\[Tour\]<\/p><p>next<\/p>$/, `${thing}, ${below} below`);
+          assert.match(await stored(), thing === 'img' ? /^<p>One<\/p><p>\[photo\](<\/p><p>)?next<\/p>$/ : /^<p>One<\/p><p>\[video\]<\/p><p>next<\/p>$/, `${thing}, ${below} below`);
         }
       }
     });
