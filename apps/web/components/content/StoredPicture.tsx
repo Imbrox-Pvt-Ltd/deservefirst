@@ -6,6 +6,7 @@
  *
  * The file may have been deleted since. Readers see nothing in its place, so
  * the writer is told, and the record keeps naming it until they change that.
+ * A list leaves the place empty, as it does for a record without a picture.
  * Layer: web.
  */
 
@@ -17,7 +18,7 @@ export function StoredPicture({ src, alt, style, small = false }: {
   readonly src: string;
   readonly alt: string;
   readonly style?: CSSProperties;
-  /** In a list there is no room for the sentence: it is read out and shown on hover. */
+  /** In a list there is no room for the sentence, so nothing is drawn at all. */
   readonly small?: boolean;
 }) {
   const t = useTranslate();
@@ -26,19 +27,18 @@ export function StoredPicture({ src, alt, style, small = false }: {
 
   // It may have failed before this screen was listening.
   useEffect(() => {
-    // One that waits to be scrolled to may call itself complete.
-    if (!small && picture.current?.complete && picture.current.naturalWidth === 0) setMissing(src);
+    if (!picture.current?.complete || picture.current.naturalWidth > 0) return;
+    if (!small) return setMissing(src);
+    // One that waits to be scrolled to may call itself complete, so it is asked for once more.
+    const again = new Image();
+    again.onerror = () => setMissing(src);
+    again.src = src;
+    return () => { again.onerror = null; };
   }, [src, small]);
 
   if (missing === src) {
+    if (small) return null;
     const words = `${t('richtext.image.missing')} ${t('richtext.image.missing.readers')}`;
-    if (small) {
-      return (
-        <span role="img" aria-label={words} title={words} style={{ ...style, display: 'grid', placeItems: 'center', border: '1px dashed currentColor', boxSizing: 'border-box', opacity: 0.6 }}>
-          ?
-        </span>
-      );
-    }
     return (
       <div role="status" data-missing-picture style={{ padding: 16, border: '1px dashed currentColor', borderRadius: 8 }}>
         <Text as="p" variant="bodySm">{words}</Text>
