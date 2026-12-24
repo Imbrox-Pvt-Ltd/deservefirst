@@ -46,7 +46,8 @@ export function useAuthForm(onRetryable?: () => void) {
       if (no.retry) onRetryable?.();
       // Finished in another tab, expired, or tried too often: this form can do
       // nothing more, and its page knows where to go instead.
-      if (no.error === 'auth.error.startAgain') router.refresh();
+      // The same when what the page showed about the account has changed since.
+      if (['auth.error.startAgain', 'auth.choice.needed', 'auth.choice.answered'].includes(no.error)) router.refresh();
       return null;
     },
     /** Something this screen can see is wrong before asking anybody. */

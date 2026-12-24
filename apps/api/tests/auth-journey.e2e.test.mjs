@@ -350,7 +350,8 @@ describe('two-step authentication', () => {
 
     const second = await post('/auth/login', {
       rid: body.data.rid,
-      code: generateTotp(begin.data.secret),
+      // The next one: the code that turned two-step on has been used.
+      code: generateTotp(begin.data.secret, Date.now() + 30_000),
     });
     const done = await second.json();
     assert.deepEqual(done.errors, [], JSON.stringify(done.errors));

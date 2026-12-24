@@ -7,12 +7,20 @@
  * Layer: tests.
  */
 
+import { settlementOf } from '../../../dist/auth/domain/address-proof.js';
+
 export const WRITE = ['store.read', 'content.read', 'content.manage'];
 export const PUBLISH = [...WRITE, 'content.publish'];
 export const RUN_STORE = [...PUBLISH, 'store.staff.manage'];
 export const RUN_EVERYTHING = [...RUN_STORE, 'organization.users.read', 'organization.users.manage'];
 
 export const isOrganizationOnly = (key) => key.startsWith('organization.');
+
+const standingOf = (user) => ({
+  status: user.status ?? 'active',
+  emailConfirmed: Boolean(user.confirmed),
+  hasPassword: Boolean(user.password),
+});
 
 /** `ada` manages everything, `sam` only the US store; `gil` writes there. */
 export function staffMemory(over = {}) {
@@ -22,9 +30,9 @@ export function staffMemory(over = {}) {
       { id: 'in', name: 'Acme India' },
     ],
     users: [
-      { id: 'ada', email: 'ada@acme.test', name: 'Ada', password: 'hashed' },
-      { id: 'sam', email: 'sam@acme.test', name: 'Sam', password: 'hashed' },
-      { id: 'gil', email: 'gil@acme.test', name: null, password: 'hashed' },
+      { id: 'ada', email: 'ada@acme.test', name: 'Ada', password: 'hashed', confirmed: true },
+      { id: 'sam', email: 'sam@acme.test', name: 'Sam', password: 'hashed', confirmed: true },
+      { id: 'gil', email: 'gil@acme.test', name: null, password: 'hashed', confirmed: true },
     ],
     roles: [
       { id: 'owner', name: 'Organization owner', preset: null, system: true, permissions: RUN_EVERYTHING },
@@ -103,7 +111,7 @@ export function staffMemory(over = {}) {
     },
     accountFor: async (email) => state.users.find((user) => user.email === email) ?? null,
     createAccount: async (email) => {
-      const user = { id: newId(), email, name: null, password: null };
+      const user = { id: newId(), email, name: null, password: null, status: 'invited' };
       state.users.push(user);
       return user;
     },
@@ -112,8 +120,13 @@ export function staffMemory(over = {}) {
     invitations: async () =>
       state.memberships
         .filter((m) => m.status === 'pending' || m.status === 'undelivered')
+        // One invitation may open several stores: one entry, as the database gives it.
+        .filter((m, index, all) => all.findIndex((other) => other.link === m.link && other.userId === m.userId) === index)
         .map((m) => ({
-          membershipId: m.id, userId: m.userId, status: m.status, storeIds: [m.storeId], wholeOrganization: false,
+          membershipId: m.id, userId: m.userId, status: m.status, wholeOrganization: false,
+          storeIds: state.memberships
+            .filter((other) => other.link === m.link && other.userId === m.userId && other.status === m.status)
+            .map((other) => other.storeId),
           roleId: state.assignments.find((entry) => entry.userId === m.userId)?.roleId ?? null,
         })),
     closeInvitation: async (membershipId, as = 'revoked') => {
@@ -140,17 +153,39 @@ export function staffMemory(over = {}) {
       for (const seat of seats) seat.status = 'active';
       return seats.length;
     },
-    completeAccount: async (userId, account) => {
+    // The rule is the domain's; the tables behind it are held over HTTP.
+    settleAccount: async (userId, given, _at, choice = null) => {
       const user = state.users.find((entry) => entry.id === userId);
-      user.password = account.passwordHash;
-      user.name = [account.firstName, account.lastName].filter(Boolean).join(' ') || null;
-      user.locale = account.locale;
+      if (!user || user.status === 'closed') return null;
+      const standing = standingOf(user);
+      const settlement = settlementOf(standing, choice, Boolean(user.holds));
+      const same = { userId, replaced: false, kept: settlement === 'keep', toReview: settlement === 'keep' };
+      if (settlement === 'confirmed' && standing.hasPassword && standing.emailConfirmed) return same;
+      if (!given) return null;
+      const replaced = settlement === 'fresh';
+      const theirs = replaced ? { id: newId(), email: user.email } : user;
+      if (replaced) {
+        Object.assign(user, { status: 'closed', email: `${user.id}@unconfirmed.invalid`, password: null });
+        state.users.push(theirs);
+        for (const seat of state.memberships) {
+          if (seat.userId === userId && seat.status === 'pending') seat.userId = theirs.id;
+        }
+        state.tokens = state.tokens.map((token) => (token.userId === userId ? { ...token, userId: theirs.id } : token));
+        for (const entry of state.assignments) if (entry.userId === userId) entry.userId = theirs.id;
+      }
+      Object.assign(theirs, {
+        status: 'active', confirmed: true, password: given.passwordHash, locale: given.locale,
+        name: [given.firstName, given.lastName].filter(Boolean).join(' ') || null,
+      });
+      return { ...same, userId: theirs.id, replaced };
     },
   };
 
   const storage = {
     records: () => records,
     exclusively: (_organizationId, body) => body(records),
+    standingOf: async (userId) => standingOf(state.users.find((user) => user.id === userId)),
+    heldBy: async (userId) => state.users.find((user) => user.id === userId)?.holds ?? null,
     invitationOf: async (token) => {
       const seats = state.memberships.filter((m) => m.link === token.id);
       if (seats.length === 0) return null;

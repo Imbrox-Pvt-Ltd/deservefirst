@@ -248,6 +248,8 @@ test('it does not start half-configured', { skip: SKIP }, async () => {
   for (const [change, says] of [
     [{ SESSION_SECRET: '' }, /SESSION_SECRET is not set/],
     [{ SESSION_SECRET: 'development-secret-not-for-production' }, /SESSION_SECRET is not set/],
+    [{ SESSION_SECRET: 'abc' }, /SESSION_SECRET is too easy to guess[\s\S]*openssl rand -hex 32/],
+    [{ SESSION_SECRET: 'change-me-to-a-secret-key' }, /SESSION_SECRET is too easy to guess/],
     [{ MAIL_TRANSPORT: '' }, /Email is not configured/],
     [{ MAIL_TRANSPORT: 'memory' }, /Email is not configured/],
     [{ NODE_ENV: '', SESSION_SECRET: '' }, /SESSION_SECRET is not set/],

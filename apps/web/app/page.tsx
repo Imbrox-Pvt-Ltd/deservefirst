@@ -10,6 +10,7 @@
 
 import { redirect } from 'next/navigation';
 
+import { AccountNotices, hasPausedAccess } from '../components/account/AccountNotices';
 import { NoStores } from '../components/stores/NoStores';
 import { StorePicker } from '../components/StorePicker';
 import { safeReturnPath, signInUrl, storeHandleOf } from '../lib/auth-entry';
@@ -48,7 +49,11 @@ export default async function StoreEntry({
    * "Choose a store" above nothing.
    */
   const operator = session.permissions.some((permission) => permission.startsWith('platform.'));
-  if (session.stores.length === 0) return <NoStores operator={operator} />;
+  if (session.stores.length === 0) {
+    return (
+      <NoStores operator={operator} paused={await hasPausedAccess()} notice={<AccountNotices inCard />} />
+    );
+  }
 
   // One store means no choice worth making. Through /enter, so the session is
   // scoped on the way — going straight to /store/{handle} arrives unscoped.
@@ -61,13 +66,16 @@ export default async function StoreEntry({
   }
 
   return (
-    <StorePicker
-      stores={session.stores.map((store) => ({
-        handle: store.handle,
-        name: store.name,
-        entity: '',
-        currency: '',
-      }))}
-    />
+    <>
+      <AccountNotices />
+      <StorePicker
+        stores={session.stores.map((store) => ({
+          handle: store.handle,
+          name: store.name,
+          entity: '',
+          currency: '',
+        }))}
+      />
+    </>
   );
 }

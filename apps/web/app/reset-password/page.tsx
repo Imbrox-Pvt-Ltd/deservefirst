@@ -8,6 +8,7 @@
  */
 
 import { ResetPassword } from '../../components/auth/ResetPassword';
+import { previewReset } from '../actions/confirm-address';
 
 export default async function ResetPasswordPage({
   searchParams,
@@ -17,5 +18,5 @@ export default async function ResetPasswordPage({
   const params = await searchParams;
   const token = typeof params.token === 'string' ? params.token : '';
 
-  return <ResetPassword token={token} />;
+  return <ResetPassword token={token} {...(token ? await previewReset(token) : {})} />;
 }

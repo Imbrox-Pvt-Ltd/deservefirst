@@ -47,6 +47,7 @@ export interface PartnerAccessSettingsProps {
 const STATUS_TONE = {
   active: 'success',
   pending: 'attention',
+  paused: 'attention',
   revoked: 'critical',
 } as const;
 

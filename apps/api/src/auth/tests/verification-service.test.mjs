@@ -14,9 +14,11 @@ import test from 'node:test';
 
 import { VerificationService } from '../../../dist/auth/application/index.js';
 import { Mailer, MemoryTransport } from '../../../dist/core/mail/index.js';
-import { hashToken } from '../../../dist/auth/domain/index.js';
+import { hashPassword, hashToken, settlementOf } from '../../../dist/auth/domain/index.js';
 
 const NOW = new Date('2026-08-07T12:00:00Z');
+
+const CONFIRMED = { status: 'active', emailConfirmed: true, hasPassword: true };
 
 function harness({ users = [{ id: 'u1', email: 'ada@example.test' }] } = {}) {
   const state = { tokens: [], passwords: {}, verified: {}, revoked: [], audits: [], ids: 0 };
@@ -24,9 +26,12 @@ function harness({ users = [{ id: 'u1', email: 'ada@example.test' }] } = {}) {
   const repo = {
     async create(token) { state.tokens.push({ ...token }); },
     async findByHash(hash) { return state.tokens.find((t) => t.tokenHash === hash) ?? null; },
-    async markUsed(id, at) {
+    async confirmAddress({ id, userId, at }) {
       const t = state.tokens.find((x) => x.id === id);
-      if (t) { t.status = 'used'; t.usedAt = at; }
+      if (t?.status !== 'pending') return false;
+      t.status = 'used';
+      state.verified[userId] = at;
+      return true;
     },
     async revokeOutstanding(userId, purpose) {
       for (const t of state.tokens) {
@@ -38,8 +43,21 @@ function harness({ users = [{ id: 'u1', email: 'ada@example.test' }] } = {}) {
   const identity = {
     async findUserByEmail(email) { return users.find((u) => u.email === email) ?? null; },
     async findUserById(id) { return users.find((u) => u.id === id) ?? null; },
-    async updatePasswordHash(userId, hash) { state.passwords[userId] = hash; },
-    async markEmailVerified(userId, at) { state.verified[userId] = at; },
+    async passwordHashFor(userId) { return state.passwords[userId] ?? null; },
+    async standingOf(id) { return users.find((u) => u.id === id)?.standing ?? CONFIRMED; },
+    async heldBy(id) { return users.find((u) => u.id === id)?.holds ?? null; },
+    // One write in the database; what it does to the tables is held over HTTP.
+    async resetPassword({ id, userId, passwordHash, choice, at }) {
+      const holds = Boolean(await identity.heldBy(userId));
+      const settlement = settlementOf(await identity.standingOf(userId), choice, holds);
+      const link = state.tokens.find((t) => t.id === id && t.status === 'pending');
+      if (!link || state.taken) return null;
+      Object.assign(link, { status: 'used', usedAt: at });
+      state.passwords[userId] = passwordHash;
+      state.revoked.push(userId);
+      const [replaced, kept] = [settlement === 'fresh', settlement === 'keep'];
+      return { userId: replaced ? 'fresh' : userId, replaced, kept, toReview: kept, sessionsRevoked: 3 };
+    },
   };
 
   const mailer = new Mailer(new MemoryTransport(), {
@@ -54,7 +72,6 @@ function harness({ users = [{ id: 'u1', email: 'ada@example.test' }] } = {}) {
     now: () => NOW,
     baseUrl: () => 'https://accounts.example.test',
     brandName: () => 'DeserveFirst',
-    revokeAllSessions: async (userId) => { state.revoked.push(userId); return 3; },
     audit: async (event) => { state.audits.push(event); },
   });
 
@@ -156,11 +173,89 @@ test('verifying marks the address confirmed and burns the token', async () => {
   await h.service.sendVerification('u1');
   const token = h.linkToken();
 
-  const result = await h.service.verifyEmail(token);
+  const result = await h.service.verifyEmail({ token, signedInAs: 'u1' });
 
   assert.equal(result.userId, 'u1');
   assert.equal(h.state.verified.u1?.getTime(), NOW.getTime());
-  await assert.rejects(() => h.service.verifyEmail(token), /already been used/);
+  await assert.rejects(() => h.service.verifyEmail({ token, signedInAs: 'u1' }), /already been used/);
+});
+
+test('the link alone confirms nobody: it takes the session or the password that signed up', async () => {
+  const h = harness();
+  h.state.passwords.u1 = await hashPassword('the-one-from-signing-up');
+  await h.service.sendVerification('u1');
+  const token = h.linkToken();
+
+  for (const [input, reason] of [
+    [{ token }, 'auth.confirm.password'],
+    [{ token, signedInAs: 'somebody-else' }, 'auth.confirm.password'],
+    [{ token, password: 'a guess' }, 'auth.confirm.wrongPassword'],
+  ]) {
+    await assert.rejects(h.service.verifyEmail(input), (error) => {
+      assert.deepEqual([error.status, error.reason], [403, reason]);
+      return true;
+    });
+  }
+  assert.deepEqual(h.state.verified, {});
+  // None of that spent the letter.
+  await h.service.verifyEmail({ token, password: 'the-one-from-signing-up' });
+  assert.ok(h.state.verified.u1);
+});
+
+test('a reset on an address nobody confirmed says so, and is told apart in the audit', async () => {
+  const claimed = { status: 'active', emailConfirmed: false, hasPassword: true };
+  const h = harness({ users: [{ id: 'u1', email: 'ada@example.test', standing: claimed }] });
+  await h.service.requestPasswordReset('ada@example.test');
+  const token = h.linkToken();
+  assert.deepEqual(await h.service.previewReset(token), { startsAfresh: true, holds: null });
+  assert.deepEqual(await h.service.resetPassword({ token, password: 'a-perfectly-fine-passphrase' }), { userId: 'fresh', toReview: false });
+  assert.deepEqual(
+    h.state.audits.find((event) => event.action === 'auth.account.set_aside').metadata,
+    { earlierUserId: 'u1', by: 'password-reset' },
+  );
+});
+
+test('what is in an unconfirmed account is its owner’s to keep or leave, and never guessed', async () => {
+  const claimed = { status: 'active', emailConfirmed: false, hasPassword: true };
+  const holds = { stores: [{ name: 'My blog', createdAt: NOW.toISOString(), otherPeople: 2 }], companies: [] };
+  const password = 'a-perfectly-fine-passphrase';
+  for (const [choice, userId, action] of [
+    ['keep', 'u1', 'auth.account.kept'], ['fresh', 'fresh', 'auth.account.set_aside'],
+  ]) {
+    const h = harness({ users: [{ id: 'u1', email: 'ada@example.test', standing: claimed, holds }] });
+    await h.service.requestPasswordReset('ada@example.test');
+    const token = h.linkToken();
+    assert.deepEqual((await h.service.previewReset(token)).holds, holds);
+    await assert.rejects(h.service.resetPassword({ token, password }), { reason: 'auth.choice.needed' });
+    assert.equal((await h.service.resetPassword({ token, password, choice })).userId, userId);
+    assert.ok(h.state.audits.some((event) => event.action === action));
+  }
+
+  // Confirmed meanwhile: there is no question left, so an answer to it is late.
+  const h = harness();
+  await h.service.requestPasswordReset('ada@example.test');
+  await assert.rejects(
+    h.service.resetPassword({ token: h.linkToken(), password, choice: 'fresh' }),
+    { reason: 'auth.choice.answered' },
+  );
+});
+
+test('a reset that another link overtook is refused, not half done', async () => {
+  const h = harness();
+  await h.service.requestPasswordReset('ada@example.test');
+  h.state.taken = true;
+  await assert.rejects(
+    h.service.resetPassword({ token: h.linkToken(), password: 'a-perfectly-fine-passphrase' }),
+    { reason: 'auth.link.used' },
+  );
+});
+
+test('of several who follow one confirmation link at once, one confirms', async () => {
+  const h = harness();
+  await h.service.sendVerification('u1');
+  const token = h.linkToken();
+  const answers = await Promise.allSettled([1, 2, 3].map(() => h.service.verifyEmail({ token, signedInAs: 'u1' })));
+  assert.deepEqual(answers.map((a) => a.status).sort(), ['fulfilled', 'rejected', 'rejected']);
 });
 
 test('a reset refuses a password the policy rejects', async () => {

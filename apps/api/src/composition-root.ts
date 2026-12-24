@@ -182,6 +182,9 @@ import {
 } from './core';
 import { AccountService } from './auth/application/account-service';
 import { StaffAccessService } from './auth/application/staff-access-service';
+import { AccessReviewService } from './auth/application/access-review-service';
+import { SqlAccessReview } from './auth/infrastructure/access-review.repository';
+import { SqlAddressProof } from './auth/infrastructure/address-proof.repository';
 import { SqlStaffAccessRepository } from './auth/infrastructure/staff-access.repository';
 import { PartnerService } from './auth/application/partner-service';
 import { nameAuthor } from './modules/content/infrastructure/sql-author-names';
@@ -449,6 +452,8 @@ export interface Platform {
   readonly invitations: InvitationService;
   /** Who works here, in which stores, as what. */
   readonly staffAccess: StaffAccessService;
+  /** What waits for its owner after an unconfirmed account was kept. */
+  readonly accessReview: AccessReviewService;
   readonly roles: RoleService;
   /** The scheduler. Registered at build, started by the transport. */
   readonly jobs: JobRunner;
@@ -2738,6 +2743,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * not the API's — a person follows these links in a browser, and pointing
    * them at the API produces a JSON error instead of a screen.
    */
+  const addressProof = new SqlAddressProof(query);
   const verification = new VerificationService(
     verificationTokens,
     {
@@ -2749,8 +2755,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         const user = await identity.findUserById(id);
         return user ? { id: user.id, email: user.email, locale: user.locale } : null;
       },
-      updatePasswordHash: (userId, hash) => identity.updatePasswordHash(userId, hash),
-      markEmailVerified: (userId, at) => identity.markEmailVerified(userId, at),
+      passwordHashFor: (userId) => identity.passwordHashFor(userId),
+      standingOf: (userId) => addressProof.standingOf(userId),
+      heldBy: (userId) => addressProof.heldBy(userId),
+      resetPassword: (link) => addressProof.reset(link),
     },
     mailer,
     {
@@ -2758,7 +2766,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       now: () => new Date(),
       baseUrl: () => process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200',
       brandName: () => branding.platformName,
-      revokeAllSessions: (userId) => sessions.revokeAllForUser(userId, new Date()),
       /**
        * Onto the bus, exactly as the auth ports do — there is no audit store
        * yet, and a second private one inside this service is how a platform
@@ -2789,8 +2796,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         return user ? { id: user.id, email: user.email, mfaEnabled: user.mfaEnabled } : null;
       },
       passwordHashFor: (userId) => identity.passwordHashFor(userId),
-      mfaSecretFor: (userId) => identity.mfaSecretFor(userId),
-      setMfa: (userId, input) => identity.setMfa(userId, input),
+      enableMfa: (userId, input) => identity.enableMfa(userId, input),
+      disableMfa: (userId) => identity.disableMfa(userId),
       replaceRecoveryCodes: (userId, hashes) => identity.replaceRecoveryCodes(userId, hashes),
     },
     {
@@ -2859,6 +2866,24 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     endSessions: (userId) => sessions.revokeAllForUser(userId as never, new Date()),
     endStoreSessions: (userId, storeIds) =>
       sessions.revokeForStores(userId as never, storeIds, new Date()),
+  });
+  const waitingAccess = new SqlAccessReview(query);
+  const accessReview = new AccessReviewService({
+    waitingFor: (userId) => waitingAccess.waitingFor(userId),
+    pausedSeatsOf: (userId) => waitingAccess.pausedSeatsOf(userId),
+    decidePerson: (reviewer, entry, allow) => waitingAccess.decidePerson(reviewer, entry, allow),
+    decideAddress: (entry, allow) => waitingAccess.decideAddress(entry, allow),
+    openApp: (entry) => waitingAccess.openApp(entry),
+    endAppAddresses: (entry) => waitingAccess.endAppAddresses(entry),
+    uninstall: (appId, storeId) => appService.uninstall(appId, storeId as never),
+    decidePartner: async (storeId, linkId, grant) => {
+      await partnerService.decideStoreAccess(storeId as never, linkId, { grant });
+    },
+    audit: async ({ action, userId, metadata }) => {
+      await events.emit('auth.audit', {
+        action, userId, storeId: null, severity: 'warning', at: new Date().toISOString(), ...metadata,
+      });
+    },
   });
 
   return {
@@ -2958,7 +2983,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           invitationOf: (link) => staffRecords.invitationOf(link),
           findToken: (hash) => repository.findToken(hash),
           displayName: (userId) => repository.displayName(userId),
-          hasPassword: (userId) => repository.hasPassword(userId),
+          standingOf: (userId) => addressProof.standingOf(userId),
+          heldBy: (userId) => addressProof.heldBy(userId),
+          audit: async ({ action, userId, metadata }) => {
+            await events.emit('auth.audit', {
+              action, userId, storeId: null, severity: 'warning', at: new Date().toISOString(), ...metadata,
+            });
+          },
           emailOf: (userId) => repository.emailOf(userId),
           localeOf: (userId) => repository.localeOf(userId),
           isOrganizationOnly,
@@ -2968,6 +2999,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       return invitationService;
     })(),
     staffAccess,
+    accessReview,
     partnerSearch: new PartnerSearchService({
       stores: async (partnerId) =>
         (await partnerRecords.linksFor(partnerId as never)).map((entry) => ({
@@ -3760,6 +3792,24 @@ export function newRequestId(): string {
   return randomUUID();
 }
 
+const PLACEHOLDER_WORDS =
+  /change|replace|this|with|your|session|secret|password|passphrase|random|string|example|production|development|staging|test|key|here|please|admin|qwerty|1234567890|123456789|12345678|1234567|123456/gi;
+
+/**
+ * Whether somebody could arrive at this secret by trying.
+ *
+ * Lenient on purpose. No earlier release said how long it had to be, and a
+ * server that runs must go on running after an upgrade: 16 characters is the
+ * shortest that common generators give (`openssl rand -hex 8`). What it refuses
+ * is short, one piece written several times, or made of placeholder words.
+ */
+export function isGuessable(secret: string): boolean {
+  // Found again inside itself written twice: the length of the piece it repeats.
+  const piece = secret.slice(0, `${secret}${secret}`.indexOf(secret, 1));
+  if (piece.length < 16 || new Set(piece).size < 5) return true;
+  return piece.replace(PLACEHOLDER_WORDS, '').replace(/[^a-z0-9]/gi, '').length < 8;
+}
+
 /**
  * The session secret, or a refusal to boot without one.
  *
@@ -3785,6 +3835,12 @@ export function resolveSessionSecret(env: string): string {
         'start without it. Set it to the output of `openssl rand -hex 32`. On your own machine, ' +
         'start with `pnpm --filter @deservefirst/api run dev` instead, or set NODE_ENV=development: ' +
         'unset means production.',
+    );
+  }
+  if (env === 'production' && configured && isGuessable(configured)) {
+    throw new Error(
+      'SESSION_SECRET is too easy to guess, and whoever guesses it can sign in as anybody. ' +
+        'Set it to the output of `openssl rand -hex 32`.',
     );
   }
 

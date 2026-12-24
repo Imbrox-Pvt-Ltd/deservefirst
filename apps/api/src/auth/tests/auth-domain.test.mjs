@@ -31,9 +31,8 @@ import {
   permissionGroupsFor,
   redeemRecoveryCode,
   requiresApproval,
-  sanitizeReturnPath,
   verifyPassword,
-  verifyTotp,
+  totpStepOf,
 } from '../../../dist/auth/domain/index.js';
 
 // --- passwords --------------------------------------------------------------
@@ -88,11 +87,12 @@ test('an unbounded password is refused — a slow KDF is a DoS surface', () => {
 
 // --- TOTP -------------------------------------------------------------------
 
-test('a generated TOTP verifies, and a wrong one does not', () => {
+test('a generated TOTP names its time step, and a wrong one names none', () => {
   const secret = generateTotpSecret();
-  const now = Date.now();
-  assert.equal(verifyTotp(secret, generateTotp(secret, now), now), true);
-  assert.equal(verifyTotp(secret, '000000', now), false);
+  const now = 1_770_000_000_000;
+  assert.equal(totpStepOf(secret, generateTotp(secret, now), now), 59_000_000);
+  const wrong = String((Number(generateTotp(secret, now)) + 1) % 1_000_000).padStart(6, '0');
+  assert.equal(totpStepOf(secret, wrong, now), null);
 });
 
 test('TOTP tolerates one step of clock drift but not two', () => {
@@ -100,15 +100,16 @@ test('TOTP tolerates one step of clock drift but not two', () => {
   const now = 1_770_000_000_000;
   const code = generateTotp(secret, now);
 
-  assert.equal(verifyTotp(secret, code, now + 30_000), true, 'one step ahead must pass');
-  assert.equal(verifyTotp(secret, code, now - 30_000), true, 'one step behind must pass');
-  assert.equal(verifyTotp(secret, code, now + 90_000), false, 'three steps must fail');
+  // The step of the CODE, whenever it is typed: that is what makes it usable once.
+  assert.equal(totpStepOf(secret, code, now + 30_000), 59_000_000, 'one step ahead must pass');
+  assert.equal(totpStepOf(secret, code, now - 30_000), 59_000_000, 'one step behind must pass');
+  assert.equal(totpStepOf(secret, code, now + 90_000), null, 'three steps must fail');
 });
 
 test('malformed TOTP input is rejected without throwing', () => {
   const secret = generateTotpSecret();
   for (const bad of ['', 'abcdef', '12345', '1234567', '12 34 56 78']) {
-    assert.equal(verifyTotp(secret, bad), false);
+    assert.equal(totpStepOf(secret, bad), null);
   }
 });
 
@@ -161,24 +162,6 @@ test('a login flow may only move along declared steps', () => {
   // The critical one: you cannot skip the MFA challenge by posting to complete.
   assert.throws(() => assertAdvance('lookup', 'complete', 'r1'), LoginFlowError);
   assert.throws(() => assertAdvance('complete', 'password', 'r1'), LoginFlowError);
-});
-
-test('returnPath refuses anything that could become an open redirect', () => {
-  assert.equal(sanitizeReturnPath('/store/acme/products'), '/store/acme/products');
-  assert.equal(sanitizeReturnPath('%2Fstore%2Facme'), '/store/acme');
-
-  for (const hostile of [
-    'https://evil.example',
-    '//evil.example',
-    '/\\evil.example',
-    'javascript:alert(1)',
-    '/path\nSet-Cookie: x=y',
-    null,
-    undefined,
-    '',
-  ]) {
-    assert.equal(sanitizeReturnPath(hostile), null, `"${hostile}" must not be returned to`);
-  }
 });
 
 test('device labels are readable', () => {

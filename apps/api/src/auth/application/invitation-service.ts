@@ -40,7 +40,12 @@ import {
   managesOrganization,
   managesStore,
   nearestAdminLocale,
+  needsNewPassword,
+  startsAfresh,
   type AccessChoice,
+  type AccountStanding,
+  type AddressChoice,
+  type HeldThings,
   type StaffSeat,
 } from '../domain';
 import {
@@ -65,8 +70,11 @@ export interface InvitationPorts extends StaffStorage {
   organizationName(organizationId: OrganizationId): Promise<string>;
   findToken(tokenHash: string): Promise<VerificationToken | null>;
   displayName(userId: UserId): Promise<string | null>;
-  /** Whether this account can already sign in. An invited one cannot. */
-  hasPassword(userId: string): Promise<boolean>;
+  /** What the account was before this link: confirmed, set up by somebody, or untouched. */
+  standingOf(userId: string): Promise<AccountStanding | null>;
+  /** What an unconfirmed account holds, or null when nothing has to be chosen. */
+  heldBy(userId: string): Promise<HeldThings | null>;
+  audit(event: { action: string; userId: string; metadata: Record<string, unknown> }): Promise<void>;
   emailOf(userId: string): Promise<string | null>;
   /** The language they chose, or null: somebody just invited has not chosen one. */
   localeOf(userId: string): Promise<string | null>;
@@ -102,6 +110,10 @@ const notWaiting = () =>
     'That invitation is no longer waiting for an answer.',
     'staff.error.notWaiting',
   );
+
+const refuseWithdrawn = (): never => {
+  throw refuse.withdrawn();
+};
 
 /** Whoever runs every store it opens may withdraw it or send it again. */
 const answersFor = (actor: StaffSeat | undefined, invitation: InvitationMember): boolean =>
@@ -340,17 +352,24 @@ export class InvitationService {
     organizationName: string;
     email: string | null;
     needsPassword: boolean;
+    /** Why, when somebody had already signed up with this address. */
+    startsAfresh: boolean;
+    /** What the owner of the address is asked to keep or leave. Null: no question. */
+    holds: HeldThings | null;
     storeNames: readonly string[];
     role: OpenInvitation['role'];
     wholeOrganization: boolean;
   }> {
-    const { link, invitation } = await this.open(token);
+    const { link, invitation, standing } = await this.open(token);
     return {
       organizationName: await this.ports.organizationName(invitation.organizationId),
       email: await this.ports.emailOf(link.userId),
-      // An invited account has no password yet. Somebody who already had one —
-      // a colleague joining a second organisation — is not asked to pick again.
-      needsPassword: !(await this.ports.hasPassword(link.userId)),
+      // Somebody whose account is confirmed — a colleague joining a second
+      // organisation — is not asked to pick again. A password set before the
+      // address was confirmed may be a stranger's, so it does not count.
+      needsPassword: needsNewPassword(standing),
+      startsAfresh: startsAfresh(standing),
+      holds: await this.ports.heldBy(link.userId),
       storeNames: invitation.storeNames,
       role: invitation.role,
       wholeOrganization: invitation.wholeOrganization,
@@ -360,15 +379,16 @@ export class InvitationService {
   /** Reads and validates a link, and what it opens, without spending it. */
   private async open(
     token: string,
-  ): Promise<{ link: VerificationToken; invitation: OpenInvitation }> {
+  ): Promise<{ link: VerificationToken; invitation: OpenInvitation; standing: AccountStanding }> {
     const link = await this.ports.findToken(hashToken(token));
     if (!link || link.purpose !== 'invitation') throw refuse.invalid();
     if (link.status === 'revoked') throw refuse.withdrawn();
     if (link.status !== 'pending') throw refuse.used();
     if (link.expiresAt.getTime() <= this.ports.now().getTime()) throw refuse.expired();
     const invitation = await this.ports.invitationOf(link);
-    if (!invitation || invitation.status !== 'pending') throw refuse.withdrawn();
-    return { link, invitation };
+    const standing = await this.ports.standingOf(link.userId);
+    if (!invitation || invitation.status !== 'pending' || !standing) throw refuse.withdrawn();
+    return { link, invitation, standing };
   }
 
   /**
@@ -378,6 +398,11 @@ export class InvitationService {
    * Everything a person can correct is checked BEFORE the link is spent: burning
    * it and then refusing a weak password would leave a dead link and no account.
    * Spending it, opening the seats and setting the password are then one write.
+   *
+   * Somebody with a confirmed account is NOT asked to be signed in as it. The
+   * seat goes to the account of the address the link was sent to and to no
+   * other, so whoever presses the button, only that account's own password
+   * opens it, and they are sent to sign in next.
    */
   async accept(input: {
     token: string;
@@ -386,11 +411,27 @@ export class InvitationService {
     lastName?: string;
     /** The language the page was read in, for an account that has none yet. */
     locale?: string | null;
-  }): Promise<{ organizationName: string }> {
-    const { link, invitation } = await this.open(input.token);
+    /** What becomes of an unconfirmed account that holds something. */
+    choice?: AddressChoice | null;
+  }): Promise<{ organizationName: string; toReview: boolean }> {
+    // A second time when another invitation settled the same account meanwhile:
+    // the link has followed the address to the account that has it now.
+    return (await this.acceptOnce(input)) ?? (await this.acceptOnce(input)) ?? refuseWithdrawn();
+  }
+
+  /** Null when the account changed hands between reading the link and using it. */
+  private async acceptOnce(input: {
+    token: string;
+    password?: string;
+    firstName?: string;
+    lastName?: string;
+    locale?: string | null;
+    choice?: AddressChoice | null;
+  }): Promise<{ organizationName: string; toReview: boolean } | null> {
+    const { link, invitation, standing } = await this.open(input.token);
 
     let account = null;
-    if (!(await this.ports.hasPassword(link.userId))) {
+    if (needsNewPassword(standing)) {
       const password = input.password;
       if (!password) {
         throw new InvitationError(
@@ -417,12 +458,28 @@ export class InvitationService {
       };
     }
 
-    await this.ports.exclusively(invitation.organizationId, async (records) => {
+    const settled = await this.ports.exclusively(invitation.organizationId, async (records) => {
+      const now = this.ports.now();
+      const proven = await records.settleAccount(link.userId, account, now, input.choice ?? null);
+      if (!proven) return null;
       // A double click sends two of these; only one changes the row.
-      if (!(await records.spendLink(link.id, this.ports.now()))) throw refuse.used();
-      if ((await records.openSeats(link)) === 0) throw refuse.withdrawn();
-      if (account) await records.completeAccount(link.userId, account);
+      if (!(await records.spendLink(link.id, now))) throw refuse.used();
+      if ((await records.openSeats({ id: link.id, userId: proven.userId })) === 0) {
+        throw refuse.withdrawn();
+      }
+      return proven;
     });
-    return { organizationName: await this.ports.organizationName(invitation.organizationId) };
+    if (!settled) return null;
+    if (settled.replaced || settled.kept) {
+      await this.ports.audit({
+        action: settled.kept ? 'auth.account.kept' : 'auth.account.set_aside',
+        userId: settled.userId,
+        metadata: { earlierUserId: link.userId, by: 'invitation' },
+      });
+    }
+    return {
+      organizationName: await this.ports.organizationName(invitation.organizationId),
+      toReview: settled.toReview,
+    };
   }
 }

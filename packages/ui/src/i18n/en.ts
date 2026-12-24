@@ -2646,10 +2646,11 @@ export const EN: Catalogue = {
   'webhooks.error.notAUrl': 'Enter a full web address, starting with https://.',
   'webhooks.error.notHttps': 'Use an address that starts with https://.',
   'webhooks.error.deliveryGone': 'This delivery is no longer in the list. Reload the page.',
+  'webhooks.error.gone': 'This webhook is no longer in the list. Reload the page.',
   'webhooks.error.internalAddress':
     'This address is on this server or a private network. Use one that can be reached from the internet.',
   'auth.reset.sent': 'If that address has an account, a reset link is on its way.',
-  'banner.email.why': 'Confirming {email} is how you can reset your password later.',
+  'banner.email.why': 'Confirm {email}, so that we know this account is yours if you ever lose your password.',
   'mail.error.disabled': 'Email is turned off on this platform, so nothing was sent.',
   'webhooks.deliveries.title': 'Recent deliveries',
   'webhooks.deliveries.empty': 'Nothing has been sent yet.',
@@ -3789,6 +3790,7 @@ export const EN: Catalogue = {
   'auth.error.credentials': 'Incorrect email or password.',
   'auth.error.inactive': 'This account is not active.',
   'auth.error.invitedOnly': 'New accounts are by invitation only. If you were invited, open the link in that email.',
+  'auth.error.codeUsed': 'That code has been used. Wait for the next one in your app.',
   'auth.error.startAgain': 'This sign-in is no longer open. Start again.',
   'auth.link.invalid': 'That link is not valid. Ask for a new one.',
   'auth.link.expired': 'That link has expired. Ask for a new one.',
@@ -4509,4 +4511,66 @@ export const EN: Catalogue = {
 
   // What a button in a list of people says to somebody who cannot see its row.
   'staff.actionFor': '{action}: {name}',
+
+  // A mailed link that is the first proof of an address (domain/address-proof).
+  'auth.startsAfresh.title': 'Why you choose a new password',
+  'auth.startsAfresh.why':
+    'Somebody signed up with this email address before and never confirmed it. The account is empty. Choose your own password: the old one stops working.',
+  'auth.confirm.password': 'Enter the password you chose when you signed up. It shows that the account is yours.',
+  'auth.confirm.wrongPassword': 'That is not the password of this account.',
+  'auth.confirm.notYou':
+    'You did not sign up? Then somebody else used your email address. Do not confirm it. To use the address yourself, set your own password: theirs stops working.',
+  'auth.confirm.takeBack': 'Set my own password',
+  'auth.choice.title': 'This account already has something in it',
+  'auth.choice.why':
+    'Somebody signed up with this email address and never confirmed it. That may have been you, or somebody who used your address. This is what is there:',
+  'auth.choice.made': 'Made on {date}',
+  'auth.choice.people.none': 'Nobody else has access',
+  'auth.choice.people.one': '1 other person has access',
+  'auth.choice.people.many': '{count} other people have access',
+  'auth.choice.question': 'Did you make this?',
+  'auth.choice.keep': 'This is mine, keep it',
+  'auth.choice.keep.help':
+    'You go on with this account and your new password. Every device is signed out and two-step codes are turned off, so set them up again. Other people, partners and apps are paused until you have looked at them on the next page. Invitations nobody has accepted yet are withdrawn.',
+  'auth.choice.fresh': 'I did not make this, start fresh',
+  'auth.choice.fresh.help':
+    'You get a new, empty account with this email address. Everything listed above stays behind, with all its posts, pages and pictures. You cannot open it or get it back afterwards.',
+  'auth.choice.needed': 'Choose first: keep what is in this account, or start fresh.',
+  'auth.choice.answered':
+    'This question was already answered, perhaps in another tab. Go on with what the page shows now.',
+
+  // What a kept account still has to look through (domain/address-proof).
+  'access.review.title': 'Who else has access',
+  'access.review.intro':
+    'You kept an account whose email address had never been confirmed. To make sure nobody else gets in, everybody and everything below is paused. Let back in what you know, and remove what you do not.',
+  'access.review.allowAll': 'I know them all, let them back in',
+  'access.review.allow': 'Let back in',
+  'access.review.remove': 'Remove access',
+  'access.review.kind.person': 'People',
+  'access.review.kind.partner': 'Partners',
+  'access.review.kind.app': 'Apps',
+  'access.review.kind.address': 'Addresses your store sends events to',
+  'access.review.remove.title': 'Remove access: {name}',
+  'access.review.remove.person':
+    'They can no longer open your stores. You can invite them again later.',
+  'access.review.remove.partner': 'This partner can no longer open your store.',
+  'access.review.remove.app': 'The app is uninstalled from your store and its access ends.',
+  'access.review.remove.address': 'Your store no longer sends anything there.',
+  'access.review.done': 'Nothing is waiting for you here.',
+  'access.review.also':
+    'If somebody else may have worked in this account, also look at your store’s contact email, domains and theme.',
+  'access.review.gone': 'That was already decided.',
+  'access.review.notice': 'Some access to your stores is paused',
+  'access.review.notice.body':
+    'People, partners or apps cannot get in until you have looked at them.',
+  'access.review.open': 'Look at who has access',
+  'partnerAccess.status.paused': 'Paused',
+  'partnerStores.status.paused': 'Paused by the owner',
+  'auth.kept.title': 'You kept your account',
+  'auth.kept.body':
+    'Others had access to it and are waiting. Sign in with your new password to see who they are and let them back in.',
+  'auth.kept.go': 'Sign in and look',
+  'access.paused.title': 'Your access is paused',
+  'access.paused.ask': 'You cannot open {stores} at the moment. {email} can let you back in.',
+  'access.paused.owner': 'You cannot open {stores} at the moment. Its owner can let you back in.',
 };

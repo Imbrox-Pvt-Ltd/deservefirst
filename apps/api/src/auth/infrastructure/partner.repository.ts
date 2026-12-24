@@ -403,10 +403,13 @@ export class SqlPartnerRepository {
     ]);
   }
 
-  async saveLink(link: PartnerStoreLink): Promise<void> {
-    await this.query
+  async saveLink(link: PartnerStoreLink, from: PartnerStoreLink['status']): Promise<boolean> {
+    const changed = await this.query
       .table('partner_store_links', { scope: 'none' })
       .where('id', link.id)
+      // What was decided was decided about this state. Without it a transfer
+      // that read an active link could undo the owner's refusal.
+      .where('status', from)
       .update({
         status: link.status,
         access_level: link.accessLevel,
@@ -416,5 +419,6 @@ export class SqlPartnerRepository {
         decided_at: link.decidedAt,
         revoked_reason: link.revokedReason,
       });
+    return changed > 0;
   }
 }

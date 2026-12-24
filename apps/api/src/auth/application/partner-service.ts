@@ -44,6 +44,9 @@ export class PartnerConflictError extends Error {
   }
 }
 
+const answeredMeanwhile = () =>
+  new PartnerConflictError('Somebody changed this partner’s access a moment ago. Reload the page.');
+
 export class PartnerAccessError extends Error {
   readonly status = 403;
   constructor(
@@ -424,7 +427,7 @@ export class PartnerService {
     if (!verdict.ok) throw new PartnerAccessError(verdict.reason);
 
     const next = afterTransfer(link, this.now());
-    await this.ports.partners.saveLink(next);
+    if (!(await this.ports.partners.saveLink(next, link.status))) throw answeredMeanwhile();
     await this.ports.publish({
       type: 'auth.store.transferred',
       payload: { partnerId, storeId },
@@ -472,7 +475,7 @@ export class PartnerService {
     };
     assertLinkValid(next);
 
-    await this.ports.partners.saveLink(next);
+    if (!(await this.ports.partners.saveLink(next, found.link.status))) throw answeredMeanwhile();
     await this.ports.publish({
       type: decision.grant ? 'auth.partner-access.granted' : 'auth.partner-access.revoked',
       payload: { partnerId: found.partnerId, storeId, accessLevel: next.accessLevel },

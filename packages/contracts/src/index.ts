@@ -31,3 +31,4 @@ export * from './content-to-show';
 export * from './rich-text-staff';
 export * from './store-time';
 export * from './public-name';
+export * from './return-path';
