@@ -21,7 +21,7 @@ function signOutHere() {
   window.location.assign('/logout');
 }
 
-export function PartnerStart() {
+export function PartnerStart({ email }: { readonly email: string | null }) {
   const t = useTranslate();
 
   return (
@@ -30,7 +30,8 @@ export function PartnerStart() {
       title={t('auth.partnerStart')}
       pageNote={
         <>
-          {t('auth.signedIn')} <Link onClick={signOutHere}>{t('auth.logOut')}</Link>
+          {email ? t('partnerStart.signedInAs', { email }) : t('auth.signedIn')}{' '}
+          <Link onClick={signOutHere}>{t('auth.logOut')}</Link>
         </>
       }
     >

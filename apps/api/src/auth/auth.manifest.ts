@@ -7,7 +7,7 @@
  * Layer: manifest (declaration only; no logic).
  */
 
-import type { ModuleManifest, ResourceDefinition } from '@deservefirst/contracts';
+import { PARTNER_FOCUSES, type ModuleManifest, type ResourceDefinition } from '@deservefirst/contracts';
 
 const userResource: ResourceDefinition = {
   name: 'User',
@@ -300,6 +300,15 @@ export const authManifest: ModuleManifest = {
         { name: 'status', type: 'enum', values: ['active', 'suspended', 'closed'], filterable: true, sortable: true },
         { name: 'payoutCurrency', type: 'string', filterable: true },
         { name: 'websiteUrl', type: 'string' },
+        /** What the organization says about itself. For its own owners only. */
+        { name: 'focus', type: 'enum', values: PARTNER_FOCUSES, visibility: 'internal' },
+        ...(
+          [
+            'countryCode', 'region', 'jobTitle', 'contactEmail', 'phone', 'address1', 'address2',
+            'city', 'postalCode', 'linkedinUrl', 'facebookUrl',
+          ] as const
+        ).map((name) => ({ name, type: 'string' as const, visibility: 'internal' as const })),
+        { name: 'agreedAt', type: 'datetime', visibility: 'internal' },
         // Owns the stores this partner builds. Null until the first of them.
         { name: 'organizationId', type: 'reference', references: 'Organization' },
       ],

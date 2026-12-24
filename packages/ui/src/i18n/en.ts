@@ -1948,19 +1948,47 @@ export const EN: Catalogue = {
   // Partner · creating the organization. A signup flow, so every label is the
   // first thing a new partner reads about this platform.
   'createOrg.title': 'Create partner organization',
+  'createOrg.agree':
+    'I may act for this business, and I agree to open a {brand} partner organization for it',
+  'createOrg.creating': 'Creating your partner organization',
+  'createOrg.creating.sub': 'This takes a moment. Keep this page open.',
+  'partner.profile.choose': 'Choose',
+  'partner.profile.optional': '{field} (optional)',
+  'partner.profile.jobTitle': 'Job title',
+  'partner.profile.address1': 'Address 1',
+  'partner.profile.address2': 'Address 2',
+  'partner.profile.city': 'City',
+  'partner.profile.postalCode': 'Zip/postal code',
+  'partner.profile.contactEmail': 'Business email',
+  'partner.profile.phone': 'Phone number',
+  'partner.profile.linkedinUrl': 'LinkedIn',
+  'partner.profile.facebookUrl': 'Facebook',
+  'partner.settings.contact': 'Contact information',
+  'partner.settings.contact.help': 'Only owners of this organization see this.',
+  'partner.settings.contact.ownerOnly': 'Only an owner can see and change the contact information.',
+  'partner.settings.agreedAt': 'Agreed to when the organization was created, on {date}.',
+  'partner.error.required': 'Fill in this field.',
+  'partner.error.tooLong': 'Use {max} characters or fewer.',
+  'partner.error.characters': 'This has a character that cannot be used here. Type it again.',
+  'partner.error.focus': 'Choose one of the answers.',
+  'partner.error.country': 'Choose a country from the list.',
+  'partner.error.region': 'Choose a state or region of this country.',
+  'partner.error.email': 'Enter an email address like name@example.com.',
+  'partner.error.phone': 'Enter a phone number with digits, such as +1 555 010 0199.',
+  'partner.error.link': 'Enter an address that starts with https://.',
+  'partner.error.changed':
+    'Somebody changed these settings while you were typing. Copy what you need, then reload the page.',
+  'partnerStart.signedInAs': 'Logged in as {email}.',
   'createOrg.back': 'Back',
   'createOrg.next': 'Next',
   'createOrg.notOwner': 'Not a business owner or manager?',
   'createOrg.joinTeam': 'Join an existing team',
-  'createOrg.agree': 'I have read and agree to the Partner Program Agreement',
   'createOrg.focus': 'Main focus',
   'createOrg.location': 'Where is your business located?',
   'createOrg.country': 'Country/region',
   'createOrg.state': 'State or region',
-  'createOrg.state.help': 'Optional. Some countries need it for tax.',
   'createOrg.contact': 'Add your business contact information',
   'createOrg.businessName': 'Business name',
-  'createOrg.jobTitle': 'Job title',
   'createOrg.website': 'Website',
   'createOrg.website.placeholder': 'https://',
 
@@ -3052,6 +3080,10 @@ export const EN: Catalogue = {
   'team.role.member.means': 'Read-only in every client store',
   'team.owner.transfer': 'Transfer ownership to change',
   'team.remove': 'Remove',
+  'team.remove.title': 'Remove {name} from this team?',
+  'team.remove.body':
+    'They lose this partner organization and every store that belongs to it, at once.',
+  'team.remove.cancel': 'Cancel',
   'team.add.title': 'Add someone',
   'team.field.role': 'Role',
   'team.add.help': 'Adding people to a partner account is not available yet.',
@@ -3080,10 +3112,6 @@ export const EN: Catalogue = {
    * name, or metaobject type handle is NOT here and must never be
    * (**B67-003**): the handle a merchant typed has to read identically in
    * every locale or they cannot match the badge to what they named.
-  'team.remove.title': 'Remove {name} from this team?',
-  'team.remove.body':
-    'They lose this partner organization and every store that belongs to it, at once.',
-  'team.remove.cancel': 'Cancel',
    *
    * Keys are camelCase wherever the wire value is hyphenated or underscored
    * (`on-hold` → `onHold`, `client_transfer` → `clientTransfer`). `KEY_SHAPED`

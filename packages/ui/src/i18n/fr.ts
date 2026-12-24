@@ -1853,19 +1853,51 @@ export const FR: Catalogue = {
   'partnerApps.field.redirect.help':
     'Comparée à l’identique, enregistrez donc chaque callback utilisé. En https, sauf sur localhost.',
   'createOrg.title': 'Créer une organisation partenaire',
+  'createOrg.agree':
+    'Je peux agir au nom de cette entreprise et j’accepte d’ouvrir une organisation partenaire {brand} pour elle',
+  'createOrg.creating': 'Création de votre organisation partenaire',
+  'createOrg.creating.sub': 'Cela prend un instant. Gardez cette page ouverte.',
+  'partner.profile.choose': 'Choisir',
+  'partner.profile.optional': '{field} (facultatif)',
+  'partner.profile.jobTitle': 'Fonction',
+  'partner.profile.address1': 'Adresse 1',
+  'partner.profile.address2': 'Adresse 2',
+  'partner.profile.city': 'Ville',
+  'partner.profile.postalCode': 'Code postal',
+  'partner.profile.contactEmail': 'E-mail professionnel',
+  'partner.profile.phone': 'Numéro de téléphone',
+  'partner.profile.linkedinUrl': 'LinkedIn',
+  'partner.profile.facebookUrl': 'Facebook',
+  'partner.settings.contact': 'Coordonnées',
+  'partner.settings.contact.help':
+    'Seuls les propriétaires de cette organisation voient ces informations.',
+  'partner.settings.contact.ownerOnly':
+    'Seul un propriétaire peut voir et modifier les coordonnées.',
+  'partner.settings.agreedAt': 'Accord donné à la création de l’organisation, le {date}.',
+  'partner.error.required': 'Remplissez ce champ.',
+  'partner.error.tooLong': 'Utilisez {max} caractères au maximum.',
+  'partner.error.characters':
+    'Un caractère ne peut pas être utilisé ici. Saisissez le texte à nouveau.',
+  'partner.error.focus': 'Choisissez une des réponses.',
+  'partner.error.country': 'Choisissez un pays dans la liste.',
+  'partner.error.region': 'Choisissez un État ou une région de ce pays.',
+  'partner.error.email': 'Saisissez une adresse e-mail comme nom@exemple.com.',
+  'partner.error.phone':
+    'Saisissez un numéro de téléphone en chiffres, par exemple +1 555 010 0199.',
+  'partner.error.link': 'Saisissez une adresse qui commence par https://.',
+  'partner.error.changed':
+    'Quelqu’un a modifié ces paramètres pendant votre saisie. Copiez ce dont vous avez besoin, puis rechargez la page.',
+  'partnerStart.signedInAs': 'Connecté en tant que {email}.',
   'createOrg.back': 'Retour',
   'createOrg.next': 'Suivant',
   'createOrg.notOwner': 'Vous n’êtes ni propriétaire ni responsable de l’entreprise ?',
   'createOrg.joinTeam': 'Rejoindre une équipe existante',
-  'createOrg.agree': 'J’ai lu et j’accepte l’accord du programme partenaire',
   'createOrg.focus': 'Activité principale',
   'createOrg.location': 'Où se situe votre entreprise ?',
   'createOrg.country': 'Pays/région',
   'createOrg.state': 'État ou région',
-  'createOrg.state.help': 'Facultatif. Certains pays l’exigent pour la fiscalité.',
   'createOrg.contact': 'Ajoutez les coordonnées de votre entreprise',
   'createOrg.businessName': 'Nom de l’entreprise',
-  'createOrg.jobTitle': 'Fonction',
   'createOrg.website': 'Site web',
   'createOrg.website.placeholder': 'https://',
   'product.field.title': 'Titre',
@@ -2605,6 +2637,10 @@ export const FR: Catalogue = {
   'team.role.member.means': 'Lecture seule dans chaque boutique cliente',
   'team.owner.transfer': 'Transférez la propriété pour changer',
   'team.remove': 'Retirer',
+  'team.remove.title': 'Retirer {name} de cette équipe ?',
+  'team.remove.body':
+    'Cette personne perd immédiatement l’accès à cette organisation partenaire et à toutes ses boutiques.',
+  'team.remove.cancel': 'Annuler',
   'team.add.title': 'Ajouter quelqu’un',
   'team.field.role': 'Rôle',
   'team.add.help': 'L’ajout de personnes à un compte partenaire n’est pas encore disponible.',
@@ -2637,10 +2673,6 @@ export const FR: Catalogue = {
    * pour deux raisons. D’abord le genre : le participe s’accorde avec la
    * personne invitée, ce que le standard du projet refuse (voir
    * `members.status.*` et `organization.users.removed.body`). Ensuite le sens :
-  'team.remove.title': 'Retirer {name} de cette équipe ?',
-  'team.remove.body':
-    'Cette personne perd immédiatement l’accès à cette organisation partenaire et à toutes ses boutiques.',
-  'team.remove.cancel': 'Annuler',
    * « compte invité » se lit en français comme un compte d’invité, c’est-à-dire
    * l’inverse de ce qui est décrit. « Invitation envoyée » nomme l’invitation,
    * s’accorde avec elle, et dit exactement ce qui s’est passé — le même mot que

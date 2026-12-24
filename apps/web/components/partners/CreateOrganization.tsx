@@ -2,23 +2,20 @@
 
 /**
  * Web · components/partners/CreateOrganization.tsx
- * Setting up a partner organisation.
+ * Setting up a partner organization.
  *
- * THREE STEPS ON ONE URL, which is what the captured reference does and is not
- * an oversight. The steps are one transaction: nothing is written until the
- * last one submits, so a URL that could be entered at step three would be a URL
- * entered with steps one and two unanswered. Keeping the position in component
- * state rather than the address bar makes that impossible by construction.
+ * Three steps on one address, which is what the captured reference does. The
+ * steps are one transaction: nothing is written until the last one submits, so
+ * an address that could be entered at step three would be one entered with
+ * steps one and two unanswered.
  *
- * The cost is that a refresh restarts the wizard. Acceptable here — it is three
- * short steps and nothing has been created — and deliberately NOT the trade
- * made for the sign-in flow, where a refresh mid-flow had to survive because
- * the flow already existed on the server.
+ * The cost is that a refresh starts over. A server that does not answer costs
+ * nothing: the form comes back as it was, with every word in it.
  * Layer: web.
  */
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 
 import {
   AuthShell,
@@ -26,191 +23,197 @@ import {
   BlockStack,
   Button,
   Checkbox,
-  InlineGrid,
   InlineStack,
   Link,
-  Select,
-  Text,
+  Spinner,
   TextField,
   themeMeta,
-  useAction,
   useTranslate,
 } from '@deservefirst/ui';
+import {
+  cleanPartnerProfile,
+  EMPTY_PARTNER_PROFILE,
+  partnerProfileProblem,
+  type PartnerProfile,
+} from '@deservefirst/contracts';
 
-import { createPartner } from '../../app/actions/partners';
-import { COUNTRIES, DEFAULT_COUNTRY } from '../../lib/countries';
+import { createPartnerOrganization } from '../../app/actions/partner-profile';
+import { attempt } from '../../lib/content-attempt';
+import { useFormWork } from '../platform/use-form-work';
+import { useRefusalFocus } from '../use-refusal-focus';
+import { ContactFields, FocusChoice, LocationFields } from './PartnerProfileFields';
 
 const BRAND = themeMeta.platformName;
 
-/** What the organisation mainly does. Shapes what we suggest to them later. */
-const FOCUS_OPTIONS = [
-  { value: 'build-stores', labelKey: 'partner.focus.buildStores' },
-  { value: 'build-apps', labelKey: 'partner.focus.buildApps' },
-  { value: 'build-themes', labelKey: 'partner.focus.buildThemes' },
-  { value: 'services', labelKey: 'partner.focus.services' },
-  { value: 'other', labelKey: 'partner.focus.other' },
-] as const;
-
 type Step = 'focus' | 'location' | 'details';
 
-export function CreateOrganization() {
+/** What a new organization is asked for. The rest says that it is optional. */
+const ASKED = ['jobTitle', 'address1', 'city', 'contactEmail', 'phone'] as const;
+
+export function CreateOrganization({
+  countries,
+  firstCountry,
+}: {
+  readonly countries: readonly { readonly value: string; readonly label: string }[];
+  /** A first guess from the reader's browser, or null. */
+  readonly firstCountry: string | null;
+}) {
   const t = useTranslate();
   const router = useRouter();
   const [step, setStep] = useState<Step>('focus');
-
-  const [focus, setFocus] = useState<string>(FOCUS_OPTIONS[0].value);
-  const [country, setCountry] = useState(DEFAULT_COUNTRY);
-  const [region, setRegion] = useState('');
-  const [name, setName] = useState('');
-  const [jobTitle, setJobTitle] = useState('');
-  const [websiteUrl, setWebsiteUrl] = useState('');
-  const [agreed, setAgreed] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const { pending, run } = useAction(async () => {
-    const result = await createPartner({ name, websiteUrl: websiteUrl || null });
-    if (!result.ok) {
-      setError(result.error ?? t('state.actionFailed'));
-      return;
-    }
-    router.push(`/partners/${result.id}`);
-    router.refresh();
+  const [profile, setProfile] = useState<PartnerProfile>({
+    ...EMPTY_PARTNER_PROFILE,
+    countryCode: firstCountry,
   });
+  const [name, setName] = useState('');
+  const [agreed, setAgreed] = useState(false);
+  const [made, setMade] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ field: string; text: string } | null>(null);
+  const [pending, work] = useFormWork(setError);
+  const reason = useRefusalFocus(error, pending);
 
-  const back = (to: Step) => (
-    <Link onClick={() => { setStep(to); setError(null); }}>{t('createOrg.back')}</Link>
+  const change = (part: Partial<PartnerProfile>) => {
+    setProfile((current) => ({ ...current, ...part }));
+    if (problem && problem.field in part) setProblem(null);
+  };
+  const goTo = (to: Step) => {
+    setStep(to);
+    setError(null);
+  };
+  /** Beside its field, on the step that has the field. */
+  const refuse = (field: string, text: string) => {
+    if (field === 'focus') setStep('focus');
+    if (field === 'countryCode' || field === 'region') setStep('location');
+    setProblem({ field, text });
+  };
+
+  const create = () => {
+    setError(null);
+    setProblem(null);
+    if (name.trim() === '') return refuse('name', t('partner.error.required'));
+    const clean = { ...EMPTY_PARTNER_PROFILE, ...cleanPartnerProfile({ ...profile }) };
+    const missing = ASKED.find((field) => clean[field] === null);
+    if (missing) return refuse(missing, t('partner.error.required'));
+    const wrong = partnerProfileProblem(clean);
+    if (wrong) return refuse(wrong.field, t(wrong.reason, wrong.params));
+
+    work(async () => {
+      const result = await attempt(() => createPartnerOrganization({ name, profile: clean, agreed }), true);
+      if (!result.ok || !result.data) {
+        const text = t(result.reason ?? 'state.actionFailed', result.params);
+        if (result.field) refuse(result.field, text);
+        else setError(text);
+        return;
+      }
+      setMade(true);
+      router.push(`/partners/${result.data.id}`);
+      router.refresh();
+    });
+  };
+
+  const foot = (to: Step | null, next: ReactNode) => (
+    <InlineStack align={to ? 'space-between' : 'end'} blockAlign="center">
+      {to ? <Link onClick={() => goTo(to)}>{t('createOrg.back')}</Link> : null}
+      {next}
+    </InlineStack>
   );
+  const onSubmit = (go: () => void) => (event: FormEvent) => {
+    event.preventDefault();
+    go();
+  };
+
+  if (pending || made) {
+    return (
+      <AuthShell brandName={BRAND} title={t('createOrg.creating')} subtitle="createOrg.creating.sub">
+        <InlineStack align="center">
+          <Spinner accessibilityLabel={t('createOrg.creating')} />
+        </InlineStack>
+      </AuthShell>
+    );
+  }
 
   if (step === 'focus') {
+    const question = t('partner.focus.question', { brand: BRAND });
     return (
       <AuthShell
         brandName={BRAND}
-        title={t('partner.focus.question', { brand: BRAND })}
+        title={question}
         subtitle="auth.organization.goal.sub"
         pageNote={
           <>
-            {t('createOrg.notOwner')}{' '}
-            <Link url="/partners/signup">{t('createOrg.joinTeam')}</Link>
+            {t('createOrg.notOwner')} <Link url="/partners/signup">{t('createOrg.joinTeam')}</Link>
           </>
         }
       >
-        <BlockStack gap="400">
-          {/**
-           * A Select rather than radio buttons. Five options that are all
-           * plausible and none of which changes the rest of the form is a
-           * choice, not a branch — and a select stays one line on a phone.
-           */}
-          <Select
-            label={t('createOrg.focus')}
-            options={FOCUS_OPTIONS.map((entry) => ({
-              value: entry.value,
-              label: t(entry.labelKey, { brand: BRAND }),
-            }))}
-            value={focus}
-            onChange={setFocus}
-          />
-
-          <Button variant="primary" size="large" fullWidth onClick={() => setStep('location')}>
-            {t('createOrg.next')}
-          </Button>
-        </BlockStack>
+        <form onSubmit={onSubmit(() => goTo('location'))}>
+          <BlockStack gap="400">
+            {problem?.field === 'focus' ? <Banner tone="critical">{problem.text}</Banner> : null}
+            <FocusChoice value={profile.focus} label={question} onChange={(focus) => change({ focus })} />
+            {foot(
+              null,
+              <Button submit variant="primary" disabled={!profile.focus}>
+                {t('createOrg.next')}
+              </Button>,
+            )}
+          </BlockStack>
+        </form>
       </AuthShell>
     );
   }
 
   if (step === 'location') {
     return (
-      <AuthShell
-        brandName={BRAND}
-        title={t('createOrg.location')}
-        subtitle="auth.organization.region.sub"
-      >
-        <BlockStack gap="400">
-          <Select
-            label={t('createOrg.country')}
-            options={[...COUNTRIES]}
-            value={country}
-            onChange={setCountry}
-          />
-
-          <TextField
-            label={t('createOrg.state')}
-            value={region}
-            onChange={setRegion}
-            helpText={t('createOrg.state.help')}
-          />
-
-          <InlineStack align="space-between">
-            {back('focus')}
-            <Button variant="primary" onClick={() => setStep('details')}>
-              {t('createOrg.next')}
-            </Button>
-          </InlineStack>
-        </BlockStack>
+      <AuthShell brandName={BRAND} title={t('createOrg.location')} subtitle="auth.organization.region.sub">
+        <form
+          onSubmit={onSubmit(() => {
+            if (profile.countryCode) goTo('details');
+            else refuse('countryCode', t('partner.error.required'));
+          })}
+        >
+          <BlockStack gap="400">
+            <LocationFields profile={profile} countries={countries} problem={problem} onChange={change} />
+            {foot('focus', <Button submit variant="primary">{t('createOrg.next')}</Button>)}
+          </BlockStack>
+        </form>
       </AuthShell>
     );
   }
 
   return (
-    <AuthShell
-      brandName={BRAND}
-      title={t('createOrg.contact')}
-      subtitle="auth.organization.name.sub"
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (name.trim() === '') {
-            setError(t('state.name.required'));
-            return;
-          }
-          if (!agreed) {
-            setError(t('state.agreement.required'));
-            return;
-          }
-          setError(null);
-          void run();
-        }}
-      >
+    <AuthShell brandName={BRAND} title={t('createOrg.contact')} subtitle="auth.organization.name.sub">
+      <form noValidate onSubmit={onSubmit(create)}>
         <BlockStack gap="400">
-          {error ? <Banner tone="critical">{error}</Banner> : null}
+          {error ? (
+            <div ref={reason} tabIndex={-1}>
+              <Banner tone="critical">{error}</Banner>
+            </div>
+          ) : null}
 
           <TextField
             label={t('createOrg.businessName')}
             value={name}
             autoFocus
-            onChange={setName}
+            maxLength={255}
+            autoComplete="organization"
+            error={problem?.field === 'name' ? problem.text : undefined}
+            onChange={(value) => {
+              setName(value);
+              if (problem?.field === 'name') setProblem(null);
+            }}
             helpText={t('createOrg.businessName.help', { brand: BRAND })}
           />
+          <ContactFields profile={profile} problem={problem} onChange={change} />
 
-          <InlineGrid columns={2} gap="300">
-            <TextField label={t('createOrg.jobTitle')} value={jobTitle} onChange={setJobTitle} />
-            <TextField
-              label={t('createOrg.website')}
-              type="url"
-              value={websiteUrl}
-              onChange={setWebsiteUrl}
-              placeholder={t('createOrg.website.placeholder')}
-            />
-          </InlineGrid>
+          {/* The button waits for it: this is agreed to, not implied by pressing. */}
+          <Checkbox label={t('createOrg.agree', { brand: BRAND })} checked={agreed} onChange={setAgreed} />
 
-          {/**
-           * The agreement blocks the button rather than being implied by
-           * pressing it. "By continuing you agree" is fine for terms nobody
-           * negotiates; a partner agreement is a commercial contract.
-           */}
-          <Checkbox
-            label={<>{t('createOrg.agree')}</>}
-            checked={agreed}
-            onChange={setAgreed}
-          />
-
-          <InlineStack align="space-between">
-            {back('location')}
-            <Button submit variant="primary" loading={pending}>
+          {foot(
+            'location',
+            <Button submit variant="primary" disabled={!agreed}>
               {t('createOrg.title')}
-            </Button>
-          </InlineStack>
+            </Button>,
+          )}
         </BlockStack>
       </form>
     </AuthShell>

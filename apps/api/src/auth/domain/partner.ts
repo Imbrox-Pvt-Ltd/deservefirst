@@ -23,6 +23,10 @@
 import type { PartnerId, StoreId, UserId } from '@deservefirst/contracts';
 
 import { IdentityRuleError } from './identity';
+import { AuthRuleError } from './refusal';
+
+/** Characters that fit where a name and an address are stored. */
+const COLUMN_MAX = 255;
 
 export type PartnerStatus = 'active' | 'suspended' | 'closed';
 
@@ -103,6 +107,12 @@ export interface PartnerStoreLink {
 export function assertPartnerValid(partner: Partner): void {
   if (partner.name.trim().length === 0) {
     throw new IdentityRuleError('name', 'is required');
+  }
+  if (partner.name.length > COLUMN_MAX) {
+    throw new AuthRuleError('name', 'The name is too long.', 'partner.error.tooLong', { max: COLUMN_MAX });
+  }
+  if (partner.websiteUrl !== null && partner.websiteUrl.length > COLUMN_MAX) {
+    throw new AuthRuleError('websiteUrl', 'The address is too long.', 'partner.error.tooLong', { max: COLUMN_MAX });
   }
   if (partner.payoutCurrency !== null && !/^[A-Z]{3}$/.test(partner.payoutCurrency)) {
     throw new IdentityRuleError('payoutCurrency', 'must be a three-letter ISO currency code');

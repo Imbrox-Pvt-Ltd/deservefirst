@@ -1926,6 +1926,8 @@ async function start(): Promise<void> {
       name: String(body.name ?? ''),
       payoutCurrency: typeof body.payoutCurrency === 'string' ? body.payoutCurrency : null,
       websiteUrl: typeof body.websiteUrl === 'string' ? body.websiteUrl : null,
+      profile: (body.profile as Record<string, unknown> | null | undefined) ?? undefined,
+      agreed: body.agreed === true,
     });
 
     return reply.status(201).send(
@@ -1942,6 +1944,8 @@ async function start(): Promise<void> {
 
     const { partnerId } = request.params as { partnerId: string };
     const partner = await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+    // Null for a seat that may not change these settings.
+    const about = await platform.partners.profile(partnerId as PartnerId, context.userId as UserId);
     return success(
       {
         id: partner.id,
@@ -1949,6 +1953,8 @@ async function start(): Promise<void> {
         status: partner.status,
         payoutCurrency: partner.payoutCurrency,
         websiteUrl: partner.websiteUrl,
+        profile: about?.profile ?? null,
+        agreedAt: about?.agreedAt ?? null,
         version: partner.version,
       },
       { requestId: context.requestId },
@@ -1969,6 +1975,7 @@ async function start(): Promise<void> {
         payoutCurrency:
           body.payoutCurrency === undefined ? undefined : (body.payoutCurrency as string | null),
         websiteUrl: body.websiteUrl === undefined ? undefined : (body.websiteUrl as string | null),
+        profile: (body.profile as Record<string, unknown> | null | undefined) ?? undefined,
         version: Number(body.version ?? 0),
       },
     );
