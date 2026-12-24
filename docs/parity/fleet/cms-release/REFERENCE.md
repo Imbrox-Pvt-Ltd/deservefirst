@@ -159,6 +159,7 @@ returns to pending moderation [comment-api]. Follow the help page, which describ
 | Search by name; filters File size, Type, Used in, Alt text | VERIFIED [files] |
 | Sort by Date added (newest first is the default), File name, Size, each in both directions | VERIFIED [files] |
 | Saved views and folders with subfolders. Deleting a folder deletes its contents | VERIFIED [files] |
+| Where a search looks, the rules for folder names, how deep folders go | UNVERIFIED. **Decision:** the open folder and everything below it; 1 to 255 characters without a slash, each name once in its folder whatever its case; no limit on depth beyond the 10,000 files and folders below one top folder |
 | Row link icon copies the URL. A thumbnail opens preview and edit | VERIFIED [files] |
 | Alt text, rename (the old URL stops working), replace with the same format, focal point, download | VERIFIED [files] |
 | Select files, Delete files, confirm | VERIFIED [files] |
@@ -305,6 +306,15 @@ Found by reading code, not by running it. "Blocker" means the release goal fails
 | G40 | themes | No code editor, app embeds, market menu or inspector parity | `apps/web/components/theme-editor/ThemeEditor.tsx` |
 | G41 | blog-api | A published post must have a body. SC states only the title is required | `apps/api/src/modules/content/domain/blog.ts` |
 
+### Saved views of lists
+
+| Fact | Source |
+|---|---|
+| Whether views belong to a person or to the store, how many there may be, how long a name | UNVERIFIED. **Decision:** per person per store, 50 a list, 40 characters |
+| A view keeps "any filter, column, and sort configuration" on Orders, Products, Customers, Discounts, Collections and Metaobjects | VERIFIED [cl-views], 13 April 2026. Of our lists this is the entries of a content type: they keep their order |
+| Elsewhere "sort order isn't maintained for a particular view" | VERIFIED [views], undated. So posts, pages, comments, files and redirects do not keep it. Ours also not on the list of content types, which the entry does not clearly mean |
+| The entry also names columns | Not built: our views keep no choice of columns |
+
 Our additions to keep, not gaps: page version history, translations beside the text, the broken-redirect report, canonical and noindex controls, Folio's "Custom field" block on posts and pages (SC connects a field to a setting in the theme editor instead). The seed theme has no sections or blocks, so it cannot show a field without a change to the theme.
 
 ## 16. Decisions needed from a person
@@ -344,6 +354,8 @@ Our additions to keep, not gaps: page version history, translations beside the t
 [roles]: https://help.shopify.com/en/manual/your-account/users/roles/predefined-roles
 [admin-overview]: https://help.shopify.com/en/manual/shopify-admin/shopify-admin-overview
 [cl-blogs-moved]: https://changelog.shopify.com/posts/blogs-moved-to-the-content-section-in-admin
+[cl-views]: https://changelog.shopify.com/posts/search-filter-and-saved-views-for-orders-products-and-more
+[views]: https://help.shopify.com/en/manual/shopify-admin/productivity-tools/searching-filtering-views
 [cl-new-look]: https://changelog.shopify.com/posts/see-the-shopify-admin-s-new-look
 [cl-editor-nav]: https://changelog.shopify.com/posts/redesigned-theme-editor-navigation
 [comment-status]: https://shopify.dev/docs/api/admin-graphql/latest/enums/CommentStatus
