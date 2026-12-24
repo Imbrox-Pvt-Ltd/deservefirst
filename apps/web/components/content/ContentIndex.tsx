@@ -67,7 +67,9 @@ export function ContentIndex({
 }) {
   const t = useTranslate();
   const router = useRouter();
-  const filtered = Boolean(useSearchParams().get('query'));
+  const address = useSearchParams();
+  /** By a view as well as by words: an empty Hidden says nothing about the store. */
+  const filtered = Boolean(address.get('query') || views.find(({ id }) => id === address.get('savedViewId'))?.query);
   useFreshList(now);
   const refusalText = useRefusalText();
   const [pending, startTransition] = useTransition();
