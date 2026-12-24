@@ -27,7 +27,7 @@
  * Layer: web.
  */
 
-import { LIST_SETTING_LIMIT } from '@deservefirst/contracts';
+import { LIST_SETTING_LIMIT, isConnected } from '@deservefirst/contracts';
 import {
   BlockStack,
   Box,
@@ -47,6 +47,7 @@ import type { ThemeAbout } from './types';
 import { FileSetting } from './FileSetting';
 import { isPickableListType, ResourceListPicker } from './ResourceListPicker';
 import { isPickableType, ResourcePicker } from './ResourcePicker';
+import { RichSetting } from './RichSetting';
 import { useChosen } from './use-chosen';
 
 export interface SettingOption {
@@ -300,6 +301,20 @@ export function SettingInput({ setting, value, values = {}, about = null, onChan
           </Text>
         ) : null}
       </BlockStack>
+    );
+  }
+
+  // Words around a connected value stay in a plain box, where its braces are safe.
+  if ((setting.type === 'richtext' || setting.type === 'inline_richtext') && !isConnected(setting.type, value)) {
+    return (
+      <RichSetting
+        label={label}
+        help={help}
+        inline={setting.type === 'inline_richtext'}
+        value={String(value ?? '')}
+        disabled={disabled}
+        onChange={onChange}
+      />
     );
   }
 

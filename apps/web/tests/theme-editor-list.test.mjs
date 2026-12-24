@@ -70,3 +70,10 @@ test('only the editor has the window to itself', () => {
   assert.equal(isThemeEditor('/store/shop/themes/editor'), true);
   assert.equal(isThemeEditor('/store/shop/themes'), false);
 });
+
+test('a text for inside a heading is kept without its paragraph, and nothing written is nothing', () => {
+  const { toInline } = source('components/theme-editor/RichSetting.tsx');
+  assert.equal(toInline('<p>Hello <em>you</em></p>'), 'Hello <em>you</em>');
+  assert.equal(toInline('<p>One</p>\n<p>Two</p>'), 'One<br>Two');
+  assert.equal(toInline('<p><br></p>'), '');
+});
