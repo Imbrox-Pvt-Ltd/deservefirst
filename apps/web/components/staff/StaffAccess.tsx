@@ -42,6 +42,7 @@ import {
   peopleOf,
   roleLabel,
   roleLabels,
+  type AccessChoiceDto,
   type AccessForm,
   type StaffInvitationDto,
   type StaffOverviewDto,
@@ -89,6 +90,8 @@ export function StaffAccess({
       const result = await act();
       if (!result.ok) {
         setRefused(result);
+        // What they were looking at may be why.
+        router.refresh();
         return;
       }
       after();
@@ -324,7 +327,14 @@ export function StaffAccess({
             const lost = person.stores.filter((store) => sent.leaveStoreIds?.includes(store.id));
             const name = nameOf(person);
             run(
-              () => setStaffAccess(person.userId, sent),
+              () =>
+                setStaffAccess(person.userId, {
+                  ...sent,
+                  seen: {
+                    storeIds: person.stores.map((store) => store.id),
+                    wholeOrganization: person.organizationRoles.length > 0,
+                  },
+                }),
               lost.length > 0
                 ? t('staff.access.savedLost', { name, stores: lost.map((store) => store.name).join(', ') })
                 : t('staff.access.saved', { name }),
@@ -349,6 +359,19 @@ export function StaffAccess({
             disabled={pending}
             onChange={setAccess}
           />
+          {asking?.kind === 'access' ? (
+            <NoStoreLeft
+              person={asking.person}
+              choice={choiceIn(overview, access, asking.person.stores)}
+              onRemove={(store) =>
+                setAsking(
+                  store
+                    ? { kind: 'removeStore', person: asking.person, store }
+                    : { kind: 'remove', person: asking.person },
+                )
+              }
+            />
+          ) : null}
         </BlockStack>
       </Modal>
 
@@ -393,6 +416,50 @@ export function StaffAccess({
         </BlockStack>
       </Modal>
     </BlockStack>
+  );
+}
+
+/**
+ * No store ticked is nothing this dialog can save. Taking everything away is
+ * "Remove", which says what it does before it does it.
+ */
+function NoStoreLeft({
+  person,
+  choice,
+  onRemove,
+}: {
+  readonly person: StaffPersonDto;
+  readonly choice: AccessChoiceDto;
+  /** One store, or none for the whole person. */
+  onRemove(store?: StaffPersonDto['stores'][number]): void;
+}) {
+  const t = useTranslate();
+  const { leaveStoreIds = [] } = choice;
+  if (choice.wholeOrganization || choice.storeIds.length > 0 || leaveStoreIds.length === 0) return null;
+  const everything = leaveStoreIds.length === person.stores.length;
+  const name = person.name ?? person.email;
+
+  return (
+    <Banner tone="warning">
+      <BlockStack gap="200">
+        <Text as="p">{t(everything ? 'staff.access.none' : 'staff.access.noneButKept')}</Text>
+        <InlineStack gap="200">
+          {everything ? (
+            <Button size="slim" onClick={() => onRemove()}>
+              {t('staff.actionFor', { action: t('organization.users.remove'), name })}
+            </Button>
+          ) : (
+            person.stores
+              .filter((store) => leaveStoreIds.includes(store.id))
+              .map((store) => (
+                <Button key={store.id} size="slim" onClick={() => onRemove(store)}>
+                  {t('staff.removeStore.label', { name, store: store.name })}
+                </Button>
+              ))
+          )}
+        </InlineStack>
+      </BlockStack>
+    </Banner>
   );
 }
 

@@ -63,6 +63,8 @@ export interface AccessChoiceDto {
   readonly wholeOrganization: boolean;
   /** Stores to take away, by name: the API leaves one that is not mentioned as it is. */
   readonly leaveStoreIds?: readonly string[];
+  /** What was on the screen, so that a change made meanwhile is not undone unnoticed. */
+  readonly seen?: { readonly storeIds: readonly string[]; readonly wholeOrganization: boolean };
 }
 
 type HeldStore = StaffPersonDto['stores'][number];

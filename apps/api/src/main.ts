@@ -2293,6 +2293,13 @@ async function start(): Promise<void> {
     const ids = ((request.body ?? {}) as Record<string, unknown>)[key];
     return Array.isArray(ids) ? ids.map(String) : [];
   };
+  /** What the dialog showed when it was opened, when it says so. */
+  const accessSeen = (request: FastifyRequest) => {
+    const { seen } = (request.body ?? {}) as { seen?: { storeIds?: unknown; wholeOrganization?: unknown } };
+    return seen && Array.isArray(seen.storeIds)
+      ? { storeIds: seen.storeIds.map(String), wholeOrganization: seen.wholeOrganization === true }
+      : undefined;
+  };
   /** Which role, and where. Read strictly: only `true` is the whole organisation. */
   const accessChoice = (request: FastifyRequest) => {
     const body = (request.body ?? {}) as Record<string, unknown>;
@@ -2493,6 +2500,7 @@ async function start(): Promise<void> {
       userId: (request.params as { userId: string }).userId,
       choice: accessChoice(request),
       leaveStoreIds: storeIdsIn(request, 'leaveStoreIds'),
+      seen: accessSeen(request),
     });
     return success({ changed: true }, { requestId: context.requestId });
   });

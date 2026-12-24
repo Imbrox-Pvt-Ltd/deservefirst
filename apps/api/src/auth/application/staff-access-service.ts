@@ -167,9 +167,24 @@ export class StaffAccessService {
     userId: string;
     choice: AccessChoice;
     leaveStoreIds?: readonly string[];
+    /** What the person asking was looking at. Refused when it is no longer so. */
+    seen?: { readonly storeIds: readonly string[]; readonly wholeOrganization: boolean };
   }): Promise<void> {
     const lost = await this.ports.exclusively(input.organizationId, async (records) => {
       const { actor, target, seats } = await this.pair(records, input.actorId, input.userId);
+      const { seen } = input;
+      if (
+        seen &&
+        (seen.wholeOrganization !== hasOrganizationRole(target) ||
+          seen.storeIds.some((id) => !target.storeIds.includes(id)))
+      ) {
+        // Ticked there and taken away since, a store would be given back unnoticed.
+        throw new AuthRuleError(
+          'seen',
+          'Somebody else changed this access in the meantime.',
+          'staff.error.changedMeanwhile',
+        );
+      }
       const stores = await records.stores();
       const asked = input.leaveStoreIds ?? [];
       assertManagesStores(actor, stores, asked);

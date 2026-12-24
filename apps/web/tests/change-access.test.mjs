@@ -37,14 +37,45 @@ test('the whole organisation leaves no store out', () => {
   assert.deepEqual(sent({ wholeOrganization: true }), [[], undefined]);
 });
 
-test('the dialog says what is lost, and sends it', async () => {
-  const person = {
-    userId: 'vera', email: 'vera@shop.test', name: 'Vera', organizationRoles: [], canChange: true,
-    stores: held.map((store) => ({ ...store, roles: [{ name: 'Writer', preset: null, system: false }] })),
-  };
+const person = {
+  userId: 'vera', email: 'vera@shop.test', name: 'Vera', organizationRoles: [], canChange: true,
+  stores: held.map((store) => ({ ...store, roles: [{ name: 'Writer', preset: null, system: false }] })),
+};
+async function open() {
   api(() => ({ changed: true }));
-  await mount(element(StaffAccess, { overview: { ...offer, people: [person], invitations: [] }, viewerId: 'me' }));
+  const leave = await mount(element(StaffAccess, { overview: { ...offer, people: [person], invitations: [] }, viewerId: 'me' }));
   await act(() => one('Button', ({ children }) => children === 'staff.change').onClick());
+  return leave;
+}
+
+test('no store ticked saves nothing and leads to Remove, for all or for one', async () => {
+  const box = (label) => all('Checkbox', (props) => props.label === label).at(-1);
+  const dialog = () => all('Modal', (props) => props.open)[0];
+  const offered = (words) => all('Button', ({ children }) => String(children).startsWith(words)).at(-1);
+  const leave = await open();
+  await act(() => all('Select').at(-1).onChange('author'));
+  assert.equal(all('Text', ({ children }) => children === 'staff.access.none').length, 0);
+  for (const id of ['a', 'b']) await act(() => box(id).onChange(false));
+  assert.equal(dialog().primaryAction.disabled, true);
+  assert.equal(all('Text', ({ children }) => children === 'staff.access.none').length, 1);
+
+  // One kept with what it has: only the other can be taken, and by itself.
+  await act(() => all('Checkbox', ({ label }) => /^staff\.access\.keep .*"b"/.test(label))[0].onChange(true));
+  await act(() => offered('staff.removeStore.label {"name":"Vera","store":"a"}').onClick());
+  assert.match(dialog().title, /^staff\.removeStore\.title .*"a"/);
+  await leave();
+
+  const again = await open();
+  await act(() => all('Select').at(-1).onChange('author'));
+  for (const id of ['a', 'b']) await act(() => box(id).onChange(false));
+  await act(() => all('Button', ({ children }) => /^staff\.actionFor/.test(String(children))).at(-1).onClick());
+  assert.match(dialog().title, /^staff\.remove\.title/);
+  assert.equal(asked.length, 0, 'nothing is sent before it is confirmed');
+  await again();
+});
+
+test('the dialog says what is lost, and sends it', async () => {
+  const leave = await open();
   const box = (label) => all('Checkbox', (props) => props.label === label).at(-1);
   await act(() => all('Select').at(-1).onChange('author'));
   assert.match(box('a').helpText, /staff\.access\.now/);
@@ -54,5 +85,7 @@ test('the dialog says what is lost, and sends it', async () => {
   const { body } = asked.at(-1);
   assert.deepEqual(typeof body === 'string' ? JSON.parse(body) : body, {
     roleId: 'author', wholeOrganization: false, storeIds: ['b'], leaveStoreIds: ['a'],
+    seen: { storeIds: ['a', 'b'], wholeOrganization: false },
   });
+  await leave();
 });

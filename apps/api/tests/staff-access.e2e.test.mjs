@@ -189,6 +189,30 @@ describe('a colleague, from the invitation to the removal', { concurrency: 1 }, 
     assert.deepEqual(left.map((row) => row.store_id), [IN]);
   });
 
+  test('two managers with the same dialog open: the second save does not undo the first', async (t) => {
+    if (!api) return t.skip();
+    const { call, userId } = await join('fought-over', 'content-editor', [US, IN]);
+    const author = await roleNamed('blog-author');
+    const seen = { storeIds: [US, IN], wholeOrganization: false };
+    const save = (body) => owner('POST', `/auth/organization/members/${userId}/access`, { roleId: author.id, seen, ...body });
+    const held = async () => (await pool.query('SELECT store_id FROM role_assignments WHERE user_id = ?', [userId]))[0].map((row) => row.store_id);
+
+    // At the same moment, each keeping the store the other takes away.
+    const both = await Promise.all([
+      save({ storeIds: [IN], leaveStoreIds: [US] }),
+      save({ storeIds: [US], leaveStoreIds: [IN] }),
+    ]);
+    assert.deepEqual(both.map(({ status }) => status).sort(), [200, 422], JSON.stringify(both));
+    assert.equal(both.find(({ status }) => status === 422).reason, 'staff.error.changedMeanwhile');
+    const first = await held();
+    assert.equal(first.length, 1);
+
+    // And later, from a dialog that still has both ticked.
+    assert.equal((await save({ storeIds: [US, IN] })).reason, 'staff.error.changedMeanwhile');
+    assert.deepEqual(await held(), first);
+    if (first[0] === IN) await assertSignedOut(call);
+  });
+
   test('somebody the old invitations let in nowhere is shown, and one act lets them in', async (t) => {
     if (!api) return t.skip();
     const { email, userId } = await join('stranded', 'content-editor', [US]);

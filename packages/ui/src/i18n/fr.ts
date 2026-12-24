@@ -2054,6 +2054,10 @@ export const FR: Catalogue = {
     'Cette personne perd cette boutique à l’enregistrement.',
   'staff.access.keep':
     'Garder son accès actuel à {store} : {roles}',
+  'staff.access.none':
+    'Aucune boutique n’est cochée : il n’y a rien à enregistrer. Pour retirer toutes les boutiques, retirez cette personne.',
+  'staff.access.noneButKept':
+    'Aucune boutique n’est cochée pour le rôle choisi. Pour ne retirer que ces boutiques, retirez-les une par une.',
   'staff.access.allStores':
     'Tout sélectionner',
   'staff.role.blog-author':
@@ -2082,6 +2086,8 @@ export const FR: Catalogue = {
     'Choisissez au moins une boutique.',
   'staff.error.organizationNotYours':
     'Seule une personne qui gère toute l’organisation peut donner cet accès.',
+  'staff.error.changedMeanwhile':
+    'Quelqu’un d’autre a modifié l’accès de cette personne entre-temps. Rien n’a été enregistré. Fermez cette fenêtre et vérifiez de nouveau.',
   'staff.error.storeNotYours':
     'Vous ne pouvez modifier l’accès qu’aux boutiques dont vous gérez l’équipe.',
   'staff.error.roleAboveYou':

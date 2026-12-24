@@ -2467,6 +2467,10 @@ export const EN: Catalogue = {
     'They lose this store when you save.',
   'staff.access.keep':
     'Keep what they have in {store}: {roles}',
+  'staff.access.none':
+    'No store is ticked, so there is nothing to save. To take every store away, remove this person.',
+  'staff.access.noneButKept':
+    'No store is ticked for the role you chose. To take away only these stores, remove them one by one.',
   'staff.access.allStores':
     'Select every store',
   'staff.role.blog-author':
@@ -2495,6 +2499,8 @@ export const EN: Catalogue = {
     'Choose at least one store.',
   'staff.error.organizationNotYours':
     'Only somebody who manages the whole organization can give that access.',
+  'staff.error.changedMeanwhile':
+    'Somebody else changed this person’s access while you were here. Nothing was saved. Close this and look at it again.',
   'staff.error.storeNotYours':
     'You can only change access to stores whose staff you manage.',
   'staff.error.roleAboveYou':

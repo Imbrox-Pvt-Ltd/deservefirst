@@ -36,6 +36,7 @@ const build = (over) => {
       userId,
       choice: { storeIds: [], wholeOrganization: false, ...choice },
       leaveStoreIds: choice.leaveStoreIds,
+      seen: choice.seen,
     });
   return { ...memory, service, set };
 };
@@ -93,6 +94,24 @@ test('a store is taken away by the rules of taking one away, or nothing is chang
   );
   assert.deepEqual([seatsOf('gil'), rolesOf('gil')], [['in', 'us'], ['author@in', 'author@us']]);
   assert.deepEqual(state.ended, []);
+});
+
+test('what another manager changed meanwhile is not undone unnoticed', async () => {
+  const { set, seatsOf, rolesOf } = build();
+  const seen = { storeIds: ['us'], wholeOrganization: false };
+  // Given meanwhile: not on the screen, so not touched.
+  await set('ada', 'gil', { roleId: 'author', storeIds: ['in'], seen });
+  await set('ada', 'gil', { roleId: 'editor', storeIds: ['us'], seen });
+  assert.deepEqual(rolesOf('gil'), ['author@in', 'editor@us']);
+  // Taken away meanwhile: still ticked on the other screen, and not given back.
+  await set('ada', 'gil', { roleId: 'author', storeIds: ['in'], leaveStoreIds: ['us'], seen });
+  for (const stale of [seen, { storeIds: ['in'], wholeOrganization: true }]) {
+    await assert.rejects(
+      set('ada', 'gil', { roleId: 'editor', storeIds: ['us', 'in'], seen: stale }),
+      refusedWith('staff.error.changedMeanwhile'),
+    );
+  }
+  assert.deepEqual([seatsOf('gil'), rolesOf('gil')], [['in'], ['author@in']]);
 });
 
 test('a role that reaches the organisation is given only by saying so', async () => {
