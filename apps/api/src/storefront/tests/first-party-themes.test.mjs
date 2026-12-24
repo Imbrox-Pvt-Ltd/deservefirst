@@ -330,7 +330,7 @@ test('the starter answers a comment in its own words when a site keeps an older 
   own.read = async (path) =>
     path === 'snippets/form-messages.liquid' ? `${older}<p>Mine</p>` : themeSource('seed-theme').read(path);
   const { get, post } = siteOn(own);
-  const said = (html, id) => new RegExp(`<div[^>]*id="${id}"[^>]*>([\\s\\S]*?)</div>`).exec(html)?.[1].replace(/<[^>]*>|\s+/g, ' ').trim();
+  const said = (html, id) => new RegExp(`<div[^>]*id="${id}"[^>]*>([\\s\\S]*?)</div>`).exec(html)?.[1].replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
   const send = (body) => post('/blogs/news/december-15/comments', {
     form_type: 'new_comment', 'comment[author]': 'Ana', 'comment[email]': 'ana@example.com', 'comment[body]': body,
   });
