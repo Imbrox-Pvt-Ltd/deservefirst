@@ -45,6 +45,7 @@ Size: S1 broken, S2 clearly different, S3 detail. Who: store unless named.
 | T25 | Status word | Two words on purpose, as SC has them: V "Live" in the theme list ([add]; themes-add in REFERENCE.md) and V "Active" in the editor ([editor]; editor-features in REFERENCE.md) |
 | T26 | Keys while the preview has the focus | They go to the page inside the frame. Click the bar or the list first |
 | T27 | Import | SC has Choose File and then Upload. Ours uploads as soon as a file is chosen |
+| T28 | Name of an imported theme | S4, found by qa. An imported theme is called what its own files say, so a renamed theme that was downloaded comes back under its first name. What SC does is U; it can be renamed after the import |
 
 Sources: [measure] UI-REFERENCE.md; [add] help pages "Adding themes"; [publish] "Publishing themes"; [editor] "Theme editor, features overview";
 [sections] "Sections and blocks" and "Customizing sections"; [templates] "Templates"; [preferences] "Preferences".
