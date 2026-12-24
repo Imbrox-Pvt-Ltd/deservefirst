@@ -33,7 +33,7 @@ export function ErasedFields({ erased }: { readonly erased: readonly ErasedField
           <BlockStack key={id} gap="50">
             <Text as="p" breakWord>{t(records === 1 ? 'erasedField.one' : 'erasedField.many', { name, count: records })}</Text>
             <Text as="p" tone="subdued" variant="bodySm">
-              {t('erasedField.by', { when: formatStoreTime(at, { ...clock, withTime: true }), who: by ?? t('erasedField.nobody') })}
+              {t('erasedField.by', { when: formatStoreTime(at, { ...clock, withTime: true }) ?? at, who: by ?? t('erasedField.nobody') })}
             </Text>
           </BlockStack>
         ))}
