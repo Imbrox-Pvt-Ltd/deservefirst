@@ -261,10 +261,6 @@ export class PlatformTenancyService {
     return this.ports.repository.storeHandle(storeId);
   }
 
-  async isUserActive(userId: string): Promise<boolean> {
-    return (await this.ports.repository.userStatus(userId)) === 'active';
-  }
-
   async setStoreSuspended(input: {
     storeId: string;
     suspend: boolean;

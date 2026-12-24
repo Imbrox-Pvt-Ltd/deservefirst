@@ -20,6 +20,7 @@ import { useState, useTransition } from 'react';
 import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Text, useTranslate } from '@deservefirst/ui';
 
 import { approveInstall } from '../app/actions/consent';
+import { permissionLabel } from '../lib/declared-words';
 import type { AppConsentDto } from '../lib/types';
 
 export interface AppConsentProps {
@@ -33,6 +34,8 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
+  // Asked again when they answer: nobody gives an app more than they hold.
+  const notHeld = consent.rightsMissing;
   const sensitive = consent.scopes.filter((scope) => scope.restricted);
   const ordinary = consent.scopes.filter((scope) => !scope.restricted);
 
@@ -126,11 +129,26 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
               immediately.
             </Text>
 
+            {canInstall && notHeld.length > 0 ? (
+              <Banner tone="warning" title={t('banner.consent.rightsMissing')}>
+                <BlockStack gap="100">
+                  <Text as="p">{t('banner.consent.rightsMissing.body')}</Text>
+                  <ul>
+                    {notHeld.map((key) => (
+                      <li key={key}>{permissionLabel(t, { key, label: key })}</li>
+                    ))}
+                  </ul>
+                </BlockStack>
+              </Banner>
+            ) : null}
+
             {canInstall ? (
               <InlineStack gap="200">
-                <Button variant="primary" disabled={pending} onClick={() => decide(true)}>
-                  {consent.alreadyInstalled ? 'Update access' : 'Install app'}
-                </Button>
+                {notHeld.length === 0 ? (
+                  <Button variant="primary" disabled={pending} onClick={() => decide(true)}>
+                    {consent.alreadyInstalled ? 'Update access' : 'Install app'}
+                  </Button>
+                ) : null}
                 <Button disabled={pending} onClick={() => decide(false)}>
                   Cancel
                 </Button>

@@ -16,6 +16,7 @@ import type { StoreId } from '@deservefirst/contracts';
 
 import {
   App,
+  AppGrantError,
   AppRuleError,
   CODE_TTL_SECONDS,
   OAuthError,
@@ -30,6 +31,7 @@ import {
   needsReconsent,
   permissionsForScopes,
   redirectIsRegistered,
+  rightsNotHeld,
   scopesToConsent,
   tokenExpiry,
   tokenIsUsable,
@@ -56,6 +58,13 @@ export interface AppServicePorts {
   readonly apps: SqlAppRepository;
   /** Every scope the installed modules declare, keyed for lookup. */
   readonly scopeCatalog: () => readonly ScopeCatalogEntry[];
+  /**
+   * What somebody may do in a store right now, with what that includes. Nothing
+   * for a person who was removed or suspended.
+   */
+  readonly heldBy: (userId: string, storeId: StoreId) => Promise<readonly string[]>;
+  /** The same list with the narrower permissions its broad ones include. */
+  readonly withImplied: (permissions: readonly string[]) => readonly string[];
   /** Refuses a webhook address the platform would not deliver to. */
   readonly assertWebhookUrl: (url: string) => void;
   readonly publish: (event: { type: string; payload: Record<string, unknown> }) => Promise<void>;
@@ -126,6 +135,8 @@ export class AppService {
       .map((key) => this.scope(key))
       .filter((entry): entry is ScopeCatalogEntry => entry !== undefined);
   }
+
+  private readonly grantsOf = (key: string): readonly string[] => this.scope(key)?.grants ?? [];
 
   // --- the partner's side ----------------------------------------------------
 
@@ -258,7 +269,14 @@ export class AppService {
     redirectUri: string;
     scopes: readonly string[];
     storeId: StoreId;
-  }): Promise<{ app: App; scopes: readonly ScopeCatalogEntry[]; alreadyInstalled: boolean }> {
+    userId: string;
+  }): Promise<{
+    app: App;
+    scopes: readonly ScopeCatalogEntry[];
+    alreadyInstalled: boolean;
+    /** Permissions this person would need themselves before they may say yes. */
+    rightsMissing: readonly string[];
+  }> {
     const app = await this.ports.apps.findAppByClientId(input.clientId);
     if (!app) throw new OAuthError('invalid_client', 'No app is registered with that client id.');
 
@@ -282,6 +300,7 @@ export class AppService {
       app,
       scopes: this.describeScopes(wanted),
       alreadyInstalled: installation !== null && !needsReconsent(installation, wanted),
+      rightsMissing: rightsNotHeld(wanted, this.grantsOf, await this.ports.heldBy(input.userId, input.storeId)),
     };
   }
 
@@ -322,6 +341,11 @@ export class AppService {
     const current = await this.ports.currentVersion(app.id);
     const offered = current ? current.scopes : app.requestedScopes;
     const granted = scopesToConsent({ ...app, requestedScopes: offered }, input.scopes);
+    // Every scope and not only the new ones: a token is made for all of them.
+    const [missing] = rightsNotHeld(
+      granted, this.grantsOf, await this.ports.heldBy(input.userId, input.storeId),
+    );
+    if (missing !== undefined) throw new AppGrantError(missing);
     const at = this.now();
 
     const existing = await this.ports.apps.findInstallation(app.id, input.storeId);
@@ -438,6 +462,18 @@ export class AppService {
     // a denial of service against the app it was aimed at.
     assertVerifier(stored, input.codeVerifier ?? null);
 
+    // Asked again, since whoever approved may have lost a right in between.
+    // Before the claim too: given it back, they need not approve a second time.
+    const [missing] = rightsNotHeld(
+      stored.scopes, this.grantsOf, await this.ports.heldBy(stored.userId, stored.storeId),
+    );
+    if (missing !== undefined) {
+      throw new OAuthError(
+        'invalid_grant',
+        `The person who approved this app no longer has "${missing}" in this store. Ask somebody who has it to approve the app.`,
+      );
+    }
+
     if (!(await this.ports.apps.claimCode(stored.code, this.now()))) {
       throw new OAuthError('invalid_grant', 'This authorization code has already been used.');
     }
@@ -499,7 +535,7 @@ export class AppService {
     return {
       url: app.webhookUrl,
       secret: app.webhookSecret,
-      permissions: permissionsForScopes(installation.grantedScopes, (key) => this.scope(key)?.grants ?? []),
+      permissions: permissionsForScopes(installation.grantedScopes, this.grantsOf),
     };
   }
 
@@ -557,6 +593,8 @@ export class AppService {
         userId: string | null;
         scopes: readonly string[];
         permissions: readonly string[];
+        /** A person's token, and that person may do nothing here any more. */
+        personGone: boolean;
       }
     | { ok: false; reason: string | null }
   > {
@@ -586,18 +624,25 @@ export class AppService {
     if (!installation) return { ok: false, reason: null };
 
     const scopes = effectiveScopes(token, installation);
+    const granted = this.ports.withImplied(permissionsForScopes(scopes, this.grantsOf));
+    // An online token is never worth more than its person is at this moment.
+    const held = token.userId === null ? null : new Set(await this.ports.heldBy(token.userId, token.storeId));
     return {
       ok: true,
       appId: token.appId,
       storeId: token.storeId,
       userId: token.userId,
       scopes,
-      permissions: permissionsForScopes(scopes, (key) => this.scope(key)?.grants ?? []),
+      permissions: held ? granted.filter((permission) => held.has(permission)) : granted,
+      personGone: held?.size === 0,
     };
   }
 }
 
 // --- the operator's side -----------------------------------------------------
+
+/** An operator gives an app nothing, so nobody's own rights are asked about here. */
+type OperatorPorts = Omit<AppServicePorts, 'heldBy' | 'withImplied'>;
 
 export interface ScopeReviewItem {
   readonly app: App;
@@ -618,7 +663,7 @@ export interface ScopeReviewItem {
  * already hold.
  */
 export class AppReviewService {
-  constructor(private readonly ports: AppServicePorts & { readonly apps: AppReviewPorts }) {}
+  constructor(private readonly ports: OperatorPorts & { readonly apps: AppReviewPorts }) {}
 
   private now(): Date {
     return this.ports.now?.() ?? new Date();
@@ -712,7 +757,7 @@ export interface AppReviewPorts {
  * status on every call instead, so the stop is immediate and reversible.
  */
 export class AppSuspensionService {
-  constructor(private readonly ports: AppServicePorts) {}
+  constructor(private readonly ports: OperatorPorts) {}
 
   async setSuspended(input: {
     appId: string;

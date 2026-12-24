@@ -117,6 +117,11 @@ about since is public again, and one an operator switched off stays off.
 - **Staff who can enter no store.** Invitations used to let people in without a
   store. The upgrade gives nobody access. Open Settings, Users: they are marked
   "No store access yet", with Give access beside them.
+- **Apps.** Nobody can approve an app for more than they may do themselves in
+  that store. Managing apps alone used to be enough, so read the list under
+  Settings, Apps once. Apps already installed keep what they were given. A
+  personal (online) token now carries only what its person holds at that moment,
+  and nothing once they are removed or suspended.
 - **Menus.** New stores get a main menu and a footer menu. Existing stores do
   not: add menus with the handles `main-menu` and `footer` under Content, Menus.
   Until then the Folio theme shows Home and the main blog.

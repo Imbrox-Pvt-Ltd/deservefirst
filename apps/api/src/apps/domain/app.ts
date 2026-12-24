@@ -29,10 +29,15 @@ export type AppDistribution = 'public' | 'custom';
 export type InstallationStatus = 'installed' | 'uninstalled';
 
 /**
- * Online tokens act as the person who authorised them and expire; offline
- * tokens act as the app and do not. An app doing background work needs offline;
- * an app rendering something for the person in front of it should use online,
- * so its reach ends when their access does.
+ * An online token acts as the person who authorised it, for a day. On every
+ * request it carries what the merchant granted AND that person holds in the
+ * store at that moment, so a right taken from them is gone from the app too,
+ * and somebody removed or suspended leaves it nothing.
+ *
+ * An offline token acts as the app and does not expire. Whoever approved it had
+ * to hold every right in it when it was made; what becomes of them afterwards
+ * changes nothing, because the app belongs to the store and its nightly work
+ * must not stop when a colleague leaves. It ends with the installation.
  */
 export type TokenType = 'online' | 'offline';
 
@@ -55,6 +60,18 @@ export class OAuthError extends Error {
   ) {
     super(detail);
     this.name = 'OAuthError';
+  }
+}
+
+/** Somebody was about to give an app a right they do not have themselves. */
+export class AppGrantError extends Error {
+  readonly status = 403;
+  readonly reason = 'apps.error.rightNotYours';
+  readonly params: Readonly<Record<string, string>>;
+  constructor(readonly permission: string) {
+    super(`You do not have "${permission}" yourself in this store, so you cannot give it to an app.`);
+    this.name = 'AppGrantError';
+    this.params = { permission };
   }
 }
 
@@ -485,6 +502,23 @@ export function permissionsForScopes(
     for (const permission of grantsFor(scope)) permissions.add(permission);
   }
   return [...permissions];
+}
+
+/**
+ * The permissions these scopes open that this person does not hold.
+ *
+ * Asked when an app is installed, when it wants more, and when its token is
+ * made. The right to manage apps is not the rights the app asks for: without
+ * this, somebody holding that one alone could install an app of their own and
+ * do through it whatever they may not do themselves.
+ */
+export function rightsNotHeld(
+  scopes: readonly string[],
+  grantsFor: (scope: string) => readonly string[],
+  held: readonly string[],
+): readonly string[] {
+  const holding = new Set(held);
+  return permissionsForScopes(scopes, grantsFor).filter((permission) => !holding.has(permission));
 }
 
 const INSTALL_TRANSITIONS: Record<InstallationStatus, readonly InstallationStatus[]> = {
