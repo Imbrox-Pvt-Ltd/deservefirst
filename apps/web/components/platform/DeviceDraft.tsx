@@ -74,7 +74,7 @@ const asHtml = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
 
 export interface DeviceDraftForm<T extends object> {
-  readonly kind: 'post' | 'page' | 'entry' | 'policies' | 'translation';
+  readonly kind: 'post' | 'page' | 'entry' | 'policies' | 'translation' | 'menu' | 'blog';
   /** Null for a record nobody has saved yet. */
   readonly record: string | null;
   /** The form as it was saved, and as it is now. */

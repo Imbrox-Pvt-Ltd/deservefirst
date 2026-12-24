@@ -27,6 +27,7 @@ import {
 } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
 import { fieldForm, fieldsPatch, type FieldValues } from '../lib/custom-field-form';
+import { tellForm, type KeptLabels } from '../lib/kept-words';
 import type { Part } from '../lib/part-read';
 import type { PageSeoDto, ProductTranslationsDto } from '../lib/types';
 import { useListing } from '../lib/use-listing';
@@ -36,7 +37,8 @@ import { SearchListingCard } from './content/SearchListingCard';
 import { TemplateCard } from './content/TemplateCard';
 import { contentWasEdited } from './content/use-fresh-list';
 import { FieldsCard, useFieldData, type FieldData } from './custom-fields/FieldsCard';
-import { useUnsavedChanges } from './platform/UnsavedGuard';
+import { useKeptForm } from './custom-fields/use-kept-form';
+import { DraftOffersPlace, useDeviceDraft } from './platform/DeviceDraft';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 import { UnreadPart } from './UnreadPart';
 
@@ -48,6 +50,16 @@ interface BlogForm {
   readonly listing: ListingForm;
   readonly fields: FieldValues;
 }
+
+const LABELS: KeptLabels<BlogForm> = {
+  title: 'blogs.field.title',
+  handle: 'blogs.field.handle',
+  commentPolicy: 'cms.comments.label',
+  templateSuffix: 'cms.template.label',
+};
+
+/** None of a blog's own; the store's rich fields are added to it. */
+const RICH: readonly string[] = [];
 
 const formOf = (blog: BlogRecord | null, listing: ListingForm): BlogForm => ({
   title: blog?.title ?? '',
@@ -104,7 +116,20 @@ export function BlogDetail({
   const rights = rightsOver(given, 'always');
   const locked = pending || !rights.manage;
   const dirty = JSON.stringify(form) !== JSON.stringify(base);
-  useUnsavedChanges(dirty);
+  const { withRestored, nameLater, ...kept } = useKeptForm(own, base, form, RICH, tellForm<BlogForm>(t, LABELS, {
+    commentPolicy: (policy: string) => t(`cms.comments.${policy}`),
+  }));
+  const { offer, held } = useDeviceDraft<Record<string, unknown>>({
+    kind: 'blog',
+    record: record?.id ?? null,
+    ...kept,
+    locked: !rights.manage,
+    waiting: !listing.known || own.data === null,
+    onRestore: (restored) => {
+      setForm((current) => withRestored(current, restored));
+      nameLater(restored);
+    },
+  });
   const list = `/store/${handle}/content/blogs`;
   const set = (patch: Partial<BlogForm>) => setForm((current) => ({ ...current, ...patch }));
   const errorFor = (field: string) =>
@@ -177,6 +202,8 @@ export function BlogDetail({
           setTimeout(() => window.location.reload());
         }}
       >
+        {offer}
+        <DraftOffersPlace />
         <Layout>
           <Layout.Section>
             <BlockStack gap="400">
@@ -212,11 +239,12 @@ export function BlogDetail({
                   errorFor={errorFor}
                 />
               ) : (
-                <UnreadPart title={t('page.seo.title')} read={() => readListing('blogs', record!.id)} onRead={listing.take} />
+                <UnreadPart title={t('page.seo.title')} kept={held} read={() => readListing('blogs', record!.id)} onRead={listing.take} />
               )}
               <FieldsCard
                 handle={handle}
                 fields={own}
+                held={held}
                 value={form.fields}
                 disabled={locked}
                 onChange={(fields) => set({ fields })}

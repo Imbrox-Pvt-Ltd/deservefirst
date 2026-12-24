@@ -155,7 +155,7 @@ for (const kind of EDITORS) {
   });
 }
 
-for (const kind of ['post', 'page', 'entry']) {
+for (const kind of EDITORS) {
   test(`${kind}: text kept for the form waits while a part of it is unknown, and is not deleted`, async () => {
     await open(kind);
     await edit();
@@ -175,6 +175,7 @@ for (const kind of ['post', 'page', 'entry']) {
     assert.equal(one('TextField', ({ value }) => value === listing.description).value, listing.description);
   });
 
+  if (kind === 'blog') continue;
   test(`${kind}: versions that could not be read are not "none yet"`, async () => {
     busy = ['/revisions', '/history'];
     await open(kind);
@@ -203,12 +204,12 @@ for (const kind of ['post', 'page', 'blog']) {
   });
 }
 
-for (const kind of ['post', 'page']) {
+for (const kind of ['post', 'page', 'blog']) {
   test(`${kind}: a custom field kept on this device outlives a failed read of the fields`, async () => {
     await open(kind);
     await act(() => one('TextField', ({ label }) => label === 'note').onChange('Typed note'));
     await here.crash(leave);
-    busy = ['/article/r1', '/page/r1'];
+    busy = ['/article/r1', '/page/r1', '/blog/r1'];
     await open(kind);
     assert.equal(here.drafts(), 1);
     busy = [];

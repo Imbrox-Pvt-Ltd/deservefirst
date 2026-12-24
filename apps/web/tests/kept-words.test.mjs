@@ -56,6 +56,18 @@ const EDITORS = {
       authors: [{ authorUserId: 'ann', authorName: 'Ann Lee' }], viewerId: 'ann',
     }),
   },
+  'BlogDetail.tsx': {
+    kind: 'blog', record: 'r1',
+    draw: (more = {}) => element(source('components/BlogDetail.tsx').BlogDetail, {
+      ...shared, blog: { ...record, ...more.record }, seo: { ...listing, ...more.seo },
+    }),
+  },
+  'MenuEditor.tsx': {
+    kind: 'menu', record: 'm1',
+    draw: () => element(source('components/MenuEditor.tsx').MenuEditor, {
+      handle: 'shop', menu: { id: 'm1', version: 1, title: 'Main', handle: 'main', isDefault: false, items: [], links: [] }, canManage: true,
+    }),
+  },
   'PageEditor.tsx': {
     kind: 'page', record: 'r1',
     draw: (more = {}) => element(source('components/PageEditor.tsx').PageEditor, {
@@ -80,7 +92,7 @@ const EDITORS = {
     }),
   },
 };
-const LISTED = ['BlogPostEditor.tsx', 'PageEditor.tsx', 'MetaobjectEntryForm.tsx'];
+const LISTED = ['BlogPostEditor.tsx', 'PageEditor.tsx', 'BlogDetail.tsx', 'MetaobjectEntryForm.tsx'];
 
 /** Something of the kind a part holds, and words that must be among those copied. */
 const SAMPLES = {
@@ -89,6 +101,8 @@ const SAMPLES = {
   visibility: [{ state: 'visible', at: '2026-01-02T10:00' }, /page\.visibility\.visible \(2026-01-02 10:00\)/],
   blogId: ['b2', /Recipes/],
   authorUserId: ['ann', /Ann Lee/],
+  commentPolicy: ['open', /cms\.comments\.open/],
+  items: [[{ id: 'i', title: 'About', url: '/about', children: [{ id: 'j', title: 'Team', url: '/team', children: [] }] }], /About \(\/about\)\n {2}Team \(\/team\)/],
   'listing.noIndex': [true, /common\.yes/],
   'listing.noFollow': [true, /common\.yes/],
   'fields.custom.fresh': [true, /common\.yes/],
