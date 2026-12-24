@@ -2090,6 +2090,11 @@ html.df-scheme-dark .dfp-main .df-card {
 }
 
 /* A screen in no frame: its heading stands over its cards, not at the window's edge. */
+.df-alone {
+  min-height: 100dvh;
+  background: var(--df-surface);
+}
+
 .df-alone .df-page {
   max-width: 1040px;
   margin-inline: auto;

@@ -26,7 +26,6 @@ import {
   EmptySearchResult,
   IndexFilters,
   IndexTable,
-  Link,
   Page,
   Text,
   useLocale,
@@ -115,7 +114,7 @@ export function PlatformModules({
               >
                 <IndexTable.Cell asHeader>
                   <Text as="p" fontWeight="medium">
-                    <Link url={pageOf(module)}>{module.label}</Link>
+                    <a className="df-rowlink" href={pageOf(module)}>{module.label}</a>
                   </Text>
                   {module.description ? (
                     <Text as="p" tone="subdued" variant="bodySm">
