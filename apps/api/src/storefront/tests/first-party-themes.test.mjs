@@ -321,3 +321,24 @@ test('the starter leads to the answer of a form, and to the field that is wrong'
   assert.match(comment, /id="comment-answer" role="alert"/);
   assert.match(comment, /<textarea[^>]*aria-invalid="true" aria-describedby="comment-answer"/);
 });
+
+test('Folio says which field of a form is wrong, and only that one', async () => {
+  const { get, post } = siteOn('blog-theme');
+  const marked = (html) => [...html.matchAll(/<(?:input|textarea)[^>]*\bname="([^"]+)"[^>]*aria-invalid="true" aria-describedby="([^"]+)"/g)].map(([, name, by]) => [name, new RegExp(`id="${by}" role="alert"`).test(html)]);
+  assert.doesNotMatch((await get('/pages/contact')).html, /aria-invalid/);
+  const contact = (form) => post('/contact', { form_type: 'contact', return_to: '/pages/contact', ...form });
+  assert.deepEqual(marked((await contact({ email: 'nope', body: 'Hello' })).html), [['email', true]]);
+  assert.deepEqual(marked((await contact({ email: 'a@b.test', body: ' ' })).html), [['body', true]]);
+  assert.doesNotMatch((await contact({ email: 'a@b.test', body: 'x', form_type: 'other' })).html, /aria-invalid/);
+  const own = Object.create(themeSource('blog-theme'), {});
+  own.read = async (path) =>
+    path === 'templates/index.json'
+      ? JSON.stringify({ sections: { list: { type: 'newsletter', settings: {} } }, order: ['list'] })
+      : themeSource('blog-theme').read(path);
+  const letter = await siteOn(own).post('/contact', { form_type: 'customer', email: 'nope', body: 'Please', return_to: '/' });
+  assert.deepEqual(marked(letter.html), [['email', true]]);
+  const comment = await post('/fr/blogs/news/december-15/comments', {
+    form_type: 'new_comment', 'comment[author]': '', 'comment[email]': 'nope', 'comment[body]': 'Bien',
+  });
+  assert.deepEqual(marked(comment.html), [['comment[author]', true], ['comment[email]', true]]);
+});
