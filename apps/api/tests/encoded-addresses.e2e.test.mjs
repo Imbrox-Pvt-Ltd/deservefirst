@@ -269,6 +269,10 @@ describe('one address, many spellings', { skip: OWN_API_WANTED ? false : `needs 
 
   describe('a private store', () => {
     const SECRET = 'quillwort';
+    /** What an uploaded picture is called: it says as much as a title does. */
+    const PICTURE = `${SECRET}-plan`;
+    const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    let picture;
     let owner;
     let shop;
     let storeId;
@@ -279,7 +283,7 @@ describe('one address, many spellings', { skip: OWN_API_WANTED ? false : `needs 
     const access = async (change) => assert.equal((await owner('PUT', '/storefront/access', change)).status, 200);
     /** A page and a post with this in their addresses. Answers the handles they got. */
     const publish = async (handle) => {
-      const about = { title: `Garden ${SECRET}`, handle, body: `<p>${SECRET}</p>` };
+      const about = { title: `Garden ${SECRET}`, handle, body: `<p>${SECRET}</p><img src="${picture}" alt="">` };
       const page = await owner('POST', '/content/pages', about);
       assert.equal(page.status, 201, JSON.stringify(page));
       const live = await owner('POST', `/content/pages/${page.data.id}/status`, { status: 'published', version: page.data.version });
@@ -312,6 +316,9 @@ describe('one address, many spellings', { skip: OWN_API_WANTED ? false : `needs 
       storeId = store.data.id;
       assert.equal((await owner('POST', '/auth/switch-store', { storeId })).status, 200);
       blog = (await owner('POST', '/content/blogs', { title: 'Journal' })).data;
+      const file = await owner('POST', '/files/files', { name: `${PICTURE}.png`, mimeType: 'image/png', contentBase64: PNG });
+      assert.equal(file.status, 201, JSON.stringify(file));
+      picture = file.data.url;
       await publish('garden');
       await access({ password: 'spring-2027' });
     });
@@ -325,6 +332,9 @@ describe('one address, many spellings', { skip: OWN_API_WANTED ? false : `needs 
       const shown = [];
       for (const path of paths) if ((await visit(path)).body.includes(path === '/sitemap.xml' ? '<sitemap' : SECRET)) shown.push(path);
       assert.deepEqual(shown, paths, 'there is something to hide');
+      // Nobody is shown a list of files. Its owner is, and an open store shows the picture.
+      assert.ok(JSON.stringify((await owner('GET', '/files/files')).data).includes(PICTURE));
+      assert.ok((await visit('/pages/garden')).body.includes(PICTURE), 'the name is on the page');
       await access({ state: 'private' });
 
       const child = '/sitemap_pages_1.xml';
@@ -337,6 +347,8 @@ describe('one address, many spellings', { skip: OWN_API_WANTED ? false : `needs 
       }
       for (const target of [`/${V}/files/files`, ...spellings(`/${V}/files/files`)]) {
         assert.equal((await asked(target, { headers: { cookie: '' } })).status, 401, target);
+        const elsewhere = await asked(target);
+        assert.ok(elsewhere.status === 200 && !elsewhere.body.includes(SECRET), `another store's own list, ${target}`);
       }
     });
 
