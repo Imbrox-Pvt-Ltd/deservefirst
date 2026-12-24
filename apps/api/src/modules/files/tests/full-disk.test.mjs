@@ -58,7 +58,7 @@ test('a full disk does not use up the tries of a file that waits to be cleaned',
   ]);
   const result = await cleanStored({
     storeId: 's1', warn: () => {},
-    storage: { get: async () => photo, put: async () => { throw serverFull(); } },
+    storage: { get: async () => photo, sizeOf: async () => photo.length, put: async () => { throw serverFull(); } },
     files: {
       toClean: async () => [{ id: 'f', mimeType: 'image/jpeg', storageKey: 'files/f-a.jpg', version: 1, tries: 4 }],
       claim: async () => true, markCleaned: async (...call) => { marked.push(call); },

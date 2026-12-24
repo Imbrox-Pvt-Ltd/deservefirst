@@ -91,7 +91,19 @@ about since is public again, and one an operator switched off stays off.
   gets a new address, so afterwards **purge `/files` once at your CDN**: copies it
   took earlier still hold the place. Not cleaned: WebM films, PDF and MP3 files,
   and captions inside a film. Do not upload one of those if it says where you
-  live. 0040 adds the column that says which files are done.
+  live. 0040 adds the column that says which files are done. A file with a part
+  that cannot be read stays as it is and stays public; it may still hold the
+  place. The log counts them, the file's page in the admin says so, and this
+  lists them:
+  ```
+  SELECT store_id, id, name FROM files WHERE cleaned = 2 AND deleted_at IS NULL;
+  ```
+  A disk or storage that fails is something else: such a file answers 503 until it
+  can be cleaned, is tried again every hour, and is never marked as done. These
+  wait, and the log says why:
+  ```
+  SELECT store_id, id, name FROM files WHERE cleaned < 0 AND deleted_at IS NULL;
+  ```
 - **Installed starter and Folio themes.** The command covers both. Folio copies
   gain the new password page, header and footer, and a "Custom field" block for
   posts and pages. Older starter copies print titles and search terms

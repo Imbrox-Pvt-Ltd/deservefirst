@@ -65,7 +65,7 @@ It has not been run against a real bucket.
 
 A phone writes the place, its serial number, its owner's name and a small copy
 of the uncropped picture into every photograph. No public address gives any of it
-away. It is taken out of the file as it stands (`core/media`), so nothing is
+away, as far as the file can be read. It is taken out of the file as it stands (`core/media`), so nothing is
 encoded again; the way up and the colour profile stay.
 
 - **At upload**, so the original is never kept, and a large file is read once and
@@ -74,16 +74,30 @@ encoded again; the way up and the colour profile stay.
   also stores it clean. `files.clean-stored` does the rest: a store has up to 15
   seconds a minute. A changed file has a new version, so pages name a new address.
 
+**Only what is recognised as such a note is touched.** A part that nobody here
+knows, a size that makes no sense and bytes behind the end stay as they are, byte
+for byte. The file is accepted and sent all the same, and `unchecked` says that a
+position may still be in it: the person reads so at the upload and on the file's
+page, and the job counts such files in the log and does not try them again
+(`files.cleaned` is 2, `core/media/unreadable.ts` says what counts). A changed file is compared with the stored one before it
+takes its place, and must draw or play the same bytes.
+
+**A failure of the server is something else.** A disk, storage or memory that fails
+says nothing about the file, so it is never marked as clean or as unreadable. An
+upload is refused with 503, to be sent again; a file from before is not sent but
+answers 503 with `no-store`. The row counts the failed tries below zero. After
+five it is tried in the first five minutes of every hour, and never given up.
+
 A copy that a browser or a CDN took before that stays where it is for up to a
 year, under the old address. Purge `/files` at the CDN once after the upgrade.
 
 | File | What goes |
 |---|---|
-| JPEG, PNG, WebP, GIF | Everything but the picture, its colours, its movement and the way up |
-| AVIF | Notes and small copies. One that cannot be followed is refused, and not sent |
+| JPEG, PNG, WebP, GIF, AVIF | Notes of cameras and programs (EXIF, XMP, IPTC, words, content credentials) and small copies for previews |
+| JPEG with more behind it | The same in the brighter version, the second picture or the film that a phone puts there. They stay |
 | MP4, MOV | Notes, and tracks of measurements such as a camera's position |
 | WebM, PDF, MP3 | **Nothing.** The same for captions inside a film, where a drone may write its position |
-| Pictures in a theme | As above, when sent. The theme's own copy stays as it is |
+| Pictures and films in a theme | As above, when sent. The theme's own copy stays as it is |
 
 ## Large files
 

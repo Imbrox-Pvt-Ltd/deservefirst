@@ -274,3 +274,29 @@ test('schema files are never loaded as storefront wording', () => {
    */
   assert.equal(localeFileFor(['en.default.schema.json'], 'en'), null);
 });
+
+test('a photo or film packed with a theme does not say where it was made, and is not sent while nobody can tell', async () => {
+  const box = (type, ...parts) => {
+    const body = Buffer.concat(parts.map((part) => Buffer.from(part)));
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(body.length + 8);
+    head.write(type, 4, 'latin1');
+    return Buffer.concat([head, body]);
+  };
+  const film = () => Buffer.concat([box('ftyp', 'isom', Buffer.alloc(4)), box('mdat', 'PICTURES'),
+    box('moov', box('mvhd', 'length'), box('udta', box('loci', '+48.8583')))]);
+  const photo = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xfe, 0, 10]), Buffer.from('+48.8583'),
+    Buffer.from([0xff, 0xda, 0, 8, 1, 1, 0, 0, 63, 0]), Buffer.from('PICTURES'), Buffer.from([0xff, 0xd9])]);
+  const files = { 'assets/a.mp4': film, 'assets/a.MOV': film, 'assets/a.m4v': film, 'assets/a.jpg': photo };
+  const noMemory = { value: () => { throw new RangeError('Array buffer allocation failed'); } };
+  for (const [path, make] of Object.entries(files)) {
+    for (const works of [true, false]) {
+      const readBytes = async () => (works ? make() : Object.defineProperties(make(), { subarray: noMemory, readUInt16BE: noMemory }));
+      const packed = new StorefrontHandler({ resolve: async () => ({ ...store, theme: { read: async () => null, exists: async () => true, list: async () => [], manifest: async () => new Set(), readBytes } }) }, {});
+      const { status, headers, body, cacheKey } = await packed.handle({ host: 'shop.test', path: `/${path}`, query: 'v=1', method: 'GET' });
+      assert.equal(String(body).includes('+48.8583'), false, path);
+      if (works) assert.deepEqual([status, body.includes('PICTURES')], [200, true], path);
+      else assert.deepEqual([status, headers['cache-control'], headers['retry-after'], cacheKey], [503, 'no-store', '5', null], path);
+    }
+  }
+});

@@ -4,6 +4,7 @@
  * Layer: core.
  */
 
+export { samePicture } from './drawn';
 export * from './patches';
-export * from './picture-privacy';
-export * from './video-privacy';
+export { PICTURES_WITH_NOTES, withoutPrivateParts, type CleanPicture } from './picture-privacy';
+export { isMovie, privatePartsOfVideo, type FilmNotes } from './video-privacy';

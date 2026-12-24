@@ -8,9 +8,12 @@
  * Layer: core (pure).
  */
 
-export interface Patch {
+export interface Range {
   readonly from: number;
   readonly to: number;
+}
+
+export interface Patch extends Range {
   /** What stands there instead; zeros when absent. */
   readonly bytes?: Buffer;
 }
@@ -27,18 +30,45 @@ export function inOrder(patches: readonly Patch[]): readonly Patch[] {
   return out;
 }
 
+/** Whether anything of one list lies in anything of the other. */
+export function cross(one: readonly Range[], other: readonly Range[]): boolean {
+  const [a, b] = [one, other].map((ranges) => ranges.filter(({ from, to }) => to > from).sort((x, y) => x.from - y.from)) as [Range[], Range[]];
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i]!.to <= b[j]!.from) i += 1;
+    else if (b[j]!.to <= a[i]!.from) j += 1;
+    else return true;
+  }
+  return false;
+}
+
+const ZEROS = Buffer.alloc(64 * 1024);
+
+export function onlyZeros(piece: Buffer): boolean {
+  for (let at = 0; at < piece.length; at += ZEROS.length) {
+    const end = Math.min(at + ZEROS.length, piece.length);
+    if (piece[at] !== 0 || piece.compare(ZEROS, 0, end - at, at, end) !== 0) return false;
+  }
+  return true;
+}
+
+/** The first of these, which are in order, that reaches past `at`. There may be a great many. */
+export function firstPast(ranges: readonly Range[], at: number): number {
+  let low = 0;
+  let high = ranges.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (ranges[middle]!.to <= at) low = middle + 1;
+    else high = middle;
+  }
+  return low;
+}
+
 /** Writes the patches into a piece that starts `at` bytes into the file. */
 export function overwrite(piece: Buffer, at: number, patches: readonly Patch[]): void {
   const end = at + piece.byteLength;
-  // The first that reaches into this piece: there may be a great many of them.
-  let low = 0;
-  let high = patches.length;
-  while (low < high) {
-    const middle = (low + high) >> 1;
-    if (patches[middle]!.to <= at) low = middle + 1;
-    else high = middle;
-  }
-  for (let index = low; index < patches.length && patches[index]!.from < end; index += 1) {
+  for (let index = firstPast(patches, at); index < patches.length && patches[index]!.from < end; index += 1) {
     const patch = patches[index]!;
     const from = Math.max(patch.from, at);
     const to = Math.min(patch.to, end);

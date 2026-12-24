@@ -1756,6 +1756,10 @@ export const EN: Catalogue = {
   'files.upload.state.checking': 'Checking…',
   'files.upload.state.held': 'Waiting for the server. Continues by itself.',
   'files.upload.state.done': 'Uploaded',
+  'files.unchecked.title': 'Not fully checked for a location',
+  'files.unchecked.uploads': 'Not fully checked for a location: {names}',
+  'files.unchecked.body':
+    'Part of the file could not be read and was left as it is. It may still say where it was taken, or with which device. If that matters, save a new copy with a photo or video app and upload that instead.',
   'files.upload.network': 'The server could not be reached. Check your connection, then try again.',
   'files.upload.notKnown':
     'The connection was lost at the very end, so it is not known whether this file was stored. Reload the page and look for it before you send it again.',

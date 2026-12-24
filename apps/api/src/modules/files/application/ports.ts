@@ -74,8 +74,8 @@ export interface SpooledFile {
 export interface UploadSpool {
   receive(source: AsyncIterable<Buffer>, limitBytes: number): Promise<SpooledFile>;
   /**
-   * The same film without what its camera noted, written over where it lies;
-   * null when its index is too large to check.
+   * The same film without what its camera noted, written over where it lies.
+   * `checked` is false when part of it could not be read, and stayed as it was.
    */
-  clean(file: SpooledFile): Promise<SpooledFile | null>;
+  clean(file: SpooledFile): Promise<SpooledFile & { readonly checked: boolean }>;
 }

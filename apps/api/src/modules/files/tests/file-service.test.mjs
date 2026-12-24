@@ -38,6 +38,7 @@ function setup({ quota = null, usage = [] } = {}) {
   const storage = {
     async put(_store, key, body) { objects.set(key, body); return {}; },
     async get(_store, key) { return objects.get(key) ?? null; },
+    async sizeOf(_store, key) { return objects.get(key)?.length ?? null; },
     async delete(_store, key) { objects.delete(key); },
   };
   const files = {
@@ -240,7 +241,7 @@ test('an address answers under any name, by the id in it, for this store only', 
   const id = 'aaaaaaaa-1111-4111-8111-111111111111';
   const objects = new Map([[`files/${id}-new.png`, png(7, 7)]]);
   const asked = [];
-  const delivery = new FileDelivery({ get: async (_store, key) => objects.get(key) ?? null }, null, async (store, key) => {
+  const delivery = new FileDelivery({ get: async (_store, key) => objects.get(key) ?? null, sizeOf: async (_store, key) => objects.get(key)?.length ?? null }, null, async (store, key) => {
     asked.push(key);
     return store === 's1' && fileIdOfKey(key) === id ? { storageKey: `files/${id}-new.png`, mimeType: 'image/png' } : null;
   }, async () => 'open');
@@ -266,7 +267,7 @@ test('a page names the version each file has now, and nothing else in it changes
 
 test('a closed gate answers before storage is asked, and is never cached', async () => {
   let read = 0;
-  const storage = { get: async () => { read += 1; return png(1, 1); } };
+  const storage = { get: async () => { read += 1; return png(1, 1); }, sizeOf: async () => png(1, 1).length };
   for (const [state, status] of [['off', 404], ['suspended', 503]]) {
     const delivery = new FileDelivery(storage, null, async () => null, async () => state);
     for (const extra of [{}, { range: 'bytes=0-1' }, { ifNoneMatch: '*' }, { query: new URLSearchParams({ width: '5' }) }]) {

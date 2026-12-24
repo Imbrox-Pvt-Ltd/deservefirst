@@ -183,6 +183,11 @@ export function FileDetails({
             {t('content.live.file')}
           </Banner>
         ) : null}
+        {file?.unchecked ? (
+          <Banner tone="warning" title={t('files.unchecked.title')}>
+            {t('files.unchecked.body')}
+          </Banner>
+        ) : null}
         {asking && dirty ? <Banner tone="warning">{t('files.discard.body')}</Banner> : null}
 
         {file === null ? (

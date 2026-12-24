@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { Query, and, as, col, compare, contains, inList, isNull, like, never, not, now, or, sum } from '../../../core/query';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
-import { CLEANED, GIVEN_UP, TYPES_TO_CLEAN, fileIdOfKey, type FileFilter, type FileStatus, type FocalPoint, type StoredFile } from '../domain';
+import { CLEANED, NOT_CHECKED, SELDOM, TYPES_TO_CLEAN, fileIdOfKey, triesSeldom, type FileFilter, type FileStatus, type FocalPoint, type StoredFile } from '../domain';
 
 interface Row extends Record<string, unknown> {}
 
@@ -29,6 +29,8 @@ export interface NewFileRow {
   readonly width: number | null;
   readonly height: number | null;
   readonly contentVersion: string;
+  /** Part of the bytes could not be read, and may hold a position. */
+  readonly unchecked: boolean;
 }
 
 /** What an edit may change. Never the key: the address is for good. */
@@ -36,7 +38,7 @@ export interface FileChanges {
   readonly name?: string;
   readonly alt?: string;
   readonly focalPoint?: FocalPoint | null;
-  readonly contents?: Pick<NewFileRow, 'sizeBytes' | 'width' | 'height' | 'contentVersion'>;
+  readonly contents?: Pick<NewFileRow, 'sizeBytes' | 'width' | 'height' | 'contentVersion' | 'unchecked'>;
 }
 
 /** The library's filter, plus what the usage question narrowed it to. */
@@ -80,7 +82,8 @@ export class SqlFileRepository {
       createdAt: new Date(String(row.created_at ?? new Date().toISOString())).toISOString(),
       version: Number(row.version ?? 1),
       contentVersion: row.content_version ? String(row.content_version) : null,
-      clean: Number(row.cleaned ?? 0) === CLEANED,
+      clean: Number(row.cleaned ?? 0) > 0,
+      unchecked: Number(row.cleaned ?? 0) === NOT_CHECKED,
       focalPoint:
         row.focal_x === null || row.focal_x === undefined || row.focal_y === null || row.focal_y === undefined
           ? null
@@ -220,7 +223,7 @@ export class SqlFileRepository {
         width: file.width,
         height: file.height,
         content_version: file.contentVersion,
-        cleaned: CLEANED,
+        cleaned: file.unchecked ? NOT_CHECKED : CLEANED,
         status: 'ready',
       },
     ]);
@@ -254,7 +257,7 @@ export class SqlFileRepository {
               width: changes.contents.width,
               height: changes.contents.height,
               content_version: changes.contents.contentVersion,
-              cleaned: CLEANED,
+              cleaned: changes.contents.unchecked ? NOT_CHECKED : CLEANED,
             }),
         version: expectedVersion + 1,
         updated_at: new Date(),
@@ -333,9 +336,9 @@ export class SqlFileRepository {
     })) > 0;
   }
 
-  /** `CLEANED`, or how many tries failed as a number below zero. Only while the file is still at this version. */
+  /** `CLEANED`, `NOT_CHECKED`, or how many tries failed as a number below zero. Only while the file is still at this version. */
   async markCleaned(id: string, version: number, cleaned: number): Promise<void> {
-    await this.files().where('id', id).where('version', version).update({ cleaned: Math.max(cleaned, GIVEN_UP) });
+    await this.files().where('id', id).where('version', version).update({ cleaned: Math.max(cleaned, SELDOM) });
   }
 
   /** Bytes put back after a failed replacement may be older than the cleaning. */
@@ -349,6 +352,6 @@ export class SqlFileRepository {
   }
 }
 
-/** Not cleaned yet, and not given up. */
-export const waitsForCleaning = () =>
-  or(isNull(col('cleaned')), and(compare(col('cleaned'), '<', 0), compare(col('cleaned'), '>', GIVEN_UP)));
+/** Not cleaned yet. One that failed often waits for its minutes, and is never given up. */
+export const waitsForCleaning = (now = new Date()) =>
+  or(isNull(col('cleaned')), and(compare(col('cleaned'), '<', 0), compare(col('cleaned'), triesSeldom(now) ? '>=' : '>', SELDOM)));

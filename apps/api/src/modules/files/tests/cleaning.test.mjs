@@ -8,14 +8,15 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import { after, before, test } from 'node:test';
 
 import {
   CleaningLine, FileDelivery, FileService, cleanStored,
 } from '../../../../dist/modules/files/application/index.js';
 import { publicFileUrl } from '../../../../dist/modules/files/config/index.js';
-import { versionOf } from '../../../../dist/modules/files/domain/index.js';
-import { DiskSpool, LocalStorageProvider } from '../../../../dist/modules/files/infrastructure/index.js';
+import { triesSeldom, versionOf } from '../../../../dist/modules/files/domain/index.js';
+import { DiskSpool, LocalStorageProvider, waitsForCleaning } from '../../../../dist/modules/files/infrastructure/index.js';
 
 const PUBLISHER = { userId: null, canPublish: true };
 const SECRET = '+48.8583+002.2944';
@@ -52,18 +53,18 @@ const film = (note = SECRET) =>
 function library() {
   const rows = new Map();
   const waits = (row) => !row.deleted && (row.cleaned === null || (row.cleaned < 0 && row.cleaned > -5));
-  const out = (row) => ({ ...row, clean: row.cleaned === 1, tries: Math.max(0, -(row.cleaned ?? 0)) });
+  const out = (row) => ({ ...row, clean: row.cleaned > 0, unchecked: row.cleaned === 2, tries: Math.max(0, -(row.cleaned ?? 0)) });
   const files = {
     claims: 0,
     nextId: () => crypto.randomUUID(),
     get: async (id) => (rows.has(id) ? out(rows.get(id)) : null),
     insert: async (id, row) => {
-      rows.set(id, { id, status: 'ready', version: 1, focalPoint: null, createdAt: '', cleaned: 1, ...row });
+      rows.set(id, { id, status: 'ready', version: 1, focalPoint: null, createdAt: '', cleaned: row.unchecked ? 2 : 1, ...row });
       return out(rows.get(id));
     },
     change: async (id, version, { contents, ...changes }) => {
       if (files.raced || rows.get(id).version !== version) return false;
-      rows.set(id, { ...rows.get(id), ...changes, ...(contents ? { ...contents, cleaned: 1 } : {}), version: version + 1 });
+      rows.set(id, { ...rows.get(id), ...changes, ...(contents ? { ...contents, cleaned: contents.unchecked ? 2 : 1 } : {}), version: version + 1 });
       return true;
     },
     totalBytes: async () => 0,
@@ -162,13 +163,11 @@ test('the job does the rest, and does a clean one only once', async () => {
   const { old, deps, rows, warnings } = library();
   const dirty = await old('a.jpg', photo(), 'image/jpeg');
   const clean = await old('b.jpg', photo(''), 'image/jpeg');
-  const gone = await old('c.jpg', photo(), 'image/jpeg');
-  await storage.delete('s1', gone.storageKey);
   await old('d.mp4', film(), 'video/mp4');
-  assert.deepEqual(await cleanStored(deps), { checked: 4, changed: 2, failed: 0 });
+  assert.deepEqual(await cleanStored(deps), { checked: 3, changed: 2, failed: 0, unread: 0 });
   assert.deepEqual(await storage.get('s1', dirty.storageKey), photo(''));
   assert.equal(rows.get(clean.id).contentVersion, clean.contentVersion, 'a clean picture keeps its address');
-  assert.deepEqual(await cleanStored(deps), { checked: 0, changed: 0, failed: 0 });
+  assert.deepEqual(await cleanStored(deps), { checked: 0, changed: 0, failed: 0, unread: 0 });
   assert.deepEqual([await readdir(join(root, 'spool')), warnings], [[], []]);
 });
 
@@ -198,18 +197,237 @@ test('an older picture put back after a failed replacement is cleaned again', as
   assert.equal((await cleanStored(deps)).checked, 1);
 });
 
-test('storage that refuses is tried five times; a picture nobody can read is not sent at all', async () => {
-  const { old, deps, rows, served } = library();
-  const file = await old('a.jpg', photo(), 'image/jpeg');
-  const refusing = Object.assign(Object.create(storage), { put: async () => { throw new Error('refused'); } });
-  for (let run = 0; run < 7; run += 1) await cleanStored({ ...deps, storage: refusing });
-  assert.equal(rows.get(file.id).cleaned, -5);
-  assert.equal((await served()(file.storageKey)).body.includes(SECRET), false, 'still never told');
+const refused = () => Object.assign(new Error('the disk failed'), { code: 'EIO' });
+const fails = async () => { throw refused(); };
+const noMemory = () => { throw new RangeError('Array buffer allocation failed'); };
+const over = (object, changes) => Object.assign(Object.create(object), changes);
+/** Every way the server can fail while a file is cleaned. None of them says anything about the file. */
+const FAILURES = {
+  'storage does not answer': { storage: { get: fails, read: fails, sizeOf: fails } },
+  'storage has gone, and so seems empty': { storage: { get: async () => null, read: async () => null, sizeOf: async () => null } },
+  'storage hands over a part': {
+    storage: {
+      get: async (...args) => (await storage.get(...args)).subarray(0, -20),
+      read: async (store, key) => Readable.from([(await storage.get(store, key)).subarray(0, 40)]),
+    },
+  },
+  'storage stops in the middle': {
+    storage: { get: fails, read: async () => Readable.from((async function* () { yield Buffer.alloc(9); throw refused(); })()) },
+  },
+  'memory runs out': {
+    storage: { get: async (...args) => over2(await storage.get(...args)), read: async () => noMemory() },
+  },
+  'the waiting place fails': { onlyFilms: true, spool: { receive: fails } },
+  'cleaning on disk fails': { onlyFilms: true, spool: { clean: fails } },
+  'the result cannot be stored': { storesOnly: true, storage: { put: fails, putFile: fails } },
+};
+/** A real file that fails as soon as somebody looks into it. */
+function over2(body) {
+  for (const name of ['subarray', 'readUInt16BE', 'readUInt32BE', 'copyWithin']) Object.defineProperty(body, name, { value: noMemory });
+  return body;
+}
 
-  const broken = await old('b.avif', Buffer.concat([box('ftyp', 'avif', Buffer.alloc(4)), box('meta', Buffer.alloc(4), box('iinf', SECRET))]), 'image/avif');
-  assert.deepEqual(await cleanStored(deps), { checked: 1, changed: 0, failed: 1 });
-  assert.equal(rows.get(broken.id).cleaned, -5);
-  assert.equal((await served()(broken.storageKey)).status, 404);
+for (const [failure, { storage: broken = {}, spool: jammed = {}, onlyFilms, storesOnly }] of Object.entries(FAILURES)) {
+  test(`${failure}: an older file is neither clean nor unreadable, and is done later`, async () => {
+    // One that can be read to the end, and one that cannot: the failure hides the difference.
+    for (const [name, body, type] of [['p.jpg', photo(), 'image/jpeg'], ['odd.jpg', oddPhoto(), 'image/jpeg'], ['f.mp4', film(), 'video/mp4'], ['odd.mp4', oddFilm(), 'video/mp4']]) {
+      if (onlyFilms && !type.startsWith('video/')) continue;
+      const { old, deps, rows, warnings } = library();
+      const file = await old(name, body, type);
+      const now = { ...deps, storage: over(storage, broken), spool: over(spool, jammed) };
+      for (let run = 1; run <= 7; run += 1) {
+        const result = await cleanStored(now);
+        assert.deepEqual([result.changed, result.unread], [0, 0], name);
+        assert.ok(rows.get(file.id).cleaned < 0, `${name}: ${rows.get(file.id).cleaned}`);
+      }
+      assert.ok(warnings.every((line) => /1 stored files .* are tried again/.test(line)), warnings.join());
+      assert.deepEqual(await storage.get('s1', file.storageKey), body, name);
+
+      if (!onlyFilms && !storesOnly) {
+        const asked = [];
+        const delivery = new FileDelivery(now.storage, null, async () => ({ ...rows.get(file.id), clean: false }), async () => 'open', (...which) => asked.push(which));
+        const answer = await delivery.deliver({ storeId: 's1', key: file.storageKey, query: new URLSearchParams({ v: file.contentVersion }) });
+        // A file that is not there has no position to tell.
+        if (failure.startsWith('storage has gone')) assert.equal(answer.status, 404);
+        else assert.deepEqual([answer.status, answer.body, answer.headers['Cache-Control'], answer.headers['Retry-After']], [503, null, 'no-store', '5'], name);
+        assert.equal(answer.status === 404 || asked.length === 1, true, 'it is asked to be cleaned later');
+      }
+
+      // The server is well again.
+      rows.get(file.id).cleaned = -1;
+      await cleanStored(deps);
+      assert.equal(rows.get(file.id).cleaned, name.startsWith('odd') ? 2 : 1, name);
+      assert.equal((await storage.get('s1', file.storageKey)).includes(SECRET), false);
+    }
+    for (const left of await readdir(join(root, 'spool'))) await rm(join(root, 'spool', left));
+  });
+}
+
+test('an upload the server could not clean is refused, to be sent again, and nothing is kept', async () => {
+  const jammed = over(spool, { clean: fails });
+  for (const [name, body, ports] of [
+    ['a.jpg', () => over2Late(photo()), { spool }],
+    ['odd.jpg', () => over2Late(oddPhoto()), { spool }],
+    ['a.mp4', () => spool.receive([film()], 1e6), { spool: jammed }],
+    ['odd.mp4', () => spool.receive([oddFilm()], 1e6), { spool: jammed }],
+    ['no-place.mp4', () => spool.receive([film()], 1e6), {}],
+    ['kept.jpg', photo, { spool, storage: over(storage, { put: fails }) }],
+    ['kept.mp4', () => spool.receive([film()], 1e6), { spool, storage: over(storage, { putFile: fails }) }],
+  ]) {
+    const { files, rows, service: working } = library();
+    const service = new FileService('s1', files, ports.storage ?? storage, () => '', { spool: ports.spool });
+    await assert.rejects(service.upload({ name, body: await body() }), (error) => error.status === 503 && error.name === 'BusyError' && error.retryAfterSeconds > 0, name);
+    assert.equal(rows.size, 0, name);
+
+    const type = name.endsWith('.jpg') ? photo('', 9) : await spool.receive([film('')], 1e6);
+    const there = await working.upload({ name, body: type });
+    const before = await storage.get('s1', there.storageKey);
+    await assert.rejects(service.replace(there.id, await body(), undefined, PUBLISHER), (error) => error.status === 503, name);
+    assert.deepEqual(await storage.get('s1', there.storageKey), before, `${name}: the one before stays`);
+    assert.equal(rows.get(there.id).version, 1);
+  }
+  for (const left of await readdir(join(root, 'spool'))) await rm(join(root, 'spool', left));
+});
+/** Fails once the type is known and the parts are looked for. */
+function over2Late(body) {
+  return Object.defineProperty(body, 'readUInt16BE', { value: noMemory });
+}
+
+test('a file that failed often is tried again every hour, and never given up', () => {
+  const at = (minute) => triesSeldom(new Date(Date.UTC(2026, 0, 1, 7, minute)));
+  assert.deepEqual([0, 4, 5, 59].map(at), [true, true, false, false]);
+  const asks = (minute) => waitsForCleaning(new Date(Date.UTC(2026, 0, 1, 7, minute)))
+    .compile({ dialect: { quoteIdentifier: (name) => name }, bind: { add: String } });
+  assert.match(asks(2), /cleaned >= -5/);
+  assert.match(asks(9), /cleaned > -5/);
+});
+
+const ODD = Buffer.from([0, 0, 0, 12, 1, 2, 3, 4, 9, 9, 9, 9]);
+const oddFilm = () => Buffer.concat([film().subarray(0, 16), ODD, film().subarray(16)]);
+const oddPhoto = () => Buffer.concat([photo(), Buffer.from('BEHIND')]);
+const UNREAD = [
+  ['b.avif', Buffer.concat([box('ftyp', 'avif', Buffer.alloc(4)), box('meta', Buffer.alloc(4), box('iinf', 'x'))]), 'image/avif', false],
+  ['odd.mp4', oddFilm(), 'video/mp4', true],
+  ['odd.jpg', oddPhoto(), 'image/jpeg', true],
+];
+
+for (const [name, body, type, partly] of UNREAD) {
+  test(`${name} cannot be read to the end: it stays, is sent, and is not tried for ever`, async () => {
+    const { old, deps, rows, served, warnings } = library();
+    const file = await old(name, body, type);
+    const before = await served()(file.storageKey);
+    assert.equal(before.status, 200);
+    assert.deepEqual(await cleanStored(deps), { checked: 1, changed: partly ? 1 : 0, failed: 0, unread: 1 });
+    assert.equal(rows.get(file.id).cleaned, 2);
+    const stored = await storage.get('s1', file.storageKey);
+    assert.equal(stored.includes(SECRET), false, 'the notes that can be read are gone');
+    if (!partly) assert.deepEqual(stored, body);
+    for (const kept of ['PICTURES', 'BEHIND', ODD]) assert.equal(stored.includes(kept), body.includes(kept));
+    assert.deepEqual((await served()(file.storageKey)).body, stored);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /1 stored files .* may say where/);
+    assert.equal((await cleanStored(deps)).checked, 0);
+  });
+
+  test(`${name} is taken at upload, and the person learns what is not known`, async () => {
+    const { service, rows } = library();
+    const received = type.startsWith('video/') ? await spool.receive([body], 1e6) : Buffer.from(body);
+    const file = await service.upload({ name, body: received });
+    assert.equal(file.unchecked, true);
+    assert.equal(rows.get(file.id).cleaned, 2);
+    if (!partly) return;
+    const next = type.startsWith('video/') ? await spool.receive([film()], 1e6) : photo();
+    assert.equal((await service.replace(file.id, next, undefined, PUBLISHER)).unchecked, false);
+    assert.equal(rows.get(file.id).cleaned, 1);
+  });
+}
+
+test('a film that comes whole, as from an app, is cleaned like one that streams in', async () => {
+  const { service } = library();
+  for (const [body, unchecked] of [[film(), false], [oddFilm(), true]]) {
+    const streamed = await service.upload({ name: 'a.mp4', body: await spool.receive([body], 1e6) });
+    const whole = await service.upload({ name: 'a.mp4', body: Buffer.from(body) });
+    const [one, other] = await Promise.all([streamed, whole].map(({ storageKey }) => storage.get('s1', storageKey)));
+    assert.deepEqual(other, one);
+    assert.equal(other.includes(SECRET), false);
+    assert.deepEqual([streamed.unchecked, whole.unchecked], [unchecked, unchecked]);
+  }
+});
+
+test('a kind of film nobody here can look into is not called clean', async () => {
+  const { service } = library();
+  const webm = Buffer.concat([Buffer.from('1a45dfa39f4286810142f7810142f2810442f381084282847765626d', 'hex'), Buffer.alloc(40, 1)]);
+  assert.equal((await service.upload({ name: 'a.webm', body: Buffer.from(webm) })).unchecked, true);
+  assert.equal((await service.upload({ name: 'a.webm', body: await spool.receive([webm], 1e6) })).unchecked, true);
+});
+
+test('a ruined picture keeps every byte it came with', async () => {
+  const { service } = library();
+  const head = Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0x7f, 0xff]);
+  for (const [name, body] of [
+    ['cut.jpg', Buffer.concat([head, Buffer.from('Exif\0\0MM\0*'), Buffer.alloc(60, 7)])],
+    ['many.jpg', Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(8 * 30_000, Buffer.from([0xff, 0xdb, 0, 2, 0xff, 0xe5, 0, 2]))])],
+    ['cut.png', Buffer.concat([Buffer.from('89504e470d0a1a0a7fffffff49484452', 'hex'), Buffer.alloc(60, 7)])],
+  ]) {
+    const file = await service.upload({ name, body: Buffer.from(body) }).catch((error) => error);
+    if (file instanceof Error) assert.match(file.reason, /^files\.error\./, name);
+    else assert.deepEqual([await storage.get('s1', file.storageKey), file.unchecked], [body, true], name);
+  }
+});
+
+test('a file that storage hands over only in part does not take the place of the whole', async () => {
+  for (const [name, body, type] of [['p.jpg', photo(), 'image/jpeg'], ['f.mp4', film(), 'video/mp4']]) {
+    const { old, deps, rows } = library();
+    const file = await old(name, body, type);
+    const short = Object.assign(Object.create(storage), {
+      get: async (...args) => (await storage.get(...args)).subarray(0, -20),
+      read: async () => Readable.from([body.subarray(0, -20)]),
+    });
+    assert.equal((await cleanStored({ ...deps, storage: short })).failed, 1);
+    assert.deepEqual(await storage.get('s1', file.storageKey), body);
+    assert.equal(rows.get(file.id).cleaned, -1);
+  }
+});
+
+test('a stop between any two steps leaves the file whole, and the next run finishes it', async () => {
+  for (const [name, body, type] of [['p.jpg', photo(), 'image/jpeg'], ['odd.jpg', oddPhoto(), 'image/jpeg'], ['f.mp4', film(), 'video/mp4'], ['odd.mp4', oddFilm(), 'video/mp4']]) {
+    let done;
+    for (const step of ['claim', 'put', 'markCleaned']) {
+      for (const when of ['before', 'after']) {
+        const { old, deps, rows, files } = library();
+        const file = await old(name, body, type);
+        // Nothing runs any more from that moment on.
+        const stop = () => new Promise(() => undefined);
+        const stopped = (run) => async (...args) => {
+          if (when === 'after') await run(...args);
+          reached();
+          return stop();
+        };
+        let reached;
+        const there = new Promise((resolve) => { reached = resolve; });
+        const halting = {
+          ...deps,
+          files: step === 'put' ? files : { ...files, [step]: stopped(files[step]) },
+          storage: step === 'put' ? Object.assign(Object.create(storage), {
+            put: stopped(storage.put.bind(storage)), putFile: stopped(storage.putFile.bind(storage)),
+          }) : storage,
+        };
+        void cleanStored(halting);
+        await there;
+        const left = await storage.get('s1', file.storageKey);
+        assert.ok([body.length, done?.length ?? left.length].includes(left.length));
+        await cleanStored(deps);
+        const stored = await storage.get('s1', file.storageKey);
+        done ??= stored;
+        const said = `${name}, ${when} ${step}`;
+        assert.deepEqual(stored, done, said);
+        assert.equal(stored.includes(SECRET), false, said);
+        const row = rows.get(file.id);
+        assert.deepEqual([row.cleaned, row.contentVersion, row.sizeBytes], [name.startsWith('odd') ? 2 : 1, versionOf(stored), stored.length], said);
+      }
+    }
+  }
+  for (const left of await readdir(join(root, 'spool'))) await rm(join(root, 'spool', left));
 });
 
 test('a store has its turn and no more, and a stop begins no other file', async () => {
@@ -230,6 +448,7 @@ test('no more than four pictures that are not known to be clean are held at once
   let held = 0;
   let most = 0;
   const slow = {
+    sizeOf: async () => photo().length,
     get: async () => {
       held += 1;
       most = Math.max(most, held);
