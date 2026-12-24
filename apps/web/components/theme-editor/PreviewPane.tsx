@@ -11,10 +11,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { FOLLOWED_REFERENCES } from '@deservefirst/contracts';
-import { EmptyState, RADIUS, Spinner, Text, color, useTranslate } from '@deservefirst/ui';
+import { FOLLOWED_REFERENCES, type ReferenceLimit } from '@deservefirst/contracts';
+import { EmptyState, RADIUS, Spinner, Text, color, useLocale, useTranslate } from '@deservefirst/ui';
 
 import type { Selection } from './types';
+
+const LIMITS = Object.keys(FOLLOWED_REFERENCES) as ReferenceLimit[];
 
 export interface PreviewTarget {
   readonly url: string | null;
@@ -46,8 +48,9 @@ export function PreviewPane({
   readonly onPick: (sectionId: string, blockId: string | null) => void;
 }) {
   const t = useTranslate();
+  const locale = useLocale();
   const frame = useRef<HTMLIFrameElement>(null);
-  const [cut, setCut] = useState(false);
+  const [cut, setCut] = useState<readonly ReferenceLimit[]>([]);
   const chosen = useRef(selection);
   chosen.current = selection;
 
@@ -71,12 +74,13 @@ export function PreviewPane({
         type?: string;
         sectionId?: string;
         blockId?: string | null;
-        referencesCut?: boolean;
+        referencesCut?: unknown;
       } | null;
       if (data?.source !== 'theme-preview') return;
       if (data.type === 'ready') {
         point();
-        setCut(data.referencesCut === true);
+        const reached = data.referencesCut;
+        setCut(Array.isArray(reached) ? LIMITS.filter((limit) => reached.includes(limit)) : []);
       }
       if (data.type === 'select' && data.sectionId) onPick(data.sectionId, data.blockId ?? null);
     };
@@ -109,10 +113,15 @@ export function PreviewPane({
         </p>
       ) : null}
       <div role="status">
-        {cut ? (
+        {cut.length > 0 ? (
           <p style={{ margin: 0, padding: '4px 4px 8px', textAlign: 'center' }}>
             <Text as="span" variant="bodySm">
-              {t('themes.editor.referencesCut', { max: FOLLOWED_REFERENCES.perPage, depth: FOLLOWED_REFERENCES.depth })}
+              {[
+                t('themes.editor.referencesCut'),
+                ...cut.map((limit) =>
+                  t(`themes.editor.referencesCut.${limit}`, { max: FOLLOWED_REFERENCES[limit].toLocaleString(locale) }),
+                ),
+              ].join(' ')}
             </Text>
           </p>
         ) : null}

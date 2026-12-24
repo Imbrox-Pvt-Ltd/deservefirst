@@ -150,14 +150,14 @@ test('lists of entries inside lists of entries end where the page does, and the 
     const out = await engine.render(`top ${nested(levels)} end`, { article: articleDrop(row, drops) });
     assert.match(out, /^top [.]* end$/);
     assert.deepEqual(batches, [120], 'all of them read at once, and once');
-    return { shown: out.length - 'top  end'.length, cut: budget.cut };
+    return { shown: out.length - 'top  end'.length, cut: [...budget.cut] };
   };
-  assert.deepEqual(await page(1), { shown: 120, cut: false });
-  assert.deepEqual(await page(2), { shown: 120 * 120, cut: false });
+  assert.deepEqual(await page(1), { shown: 120, cut: [] });
+  assert.deepEqual(await page(2), { shown: 120 * 120, cut: [] });
   const three = await page(3);
-  assert.equal(three.cut, true, 'the editor is told');
+  assert.deepEqual(three.cut, ['shown'], 'the editor is told which limit it was');
   assert.ok(three.shown > 19_000 && three.shown <= FOLLOWED_REFERENCES.shown, String(three.shown));
-  assert.equal((await page(6)).cut, true);
+  assert.ok((await page(6)).cut.includes('shown'));
 });
 
 test('a page loads so many references and no more, each of them once', async () => {
@@ -169,9 +169,9 @@ test('a page loads so many references and no more, each of them once', async () 
   }, budget);
   const ids = Array.from({ length: FOLLOWED_REFERENCES.perPage + 50 }, (_, at) => `e${at}`);
   await follow(ids.slice(0, FOLLOWED_REFERENCES.perPage));
-  assert.equal(budget.cut, false, 'exactly full leaves nothing out');
+  assert.equal(budget.cut.size, 0, 'exactly full leaves nothing out');
   assert.equal((await follow(ids)).length, FOLLOWED_REFERENCES.perPage);
-  assert.equal(budget.cut, true);
+  assert.deepEqual([...budget.cut], ['perPage']);
   assert.equal((await follow(['e0', 'e1', 'late'])).length, 2);
   assert.equal(seen.length, FOLLOWED_REFERENCES.perPage);
 });

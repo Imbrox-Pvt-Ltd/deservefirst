@@ -1548,8 +1548,13 @@ export const FR: Catalogue = {
   'themes.editor.needs.article': 'Créez un article de blog pour le voir ici.',
   'themes.editor.needs.entry': 'Publiez une entrée d’un type de contenu qui a des pages pour la voir ici.',
   'themes.editor.needs.create': 'Créer',
-  'themes.editor.referencesCut':
-    'Cette page demande plus d’entrées et de fichiers qu’elle ne peut en afficher. Elle en affiche {max} au plus, seulement le début d’une longue liste sans pagination, et les entrées contenues dans d’autres jusqu’à {depth} niveaux. Les visiteurs voient la même chose.',
+  'themes.editor.referencesCut': 'Cette page affiche moins que ce que son thème demande. Les visiteurs voient la même chose.',
+  'themes.editor.referencesCut.perPage': 'Elle affiche au plus {max} entrées et fichiers différents.',
+  'themes.editor.referencesCut.depth': 'Elle suit les entrées contenues dans d’autres jusqu’à {max} niveaux.',
+  'themes.editor.referencesCut.shown':
+    'Ses listes affichent au plus {max} éléments ensemble, et un élément compte chaque fois qu’il est affiché.',
+  'themes.editor.referencesCut.unpaged': 'Une liste sans pagination affiche ses {max} premières entrées.',
+  'themes.editor.referencesCut.named': 'Elle cherche au plus {max} entrées et {max} types de contenu par leur nom.',
   'themes.editor.hiddenSample': 'Vous seul voyez cet élément. Il n’est pas encore publié.',
   'themes.editor.imageUrl': 'URL de l’image',
   'themes.editor.videoUrl': 'URL de la vidéo',

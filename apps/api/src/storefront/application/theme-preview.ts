@@ -7,6 +7,8 @@
  * Layer: application.
  */
 
+import type { ReferenceLimit } from '@deservefirst/contracts';
+
 import type { ThemeSource } from '../domain';
 
 export interface ThemePreview {
@@ -48,14 +50,14 @@ export function previewScript(input: {
   readonly preview: ThemePreview;
   readonly nonce: string | null;
   readonly sectionIdPrefix: string;
-  /** The editor says when the page shows less than the theme asked for. */
-  readonly referencesCut?: boolean;
+  /** The limits this page ran into, which the editor names. */
+  readonly referencesCut?: readonly ReferenceLimit[];
 }): string {
   const settings = JSON.stringify({
     query: previewQuery(input.preview),
     design: input.preview.designMode,
     prefix: input.sectionIdPrefix,
-    cut: input.referencesCut ?? false,
+    cut: input.referencesCut ?? [],
   }).replace(/</g, '\\u003c');
 
   return `<script${input.nonce ? ` nonce="${input.nonce}"` : ''} data-theme-preview>(${browserSide.toString()})(${settings});</script>`;
@@ -78,7 +80,7 @@ function browserSide(settings: {
   query: Record<string, string>;
   design: boolean;
   prefix: string;
-  cut: boolean;
+  cut: readonly string[];
 }): void {
   const keep = (link: any): void => {
     if (link.origin !== location.origin) return;

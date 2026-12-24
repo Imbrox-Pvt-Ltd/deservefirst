@@ -95,11 +95,11 @@ test('a loop gives fifty, and the merchant is told only when a theme reads to th
   const entries = many('recipe', 60);
   const loop = store([typeRow('recipe')], entries);
   assert.equal(await loop.render('{% for e in metaobjects.recipe.values %}.{% endfor %}{{ metaobjects.recipe.values_count }}'), `${'.'.repeat(50)}60`);
-  assert.equal(loop.budget.cut, true);
+  assert.deepEqual([...loop.budget.cut], ['unpaged']);
 
   const few = store([typeRow('recipe')], entries);
   assert.equal(await few.render('{% for e in metaobjects.recipe.values limit: 3 %}.{% endfor %}'), '...');
-  assert.equal(few.budget.cut, false);
+  assert.equal(few.budget.cut.size, 0);
 });
 
 test('paging reads one page, a hundred at most, and past the end shows the last', async () => {
@@ -109,7 +109,7 @@ test('paging reads one page, a hundred at most, and past the end shows the last'
   assert.deepEqual(calls.filter(([name]) => name === 'list').map(([, , slice]) => [slice.limit, slice.offset]), [[24, 24]]);
   assert.equal(await render(list(250)), '100 T0 3 230 1');
   assert.equal(await render(list(100), { page: 9999 }), '30 T200 3 230 3');
-  assert.equal(budget.cut, false);
+  assert.equal(budget.cut.size, 0);
 });
 
 test('a type named in brackets is paged like one named with a dot', async () => {
@@ -177,7 +177,7 @@ test('a page stops at its allowance and says so', async () => {
   const { render, calls, budget } = store([typeRow('recipe')], entries);
   const out = await render('{% for r in metaobjects.recipe.values %}{% for t in r.all.value %}.{% endfor %}{% endfor %}');
   assert.equal(out.length, 256 - 50);
-  assert.equal(budget.cut, true);
+  assert.deepEqual([...budget.cut], ['perPage']);
   assert.ok(calls.length <= 20, `${calls.length} reads`);
   const rows = calls.filter(([name]) => name === 'entries').reduce((sum, [, ids]) => sum + ids.length, 0);
   assert.ok(rows <= 256 * 4, `${rows} rows`);
@@ -188,7 +188,7 @@ test('entries by handle stop at twenty', async () => {
   const names = Array.from({ length: 25 }, (_, at) => `n${at}`).join(',');
   const out = await render(`{% assign names = '${names}' | split: ',' %}{% for n in names %}{% if metaobjects.recipe[n] %}.{% endif %}{% endfor %}`);
   assert.equal(out, '.'.repeat(20));
-  assert.equal(budget.cut, true);
+  assert.deepEqual([...budget.cut], ['named']);
   assert.equal(calls.filter(([name]) => name === 'entry').length, 20);
 });
 
@@ -197,9 +197,9 @@ test('levels are counted from the entry the page is about', async () => {
   const { render, drops, budget } = store([], [loop]);
   const steps = (n) => `{% if metaobject${'.next.value'.repeat(n)} %}yes{% else %}no{% endif %}`;
   assert.equal(await render(steps(3), { metaobject: entryPageDrop(loop, drops) }), 'yes');
-  assert.equal(budget.cut, false);
+  assert.equal(budget.cut.size, 0);
   assert.equal(await render(steps(4), { metaobject: entryPageDrop(loop, drops) }), 'no');
-  assert.equal(budget.cut, true);
+  assert.deepEqual([...budget.cut], ['depth']);
 });
 
 test('a post reached through an entry does not start the levels again', async () => {

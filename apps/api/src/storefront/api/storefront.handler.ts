@@ -25,7 +25,7 @@
  * Layer: api.
  */
 
-import { withParagraphs } from '@deservefirst/contracts';
+import { withParagraphs, type ReferenceLimit } from '@deservefirst/contracts';
 
 import {
   admitSubmission,
@@ -235,8 +235,8 @@ export interface StorefrontResponse {
    * remembers it per path, the way HTTP's own `Vary` does.
    */
   readonly cacheVary?: readonly string[];
-  /** The theme asked for more entries and files than a page may show. Editor only. */
-  readonly referencesCut?: boolean;
+  /** The limits at which a page stopped showing entries and files. Editor only. */
+  readonly referencesCut?: readonly ReferenceLimit[];
   /**
    * The nonce in this response, for the cache to swap out before storing.
    *
@@ -1279,7 +1279,7 @@ export class StorefrontHandler {
             previewScript({
               preview,
               nonce: response.nonce ?? null,
-              referencesCut: response.referencesCut ?? false,
+              referencesCut: response.referencesCut ?? [],
               sectionIdPrefix: (await this.foreignNames(store)).wrapper
                 ? (this.options.sectionIdPrefix ?? '')
                 : 'section-',
@@ -2762,7 +2762,7 @@ export class StorefrontHandler {
           : null,
       cacheVary: varyKeys,
       nonce,
-      ...(input.designMode && references.cut ? { referencesCut: true } : {}),
+      ...(input.designMode && references.cut.size > 0 ? { referencesCut: [...references.cut] } : {}),
     };
   }
 

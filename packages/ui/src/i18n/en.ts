@@ -2280,8 +2280,13 @@ export const EN: Catalogue = {
   'themes.editor.needs.article': 'Create a blog post to see it here.',
   'themes.editor.needs.entry': 'Publish an entry of a content type that has pages to see it here.',
   'themes.editor.needs.create': 'Create',
-  'themes.editor.referencesCut':
-    'This page asks for more entries and files than it can show. It shows up to {max} in all, only the start of a long list without pages, and entries inside entries up to {depth} levels. Visitors see the same.',
+  'themes.editor.referencesCut': 'This page shows less than its theme asks for. Visitors see the same.',
+  'themes.editor.referencesCut.perPage': 'It shows up to {max} different entries and files.',
+  'themes.editor.referencesCut.depth': 'It follows entries inside entries up to {max} levels.',
+  'themes.editor.referencesCut.shown':
+    'Its lists show up to {max} items together, and an item counts each time it is shown.',
+  'themes.editor.referencesCut.unpaged': 'A list without pages shows its first {max} entries.',
+  'themes.editor.referencesCut.named': 'It looks up at most {max} entries and {max} content types by name.',
   'themes.editor.hiddenSample': 'Only you can see this record. It is not published yet.',
   'themes.editor.imageUrl': 'Image URL',
   'themes.editor.videoUrl': 'Video URL',

@@ -16,6 +16,7 @@ const theme = (name) =>
     'config/settings_data.json': JSON.stringify({ current: { ink: `${name}-ink` } }),
     'templates/index.liquid': 'home {% if form.posted_successfully? %}SENT{% endif %} {{ blogs["news"].title }}',
     'templates/page.fields.liquid': '{% for p in page.metafields.custom.people.value %}{{ p.system.handle }}{% endfor %}',
+    'templates/page.nested.liquid': '{% for p in page.metafields.custom.people.value %}{% for q in page.metafields.custom.people.value %}.{% endfor %}{% endfor %}',
     'templates/404.liquid': 'missing',
     'templates/page.liquid': `plain {% form 'contact' %}{{ form.errors.messages.email }}{% endform %}`,
     'templates/page.wide.liquid': 'wide',
@@ -109,11 +110,13 @@ test('nobody else is told their message was sent', async () => {
   assert.match((await get('/', 'posted=sent')).body, /SENT/, 'nor served the page from before');
 });
 
-test('the editor is told when a page asks for more than it may show, and visitors are not', async () => {
-  const asked = async (people, query) => String((await site({ suffix: 'fields', people }).get('/pages/about', query)).body);
+test('the editor is told which limit a page ran into, and visitors are not', async () => {
+  const asked = async (people, query, suffix = 'fields') => String((await site({ suffix, people }).get('/pages/about', query)).body);
   const editor = 'preview_token=good&design_mode=1';
-  assert.match(await asked(257, editor), /"cut":true/);
-  assert.match(await asked(256, editor), /"cut":false/);
-  assert.match(await asked(257, 'preview_token=good'), /"cut":false/);
+  assert.match(await asked(257, editor), /"cut":\["perPage"\]/);
+  assert.match(await asked(256, editor), /"cut":\[\]/);
+  assert.match(await asked(120, editor, 'nested'), /"cut":\[\]/);
+  assert.match(await asked(150, editor, 'nested'), /"cut":\["shown"\]/, '150 entries, printed 22,500 times');
+  assert.match(await asked(257, 'preview_token=good'), /"cut":\[\]/);
   assert.doesNotMatch(await asked(257, ''), /"cut"/);
 });

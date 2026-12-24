@@ -21,7 +21,7 @@ import { partsOf, printsAs } from './field-values';
 import { metafieldDrop, type MetafieldRow, type MetafieldTree } from './media';
 import { FOLLOWED_LOADERS, type FollowedKind } from '../entry-loaders';
 import { asSent } from '../redirects';
-import { FOLLOWED_REFERENCES, spendShown, type ReferenceBudget } from '../followed-references';
+import { FOLLOWED_REFERENCES, noteCut, spendShown, type ReferenceBudget } from '../followed-references';
 import { storeMoment } from '../store-moment';
 
 export interface EntryRow {
@@ -180,7 +180,7 @@ function fieldDrop(
   const read = async (): Promise<unknown> => {
     // A file leads nowhere, so it is not a step further.
     const reachable = depth < FOLLOWED_REFERENCES.depth ? references : references.filter(({ kind }) => kind === 'file');
-    if (reachable.length < references.length) context.load.referencesCut?.();
+    if (reachable.length < references.length) noteCut(context.load, 'depth');
 
     const near = reachable.length > 0 ? await beside.follow(field.key, reachable, context) : beside;
     const deeper: DropContext = { ...context, referenceDepth: depth + 1 };
