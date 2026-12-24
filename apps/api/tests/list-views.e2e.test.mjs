@@ -49,6 +49,10 @@ before(async () => {
   await ok(owner('POST', '/auth/switch-store', { storeId: US }));
   elsewhere = await crowd.signIn('dev@acme.test');
   await ok(elsewhere('POST', '/auth/switch-store', { storeId: IN }));
+  // The schema outlives a run, and one that broke off leaves its views.
+  for (const [person, list] of [owner, elsewhere].flatMap((person) => Object.keys(LISTS).map((list) => [person, list]))) {
+    for (const { id } of (await ok(person('GET', list))).views) await ok(person('DELETE', `${list}/${id}`));
+  }
   editor = await crowd.hire(owner, 'editor', await crowd.readyMade(owner, 'content-editor'), [US]);
   ({ id: typeId } = await ok(owner('POST', '/content/metaobject-definitions', {
     name: `Recipe ${run}`, type: `recipe_${run}`,

@@ -15,6 +15,7 @@ import { fieldListOf } from '../../../../../../../lib/field-lists-read';
 import { keepOpen } from '../../../../../../../lib/keep-open';
 import { storeClock } from '../../../../../../../lib/store-clock';
 import { ownViews, viewActions } from '../../../../../../../lib/saved-views';
+import { entriesOf } from '../../../../../../../lib/view-lists';
 import { listQueryFrom } from '../../../../../../../lib/stores';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../../../../../../lib/types';
 
@@ -32,7 +33,7 @@ export default keepOpen(async function EntriesPage({ params, searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle, id } = await params;
-  const viewed = `entries:${id}` as const;
+  const viewed = entriesOf(id);
   const views = [...VIEWS, ...(await ownViews(viewed))];
   const query = listQueryFrom(await searchParams, views);
 
