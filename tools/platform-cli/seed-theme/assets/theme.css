@@ -33,6 +33,8 @@ main:focus { outline: 0; }
 .site-main { flex: 1 0 auto; padding-block: clamp(1.75rem, 5vw, 3rem); }
 .site-footer { padding-block: 1.25rem 2rem; border-block-start: 1px solid var(--rule); color: var(--quiet); font-size: 0.94rem; }
 .site-footer p { margin: 0.5rem 0 0; }
+.language { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-block-start: 0.5rem; }
+.language select { width: auto; max-width: 100%; }
 
 .intro { padding-block-end: 1.75rem; }
 .intro h1 { margin-block-end: 0.25em; }
@@ -100,14 +102,18 @@ main:focus { outline: 0; }
 .quote figcaption span::before { content: '· '; }
 
 label { display: block; font-weight: 600; }
-input, textarea { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.7rem; border: 1px solid var(--field); border-radius: 3px; background: #fff; color: inherit; font: inherit; font-weight: 400; }
+.optional { color: var(--quiet); font-weight: 400; }
+input, textarea, select { width: 100%; min-height: 2.75rem; padding: 0.5rem 0.7rem; border: 1px solid var(--field); border-radius: 3px; background: #fff; color: inherit; font: inherit; font-weight: 400; }
 input[type='number'] { width: 6rem; }
+[aria-invalid='true'] { border-color: #b3261e; }
 button, .button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.5rem 1.2rem; border: 1px solid var(--accent); border-radius: 3px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
 .search-form { display: flex; gap: 0.6rem; margin-block-end: 1.5rem; }
 .search-form input { flex: 1; min-width: 0; }
 .search-form button { flex: none; white-space: nowrap; }
 .form-success, .form-errors { padding: 0.8rem 1rem; border-inline-start: 4px solid var(--accent); background: var(--tint); }
-.form-errors { margin-block-end: 1rem; border-color: #b3261e; }
+.form-errors { border-color: #b3261e; }
+.form-success, .form-errors { margin-block-end: 1rem; }
+.form-success p { margin: 0; }
 .search-result, .product-card, .collection-card, .cart-item { padding-block: 0.8rem; border-block-start: 1px solid var(--rule); }
 .product-card, .cart-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
 .product-price, .cart-total { font-size: 1.2rem; }

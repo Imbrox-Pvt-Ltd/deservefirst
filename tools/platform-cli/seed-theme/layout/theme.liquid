@@ -63,6 +63,29 @@
     {%- if footer_menu.links.size > 0 and template.name != 'password' %}
     <nav aria-label="{{ 'general.menu.footer' | t }}">{% render 'menu', links: footer_menu.links %}</nav>
     {%- endif %}
+    {%- if template.name != 'password' %}
+    {%- if shop.privacy_policy.body != blank or shop.terms_of_service.body != blank %}
+    <ul class="menu">
+      {%- if shop.privacy_policy.body != blank %}
+      <li><a href="{{ shop.privacy_policy.url | escape }}">{{ shop.privacy_policy.title | escape }}</a></li>
+      {%- endif %}
+      {%- if shop.terms_of_service.body != blank %}
+      <li><a href="{{ shop.terms_of_service.url | escape }}">{{ shop.terms_of_service.title | escape }}</a></li>
+      {%- endif %}
+    </ul>
+    {%- endif %}
+    {%- if localization.available_languages.size > 1 %}
+    {%- form 'localization', class: 'language' %}
+      <label for="language">{{ 'general.language.label' | t }}</label>
+      <select id="language" name="locale_code">
+        {%- for language in localization.available_languages %}
+        <option value="{{ language.iso_code }}" lang="{{ language.iso_code }}"{% if language.iso_code == localization.language.iso_code %} selected{% endif %}>{{ language.endonym_name | escape }}</option>
+        {%- endfor %}
+      </select>
+      <button type="submit">{{ 'general.language.submit' | t }}</button>
+    {%- endform %}
+    {%- endif %}
+    {%- endif %}
     <p>&copy; {{ 'now' | date: '%Y' }} {{ shop.name | escape }}</p>
   </footer>
 </body>

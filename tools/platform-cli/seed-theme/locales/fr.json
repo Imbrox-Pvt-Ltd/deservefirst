@@ -30,6 +30,10 @@
       "next": "Plus anciens",
       "page": "Page {{ page }} sur {{ pages }}",
       "page_number": "page {{ page }}"
+    },
+    "language": {
+      "label": "Langue",
+      "submit": "Changer de langue"
     }
   },
   "products": {
@@ -90,7 +94,8 @@
     "email": "E-mail",
     "message": "Message",
     "submit": "Envoyer le message",
-    "success": "Votre message a été envoyé. Merci."
+    "success": "Votre message a été envoyé. Merci.",
+    "optional": "(facultatif)"
   },
   "not_found": {
     "title": "Cette page n’existe pas",
