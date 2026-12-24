@@ -37,6 +37,7 @@ import {
   localeFileFor,
   resolveThemeSettings,
   cacheKeyFor,
+  MAX_VARY_KEYS,
   commentTargetOf,
   handleInPath,
   properPath,
@@ -1523,7 +1524,7 @@ export class StorefrontHandler {
         };
       }
 
-      const squeezed = await this.keep(cache, store.storeId, epoch, path, response, until);
+      const squeezed = await this.keep(cache, store.storeId, epoch, path, asked.query, response, until);
       return {
         result: { ...sharedUntil(withHeader(response, 'x-cache', 'miss'), until), squeezed },
         end: 'kept',
@@ -1595,6 +1596,7 @@ export class StorefrontHandler {
     /** The epoch composed with the theme's reuse key — see `serveCached`. */
     epoch: number | string,
     path: string,
+    query: string,
     response: StorefrontResponse,
     until: number | null,
   ): Promise<SqueezedPage | null> {
@@ -1627,7 +1629,27 @@ export class StorefrontHandler {
     const body = swap(response.body);
     const squeezed = await squeezePage(body, placeholder, response.nonce?.length ?? 0);
 
-    await cache.set(fullCacheKey(storeId, epoch, response.cacheKey as string), {
+    /**
+     * What any page of this path asked for, not only this one: a page may ask
+     * for `b` only when it was given `a`, and forgetting that `b` matters served
+     * `?a=1` to whoever sent `?a=1&b=2`.
+     */
+    const lesson = varyKey(storeId, epoch, path);
+    const known = await cache.get(lesson);
+    const names = [...new Set([...(known ? parseVary(known.body) : []), ...(response.cacheVary ?? [])])].sort();
+    // A theme that makes its names from the address would add one a request.
+    if (names.length > MAX_VARY_KEYS) return null;
+    const key = response.cacheKey as string;
+
+    await cache.set(lesson, {
+      status: 200,
+      headers: {},
+      body: JSON.stringify(names),
+      noncePlaceholder: null,
+      // Never before a page that was kept by it.
+      expiresAt: Math.max(expiresAt, known?.expiresAt ?? 0),
+    });
+    await cache.set(fullCacheKey(storeId, epoch, response.cacheVary ? cacheKeyFor(key.split('?')[0]!, query, names) : key), {
       status: response.status,
       // Headers are swapped too: the nonce appears in the policy as well as in
       // the markup, and the two must still agree after substitution.
@@ -1637,15 +1659,6 @@ export class StorefrontHandler {
       body,
       squeezed,
       noncePlaceholder: placeholder,
-      expiresAt,
-    });
-
-    // And the lesson about this path, so the next request can build the key.
-    await cache.set(varyKey(storeId, epoch, path), {
-      status: 200,
-      headers: {},
-      body: JSON.stringify(response.cacheVary ?? []),
-      noncePlaceholder: null,
       expiresAt,
     });
     return squeezed;
@@ -2859,7 +2872,7 @@ export class StorefrontHandler {
        * and a cart conjured for a visitor with no cookie is nobody's.
        */
       cacheKey:
-        status === 200 && posted === null && !formState && !personal.touchedOwn()
+        status === 200 && posted === null && !formState && !personal.touchedOwn() && !access.readAll()
           ? cacheKeyFor(`${prefix}${path}`, input.query, varyKeys)
           : null,
       cacheVary: varyKeys,

@@ -95,7 +95,16 @@ export interface ParamAccess {
    * correct rather than conservative.
    */
   readonly readKeys: () => readonly string[];
+  /**
+   * Whether the render looked at which parameters there are, or was given fewer
+   * than were sent. No list of names says what such a page depends on: one more
+   * parameter of any name is another page, so it is not kept at all.
+   */
+  readonly readAll: () => boolean;
 }
+
+/** The most names a path's pages may differ by and still be kept. */
+export const MAX_VARY_KEYS = 64;
 
 /**
  * Builds the readable parameter object for one render.
@@ -121,9 +130,13 @@ export function readableParams(query: URLSearchParams | string): ParamAccess {
 
   const safe: Record<string, string> = {};
   let count = 0;
+  let all = false;
 
   for (const [key, value] of search) {
-    if (count >= MAX_PARAMS) break;
+    if (count >= MAX_PARAMS) {
+      all = true;
+      break;
+    }
     // A key that is not a plain identifier is not something a theme addresses
     // as `request.params.x`, and allowing arbitrary keys invites prototype
     // names into the object.
@@ -138,6 +151,10 @@ export function readableParams(query: URLSearchParams | string): ParamAccess {
   }
 
   const read = new Set<string>();
+  /** A template names a parameter. The engine's own questions do not come this way. */
+  const asked = (key: string | symbol): void => {
+    if (typeof key === 'string' && !RESERVED_KEYS.has(key) && /^[A-Za-z_][\w.-]{0,63}$/.test(key)) read.add(key);
+  };
 
   const params = new Proxy(Object.freeze({ ...safe }), {
     /**
@@ -172,14 +189,20 @@ export function readableParams(query: URLSearchParams | string): ParamAccess {
       return '';
     },
     has(target, key) {
-      if (typeof key === 'string' && Object.hasOwn(target, key)) read.add(key);
+      asked(key);
       return Reflect.has(target, key);
     },
+    /**
+     * How the engine asks: whether it is there, and `get` only when it is. An
+     * absent name was so never recorded, and the page without it kept for all.
+     */
+    getOwnPropertyDescriptor(target, key) {
+      asked(key);
+      return Reflect.getOwnPropertyDescriptor(target, key);
+    },
     ownKeys(target) {
-      // Iterating reads everything, so everything is recorded — otherwise a
-      // theme looping the parameters would produce a page cached under a key
-      // that ignored them.
-      for (const key of Object.keys(target)) read.add(key);
+      // A theme looping the parameters, or printing them all.
+      all = true;
       return Reflect.ownKeys(target);
     },
     set() {
@@ -187,7 +210,7 @@ export function readableParams(query: URLSearchParams | string): ParamAccess {
     },
   }) as Readonly<Record<string, string>>;
 
-  return { params, readKeys: () => [...read].sort() };
+  return { params, readKeys: () => [...read].sort(), readAll: () => all };
 }
 
 /**

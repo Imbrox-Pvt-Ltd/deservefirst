@@ -438,3 +438,52 @@ test('a parameter nothing asks for still does not split the cache', async () => 
   const tagged = await get(handler, { query: 'utm_source=newsletter' });
   assert.equal(tagged.headers['x-cache'], 'hit');
 });
+
+/** What a reader gets, and whether it was kept. */
+const read = async (handler, query) => {
+  const { headers, body } = await get(handler, { query });
+  return `${headers['x-cache'].split(':')[0]} ${/<p>(.*)<\/p>/.exec(body)[1]}`;
+};
+
+test('a name asked for counts also when it was not given, however it is asked', async () => {
+  for (const ask of [
+    '{{ request.params.q }}', "{{ request.params['q'] }}", '{% assign k = "q" %}{{ request.params[k] }}',
+    '{% assign all = request.params %}{{ all.q }}', '{% if request.params.q %}{{ request.params.q }}{% endif %}',
+  ]) {
+    const { handler } = handlerFor(`<p>${ask}</p>`);
+    assert.deepEqual(
+      [await read(handler, ''), await read(handler, 'q=one'), await read(handler, 'q=two'), await read(handler, 'utm_source=x'), await read(handler, 'q=one&utm_source=x')],
+      ['miss ', 'miss one', 'miss two', 'hit ', 'hit one'], ask);
+    const { handler: other } = handlerFor(`<p>${ask}</p>`);
+    assert.deepEqual([await read(other, 'q=one'), await read(other, '')], ['miss one', 'miss '], ask);
+  }
+  // Names the engine also asks of its own accord.
+  const { handler } = handlerFor('<p>{{ request.params.size }}</p>');
+  assert.deepEqual([await read(handler, ''), await read(handler, 'size=L')], ['miss ', 'miss L']);
+});
+
+test('a name asked for only beside another is not forgotten', async () => {
+  const { handler } = handlerFor('<p>{% if request.params.a %}{{ request.params.b }}{% endif %}</p>');
+  assert.deepEqual(
+    [await read(handler, 'a=1'), await read(handler, ''), await read(handler, 'a=1&b=x'), await read(handler, 'a=1&b=x'), await read(handler, 'a=1')],
+    ['miss ', 'miss ', 'miss x', 'hit x', 'hit ']);
+});
+
+test('a page that lists what it was sent, or was sent too much, is not kept', async () => {
+  const { handler, cache } = handlerFor('<p>{% for param in request.params %}{{ param[0] }}={{ param[1] }};{% endfor %}</p>');
+  assert.equal(await read(handler, ''), 'bypass ');
+  for (let n = 0; n < 50; n++) assert.equal(await read(handler, `k${n}=v`), `bypass k${n}=v;`);
+  assert.equal(cache.stats().entries, 0);
+
+  const { handler: one } = handlerFor('<p>{{ request.params.q }}</p>');
+  const many = Array.from({ length: 30 }, (_, n) => `k${n}=v`).join('&');
+  assert.equal(await read(one, `${many}&q=hi`), 'bypass ', 'the last one was cut');
+  assert.equal(await read(one, 'q=hi'), 'miss hi');
+});
+
+test('names made from the address do not fill the cache', async () => {
+  const { handler, cache } = handlerFor('<p>{% assign name = request.params.name %}{{ request.params[name] }}</p>');
+  for (let n = 0; n < 200; n++) assert.equal(await read(handler, `name=k${n}&k${n}=v${n}`), `miss v${n}`);
+  assert.ok(cache.stats().entries <= 66, String(cache.stats().entries));
+  assert.equal(await read(handler, 'name=k199&k199=other'), 'miss other');
+});

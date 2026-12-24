@@ -123,6 +123,36 @@ test('a theme from elsewhere: `https:` before its files, window_size and layout 
   assert.equal(JSON.parse((await get('/blogs/plain?page=3')).body).parts, '1 … 3 … 5 ');
 });
 
+test('a kept page answers what its own reader asked, and not what the first one did', { skip }, async () => {
+  await owner.wear({
+    'templates/blog.asks.liquid': '{% layout none %}<p>{{ request.params.word }}</p>',
+    'templates/blog.lists.liquid': '{% layout none %}<p>{% for param in request.params %}{{ param[1] }}{% endfor %}</p>',
+    'sections/asks.liquid': '<p>{{ predictive_search.terms }}|{{ request.params.word }}</p>',
+  });
+  for (const [handle, templateSuffix] of [['asks', 'asks'], ['asks-too', 'asks'], ['lists', 'lists']]) {
+    const made = await owner.admin('POST', '/content/blogs', { title: handle, handle, templateSuffix });
+    assert.ok(made.status < 300, made.text);
+  }
+  const read = async (path) => {
+    const { status, headers, body } = await get(path);
+    assert.equal(status, 200, path);
+    return `${(headers['x-cache'] ?? '').split(':')[0]} ${/<p>(.*)<\/p>/.exec(body)[1]}`;
+  };
+  const inTurn = async (path, queries) => {
+    const said = [];
+    for (const query of queries) said.push(await read(`${path}${query}`));
+    return said;
+  };
+  assert.deepEqual(await inTurn('/blogs/asks', ['', '?word=one', '?word=two', '?word=one', '', '?utm_source=a', '?utm_source=b&word=two']),
+    ['miss ', 'miss one', 'miss two', 'hit one', 'hit ', 'hit ', 'hit two']);
+  assert.deepEqual(await inTurn('/blogs/asks-too', ['?word=one', '', '?word=two']), ['miss one', 'miss ', 'miss two']);
+  assert.deepEqual(await inTurn('/blogs/lists', ['', '?a=one', '?b=two', '?b=two']), ['bypass ', 'bypass one', 'bypass two', 'bypass two']);
+  // One section alone: its answer is each reader's own.
+  const words = await inTurn('/search/suggest?section_id=asks&q=', ['', 'one', 'two&word=x', 'two', 'one']);
+  assert.deepEqual(words.map((said) => said.split(' ').at(-1).split('|')[0]), ['', 'one', 'two', 'two', 'one']);
+  assert.ok(words.every((said) => !said.startsWith('hit')), String(words));
+});
+
 test('a theme full of tags that never end still has its pages', { skip }, async () => {
   await owner.wear({ 'layout/theme.liquid': (source) => `${source}${'<script application/ld+json '.repeat(1_800)}` });
   const { status, body } = await get('/blogs/origin/post');
