@@ -54,8 +54,9 @@ const theme = new InMemoryThemeSource({
   'sections/footer.liquid':
     `<footer>x</footer>\n{% schema %}{ "name": "Footer" }{% endschema %}`,
 
-  // Malformed JSON — must not stop the editor opening.
-  'sections/broken.liquid': `x\n{% schema %}{ "name": "Broken", }{% endschema %}`,
+  // Malformed JSON — must not stop the editor opening. A comma is missing
+  // between two entries; one comma too many at the end is allowed in a theme.
+  'sections/broken.liquid': `x\n{% schema %}{ "name": "Broken" "settings": [] }{% endschema %}`,
 });
 
 let counter = 0;
