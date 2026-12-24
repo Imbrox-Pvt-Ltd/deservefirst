@@ -196,7 +196,7 @@ async function readersLocale(): Promise<string> {
   if (!session.cookie) return browsersLocale();
   try {
     const response = await fetch(`${BASE_URL}/${API_VERSION}/auth/session`, {
-      headers: session,
+      headers: { ...session, ...(await visitorHeaders()) },
       cache: 'no-store',
     });
     if (!response.ok) return browsersLocale();
