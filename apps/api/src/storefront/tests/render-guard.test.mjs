@@ -97,6 +97,15 @@ test('the last good page stands in, with a nonce of its own', async () => {
   assert.ok(shown.headers['content-security-policy'].includes(shown.nonce));
 });
 
+test('nor is it the page of another address', async () => {
+  const { isolation } = isolationOf([page('ONE', { cacheVary: ['a', 'b'] }), page('BARE', { cacheVary: ['a'] }), LIMITED, LIMITED]);
+  const at = (query) => isolation.render(job({ input: { host: 'h', path: '/', query, method: 'GET' } }), context());
+  await at('a=1');
+  await at('');
+  assert.equal((await at('a=1&b=2')).status, 503);
+  assert.match((await at('a=1')).body, /ONE/);
+});
+
 test('with none, an honest error that says nothing about the theme', async () => {
   const { isolation } = isolationOf([LIMITED]);
   const shown = await isolation.render(job(), context({ locale: async () => 'fr' }));

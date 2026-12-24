@@ -300,3 +300,15 @@ test('the engine probing the object does not pollute the cache key', async () =>
   await engine.render(`{{ request.params.a }}`, { request });
   assert.deepEqual(access.readKeys(), ['a']);
 });
+
+test('the query handed over whole counts as reading all, but for names that are counted anyway', () => {
+  for (const [sent, counted, all] of [
+    ['', undefined, true], ['a=1', undefined, true],
+    ['', ['sort_by'], false], ['sort_by=x', ['sort_by'], false], ['sort_by=x&mail=me', ['sort_by'], true],
+  ]) {
+    const access = readableParams(sent);
+    assert.equal(access.readAll(), false);
+    assert.equal(access.query(counted), sent);
+    assert.equal(access.readAll(), all, `${sent} ${counted}`);
+  }
+});

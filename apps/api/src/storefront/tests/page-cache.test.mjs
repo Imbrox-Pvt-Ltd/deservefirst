@@ -140,8 +140,9 @@ const storeWith = (theme) => ({
   },
 });
 
-const handlerFor = (section, options = {}) => {
-  const store = storeWith(themeFor(section));
+const handlerFor = (section, { data, ...options } = {}) => {
+  const bare = storeWith(themeFor(section));
+  const store = { ...bare, data: { ...bare.data, ...data } };
   const cache = options.pageCache ?? new MemoryPageCache();
   return {
     cache,
@@ -204,7 +205,7 @@ test('the stored body contains no nonce at all', async () => {
   const response = await get(handler);
   const nonce = /<script nonce="([A-Za-z0-9_-]+)"/.exec(response.body)[1];
 
-  const stored = await cache.get(fullCacheKey('store_1', 0, '/'));
+  const stored = await cache.get(fullCacheKey('store_1', 0, '/ page'));
   assert.ok(stored, 'it was cached');
   assert.ok(!stored.body.includes(nonce), 'the nonce that went to a browser is not kept');
   assert.ok(stored.noncePlaceholder, 'a marker stands in its place');
@@ -242,7 +243,7 @@ test('markup cannot borrow a nonce by guessing the placeholder', async () => {
     'and it never receives the live nonce',
   );
 
-  const stored = await cache.get(fullCacheKey('store_1', 0, '/'));
+  const stored = await cache.get(fullCacheKey('store_1', 0, '/ page'));
   assert.notEqual(stored.noncePlaceholder, 'df-nonce-guess');
   assert.ok(stored.noncePlaceholder.length > 20, 'long enough not to be guessed');
 });
@@ -437,4 +438,99 @@ test('a parameter nothing asks for still does not split the cache', async () => 
   await get(handler);
   const tagged = await get(handler, { query: 'utm_source=newsletter' });
   assert.equal(tagged.headers['x-cache'], 'hit');
+});
+
+/** What a reader gets, and whether it was kept. */
+const read = async (handler, query) => {
+  const { headers, body } = await get(handler, { query });
+  return `${headers['x-cache'].split(':')[0]} ${/<p>(.*)<\/p>/.exec(body)[1]}`;
+};
+
+test('a name asked for counts also when it was not given, however it is asked', async () => {
+  for (const ask of [
+    '{{ request.params.q }}', "{{ request.params['q'] }}", '{% assign k = "q" %}{{ request.params[k] }}',
+    '{% assign all = request.params %}{{ all.q }}', '{% if request.params.q %}{{ request.params.q }}{% endif %}',
+  ]) {
+    const { handler } = handlerFor(`<p>${ask}</p>`);
+    assert.deepEqual(
+      [await read(handler, ''), await read(handler, 'q=one'), await read(handler, 'q=two'), await read(handler, 'utm_source=x'), await read(handler, 'q=one&utm_source=x')],
+      ['miss ', 'miss one', 'miss two', 'hit ', 'hit one'], ask);
+    const { handler: other } = handlerFor(`<p>${ask}</p>`);
+    assert.deepEqual([await read(other, 'q=one'), await read(other, '')], ['miss one', 'miss '], ask);
+  }
+  // Names the engine also asks of its own accord.
+  const { handler } = handlerFor('<p>{{ request.params.size }}</p>');
+  assert.deepEqual([await read(handler, ''), await read(handler, 'size=L')], ['miss ', 'miss L']);
+});
+
+test('a name asked for only beside another is not forgotten', async () => {
+  const { handler } = handlerFor('<p>{% if request.params.a %}{{ request.params.b }}{% endif %}</p>');
+  assert.deepEqual(
+    [await read(handler, 'a=1'), await read(handler, ''), await read(handler, 'a=1&b=x'), await read(handler, 'a=1&b=x'), await read(handler, 'a=1')],
+    ['miss ', 'miss ', 'miss x', 'hit x', 'hit ']);
+});
+
+test('nor when the list of names is lost while the page stays', async () => {
+  // Read before the page on every hit, the list is the older of the two and is evicted first.
+  const { handler, cache } = handlerFor('<p>{% if request.params.a %}{{ request.params.b }}{% endif %}</p>');
+  assert.equal(await read(handler, 'a=1'), 'miss ');
+  await cache.set(varyKey('store_1', 0, '/'), { status: 200, headers: {}, body: '[]', noncePlaceholder: null, expiresAt: 0 });
+  assert.equal(await read(handler, ''), 'miss ');
+  assert.equal(await read(handler, 'a=1&b=x'), 'miss x');
+  assert.equal(await read(handler, 'a=1&b=x'), 'hit x');
+});
+
+test('the whole address in a page keeps it for its own reader', async () => {
+  for (const ask of ['{{ request.url }}', '{{ request.query_string }}', '{{ request | json }}', '{% assign all = request %}{{ all.url | upcase }}']) {
+    const { handler, cache } = handlerFor(`<p>${ask}</p>`);
+    for (const query of ['', 'mine=FIRST', 'x=SECOND', '']) {
+      const said = await read(handler, query);
+      assert.match(said, /^bypass /, ask);
+      assert.equal(said.toUpperCase().includes('FIRST'), query === 'mine=FIRST', ask);
+    }
+    assert.equal(cache.stats().entries, 0);
+  }
+});
+
+test('a page that lists what it was sent, or was sent too much, is not kept', async () => {
+  const { handler, cache } = handlerFor('<p>{% for param in request.params %}{{ param[0] }}={{ param[1] }};{% endfor %}</p>');
+  assert.equal(await read(handler, ''), 'bypass ');
+  for (let n = 0; n < 50; n++) assert.equal(await read(handler, `k${n}=v`), `bypass k${n}=v;`);
+  assert.equal(cache.stats().entries, 0);
+
+  const { handler: one } = handlerFor('<p>{{ request.params.q }}</p>');
+  const many = Array.from({ length: 30 }, (_, n) => `k${n}=v`).join('&');
+  assert.equal(await read(one, `${many}&q=hi`), 'bypass ', 'the last one was cut');
+  assert.equal(await read(one, 'q=hi'), 'miss hi');
+});
+
+test('names made from the address do not fill the cache', async () => {
+  const { handler, cache } = handlerFor('<p>{% assign name = request.params.name %}{{ request.params[name] }}</p>');
+  for (let n = 0; n < 200; n++) assert.equal(await read(handler, `name=k${n}&k${n}=v${n}`), `miss v${n}`);
+  assert.ok(cache.stats().entries <= 66, String(cache.stats().entries));
+  assert.equal(await read(handler, 'name=k199&k199=other'), 'miss other');
+});
+
+test('a home page that draws a collection is kept by its filters and its order', async () => {
+  const data = {
+    productByHandle: () => ({ id: 'p', handle: 'p', title: 'P' }),
+    collectionsOfProduct: () => [{ id: 'c', handle: 'c', title: 'C' }],
+    facetsOfCollection: () => [{ param: 'filter.p.vendor', label: 'Vendor', type: 'list', values: [{ param: 'filter.p.vendor', value: 'A', label: 'A', count: 1, active: false }] }],
+  };
+  const drawn = (what) => `<p>{% for shown in all_products['p'].collections %}${what}{% endfor %}</p>`;
+  const narrowed = 'filter.p.vendor=PLANTED&sort_by=title-ascending';
+
+  const links = handlerFor(drawn('{% for filter in shown.filters %}{{ filter.values[0].url_to_add }}{% endfor %}'), { data }).handler;
+  assert.match(await read(links, narrowed), /^miss .*PLANTED.*title-ascending/);
+  assert.match(await read(links, ''), /^miss \/[?]filter.p.vendor=A$/);
+  assert.match(await read(links, 'utm_source=a'), /^hit \/[?]filter.p.vendor=A$/);
+
+  // The order alone: a filter then makes no page of its own.
+  for (const order of ['{{ shown.sort_by }}', '{% for option in shown.sort_options %}{% if option.active %}{{ option.value }}{% endif %}{% endfor %}']) {
+    const { handler } = handlerFor(drawn(order), { data });
+    assert.equal(await read(handler, narrowed), 'miss title-ascending');
+    const usual = await read(handler, '');
+    assert.match(usual, /^miss (?!title-ascending)/);
+    assert.equal(await read(handler, 'filter.p.vendor=B'), usual.replace('miss', 'hit'));
+  }
 });

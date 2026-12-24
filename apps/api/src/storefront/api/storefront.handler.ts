@@ -214,6 +214,7 @@ import type {
   StoreResolver,
 } from './storefront-ports';
 import { postComment } from './comment-post';
+import { placeToKeep, whereKept } from './kept-names';
 import type { RenderIsolation, RenderJob, RenderWatch } from './render-isolation';
 import { squeezePage, type SqueezedPage } from './compression';
 
@@ -1492,11 +1493,8 @@ export class StorefrontHandler {
      * A path nobody has rendered under this epoch is simply a miss.
      */
     const kept = async (): Promise<StorefrontResponse | null> => {
-      const vary = await cache.get(varyKey(store.storeId, epoch, path));
-      if (!vary) return null;
-      const hit = await cache.get(
-        fullCacheKey(store.storeId, epoch, cacheKeyFor(path, input.query, parseVary(vary.body))),
-      );
+      const place = await whereKept(cache, varyKey(store.storeId, epoch, path), path, input.query);
+      const hit = place === null ? null : await cache.get(fullCacheKey(store.storeId, epoch, place));
       return hit && fromCache(hit);
     };
 
@@ -1523,7 +1521,7 @@ export class StorefrontHandler {
         };
       }
 
-      const squeezed = await this.keep(cache, store.storeId, epoch, path, response, until);
+      const squeezed = await this.keep(cache, store.storeId, epoch, path, asked.query, response, until);
       return {
         result: { ...sharedUntil(withHeader(response, 'x-cache', 'miss'), until), squeezed },
         end: 'kept',
@@ -1595,6 +1593,7 @@ export class StorefrontHandler {
     /** The epoch composed with the theme's reuse key — see `serveCached`. */
     epoch: number | string,
     path: string,
+    query: string,
     response: StorefrontResponse,
     until: number | null,
   ): Promise<SqueezedPage | null> {
@@ -1627,7 +1626,10 @@ export class StorefrontHandler {
     const body = swap(response.body);
     const squeezed = await squeezePage(body, placeholder, response.nonce?.length ?? 0);
 
-    await cache.set(fullCacheKey(storeId, epoch, response.cacheKey as string), {
+    const place = await placeToKeep(cache, varyKey(storeId, epoch, path), { path, query, asked: response.cacheVary ?? [], expiresAt });
+    if (place === null) return null;
+
+    await cache.set(fullCacheKey(storeId, epoch, response.cacheVary ? place : (response.cacheKey as string)), {
       status: response.status,
       // Headers are swapped too: the nonce appears in the policy as well as in
       // the markup, and the two must still agree after substitution.
@@ -1637,15 +1639,6 @@ export class StorefrontHandler {
       body,
       squeezed,
       noncePlaceholder: placeholder,
-      expiresAt,
-    });
-
-    // And the lesson about this path, so the next request can build the key.
-    await cache.set(varyKey(storeId, epoch, path), {
-      status: 200,
-      headers: {},
-      body: JSON.stringify(response.cacheVary ?? []),
-      noncePlaceholder: null,
       expiresAt,
     });
     return squeezed;
@@ -2416,8 +2409,15 @@ export class StorefrontHandler {
      */
     const view: CollectionView = {
       criteria: parseFilterCriteria(input.query),
-      sort: parseSort(input.query),
-      currentUrl: input.query === '' ? input.path : `${input.path}?${input.query}`,
+      sort: () => {
+        access.count(['sort_by']);
+        return parseSort(input.query);
+      },
+      // The links of the filters keep whatever else the address says.
+      currentUrl: () => {
+        const query = access.query([...FACET_PARAM_KEYS, 'page', ...(match.pageType === 'search' ? ['q'] : [])]);
+        return query === '' ? input.path : `${input.path}?${query}`;
+      },
       /**
        * Filled in by `scopeFor` once the page's own collection is known.
        *
@@ -2712,9 +2712,8 @@ export class StorefrontHandler {
      * records them as a dependency — and without them here a filtered page is
      * stored under the unfiltered key and served to everyone.
      *
-     * Only on a collection, which is the only page they change. Adding them
-     * everywhere would put six names in every product page's vary list to
-     * describe a dependency that page does not have.
+     * Always on a collection, whose list they change. On any other page once its
+     * theme asks for a collection's filter links or the order: see `view`.
      */
     const varyKeys = [
       ...new Set([
@@ -2728,6 +2727,9 @@ export class StorefrontHandler {
         ...(match.pageType === 'search' ? ['q'] : []),
       ]),
     ];
+    // Elsewhere a filter in the address changes nothing, and its header would be
+    // kept for whoever comes without one.
+    const narrowed = facetsAreActive(view.criteria) && FACET_PARAM_KEYS.every((name) => varyKeys.includes(name));
 
     return {
       status,
@@ -2750,7 +2752,7 @@ export class StorefrontHandler {
          * signals on. It is the combination page that must not be indexed, not
          * the catalogue behind it.
          */
-        ...(facetsAreActive(view.criteria) ? { 'x-robots-tag': 'noindex, follow' } : {}),
+        ...(narrowed ? { 'x-robots-tag': 'noindex, follow' } : {}),
         /**
          * Hidden by the merchant, said where no theme can forget it. The field
          * reached themes as `page_noindex`, which only some of them read.
@@ -2859,7 +2861,7 @@ export class StorefrontHandler {
        * and a cart conjured for a visitor with no cookie is nobody's.
        */
       cacheKey:
-        status === 200 && posted === null && !formState && !personal.touchedOwn()
+        status === 200 && posted === null && !formState && !personal.touchedOwn() && !access.readAll()
           ? cacheKeyFor(`${prefix}${path}`, input.query, varyKeys)
           : null,
       cacheVary: varyKeys,
@@ -3306,7 +3308,10 @@ export class StorefrontHandler {
           locale: activeLocale,
           currency: shop.currency,
           designMode: input.designMode ?? false,
-          queryString: input.query,
+          // Only when a theme asks, because it is then a page for this address alone.
+          get queryString() {
+            return access.query();
+          },
           params: access.params,
           page,
         },
@@ -3601,7 +3606,9 @@ export class StorefrontHandler {
                 results: found,
                 // The same ordering controls a collection has; the theme
                 // renders one snippet for both.
-                currentSort: parseSort(input.query),
+                get currentSort() {
+                  return view?.sort() ?? DEFAULT_SORT;
+                },
               },
               drops,
             ),
@@ -5111,21 +5118,6 @@ function issuedNonce(): string {
   return nonce;
 }
 
-/**
- * The remembered vary list, defensively.
- *
- * A malformed entry means no caching for that path rather than a 500 — a cache
- * that can take the site down is worse than the requests it saves.
- */
-function parseVary(body: string): readonly string[] {
-  try {
-    const parsed: unknown = JSON.parse(body);
-    return Array.isArray(parsed) ? parsed.filter((key): key is string => typeof key === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
 function withHeader(
   response: StorefrontResponse,
   name: string,
@@ -5249,8 +5241,8 @@ function syncOf<T>(value: Promise<T>): T {
  */
 interface CollectionView {
   readonly criteria: FilterCriteria;
-  readonly sort: string;
-  readonly currentUrl: string;
+  readonly sort: () => string;
+  readonly currentUrl: () => string;
   collectionId: string | null;
 }
 
@@ -5273,7 +5265,7 @@ function loadersFor(
     imagesOfProduct: ((id: string) => data.imagesOfProduct(id)) as never,
     productsOfCollection: ((id: string) =>
       filtered(id)
-        ? data.productsOfCollection(id, view!.criteria, view!.sort)
+        ? data.productsOfCollection(id, view!.criteria, view!.sort())
         : data.productsOfCollection(id)) as never,
     productCountOfCollection: ((id: string) =>
       filtered(id)
@@ -5300,8 +5292,8 @@ function loadersFor(
     ...entryLoaders(data, references),
     productTypesOfCollection: ((id: string) => data.productTypesOfCollection(id)) as never,
     productVendorsOfCollection: ((id: string) => data.productVendorsOfCollection(id)) as never,
-    currentUrl: (() => view?.currentUrl ?? '/') as never,
-    currentSort: (() => view?.sort ?? DEFAULT_SORT) as never,
+    currentUrl: (() => view?.currentUrl() ?? '/') as never,
+    currentSort: (() => view?.sort() ?? DEFAULT_SORT) as never,
     image: ((id: string) => data.image(id)) as never,
     availabilitiesOfVariant: ((id: string) => data.availabilitiesOfVariant(id)) as never,
     articlesOfBlog: ((id: string, tags?: readonly string[]) =>
