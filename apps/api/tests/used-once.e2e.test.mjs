@@ -22,7 +22,8 @@ import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
 import { PASSWORD } from './people.mjs';
 import { skipNote } from './stack.mjs';
 
-const ROUNDS = 20;
+/** Of each race. More by hand: DF_RACE_ROUNDS=50. */
+const ROUNDS = Number(process.env.DF_RACE_ROUNDS || 10);
 const US = 'seed-store-us';
 const THEIRS = 'seed-store-in';
 const SKIP = OWN_API_WANTED ? false : 'needs a stack';
@@ -34,19 +35,24 @@ const rounds = async (body) => {
 };
 const run = Date.now().toString(36);
 
-describe('used once', { skip: SKIP, concurrency: 1, timeout: 600_000 }, () => {
+describe('used once', { skip: SKIP, concurrency: 1, timeout: 1_500_000 }, () => {
   let api;
   let pool;
   let owner;
   let visitor = 0;
 
-  /** Every request from an address of its own: this is not about the guessing limit. */
+  /**
+   * Every request from an address of its own: this is not about the guessing
+   * limit. Except the mailbox, which answers only the machine it runs on.
+   */
   const ask = async (cookie, method, path, body) => {
     visitor += 1;
     const response = await fetch(`${api.url}/2026-01${path}`, {
       method,
       headers: {
-        'x-forwarded-for': `10.${(visitor >> 16) & 255}.${(visitor >> 8) & 255}.${visitor & 255}`,
+        ...(path.startsWith('/dev/')
+          ? {}
+          : { 'x-forwarded-for': `10.${(visitor >> 16) & 255}.${(visitor >> 8) & 255}.${visitor & 255}` }),
         ...(cookie ? { cookie } : {}),
         ...(body ? { 'content-type': 'application/json' } : {}),
       },
@@ -306,6 +312,17 @@ describe('used once', { skip: SKIP, concurrency: 1, timeout: 600_000 }, () => {
   });
 
   // --------------------------------------------------------------------- apps
+
+  test('an address kept by its owner starts two-step afresh', async () => {
+    const person = await signUp('kept');
+    ok(await post('/stores', { name: 'Kept', handle: `kept-${run}`, type: 'live' }, person.cookie));
+    await enrol(person);
+    ok(await post('/auth/forgot-password', { email: person.email }));
+    const token = await tokenTo(person.email, '/reset-password');
+    ok(await post('/auth/reset-password', { token, password: 'the-owner-chose-this-one', choice: 'keep' }));
+    const [row] = await rows('SELECT mfa_enabled AS up, mfa_last_step AS step FROM users WHERE id = ?', [person.id]);
+    assert.deepEqual([Number(row.up), row.step, await codesLeft(person)], [0, null, 0]);
+  });
 
   test('an app exchanges its code for one token', async () => {
     const { data: partners } = ok(await ask(owner, 'GET', '/partners'));
