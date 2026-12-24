@@ -17,10 +17,10 @@ import {
   Badge,
   Banner,
   BlockStack,
-  Box,
   Button,
   Card,
   InlineStack,
+  Link,
   Modal,
   Page,
   Text,
@@ -34,10 +34,10 @@ import {
   duplicateTheme,
   publishThemeLive,
   renameTheme,
-  themePreviewLink,
   type ThemeResult,
 } from '../app/actions/theme-library';
 import { hasErrors, problemText, themeMessage, type ThemeRefusal } from '../lib/theme-messages';
+import { openThemePreview } from '../lib/open-theme-preview';
 import { uploadThemeArchive } from '../lib/upload-file';
 import { ActionMenu } from './theme-editor/ActionMenu';
 import { Glyph } from './theme-editor/glyphs';
@@ -58,6 +58,9 @@ export interface ThemeLibraryProps {
   readonly handle: string;
   readonly themes: readonly ThemeDto[];
   readonly problems?: readonly ThemeRenderProblem[];
+  /** The address visitors use. */
+  readonly storeUrl?: string | null;
+  readonly privateStore?: boolean;
   /** Said first while visitors cannot see any of these themes. */
   readonly privacy?: ReactNode;
 }
@@ -80,17 +83,17 @@ interface Notice {
   readonly details?: readonly string[];
 }
 
-export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLibraryProps) {
+export function ThemeLibrary({ handle, themes, problems = [], storeUrl, privateStore = false, privacy }: ThemeLibraryProps) {
   const t = useTranslate();
   const router = useRouter();
   const when = useStoreTime();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [importing, setImporting] = useState(false);
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState<string | undefined>();
   /** 0 to 1 while it is on its way; at 1 the server is checking it. */
   const [sent, setSent] = useState<number | null>(null);
-  const uploading = sent !== null;
   const [held, setHeld] = useState(false);
   /** A refused name is said beside the name, which stays where it was typed. */
   const refuse = (said: Notice) => {
@@ -135,6 +138,7 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
 
   const upload = (file: File) => {
     if (fileInput.current) fileInput.current.value = '';
+    setImporting(false);
     if (file.size >= UPLOAD_LIMIT_BYTES) {
       setNotice(refused({ ok: false, code: 'archive_too_large' }, t('themes.upload.refused')));
       return;
@@ -166,20 +170,11 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
     });
   };
 
-  const preview = (theme: ThemeDto) => {
-    // Opened before the request: a window opened after one is blocked as a pop-up.
-    const tab = window.open('', '_blank');
+  const preview = (theme: ThemeDto) =>
     startTransition(async () => {
-      const result = await themePreviewLink(theme.id);
-      if (result.ok && result.data && tab) {
-        tab.opener = null;
-        tab.location.href = result.data.url;
-        return;
-      }
-      tab?.close();
-      if (!result.ok) setNotice(refused(result));
+      const refusedLink = await openThemePreview(theme.id);
+      if (refusedLink) setNotice(refused(refusedLink));
     });
-  };
 
   const download = (theme: ThemeDto) => {
     setNotice(null);
@@ -226,6 +221,11 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
                 {t(isLive ? 'themes.live' : 'themes.library.draft')}
               </Badge>
             </InlineStack>
+            {isLive && storeUrl ? (
+              <Link url={storeUrl} external>
+                {new URL(storeUrl).host}
+              </Link>
+            ) : null}
             {theme.updatedAt ? (
               <Text as="p" tone="subdued" variant="bodySm">
                 {t('themes.library.savedAt', { date: when(theme.updatedAt, { withTime: true }) })}
@@ -290,7 +290,7 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
   const about = dialog?.theme.name ?? '';
 
   return (
-    <Page title={t('themes.title')} subtitle={t('themes.library.subtitle')}>
+    <Page title={t('themes.title')}>
       <BlockStack gap="500">
         {privacy}
         {notice ? (
@@ -318,9 +318,34 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
         {live ? card(live) : null}
 
         <BlockStack gap="300">
-          <Text as="h2" variant="headingMd">
-            {t('themes.library.drafts')}
-          </Text>
+          <InlineStack align="space-between" blockAlign="center" gap="300">
+            <Text as="h2" variant="headingMd">
+              {t('themes.library.drafts')}
+            </Text>
+            <ActionMenu
+              label={t('themes.import')}
+              size="slim"
+              disabled={pending}
+              items={[{ content: t('themes.upload.choose'), onAction: () => setImporting(true) }]}
+            >
+              {t('themes.import')}
+              <Glyph name="open" />
+            </ActionMenu>
+          </InlineStack>
+          {/* Always here, so that the first words are read out as well. */}
+          <div role="status">
+            {sent === null ? null : (
+              <Card>
+                <Text as="p">
+                  {held
+                    ? t('files.upload.state.held')
+                    : sent < 1
+                      ? t('themes.upload.sending', { percent: Math.floor(sent * 100) })
+                      : t('themes.upload.checking')}
+                </Text>
+              </Card>
+            )}
+          </div>
           {drafts.length === 0 ? (
             <Text as="p" tone="subdued">
               {t(live ? 'themes.library.noDrafts' : 'themes.library.noThemes')}
@@ -330,45 +355,28 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
           )}
         </BlockStack>
 
-        <Card>
-          <InlineStack align="space-between" blockAlign="center" gap="300">
-            <Box maxWidth="560px">
-              <BlockStack gap="100">
-                <Text as="h2" variant="headingMd">
-                  {t('themes.upload.title')}
-                </Text>
-                <Text as="p" tone="subdued" variant="bodySm">
-                  {sent === null
-                    ? t('themes.upload.body')
-                    : held
-                    ? t('files.upload.state.held')
-                    : sent < 1
-                      ? t('themes.upload.sending', { percent: Math.floor(sent * 100) })
-                      : t('themes.upload.checking')}
-                </Text>
-              </BlockStack>
-            </Box>
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".zip,application/zip"
-              hidden
-              aria-label={t('themes.upload.choose')}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) upload(file);
-              }}
-            />
-            <Button
-              loading={uploading}
-              disabled={pending}
-              onClick={() => fileInput.current?.click()}
-            >
-              {t('themes.upload.choose')}
-            </Button>
-          </InlineStack>
-        </Card>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".zip,application/zip"
+          hidden
+          aria-label={t('themes.upload.choose')}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) upload(file);
+          }}
+        />
       </BlockStack>
+
+      <Modal
+        open={importing}
+        title={t('themes.import')}
+        onClose={() => setImporting(false)}
+        secondaryAction={{ content: t('products.archive.cancel'), onAction: () => setImporting(false) }}
+        primaryAction={{ content: t('themes.import.file'), onAction: () => fileInput.current?.click() }}
+      >
+        {t('themes.upload.body')}
+      </Modal>
 
       <Modal
         open={dialog?.kind === 'publish'}
@@ -388,6 +396,7 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
               ? t('themes.library.publishBody', { name: about, live: live.name })
               : t('themes.library.publishFirst', { name: about })}
           </Text>
+          {privateStore ? <Text as="p">{t('themes.library.publishPrivate')}</Text> : null}
         </BlockStack>
       </Modal>
 

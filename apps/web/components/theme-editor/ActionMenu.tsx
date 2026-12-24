@@ -13,6 +13,8 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 
 import { Button, RADIUS, SPACE, TYPE, color } from '@deservefirst/ui';
 
+import { Tool } from './Tool';
+
 export interface MenuItem {
   readonly content: string;
   readonly onAction: () => void;
@@ -27,6 +29,7 @@ export function ActionMenu({
   disabled,
   align = 'end',
   size,
+  plain,
 }: {
   /** Says whose menu it is, for a reader who hears only the button. */
   readonly label: string;
@@ -35,6 +38,8 @@ export function ActionMenu({
   readonly disabled?: boolean;
   readonly align?: 'start' | 'end';
   readonly size?: 'slim';
+  /** Drawn as one of a row's small icons, or as plain words. */
+  readonly plain?: 'icon' | 'words';
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -48,6 +53,7 @@ export function ActionMenu({
   useEffect(() => {
     if (!open) return undefined;
     entries()[0]?.focus();
+    list.current?.scrollIntoView?.({ block: 'nearest' });
     const outside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -84,14 +90,27 @@ export function ActionMenu({
         if (event.relatedTarget && !root.current?.contains(event.relatedTarget)) setOpen(false);
       }}
     >
-      <Button
-        size={size}
-        disabled={disabled}
-        accessibilityLabel={label}
-        onClick={() => setOpen((current) => !current)}
-      >
-        {children}
-      </Button>
+      {plain ? (
+        <Tool
+          label={label}
+          small={plain === 'icon'}
+          disabled={disabled}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          onClick={() => setOpen((current) => !current)}
+        >
+          {children}
+        </Tool>
+      ) : (
+        <Button
+          size={size}
+          disabled={disabled}
+          accessibilityLabel={label}
+          onClick={() => setOpen((current) => !current)}
+        >
+          {children}
+        </Button>
+      )}
       {open ? (
         <div
           ref={list}

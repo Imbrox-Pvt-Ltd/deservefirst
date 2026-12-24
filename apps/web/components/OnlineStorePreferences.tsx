@@ -114,7 +114,7 @@ export function OnlineStorePreferences({
         <Card>
           <BlockStack form="home-listing" gap="300">
             <Text as="h2" variant="headingMd">
-              {t('preferences.home.heading')}
+              {t('preferences.sharing.heading')}
             </Text>
             <Text as="p" tone="subdued" variant="bodySm">
               {t('preferences.home.help')}
@@ -136,12 +136,7 @@ export function OnlineStorePreferences({
               onChange={setDescription}
               helpText={t('preferences.count', { used: description.length, max: DESCRIPTION_MAX })}
             />
-          </BlockStack>
-        </Card>
-
-        <Card>
-          <BlockStack gap="300">
-            <Text as="h2" variant="headingMd">
+            <Text as="h3" variant="headingSm">
               {t('preferences.image.heading')}
             </Text>
             <Text as="p" tone="subdued" variant="bodySm">

@@ -20,6 +20,7 @@ import type {
 import { apiFetch, refusal } from '../../../../../lib/api';
 import { keepOpen } from '../../../../../lib/keep-open';
 import { readerLocale } from '../../../../../lib/reader-locale';
+import { readStoreAccess } from '../../../../../lib/store-access';
 import { readTemplatePath } from '../../../../../lib/theme-messages';
 
 interface EditorPayload {
@@ -85,7 +86,8 @@ export default keepOpen(async function ThemeEditorPage({
 
   try {
     const main = await read(query.theme, query.template, query.resource);
-    const [settings, ...groups] = await Promise.all([
+    const [access, settings, ...groups] = await Promise.all([
+      main.live ? null : readStoreAccess(),
       read(main.themeId, main.themeSettingsPath),
       ...main.groups.map((group) => read(main.themeId, group.path)),
     ]);
@@ -125,6 +127,7 @@ export default keepOpen(async function ThemeEditorPage({
         }}
         unusable={main.unusable}
         unsaved={main.unsaved}
+        privateStore={access?.state === 'private'}
       />
     );
   } catch (error) {
@@ -134,6 +137,7 @@ export default keepOpen(async function ThemeEditorPage({
         title="themes.editor.openFailed"
         {...refusal(error)}
         hint="error.hint.noPublishedTheme"
+        backUrl={`/store/${handle}/themes`}
       />
     );
   }

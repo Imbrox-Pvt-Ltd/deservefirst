@@ -2,261 +2,211 @@
 
 /**
  * Web · components/theme-editor/SectionTree.tsx
- * The sections of one file, top to bottom, with the open one's blocks inside.
+ * The sections of one file, top to bottom, each with its blocks inside.
  *
- * Arrows rather than dragging. They work from a keyboard and on a phone, and
- * every move lands where it says.
+ * Rows are dragged within their own list: a section within its file, a block
+ * within its section. Every move is also there for a keyboard, and is said.
  * Layer: web.
  */
 
+import { useRef, useState } from 'react';
+
+import { Text, useTranslate } from '@deservefirst/ui';
+
+import { AddPicker } from './AddPicker';
+import { PartRow } from './PartRow';
 import {
-  Badge,
-  BlockStack,
-  Button,
-  InlineStack,
-  RADIUS,
-  SPACE,
-  Text,
-  color,
-  useTranslate,
-} from '@deservefirst/ui';
+  partLabel, type EditorBlock, type EditorSection, type OpenDocument, type SectionSchemaSummary, type Selection,
+} from './types';
+import { useReorder } from './use-reorder';
 
-import { ActionMenu, type MenuItem } from './ActionMenu';
-import { Glyph, type GlyphName } from './glyphs';
-import type { OpenDocument, Selection } from './types';
+type Action = Readonly<Record<string, unknown>>;
 
-export function SectionTree({
-  document,
-  title,
-  selection,
-  busy,
-  onSelect,
-  onEdit,
-}: {
-  readonly document: OpenDocument;
-  readonly title: string;
+interface Common {
+  readonly path: string;
   readonly selection: Selection | null;
   readonly busy: boolean;
   readonly onSelect: (selection: Selection) => void;
-  readonly onEdit: (action: Readonly<Record<string, unknown>>) => void;
+  /** Whether the server took it. */
+  readonly onEdit: (action: Action) => Promise<boolean>;
+}
+
+/** Blocks a merchant can add. The rest are placed by other means. */
+const offeredBy = (schema: SectionSchemaSummary | undefined) =>
+  (schema?.blocks ?? []).filter((block) => !block.type.startsWith('@'));
+
+/** Whether a section can take one more block of this type. */
+export function hasRoom(schema: SectionSchemaSummary | undefined, blocks: readonly EditorBlock[], type: string): boolean {
+  if (schema?.max_blocks !== undefined && blocks.length >= schema.max_blocks) return false;
+  const limit = schema?.blocks?.find((block) => block.type === type)?.limit;
+  return limit === undefined || blocks.filter((block) => block.type === type).length < limit;
+}
+
+export function SectionTree({
+  document: file,
+  title,
+  isOpen,
+  onOpen,
+  ...common
+}: Omit<Common, 'path'> & {
+  readonly document: OpenDocument;
+  readonly title: string;
+  readonly isOpen: (sectionId: string) => boolean;
+  readonly onOpen: (sectionId: string, open: boolean) => void;
 }) {
   const t = useTranslate();
-  const { sections, schemas, path } = document;
+  const root = useRef<HTMLElement>(null);
+  const [said, setSaid] = useState('');
+  const { sections, schemas, path } = file;
+  const { selection, busy, onSelect, onEdit } = common;
+  const nameOf = (section: EditorSection) => partLabel(section, schemas[section.type]?.name);
+
+  /** Says where something went, and keeps the keyboard on it. */
+  const moved = (place: string, name: string, position: number, total: number) => {
+    setSaid(t('themes.editor.moved', { name, position, total }));
+    setTimeout(() => root.current?.querySelector<HTMLElement>(`[data-handle="${CSS.escape(place)}"]`)?.focus());
+  };
+  const move = async (from: number, to: number) => {
+    const section = sections[from];
+    if (section && (await onEdit({ kind: 'move_section', sectionId: section.id, toIndex: to }))) {
+      moved(section.id, nameOf(section), to + 1, sections.length);
+    }
+  };
+  const rows = useReorder(sections.length, (from, to) => void move(from, to));
 
   return (
-    <section aria-label={title}>
-      <BlockStack gap="100">
+    <section aria-label={title} ref={root}>
+      <div style={{ padding: '4px 4px 6px' }}>
         <Text as="h2" variant="headingSm">
           {title}
         </Text>
-
+      </div>
+      <p role="status" className="df-visually-hidden">
+        {said}
+      </p>
+      <div ref={rows.list}>
         {sections.map((section, index) => {
           const schema = schemas[section.type];
           const sectionId = section.id;
-          const here = selection?.path === path && selection.sectionId === sectionId;
-          const offered = (schema?.blocks ?? []).filter((block) => !block.type.startsWith('@'));
-          const full = schema?.max_blocks !== undefined && section.blocks.length >= schema.max_blocks;
-
+          const inside = section.blocks.length > 0 || offeredBy(schema).length > 0;
+          const open = inside && isOpen(sectionId);
+          const mark = rows.mark(index);
           return (
-            <div key={sectionId}>
-              <Row
-                name={schema?.name ?? section.type}
+            <div key={sectionId} data-part className="te-part" data-lifted={rows.held === index}>
+              {mark ? <span aria-hidden className="te-part__mark" style={{ [mark]: -1 }} /> : null}
+              <PartRow
+                name={nameOf(section)}
                 hidden={section.disabled}
-                selected={here && selection.blockId === null}
+                selected={selection?.path === path && selection.sectionId === sectionId && selection.blockId === null}
                 busy={busy}
                 first={index === 0}
                 last={index === sections.length - 1}
+                open={open}
+                place={sectionId}
+                handle={rows.handle(index)}
+                canDuplicate
+                onOpen={inside ? () => onOpen(sectionId, !open) : undefined}
                 onSelect={() => onSelect({ path, sectionId, blockId: null })}
-                onMove={(by) => onEdit({ kind: 'move_section', sectionId, toIndex: index + by })}
-                onToggle={() =>
-                  onEdit({ kind: 'toggle_section', sectionId, disabled: !section.disabled })
-                }
-                more={[
-                  {
-                    content: t('themes.editor.duplicateSection'),
-                    onAction: () => onEdit({ kind: 'duplicate_section', sectionId }),
-                  },
-                  {
-                    content: t('themes.editor.removeSection'),
-                    destructive: true,
-                    onAction: () => onEdit({ kind: 'remove_section', sectionId }),
-                  },
-                ]}
+                onStep={(by) => void move(index, index + by)}
+                onCancelDrag={rows.cancel}
+                onToggle={() => void onEdit({ kind: 'toggle_section', sectionId, disabled: !section.disabled })}
+                onRename={(name) => void onEdit({ kind: 'rename', sectionId, name })}
+                onDuplicate={() => void onEdit({ kind: 'duplicate_section', sectionId })}
+                onRemove={() => void onEdit({ kind: 'remove_section', sectionId })}
               />
-
-              {here && (section.blocks.length > 0 || offered.length > 0) ? (
-                <div
-                  style={{
-                    marginInlineStart: SPACE['300'],
-                    paddingInlineStart: SPACE['200'],
-                    borderInlineStart: `1px solid ${color('border')}`,
-                  }}
-                >
-                  {section.blocks.map((block, at) => {
-                    const target = { sectionId, blockId: block.id };
-                    return (
-                      <Row
-                        key={block.id}
-                        name={offered.find((entry) => entry.type === block.type)?.name ?? block.type}
-                        hidden={block.disabled === true}
-                        selected={selection.blockId === block.id}
-                        busy={busy}
-                        first={at === 0}
-                        last={at === section.blocks.length - 1}
-                        onSelect={() => onSelect({ path, ...target })}
-                        onMove={(by) => onEdit({ kind: 'move_block', ...target, toIndex: at + by })}
-                        onToggle={() =>
-                          onEdit({ kind: 'toggle_block', ...target, disabled: block.disabled !== true })
-                        }
-                        more={[
-                          {
-                            content: t('themes.editor.removeBlockLong'),
-                            destructive: true,
-                            onAction: () => onEdit({ kind: 'remove_block', ...target }),
-                          },
-                        ]}
-                      />
-                    );
-                  })}
-                  {offered.length > 0 ? (
-                    <AddMenu
-                      label={t('themes.editor.addBlockTo')}
-                      disabled={busy || full}
-                      items={offered.map((block) => ({
-                        content: block.name ?? block.type,
-                        onAction: () => onEdit({ kind: 'add_block', sectionId, blockType: block.type }),
-                      }))}
-                    />
-                  ) : null}
-                </div>
-              ) : null}
+              {open ? <Blocks {...common} path={path} section={section} schema={schema} onMoved={moved} /> : null}
             </div>
           );
         })}
+      </div>
 
-        {document.addable.length > 0 ? (
-          <AddMenu
-            label={t('themes.editor.addSectionTo')}
-            disabled={busy}
-            items={document.addable.map((entry) => ({
-              content: entry.name,
-              onAction: () => onEdit({ kind: 'add_section', sectionType: entry.type }),
-            }))}
-          />
-        ) : null}
-      </BlockStack>
+      {file.addable.length > 0 ? (
+        <AddPicker
+          label={t('themes.editor.addSectionTo')}
+          search={t('themes.add.searchSections')}
+          disabled={busy}
+          items={file.addable.flatMap(({ type, name, presets = [] }) =>
+            // Several starting points are several things to choose from.
+            presets.length > 1
+              ? presets.map((presetName) => ({
+                  key: `${type}/${presetName}`,
+                  name: presetName,
+                  ...(presetName === name ? {} : { of: name }),
+                  onAdd: () => void onEdit({ kind: 'add_section', sectionType: type, presetName }),
+                }))
+              : [{ key: type, name, onAdd: () => void onEdit({ kind: 'add_section', sectionType: type }) }],
+          )}
+        />
+      ) : null}
     </section>
   );
 }
 
-function AddMenu({
-  label,
-  disabled,
-  items,
-}: {
-  readonly label: string;
-  readonly disabled: boolean;
-  readonly items: readonly MenuItem[];
-}) {
-  return (
-    <InlineStack>
-      <ActionMenu label={label} items={items} disabled={disabled} align="start" size="slim">
-        <InlineStack gap="100" blockAlign="center" wrap={false}>
-          <Glyph name="add" />
-          {label}
-        </InlineStack>
-      </ActionMenu>
-    </InlineStack>
-  );
-}
-
-function Row({
-  name,
-  hidden,
-  selected,
-  busy,
-  first,
-  last,
-  onSelect,
-  onMove,
-  onToggle,
-  more,
-}: {
-  readonly name: string;
-  readonly hidden: boolean;
-  readonly selected: boolean;
-  readonly busy: boolean;
-  readonly first: boolean;
-  readonly last: boolean;
-  readonly onSelect: () => void;
-  readonly onMove: (by: -1 | 1) => void;
-  readonly onToggle: () => void;
-  readonly more: readonly MenuItem[];
+function Blocks({
+  path, section, schema, selection, busy, onSelect, onEdit, onMoved,
+}: Common & {
+  readonly section: EditorSection;
+  readonly schema: SectionSchemaSummary | undefined;
+  readonly onMoved: (place: string, name: string, position: number, total: number) => void;
 }) {
   const t = useTranslate();
-  const tool = (label: string, glyph: GlyphName, onClick: () => void, disabled = false) => (
-    <Button
-      size="slim"
-      variant="tertiary"
-      disabled={busy || disabled}
-      onClick={onClick}
-      accessibilityLabel={label}
-    >
-      <Glyph name={glyph} />
-    </Button>
-  );
+  const { blocks, id: sectionId } = section;
+  const offered = offeredBy(schema);
+  const nameOf = (block: EditorBlock) => partLabel(block, schema?.blocks?.find(({ type }) => type === block.type)?.name);
+
+  const move = async (from: number, to: number) => {
+    const block = blocks[from];
+    if (block && (await onEdit({ kind: 'move_block', sectionId, blockId: block.id, toIndex: to }))) {
+      onMoved(`${sectionId}/${block.id}`, nameOf(block), to + 1, blocks.length);
+    }
+  };
+  const rows = useReorder(blocks.length, (from, to) => void move(from, to));
+  const full = schema?.max_blocks !== undefined && blocks.length >= schema.max_blocks;
 
   return (
-    <div
-      style={{
-        borderRadius: RADIUS['200'],
-        background: selected ? color('surfaceSelected') : 'transparent',
-      }}
-    >
-      <button
-        type="button"
-        aria-pressed={selected}
-        onClick={onSelect}
-        style={{
-          display: 'block',
-          width: '100%',
-          padding: SPACE['200'],
-          border: 0,
-          borderRadius: RADIUS['200'],
-          background: 'transparent',
-          color: color(hidden ? 'textSecondary' : 'text'),
-          font: 'inherit',
-          textAlign: 'start',
-          cursor: 'pointer',
-        }}
-      >
-        <InlineStack gap="150" blockAlign="center" wrap={false}>
-          <Text as="span" variant="bodyMd" truncate>
-            {name}
-          </Text>
-          {hidden ? <Badge>{t('themes.editor.hidden')}</Badge> : null}
-        </InlineStack>
-      </button>
-      {/* For the selected row only: a panel of forty buttons hides the names. */}
-      {selected ? (
-        <InlineStack gap="100" wrap={false}>
-          {tool(t('themes.editor.moveSectionUp', { name }), 'up', () => onMove(-1), first)}
-          {tool(t('themes.editor.moveSectionDown', { name }), 'down', () => onMove(1), last)}
-          {tool(
-            t(hidden ? 'themes.editor.show' : 'themes.editor.hide', { name }),
-            hidden ? 'hidden' : 'shown',
-            onToggle,
-          )}
-          <ActionMenu
-            label={t('themes.library.moreFor', { name })}
-            items={more}
-            disabled={busy}
-            align="start"
-            size="slim"
-          >
-            <Glyph name="more" />
-          </ActionMenu>
-        </InlineStack>
+    <div className="te-blocks">
+      <div ref={rows.list}>
+        {blocks.map((block, index) => {
+          const target = { sectionId, blockId: block.id };
+          const mark = rows.mark(index);
+          return (
+            <div key={block.id} data-part className="te-part" data-lifted={rows.held === index}>
+              {mark ? <span aria-hidden className="te-part__mark" style={{ [mark]: -1 }} /> : null}
+              <PartRow
+                name={nameOf(block)}
+                hidden={block.disabled === true}
+                selected={selection?.path === path && selection.sectionId === sectionId && selection.blockId === block.id}
+                busy={busy}
+                first={index === 0}
+                last={index === blocks.length - 1}
+                place={`${sectionId}/${block.id}`}
+                handle={rows.handle(index)}
+                canDuplicate={hasRoom(schema, blocks, block.type)}
+                onSelect={() => onSelect({ path, ...target })}
+                onStep={(by) => void move(index, index + by)}
+                onCancelDrag={rows.cancel}
+                onToggle={() => void onEdit({ kind: 'toggle_block', ...target, disabled: block.disabled !== true })}
+                onRename={(name) => void onEdit({ kind: 'rename', ...target, name })}
+                onDuplicate={() => void onEdit({ kind: 'duplicate_block', ...target })}
+                onRemove={() => void onEdit({ kind: 'remove_block', ...target })}
+              />
+            </div>
+          );
+        })}
+      </div>
+      {offered.length > 0 ? (
+        <AddPicker
+          label={t('themes.editor.addBlockTo')}
+          search={t('themes.add.searchBlocks')}
+          disabled={busy}
+          full={full ? t('themes.add.full', { max: schema?.max_blocks ?? 0 }) : undefined}
+          items={offered.map((block) => ({
+            key: block.type,
+            name: block.name ?? block.type,
+            full: !hasRoom(schema, blocks, block.type),
+            onAdd: () => void onEdit({ kind: 'add_block', sectionId, blockType: block.type }),
+          }))}
+        />
       ) : null}
     </div>
   );

@@ -38,6 +38,7 @@ import type { StoreNavigation } from '../lib/navigation-read';
 import type { NavigationDto } from '../lib/types';
 import { NotForThisStore } from './NotForThisStore';
 import { UnsavedGuardProvider, useLeave } from './platform/UnsavedGuard';
+import { EditorFrame, isThemeEditor } from './theme-editor/EditorFrame';
 
 export interface AdminShellProps {
   readonly handle: string;
@@ -151,6 +152,9 @@ function Shell({
     (path: string) => leave(() => router.push(path)),
     [leave, router],
   );
+
+  // The theme editor has the window to itself, with its own way out.
+  if (!missing && isThemeEditor(pathname)) return <EditorFrame>{children}</EditorFrame>;
 
   return (
     <AdminFrame

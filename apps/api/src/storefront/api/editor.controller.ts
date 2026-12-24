@@ -81,6 +81,8 @@ export interface EditorServices {
   installTheme: ThemeInstaller['installTheme'];
   /** Every theme on this store, live one first. */
   listThemes(storeId: string): Promise<readonly unknown[]>;
+  /** Where visitors find the store. */
+  storefrontUrl(storeId: string): Promise<string | null>;
 }
 
 export function editorController(services: EditorServices): ModuleController {
@@ -278,9 +280,13 @@ export function editorController(services: EditorServices): ModuleController {
       method: 'GET',
       path: '/editor/themes',
       permission: 'store.themes.read',
-      handle: async (request: RouteRequest) => ({
-        themes: await services.listThemes(request.storeId),
-      }),
+      handle: async (request: RouteRequest) => {
+        const [themes, storeUrl] = await Promise.all([
+          services.listThemes(request.storeId),
+          services.storefrontUrl(request.storeId),
+        ]);
+        return { themes, storeUrl };
+      },
     },
 
     {

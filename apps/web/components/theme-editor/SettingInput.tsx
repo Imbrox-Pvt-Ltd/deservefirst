@@ -37,8 +37,10 @@ import {
   Select,
   Text,
   TextField,
+  color,
   useTranslate,
 } from '@deservefirst/ui';
+import { useId } from 'react';
 
 import type { PickFrom } from '../../app/actions/theme-resources';
 import type { ThemeAbout } from './types';
@@ -210,7 +212,20 @@ export function SettingInput({ setting, value, values = {}, about = null, onChan
     );
   }
 
-  if (setting.type === 'select' || setting.type === 'radio') {
+  if (setting.type === 'radio') {
+    return (
+      <Choices
+        label={label}
+        help={help}
+        options={setting.options ?? []}
+        value={value === undefined || value === null ? '' : String(value)}
+        onChange={onChange}
+        disabled={disabled}
+      />
+    );
+  }
+
+  if (setting.type === 'select') {
     return (
       <Select
         label={label}
@@ -228,9 +243,10 @@ export function SettingInput({ setting, value, values = {}, about = null, onChan
 
   if (setting.type === 'text_alignment') {
     return (
-      <Select
+      <Choices
         label={label}
-        helpText={help}
+        help={help}
+        inline
         options={[
           { value: 'left', label: t('theme.align.left') },
           { value: 'center', label: t('theme.align.center') },
@@ -264,7 +280,7 @@ export function SettingInput({ setting, value, values = {}, about = null, onChan
             onChange={(event) => onChange(event.target.value)}
             disabled={disabled}
             aria-label={t('themes.editor.colorOf', { label })}
-            style={{ width: 40, height: 34, padding: 0, border: '1px solid #c9cccf', borderRadius: 6 }}
+            style={{ width: 40, height: 34, padding: 0, border: `1px solid ${color('borderStrong')}`, borderRadius: 6 }}
           />
           <Box width="100%">
             <TextField
@@ -413,6 +429,52 @@ export function SettingInput({ setting, value, values = {}, about = null, onChan
         {t('themes.editor.unknownSetting.tail')}
       </Text>
     </BlockStack>
+  );
+}
+
+/** A few options, all in sight. */
+function Choices({
+  label, help, options, value, inline = false, disabled, onChange,
+}: {
+  readonly label: string;
+  readonly help?: string;
+  readonly options: readonly SettingOption[];
+  readonly value: string;
+  /** Side by side, for short words. */
+  readonly inline?: boolean;
+  readonly disabled?: boolean;
+  readonly onChange: (value: string) => void;
+}) {
+  const name = useId();
+  return (
+    <fieldset disabled={disabled} style={{ margin: 0, padding: 0, border: 0, minWidth: 0 }}>
+      <legend style={{ padding: 0, marginBlockEnd: 4 }}>
+        <Text as="span" variant="bodyMd">
+          {label}
+        </Text>
+      </legend>
+      <div style={{ display: 'flex', flexDirection: inline ? 'row' : 'column', flexWrap: 'wrap', gap: inline ? '4px 16px' : 6 }}>
+        {options.map((option) => (
+          <label key={option.value} style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
+            <input
+              type="radio"
+              name={name}
+              checked={value === option.value}
+              onChange={() => onChange(option.value)}
+              style={{ margin: 0, accentColor: color('brand') }}
+            />
+            <Text as="span" variant="bodyMd">
+              {option.label}
+            </Text>
+          </label>
+        ))}
+      </div>
+      {help ? (
+        <Text as="p" tone="subdued" variant="bodySm">
+          {help}
+        </Text>
+      ) : null}
+    </fieldset>
   );
 }
 
