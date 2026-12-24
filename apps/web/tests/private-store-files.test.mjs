@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { afterEach, test } from 'node:test';
 
-import { act, all, api, element, mount, source } from './mount.mjs';
+import { act, all, api, element, mount, one, source, toasts } from './mount.mjs';
 
 createRequire(import.meta.url)('@deservefirst/ui').useIndexResourceState = () => ({
   selectedResources: [], clearSelection() {}, handleSelectionChange() {},
@@ -51,4 +51,16 @@ test('Files says it only while the store is private', async () => {
   await unmount();
   await open('FilesLibrary', library(false));
   assert.equal(told(), 0);
+});
+
+test('a folder is no file in the count, and making one says that it worked', async () => {
+  const props = library(false);
+  const folder = { id: 'a', name: 'a', parentId: null, files: 0, folders: 0, createdAt: '2026-01-01', updatedAt: '', version: 1 };
+  await open('FilesLibrary', { ...props, files: { ...props.files, folders: [folder] } });
+  assert.equal(one('IndexTable').total, '0');
+  api(({ path }) => (path.startsWith('/auth') ? { user: { id: 'u' }, storeId: 's1', stores: [{ id: 's1', handle: 'shop' }], permissions: ['files.write'] } : folder));
+  await act(() => one('Page').secondaryActions[0].onAction());
+  await act(() => one('TextField', ({ label }) => label === 'files.folder.name').onChange('b'));
+  await act(() => one('Modal', (dialog) => dialog.open).primaryAction.onAction());
+  assert.equal(toasts.at(-1), 'files.folder.created');
 });

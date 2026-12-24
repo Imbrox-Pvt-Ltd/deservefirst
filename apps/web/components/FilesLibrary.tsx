@@ -27,6 +27,7 @@ import {
   Text,
   Checkbox,
   color,
+  toast,
   useIndexResourceState,
   useTranslate,
   type ViewActions,
@@ -175,7 +176,8 @@ export function FilesLibrary({
     </Button>
   );
 
-  const settled = () => {
+  const settled = (words: string) => {
+    toast(t(words));
     setAsking(null);
     clearSelection();
     refresh();
@@ -305,7 +307,8 @@ export function FilesLibrary({
               <IndexTable
                 resourceName={{ singular: t('files.one'), plural: t('files.many') }}
                 itemCount={folders.length + files.items.length}
-                total={String(folders.length + files.total)}
+                // Folders are not counted as files, here as in the line above the list.
+                total={String(files.total)}
                 selectable={canManage}
                 selectedItemsCount={selected.length}
                 allSelected={selected.length === folders.length + files.items.length}
@@ -532,7 +535,7 @@ export function FilesLibrary({
           folder={asking.what === 'rename' ? asking.folder : undefined}
           parentId={view.folder || null}
           onClose={() => setAsking(null)}
-          onDone={settled}
+          onDone={() => settled(`files.folder.${asking.what === 'rename' ? 'renamed' : 'created'}`)}
         />
       ) : null}
       {asking?.what === 'move' ? (
@@ -543,11 +546,11 @@ export function FilesLibrary({
           // A search shows files of several folders, so any of them may be the destination.
           from={narrowed ? undefined : view.folder || null}
           onClose={() => setAsking(null)}
-          onDone={settled}
+          onDone={() => settled('files.moved')}
         />
       ) : null}
       {asking?.what === 'delete' ? (
-        <DeleteFolder handle={handle} folder={asking.folder} onClose={() => setAsking(null)} onDone={settled} />
+        <DeleteFolder handle={handle} folder={asking.folder} onClose={() => setAsking(null)} onDone={() => settled('files.folder.deleted')} />
       ) : null}
       {open ? (
         <FileDetails
@@ -574,6 +577,7 @@ export function FilesLibrary({
             refresh();
           }}
           onDeleted={() => {
+            toast(t(deleting.length === 1 ? 'files.deleted.one' : 'files.deleted.many'));
             setDeleting(null);
             clearSelection();
             refresh();
