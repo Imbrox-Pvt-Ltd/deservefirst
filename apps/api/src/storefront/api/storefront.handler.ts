@@ -3808,7 +3808,9 @@ export class StorefrontHandler {
 
     const decided = assetResponseFor(themePath, versioned);
     // A photograph or a film packed with a theme says where it was taken like any other.
-    const type = decided.contentType;
+    // A film is sent as a download, so its type is asked of its name.
+    const film = /\.(mp4|m4v|mov)$/i.exec(themePath)?.[1]?.toLowerCase();
+    const type = film ? (film === 'mov' ? 'video/quicktime' : 'video/mp4') : decided.contentType;
     let body: Buffer;
     try {
       body = /^(?:image|video)\//.test(type) ? withoutPrivateParts(type, bytes).body : bytes;
