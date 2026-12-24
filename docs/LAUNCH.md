@@ -341,6 +341,9 @@ server {
 
     location /files/ {
         limit_except GET { deny all; }
+        # nginx tidies an address before it chooses a location, and passes on what
+        # was asked. Both have to begin here, or `..` leads to the rest of the API.
+        if ($request_uri !~ ^/files/) { return 404; }
         proxy_pass http://127.0.0.1:4000;
     }
     location / { return 404; }
