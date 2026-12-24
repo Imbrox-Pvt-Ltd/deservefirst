@@ -10,12 +10,14 @@
  * Layer: ui.
  */
 
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
 
-import { color } from '../system/colors';
+import { Icon, type IconName } from '../components/icons';
+import { SectionIcon } from '../components/section-icon';
 import { useTranslate } from '../i18n/provider';
 import { SPACE } from '../system/scales';
 import { Button } from './Button';
+import { Menu, type MenuAction } from './Menu';
 import { InlineStack } from './Stack';
 import { Text } from './Text';
 
@@ -30,7 +32,9 @@ function renderAction(action: PageAction, variant: 'primary' | 'secondary', posi
       // By place, not by label: a button that turns from Suspend into
       // Reactivate is the same button, and keeps the focus that is on it.
       key={position}
-      variant={action.destructive ? 'critical' : variant}
+      variant={variant}
+      tone={action.destructive ? 'critical' : undefined}
+      icon={action.icon}
       url={action.url}
       external={action.external}
       formId={action.formId}
@@ -64,6 +68,7 @@ export interface PageAction {
    * field does nothing.
    */
   readonly formId?: string;
+  readonly icon?: IconName;
 }
 
 export interface PageProps {
@@ -85,6 +90,11 @@ export interface PageProps {
   readonly primaryAction?: PageAction | ReactNode;
   readonly secondaryActions?: readonly PageAction[] | ReactNode;
   /**
+   * The rest, behind one "More actions" button. On a phone the secondary
+   * actions join them there and the button shows three dots.
+   */
+  readonly moreActions?: readonly PageAction[];
+  /**
    * Widens to fill. Off by default: a line of body text past about 90
    * characters is measurably harder to track back from, and most admin screens
    * are text. Tables ask for it.
@@ -101,6 +111,7 @@ export function Page({
   backAction,
   primaryAction,
   secondaryActions,
+  moreActions = [],
   fullWidth,
   children,
 }: PageProps) {
@@ -108,80 +119,110 @@ export function Page({
   // which is a shape a sweep for `content="Back"` never sees (**B73-004**).
   const t = useTranslate();
 
+  const icon = useContext(SectionIcon);
+  const secondary = Array.isArray(secondaryActions) ? (secondaryActions as readonly PageAction[]) : [];
+  const asItem = (action: PageAction): MenuAction => ({
+    ...action,
+    disabled: Boolean(action.disabled || action.loading),
+  });
+  // On a phone the title and its buttons do not fit beside each other, so there
+  // the secondary ones move into the menu. The stylesheet shows one or the other.
+  const folds = moreActions.length > 0 || secondary.length > 0;
+
+  /** The class lets a frame set its own title scale: the partner's is smaller. */
+  const heading = title ? (
+    <InlineStack gap="200">
+      <span className="df-page__title" style={{ overflowWrap: 'anywhere' }}>
+        <Text as="h1" variant="headingXl">
+          {title}
+        </Text>
+      </span>
+      {titleMetadata}
+    </InlineStack>
+  ) : null;
+  const words = subtitle ? (
+    <Text as="p" variant="bodyMd" tone="subdued">
+      {subtitle}
+    </Text>
+  ) : null;
+
   return (
-    /**
-     * Measure and padding come from the stylesheet so a shell can set its own —
-     * the partner chrome runs wider and starts beside the rail. Inline values
-     * could not be overridden by any rule, which is why every surface had the
-     * store admin's 1000px centred column whether it suited it or not.
-     */
-    <div
-      className={`df-page${fullWidth ? ' df-page--full' : ''}${narrowWidth ? ' df-page--narrow' : ''}`}
-      // What a merchant calls something may have no space to break at.
-      style={{ overflowWrap: 'break-word' }}
-    >
-      {title || backAction || primaryAction ? (
-        <div style={{ marginBottom: SPACE['500'] }}>
-          {backAction ? (
-            <div style={{ marginBottom: SPACE['200'] }}>
-              <a
-                href={backAction.url ?? '#'}
-                onClick={
-                  backAction.onAction
-                    ? (event) => {
-                        // Only intercept when there is a handler; otherwise the
-                        // href is the real destination and should be followed.
-                        if (!backAction.url) event.preventDefault();
-                        backAction.onAction?.();
-                      }
-                    : undefined
-                }
-                style={{ color: color('link'), textDecoration: 'none', fontSize: 13 }}
-              >
-                ← {backAction.content ?? t('kit.back')}
-              </a>
+    /** Measure and padding come from the stylesheet so a frame can set its own. */
+    <div className={`df-page${fullWidth ? ' df-page--full' : ''}${narrowWidth ? ' df-page--narrow' : ''}`}>
+      {title || backAction || primaryAction || folds || secondaryActions ? (
+        <div className="df-page__bar">
+          <InlineStack align="space-between" gap="200">
+            <div className="df-page__where">
+              {backAction ? (
+                <a
+                  className="df-page__back"
+                  href={backAction.url ?? '#'}
+                  onClick={
+                    backAction.onAction
+                      ? (event) => {
+                          // Only intercept when there is a handler; otherwise the
+                          // href is the real destination and should be followed.
+                          if (!backAction.url) event.preventDefault();
+                          backAction.onAction?.();
+                        }
+                      : undefined
+                  }
+                >
+                  <span className="df-page__round"><Icon name="arrow-left" size={16} /></span>
+                  {icon ? <Icon name={icon} size={18} outline /> : null}
+                  <span className="df-page__crumb">{backAction.content ?? t('kit.back')}</span>
+                </a>
+              ) : (
+                <>
+                  {icon ? <Icon name={icon} size={18} outline /> : null}
+                  {heading}
+                </>
+              )}
             </div>
-          ) : null}
 
-          <InlineStack align="space-between" gap="400" blockAlign="start">
-            <div style={{ minWidth: 0 }}>
-              {/* The class is what lets a shell set its own title scale: the
-                  store admin's 24px is right for a merchant's workspace and too
-                  large for the reference's partner pages, which sit at 20px. */}
-              {title ? (
+            {primaryAction || secondaryActions || folds ? (
+              <div className={`df-page__actions${folds ? ' df-page__actions--menu' : ''}`}>
                 <InlineStack gap="200">
-                  <span className="df-page__title" style={{ overflowWrap: 'anywhere' }}>
-                    <Text as="h1" variant="headingXl">
-                      {title}
-                    </Text>
-                  </span>
-                  {titleMetadata}
+                  {secondary.length > 0
+                    ? secondary.map((action, position) => (
+                        <span className="df-page__secondary" key={position}>
+                          {renderAction(action, 'secondary', position)}
+                        </span>
+                      ))
+                    : Array.isArray(secondaryActions) ? null : (secondaryActions as ReactNode)}
+                  {folds ? (
+                    <>
+                      {moreActions.length > 0 ? (
+                        <span className="df-page__more">
+                          <Menu label={t('kit.moreActions')} align="end" items={moreActions.map(asItem)} />
+                        </span>
+                      ) : null}
+                      <span className="df-page__overflow--phone">
+                        <Menu label={t('kit.moreActions')} icon="more" iconOnly align="end" items={[...secondary, ...moreActions].map(asItem)} />
+                      </span>
+                    </>
+                  ) : null}
+                  {isAction(primaryAction)
+                    ? renderAction(primaryAction, 'primary')
+                    : (primaryAction as ReactNode)}
                 </InlineStack>
-              ) : null}
-              {subtitle ? (
-                <Text as="p" variant="bodyMd" tone="subdued">
-                  {subtitle}
-                </Text>
-              ) : null}
-            </div>
-
-            {primaryAction || secondaryActions ? (
-              <InlineStack gap="200">
-                {Array.isArray(secondaryActions)
-                  ? (secondaryActions as readonly PageAction[]).map((action, position) =>
-                      renderAction(action, 'secondary', position),
-                    )
-                  : (secondaryActions as ReactNode)}
-                {isAction(primaryAction)
-                  ? renderAction(primaryAction, 'primary')
-                  : (primaryAction as ReactNode)}
-              </InlineStack>
+              </div>
             ) : null}
           </InlineStack>
         </div>
       ) : null}
 
-      {children}
+      <div className="df-page__body">
+        {backAction && (heading || words) ? (
+          <div className="df-page__heading">
+            {heading}
+            {words}
+          </div>
+        ) : words ? (
+          <div className="df-page__sub">{words}</div>
+        ) : null}
+        {children}
+      </div>
     </div>
   );
 }

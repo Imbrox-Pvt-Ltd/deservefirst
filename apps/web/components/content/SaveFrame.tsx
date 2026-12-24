@@ -99,7 +99,8 @@ export function SaveFrame({
 
   return (
     <BlockStack gap="400">
-      <div style={{ position: 'sticky', insetBlockStart: 0, zIndex: 30 }}>
+      {/* Under the save bar, which floats over the top of the page. */}
+      <div style={{ position: 'sticky', insetBlockStart: dirty ? 56 : 8, zIndex: 30 }}>
       {dirty ? (
         <ContextualSaveBar
           saveAction={{ onAction: onSave, loading: saving, disabled: saving }}

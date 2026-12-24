@@ -30,6 +30,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, isIconName } from './icons';
 import { navSectionTitleId } from './rail-sections';
 import { StreamedContent } from './StreamedContent';
+import { ToastHost } from '../kit/Toast';
 import { useTranslate } from '../i18n/provider';
 import type { NavSection } from '../navigation';
 import {
@@ -139,6 +140,7 @@ export function PartnerFrame({
 
   return (
     <div className="dfp-shell">
+      <ToastHost />
       <header className="dfp-topbar">
         {/* Sized to the rail so the wordmark and the rail share an edge, which
             is what makes the bar read as one frame rather than two strips. */}

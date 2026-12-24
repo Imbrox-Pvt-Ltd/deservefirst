@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 
 import { color } from '../system/colors';
 import { SPACE, type SpaceToken } from '../system/scales';
+import { Text } from './Text';
 
 export interface CardProps {
   readonly padding?: SpaceToken;
@@ -20,6 +21,12 @@ export interface CardProps {
   readonly background?: 'surface' | 'surfaceSecondary';
   /** Off for a card flush against a page edge on small screens. */
   readonly rounded?: boolean;
+  /** What the section is called. Drawn above the card, as the section's `h2`. */
+  readonly title?: ReactNode;
+  /** One line under the title that explains the section. */
+  readonly description?: ReactNode;
+  /** At the end of the title's row: a status, a count, a button. */
+  readonly actions?: ReactNode;
   readonly children: ReactNode;
 }
 
@@ -27,25 +34,40 @@ export function Card({
   padding = '400',
   background = 'surface',
   rounded = true,
+  title,
+  description,
+  actions,
   children,
 }: CardProps) {
-  return (
+  const card = (
     /**
-     * The border and the corner live in CSS rather than here, with the same
-     * values they always had. An inline style cannot be overridden by a rule,
-     * so a card was the one surface a shell could not restyle — and the partner
-     * chrome needs a shadowed, borderless card where the store admin wants an
-     * outlined one. Background and padding stay inline because they are props.
+     * Border, corner and shadow live in the stylesheet: an inline style cannot
+     * be overridden by a rule, and each frame draws a card its own way.
+     * Background and padding stay inline because they are props.
      */
     <div
-      className={`df-card${rounded ? ' df-card--rounded' : ''}`}
-      style={{
-        boxSizing: 'border-box',
-        background: color(background),
-        padding: SPACE[padding],
-      }}
+      className={[
+        'df-card',
+        rounded ? 'df-card--rounded' : '',
+        background === 'surfaceSecondary' ? 'df-card--secondary' : '',
+      ].filter(Boolean).join(' ')}
+      style={{ boxSizing: 'border-box', background: color(background), padding: SPACE[padding] }}
     >
       {children}
     </div>
+  );
+  if (!title && !actions) return card;
+
+  return (
+    <section className="df-section">
+      <div className="df-section__head">
+        <div className="df-section__words">
+          {title ? <Text as="h2" variant="headingMd">{title}</Text> : null}
+          {description ? <Text as="p" tone="subdued">{description}</Text> : null}
+        </div>
+        {actions}
+      </div>
+      {card}
+    </section>
   );
 }
