@@ -521,9 +521,10 @@ async function start(): Promise<void> {
       if (await platform.tenancy.isStoreSuspended(caller.storeId)) {
         throw new PlatformRuleError('access.denied.storeSuspended');
       }
-      // A token carrying a person's authority ends when that person's does.
-      if (caller.userId && !(await platform.tenancy.isUserActive(caller.userId))) {
-        throw new InvalidTokenError();
+      // A token carrying a person's authority ends when that person's does:
+      // removed from the store or suspended, they may not even open it.
+      if (caller.personGone) {
+        throw new PlatformRuleError('access.denied.permissionMissing', { permission: 'store.read' });
       }
 
       const appContext: RequestContext = {
@@ -536,7 +537,7 @@ async function start(): Promise<void> {
         userId: caller.userId as UserId | null,
         organizationId: null,
         roleKeys: [],
-        permissions: [...platform.withImplied(caller.permissions)],
+        permissions: [...caller.permissions],
       };
 
       // Stashed for the onResponse hook, which runs after the handler and would
@@ -2005,6 +2006,7 @@ async function start(): Promise<void> {
       redirectUri: query.get('redirect_uri') ?? '',
       scopes: (query.get('scope') ?? '').split(',').map((s) => s.trim()).filter(Boolean),
       storeId: context.storeId,
+      userId: context.userId as string,
     });
 
     // Describes the consent, and grants nothing. Opening a link is not consent.
@@ -2018,6 +2020,7 @@ async function start(): Promise<void> {
         },
         scopes: preview.scopes,
         alreadyInstalled: preview.alreadyInstalled,
+        rightsMissing: preview.rightsMissing,
         // Echoed straight back so the consent screen can hand them to the POST
         // without having to parse the query string a second time.
         redirectUri: query.get('redirect_uri') ?? '',
@@ -4467,6 +4470,18 @@ async function start(): Promise<void> {
       return reply
         .status(401)
         .send(failure([apiError('invalid_token', 'Invalid access token', message)], { requestId }));
+    }
+
+    if (name === 'AppGrantError') {
+      const refused = error as { reason: string; params: Record<string, string> };
+      return reply
+        .status(403)
+        .send(
+          failure(
+            [apiError('forbidden', 'Access denied', message, undefined, refused.reason, refused.params)],
+            { requestId },
+          ),
+        );
     }
 
     // OAuth errors carry their own code, which is what an integrator's client

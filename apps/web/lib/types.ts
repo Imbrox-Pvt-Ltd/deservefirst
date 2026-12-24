@@ -772,6 +772,8 @@ export interface AppConsentDto {
     readonly restricted: boolean;
   }[];
   readonly alreadyInstalled: boolean;
+  /** Permissions the app asks for and the reader lacks, so they cannot say yes. */
+  readonly rightsMissing: readonly string[];
   /** Carried through the screen untouched and handed back to the app. */
   readonly state: string | null;
   readonly codeChallenge: string | null;

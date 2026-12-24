@@ -36,6 +36,7 @@ const REFUSALS = {
   'platform.refusal.self': { status: 409, code: 'conflict', detail: 'an operator cannot suspend themselves' },
   'platform.refusal.lastOperator': { status: 409, code: 'conflict', detail: 'the last operator cannot be suspended' },
   // Shared with the access evaluator: a token and a session read one sentence.
+  'access.denied.permissionMissing': { status: 403, code: 'forbidden', detail: 'a permission is missing' },
   'access.denied.storeSuspended': { status: 403, code: 'forbidden', detail: 'this store is suspended' },
 } as const;
 

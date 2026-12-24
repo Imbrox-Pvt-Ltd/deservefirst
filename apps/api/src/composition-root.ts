@@ -1029,8 +1029,18 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const webhookLoopback = loopbackAllowed(config.env, process.env.DF_WEBHOOK_ALLOW_LOOPBACK);
   const assertWebhookUrl = (url: string) =>
     assertWebhookUrlValid(url, { allowLoopback: webhookLoopback });
+  /** What somebody may do in a store now, asked afresh: for what runs without their session. */
+  const heldBy = async (userId: string, storeId: StoreId): Promise<readonly string[]> => {
+    const person = userId as never;
+    const [user, inStore, onPlatform] = await Promise.all([
+      identity.findUserById(person), identity.permissionsFor(person, storeId), identity.platformPermissionsFor(person),
+    ]);
+    return user?.status === 'active' ? registry.withImplied([...inStore, ...onPlatform]) : [];
+  };
   const appService = new AppService({
     assertWebhookUrl,
+    heldBy,
+    withImplied: (permissions) => registry.withImplied(permissions),
     apps: appRecords,
     scopeCatalog,
     publish: async (event) => {
@@ -1718,12 +1728,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       taken: (typeId, key, values) => fieldIndex.taken({ kind: 'entry', typeId }, key, values),
       clearOnce: writes.once,
       mayNow: async (userId) => {
-        const storeId = requireStoreContext('content.import').storeId as StoreId;
-        const person = userId as never;
-        const [user, inStore, onPlatform] = await Promise.all([
-          identity.findUserById(person), identity.permissionsFor(person, storeId), identity.platformPermissionsFor(person),
-        ]);
-        const held = user?.status === 'active' ? registry.withImplied([...inStore, ...onPlatform]) : [];
+        const held = await heldBy(userId, requireStoreContext('content.import').storeId as StoreId);
         return {
           write: held.includes('content.entries.manage'),
           publish: held.includes('content.publish') || held.includes('content.entries.publish'),

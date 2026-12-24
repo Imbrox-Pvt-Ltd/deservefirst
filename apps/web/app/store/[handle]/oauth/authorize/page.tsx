@@ -72,6 +72,7 @@ export default async function AuthorizePage({
       app: { name: string; handle: string; appUrl: string | null };
       scopes: AppConsentDto['scopes'];
       alreadyInstalled: boolean;
+      rightsMissing: readonly string[];
       redirectUri: string;
       state: string | null;
       codeChallenge: string | null;
@@ -93,6 +94,7 @@ export default async function AuthorizePage({
       redirectUri: response.data.redirectUri,
       scopes: response.data.scopes,
       alreadyInstalled: response.data.alreadyInstalled,
+      rightsMissing: response.data.rightsMissing,
       state: response.data.state,
       codeChallenge: response.data.codeChallenge,
       codeChallengeMethod: response.data.codeChallengeMethod,
