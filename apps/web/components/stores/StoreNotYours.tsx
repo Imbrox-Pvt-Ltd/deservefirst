@@ -9,27 +9,20 @@
  * Layer: web.
  */
 
-import { BlockStack, Box, Button, Card, InlineStack, Text, useTranslate } from '@deservefirst/ui';
+import { AuthShell, Button, themeMeta, useTranslate } from '@deservefirst/ui';
+
+import { LogOutNote } from '../auth/LogOutNote';
 
 export function StoreNotYours({ handle }: { readonly handle: string }) {
   const t = useTranslate();
   return (
-    <main>
-      <Box padding="400">
-        <Box maxWidth="480px" width="100%">
-          <Card padding="600">
-            <BlockStack gap="400">
-              <Text as="h1" variant="headingLg">
-                {t('store.notYours.title')}
-              </Text>
-              <Text as="p">{t('store.notYours.body', { handle })}</Text>
-              <InlineStack>
-                <Button url="/">{t('store.notYours.others')}</Button>
-              </InlineStack>
-            </BlockStack>
-          </Card>
-        </Box>
-      </Box>
-    </main>
+    <AuthShell
+      brandName={themeMeta.platformName}
+      title={t('store.notYours.title')}
+      subtitle={t('store.notYours.body', { handle })}
+      pageNote={<LogOutNote />}
+    >
+      <Button size="large" fullWidth url="/">{t('store.notYours.others')}</Button>
+    </AuthShell>
   );
 }

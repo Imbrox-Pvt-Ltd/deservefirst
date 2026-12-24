@@ -1984,7 +1984,7 @@ html.df-scheme-dark .dfp-main .df-card {
 .df-setrows:first-child { margin-block-start: -16px; }
 .df-setrows:first-child > li:first-child > .df-setrow { border-block-start: 0; }
 .df-setrow { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-block-start: 1px solid var(--df-border); }
-.df-setrow__main { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.df-setrow > :only-child, .df-setrow__main { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .df-setrow__main > * { display: block; }
 .df-setrow__name { color: var(--df-text); font-size: 13px; font-weight: 600; line-height: 20px; }
 .df-setrow__line { color: var(--df-text-secondary); font-size: 12px; line-height: 16px; }
