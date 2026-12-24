@@ -105,6 +105,24 @@ test('a new store can reach its blog from the main menu', async () => {
   assert.deepEqual(footer.items.map((item) => item.title), ['Search']);
 });
 
+test('the first menus speak the store’s language, and one that exists keeps its words', async () => {
+  const said = async (locale) => {
+    const { service, rows } = world();
+    await service.ensureDefaults(undefined, locale);
+    return [...rows.values()].map((menu) => [menu.handle, menu.title, menu.items[0].title]);
+  };
+  const french = [['main-menu', 'Menu principal', 'Accueil'], ['footer', 'Menu du pied de page', 'Recherche']];
+  const english = [['main-menu', 'Main menu', 'Home'], ['footer', 'Footer menu', 'Search']];
+  assert.deepEqual([await said('fr-FR'), await said('fr-CA')], [french, french]);
+  assert.deepEqual([await said('en-US'), await said('de-DE'), await said(null)], [english, english, english]);
+
+  const { service, rows } = world();
+  await service.ensureDefaults(undefined, 'en-US');
+  const before = structuredClone([...rows.values()]);
+  await service.ensureDefaults(undefined, 'fr-FR');
+  assert.deepEqual([...rows.values()], before);
+});
+
 test('labels are translated by item, and a rename marks only its own for review', async () => {
   const held = new Map();
   const key = (owner, locale, field) => `${owner}|${locale}|${field}`;

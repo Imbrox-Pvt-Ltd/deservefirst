@@ -311,6 +311,9 @@ describe('the first language of a store', { concurrency: 1 }, () => {
       assert.equal((await person('POST', '/auth/switch-store', { storeId: made.data.id })).status, 200);
       const profile = async () => (await person('GET', '/auth/store-profile')).data;
       assert.equal((await profile()).defaultLocale, starts, spoken);
+      const labels = (await rows('SELECT items FROM menus WHERE store_id = ? ORDER BY handle', [made.data.id]))
+        .flatMap(({ items }) => (typeof items === 'string' ? JSON.parse(items) : items).map((item) => item.title));
+      assert.deepEqual(labels, spoken === 'fr' ? ['Recherche', 'Accueil', 'Blog'] : ['Search', 'Home', 'Blog'], spoken);
       assert.equal((await person('PATCH', '/auth/store-profile', { defaultLocale: 'de-DE' })).status, 200);
       assert.equal((await profile()).defaultLocale, 'de-DE');
     }
