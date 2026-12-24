@@ -25,13 +25,14 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import { PASSWORD_LIMITS, passwordProblem } from '@deservefirst/contracts';
-import { AuthShell, BlockStack, Box, Button, InlineGrid, Link, PasswordStrength, Select, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
+import { AuthShell, BlockStack, Button, PasswordStrength, Select, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { keepSignupLanguage } from '../../app/actions/account';
 import { createAccount } from '../../app/actions/auth';
 import { afterSignInUrl } from '../../lib/auth-entry';
 import type { FlowIntent } from '../../lib/auth-flow';
 import { DEFAULT_COUNTRY, type CountryOption } from '../../lib/countries';
+import { AddressRow } from './AddressRow';
 import { HaveAccountNote } from './HaveAccountNote';
 import { PersonNameFields } from './PersonNameFields';
 import { useAuthForm } from './use-auth-form';
@@ -98,7 +99,19 @@ export function SignupStep({
       brandName={BRAND}
       title={t(variant.titleKey)}
       subtitle={t(variant.subtitleKey, { brand: BRAND })}
-      pageNote={<HaveAccountNote />}
+      heading="page"
+      footer={<HaveAccountNote />}
+      below={
+        variant.country ? (
+          <Select
+            label={t('createOrg.country')}
+            labelHidden
+            options={[...countries]}
+            value={country}
+            onChange={setCountry}
+          />
+        ) : undefined
+      }
     >
       <form
         onSubmit={(event) => {
@@ -119,58 +132,32 @@ export function SignupStep({
         <BlockStack gap="400">
           {form.banner}
 
-          {/**
-           * The address, shown and not editable — the reference's grey row with
-           * "Change" beside it. Change goes back to the lookup rather than
-           * editing here, because a different address is a different flow.
-           */}
-          <Box
-            background="surfaceSecondary"
-            borderRadius="200"
-            padding="300"
-          >
-            <InlineGrid columns="1fr auto" gap="200">
-              <BlockStack gap="50">
-                <Text as="span" variant="bodySm" tone="subdued">
-                  {t('auth.emailAddress')}
-                </Text>
-                <Text as="span" variant="bodyMd">
-                  {email}
-                </Text>
-              </BlockStack>
-              <Link url="/lookup">{t('auth.changeEmail')}</Link>
-            </InlineGrid>
-          </Box>
+          <AddressRow email={email} labelled />
 
           <PersonNameFields
             firstName={firstName}
             lastName={lastName}
             onFirstName={setFirstName}
             onLastName={setLastName}
+            floating
           />
 
           <BlockStack gap="200">
-            <TextField
-              label={t('auth.field.password.create')}
-              type="password"
-              value={password}
-              autoComplete="new-password"
-              revealable
-              onChange={setPassword}
-            />
+            <div className="df-float df-float--reveal">
+              <TextField
+                label={t('auth.field.password.create')}
+                type="password"
+                placeholder=" "
+                value={password}
+                autoComplete="new-password"
+                revealable
+                onChange={setPassword}
+              />
+            </div>
             {/* The meter carries the requirement, so the rule is not stated
                 twice in two places that could drift apart. */}
             <PasswordStrength value={password} />
           </BlockStack>
-
-          {variant.country ? (
-            <Select
-              label={t('createOrg.country')}
-              options={[...countries]}
-              value={country}
-              onChange={setCountry}
-            />
-          ) : null}
 
           <Button submit variant="primary" size="large" fullWidth loading={pending}>
             {form.submitLabel('auth.createAccount')}

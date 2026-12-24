@@ -35,7 +35,8 @@ const FORMS = [
 ];
 
 const field = (label) => one('TextField', (props) => props.label === label);
-const button = () => one('Button', (props) => props.submit || props.onClick);
+// The submit where there is one: the recovery code beside it is a button too.
+const button = () => all('Button', (props) => props.submit)[0] ?? one('Button', (props) => props.onClick);
 
 /** Presses the button the way the form is wired: a submit, or its own click. */
 async function send() {

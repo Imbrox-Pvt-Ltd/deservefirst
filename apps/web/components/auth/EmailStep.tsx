@@ -20,7 +20,7 @@ import { lookupEmail } from '../../app/actions/auth';
 import type { FlowIntent } from '../../lib/auth-flow';
 import type { SignInMethod } from '../../lib/sign-in-methods';
 import { SignInAlternatives } from '../SignInAlternatives';
-import { HaveAccountNote } from './HaveAccountNote';
+import { HaveAccountNote, NewHereNote } from './HaveAccountNote';
 import { useAuthForm } from './use-auth-form';
 
 const BRAND = themeMeta.platformName;
@@ -62,8 +62,14 @@ export function EmailStep({
       brandName={BRAND}
       title={t(signingUp ? 'auth.signup.email.title' : 'auth.login')}
       subtitle={t(signingUp ? 'auth.signup.email.sub' : 'auth.continueTo', { brand: BRAND })}
-      pageNote={signingUp ? <HaveAccountNote /> : t('auth.needHelp.store')}
-      footer={<SignInAlternatives methods={methods} />}
+      heading={signingUp ? 'page' : 'card'}
+      pageNote={signingUp ? undefined : t('auth.needHelp.store')}
+      footer={
+        <BlockStack gap="600">
+          <SignInAlternatives methods={methods} />
+          {signingUp ? <HaveAccountNote /> : invitedOnly ? null : <NewHereNote returnPath={returnPath} intent={intent} />}
+        </BlockStack>
+      }
     >
       <form
         onSubmit={(event) => {
@@ -91,14 +97,19 @@ export function EmailStep({
             </Text>
           ) : null}
 
-          <TextField
-            label={t('auth.field.email')}
-            type="email"
-            value={email}
-            autoComplete="username"
-            autoFocus
-            onChange={setEmail}
-          />
+          <div className={signingUp ? 'df-float' : undefined}>
+            <TextField
+              label={t(signingUp ? 'auth.emailAddress' : 'auth.field.email')}
+              type="email"
+              size="large"
+              // Empty but there: the stylesheet asks whether it shows, to know where the label goes.
+              placeholder={signingUp ? ' ' : undefined}
+              value={email}
+              autoComplete="username"
+              autoFocus
+              onChange={setEmail}
+            />
+          </div>
 
           {/**
            * Only the button shows it is working. The field stays editable, so
