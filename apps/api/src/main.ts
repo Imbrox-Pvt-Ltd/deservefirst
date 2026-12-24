@@ -2289,12 +2289,16 @@ async function start(): Promise<void> {
     return context as RequestContext & { organizationId: OrganizationId; userId: UserId };
   };
 
+  const storeIdsIn = (request: FastifyRequest, key: 'storeIds' | 'leaveStoreIds'): string[] => {
+    const ids = ((request.body ?? {}) as Record<string, unknown>)[key];
+    return Array.isArray(ids) ? ids.map(String) : [];
+  };
   /** Which role, and where. Read strictly: only `true` is the whole organisation. */
   const accessChoice = (request: FastifyRequest) => {
     const body = (request.body ?? {}) as Record<string, unknown>;
     return {
       roleId: String(body.roleId ?? ''),
-      storeIds: Array.isArray(body.storeIds) ? body.storeIds.map(String) : [],
+      storeIds: storeIdsIn(request, 'storeIds'),
       wholeOrganization: body.wholeOrganization === true,
     };
   };
@@ -2488,6 +2492,7 @@ async function start(): Promise<void> {
       actorId: context.userId,
       userId: (request.params as { userId: string }).userId,
       choice: accessChoice(request),
+      leaveStoreIds: storeIdsIn(request, 'leaveStoreIds'),
     });
     return success({ changed: true }, { requestId: context.requestId });
   });

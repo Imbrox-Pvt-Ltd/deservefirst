@@ -13,6 +13,7 @@ import type { OrganizationId } from '@deservefirst/contracts';
 
 import {
   AuthRuleError,
+  assertManagesStores,
   assertMayChange,
   decideAccess,
   hasOrganizationRole,
@@ -155,25 +156,36 @@ export class StaffAccessService {
    * theirs. A role held in the whole organisation is replaced too, since
    * leaving it would make the choice of stores mean nothing. This is also how
    * somebody who accepted an invitation and was let in nowhere gets a store.
+   *
+   * `leaveStoreIds` are the stores to take away in the same step, named one by
+   * one: one that is merely not mentioned may have been given a minute ago by
+   * somebody else.
    */
   async setAccess(input: {
     organizationId: OrganizationId;
     actorId: string;
     userId: string;
     choice: AccessChoice;
+    leaveStoreIds?: readonly string[];
   }): Promise<void> {
     const lost = await this.ports.exclusively(input.organizationId, async (records) => {
       const { actor, target, seats } = await this.pair(records, input.actorId, input.userId);
+      const stores = await records.stores();
+      const asked = input.leaveStoreIds ?? [];
+      assertManagesStores(actor, stores, asked);
       const decided = decideAccess({
         actor,
-        stores: await records.stores(),
+        stores,
         roles: await records.roles(),
         choice: input.choice,
         isOrganizationOnly: (key) => this.ports.isOrganizationOnly(key),
       });
       // Going from the whole organisation to some stores takes the others away.
       const replacesAll = decided.wholeOrganization || hasOrganizationRole(target);
-      const changed = replacesAll ? [...new Set([...target.storeIds, ...decided.storeIds])] : decided.storeIds;
+      const leaving = target.storeIds.filter(
+        (id) => asked.includes(id) && !decided.storeIds.includes(id),
+      );
+      const changed = [...new Set([...(replacesAll ? target.storeIds : leaving), ...decided.storeIds])];
       assertMayChange(actor, target, changed);
       const staysOwner = decided.wholeOrganization && isOwnerRole(decided.role);
       await this.takeOver(records, actor, succession({
@@ -182,7 +194,7 @@ export class StaffAccessService {
 
       const roleId = await records.storedRoleId(decided.role);
       await records.clearRoles(target.userId, decided.wholeOrganization ? 'everywhere' : 'organization');
-      await records.clearRoles(target.userId, decided.storeIds);
+      await records.clearRoles(target.userId, [...decided.storeIds, ...leaving]);
       for (const storeId of decided.wholeOrganization ? [null] : decided.storeIds) {
         await records.addRole(target.userId, roleId, storeId);
       }
@@ -194,10 +206,11 @@ export class StaffAccessService {
       await records.endSeats(target.userId, 'storeless');
 
       const ownRole = (id: string) => target.roles.some((role: HeldRole) => role.storeId === id);
-      const ended =
+      const uncovered =
         hasOrganizationRole(target) && !decided.wholeOrganization
           ? target.storeIds.filter((id) => !decided.storeIds.includes(id) && !ownRole(id))
           : [];
+      const ended = [...new Set([...uncovered, ...leaving])];
       await records.endSeats(target.userId, ended);
       return ended;
     });

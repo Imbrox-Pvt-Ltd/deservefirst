@@ -15,6 +15,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { createMysqlPool } from '../dist/core/database/mysql-executor.js';
 import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { people } from './people.mjs';
 import { skipNote } from './stack.mjs';
 
 const V = '2026-01';
@@ -159,6 +160,33 @@ describe('a colleague, from the invitation to the removal', { concurrency: 1 }, 
     await assertSignedOut(call);
     assert.deepEqual(await storesOf(elsewhere), [IN]);
     assert.equal((await elsewhere('GET', '/content/blog_posts')).status, 200);
+  });
+
+  test('a store unticked in Change access is gone at once, open session included', async (t) => {
+    if (!api) return t.skip();
+    const { email, call, userId } = await join('unticked', 'content-editor', [US, IN]);
+    const elsewhere = await signIn(email, IN);
+    assert.equal((await call('GET', '/content/blog_posts')).status, 200);
+    const author = await roleNamed('blog-author');
+    const save = (body) => owner('POST', `/auth/organization/members/${userId}/access`, { roleId: author.id, storeIds: [IN], ...body });
+
+    // A store of another organisation is refused, and nothing of the rest is done.
+    const stranger = people(api.url);
+    const outsider = await stranger.signUp('unticked-outsider');
+    const { data: theirs } = await outsider('POST', '/stores', { name: 'Theirs', handle: `theirs-${run}`, type: 'live' });
+    for (const id of [theirs.id, 'no-such-store']) {
+      const refused = await save({ leaveStoreIds: [US, id] });
+      assert.deepEqual([refused.status, refused.reason], [422, 'staff.error.storeNotYours']);
+    }
+    assert.equal((await call('GET', '/content/blog_posts')).status, 200);
+
+    assert.equal((await save({ leaveStoreIds: [US] })).status, 200);
+    await assertSignedOut(call);
+    assert.deepEqual(await storesOf(elsewhere), [IN]);
+    assert.equal((await elsewhere('GET', '/content/blog_posts')).status, 200);
+    assert.ok((await elsewhere('POST', '/auth/switch-store', { storeId: US })).status >= 400);
+    const [left] = await pool.query('SELECT store_id FROM role_assignments WHERE user_id = ?', [userId]);
+    assert.deepEqual(left.map((row) => row.store_id), [IN]);
   });
 
   test('somebody the old invitations let in nowhere is shown, and one act lets them in', async (t) => {

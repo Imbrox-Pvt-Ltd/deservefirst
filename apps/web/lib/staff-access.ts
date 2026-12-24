@@ -61,6 +61,38 @@ export interface AccessChoiceDto {
   readonly roleId: string;
   readonly storeIds: readonly string[];
   readonly wholeOrganization: boolean;
+  /** Stores to take away, by name: the API leaves one that is not mentioned as it is. */
+  readonly leaveStoreIds?: readonly string[];
+}
+
+type HeldStore = StaffPersonDto['stores'][number];
+type Offer = Pick<StaffOverviewDto, 'roles' | 'stores'>;
+
+/** The form as it stands. A store ticked for another role stays ticked, out of sight. */
+export interface AccessForm extends AccessChoiceDto {
+  /** Unticked, and left with the role they have there. */
+  readonly keepStoreIds: readonly string[];
+}
+
+/** The stores where the reader may give this role. */
+export const storesFor = (offer: Offer, roleId: string): Offer['stores'] => {
+  const role = offer.roles.find((entry) => entry.id === roleId);
+  return role ? offer.stores.filter((store) => role.storeIds.includes(store.id)) : offer.stores;
+};
+
+/** What a form asks for, about somebody who has these stores already. */
+export function choiceIn(offer: Offer, form: AccessForm, held: readonly HeldStore[] = []): AccessChoiceDto {
+  const { roleId, wholeOrganization } = form;
+  if (wholeOrganization) return { roleId, wholeOrganization, storeIds: [] };
+  const shown = new Set(storesFor(offer, roleId).map((store) => store.id));
+  return {
+    roleId,
+    wholeOrganization,
+    storeIds: form.storeIds.filter((id) => shown.has(id)),
+    leaveStoreIds: held
+      .map((store) => store.id)
+      .filter((id) => shown.has(id) && !form.storeIds.includes(id) && !form.keepStoreIds.includes(id)),
+  };
 }
 
 type Translate = (key: string, params?: Readonly<Record<string, string | number>>) => string;

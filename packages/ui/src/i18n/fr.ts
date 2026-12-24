@@ -2026,8 +2026,10 @@ export const FR: Catalogue = {
     'Enregistrer l’accès',
   'staff.access.saved':
     'L’accès de {name} a été enregistré.',
+  'staff.access.savedLost':
+    'L’accès de {name} a été enregistré. Cette personne ne peut plus entrer dans : {stores}.',
   'staff.access.replaces':
-    'Le rôle remplace celui que cette personne a dans les boutiques choisies. Les autres boutiques gardent le leur.',
+    'Le rôle choisi s’applique dans toutes les boutiques cochées.',
   'staff.access.replacesOrganization':
     'Cette personne peut aujourd’hui travailler dans toute l’organisation. Votre choix remplace cet accès : elle perd toutes les boutiques non cochées.',
   'staff.access.chooseRole':
@@ -2044,6 +2046,14 @@ export const FR: Catalogue = {
     'Boutiques accessibles',
   'staff.access.stores.help':
     'Cette personne ne peut entrer que dans les boutiques cochées. Une boutique ouverte plus tard n’est pas incluse.',
+  'staff.access.stores.change':
+    'Cette personne perd toute boutique décochée, sauf si vous gardez son accès actuel. Une boutique ouverte plus tard n’est pas incluse.',
+  'staff.access.now':
+    'Actuellement : {roles}',
+  'staff.access.loses':
+    'Cette personne perd cette boutique à l’enregistrement.',
+  'staff.access.keep':
+    'Garder son accès actuel à {store} : {roles}',
   'staff.access.allStores':
     'Tout sélectionner',
   'staff.role.blog-author':

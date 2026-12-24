@@ -2439,8 +2439,10 @@ export const EN: Catalogue = {
     'Save access',
   'staff.access.saved':
     'Access for {name} was saved.',
+  'staff.access.savedLost':
+    'Access for {name} was saved. They can no longer enter {stores}.',
   'staff.access.replaces':
-    'The role replaces the one they have in the stores you choose. Other stores keep theirs.',
+    'The role you choose applies in every store you tick.',
   'staff.access.replacesOrganization':
     'This person can work in the whole organization today. What you choose here replaces that: they lose every store you leave out.',
   'staff.access.chooseRole':
@@ -2457,6 +2459,14 @@ export const EN: Catalogue = {
     'Stores they can enter',
   'staff.access.stores.help':
     'They can enter only the stores you tick. A store opened later is not included.',
+  'staff.access.stores.change':
+    'They lose every store you untick, unless you choose to keep what they have there. A store opened later is not included.',
+  'staff.access.now':
+    'Now: {roles}',
+  'staff.access.loses':
+    'They lose this store when you save.',
+  'staff.access.keep':
+    'Keep what they have in {store}: {roles}',
   'staff.access.allStores':
     'Select every store',
   'staff.role.blog-author':

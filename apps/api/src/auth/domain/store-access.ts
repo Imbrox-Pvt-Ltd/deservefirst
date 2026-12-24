@@ -119,6 +119,23 @@ const holdsAll = (held: ReadonlySet<string>, wanted: Iterable<string>): boolean 
 export const mayGive = (actor: StaffSeat, role: StaffRole, storeId: string): boolean =>
   managesStore(actor, storeId) && holdsAll(permissionsIn(actor, storeId), role.permissions);
 
+/**
+ * One answer for a store of another organisation, one that does not exist and
+ * one this person does not staff: none of the three is theirs to know.
+ */
+export function assertManagesStores(
+  actor: StaffSeat,
+  stores: readonly StaffStore[],
+  storeIds: readonly string[],
+): void {
+  if (storeIds.every((id) => stores.some((store) => store.id === id) && managesStore(actor, id))) return;
+  throw new AuthRuleError(
+    'storeIds',
+    'You can only change access to stores whose staff you manage.',
+    'staff.error.storeNotYours',
+  );
+}
+
 /** The choice as it will be written, or a refusal that says which part of it was wrong. */
 export function decideAccess(input: {
   readonly actor: StaffSeat | undefined;
@@ -172,16 +189,8 @@ export function decideAccess(input: {
       'staff.error.organizationNotYours',
     );
   }
+  assertManagesStores(actor, stores, chosen);
   for (const storeId of chosen) {
-    // One answer for a store of another organisation, one that does not exist
-    // and one this person does not staff: none of the three is theirs to know.
-    if (!stores.some((store) => store.id === storeId) || !managesStore(actor, storeId)) {
-      throw new AuthRuleError(
-        'storeIds',
-        'You can only give access to stores whose staff you manage.',
-        'staff.error.storeNotYours',
-      );
-    }
     if (!holdsAll(permissionsIn(actor, storeId), role.permissions)) {
       throw new AuthRuleError(
         'roleId',

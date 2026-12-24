@@ -38,10 +38,11 @@ import {
 } from '../../app/actions/staff';
 import { resendInvitation } from '../../app/actions/staff-resend';
 import {
+  choiceIn,
   peopleOf,
   roleLabel,
   roleLabels,
-  type AccessChoiceDto,
+  type AccessForm,
   type StaffInvitationDto,
   type StaffOverviewDto,
   type StaffPersonDto,
@@ -75,9 +76,9 @@ export function StaffAccess({
   const [pending, startTransition] = useTransition();
   const fresh = startingChoice(overview, storeId ? [storeId] : []);
   const [email, setEmail] = useState('');
-  const [choice, setChoice] = useState<AccessChoiceDto>(fresh);
+  const [choice, setChoice] = useState<AccessForm>(fresh);
   const [asking, setAsking] = useState<Asking | null>(null);
-  const [access, setAccess] = useState<AccessChoiceDto>(fresh);
+  const [access, setAccess] = useState<AccessForm>(fresh);
   const [refused, setRefused] = useState<StaffResult | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
@@ -253,7 +254,7 @@ export function StaffAccess({
                   disabled={email.trim() === '' || !isComplete(overview, choice)}
                   onClick={() =>
                     run(
-                      () => inviteStaff(email, choice),
+                      () => inviteStaff(email, choiceIn(overview, choice)),
                       // The address is what can be mistyped and waited on for days.
                       t('organization.invitations.sent.body', { email: email.trim() }),
                       () => {
@@ -316,12 +317,19 @@ export function StaffAccess({
           content: t('staff.access.save'),
           loading: pending,
           disabled: pending || !isComplete(overview, access),
-          onAction: () =>
-            asking &&
+          onAction: () => {
+            if (!asking) return;
+            const { person } = asking;
+            const sent = choiceIn(overview, access, person.stores);
+            const lost = person.stores.filter((store) => sent.leaveStoreIds?.includes(store.id));
+            const name = nameOf(person);
             run(
-              () => setStaffAccess(asking.person.userId, access),
-              t('staff.access.saved', { name: nameOf(asking.person) }),
-            ),
+              () => setStaffAccess(person.userId, sent),
+              lost.length > 0
+                ? t('staff.access.savedLost', { name, stores: lost.map((store) => store.name).join(', ') })
+                : t('staff.access.saved', { name }),
+            );
+          },
         }}
         secondaryAction={{ content: t('cms.cancel'), onAction: () => setAsking(null) }}
       >
@@ -334,7 +342,13 @@ export function StaffAccess({
                 : 'staff.access.replaces',
             )}
           </Text>
-          <AccessChooser offer={overview} value={access} disabled={pending} onChange={setAccess} />
+          <AccessChooser
+            offer={overview}
+            value={access}
+            held={asking?.person.stores}
+            disabled={pending}
+            onChange={setAccess}
+          />
         </BlockStack>
       </Modal>
 
