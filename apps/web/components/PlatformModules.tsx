@@ -113,7 +113,7 @@ export function PlatformModules({
                 position={index}
                 onClick={() => router.push(pageOf(module))}
               >
-                <IndexTable.Cell>
+                <IndexTable.Cell asHeader>
                   <Text as="p" fontWeight="medium">
                     <Link url={pageOf(module)}>{module.label}</Link>
                   </Text>

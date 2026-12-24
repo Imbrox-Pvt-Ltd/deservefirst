@@ -757,14 +757,12 @@ export const EN: Catalogue = {
   'state.code.sixDigits': 'Enter the six-digit code.',
   'state.code.recovery': 'Enter a recovery code.',
   'state.code.rejected': 'That code was not accepted.',
-  'state.name.required': 'Enter the name merchants will see.',
   'partner.error.createStore': 'Only an owner or administrator of this partner can create a store.',
   'partner.error.notActive': 'This partner account is not active, so it cannot create stores.',
   'partner.error.accessNotOffered':
     'Partner access to a client’s store is not available yet.',
   'partner.error.handoverNotOffered':
     'Handing a store to a client is not available yet.',
-  'state.agreement.required': 'Accept the partner agreement to continue.',
   'state.extension.loadFailed': 'This extension could not be loaded.',
   'state.extension.recalculated': 'The extension asked for a recalculation.',
 
@@ -3750,8 +3748,6 @@ export const EN: Catalogue = {
   'store.home.products': 'Products',
   'store.home.active': 'Active',
   'store.home.drafts': 'Drafts',
-  'partner.agencyName': 'Agency name',
-  'partner.agencyName.help': 'Shown to merchants when you ask them for access to their store.',
   'customer.field.firstName': 'First name',
   'customer.field.lastName': 'Last name',
   'customer.field.email': 'Email',
@@ -5199,7 +5195,6 @@ export const EN: Catalogue = {
   'partner.picker.none.body':
     'A partner account is for building or running stores that belong to somebody else. You do not need one to run your own store.',
   'partner.picker.create': 'Create a partner account',
-  'partner.picker.create.action': 'Create',
   'partner.picker.role.owner': 'You own this account',
   'partner.picker.role.admin': 'You are an administrator',
   'partner.picker.role.member': 'You are a member',

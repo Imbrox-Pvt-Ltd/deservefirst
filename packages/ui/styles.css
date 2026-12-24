@@ -2107,6 +2107,26 @@ html.df-scheme-dark .dfp-main .df-card {
   align-items: center;
 }
 
+/* A screen in no frame: its heading stands over its cards, not at the window's edge. */
+.df-alone .df-page {
+  max-width: 1040px;
+  margin-inline: auto;
+  padding: 20px 20px 48px;
+}
+
+.df-alone .df-page--narrow {
+  max-width: 660px;
+}
+
+.df-alone .df-page__body {
+  max-width: none;
+}
+
+/* Where reading goes on after a change. Nothing to press, so no ring. */
+.df-readfrom:focus {
+  outline: none;
+}
+
 .df-oprow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2117,31 +2137,6 @@ html.df-scheme-dark .dfp-main .df-card {
 @media (max-width: 489px) {
   .df-oprow {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* An operator's or a partner's table becomes one block a row. Sideways it hid its last
-     columns, and the last column is the one with the button in it. The sizes
-     are the table's own inline styles, which only `!important` reaches. */
-  :is(.df-shell:has(.df-opnav) .df-main, .dfp-main) :is(table, thead, tbody) {
-    display: block;
-  }
-
-  :is(.df-shell:has(.df-opnav) .df-main, .dfp-main) tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 16px;
-    padding: 12px 16px;
-    border-block-end: 1px solid var(--df-border);
-  }
-
-  :is(.df-shell:has(.df-opnav) .df-main, .dfp-main) :is(th, td) {
-    padding: 0 !important;
-    border: 0 !important;
-  }
-
-  :is(.df-shell:has(.df-opnav) .df-main, .dfp-main) td:first-child {
-    flex: 1 0 100%;
   }
 
   .df-oprows--close > li {
@@ -2848,12 +2843,12 @@ select.df-input {
     display: inline-flex;
   }
 
-  .df-main .df-table:is(.df-table, .df-table--picks),
-  .df-main .df-table :is(thead, tbody) {
+  :is(.df-main, .dfp-main) .df-table:is(.df-table, .df-table--picks),
+  :is(.df-main, .dfp-main) .df-table :is(thead, tbody) {
     display: block;
   }
 
-  .df-main .df-table tr {
+  :is(.df-main, .dfp-main) .df-table tr {
     position: relative;
     display: flex;
     flex-wrap: wrap;
@@ -2862,19 +2857,19 @@ select.df-input {
     padding: 12px 16px;
   }
 
-  .df-main .df-table thead tr {
+  :is(.df-main, .dfp-main) .df-table thead tr {
     background: var(--df-surface-secondary);
   }
 
-  .df-main .df-table :is(thead tr, tbody tr:not(:last-child)) {
+  :is(.df-main, .dfp-main) .df-table :is(thead tr, tbody tr:not(:last-child)) {
     border-block-end: 1px solid var(--df-border);
   }
 
-  .df-main .df-table--picks tbody tr {
+  :is(.df-main, .dfp-main) .df-table--picks tbody tr {
     padding-inline-start: 44px;
   }
 
-  .df-main .df-table :is(th, td) {
+  :is(.df-main, .dfp-main) .df-table :is(th, td) {
     height: auto;
     padding: 0;
     border: 0;
@@ -2882,7 +2877,7 @@ select.df-input {
   }
 
   /* The name of the column, and the value at the other end of the line. */
-  .df-main .df-table tbody td:not(.df-table__pick) {
+  :is(.df-main, .dfp-main) .df-table tbody td:not(.df-table__pick) {
     display: flex;
     flex: 1 0 100%;
     order: 2;
@@ -2892,29 +2887,29 @@ select.df-input {
     text-align: end !important;
   }
 
-  .df-main .df-table__name {
+  :is(.df-main, .dfp-main) .df-table__name {
     display: block;
     flex: 0 0 auto;
     color: var(--df-text-secondary);
   }
 
   /* What state it is in stands beside its name. */
-  .df-main .df-table tbody td:has(.df-status):not(:first-child) {
+  :is(.df-main, .dfp-main) .df-table tbody td:has(.df-status):not(:first-child) {
     flex: 0 0 auto;
     order: 1;
     margin-inline-start: auto;
   }
 
-  .df-main .df-table td:has(.df-status) .df-table__name {
+  :is(.df-main, .dfp-main) .df-table td:has(.df-status) .df-table__name {
     display: none;
   }
 
-  .df-main .df-table tr > :is(:first-child, :last-child) {
+  :is(.df-main, .dfp-main) .df-table tr > :is(:first-child, :last-child) {
     border-radius: 0;
   }
 
-  .df-main .df-table tbody tr > th,
-  .df-main .df-table tbody tr:not(:has(> th)) > :is(:first-child:not(.df-table__pick), .df-table__pick + td) {
+  :is(.df-main, .dfp-main) .df-table tbody tr > th,
+  :is(.df-main, .dfp-main) .df-table tbody tr:not(:has(> th)) > :is(:first-child:not(.df-table__pick), .df-table__pick + td) {
     display: block;
     flex: 1 1 0;
     order: 0;
@@ -2923,36 +2918,36 @@ select.df-input {
     text-align: start !important;
   }
 
-  .df-main .df-table tbody tr:not(:has(> th)) > :is(:first-child, .df-table__pick + td) .df-table__name {
+  :is(.df-main, .dfp-main) .df-table tbody tr:not(:has(> th)) > :is(:first-child, .df-table__pick + td) .df-table__name {
     display: none;
   }
 
   /* A picture stands before the name; without one there is nothing to say. */
-  .df-main .df-table tbody td:not(.df-table__pick):has(~ th) {
+  :is(.df-main, .dfp-main) .df-table tbody td:not(.df-table__pick):has(~ th) {
     flex: 0 0 auto;
     order: 0;
   }
 
-  .df-main .df-table tbody td:not(.df-table__pick):has(~ th):not(:has(img)),
-  .df-main .df-table tbody td:has(~ th) .df-table__name {
+  :is(.df-main, .dfp-main) .df-table tbody td:not(.df-table__pick):has(~ th):not(:has(img)),
+  :is(.df-main, .dfp-main) .df-table tbody td:has(~ th) .df-table__name {
     display: none;
   }
 
-  .df-main .df-table tbody .df-table__pick {
+  :is(.df-main, .dfp-main) .df-table tbody .df-table__pick {
     position: absolute;
     inset-block-start: 14px;
     inset-inline-start: 16px;
     width: auto;
   }
 
-  .df-main .df-table__value {
+  :is(.df-main, .dfp-main) .df-table__value {
     max-width: none !important;
   }
 
   /* The column heads are not drawn, but still name each value when it is read
      out. The box that picks all stays. */
-  .df-main .df-table thead th:not(.df-table__pick),
-  .df-main .df-table:not(.df-table--picks) thead {
+  :is(.df-main, .dfp-main) .df-table thead th:not(.df-table__pick),
+  :is(.df-main, .dfp-main) .df-table:not(.df-table--picks) thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -2960,7 +2955,7 @@ select.df-input {
     clip-path: inset(50%);
   }
 
-  .df-main .df-table thead .df-table__pick .df-visually-hidden {
+  :is(.df-main, .dfp-main) .df-table thead .df-table__pick .df-visually-hidden {
     position: static;
     width: auto;
     height: auto;

@@ -154,14 +154,14 @@ export function ModuleStorePicker({
     setSaid({ key, name: store.name });
   };
 
+  const title = (
+    <span ref={heading} tabIndex={-1} className="df-readfrom">
+      {t('platform.picker.title')}
+    </span>
+  );
+
   return (
-    <Card
-      title={
-        <span ref={heading} tabIndex={-1} style={{ outline: 'none' }}>
-          {t('platform.picker.title')}
-        </span>
-      }
-    >
+    <Card title={title}>
       <BlockStack gap="400">
         <div role="status" className="df-opsaid">
           {/* What will be saved is said while there is something to save. */}

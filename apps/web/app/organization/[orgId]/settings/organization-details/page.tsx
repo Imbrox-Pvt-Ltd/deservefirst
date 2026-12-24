@@ -13,7 +13,8 @@ import {
   type OrganizationProfileDto,
 } from '../../../../../components/OrganizationDetails';
 import { ErrorState } from '../../../../../components/ErrorState';
-import { apiFetch, refusal } from '../../../../../lib/api';
+import { ApiError, apiFetch, refusal } from '../../../../../lib/api';
+import { StandaloneMain } from '../../../../../components/StandaloneMain';
 import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
 import { keepOpen } from '../../../../../lib/keep-open';
 import type { StaffOverviewDto } from '../../../../../lib/staff-access';
@@ -37,6 +38,8 @@ export default keepOpen(async function OrganizationDetailsPage({
   try {
     profile = (await apiFetch<OrganizationProfileDto>('/auth/organization')).data;
   } catch (error) {
+    // Nobody's organization here: the same answer as for somebody else's, below.
+    if (error instanceof ApiError && error.status === 404) notFound();
     return (
       <ErrorState
         pageTitle="error.page.organization"
@@ -108,26 +111,28 @@ export default keepOpen(async function OrganizationDetailsPage({
   }
 
   return (
-    <OrganizationDetails
-      backTo={store ? `/store/${store.handle}/settings/general` : undefined}
-      orgRoles={orgRoles}
-      grantable={grantable}
-      holding={holding}
-      canManageUsers={session.permissions.includes('organization.users.manage')}
-      currentUserId={session.userId}
-      locale={locale}
-      staff={staff}
-      profile={{
-        ...profile,
-        // A company may be in a country this install no longer offers.
-        entities: profile.entities.map((entity) => ({
-          ...entity,
-          countryName: countryChoices([{ value: entity.countryCode, label: entity.countryCode }], locale)[0]?.label,
-        })),
-      }}
-      canManage={session.permissions.includes('organization.manage')}
-      canManageEntities={session.permissions.includes('organization.entities.manage')}
-      countries={countries}
-    />
+    <StandaloneMain titleKey="organization.title">
+      <OrganizationDetails
+        backTo={store ? `/store/${store.handle}/settings/general` : undefined}
+        orgRoles={orgRoles}
+        grantable={grantable}
+        holding={holding}
+        canManageUsers={session.permissions.includes('organization.users.manage')}
+        currentUserId={session.userId}
+        locale={locale}
+        staff={staff}
+        profile={{
+          ...profile,
+          // A company may be in a country this install no longer offers.
+          entities: profile.entities.map((entity) => ({
+            ...entity,
+            countryName: countryChoices([{ value: entity.countryCode, label: entity.countryCode }], locale)[0]?.label,
+          })),
+        }}
+        canManage={session.permissions.includes('organization.manage')}
+        canManageEntities={session.permissions.includes('organization.entities.manage')}
+        countries={countries}
+      />
+    </StandaloneMain>
   );
 });

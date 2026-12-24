@@ -68,7 +68,7 @@ export function PartnerStores({ own, stores, open }: PartnerStoresProps) {
           >
             {stores.map((entry, index) => (
               <IndexTable.Row id={entry.id} key={entry.id} position={index}>
-                <IndexTable.Cell>
+                <IndexTable.Cell asHeader>
                   <BlockStack gap="100">
                     <Text as="span" fontWeight="medium">
                       {entry.storeName ?? t('partnerStores.gone')}

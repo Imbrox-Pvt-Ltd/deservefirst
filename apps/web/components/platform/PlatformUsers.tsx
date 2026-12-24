@@ -45,7 +45,7 @@ export function PlatformUsers({
   const actionFor = (row: PlatformUserDto) => {
     if (row.isYou) return <Link url="/account">{t('platform.users.you')}</Link>;
     // Somebody only invited has no sign-in yet to stop or to give back.
-    if (!canManage || row.status === 'closed' || row.status === 'invited') return null;
+    if (!canManage || row.status === 'closed' || row.status === 'invited') return '—';
     const suspend = row.status === 'active';
     return (
       <Button
@@ -103,7 +103,8 @@ export function PlatformUsers({
                     <InlineStack gap="200" key={entry.storeId}>
                       <Link url={`/platform/stores/${entry.storeId}`}>{entry.storeName}</Link>
                       {entry.status === 'active' ? null : (
-                        <Badge>{enumLabel(t, 'platform.membershipStatus', entry.status)}</Badge>
+                        // Words, not a badge: on a phone a badge is taken for the state of the row.
+                        <Text as="span" tone="subdued">{enumLabel(t, 'platform.membershipStatus', entry.status)}</Text>
                       )}
                     </InlineStack>
                   ))}

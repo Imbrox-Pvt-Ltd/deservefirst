@@ -100,7 +100,7 @@ export function PartnerTeam({ partnerId, staff, canManage }: PartnerTeamProps) {
         >
           {listed.map((member, index) => (
             <IndexTable.Row id={member.id} key={member.id} position={index}>
-              <IndexTable.Cell>
+              <IndexTable.Cell asHeader>
                 <BlockStack gap="50">
                   <InlineStack gap="200" blockAlign="center">
                     {/* A name, then an address, and the id only when there is

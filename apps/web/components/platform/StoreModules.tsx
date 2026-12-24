@@ -87,7 +87,7 @@ export function StoreModules({
   return (
     <BlockStack gap="300">
       {notice ? (
-        <div ref={outcome} tabIndex={-1} style={{ outline: 'none' }}>
+        <div ref={outcome} tabIndex={-1} className="df-readfrom">
           {notice.kind === 'conflict' ? (
             <Banner
               tone="critical"

@@ -38,7 +38,13 @@ test('a value carries the name of its column for a phone, not read out twice', (
 });
 
 test('on a phone the headings are hidden, not removed', () => {
-  const rule = /\.df-main \.df-table thead th:not\(\.df-table__pick\),[^{]*\{([^}]*)\}/.exec(styles);
+  const rule = /:is\(\.df-main, \.dfp-main\) \.df-table thead th:not\(\.df-table__pick\),[^{]*\{([^}]*)\}/.exec(styles);
   assert.ok(rule);
   assert.doesNotMatch(rule[1], /display:\s*none/);
+});
+
+test('a partner\'s page draws a list on a phone as the admin does', () => {
+  // Rules of its own laid the second line of a cell over the next value.
+  assert.doesNotMatch(styles, /\.dfp-main\)? (?::is\(table|tr\b|td\b)/);
+  assert.match(styles, /:is\(\.df-main, \.dfp-main\) \.df-table tr \{/);
 });

@@ -608,7 +608,6 @@ export const FR: Catalogue = {
   'state.code.sixDigits': 'Saisissez le code à six chiffres.',
   'state.code.recovery': 'Saisissez un code de récupération.',
   'state.code.rejected': 'Ce code n’a pas été accepté.',
-  'state.name.required': 'Saisissez le nom que les marchands verront.',
   'partner.error.createStore':
     'Seul un propriétaire ou un administrateur de ce partenaire peut créer une boutique.',
   'partner.error.notActive':
@@ -617,7 +616,6 @@ export const FR: Catalogue = {
     'L’accès des partenaires à la boutique d’un client n’est pas encore possible.',
   'partner.error.handoverNotOffered':
     'Transférer une boutique à un client n’est pas encore possible.',
-  'state.agreement.required': 'Acceptez l’entente de partenariat pour continuer.',
   'state.extension.loadFailed': 'Cette extension n’a pas pu être chargée.',
   'state.extension.recalculated': 'L’extension a demandé un recalcul.',
 
@@ -3538,9 +3536,6 @@ export const FR: Catalogue = {
   'store.home.products': 'Produits',
   'store.home.active': 'Actifs',
   'store.home.drafts': 'Brouillons',
-  'partner.agencyName': 'Nom de l’agence',
-  'partner.agencyName.help':
-    'Affiché aux marchands lorsque vous leur demandez l’accès à leur boutique.',
   'customer.field.firstName': 'Prénom',
   'customer.field.lastName': 'Nom',
   'customer.field.email': 'E-mail',
@@ -5010,7 +5005,6 @@ export const FR: Catalogue = {
   'partner.picker.none.body':
     'Un compte partenaire sert à créer ou à gérer des boutiques qui appartiennent à d’autres personnes. Vous n’en avez pas besoin pour gérer la vôtre.',
   'partner.picker.create': 'Créer un compte partenaire',
-  'partner.picker.create.action': 'Créer',
   'partner.picker.role.owner': 'Ce compte est à vous',
   'partner.picker.role.admin': 'Vous êtes administrateur',
   'partner.picker.role.member': 'Vous êtes membre',

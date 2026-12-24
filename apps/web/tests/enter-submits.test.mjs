@@ -14,7 +14,7 @@ const ts = createRequire(new URL('../package.json', import.meta.url))('typescrip
 
 const SCREENS = [
   'AcceptInvitation', 'staff/StaffAccess', 'account/AccountScreen', 'account/TwoStepSettings', 'OrganizationDetails',
-  'PartnerPicker', 'PartnerTeam', 'partners/CreateStoreDialog', 'PartnerSettings', 'PartnerApps', 'PartnerAccessSettings',
+  'PartnerTeam', 'partners/CreateStoreDialog', 'PartnerSettings', 'PartnerApps', 'PartnerAccessSettings',
   'StoreSettings', 'StoreProfileSettings', 'StoreAccess', 'DomainSettings', 'LocationSettings', 'WebhookSettings',
   'OnlineStorePreferences', 'PolicySettings',
 ];

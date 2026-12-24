@@ -7,47 +7,34 @@
  * Rendered outside the partner shell, because there is no partner to be inside
  * yet. It doubles as the sign-up path — an agency's first visit and a
  * consultant's tenth are the same screen, which is why creating is offered
- * beside the list rather than hidden behind an empty state.
+ * beside the list as well as where the list is empty.
  * Layer: web.
  */
 
-import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { Banner, BlockStack, Button, Card, InlineStack, Page, ResourceItem, ResourceList, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { BlockStack, Card, EmptyState, Page, ResourceItem, ResourceList, Text, useTranslate } from '@deservefirst/ui';
 
-import { createPartner } from '../app/actions/partners';
 import type { PartnerSummaryDto } from '../lib/types';
+import { StandaloneMain } from './StandaloneMain';
+
+/** The one place an organization is made, with every question it is asked. */
+const CREATE = '/partners/signup/create-organization';
 
 export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryDto[] }) {
   const router = useRouter();
   const t = useTranslate();
-  const [pending, startTransition] = useTransition();
-  const [name, setName] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  const create = () =>
-    startTransition(async () => {
-      setError(null);
-      const result = await createPartner({ name: name.trim() });
-      if (!result.ok || !result.id) {
-        setError(result.error ?? t('state.actionFailed'));
-        return;
-      }
-      router.push(`/partners/${result.id}`);
-    });
+  const create = t('partner.picker.create');
 
   return (
-    <Page title={t('page.partnerAccounts')}>
-      <BlockStack gap="400">
-        {error ? (
-          <Banner tone="critical" title={t('state.actionFailed')}>
-            <Text as="p">{error}</Text>
-          </Banner>
-        ) : null}
-
+    <StandaloneMain titleKey="page.partnerAccounts">
+      <Page
+        narrowWidth
+        title={t('page.partnerAccounts')}
+        primaryAction={partners.length > 0 ? { content: create, url: CREATE } : undefined}
+      >
         {partners.length > 0 ? (
-          <Card>
+          <Card padding="0">
             {/* Children, not a `renderItem` callback. A render prop cannot
                 cross the extension sandbox's message boundary (see the kit's
                 README), so the list takes its items the ordinary way. */}
@@ -75,30 +62,13 @@ export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryD
             </ResourceList>
           </Card>
         ) : (
-          <Card title={t('partner.picker.none')}>
-            <BlockStack gap="200">
-              <Text as="p" tone="subdued">
-                {t('partner.picker.none.body')}
-              </Text>
-            </BlockStack>
-          </Card>
+          <EmptyState
+            heading={t('partner.picker.none')}
+            description={t('partner.picker.none.body')}
+            action={{ label: create, url: CREATE }}
+          />
         )}
-
-        <Card title={t('partner.picker.create')}>
-          <BlockStack form gap="300">
-            <TextField
-              label={t('partner.agencyName')}
-              value={name}
-              onChange={setName}
-              autoComplete="organization"
-              helpText={t('partner.agencyName.help')}
-            />
-            <InlineStack>
-              <Button submit variant="primary" disabled={pending || !name.trim()} onClick={create}> {t('partner.picker.create.action')} </Button>
-            </InlineStack>
-          </BlockStack>
-        </Card>
-      </BlockStack>
-    </Page>
+      </Page>
+    </StandaloneMain>
   );
 }
