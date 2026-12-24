@@ -25,6 +25,11 @@ import type { SqlFolderRepository } from '../infrastructure/sql-folder.repositor
 import { MAX_BULK, type FilePage, type FilePageQuery, type FileRight, type FileService, type FileView, type UploadCommand } from './file-service';
 import type { FileUsage } from './ports';
 
+export interface FolderQuery extends FilePageQuery {
+  /** The only kind a picker takes. It limits the files and is no search, so the folders stay. */
+  readonly only?: FilePageQuery['kind'];
+}
+
 export interface FolderView extends Folder {
   /** Directly in it. */
   readonly files: number;
@@ -87,7 +92,7 @@ export class FolderService {
    * One folder, or the top for null. With a word or a filter it is searched
    * together with everything below it.
    */
-  async open(id: string | null, query: FilePageQuery): Promise<FolderPage> {
+  async open(id: string | null, { only, ...query }: FolderQuery): Promise<FolderPage> {
     const tree = await this.folders.tree();
     const path = id === null ? [] : tree.path(id);
     const word = query.search?.trim().toLowerCase() ?? '';
@@ -96,7 +101,7 @@ export class FolderService {
     const below = id === null ? tree.all : tree.under(id).slice(1);
     const searched = word !== '' || filtered;
     const within = !searched ? [id] : id === null ? undefined : [id, ...below.map((folder) => folder.id)];
-    const page = await this.files.page({ ...query, ...(within ? { folders: within } : {}) });
+    const page = await this.files.page({ ...query, kind: only ?? query.kind, ...(within ? { folders: within } : {}) });
     const shown = !searched
       ? tree.foldersIn(id)
       : filtered

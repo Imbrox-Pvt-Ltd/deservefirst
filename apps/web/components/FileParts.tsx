@@ -43,6 +43,7 @@ export function FileThumb({
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+    flexShrink: 0,
     borderRadius: RADIUS['200'],
     background: color('surfaceSecondary'),
     border: `1px solid ${color('border')}`,

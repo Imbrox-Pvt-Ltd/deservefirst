@@ -20,8 +20,11 @@ const message = {
 };
 const screen = (over = {}, canManage = true) =>
   element(MessageDetail, { handle: 'journal', message: { ...message, ...over }, receivedAt: 'today', canManage });
-const button = (label) => one('Button', (props) => props.children === label);
-const labels = () => all('Button').map((props) => props.children);
+// What can be done with a message stands at the head of its page.
+const actions = () => all('Page').flatMap(({ primaryAction, secondaryActions = [], moreActions = [] }) =>
+  [primaryAction, ...secondaryActions, ...moreActions].filter(Boolean));
+const labels = () => actions().map(({ content }) => content);
+const press = (label) => actions().find(({ content }) => content === label).onAction();
 const writes = () => asked.filter(({ method }) => method !== 'GET').map(({ method, body }) => [method, body?.status]);
 
 let leave = async () => {};
@@ -32,7 +35,7 @@ test('opening an unread message reads it once, and marking it unread is not undo
   leave = await mount(screen());
   await act(() => {});
   assert.deepEqual(writes(), [['PATCH', 'read']]);
-  await act(() => button('messages.action.unread').onClick());
+  await act(() => press('messages.action.unread'));
   assert.deepEqual(writes(), [['PATCH', 'read'], ['PATCH', 'new']]);
   assert.equal(navigations.at(-1), 'push /store/journal/messages');
 });
@@ -47,7 +50,7 @@ test('a message read before is not written to', async () => {
 test('deleting asks first, and a refusal keeps the message on screen', async () => {
   api(() => { throw refuse(500, { detail: 'English' }); });
   leave = await mount(screen({ status: 'read' }));
-  await act(() => button('messages.action.delete').onClick());
+  await act(() => press('messages.action.delete'));
   assert.deepEqual(writes(), []);
   await act(() => one('Modal', (props) => props.open).primaryAction.onAction());
   assert.deepEqual(writes(), [['DELETE', undefined]]);
@@ -55,7 +58,7 @@ test('deleting asks first, and a refusal keeps the message on screen', async () 
   assert.deepEqual(navigations, []);
 
   api(() => ({}));
-  await act(() => button('messages.action.delete').onClick());
+  await act(() => press('messages.action.delete'));
   await act(() => one('Modal', (props) => props.open).primaryAction.onAction());
   assert.equal(navigations.at(-1), 'push /store/journal/messages');
 });
@@ -64,8 +67,8 @@ test('a subscriber is an address to remove, with nothing to read or answer', asy
   api(() => ({}));
   leave = await mount(screen({ status: 'subscribed', name: null }));
   assert.deepEqual(writes(), []);
-  assert.deepEqual(all('Button').map((props) => props.children), ['subscribers.action.delete']);
-  await act(() => button('subscribers.action.delete').onClick());
+  assert.deepEqual(labels(), ['subscribers.action.delete']);
+  await act(() => press('subscribers.action.delete'));
   await act(() => one('Modal', (props) => props.open).primaryAction.onAction());
   assert.equal(navigations.at(-1), 'push /store/journal/messages?savedViewId=subscribers');
 });

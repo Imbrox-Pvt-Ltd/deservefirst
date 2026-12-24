@@ -80,13 +80,14 @@ export function useUploads(options: {
   }, [uploads, change]);
 
   const add = useCallback((files: readonly File[]) => {
-    const { limits } = latest.current;
+    // The folder is the one open now; the person may walk on while it is sent.
+    const { limits, folder } = latest.current;
     const added = files.map((file, index): Upload => {
       const failure: Upload['failure'] =
         index >= MAX_FILES_AT_ONCE
           ? { error: '', reason: 'files.upload.tooMany', params: { count: MAX_FILES_AT_ONCE } }
           : (sizeRefusal(file, limits) ?? undefined);
-      return { key: nextKey.current++, file, progress: 0, state: failure ? 'failed' : 'waiting', failure };
+      return { key: nextKey.current++, file, folder, progress: 0, state: failure ? 'failed' : 'waiting', failure };
     });
     // A new batch replaces the finished rows of the last one, never its failures.
     setUploads((all) => [...all.filter(({ state }) => state !== 'done'), ...added]);

@@ -139,6 +139,8 @@ export function MenuEditor({
   const [removing, setRemoving] = useState<MenuItemDto | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  /** A new menu nobody answered for: the save may be tried again from the message. */
+  const [again, setAgain] = useState(false);
   const [pending, startTransition] = useFormWork((sentence) => {
     setDeleting(false);
     setFailure(sentence);
@@ -175,13 +177,17 @@ export function MenuEditor({
   const save = () =>
     startTransition(async () => {
       setFailure(null);
+      setAgain(false);
       const result = await storeMenu(
         handle,
         stored ? { id: stored.id, version: stored.version } : null,
         draft,
       ).catch((): Awaited<ReturnType<typeof storeMenu>> => ({ ok: false, error: 'error.notKnown' }));
       if (!result.ok) {
-        setFailure(t(result.error, result.params));
+        // A new menu may be there already, and a reload would only empty this form.
+        const again = !stored && result.error === 'error.notKnown';
+        setAgain(again);
+        setFailure(again ? t('cms.create.notKnown') : t(result.error, result.params));
         return;
       }
       setStored(result.data);
@@ -330,7 +336,14 @@ export function MenuEditor({
           <DraftOffersPlace />
           {failure ? (
             <Banner tone="critical" title={t('state.saveFailed')}>
-              <Text as="p">{failure}</Text>
+              <BlockStack gap="200" inlineAlign="start">
+                <Text as="p">{failure}</Text>
+                {again ? (
+                  <Button size="slim" loading={pending} onClick={save}>
+                    {t('cms.tryAgain')}
+                  </Button>
+                ) : null}
+              </BlockStack>
             </Banner>
           ) : null}
           {broken > 0 ? (

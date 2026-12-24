@@ -11,6 +11,8 @@ import { test } from 'node:test';
 import { act, all, api, asked, element, mount, one, refuse, source, text } from './mount.mjs';
 
 const { apiSearchOf, searchOf, viewFrom } = source('lib/media.ts');
+const { FilePicker } = source('components/FilePicker.tsx');
+const { useUploads } = source('components/use-uploads.ts');
 const { DeleteFolder, MoveFiles } = source('components/FileFolders.tsx');
 
 const SESSION = { user: { id: 'u' }, storeId: 's1', stores: [{ id: 's1', handle: 'shop' }], permissions: ['files.write'] };
@@ -56,4 +58,26 @@ test('a folder that changed since the question is counted again, and nothing is 
   assert.match(asked.find(({ method }) => method === 'DELETE').path, /files=2&folders=0/);
   assert.match(text(), /error\.code\.conflict.*holds\.files: 3/);
   await leave();
+});
+
+test('a picker of pictures still shows the folders, and a new file goes into the open one', async () => {
+  const page = { items: [], total: 0, page: 1, pageSize: 24, folders: [folder('a')], path: [] };
+  const limits = { usedBytes: 0, quotaBytes: null, maxBytes: 9, maxVideoBytes: 9, types: [], storeIsPrivate: false };
+  api(({ path }) => (path.startsWith('/files/library') ? page : path.startsWith('/files/limits') ? limits : path.startsWith('/auth') ? SESSION : []));
+  const leave = await mount(element(FilePicker, { open: true, accept: 'image/*', onClose: () => {}, onSelect: () => {} }));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  const { searchParams } = new URL(asked.find(({ path }) => path.startsWith('/files/library')).path, 'http://x');
+  assert.deepEqual([searchParams.get('only'), searchParams.get('kind')], ['image', null]);
+  assert.match(text(), /a/);
+  await leave();
+
+  let queue;
+  const Uploader = () => { queue = useUploads({ handle: 'shop', limits, folder: 'a', onUploaded: () => {} }); return null; };
+  const close = await mount(element(Uploader, {}));
+  const sentTo = [];
+  globalThis.XMLHttpRequest = class { upload = {}; open(_method, path) { sentTo.push(path); } setRequestHeader() {} send() {} abort() {} addEventListener() {} };
+  await act(() => queue.add([new File(['1'], 'one.png', { type: 'image/png' })]));
+  assert.match(sentTo[0], /[?&]folder=a(&|$)/);
+  await close();
+  delete globalThis.XMLHttpRequest;
 });

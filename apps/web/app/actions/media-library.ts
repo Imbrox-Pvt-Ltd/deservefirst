@@ -56,6 +56,7 @@ export async function browseFiles(
   handle: string,
   view: LibraryView,
   pageSize: number,
+  only?: LibraryView['kind'],
 ): Promise<
   MediaResult<{
     page: FilePageDto;
@@ -66,7 +67,7 @@ export async function browseFiles(
 > {
   return inStore(handle, async ({ permissions }) => {
     const [page, limits, access] = await Promise.all([
-      apiFetch<FilePageDto>(`/files/library?${apiSearchOf(view, pageSize)}`),
+      apiFetch<FilePageDto>(`/files/library?${apiSearchOf(view, pageSize, only)}`),
       apiFetch<FileLimitsDto>('/files/limits'),
       moduleAccess(),
     ]);

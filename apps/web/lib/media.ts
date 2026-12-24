@@ -180,7 +180,7 @@ export function searchOf(view: LibraryView): string {
 }
 
 /** The API's query for a view. */
-export function apiSearchOf(view: LibraryView, pageSize?: number): string {
+export function apiSearchOf(view: LibraryView, pageSize?: number, only?: LibraryView['kind']): string {
   const search = new URLSearchParams({
     folder: view.folder || 'root',
     status: view.status,
@@ -193,6 +193,8 @@ export function apiSearchOf(view: LibraryView, pageSize?: number): string {
   if (view.size) {
     for (const [name, value] of Object.entries(SIZES[view.size])) search.set(name, String(value));
   }
+  // What a picker is for limits the files and is no search, so the folders stay.
+  if (only) search.set('only', only);
   if (pageSize) search.set('pageSize', String(pageSize));
   return search.toString();
 }

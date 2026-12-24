@@ -8,7 +8,7 @@ S1: a function is broken. S2: clearly different. S3: a detail.
 | F1 | File picker | The library's filters work in the picker too. VERIFIED [files] | Search only, newest first | S2 | pages | done |
 | F2 | File window | A download button saves the original. VERIFIED [files] | Only "Open file"; a picture opens in a tab | S2 | pages | done |
 | F3 | Files | Folders with subfolders, Move to. VERIFIED [files] | None. Needs a table and a migration | S2 | API developer | done, with the API of role lists |
-| F4 | Files, pages, redirects | Save a filter set as a view of one's own. VERIFIED [list-views] | Fixed tabs only | S2 | shell, API | pages: done by lists; files: see below |
+| F4 | Files, pages, redirects | Save a filter set as a view of one's own. VERIFIED [list-views] | Fixed tabs only | S2 | shell, API | done; redirects: a view keeps the search, not the date |
 | F5 | Files | "Is not", and several values in one filter. VERIFIED [files] | One value for each filter | S3 | shell | left |
 | F6 | Files | Rename changes the address, and the old one stops working. VERIFIED [files] | The address stays, so nothing breaks | - | keep ours | decision |
 | M1 | Menu item window | Link: choose a kind, then one of its records. VERIFIED [menus-edit] | One mixed list of every record | S2 | pages | done |
@@ -32,7 +32,11 @@ S1: a function is broken. S2: clearly different. S3: a detail.
 | R7 | Redirects | - | Fault: in French the column "Créée le" held "Automatic" or "Manual", never a date | S2 | pages | done |
 | E1 | Files, redirects | An empty list offers the main action; "nothing matches" says how to change it. VERIFIED [empty-state] | Words only | S2 | pages | done |
 | P2 | Page editor, menu editor, message | Duplicate and Delete behind "More actions". VERIFIED (measure) | A row of buttons, one of them red | S2 | pages | done |
-| U1 | Uploads | - | Fault: an upload cut while it was sent spoiled the connection for the next try | S1 | pages | see report |
+| U1 | Uploads | - | Fault: an upload cut while it was sent spoiled the connection for the next try | S1 | pages | done in Chromium; the case seen in WebKit is not reproduced, no matching WebKit here |
+| F11 | Files | - | Fault: a file uploaded in an open folder went to the top of the library | S1 | pages | done |
+| F12 | File picker | - | Fault: a picker of pictures showed no folders, and every file in one heap | S2 | pages, API | done |
+| M7 | Menus | - | Fault: a new menu nobody answered for said to reload, which empties the form | S3 | pages | done |
+| E2 | Page editor | - | The arrow back asked with the browser's own question, not ours | S3 | pages | done |
 
 UNVERIFIED and therefore not claimed: the order of the kinds in the link picker, the names of the export choices, the
 periods of the date filter, the layout of every window. They follow the reference's general pattern.

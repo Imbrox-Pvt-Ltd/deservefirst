@@ -296,7 +296,9 @@ export function FilesLibrary({
               <BlockStack inlineAlign="center">
                 <EmptyState heading={empty.heading} description={empty.description} />
                 {canManage && !narrowed && view.status !== 'archived' ? (
-                  <UploadButton variant="primary" label={t('files.upload')} onFiles={queue.add} />
+                  <Box paddingBlockEnd="800">
+                    <UploadButton variant="primary" label={t('files.upload')} onFiles={queue.add} />
+                  </Box>
                 ) : null}
               </BlockStack>
             ) : view.layout === 'list' ? (
@@ -333,7 +335,7 @@ export function FilesLibrary({
                           <Button variant="tertiary" size="slim" textAlign="left">
                             {folder.name}
                           </Button>
-                          <div style={{ paddingInlineStart: 16 }}>
+                          <div style={{ paddingInlineStart: 11 }}>
                             <Text as="span" variant="bodySm" tone="subdued">
                               {inside(folder)}
                             </Text>
@@ -363,7 +365,7 @@ export function FilesLibrary({
                         <FileThumb file={file} size={40} />
                         <div style={{ minWidth: 0 }}>
                           {nameButton(file.id, file.name)}
-                          <div style={{ paddingInlineStart: 16 }}>
+                          <div style={{ paddingInlineStart: 11 }}>
                             <Text as="span" variant="bodySm" tone="subdued">
                               {formatOf(file.mimeType)}
                             </Text>

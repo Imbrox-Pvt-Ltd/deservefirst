@@ -257,7 +257,10 @@ export function PageEditor({
           {t(`page.visibility.${live ? 'visible' : 'hidden'}`)}
         </Badge>
       }
-      backAction={{ content: t('pages.title'), url: storePaths.pages(handle) }}
+      backAction={{
+        content: t('pages.title'),
+        onAction: () => leave(() => router.push(storePaths.pages(handle))),
+      }}
       secondaryActions={
         record
           ? [

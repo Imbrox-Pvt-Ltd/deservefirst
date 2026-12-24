@@ -131,8 +131,9 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
     const mine = ++turn.current;
     const result = await browseFiles(
       handle,
-      { ...viewFrom({}), ...asked, kind: fixedKind || asked.kind },
+      { ...viewFrom({}), ...asked },
       PAGE_SIZE,
+      fixedKind,
     );
     if (mine !== turn.current) return;
     setError(result.ok ? null : failureText(t, result));
@@ -260,6 +261,7 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
               style={{
                 display: 'grid',
                 gap: 12,
+                alignItems: 'start',
                 maxHeight: '50vh',
                 overflowY: 'auto',
                 gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
