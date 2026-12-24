@@ -12,6 +12,7 @@ import { CommentsList } from '../../../../../components/CommentsList';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal, withSearch, withTotal } from '../../../../../lib/api';
 import type { CommentDto, CommentPostDto, CommentRow } from '../../../../../lib/comments';
+import { keepOpen } from '../../../../../lib/keep-open';
 import { storeClock } from '../../../../../lib/store-clock';
 import { currentSession, listQueryFrom } from '../../../../../lib/stores';
 import { formatMerchantDate } from '../../../../format-merchant-date';
@@ -27,7 +28,7 @@ const VIEWS: SavedView[] = [
   view('spam', 'comments.status.spam', 'status:spam', 3),
 ];
 
-export default async function CommentsPage({
+export default keepOpen(async function CommentsPage({
   params,
   searchParams,
 }: {
@@ -98,4 +99,4 @@ export default async function CommentsPage({
       />
     );
   }
-}
+});
