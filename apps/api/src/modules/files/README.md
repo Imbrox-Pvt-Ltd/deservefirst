@@ -97,7 +97,7 @@ year, under the old address. Purge `/files` at the CDN once after the upgrade.
 | JPEG with more behind it | The same in the brighter version, the second picture or the film that a phone puts there. They stay |
 | MP4, MOV | Notes, and tracks of measurements such as a camera's position |
 | WebM, PDF, MP3 | **Nothing.** The same for captions inside a film, where a drone may write its position |
-| Pictures in a theme | As above, when sent. The theme's own copy stays as it is |
+| Pictures and films in a theme | As above, when sent. The theme's own copy stays as it is |
 
 ## Large files
 
