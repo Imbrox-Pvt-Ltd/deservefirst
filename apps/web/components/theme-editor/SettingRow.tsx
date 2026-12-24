@@ -87,7 +87,7 @@ export function SettingRow({
               variant="tertiary"
               disabled={disabled}
               onClick={() => setConnecting(true)}
-              accessibilityLabel={`${t('themes.connect.open')}: ${setting.label ?? id}`}
+              accessibilityLabel={t('kit.about', { name: t('themes.connect.open'), value: setting.label ?? id })}
             >
               {t('themes.connect.open')}
             </Button>

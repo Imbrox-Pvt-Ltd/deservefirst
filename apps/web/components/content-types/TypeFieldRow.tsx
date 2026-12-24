@@ -99,7 +99,7 @@ export function TypeFieldRow({
         />
 
         <InlineStack gap="200">
-          <Button size="slim" accessibilityLabel={`${name}: ${t('contentType.field.rules')}`} pressed={open} onClick={() => setAsked(!open)}>
+          <Button size="slim" accessibilityLabel={t('kit.about', { name: name, value: t('contentType.field.rules') })} pressed={open} onClick={() => setAsked(!open)}>
             {t('contentType.field.rules')}
           </Button>
           <Button size="slim" disabled={disabled || first} accessibilityLabel={t('customField.entry.up', { name })} onClick={() => onMove(-1)}>↑</Button>

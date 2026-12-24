@@ -86,7 +86,7 @@ export function ReferenceInput({
               key={kind}
               size="slim"
               disabled={disabled || full || unnamed}
-              accessibilityLabel={`${field.name}: ${say(kind)}`}
+              accessibilityLabel={t('kit.about', { name: field.name, value: say(kind) })}
               onClick={() => setChoosing(kind)}
             >
               {say(kind)}

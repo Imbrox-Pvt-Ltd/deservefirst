@@ -87,7 +87,7 @@ export function FileSetting({
   const known = read !== null && id !== null && libraryFileId(read.address) === id ? read : null;
   const file = known?.file ?? null;
   const typed = value !== '' && id === null;
-  const named = (words: string) => `${words}: ${label}`;
+  const named = (words: string) => t('kit.about', { name: words, value: label });
   const words = (key: string) => t(`themes.file.${kind}.${key}`);
   const types = (accept ?? []).filter((type) => type.startsWith(`${kind}/`)).join(',') || `${kind}/*`;
 

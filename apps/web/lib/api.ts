@@ -123,27 +123,41 @@ export async function apiFetch<T>(
     tooLarge: async () => { throw new UnreachableError(await unreachableText('error.notKnown'), undefined, {}, 'error.notKnown'); },
   }, ask);
 
-  if (!response.ok || body.errors.length > 0) {
-    const first = body.errors[0];
-    const locale = first ? await readersLocale() : 'en';
-    const error = first && inReadersWords(translatorFor(locale), locale, first);
+  // Something in between may answer in a shape of its own.
+  const errors = body?.errors ?? [];
+  if (!response.ok || errors.length > 0) {
+    const first = errors[0];
+    if (!first) throw await unexplained(path, method, response.status);
+    const locale = await readersLocale();
+    const error = inReadersWords(translatorFor(locale), locale, first);
     throw new ApiError(
       response.status,
-      error?.code ?? 'internal_error',
+      error.code,
       // Most actions pass on the message alone, so this one is already in words.
-      error?.reason === 'error.otherStore'
-        ? await inTheirLanguage(error.reason, error.params)
-        : (error?.detail ?? `Request to ${path} failed with ${response.status}`),
+      error.reason === 'error.otherStore' ? await inTheirLanguage(error.reason, error.params) : error.detail,
       // The first error is the summary and is already the message; the rest are
       // the individual problems.
-      body.errors.slice(1).map(({ detail, pointer, reason, params }) => ({ detail, pointer, reason, params })),
-      error?.reason,
-      error?.params ?? {},
-      error?.pointer,
+      errors.slice(1).map(({ detail, pointer, reason, params }) => ({ detail, pointer, reason, params })),
+      error.reason,
+      error.params ?? {},
+      error.pointer,
     );
   }
 
   return { data: body.data as T, meta: body.meta };
+}
+
+/**
+ * A refusal that says nothing. The status is for the log; a person reads what to
+ * do. A write that broke off may have been done, so that is said of it.
+ */
+async function unexplained(path: string, method: string, status: number): Promise<Error> {
+  console.error(`${method} ${path} was refused with ${status} and no reason.`);
+  if (!isNoAnswer({ status })) {
+    return new ApiError(status, 'internal_error', await unreachableText('error.unknown'), [], 'error.unknown');
+  }
+  const reason = method !== 'GET' && status >= 500 ? 'error.notKnown' : 'error.unreachable';
+  return new UnreachableError(await unreachableText(reason), status, {}, reason);
 }
 
 /**

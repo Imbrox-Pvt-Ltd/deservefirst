@@ -63,7 +63,7 @@ export function useBulkEdit<T extends Row>({ kind, handle, rows, fields, rights,
       const { succeeded, failed } = result.data;
       const details = failed.map(({ id, reason, message, params }) => {
         const row = rows.find((candidate) => candidate.id === id);
-        return `${row ? nameOf(row) : id}: ${reason ? t(reason, params) : message}`;
+        return t('kit.about', { name: row ? nameOf(row) : id, value: reason ? t(reason, params) : message });
       });
       setNote({
         tone: failed.length === 0 ? 'success' : succeeded.length === 0 ? 'critical' : 'warning',

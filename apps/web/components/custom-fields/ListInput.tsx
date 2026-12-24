@@ -58,7 +58,7 @@ export function ListInput({ field, value, disabled, error, helpText, onChange }:
           <Button
             size="slim"
             disabled={disabled || items.length >= max}
-            accessibilityLabel={`${field.name}: ${t('customField.list.add')}`}
+            accessibilityLabel={t('kit.about', { name: field.name, value: t('customField.list.add') })}
             onClick={() => {
               added.current = true;
               onChange([...items, '']);
