@@ -44,7 +44,7 @@ const blogs = [{ id: 'b1', title: 'News' }, { id: 'b2', title: 'Recipes' }];
 const policy = { id: 'p', policyType: 'refund', title: 'Refunds', handle: 'refund', body: '', published: true, purpose: '', version: 1 };
 const french = {
   locale: 'fr', locales: ['en', 'fr'], translatable: ['fr'],
-  entries: [{ field: 'title', source: 'Before', value: '', outdated: false, revision: 'r1' }],
+  entries: ['title', 'body'].map((field) => ({ field, source: 'Before', value: '', outdated: false, revision: 'r1' })),
 };
 
 /** By the file that keeps it. `kind` and `record` say where on the device. */
@@ -88,7 +88,7 @@ const EDITORS = {
     kind: 'translation', record: 'post:r1:fr',
     draw: () => element(source('components/TranslationsEditorPanel.tsx').TranslationsEditorPanel, {
       translations: french, read: async () => ({ ok: true, data: french }), save: async () => ({ ok: true, data: french }),
-      labelFor: (field) => `article.field.${field}`, keep: 'post:r1',
+      labelFor: (field) => `article.field.${field}`, keep: 'post:r1', kindOf: (field) => (field === 'body' ? 'rich' : 'line'),
     }),
   },
 };
@@ -186,6 +186,19 @@ for (const [file, editor] of Object.entries(EDITORS)) {
     await press('unsaved.device.copy');
     assert.match(copied.plain, /An hour/);
     if (first) assert.match(named(), /unsaved\.device\.emptied/);
+  });
+}
+
+for (const [file, part] of [
+  ['PolicySettings.tsx', 'refund'], ['BlogPostEditor.tsx', 'body'], ['PageEditor.tsx', 'body'], ['TranslationsEditorPanel.tsx', 'body'],
+]) {
+  test(`${file}: a formatted text is copied as text and as formatting, never as its source`, async () => {
+    plant(EDITORS[file], { [part]: { was: 'older', now: '<p>Thirty <strong>days</strong></p>' } });
+    await open(EDITORS[file].draw());
+    await press('unsaved.device.copy');
+    assert.match(copied.plain, /Thirty days/);
+    assert.doesNotMatch(copied.plain, /[<>]/);
+    assert.match(copied.html, /<strong>days<\/strong>/);
   });
 }
 
