@@ -59,7 +59,8 @@ export async function staffAuthors(): Promise<readonly PostAuthor[]> {
 export const customFields = (owner: FieldOwner, id?: string) =>
   orElse<FieldFormData | null>(`/content/custom-fields/${owner}${id ? `/${id}` : ''}`, null);
 
-export const usedTags = () => orElse<readonly string[]>('/content/blog_posts/tags', []);
+/** The tags of this store's posts, those on the most posts first. */
+export const frequentTags = () => orElse<readonly string[]>('/content/blog_posts/tags?order=posts', []);
 
 /** The store's first blog first, which is where a new post goes, here and in the API. */
 export const allBlogs = () =>

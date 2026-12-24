@@ -283,7 +283,7 @@ export function ContentIndex({
           },
         }}
       >
-        <TagsField value={chosenTags} onChange={setChosenTags} used={tags} disabled={pending} />
+        <TagsField value={chosenTags} onChange={setChosenTags} used={tags} inDialog disabled={pending} />
       </Modal>
     </>
   );

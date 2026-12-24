@@ -12,7 +12,7 @@ import { ContentIndex, type ContentRow } from '../../../../../components/content
 import type { DeclaredFilter } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, facetsFor, refusal, withSearch, withTotal } from '../../../../../lib/api';
-import { allBlogs, contentRights, usedTags } from '../../../../../lib/content-admin-read';
+import { allBlogs, contentRights, frequentTags } from '../../../../../lib/content-admin-read';
 import { editableFields, fieldListOf } from '../../../../../lib/field-lists-read';
 import { keepOpen } from '../../../../../lib/keep-open';
 import { storeClock } from '../../../../../lib/store-clock';
@@ -21,9 +21,9 @@ import { listQueryFrom } from '../../../../../lib/stores';
 const COLUMNS = [
   { field: 'image', label: 'cms.column.image', defaultVisible: true },
   { field: 'title', label: 'articles.column.title', defaultVisible: true, sortable: true },
-  { field: 'blogId', label: 'cms.blog.label', defaultVisible: true },
-  { field: 'authorName', label: 'cms.author.label', defaultVisible: true },
   { field: 'status', label: 'articles.filters.status', defaultVisible: true },
+  { field: 'authorName', label: 'cms.author.label', defaultVisible: true },
+  { field: 'blogId', label: 'cms.blog.label', defaultVisible: true },
   { field: 'updatedAt', label: 'cms.column.updated', defaultVisible: true, sortable: true },
 ];
 
@@ -47,7 +47,7 @@ export default keepOpen(async function BlogPostsPage({
     const [response, facets, blogs, tags, clock, rights, list, fields] = await Promise.all([
       apiFetch<ContentRow[]>(withSearch('/content/blog_posts', withTotal(query))),
       facetsFor('/content/blog_posts'),
-      allBlogs(), usedTags(), storeClock(), contentRights(),
+      allBlogs(), frequentTags(), storeClock(), contentRights(),
       fieldListOf('article'), editableFields('article'),
     ]);
     const plain = (values: readonly string[] = []) => values.map((value) => ({ value, label: value }));
@@ -61,7 +61,7 @@ export default keepOpen(async function BlogPostsPage({
           { label: 'cms.visibility.scheduled', value: 'scheduled' },
         ],
       },
-      { field: 'tag', label: 'cms.tags.one', options: plain(tags) },
+      { field: 'tag', label: 'cms.tags.one', options: plain([...tags].sort((a, b) => a.localeCompare(b))) },
       {
         field: 'blogId',
         label: 'cms.blog.label',

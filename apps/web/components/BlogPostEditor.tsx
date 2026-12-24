@@ -458,6 +458,16 @@ export function BlogPostEditor({
                 )}
               </Card>
 
+              <FieldsCard
+                handle={handle}
+                fields={own}
+                held={held}
+                value={form.fields}
+                disabled={locked}
+                onChange={(fields) => set({ fields })}
+                errorFor={errorFor}
+              />
+
               {listing.known ? (
                 <SearchListingCard
                   value={form.listing}
@@ -478,16 +488,6 @@ export function BlogPostEditor({
               ) : (
                 <UnreadPart title={t('page.seo.title')} kept={held} read={() => readListing('blog_posts', record!.id)} onRead={listing.take} />
               )}
-
-              <FieldsCard
-                handle={handle}
-                fields={own}
-                held={held}
-                value={form.fields}
-                disabled={locked}
-                onChange={(fields) => set({ fields })}
-                errorFor={errorFor}
-              />
 
               {translations ? (
                 <TranslationsEditorPanel

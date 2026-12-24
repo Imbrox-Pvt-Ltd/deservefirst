@@ -219,6 +219,16 @@ export function BlogDetail({
                   error={errorFor('title')}
                 />
               </Card>
+              <FieldsCard
+                handle={handle}
+                fields={own}
+                held={held}
+                value={form.fields}
+                disabled={locked}
+                onChange={(fields) => set({ fields })}
+                errorFor={errorFor}
+              />
+
               {listing.known ? (
                 <SearchListingCard
                   value={form.listing}
@@ -247,15 +257,6 @@ export function BlogDetail({
               ) : (
                 <UnreadPart title={t('page.seo.title')} kept={held} read={() => readListing('blogs', record!.id)} onRead={listing.take} />
               )}
-              <FieldsCard
-                handle={handle}
-                fields={own}
-                held={held}
-                value={form.fields}
-                disabled={locked}
-                onChange={(fields) => set({ fields })}
-                errorFor={errorFor}
-              />
 
               {translations ? (
                 <TranslationsEditorPanel
