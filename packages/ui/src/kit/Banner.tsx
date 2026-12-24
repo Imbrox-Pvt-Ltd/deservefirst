@@ -78,7 +78,7 @@ export function Banner({ tone = 'info', title, onDismiss, action, children }: Ba
         boxSizing: 'border-box',
         background: skin.bg,
         color: skin.fg,
-        borderRadius: RADIUS['300'],
+        borderRadius: RADIUS['500'],
         padding: `${SPACE['300']} ${SPACE['400']}`,
         fontSize: TYPE.bodyMd.fontSize,
         lineHeight: TYPE.bodyMd.lineHeight,

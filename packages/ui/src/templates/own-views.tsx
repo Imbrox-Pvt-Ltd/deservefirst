@@ -43,7 +43,7 @@ export interface OwnViews {
 
 const NOTHING: OwnViews = { actionsFor: () => [], dialog: null };
 
-export function useOwnViews(views: readonly SavedView[], state: ListState, actions?: ViewActions): OwnViews {
+export function useOwnViews(views: readonly SavedView[], state: Pick<ListState, 'query' | 'selectView'>, actions?: ViewActions): OwnViews {
   const t = useTranslate();
   const [asking, setAsking] = useState<Asking | null>(null);
   const [name, setName] = useState('');
@@ -98,12 +98,12 @@ export function useOwnViews(views: readonly SavedView[], state: ListState, actio
   };
 
   const removing = asking?.what === 'delete';
-  const titles = { create: 'kit.views.create', rename: 'kit.views.rename', duplicate: 'kit.views.duplicate' } as const;
+  const titles = { create: 'kit.views.new', rename: 'kit.views.rename', duplicate: 'kit.views.duplicate' } as const;
 
   const title = !asking
     ? ''
     : asking.what === 'delete'
-      ? t('kit.views.delete.title', { name: asking.view?.name ?? '' })
+      ? t('kit.views.delete.title')
       : t(titles[asking.what]);
 
   return {
@@ -133,7 +133,7 @@ export function useOwnViews(views: readonly SavedView[], state: ListState, actio
             title={title}
             onClose={() => (busy ? undefined : setAsking(null))}
             primaryAction={{
-              content: t(removing ? 'kit.views.delete' : 'kit.views.save'),
+              content: t(removing ? 'kit.views.delete' : asking.what === 'rename' ? 'kit.views.save' : 'kit.views.create'),
               loading: busy,
               disabled: !removing && name.trim() === '',
               onAction: () => void confirm(),
@@ -142,7 +142,7 @@ export function useOwnViews(views: readonly SavedView[], state: ListState, actio
           >
             {removing ? (
               <BlockStack gap="300">
-                <Text as="p">{t('kit.views.delete.body')}</Text>
+                <Text as="p">{t('kit.views.delete.body', { name: asking.view?.name ?? '' })}</Text>
                 {refusal ? <Banner tone="critical">{refusal}</Banner> : null}
               </BlockStack>
             ) : (

@@ -2,45 +2,37 @@
 
 /**
  * UI · components/AdminFrame.tsx
- * The admin chrome: top bar, left navigation, content pane. Modelled directly on
- * the captured reference admin — a dark full-width bar with the brand at the
- * left, a centred search, and the account cluster at the right; below it a
- * light navigation rail whose sub-items appear beneath the open section.
+ * The admin's frame: a dark side navigation and the page as a white sheet in it.
  *
- * This is deliberately not built from the design system's Frame/TopBar. Those
- * render a light bar with the search inside the navigation column, which is a
- * different layout, not a different theme — no amount of token overriding gets
- * from one to the other. Everything INSIDE the content pane is still design
- * system components; only the chrome is drawn here, and it is drawn once so no
- * screen can drift from it.
+ * There is no top bar. From its top the navigation holds the mark, the search,
+ * the rows with the ones under the open section, and at its foot what the
+ * person can create, Settings, their store and its alerts. It folds to a column
+ * of icons, and the device remembers that. A phone gets the page alone, a bar
+ * under it with Home, Search and the menu, and the store with its alerts at the
+ * head of Home.
+ *
+ * The chrome is drawn here once so no screen can drift from it. Everything on
+ * the sheet is the kit's.
  * Layer: ui.
  */
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { AlertsPanel, type FrameAlert } from './AlertsPanel';
 import { appLink } from './app-link';
 import { Icon, isIconName } from './icons';
 import { navSectionTitleId, railSections } from './rail-sections';
+import { SearchDialog, type SearchDialogProps } from './SearchDialog';
+import { SectionIcon } from './section-icon';
+import { StoreMenu, type FrameStore } from './StoreMenu';
 import { StreamedContent } from './StreamedContent';
+import { WindowPlaceContext } from './window-title';
 import { useMenu } from './use-menu';
 import { ToastHost } from '../kit/Toast';
 import { useTranslate } from '../i18n/provider';
 import type { NavSection } from '../navigation';
-import {
-  COLOR_SCHEME_LABEL_KEYS,
-  COLOR_SCHEME_PREFERENCES,
-  type ColorSchemePreference,
-} from '../theme/color-scheme';
-import { useColorScheme } from '../theme/ColorSchemeProvider';
 
-/**
- * "System" first, because it is the default and the one most people should
- * leave alone — it follows the machine, including when the machine changes.
- */
-export interface AdminFrameStore {
-  readonly handle: string;
-  readonly name: string;
-}
+export type AdminFrameStore = FrameStore;
 
 /**
  * One creatable record in the Add menu.
@@ -61,8 +53,6 @@ export interface AdminFrameCreateOption {
 
 export interface AdminFrameProps {
   readonly brandName: string;
-  /** Small pill beside the wordmark — the reference shows its release train. */
-  readonly release?: string;
   readonly sections: readonly NavSection[];
   /** Unread things behind a row, by the row's id. Shown on the parent while it is closed. */
   readonly counts?: Readonly<Record<string, number>>;
@@ -83,47 +73,26 @@ export interface AdminFrameProps {
   readonly homePath?: string;
   readonly store: AdminFrameStore;
   readonly stores: readonly AdminFrameStore[];
-  readonly notificationCount?: number;
+  /** What waits in this store. Absent draws no bell: a frame with no alerts to tell has no such place. */
+  readonly alerts?: readonly FrameAlert[];
+  readonly onAlertsRead?: (ids: readonly string[]) => void;
   readonly searchTerm?: string;
   readonly onNavigate: (path: string) => void;
+  /** All the results for some words, on a page of their own. */
   readonly onSearch: (term: string) => void;
+  /** What search looks through while somebody types. */
+  readonly searchKinds?: SearchDialogProps['kinds'];
+  readonly onLookUp?: SearchDialogProps['onLookUp'];
   readonly onSwitchStore: (handle: string) => void;
   readonly onSignOut: () => void;
-  /**
-   * The three top-bar affordances the reference draws, each drawn here only
-   * when it can act (**B82-016**).
-   *
-   * The reference bar carries a "View as" pill, an assistant glyph and a
-   * notification bell. All three shipped as `<button type="button">` with no
-   * handler: focusable, announced as buttons, inert. That is the same dead
-   * control `createOptions` above already refuses to draw, and this is that
-   * rule applied to the bar instead of the rail — the one place the kit is
-   * allowed to diverge from the reference layout.
-   *
-   * Optional, so no shell changes to keep compiling, and a pod that wires
-   * notifications passes `onNotifications` and the bell returns with no edit
-   * here. Absent is not "hidden forever"; it is "not yet real".
-   */
-  readonly onViewAs?: () => void;
-  readonly onAssistant?: () => void;
-  readonly onNotifications?: () => void;
   readonly children: ReactNode;
 }
 
-/** Two letters, as the reference renders the store avatar. */
-function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return '?';
-  if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
-  // "My Store 3" → "MS3" in the reference: first letters, then a trailing digit
-  // if the name ends in one. Names are merchant-chosen and often numbered.
-  const letters = words.map((word) => word[0]!).join('').toUpperCase();
-  return letters.slice(0, 3);
-}
+/** Where this device remembers a folded navigation. */
+const FOLDED_KEY = 'df.rail.folded';
 
 export function AdminFrame({
   brandName,
-  release,
   sections,
   counts = {},
   navNotice,
@@ -134,26 +103,27 @@ export function AdminFrame({
   homePath,
   store,
   stores,
-  notificationCount = 0,
+  alerts,
+  onAlertsRead,
   searchTerm = '',
   onNavigate,
   onSearch,
+  searchKinds,
+  onLookUp,
   onSwitchStore,
   onSignOut,
-  onViewAs,
-  onAssistant,
-  onNotifications,
   children,
 }: AdminFrameProps) {
-  const [storeMenuOpen, setStoreMenuOpen] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
-  const storeMenu = useMenu(storeMenuOpen, () => setStoreMenuOpen(false));
   const addMenu = useMenu(addMenuOpen, () => setAddMenuOpen(false));
   // On a narrow screen the rail is a drawer; on a wide one this changes nothing.
   const [railOpen, setRailOpen] = useState(false);
   const railRef = useRef<HTMLElement>(null);
   const railButtonRef = useRef<HTMLButtonElement>(null);
-  const { preference, setPreference } = useColorScheme();
+  const [folded, setFolded] = useState(false);
+  const [searching, setSearching] = useState(false);
+  /** The name of the folded row under the pointer or the keyboard. */
+  const [tip, setTip] = useState<{ readonly words: string; readonly top: number } | null>(null);
 
   /**
    * The rail's words, in the reader's language (**B70-004**).
@@ -168,17 +138,30 @@ export function AdminFrame({
   const t = useTranslate();
   const words = (entry: { label: string; labelKey?: string }) =>
     entry.labelKey ? t(entry.labelKey) : entry.label;
-  const [term, setTerm] = useState(searchTerm);
-  const searchRef = useRef<HTMLInputElement>(null);
 
-  // The reference binds ⌘K / Ctrl-K to the search field, and the bar advertises
-  // the shortcut — showing a shortcut that does nothing is worse than showing none.
+  // After the first draw: the server cannot know what this device remembers.
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(FOLDED_KEY) === '1') setFolded(true);
+    } catch {
+      // A private window remembers nothing.
+    }
+  }, []);
+  const fold = (next: boolean) => {
+    setFolded(next);
+    setTip(null);
+    try {
+      localStorage.setItem(FOLDED_KEY, next ? '1' : '0');
+    } catch {
+      // As above.
+    }
+  };
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey)) return;
       event.preventDefault();
-      searchRef.current?.focus();
-      searchRef.current?.select();
+      setSearching((now) => !now);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -198,10 +181,6 @@ export function AdminFrame({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [railOpen]);
-
-  // Reflects an externally-changed term (back/forward, or a link carrying a
-  // query) without fighting the user while they type.
-  useEffect(() => setTerm(searchTerm), [searchTerm]);
 
   const isSelected = useCallback((path: string) => pathname === stripQuery(path), [pathname]);
 
@@ -227,199 +206,67 @@ export function AdminFrame({
   const nearestOf = <Row extends { readonly path: string; readonly alsoAt?: readonly string[] }>(rows: readonly Row[]) =>
     rows.filter(isCurrent).reduce<Row | null>((best, row) => (best && best.path.length >= row.path.length ? best : row), null);
 
+  /** The icon of where they are, for the head of the page. */
+  const here = nearestOf(
+    sections.flatMap((section) =>
+      section.items.flatMap((item) => [
+        { path: item.path, icon: item.icon },
+        ...(item.children ?? []).map((child) => ({ ...child, icon: child.icon ?? item.icon })),
+      ]),
+    ),
+  )?.icon;
+  const sectionIcon = settingsSelected ? 'settings' : isIconName(here) ? here : null;
+
+  const screens = useMemo(
+    () =>
+      sections.flatMap((section) =>
+        section.items
+          .flatMap((item) => [item, ...(item.children ?? [])])
+          .filter((item) => !item.unavailable)
+          .map((item) => ({ id: `screen-${item.id}`, title: item.labelKey ? t(item.labelKey) : item.label, path: item.path })),
+      ),
+    [sections, t],
+  );
+
+  /** Names a folded row beside it. The list scrolls and would cut off a name drawn inside it. */
+  const nameRow = (target: EventTarget) => {
+    if (!folded) return;
+    const row = (target as HTMLElement).closest?.('.df-navrow');
+    const words = row?.querySelector('.df-navrow__label')?.textContent;
+    setTip(row && words ? { words, top: row.getBoundingClientRect().top } : null);
+  };
+
+  const place = useMemo(() => ({ brand: brandName, place: store.name }), [brandName, store.name]);
+
+  const storeMenu = (below: boolean) => (
+    <StoreMenu
+      store={store}
+      stores={stores}
+      below={below}
+      onNavigate={onNavigate}
+      onSwitchStore={onSwitchStore}
+      onSignOut={onSignOut}
+    />
+  );
+  const bell = (below: boolean) =>
+    alerts ? <AlertsPanel alerts={alerts} below={below} onRead={onAlertsRead ?? (() => {})} onNavigate={onNavigate} /> : null;
+
   return (
-    <div className="df-shell">
+    <div className={folded ? 'df-shell df-shell--folded' : 'df-shell'}>
       <ToastHost />
-      <header className="df-topbar">
-        <div className="df-topbar__brand">
-          <button
-            type="button"
-            ref={railButtonRef}
-            className="df-iconbutton df-menubutton"
-            aria-label={t(railOpen ? 'chrome.closeMenu' : 'chrome.openMenu')}
-            aria-expanded={railOpen}
-            aria-controls="df-rail"
-            onClick={() => setRailOpen((open) => !open)}
-          >
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
-          </button>
-          <a className="df-brand" {...appLink(storeRoot, () => onNavigate(storeRoot))}>
-            <span className="df-brand__mark" aria-hidden="true">
-              {brandName.slice(0, 1).toUpperCase()}
-            </span>
-            <span className="df-brand__name">{brandName}</span>
-          </a>
-          {release ? <span className="df-brand__release">{release}</span> : null}
-        </div>
-
-        <div className="df-topbar__center">
-          <form
-            className="df-search"
-            role="search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              onSearch(term);
-            }}
-          >
-            <span className="df-search__icon">
-              <Icon name="search" size={16} />
-            </span>
-            <input
-              ref={searchRef}
-              className="df-search__input"
-              type="search"
-              value={term}
-              placeholder={t('chrome.search')}
-              aria-label={t('chrome.search')}
-              onChange={(event) => setTerm(event.target.value)}
-            />
-            <span className="df-search__shortcut" aria-hidden="true">
-              <kbd>⌘</kbd>
-              <kbd>K</kbd>
-            </span>
-          </form>
-
-          {onViewAs ? (
-            <button type="button" className="df-topbar__pill" onClick={onViewAs}>
-              <Icon name="view" size={16} />
-              <span>{t('chrome.viewAs')}</span>
-            </button>
-          ) : null}
-        </div>
-
-        <div className="df-topbar__account">
-          {onAssistant ? (
-            <button
-              type="button"
-              className="df-iconbutton"
-              aria-label={t('chrome.assistant')}
-              onClick={onAssistant}
-            >
-              <Icon name="assistant" size={20} />
-            </button>
-          ) : null}
-
-          {onNotifications ? (
-            <button
-              type="button"
-              className="df-iconbutton"
-              aria-label={t('chrome.notifications')}
-              onClick={onNotifications}
-            >
-              <Icon name="bell" size={20} />
-              {notificationCount > 0 ? (
-                <span className="df-badge" aria-label={t('chrome.unread', { count: notificationCount })}>
-                  {notificationCount > 9 ? '9+' : notificationCount}
-                </span>
-              ) : null}
-            </button>
-          ) : null}
-
-          <div className="df-storemenu" ref={storeMenu}>
-            <button
-              type="button"
-              className="df-store"
-              aria-haspopup="menu"
-              aria-expanded={storeMenuOpen}
-              onClick={() => setStoreMenuOpen((open) => !open)}
-            >
-              <span className="df-store__avatar">{initialsOf(store.name)}</span>
-              <span className="df-store__name">{store.name}</span>
-            </button>
-
-            {storeMenuOpen ? (
-                <div className="df-storemenu__list" role="menu">
-                  {stores.map((entry) => (
-                    <button
-                      key={entry.handle}
-                      type="button"
-                      role="menuitem"
-                      className="df-storemenu__item"
-                      aria-current={entry.handle === store.handle}
-                      onClick={() => {
-                        setStoreMenuOpen(false);
-                        onSwitchStore(entry.handle);
-                      }}
-                    >
-                      <span className="df-store__avatar df-store__avatar--sm">
-                        {initialsOf(entry.name)}
-                      </span>
-                      {entry.name}
-                    </button>
-                  ))}
-                  <div className="df-storemenu__divider" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="df-storemenu__item"
-                    onClick={() => {
-                      setStoreMenuOpen(false);
-                      onNavigate('/');
-                    }}
-                  >
-                    {t('chrome.allStores')}
-                  </button>
-
-                  <div className="df-storemenu__divider" />
-                  <div className="df-storemenu__label">{t('chrome.appearance')}</div>
-                  {COLOR_SCHEME_PREFERENCES.map((option) => (
-                    <button
-                      key={option}
-                      type="button"
-                      /**
-                       * `menuitemradio`, not `menuitem`: these are three states
-                       * of one setting, and a screen reader should say which is
-                       * current rather than read three unrelated commands.
-                       */
-                      role="menuitemradio"
-                      aria-checked={preference === option}
-                      className="df-storemenu__item"
-                      /**
-                       * The menu deliberately stays open. The whole screen
-                       * changes colour behind it, and closing at the same
-                       * moment hides the control that did it — which is what
-                       * makes a theme picker feel like it did something else.
-                       */
-                      onClick={() => setPreference(option)}
-                    >
-                      {t(COLOR_SCHEME_LABEL_KEYS[option])}
-                      {preference === option ? (
-                        <span className="df-storemenu__check" aria-hidden="true">
-                          ✓
-                        </span>
-                      ) : null}
-                    </button>
-                  ))}
-                  <div className="df-storemenu__divider" />
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="df-storemenu__item"
-                    onClick={() => {
-                      setStoreMenuOpen(false);
-                      onNavigate('/account');
-                    }}
-                  >
-                    {t('account.title')}
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="df-storemenu__item"
-                    onClick={() => {
-                      setStoreMenuOpen(false);
-                      onSignOut();
-                    }}
-                  >
-                    {t('chrome.signOut')}
-                  </button>
-                </div>
-            ) : null}
-          </div>
-        </div>
-      </header>
+      {searching ? (
+        <SearchDialog
+          onClose={() => setSearching(false)}
+          storeName={store.name}
+          storageKey={`df.search.${store.handle}`}
+          startsWith={searchTerm}
+          kinds={searchKinds}
+          screens={screens}
+          onLookUp={onLookUp}
+          onNavigate={onNavigate}
+          onSearch={onSearch}
+        />
+      ) : null}
 
       <div className="df-body">
         {railOpen ? <div className="df-nav__scrim" onClick={() => setRailOpen(false)} /> : null}
@@ -428,7 +275,44 @@ export function AdminFrame({
           ref={railRef}
           className={railOpen ? 'df-nav df-nav--open' : 'df-nav'}
           aria-label={t('chrome.navMain')}
+          onMouseOver={(event) => nameRow(event.target)}
+          onMouseLeave={() => setTip(null)}
+          onFocus={(event) => nameRow(event.target)}
+          onBlur={() => setTip(null)}
         >
+          <div className="df-nav__head">
+            <a className="df-brand" {...appLink(storeRoot, () => onNavigate(storeRoot))}>
+              <span className="df-brand__mark" aria-hidden="true">
+                {brandName.slice(0, 1).toUpperCase()}
+              </span>
+              <span className="df-brand__name">{brandName}</span>
+            </a>
+            <button
+              type="button"
+              className="df-nav__fold"
+              aria-label={t(folded ? 'chrome.unfold' : 'chrome.fold')}
+              title={t(folded ? 'chrome.unfold' : 'chrome.fold')}
+              onClick={() => fold(!folded)}
+            >
+              <Icon name="sidebar" size={18} />
+            </button>
+            <button
+              type="button"
+              className="df-nav__close"
+              aria-label={t('chrome.closeMenu')}
+              onClick={() => {
+                setRailOpen(false);
+                railButtonRef.current?.focus();
+              }}
+            >
+              <Icon name="close" size={18} />
+            </button>
+          </div>
+          <button type="button" className="df-find-button" onClick={() => setSearching(true)}>
+            <Icon name="search" size={18} outline />
+            <span className="df-find-button__words">{t('chrome.search')}</span>
+            <kbd aria-hidden="true">⌘K</kbd>
+          </button>
           <div className="df-nav__scroll">
             {navNotice ? <div role="status" style={{ padding: 12 }}>{navNotice}</div> : null}
             {railSections(sections).map((section) => (
@@ -491,12 +375,8 @@ export function AdminFrame({
                   return (
                     <div key={item.id}>
                       <NavRow
-                        label={
-                          <Counted
-                            words={words(item)}
-                            count={open ? 0 : (item.children ?? []).reduce((sum, { id }) => sum + (counts[id] ?? 0), 0)}
-                          />
-                        }
+                        label={words(item)}
+                        count={open && !folded ? 0 : (item.children ?? []).reduce((sum, { id }) => sum + (counts[id] ?? 0), 0)}
                         icon={item.icon}
                         selected={selected}
                         // The open section stays tinted while a child is
@@ -514,7 +394,8 @@ export function AdminFrame({
                           {item.children.map((child) => (
                             <NavRow
                               key={child.id}
-                              label={<Counted words={words(child)} count={counts[child.id] ?? 0} />}
+                              label={words(child)}
+                              count={counts[child.id] ?? 0}
                               child
                               selected={child === nearest}
                               unavailable={child.unavailable}
@@ -603,34 +484,56 @@ export function AdminFrame({
                 onClick={() => onNavigate(settingsPath)}
               />
             ) : null}
+            <div className="df-nav__store">
+              {storeMenu(false)}
+              {bell(false)}
+            </div>
           </div>
+          {tip ? <span className="df-nav__tip" aria-hidden="true" style={{ insetBlockStart: tip.top }}>{tip.words}</span> : null}
         </nav>
 
         <main className="df-main">
-          <StreamedContent>{children}</StreamedContent>
+          {pathname === storeRoot ? (
+            <div className="df-phonehead">
+              {storeMenu(true)}
+              {bell(true)}
+            </div>
+          ) : null}
+          <SectionIcon.Provider value={sectionIcon}>
+            <WindowPlaceContext.Provider value={place}>
+              <StreamedContent>{children}</StreamedContent>
+            </WindowPlaceContext.Provider>
+          </SectionIcon.Provider>
         </main>
       </div>
-    </div>
-  );
-}
 
-/** A row's words, and how many unread things are behind it. */
-function Counted({ words, count }: { words: string; count: number }) {
-  const t = useTranslate();
-  if (count === 0) return words;
-  return (
-    <>
-      {words}{' '}
-      <span className="df-navrow__count">
-        <span aria-hidden="true">{count > 99 ? '99+' : count}</span>
-        <span className="df-visually-hidden">{t('nav.unread', { count })}</span>
-      </span>
-    </>
+      <nav className="df-phonebar" aria-label={t('chrome.navPhone')}>
+        <a aria-current={pathname === storeRoot ? 'page' : undefined} {...appLink(storeRoot, () => onNavigate(storeRoot))}>
+          <Icon name="home" size={20} outline />
+          <span>{t('nav.store.home')}</span>
+        </a>
+        <button type="button" onClick={() => setSearching(true)}>
+          <Icon name="search" size={20} outline />
+          <span>{t('chrome.search')}</span>
+        </button>
+        <button
+          type="button"
+          ref={railButtonRef}
+          aria-expanded={railOpen}
+          aria-controls="df-rail"
+          onClick={() => setRailOpen((open) => !open)}
+        >
+          <Icon name="menu" size={20} />
+          <span>{t('chrome.more')}</span>
+        </button>
+      </nav>
+    </div>
   );
 }
 
 function NavRow({
   label,
+  count = 0,
   icon,
   selected = false,
   open = false,
@@ -640,7 +543,9 @@ function NavRow({
   href,
   onClick,
 }: {
-  label: ReactNode;
+  label: string;
+  /** Unread things behind it. */
+  count?: number;
   icon?: string;
   selected?: boolean;
   open?: boolean;
@@ -671,27 +576,16 @@ function NavRow({
 
   const content = (
     <>
-      {child ? (
-        // The connector the reference draws from the open parent to the
-        // selected child. Only the selected child gets it — on every child it
-        // would read as decoration rather than as "you are here".
-        <span className="df-navrow__connector" aria-hidden="true">
-          {selected ? (
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <path
-                d="M4 2v7a3 3 0 0 0 3 3h5m0 0-2.5-2.5M12 12l-2.5 2.5"
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          ) : null}
-        </span>
-      ) : (
-        <span className="df-navrow__icon">{isIconName(icon) ? <Icon name={icon} /> : null}</span>
+      {child ? null : (
+        <span className="df-navrow__icon">{isIconName(icon) ? <Icon name={icon} size={18} outline /> : null}</span>
       )}
       <span className="df-navrow__label">{label}</span>
+      {count > 0 ? (
+        <span className="df-navrow__count">
+          <span aria-hidden="true">{count > 99 ? '99+' : count}</span>
+          <span className="df-visually-hidden">{t('nav.unread', { count })}</span>
+        </span>
+      ) : null}
       {unavailable ? <span className="df-navrow__dot" aria-label={t('chrome.notInInstall')} /> : null}
     </>
   );
