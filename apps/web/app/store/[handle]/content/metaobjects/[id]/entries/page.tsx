@@ -14,6 +14,7 @@ import { contentRights } from '../../../../../../../lib/content-admin-read';
 import { fieldListOf } from '../../../../../../../lib/field-lists-read';
 import { keepOpen } from '../../../../../../../lib/keep-open';
 import { storeClock } from '../../../../../../../lib/store-clock';
+import { ownViews, viewActions } from '../../../../../../../lib/saved-views';
 import { listQueryFrom } from '../../../../../../../lib/stores';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../../../../../../lib/types';
 
@@ -31,7 +32,9 @@ export default keepOpen(async function EntriesPage({ params, searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle, id } = await params;
-  const query = listQueryFrom(await searchParams, VIEWS);
+  const viewed = `entries:${id}` as const;
+  const views = [...VIEWS, ...(await ownViews(viewed))];
+  const query = listQueryFrom(await searchParams, views);
 
   try {
     const [response, list, clock, rights] = await Promise.all([
@@ -53,7 +56,8 @@ export default keepOpen(async function EntriesPage({ params, searchParams }: {
         connection={{ nodes: entries, pageInfo, ...(matching === undefined ? {} : { totalCount: matching }) }}
         search={query.toString()}
         list={list}
-        views={VIEWS}
+        views={views}
+        viewActions={viewActions(viewed)}
         clock={clock}
         now={Date.now()}
         rights={rights}

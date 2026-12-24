@@ -16,6 +16,7 @@ import { allBlogs, contentRights, usedTags } from '../../../../../lib/content-ad
 import { editableFields, fieldListOf } from '../../../../../lib/field-lists-read';
 import { keepOpen } from '../../../../../lib/keep-open';
 import { storeClock } from '../../../../../lib/store-clock';
+import { ownViews, viewActions } from '../../../../../lib/saved-views';
 import { listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
@@ -41,7 +42,8 @@ export default keepOpen(async function BlogPostsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle } = await params;
-  const query = listQueryFrom(await searchParams, VIEWS);
+  const views = [...VIEWS, ...(await ownViews('posts'))];
+  const query = listQueryFrom(await searchParams, views);
 
   try {
     const [response, facets, blogs, tags, clock, rights, list, fields] = await Promise.all([
@@ -76,7 +78,8 @@ export default keepOpen(async function BlogPostsPage({
         handle={handle}
         columns={COLUMNS}
         filters={filters}
-        views={VIEWS}
+        views={views}
+        viewActions={viewActions('posts')}
         blogs={blogs}
         tags={tags}
         clock={clock}

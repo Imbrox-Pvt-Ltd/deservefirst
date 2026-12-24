@@ -13,6 +13,7 @@ import { contentRights } from '../../../../lib/content-admin-read';
 import { editableFields, fieldListOf } from '../../../../lib/field-lists-read';
 import { keepOpen } from '../../../../lib/keep-open';
 import { storeClock } from '../../../../lib/store-clock';
+import { ownViews, viewActions } from '../../../../lib/saved-views';
 import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
@@ -48,7 +49,8 @@ export default keepOpen(async function PagesPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle } = await params;
-  const query = listQueryFrom(await searchParams, VIEWS);
+  const views = [...VIEWS, ...(await ownViews('pages'))];
+  const query = listQueryFrom(await searchParams, views);
 
   try {
     const [response, clock, rights, list, fields] = await Promise.all([
@@ -65,7 +67,8 @@ export default keepOpen(async function PagesPage({
         handle={handle}
         columns={COLUMNS}
         filters={FILTERS}
-        views={VIEWS}
+        views={views}
+        viewActions={viewActions('pages')}
         clock={clock}
         now={Date.now()}
         rights={rights}

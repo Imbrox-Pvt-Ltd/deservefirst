@@ -10,6 +10,8 @@
  */
 
 import { controller, type ModuleController } from '../../../core/http/controller';
+import { listViewRoutes, viewListOf, type SqlListViews } from '../../../core/list-views';
+import { blogCommentResource } from '../contracts/comments';
 import type {
   CommentHistoryEntry,
   CommentService,
@@ -25,6 +27,7 @@ export interface CommentServices {
     history(commentId: string): Promise<readonly CommentHistoryEntry[]>;
   };
   readonly storefrontUrlFor?: (storeId: string, path: string) => Promise<string | null>;
+  readonly listViews: SqlListViews;
 }
 
 const toDto = (comment: BlogComment) => ({
@@ -70,7 +73,10 @@ export function commentController(services: CommentServices): ModuleController {
       ),
   });
 
+  const list = viewListOf('comments', blogCommentResource);
+
   return controller('content', [
+    ...listViewRoutes({ path: 'comments', permission: 'content.read', entity: 'BlogComment', views: services.listViews, list: () => list }),
     {
       method: 'GET',
       path: '/comments/:id/detail',

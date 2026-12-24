@@ -72,6 +72,8 @@ export interface UploadCommand {
   readonly mimeType?: string;
   readonly body: Buffer | SpooledFile;
   readonly alt?: string;
+  /** Checked by the folder service, which holds the folder meanwhile. */
+  readonly folderId?: string;
 }
 
 export interface FilePageQuery extends FileFilter {
@@ -79,6 +81,8 @@ export interface FilePageQuery extends FileFilter {
   readonly usedIn?: UsageKind | 'any' | 'none';
   readonly page?: number;
   readonly pageSize?: number;
+  /** Only what lies directly in one of these; null is the top. */
+  readonly folders?: readonly (string | null)[];
 }
 
 export interface FilePage {
@@ -198,22 +202,51 @@ export class FileService {
     if (mayPublish(right)) return;
     const [usage] = await this.usageOf([file]);
     if (!isLocked(usage!.usedIn, right)) return;
-    throw new LiveContentError(
-      'This file is shown on your site, so only somebody who may publish can change or delete it.',
-      'content.live.file',
-    );
+    throw shownOnSite();
   }
 
   private async usageOf(files: readonly StoredFile[]) {
-    const ids = files.map((file) => file.id);
+    // A whole folder is quicker found by reading every use than by naming each file.
+    const ids = files.length > MAX_BULK ? null : files.map((file) => file.id);
     const found = (
       await Promise.all((this.ports.usage ?? []).map((source) => source.find(this.storeId, ids)))
     ).flat();
-    return files.map((file) => ({
-      id: file.id,
-      name: file.name,
-      usedIn: found.filter((usage) => usage.file === file.id).map(({ file: _file, ...usage }) => usage),
-    }));
+    const uses = new Map<string, FileUsage[]>();
+    for (const { file, ...usage } of found) uses.set(file, [...(uses.get(file) ?? []), usage]);
+    return files.map((file) => ({ id: file.id, name: file.name, usedIn: uses.get(file.id) ?? [] }));
+  }
+
+  // --- for the folder service, which decides which files are meant -------------
+
+  withIds(ids: readonly string[]): Promise<readonly StoredFile[]> {
+    return this.files.withIds(ids);
+  }
+
+  inFolders(ids: readonly string[]): Promise<readonly StoredFile[]> {
+    return this.files.list({ folders: ids });
+  }
+
+  async usageOfAll(files: readonly StoredFile[], right: FileRight) {
+    if (files.length === 0) return [];
+    return (await this.usageOf(files)).map((file) => ({ ...file, locked: isLocked(file.usedIn, right) }));
+  }
+
+  async assertMayChangeAll(files: readonly StoredFile[], right: FileRight): Promise<void> {
+    if (mayPublish(right)) return;
+    if ((await this.usageOfAll(files, right)).some((file) => file.locked)) throw shownOnSite();
+  }
+
+  /** The rows alone, which stops their addresses. Part of a transaction. */
+  markDeleted(files: readonly StoredFile[]): Promise<void> {
+    return this.files.softDeleteMany(files.map((file) => file.id));
+  }
+
+  /** The rest of deleting: a few files' bytes now, the others' by the job that looks for them. */
+  async afterDeleting(files: readonly StoredFile[]): Promise<void> {
+    if (files.length === 0) return;
+    await this.ports.leftBehind?.forgetServed(this.storeId);
+    for (const file of files.slice(0, MAX_BULK)) await this.erase(file);
+    for (const file of files) await this.ports.emit?.('files.file.deleted', { fileId: file.id });
   }
 
   /** How full the store is, and what this install can do with an image. */
@@ -319,7 +352,11 @@ export class FileService {
     return bytes ? this.ports.spool.receive(bytes, size) : null;
   }
 
-  async upload(command: UploadCommand): Promise<FileView> {
+  /** `around` holds what the row depends on while it is written. */
+  async upload(
+    command: UploadCommand,
+    around: (insert: () => Promise<StoredFile>) => Promise<StoredFile> = (insert) => insert(),
+  ): Promise<FileView> {
     // Before a byte is written anywhere: an upload that was going to be refused
     // should be refused while nothing has happened yet.
     const contents = await this.read(command.name, command.body);
@@ -333,7 +370,7 @@ export class FileService {
 
     let created: StoredFile;
     try {
-      created = await this.files.insert(id, {
+      created = await around(() => this.files.insert(id, {
         name,
         alt: altText(command.alt ?? ''),
         mimeType: contents.mimeType,
@@ -343,7 +380,8 @@ export class FileService {
         height: contents.height,
         contentVersion: contents.version,
         unchecked: contents.unchecked,
-      });
+        ...(command.folderId === undefined ? {} : { folderId: command.folderId }),
+      }));
     } catch (error) {
       /**
        * The row failed, so the bytes must go.
@@ -548,6 +586,12 @@ export class FileService {
 function assertCurrent(file: StoredFile, expectedVersion: number | undefined): void {
   if (expectedVersion !== undefined && expectedVersion !== file.version) throw changedElsewhere();
 }
+
+const shownOnSite = (): LiveContentError =>
+  new LiveContentError(
+    'This file is shown on your site, so only somebody who may publish can change or delete it.',
+    'content.live.file',
+  );
 
 function changedElsewhere(): Error {
   return Object.assign(new Error('Someone else changed this file. Reload it, then try again.'), {
