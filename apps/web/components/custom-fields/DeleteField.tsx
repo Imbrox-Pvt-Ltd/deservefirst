@@ -13,11 +13,12 @@
 import { useRef, useState } from 'react';
 
 import type { FieldOwner } from '@deservefirst/contracts';
-import { BlockStack, Text, useTranslate } from '@deservefirst/ui';
+import { useTranslate } from '@deservefirst/ui';
 
 import { deleteFieldDefinition, eraseHiddenValues } from '../../app/actions/custom-fields';
 import { readHiddenFields } from '../../app/actions/hidden-fields';
 import type { ContentResult } from '../../lib/content-admin';
+import { Choices } from '../Choices';
 import { ConfirmDelete } from '../content/ConfirmDelete';
 import { useHolds, type HiddenFieldDto } from './HiddenFields';
 
@@ -68,25 +69,20 @@ export function DeleteField({ owner, id, name, open, mayErase, onClose, onDone }
           return current;
         })}
       >
-        <fieldset style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
-          <legend className="df-visually-hidden">{t('customField.delete.choice')}</legend>
-          <BlockStack gap="100">
-            {[false, true].map((also) => (
-              <label key={String(also)} style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 28 }}>
-                <input
-                  type="radio"
-                  name="delete-field"
-                  value={also ? 'values' : 'field'}
-                  checked={values === also}
-                  disabled={gone.current || (also && !mayErase)}
-                  onChange={() => setValues(also)}
-                />
-                <Text as="span">{t(also ? 'customField.delete.withValues' : 'customField.delete.only')}</Text>
-              </label>
-            ))}
-          </BlockStack>
-          {mayErase ? null : <Text as="p" tone="subdued" variant="bodySm">{t('hiddenField.held')}</Text>}
-        </fieldset>
+        <Choices
+          legend={t('customField.delete.choice')}
+          name="delete-field"
+          value={values ? 'values' : 'field'}
+          disabled={gone.current}
+          options={[
+            { value: 'field', label: t('customField.delete.only') },
+            {
+              value: 'values', label: t('customField.delete.withValues'),
+              disabled: !mayErase, help: mayErase ? undefined : t('hiddenField.held'),
+            },
+          ]}
+          onChange={(answer) => setValues(answer === 'values')}
+        />
       </ConfirmDelete>
       <ConfirmDelete
         open={left !== null}

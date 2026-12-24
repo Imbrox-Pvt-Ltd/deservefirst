@@ -31,7 +31,7 @@ export function ListInput({ field, value, labelHidden, disabled, error, helpText
   return (
     <div role="group" aria-label={field.name}>
       <BlockStack gap="200">
-        {labelHidden ? null : <Text as="p">{field.name}</Text>}
+        {labelHidden ? null : <Text as="p" fontWeight="medium">{field.name}</Text>}
         <div ref={rows} style={{ display: 'grid', gap: 8 }}>
           {items.map((item, at) => {
             const name = t('customField.list.item', { name: field.name, position: at + 1 });

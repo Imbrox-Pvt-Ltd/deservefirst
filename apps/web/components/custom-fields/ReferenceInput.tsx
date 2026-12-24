@@ -55,7 +55,7 @@ export function ReferenceInput({
   return (
     <div role="group" aria-label={field.name}>
       <BlockStack gap="200">
-        {labelHidden ? null : <Text as="p">{field.name}</Text>}
+        {labelHidden ? null : <Text as="p" fontWeight="medium">{field.name}</Text>}
         {chosen.map((one, at) => {
           const file = one.kind === 'file' ? files.get(one.id) : undefined;
           const entry = one.kind === 'file' ? undefined : entries.get(one.id);

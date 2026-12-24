@@ -111,7 +111,10 @@ const remove = async (more, answer) => {
   await act(() => one('Button', ({ children }) => children === 'customField.delete').onClick());
 };
 const question = () => all('Modal', ({ open: shown }) => shown)[0];
-const choice = (value) => given((props) => props.name === 'delete-field' && props.value === value);
+const choice = (value) => {
+  let before = ['field', 'values'].indexOf(value);
+  return given((props) => props.name === 'delete-field' && props.type === 'radio' && before-- === 0);
+};
 const deleted = () => asked.filter(({ method }) => method === 'DELETE').map(({ path }) => path.replace('/content/', ''));
 
 test('deleting a field keeps its values unless somebody chooses otherwise', async () => {

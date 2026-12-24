@@ -401,6 +401,7 @@ test('the admin names ten types with pages, and then all of them', { skip }, asy
   for (let n = 0; n < 11; n += 1) await typeOf(`aa_${n}_${run}`, `Aa ${String(n).padStart(2, '0')}`, RECIPE);
   assert.deepEqual((await rows()).map(({ label }) => label).slice(0, 2), ['Aa 00', 'Aa 01']);
   assert.equal((await rows()).length, 10);
+  assert.ok((await rows()).every(({ path }) => path.endsWith('/entries')), 'a type opens its entries');
   await ok('POST', '/auth/switch-store', { storeId: THERE });
   try {
     assert.equal((await rows()).length, 0);
