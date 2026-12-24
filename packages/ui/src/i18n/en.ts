@@ -4567,7 +4567,10 @@ export const EN: Catalogue = {
   'access.review.remove.title': 'Remove access: {name}',
   'access.review.remove.person':
     'They can no longer open your stores. You can invite them again later.',
-  'access.review.remove.partner': 'This partner can no longer open your store.',
+  'access.review.partnerNotOffered':
+    'Partners cannot open a client’s store in this release. “Let back in” only keeps your earlier approval on record, and nothing opens.',
+  'access.review.remove.partner':
+    'Your earlier approval ends. Partners cannot open a client’s store in this release anyway.',
   'access.review.remove.app': 'The app is uninstalled from your store and its access ends.',
   'access.review.remove.address': 'Your store no longer sends anything there.',
   'access.review.done': 'Nothing is waiting for you here.',
@@ -4576,7 +4579,7 @@ export const EN: Catalogue = {
   'access.review.gone': 'That was already decided.',
   'access.review.notice': 'Some access to your stores is paused',
   'access.review.notice.body':
-    'People, partners or apps cannot get in until you have looked at them.',
+    'People and apps cannot get in until you have looked at them.',
   'access.review.open': 'Look at who has access',
   'partnerAccess.status.paused': 'Paused',
   'partnerStores.status.paused': 'Paused by the owner',

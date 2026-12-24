@@ -2880,13 +2880,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const accessReview = new AccessReviewService({
     waitingFor: (userId) => waitingAccess.waitingFor(userId),
     pausedSeatsOf: (userId) => waitingAccess.pausedSeatsOf(userId),
-    decidePerson: (reviewer, entry, allow) => waitingAccess.decidePerson(reviewer, entry, allow),
-    decideAddress: (entry, allow) => waitingAccess.decideAddress(entry, allow),
-    openApp: (entry) => waitingAccess.openApp(entry),
+    letBackIn: (reviewer, ids) => waitingAccess.letBackIn(reviewer, ids),
+    endPerson: (reviewer, entry) => waitingAccess.endPerson(reviewer, entry),
+    endAddress: (entry) => waitingAccess.endAddress(entry),
     endAppAddresses: (entry) => waitingAccess.endAppAddresses(entry),
     uninstall: (appId, storeId) => appService.uninstall(appId, storeId as never),
-    decidePartner: async (storeId, linkId, grant) => {
-      await partnerService.decideStoreAccess(storeId as never, linkId, { grant });
+    endPartner: async (storeId, linkId) => {
+      await partnerService.decideStoreAccess(storeId as never, linkId, { grant: false });
     },
     audit: async ({ action, userId, metadata }) => {
       await events.emit('auth.audit', {

@@ -4375,7 +4375,10 @@ export const FR: Catalogue = {
   'access.review.remove.title': 'Supprimer l’accès : {name}',
   'access.review.remove.person':
     'Cette personne ne pourra plus ouvrir vos boutiques. Vous pourrez l’inviter à nouveau plus tard.',
-  'access.review.remove.partner': 'Ce partenaire ne pourra plus ouvrir votre boutique.',
+  'access.review.partnerNotOffered':
+    'Dans cette version, les partenaires ne peuvent pas ouvrir la boutique d’un client. « Rétablir l’accès » garde seulement votre ancienne autorisation en mémoire, sans rien ouvrir.',
+  'access.review.remove.partner':
+    'Votre ancienne autorisation prend fin. De toute façon, les partenaires ne peuvent pas ouvrir la boutique d’un client dans cette version.',
   'access.review.remove.app':
     'L’application est désinstallée de votre boutique et son accès prend fin.',
   'access.review.remove.address': 'Votre boutique n’y enverra plus rien.',
@@ -4385,7 +4388,7 @@ export const FR: Catalogue = {
   'access.review.gone': 'Cet accès a déjà été traité.',
   'access.review.notice': 'Des accès à vos boutiques sont suspendus',
   'access.review.notice.body':
-    'Des personnes, des partenaires ou des applications ne peuvent pas entrer tant que vous ne les avez pas vérifiés.',
+    'Des personnes et des applications ne peuvent pas entrer tant que vous ne les avez pas vérifiées.',
   'access.review.open': 'Vérifier les accès',
   'partnerAccess.status.paused': 'Suspendu',
   'partnerStores.status.paused': 'Suspendu par le propriétaire',

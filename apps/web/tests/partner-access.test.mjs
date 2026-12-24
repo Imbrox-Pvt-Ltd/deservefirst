@@ -81,6 +81,16 @@ test('an owner is offered no way to let a partner in, and can still remove one',
   assert.deepEqual([asked[0].path, asked[0].body.grant], ['/auth/partner-access/approved/decide', false]);
 });
 
+test('looking through a kept account, only a partner is said to open nothing', async () => {
+  const { AccessReview } = source('components/account/AccessReview.tsx');
+  const entry = (kind) => ({ kind, id: kind, name: kind, email: null, roles: [], storeNames: ['Shop'] });
+  for (const [kinds, times] of [[['person', 'app', 'address'], 0], [['person', 'partner', 'app'], 1]]) {
+    unmount = await mount(element(AccessReview, { waiting: kinds.map(entry) }));
+    assert.equal(all('Text', (props) => props.children === 'access.review.partnerNotOffered').length, times);
+    await unmount();
+  }
+});
+
 test('a store somebody cannot enter is named, and never replaced by another', () => {
   const stores = [{ handle: 'mine' }];
   for (const [path, answer] of [
@@ -115,6 +125,6 @@ test('the sentences exist in both languages', () => {
   for (const key of [
     'partnerStores.ask.notOffered', 'partnerStores.status.notUsable', 'partnerStores.reach.notUsable',
     'partnerAccess.notOffered', 'partnerAccess.status.notUsable', 'partnerAccess.opensNothing', 'partnerAccess.asked',
-    'partner.error.accessNotOffered', 'partner.error.handoverNotOffered', 'partnerStores.reach.noSeat', 'store.notYours.title', 'store.notYours.body', 'store.notYours.others',
+    'partner.error.accessNotOffered', 'partner.error.handoverNotOffered', 'partnerStores.reach.noSeat', 'access.review.partnerNotOffered', 'store.notYours.title', 'store.notYours.body', 'store.notYours.others',
   ]) assert.ok(en[key] && fr[key] && en[key] !== fr[key], key);
 });

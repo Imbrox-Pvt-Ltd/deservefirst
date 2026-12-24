@@ -42,14 +42,15 @@ export type AccessWaiting = Pick<WaitingAccess, 'id' | 'storeId' | 'subjectId'>;
 export interface AccessReviewPorts {
   waitingFor(userId: string): Promise<readonly WaitingAccess[]>;
   pausedSeatsOf(userId: string): Promise<readonly PausedSeat[]>;
-  decidePerson(reviewerId: string, entry: AccessWaiting, allow: boolean): Promise<boolean>;
-  decideAddress(entry: AccessWaiting, allow: boolean): Promise<boolean>;
-  openApp(entry: AccessWaiting): Promise<boolean>;
+  /** Lets all of them back in or none, and says which still waited. */
+  letBackIn(reviewerId: string, ids: readonly string[]): Promise<readonly WaitingAccess[]>;
+  endPerson(reviewerId: string, entry: AccessWaiting): Promise<boolean>;
+  endAddress(entry: AccessWaiting): Promise<boolean>;
   endAppAddresses(entry: AccessWaiting): Promise<void>;
   /** The ordinary uninstall, which ends the app's tokens and its billing. */
   uninstall(appId: string, storeId: string): Promise<void>;
-  /** The ordinary answer to a partner, given by the store. */
-  decidePartner(storeId: string, linkId: string, grant: boolean): Promise<void>;
+  /** The ordinary way a store takes a partner's access away. */
+  endPartner(storeId: string, linkId: string): Promise<void>;
   audit(event: { action: string; userId: string; metadata: Record<string, unknown> }): Promise<void>;
 }
 
@@ -74,33 +75,46 @@ export class AccessReviewService {
    *
    * Each id is looked up among what waits for THIS person, so one that belongs
    * to somebody else's store is as unknown as one that was made up.
+   *
+   * Letting in happens to all of them or to none. Ending an app goes through
+   * its uninstall, which cannot be undone with the rest: there, one that fails
+   * does not keep the others in. It still waits, shut, and the owner is told.
    */
   async decide(userId: string, ids: readonly string[], allow: boolean): Promise<{ decided: number }> {
-    const waiting = (await this.ports.waitingFor(userId)).filter((entry) => ids.includes(entry.id));
-    let decided = 0;
-    for (const entry of waiting) {
-      if (!(await this.decideOne(userId, entry, allow))) continue;
-      decided += 1;
+    const decided: WaitingAccess[] = [];
+    const failures: unknown[] = [];
+    if (allow) {
+      decided.push(...(await this.ports.letBackIn(userId, ids)));
+    } else {
+      for (const entry of (await this.ports.waitingFor(userId)).filter(({ id }) => ids.includes(id))) {
+        try {
+          if (await this.end(userId, entry)) decided.push(entry);
+        } catch (error) {
+          failures.push(error);
+        }
+      }
+    }
+    for (const entry of decided) {
       await this.ports.audit({
         action: allow ? 'auth.access_review.allowed' : 'auth.access_review.removed',
         userId,
         metadata: { kind: entry.kind, id: entry.subjectId || entry.id, storeNames: entry.storeNames },
       });
     }
-    if (decided === 0) {
+    if (failures.length > 0) throw failures[0];
+    if (decided.length === 0) {
       throw new AuthRuleError('ids', 'That was already decided.', 'access.review.gone');
     }
-    return { decided };
+    return { decided: decided.length };
   }
 
-  private async decideOne(userId: string, entry: WaitingAccess, allow: boolean): Promise<boolean> {
-    if (entry.kind === 'person') return this.ports.decidePerson(userId, entry, allow);
-    if (entry.kind === 'address') return this.ports.decideAddress(entry, allow);
+  private async end(userId: string, entry: WaitingAccess): Promise<boolean> {
+    if (entry.kind === 'person') return this.ports.endPerson(userId, entry);
+    if (entry.kind === 'address') return this.ports.endAddress(entry);
     if (entry.kind === 'partner') {
-      await this.ports.decidePartner(entry.storeId, entry.id, allow);
+      await this.ports.endPartner(entry.storeId, entry.id);
       return true;
     }
-    if (allow) return this.ports.openApp(entry);
     await this.ports.uninstall(entry.subjectId, entry.storeId);
     await this.ports.endAppAddresses(entry);
     return true;

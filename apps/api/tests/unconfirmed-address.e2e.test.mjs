@@ -401,7 +401,7 @@ describe('an address somebody else signed up with', { concurrency: 1 }, () => {
     assert.equal((await colleague('GET', '/content/pages')).status, 200, 'with the role they had');
   });
 
-  test('kept: a partner, an app and an address wait, and each is opened or ended over HTTP', async (t) => {
+  test('kept: a colleague, a partner of an earlier release, an app and an address wait, and all are opened or ended', async (t) => {
     if (!api) return t.skip();
     for (const allow of [true, false]) {
       const name = `kept-things-${allow ? 'yes' : 'no'}`;
@@ -414,10 +414,24 @@ describe('an address somebody else signed up with', { concurrency: 1 }, () => {
       const partner = await agency('POST', '/partners', { name: `${name} agency`, payoutCurrency: 'USD' });
       assert.equal(partner.status, 201, JSON.stringify(partner));
       const links = `/partners/${partner.data.id}/stores`;
-      const asked = await agency('POST', links, { storeHandle: handle, accessLevel: 'full' });
-      assert.equal(asked.status, 201, JSON.stringify(asked));
-      const granted = await stranger.session('POST', `/auth/partner-access/${asked.data.id}/decide`, { grant: true });
-      assert.equal(granted.status, 200, JSON.stringify(granted));
+      const refusedNow = await agency('POST', links, { storeHandle: handle, accessLevel: 'full' });
+      assert.equal(refusedNow.reason, 'partner.error.accessNotOffered');
+      // So this is one the release before approved, as an upgrade finds it.
+      const linkId = `${name}-${Date.now()}`;
+      await pool.query(
+        `INSERT INTO partner_store_links
+           (id, partner_id, store_id, status, access_level, permissions, created_by_partner, requested_at, decided_at)
+         VALUES (?, ?, ?, 'active', 'limited', '["content.read"]', 0, '2026-01-02 03:04:05', '2026-01-03 03:04:05')`,
+        [linkId, partner.data.id, shop],
+      );
+      const written = async () => {
+        const [{ updated_at: _at, version: _version, ...record }] =
+          await rows('SELECT * FROM partner_store_links WHERE id = ?', [linkId]);
+        return record;
+      };
+      const approved = await written();
+      const mate = crowd.address(`${name}-mate`);
+      assert.equal((await join(await invite(mate, stranger.session, [shop]))).status, 200);
 
       const { data: events } = await stranger.session('GET', '/platform/webhook-events');
       const eventType = events[0].type ?? events[0].key ?? events[0];
@@ -443,7 +457,7 @@ describe('an address somebody else signed up with', { concurrency: 1 }, () => {
       );
       const byToken = async () =>
         (await fetch(`${api.url}/2026-01/content/pages`, { headers: { authorization: `Bearer ${bearer}` } })).status;
-      const link = async () => (await agency('GET', links)).data.find((entry) => entry.id === asked.data.id).status;
+      const link = async () => (await agency('GET', links)).data.find((entry) => entry.id === linkId).status;
       assert.deepEqual([await link(), await byToken()], ['active', 403]);
 
       assert.equal((await reset(await resetLink(stranger.email), 'keep')).data.toReview, true);
@@ -458,15 +472,45 @@ describe('an address somebody else signed up with', { concurrency: 1 }, () => {
       assert.deepEqual((await hooks()).map(([, status]) => status), ['paused', 'paused']);
       const { data: waiting } = await real('GET', '/auth/access-review');
       // The app's own address is decided with the app, and not asked about twice.
-      assert.deepEqual(waiting.map((entry) => entry.kind).sort(), ['address', 'app', 'partner']);
+      assert.deepEqual(waiting.map((entry) => entry.kind).sort(), ['address', 'app', 'partner', 'person']);
+      const colleague = await signInAsOwner(mate);
+      assert.deepEqual(await storeIds(colleague), []);
 
-      const decided = await real('POST', '/auth/access-review', { ids: waiting.map((entry) => entry.id), allow });
-      assert.deepEqual([decided.status, decided.data?.decided], [200, 3], JSON.stringify(decided));
+      const answer = () => real('POST', '/auth/access-review', { ids: waiting.map((entry) => entry.id), allow });
+      if (allow) {
+        // The last of them cannot be written: then nobody before it is in either.
+        const trigger = `refuse_${Date.now()}`;
+        await pool.query(
+          `CREATE TRIGGER ${trigger} BEFORE UPDATE ON webhook_subscriptions FOR EACH ROW
+             IF NEW.url = 'https://${name}.test/hook' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'refused'; END IF`,
+        );
+        const failed = await answer().finally(() => pool.query(`DROP TRIGGER ${trigger}`));
+        assert.equal(failed.status, 500);
+        assert.equal((await real('GET', '/auth/access-review')).data.length, 4);
+        assert.deepEqual(await storeIds(colleague), []);
+        assert.deepEqual([await link(), await byToken()], ['paused', 401]);
+        assert.deepEqual((await hooks()).map(([, status]) => status), ['paused', 'paused']);
+      }
+      const decided = await answer();
+      assert.deepEqual([decided.status, decided.data?.decided], [200, 4], JSON.stringify(decided));
+      assert.deepEqual(await storeIds(colleague), allow ? [shop] : []);
       assert.deepEqual([await link(), await byToken()], allow ? ['active', 403] : ['revoked', 401]);
       assert.deepEqual(
         await hooks(),
         allow ? [['https://app.test/hook', 'active'], [`https://${name}.test/hook`, 'active']] : [],
       );
+      if (allow) {
+        assert.deepEqual(await written(), approved, 'as it was, and not a bit more');
+        // And it opens nothing: not in their list, not by its id, not by its address.
+        const { cookie } = await post('/auth/login', { email: crowd.address(`${name}-agency`), password: THEIRS });
+        assert.deepEqual(await storeIds((method, path) => crowd.ask(cookie, method, path)), []);
+        assert.equal((await agency('POST', '/auth/switch-store', { storeId: shop })).status, 401);
+        for (const path of ['/content/pages', '/auth/store-profile', '/auth/organization/users']) {
+          const answered = await fetch(`${api.url}/2026-01${path}`, { headers: { cookie, 'x-store-handle': handle } });
+          const { data } = await answered.json();
+          assert.ok(answered.status >= 400 && answered.status < 500 && !data, `${path}: ${answered.status}`);
+        }
+      }
       const [installation] = await rows('SELECT status FROM app_installations WHERE app_id = ?', [bearer]);
       const [token] = await rows('SELECT revoked_at FROM app_tokens WHERE app_id = ?', [bearer]);
       assert.deepEqual([installation.status, token.revoked_at === null], allow ? ['installed', true] : ['uninstalled', false]);

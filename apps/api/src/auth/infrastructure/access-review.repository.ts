@@ -308,38 +308,70 @@ export class SqlAccessReview {
     return seats.get();
   }
 
-  /** Every paused seat of one person, opened again or ended with its roles. */
-  async decidePerson(reviewerId: string, entry: AccessWaiting, allow: boolean): Promise<boolean> {
+  /** All of them in one transaction, so that nobody is let in half way through. */
+  async letBackIn(reviewerId: string, ids: readonly string[]): Promise<readonly WaitingAccess[]> {
     return this.query.transaction(async (tx) => {
-      // Asked again inside: between the list and the button the reviewer may
-      // have lost the company, and the lock below is what makes that final.
-      for (const charge of await chargesOf(tx, reviewerId)) {
-        const seat = await seatsOf(tx, charge, reviewerId)
-          .select('id').where('id', entry.id).where('status', 'paused').first();
-        if (!seat) continue;
-        await table(tx, 'organizations').where('id', charge.organizationId).update({ updated_at: now() });
-        const paused = () =>
-          seatsOf(tx, charge, reviewerId).where('user_id', entry.subjectId).where('status', 'paused');
-        if (allow) return (await paused().update({ status: 'active', ...changed() })) > 0;
-
-        const storeIds = idsOf(await paused().select('store_id').get(), 'store_id');
-        const ended = await paused().update({ status: 'revoked', deleted_at: now(), ...changed() });
-        const staysSomewhere = await table(tx, 'memberships')
-          .where('organization_id', charge.organizationId)
-          .where('user_id', entry.subjectId)
-          .where('status', 'active')
-          .whereNull('deleted_at')
-          .count();
-        const roles = table(tx, 'role_assignments')
-          .where('organization_id', charge.organizationId)
-          .where('user_id', entry.subjectId);
-        if (staysSomewhere > 0) roles.whereIn('store_id', storeIds);
-        if (staysSomewhere === 0 || storeIds.length > 0) await roles.delete();
-        await this.takeOver(tx, charge, reviewerId, storeIds);
-        return ended > 0;
+      const back: WaitingAccess[] = [];
+      for (const entry of await new SqlAccessReview(tx).waitingFor(reviewerId)) {
+        if (ids.includes(entry.id) && (await this.putBack(tx, reviewerId, entry))) back.push(entry);
       }
-      return false;
+      return back;
     });
+  }
+
+  private async putBack(tx: Query, reviewerId: string, entry: WaitingAccess): Promise<boolean> {
+    if (entry.kind === 'person') return this.decidePerson(tx, reviewerId, entry, true);
+    if (entry.kind === 'app') return this.openApp(tx, entry);
+    if (entry.kind === 'address') return this.decideAddress(tx, entry, true);
+    /**
+     * Only the state the pause took is given back; what the partner may do and
+     * when that was approved stay as written. This approves nothing, so it does
+     * not ask whether approving is offered (`PartnerService.decideStoreAccess`).
+     */
+    const links = await table(tx, 'partner_store_links')
+      .where('id', entry.id).where('store_id', entry.storeId).where('status', 'paused')
+      .update({ status: 'active', ...changed() });
+    return links > 0;
+  }
+
+  endPerson(reviewerId: string, entry: AccessWaiting): Promise<boolean> {
+    return this.query.transaction((tx) => this.decidePerson(tx, reviewerId, entry, false));
+  }
+
+  endAddress(entry: AccessWaiting): Promise<boolean> {
+    return this.decideAddress(this.query, entry, false);
+  }
+
+  /** Every paused seat of one person, opened again or ended with its roles. */
+  private async decidePerson(tx: Query, reviewerId: string, entry: AccessWaiting, allow: boolean): Promise<boolean> {
+    // Asked again inside: between the list and the button the reviewer may
+    // have lost the company, and the lock below is what makes that final.
+    for (const charge of await chargesOf(tx, reviewerId)) {
+      const seat = await seatsOf(tx, charge, reviewerId)
+        .select('id').where('id', entry.id).where('status', 'paused').first();
+      if (!seat) continue;
+      await table(tx, 'organizations').where('id', charge.organizationId).update({ updated_at: now() });
+      const paused = () =>
+        seatsOf(tx, charge, reviewerId).where('user_id', entry.subjectId).where('status', 'paused');
+      if (allow) return (await paused().update({ status: 'active', ...changed() })) > 0;
+
+      const storeIds = idsOf(await paused().select('store_id').get(), 'store_id');
+      const ended = await paused().update({ status: 'revoked', deleted_at: now(), ...changed() });
+      const staysSomewhere = await table(tx, 'memberships')
+        .where('organization_id', charge.organizationId)
+        .where('user_id', entry.subjectId)
+        .where('status', 'active')
+        .whereNull('deleted_at')
+        .count();
+      const roles = table(tx, 'role_assignments')
+        .where('organization_id', charge.organizationId)
+        .where('user_id', entry.subjectId);
+      if (staysSomewhere > 0) roles.whereIn('store_id', storeIds);
+      if (staysSomewhere === 0 || storeIds.length > 0) await roles.delete();
+      await this.takeOver(tx, charge, reviewerId, storeIds);
+      return ended > 0;
+    }
+    return false;
   }
 
   /** A store only the removed person had a seat in is not left without anybody. */
@@ -365,22 +397,20 @@ export class SqlAccessReview {
   }
 
   /** The app's installation again, with the addresses it is told things at. */
-  async openApp(entry: AccessWaiting): Promise<boolean> {
-    return this.query.transaction(async (tx) => {
-      const opened = await table(tx, 'app_installations')
-        .where('id', entry.id).where('store_id', entry.storeId).where('status', 'paused')
-        .update({ status: 'installed', ...changed() });
-      if (opened > 0) await this.addresses(tx, entry.storeId, compare(col('app_id'), '=', entry.subjectId), true);
-      return opened > 0;
-    });
+  private async openApp(tx: Query, entry: AccessWaiting): Promise<boolean> {
+    const opened = await table(tx, 'app_installations')
+      .where('id', entry.id).where('store_id', entry.storeId).where('status', 'paused')
+      .update({ status: 'installed', ...changed() });
+    if (opened > 0) await this.addresses(tx, entry.storeId, compare(col('app_id'), '=', entry.subjectId), true);
+    return opened > 0;
   }
 
   async endAppAddresses(entry: AccessWaiting): Promise<void> {
     await this.addresses(this.query, entry.storeId, compare(col('app_id'), '=', entry.subjectId), false);
   }
 
-  async decideAddress(entry: AccessWaiting, allow: boolean): Promise<boolean> {
-    return (await this.addresses(this.query, entry.storeId, compare(col('id'), '=', entry.id), allow)) > 0;
+  private async decideAddress(query: Query, entry: AccessWaiting, allow: boolean): Promise<boolean> {
+    return (await this.addresses(query, entry.storeId, compare(col('id'), '=', entry.id), allow)) > 0;
   }
 
   private addresses(query: Query, storeId: string, which: Condition, allow: boolean): Promise<number> {
