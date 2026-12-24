@@ -97,7 +97,7 @@
     "success": "Votre message a été envoyé. Merci.",
     "optional": "(facultatif)",
     "errors": {
-      "email": "Saisissez une adresse courriel valide.",
+      "email": "Saisissez une adresse e-mail valide.",
       "body": "Rédigez un message."
     }
   },
