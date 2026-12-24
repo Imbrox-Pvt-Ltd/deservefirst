@@ -74,6 +74,31 @@ in REFERENCE.md section 15. SC's assistant has no counterpart here, so its float
 | S11 | Text field: label above, about 10 px round corners, hairline border, help or error under it; select has the same height | VERIFIED-PICTURE; VERIFIED [rc1] |
 | S12 | Dark mode exists | reported by merchants, not documented: UNVERIFIED in look |
 
+### 4b. Measured sizes
+
+SC's public components for app pages, drawn from its documentation examples in an empty page (window 1212 and 390 px) and
+measured on 25 December 2026. Mark for all of this: VERIFIED [components]. They hold for a page inside the admin; the
+admin's own frame was not measured. **Where a size here differs from one in section 3 or 4, this one counts.**
+
+| Part | Size |
+|---|---|
+| Body text | 13 px on 20 px lines, weight 400; field labels 13 px, weight 500; help under a field 12 on 18 px, grey |
+| Page title | record and settings pages 26 on 32 px, weight 500; list pages 13 px, weight 500, in the slim row |
+| Heading in a dialog or empty state | 15 on 22 px, weight 500; a section's heading looks the same size |
+| Button | 28 px high, 12 px text, weight 500, 12 px at the sides, pill; icon alone 28 x 28 px |
+| Field and select | 30 px high, 12 px round corners, 12 px at the sides |
+| Card | 20 px round corners, 16 px inside, 0 for a table |
+| Dialog | 620 px wide, 24 px round corners; round white close button at the top right; actions at the bottom right |
+| Badge | 20 px high, 8 px round corners, 12 px text, weight 500, 6 px at the sides |
+| Banner | 20 px round corners, tinted, no border; its buttons keep the tint |
+| Table | head row 31 px, light grey with 10 px round ends, 12 px grey text, weight 500; text row 32 px, row with a 40 px picture 52 px; **no lines between rows** |
+| Switch | 32 x 16 px |
+| Record page | columns 760 and 276 px with 48 px between them; settings page 784 px |
+| Table on a phone | each row a block between lines: title bold, status at the top right, below it "name of the column ... value" |
+
+Colours were seen as well, but ours stay our own. On phones a field's text stays at 16 px or more in our kit, so that the
+browser does not zoom in when it gets the focus.
+
 ## 5. Screen types
 
 **5.1 List.** Title and actions in the slim row; one card with the table reaching its edges; under it a centred "Learn more
@@ -199,3 +224,4 @@ Words. Where our word and SC's differ and both are in this table, use SC's label
 [metafield-def]: https://help.shopify.com/en/manual/custom-data/metafields/metafield-definitions/creating-custom-metafield-definitions
 [metaobject-def]: https://help.shopify.com/en/manual/custom-data/metaobjects/building-a-metaobject
 [entries]: https://help.shopify.com/en/manual/custom-data/metaobjects/creating-entries
+[components]: https://shopify.dev/docs/api/app-home/v2.1-rc/web-components
