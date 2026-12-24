@@ -86,6 +86,12 @@ about since is public again, and one an operator switched off stays off.
   ```
   A store that has any theme, live or not, is left alone. Run it on the machine
   that holds the theme files, with the API's own `DF_THEME_ROOT` if it is set.
+- **Redirects.** 0037 brings every saved address to one spelling, so `/%61bout`
+  and an address in another script, encoded or half encoded, still work. It
+  needs the built API, as `migrate` always does, and says how many it changed.
+  Where two redirects turn out to be the same address, the one that answered
+  before stays and the other is deleted. Do not record 0037 with `migrate:mark`:
+  its work would be skipped.
 - **Authors.** 0013 takes every email address out of the author of posts and
   revisions. A person without a name is credited as the store until they add one
   under their name in the top bar, Your account.
