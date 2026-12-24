@@ -9,6 +9,7 @@
  * Layer: web.
  */
 
+import { storefrontPaths } from '@deservefirst/contracts';
 import { Banner, BlockStack, Button, InlineStack, Modal, Text, useTranslate } from '@deservefirst/ui';
 import { useState } from 'react';
 
@@ -18,7 +19,12 @@ import type { RedirectImportReportDto } from '../lib/types';
 import { DropArea, UploadButton } from './FileParts';
 import { useFormWork } from './platform/use-form-work';
 
-const SAMPLE = 'Redirect from,Redirect to\r\n/old-summer-sale,/pages/summer\r\n/blog,/blogs/news\r\n';
+const SAMPLE = [
+  'Redirect from,Redirect to',
+  `/old-summer-sale,${storefrontPaths.page('summer')}`,
+  `/news-2025,${storefrontPaths.page('news')}`,
+  '',
+].join('\r\n');
 
 export function RedirectImport({
   handle,

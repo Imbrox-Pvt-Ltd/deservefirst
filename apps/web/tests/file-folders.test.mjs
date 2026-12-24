@@ -54,6 +54,6 @@ test('a folder that changed since the question is counted again, and nothing is 
   await act(() => primary().onAction());
   await settle();
   assert.match(asked.find(({ method }) => method === 'DELETE').path, /files=2&folders=0/);
-  assert.match(text(), /files\.folder\.error\.changed.*holds\.files: 3/);
+  assert.match(text(), /error\.code\.conflict.*holds\.files: 3/);
   await leave();
 });

@@ -233,6 +233,7 @@ export const FR: Catalogue = {
     'Ce chemin y mène déjà — une règle ne peut pas pointer vers elle-même.',
   // Pages, files, menus and redirects: the parity round.
   'redirect.table.kind': 'Type',
+  'redirect.view.all': 'Toutes',
   'redirect.filter.added': 'Date d’ajout',
   'redirect.none.heading': 'Aucune redirection trouvée',
   'redirect.none.body': 'Modifiez la recherche ou retirez le filtre pour en voir davantage.',

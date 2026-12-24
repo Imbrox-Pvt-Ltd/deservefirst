@@ -133,6 +133,8 @@ export interface LibraryView {
   readonly status: 'ready' | 'archived';
   /** The open folder, or '' for the library itself. */
   readonly folder: string;
+  /** The person's own view these filters came from, or ''. */
+  readonly ownView: string;
   readonly query: string;
   readonly kind: (typeof KINDS)[number] | '';
   readonly size: keyof typeof SIZES | '';
@@ -151,6 +153,7 @@ export function viewFrom(params: Readonly<Record<string, string | string[] | und
   return {
     status: text('status') === 'archived' ? 'archived' : 'ready',
     folder: /^[\w-]{1,64}$/.test(text('folder')) ? text('folder') : '',
+    ownView: /^[\w-]{1,64}$/.test(text('view')) ? text('view') : '',
     query: text('query').trim(),
     kind: one('kind', KINDS),
     size: one('size', Object.keys(SIZES) as (keyof typeof SIZES)[]),
@@ -169,6 +172,7 @@ export function searchOf(view: LibraryView): string {
   for (const name of ['folder', 'query', 'kind', 'size', 'usedIn', 'alt'] as const) {
     if (view[name]) search.set(name, view[name]);
   }
+  if (view.ownView) search.set('view', view.ownView);
   if (view.sort !== 'newest') search.set('sort', view.sort);
   if (view.layout !== 'list') search.set('layout', view.layout);
   if (view.page > 1) search.set('page', String(view.page));

@@ -33,8 +33,11 @@ import {
   Text,
   TextField,
   useIndexResourceState,
+  useOwnViews,
   useTranslate,
+  type ViewActions,
 } from '@deservefirst/ui';
+import type { OwnListView } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
@@ -86,6 +89,10 @@ export interface RedirectListProps {
   readonly query?: string;
   /** Only rules added in this long, or empty for any time. In the URL too. */
   readonly added?: AddedWithin | '';
+  /** The views this person keeps of the list, the open one, and what can be done with them. */
+  readonly views?: readonly OwnListView[];
+  readonly viewId?: string;
+  readonly viewActions?: ViewActions;
   readonly pageInfo?: {
     readonly totalCount?: number;
     readonly hasNextPage: boolean;
@@ -110,6 +117,9 @@ export function RedirectList({
   stale = [],
   query = '',
   added = '',
+  views = [],
+  viewId = '',
+  viewActions,
   pageInfo,
 }: RedirectListProps) {
   const t = useTranslate();
@@ -155,10 +165,12 @@ export function RedirectList({
   const leave = useLeave();
   const selection = useIndexResourceState(redirects);
 
+  const openView = views.find(({ id }) => id === viewId);
   const go = (next: Readonly<Record<string, string | null>>) => {
     const params = new URLSearchParams();
     if (query !== '') params.set('query', query);
     if (added !== '') params.set('added', added);
+    if (openView) params.set('savedViewId', openView.id);
     for (const [key, value] of Object.entries(next)) {
       if (value) params.set(key, value);
       else params.delete(key);
@@ -167,14 +179,45 @@ export function RedirectList({
     router.push(`/store/${handle}/redirects${text === '' ? '' : `?${text}`}`);
   };
 
+  const selectView = (id: string | null) => {
+    const chosen = views.find((view) => view.id === id);
+    // One made a moment ago is not in the list yet, and holds what is searched for now.
+    go(id && !chosen ? { savedViewId: id } : { savedViewId: id, query: chosen?.query ?? null, added: null });
+  };
+  const ownViews = useOwnViews(
+    views,
+    {
+      query: {
+        savedViewId: openView?.id ?? null,
+        text: query,
+        filters: [],
+        sort: null,
+        columns: [],
+        cursor: null,
+        before: null,
+        limit: 0,
+        selectedId: null,
+        dialog: null,
+      },
+      selectView,
+    },
+    viewActions,
+  );
+  /**
+   * A view keeps the search. "Last 7 days" would have to be kept as the day it
+   * was seven days ago, which is not what its name says, so with it chosen no
+   * view can be saved.
+   */
+  const canKeep = added === '';
+
   // Settles before it asks: one navigation per pause, not one per letter.
   useEffect(() => {
     if (search.trim() === query) return;
     const timer = setTimeout(() => go({ query: search.trim() }), 300);
     return () => clearTimeout(timer);
-    // `go` reads only `query`, `added` and `handle`, which are listed.
+    // `go` reads only `query`, `added`, `viewId` and `handle`, which are listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, query, added, handle]);
+  }, [search, query, added, viewId, handle]);
 
   const startNew = () => {
     setDraftError(null);
@@ -226,13 +269,14 @@ export function RedirectList({
       ]}
     >
       <BlockStack gap="400">
+        {ownViews.dialog}
         {error ? (
           <Banner tone="critical" onDismiss={() => setError(null)}>
             <Text as="p">{error}</Text>
           </Banner>
         ) : null}
 
-        {redirects.length === 0 && query === '' && added === '' ? (
+        {redirects.length === 0 && query === '' && added === '' && !openView ? (
           <Card>
             <BlockStack gap="200" inlineAlign="center">
               <EmptyState heading={t('redirect.empty.heading')} description={t('redirect.empty.body')} />
@@ -270,6 +314,16 @@ export function RedirectList({
 
             <Card padding="0">
               <IndexFilters
+                tabs={[
+                  { id: 'all', content: t('redirect.view.all') },
+                  ...views.map((view) => ({ id: view.id, content: view.name, actions: ownViews.actionsFor(view) })),
+                ]}
+                selected={openView ? views.indexOf(openView) + 1 : 0}
+                onSelect={(index) => selectView(views[index - 1]?.id ?? null)}
+                onCreateView={canKeep ? ownViews.onCreateView : undefined}
+                onSaveView={canKeep ? ownViews.onSaveView : undefined}
+                narrowed={query !== (openView?.query ?? '') || added !== ''}
+                onCancel={() => selectView(openView?.id ?? null)}
                 queryValue={search}
                 queryPlaceholder={t('redirect.search.placeholder')}
                 onQueryChange={setSearch}
@@ -340,7 +394,7 @@ export function RedirectList({
                     accessibilityLabel={redirect.path}
                     onClick={pending ? undefined : () => edit(redirect)}
                   >
-                    <IndexTable.Cell>
+                    <IndexTable.Cell asHeader>
                       <Button
                         variant="tertiary"
                         size="slim"

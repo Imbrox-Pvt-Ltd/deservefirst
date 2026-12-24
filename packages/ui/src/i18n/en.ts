@@ -346,6 +346,7 @@ export const EN: Catalogue = {
   'redirect.rule.selfLoop': 'That path already leads there — a rule cannot point at itself.',
   // Pages, files, menus and redirects: the parity round.
   'redirect.table.kind': 'Type',
+  'redirect.view.all': 'All',
   'redirect.filter.added': 'Date added',
   'redirect.none.heading': 'No redirects found',
   'redirect.none.body': 'Change the search or remove the filter to see more.',

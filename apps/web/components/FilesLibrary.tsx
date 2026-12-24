@@ -29,8 +29,9 @@ import {
   color,
   useIndexResourceState,
   useTranslate,
+  type ViewActions,
 } from '@deservefirst/ui';
-import { storePaths } from '@deservefirst/contracts';
+import { storePaths, type OwnListView } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 
@@ -59,13 +60,9 @@ import { DeleteFiles } from './DeleteFiles';
 import { FileDetails } from './FileDetails';
 import { DeleteFolder, FolderMark, FolderPath, MoveFiles, NameFolder } from './FileFolders';
 import { DropArea, FileThumb, UploadButton, UploadList } from './FileParts';
+import { useLibraryViews } from './use-library-views';
 import { useUploads } from './use-uploads';
 import { useStoreTime } from './StoreTime';
-
-const TABS = [
-  { id: 'ready', key: 'files.tab.all' },
-  { id: 'archived', key: 'files.tab.archived' },
-] as const;
 
 /** Each filter's values and the start of their catalogue keys. */
 const FILTERS = [
@@ -83,11 +80,24 @@ export interface FilesLibraryProps {
   readonly limits: FileLimitsDto;
   /** The places this store has, for the "used in" filter. */
   readonly usedInChoices: readonly LibraryView['usedIn'][];
+  /** The views this person keeps of the library, and what can be done with them. */
+  readonly ownViews: readonly OwnListView[];
+  readonly viewActions: ViewActions;
   /** True when this seat may upload, describe, archive and delete. */
   readonly canManage: boolean;
 }
 
-export function FilesLibrary({ handle, locale, view, files, limits, usedInChoices, canManage }: FilesLibraryProps) {
+export function FilesLibrary({
+  handle,
+  locale,
+  view,
+  files,
+  limits,
+  usedInChoices,
+  ownViews,
+  viewActions,
+  canManage,
+}: FilesLibraryProps) {
   const t = useTranslate();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -135,6 +145,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
     refresh();
   };
 
+  const views = useLibraryViews(view, ownViews, viewActions, go);
   const applied = FILTERS.filter(({ field }) => view[field] !== '');
   const narrowed = view.query !== '' || applied.length > 0;
   const lastPage = Math.max(1, Math.ceil(files.total / files.pageSize));
@@ -233,9 +244,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
 
           <Card padding="0">
             <IndexFilters
-              tabs={TABS.map(({ id, key }) => ({ id, content: t(key) }))}
-              selected={view.status === 'archived' ? 1 : 0}
-              onSelect={(index) => go({ status: TABS[index]!.id })}
+              {...views.bar}
               queryValue={search}
               queryPlaceholder={t('files.search')}
               onQueryChange={onSearch}
@@ -317,7 +326,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
                     accessibilityLabel={folder.name}
                     onClick={() => openFolder(folder.id)}
                   >
-                    <IndexTable.Cell>
+                    <IndexTable.Cell asHeader>
                       <InlineStack gap="300" blockAlign="center" wrap={false}>
                         <FolderMark size={40} />
                         <div style={{ minWidth: 0 }}>
@@ -349,7 +358,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
                     accessibilityLabel={file.name}
                     onClick={() => setOpen(file.id)}
                   >
-                    <IndexTable.Cell>
+                    <IndexTable.Cell asHeader>
                       <InlineStack gap="300" blockAlign="center" wrap={false}>
                         <FileThumb file={file} size={40} />
                         <div style={{ minWidth: 0 }}>
@@ -514,6 +523,7 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
         </BlockStack>
       </DropArea>
 
+      {views.dialog}
       {asking?.what === 'new' || asking?.what === 'rename' ? (
         <NameFolder
           handle={handle}
