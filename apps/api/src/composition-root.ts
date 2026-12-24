@@ -1578,7 +1578,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           moduleId: 'content',
           id: `content-type-${id}`,
           label: name,
-          path: `/store/:handle/content/metaobjects/${id}`,
+          path: `/store/:handle/content/metaobjects/${id}/entries`,
           parentId: 'content',
           section: 'primary',
           position: at - TYPES_IN_MENU,

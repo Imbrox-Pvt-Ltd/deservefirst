@@ -62,7 +62,7 @@ export function TypeFieldRow({
   return (
     <div data-order-row style={{ position: 'relative' }}>
       {drop ? <span aria-hidden className={`df-menutree__drop df-menutree__drop--${drop}`} style={{ insetInlineStart: 0 }} /> : null}
-      <Box padding="300" borderBlockEndWidth="025" borderColor="border">
+      <Box padding="300" borderWidth={0} borderBlockEndWidth="025" borderColor="border">
         <BlockStack gap="300">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start' }}>
             <OrderHandle name={name} at={at} count={count} disabled={disabled} onMove={onMove} onOver={onOver} />
