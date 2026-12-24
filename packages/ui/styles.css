@@ -1826,6 +1826,8 @@ html.df-scheme-dark .dfp-main .df-card {
 .df-auth__out:hover { color: var(--df-inverse-text); }
 .df-auth__out:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .df-rte__surface[hidden] { display: none; }
+.df-rte__surface--short { min-height: 144px; }
+.df-rte__surface--inline { min-height: 72px; }
 /* Something to read and compare with, so it scrolls rather than pushing the editor away. */
 .df-rte__surface--read {
   min-height: 0; max-height: 420px; overflow: auto; box-sizing: border-box; border-radius: 8px;

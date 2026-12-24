@@ -15,17 +15,17 @@ const script = driver && bundle(`
     return React.createElement(Editor, {
       label: 'Content', value: state[0], onChange: state[1],
       renderImagePicker: window.IMAGE_PICKER || function () { return null; },
-      renderVideoPicker: window.VIDEO_PICKER,
+      renderVideoPicker: window.VIDEO_PICKER, tools: window.TOOLS,
     });
   }
   window.start = function () { client.createRoot(document.getElementById('app')).render(React.createElement(Screen)); };
 `);
 
-export async function openEditor(page, html) {
+export async function openEditor(page, html, tools) {
   await page.goto('about:blank');
   await page.setContent('<!doctype html><div id="app"></div>');
   await page.addStyleTag({ content: styles });
-  await page.evaluate((initial) => { window.INITIAL = initial; }, html);
+  await page.evaluate(([initial, offered]) => { window.INITIAL = initial; window.TOOLS = offered; }, [html, tools]);
   await page.addScriptTag({ content: script });
   await page.evaluate(() => window.start());
   await page.locator('[role=textbox]').waitFor();
