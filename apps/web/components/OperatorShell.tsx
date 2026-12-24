@@ -78,7 +78,6 @@ function OperatorFrame({ children }: { children: ReactNode }) {
   return (
     <AdminFrame
       brandName={branding.platformName}
-      release={branding.release}
       sections={SECTIONS}
       pathname={pathname}
       homePath="/platform"

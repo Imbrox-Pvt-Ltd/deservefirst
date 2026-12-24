@@ -35,6 +35,8 @@ export interface ColorScale {
   readonly border: string;
   readonly borderStrong: string;
 
+  /** What an admin page stands on. White in the light scheme, so a card is told by its line. */
+  readonly sheet: string;
   /**
    * The one filled button of a screen. Ink rather than the brand's own colour,
    * as the reference draws it; the brand keeps the links, the focus and the mark.
@@ -108,6 +110,7 @@ const LIGHT: ColorScale = {
   // the previous value looked tidier and was 1.65:1.
   borderStrong: '#8a939c',
 
+  sheet: '#ffffff',
   primary: '#1b1e22',
   primaryHover: '#33383e',
   textOnPrimary: '#ffffff',
@@ -166,6 +169,7 @@ const DARK: ColorScale = {
   // 3.21:1 on the dark surface, for the same reason as light.
   borderStrong: '#6b747e',
 
+  sheet: '#16191d',
   primary: '#e7e9ec',
   primaryHover: '#ffffff',
   textOnPrimary: '#16191d',

@@ -14,12 +14,12 @@ import type { DashboardWidgetDto } from '../../../../lib/types';
 export default async function GrowthPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
 
-  let widgets: DashboardWidgetDto[] = [];
+  let widgets: DashboardWidgetDto[] | null = null;
   try {
     const response = await apiFetch<DashboardWidgetDto[]>('/platform/dashboard/growth');
     widgets = response.data;
   } catch {
-    widgets = [];
+    // The screen says that they could not be read.
   }
 
   return (
