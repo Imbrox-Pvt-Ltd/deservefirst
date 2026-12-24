@@ -3276,7 +3276,8 @@ select.df-input {
   font-family: var(--df-font-mono); font-size: 13px; line-height: 1.5; resize: vertical;
 }
 @media (max-width: 480px) {
-  .df-rte__group { border-inline-end: 0; padding-inline-end: 0; }
+  /* The buttons run on, or every group would start a row of its own. */
+  .df-rte__group { display: contents; }
   .df-rte__tool, .df-rte__text-tool, .df-rte__style { min-width: 40px; height: 40px; }
   .df-rte__style { flex: 1 1 100%; max-width: none; font-size: 16px; }
 }

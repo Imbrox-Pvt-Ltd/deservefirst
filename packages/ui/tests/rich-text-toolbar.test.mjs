@@ -47,6 +47,16 @@ for (const engine of engines) {
       }
     });
 
+    test('on a phone the tools take three rows below the styles, large enough to touch', async () => {
+      await page.setViewportSize({ width: 390, height: 900 });
+      await openEditor(page, '<p>one</p>');
+      const tools = await page.locator('.df-rte__toolbar button[data-tool]').evaluateAll((found) =>
+        found.map((entry) => entry.getBoundingClientRect()).map(({ top, width, height }) => [Math.round(top), width >= 40 && height >= 40]));
+      await page.setViewportSize({ width: 1280, height: 900 });
+      assert.ok(new Set(tools.map(([top]) => top)).size <= 3, JSON.stringify(tools));
+      assert.ok(tools.every(([, large]) => large));
+    });
+
     test('a quote is one of the styles, and another style ends it', async () => {
       await openEditor(page, '<p>one</p><p>two</p>');
       await caretIn('p');
