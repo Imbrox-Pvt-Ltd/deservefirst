@@ -113,6 +113,10 @@ test('an address in another language goes there and back as well', { skip }, asy
   await rename(blog, 'journal');
   assert.equal(await goes('/blogs/news/story'), '301 /blogs/journal/story');
   assert.equal(await goes('/fr-fr/blogs/nouvelles/histoire'), 200);
+  // An old plain address read in French is one step from the French one.
+  assert.equal(await goes('/fr-fr/blogs/news'), '301 /fr-fr/blogs/nouvelles');
+  assert.equal(await goes('/fr-fr/blogs/news/story'), '301 /fr-fr/blogs/nouvelles/histoire');
+  assert.equal(await goes('/fr-fr/blogs/news/story?from=mail'), '301 /fr-fr/blogs/nouvelles/histoire?from=mail');
 });
 
 test('seven hundred posts move in one step, drafts included', { skip }, async (t) => {

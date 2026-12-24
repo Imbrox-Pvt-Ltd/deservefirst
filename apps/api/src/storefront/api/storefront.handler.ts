@@ -701,6 +701,44 @@ function surfaceOf(store: ResolvedStore): StorefrontSurface {
   return store.surface ?? FULL_SURFACE;
 }
 
+/** A record with an address of its own in each language. */
+interface AddressedRecord {
+  /**
+   * What comes before the handle in this record's address, per language.
+   *
+   * A function rather than a string because an article's address is
+   * `/blogs/{blog}/{post}`: the segment in front of the post handle contains
+   * a second record's handle, and since Batch 63 that one translates too
+   * (**B62-004**). Every other entity answers the same path in every
+   * language, so its function ignores the argument.
+   */
+  basePathIn(locale: string): string;
+  readonly sourceHandle: string;
+  readonly handles: Readonly<Record<string, string>>;
+}
+
+/** The one address of a record in a language, or null when it is the one asked for. */
+function movedPathIn(addressed: AddressedRecord, match: RouteMatch, locale: string): string | null {
+  /**
+   * The base path can move even when the record's own handle has not —
+   * a post under a blog whose handle was translated (**B62-004**) — so
+   * both halves are compared against what was asked for.
+   */
+  const base = addressed.basePathIn(locale);
+  // A blog narrowed to a tag moves with its blog and stays narrowed.
+  const tagged =
+    match.pageType === 'blog' && match.tags?.length ? `/tagged/${match.tags.join('+')}` : '';
+  /**
+   * Only an ARTICLE spells a parent in its own address. A product reached
+   * through a collection also carries `parentHandle`, and its canonical
+   * path deliberately drops it (`/products/{handle}`) — reading that as a
+   * base here would 301 every `/collections/x/products/y` in the shop.
+   */
+  const askedBase = match.pageType === 'article' ? `/blogs/${match.parentHandle}` : base;
+  const canonical = `${base}/${addressed.handles[locale] ?? addressed.sourceHandle}`;
+  return canonical === `${askedBase}/${match.handle}` ? null : `${canonical}${tagged}`;
+}
+
 /** The same, as the areas a link must not lead into. */
 function missingFrom(surface: StorefrontSurface): {
   catalog: boolean;
@@ -1796,6 +1834,10 @@ export class StorefrontHandler {
       }
     }
 
+    if (destination !== null && localised === null && route.prefix !== '') {
+      destination = await this.spelledIn(store, destination, route);
+    }
+
     if (destination !== null) {
       return {
         status: 301,
@@ -2420,27 +2462,9 @@ export class StorefrontHandler {
      * quietly acquiring two indexable copies of everything in it.
      */
     if (prefix !== '' && addressed) {
-      const here = addressed.handles[locale];
-      /**
-       * The base path can move even when the record's own handle has not —
-       * a post under a blog whose handle was translated (**B62-004**) — so
-       * both halves are compared against what was asked for.
-       */
-      const base = addressed.basePathIn(locale);
-      // A blog narrowed to a tag moves with its blog and stays narrowed.
-      const tagged =
-        match.pageType === 'blog' && match.tags?.length ? `/tagged/${match.tags.join('+')}` : '';
-      /**
-       * Only an ARTICLE spells a parent in its own address. A product reached
-       * through a collection also carries `parentHandle`, and its canonical
-       * path deliberately drops it (`/products/{handle}`) — reading that as a
-       * base here would 301 every `/collections/x/products/y` in the shop.
-       */
-      const askedBase = match.pageType === 'article' ? `/blogs/${match.parentHandle}` : base;
-      const asked = `${askedBase}/${match.handle}`;
-      const canonical = `${base}/${here ?? addressed.sourceHandle}`;
-      if (canonical !== asked) {
-        const moved = asSent(`${prefix}${canonical}${tagged}`);
+      const canonical = movedPathIn(addressed, match, locale);
+      if (canonical !== null) {
+        const moved = asSent(`${prefix}${canonical}`);
         return {
           status: 301,
           headers: {
@@ -2872,6 +2896,21 @@ export class StorefrontHandler {
   }
 
   /**
+   * Where a merchant's rule leads, as the reader's language spells it, so an
+   * old address takes one step and not a second one onto the translated handle.
+   */
+  private async spelledIn(store: ResolvedStore, address: string, route: LocaleRoute): Promise<string> {
+    const target = URL.canParse(address, 'http://store.invalid') ? new URL(address, 'http://store.invalid') : null;
+    if (target?.origin !== 'http://store.invalid') return address;
+    const match = matchRoute(target.pathname);
+    // What the page itself would leave out of the address stays its own business.
+    if (match.format || (match.tags && match.pageType !== 'blog')) return address;
+    const addressed = await this.addressedRecord(store, match, route.locale, await this.languagesOf(store));
+    const moved = addressed && movedPathIn(addressed, match, route.locale);
+    return moved === null ? address : `${asSent(moved)}${target.search}${target.hash}`;
+  }
+
+  /**
    * The record this URL addresses and what it is called in every language.
    *
    * Five page types have a translated address — a product since Batch 58, a
@@ -2894,20 +2933,7 @@ export class StorefrontHandler {
     match: RouteMatch,
     locale: string,
     languages: StoreLanguages,
-  ): Promise<{
-    /**
-     * What comes before the handle in this record's address, per language.
-     *
-     * A function rather than a string because an article's address is
-     * `/blogs/{blog}/{post}`: the segment in front of the post handle contains
-     * a second record's handle, and since Batch 63 that one translates too
-     * (**B62-004**). Every other entity answers the same path in every
-     * language, so its function ignores the argument.
-     */
-    basePathIn(locale: string): string;
-    readonly sourceHandle: string;
-    readonly handles: Readonly<Record<string, string>>;
-  } | null> {
+  ): Promise<AddressedRecord | null> {
     if (!match.handle || languages.locales.length <= 1) return null;
 
     if (match.pageType === 'product') {
