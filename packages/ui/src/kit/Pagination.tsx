@@ -41,13 +41,10 @@ export function Pagination({ hasPrevious, hasNext, onPrevious, onNext, label }: 
           disabled={!hasPrevious}
           onClick={onPrevious}
           accessibilityLabel={t('kit.pagination.previous')}
-        >
-          ‹
-        </Button>
+          icon="chevron-left"
+        />
         {label ? <span>{label}</span> : null}
-        <Button size="slim" disabled={!hasNext} onClick={onNext} accessibilityLabel={t('kit.pagination.next')}>
-          ›
-        </Button>
+        <Button size="slim" disabled={!hasNext} onClick={onNext} accessibilityLabel={t('kit.pagination.next')} icon="chevron-right" />
       </InlineStack>
     </nav>
   );

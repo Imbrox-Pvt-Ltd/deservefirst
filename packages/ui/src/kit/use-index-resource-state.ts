@@ -63,10 +63,13 @@ export function useIndexResourceState(
     [ids],
   );
 
+  /** A row that is no longer shown is not picked, or an action would reach what nobody sees. */
+  const present = useMemo(() => selected.filter((id) => ids.includes(id)), [selected, ids]);
+
   const clearSelection = useCallback(() => {
     setSelected([]);
     setAllSelected(false);
   }, []);
 
-  return { selectedResources: selected, allResourcesSelected: allSelected, handleSelectionChange, clearSelection };
+  return { selectedResources: present, allResourcesSelected: allSelected, handleSelectionChange, clearSelection };
 }
