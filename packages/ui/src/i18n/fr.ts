@@ -337,6 +337,12 @@ export const FR: Catalogue = {
   'access.done.open': 'Votre boutique est ouverte.',
   'access.done.private': 'Votre boutique est privée.',
   'access.done.removePassword': 'Le mot de passe a été supprimé.',
+  'storeLanguage.title':
+    'Langue de votre site : {language}',
+  'storeLanguage.body':
+    'Ses dates et les mots de son thème sont dans cette langue. Vos textes restent tels que vous les écrivez.',
+  'storeLanguage.change':
+    'Changer la langue',
   'access.banner.title': 'Votre boutique est privée',
   'access.banner.password': 'Les visiteurs ont besoin du mot de passe pour la voir.',
   'access.banner.noPassword': 'Personne ne peut encore la visiter.',

@@ -449,6 +449,12 @@ export const EN: Catalogue = {
   'access.done.open': 'Your store is open.',
   'access.done.private': 'Your store is private.',
   'access.done.removePassword': 'The password was removed.',
+  'storeLanguage.title':
+    'Your site is in {language}',
+  'storeLanguage.body':
+    'Its dates and the words of its theme are in this language. What you write stays as you write it.',
+  'storeLanguage.change':
+    'Change the language',
   'access.banner.title': 'Your store is private',
   'access.banner.password': 'Visitors need the password to see it.',
   'access.banner.noPassword': 'Nobody can visit it yet.',

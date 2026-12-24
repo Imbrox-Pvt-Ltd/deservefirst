@@ -240,3 +240,21 @@ describe('access to a client’s store', { concurrency: 1 }, () => {
     }
   });
 });
+
+describe('the first language of a store', { concurrency: 1 }, () => {
+  test('is the one its owner signed up in, English for one there is not, and can be changed', async (t) => {
+    if (!api) return t.skip();
+    // What the sign-up sends; Spanish is refused there, and the account stays English.
+    for (const [spoken, saved, starts] of [['en', 200, 'en-US'], ['fr', 200, 'fr-FR'], ['es', 422, 'en-US']]) {
+      const person = await signUp(`speaks-${spoken}`);
+      assert.equal((await person('PATCH', '/auth/me', { locale: spoken })).status, saved);
+      const made = await person('POST', '/stores', { name: 'Notes', handle: `notes-${spoken}-${run}`, type: 'live' });
+      assert.equal(made.status, 201, JSON.stringify(made));
+      assert.equal((await person('POST', '/auth/switch-store', { storeId: made.data.id })).status, 200);
+      const profile = async () => (await person('GET', '/auth/store-profile')).data;
+      assert.equal((await profile()).defaultLocale, starts, spoken);
+      assert.equal((await person('PATCH', '/auth/store-profile', { defaultLocale: 'de-DE' })).status, 200);
+      assert.equal((await profile()).defaultLocale, 'de-DE');
+    }
+  });
+});
