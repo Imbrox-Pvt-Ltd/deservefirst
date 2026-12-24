@@ -528,7 +528,7 @@ export const FR: Catalogue = {
    * citer à la personne qui administre les rôles (**B58-005**).
    */
   'access.denied.permissionMissing':
-    'Votre rôle n’inclut pas {permission}. Demandez à la personne qui gère les rôles de cette boutique de l’ajouter.',
+    'Votre rôle n’inclut pas « {permission} ». Demandez à la personne qui gère les rôles de cette boutique de l’ajouter.',
   'access.denied.supportPermissionMissing':
     'Cette session d’assistance a été ouverte sans {permission} : elle ne peut pas faire cela.',
   'access.denied.supportSessionExpired':
@@ -1037,7 +1037,8 @@ export const FR: Catalogue = {
   'organization.invitations.title': 'Invitations',
   'organization.invitations.send': 'Envoyer l’invitation',
   'organization.invitations.email': 'Adresse e-mail',
-  'organization.missing.title': 'Ce qui n’existe pas encore',
+  'organization.missing.title':
+    'Politique de sécurité',
   'organization.save': 'Enregistrer',
   'organization.counts.stores.many': '{count} boutiques',
   'organization.counts.people.one': '1 personne',
@@ -2401,7 +2402,6 @@ export const FR: Catalogue = {
     'Vider ce champ retire la politique de votre site.',
   'settings.policies.save': 'Enregistrer',
 
-  'organization.noEntity': 'Aucune entité',
 
   // Partenaire — Versements
   'payouts.title': 'Versements',
@@ -2426,7 +2426,7 @@ export const FR: Catalogue = {
   'team.role.admin': 'Administrateur',
   'team.role.member': 'Membre',
   'team.role.owner.means': 'Tout, y compris qui travaille ici',
-  'team.role.admin.means': 'Le travail client, et les demandes d’accès aux marchands',
+  'team.role.admin.means': 'Le travail client, et la création de boutiques',
   'team.role.member.means': 'Lecture seule dans chaque boutique cliente',
   'team.owner.transfer': 'Transférez la propriété pour changer',
   'team.remove': 'Retirer',
@@ -2662,9 +2662,9 @@ export const FR: Catalogue = {
 
   // Organisation — entités juridiques
   'organization.entities.description':
-    'Les entreprises juridiques sous lesquelles cette organisation opère. Une boutique appartient à l’une d’elles, ce qui détermine qui facture un client et où la taxe est due.',
+    'Les entreprises derrière cette organisation. Simple registre pour l’instant : une boutique ne peut pas encore y être rattachée.',
   'organization.entities.empty':
-    'Aucune entité enregistrée. Les boutiques d’ici ne sont pas encore rattachées à une entreprise juridique.',
+    'Aucune entreprise enregistrée.',
   'organization.entities.failed': 'Impossible d’ajouter cette entreprise.',
   'organization.entities.save': 'Ajouter l’entreprise',
   'organization.entities.cancel': 'Annuler',
@@ -2678,12 +2678,12 @@ export const FR: Catalogue = {
   'organization.entities.tax.help':
     'Facultatif. Une entreprise qui ne s’est pas encore immatriculée est un état valide.',
   'organization.entities.taxOnFile': 'Numéro fiscal enregistré',
-  'organization.entities.invoiceHelp': 'Ce qui apparaît sur les factures.',
+  'organization.entities.invoiceHelp':
+    'Le nom sous lequel elle est immatriculée.',
   /** Une entité est féminine, un produit est masculin — d’où « Archivée » ici. */
   'organization.entities.archived': 'Archivée',
   'organization.entities.archive': 'Archiver',
   'organization.entities.restore': 'Restaurer',
-  'organization.entities.none': 'Aucune entité',
 
   // Organisation — les personnes qui y ont un accès
   'organization.users.hidden': 'Votre accès ne permet pas de voir qui d’autre y a accès.',
@@ -2718,13 +2718,14 @@ export const FR: Catalogue = {
 
   // Organisation — ce qui n’existe pas encore
   'organization.missing.body':
-    'La politique de sécurité de l’organisation — durée des sessions, exigences de double authentification, règles d’adresses IP — ne fait pas partie de cette installation.',
+    'La durée des sessions, la double authentification obligatoire et les règles d’adresses IP ne peuvent pas encore être définies pour une organisation.',
 
   // Organisation — rôles
   'organization.roles.description':
     'Ce qu’un collègue peut faire. Les rôles intégrés ne peuvent pas être modifiés ; créez le vôtre pour quelque chose de plus restreint.',
   /** `{permissions}` et `{people}` sont des nombres, jamais des mots. */
-  'organization.roles.summary': '{permissions} permissions · {people} titulaires',
+  'organization.roles.summary':
+    'Permissions : {permissions} · Personnes : {people}',
   'organization.roles.name': 'Nom du rôle',
   'organization.roles.choose': 'Choisissez ce que ce rôle permet de faire.',
   'organization.roles.notYours': 'vous ne l’avez pas vous-même',
@@ -3356,7 +3357,8 @@ export const FR: Catalogue = {
   'platform.userStatus.invited': 'Invité',
   'platform.userStatus.suspended': 'Suspendu',
   'platform.userStatus.closed': 'Fermé',
-  'platform.membershipStatus.pending': 'Invité',
+  'platform.membershipStatus.pending':
+    'Invitation en attente',
   'platform.membershipStatus.undelivered': 'Invitation non remise',
   'platform.membershipStatus.revoked': 'Retiré',
   'platform.domainStatus.verified': 'Vérifié',
@@ -3456,6 +3458,7 @@ export const FR: Catalogue = {
   'auth.signup.partner.sub': 'Votre compte vous permettra de devenir partenaire de {brand}.',
   'auth.invitedOnly.title': 'Les comptes se font sur invitation',
   'auth.invitedOnly.body': 'Vous ne pouvez pas vous inscrire ici de vous-même. Si quelqu’un vous a invité, ouvrez le lien de l’e-mail reçu. Si vous avez déjà un compte, connectez-vous.',
+  'auth.invitedOnly.who': 'Pas encore d’invitation ? Demandez-en une à une personne qui gère les utilisateurs d’une boutique ou d’une organisation sur {brand}.',
   'auth.invitedOnly.note': 'Les nouveaux comptes se font sur invitation. Si vous avez été invité, ouvrez d’abord le lien reçu par e-mail.',
   'store.start.post': 'Écrire un article de blog',
   'store.start.page': 'Créer une page',
@@ -3773,7 +3776,8 @@ export const FR: Catalogue = {
   'platform.picker.more': 'Afficher plus de boutiques',
   'platform.picker.results': 'Boutiques trouvées',
   'platform.picker.add': 'Trouver une boutique à ajouter',
-  'platform.picker.add.help': 'Recherchez par nom ou par identifiant.',
+  'platform.picker.add.help':
+    'Recherchez par nom de boutique, par identifiant ou par organisation.',
   'platform.picker.add.action': 'Ajouter',
   'platform.picker.add.name': 'Ajouter {name}',
   'platform.picker.listed': 'Sur la liste',
@@ -4073,7 +4077,8 @@ export const FR: Catalogue = {
   'permission.stores.create': 'Créer des boutiques',
   'permission.organization.manage': 'Gérer l’organisation',
   'permission.organization.roles.manage': 'Gérer les rôles',
-  'permission.organization.security.manage': 'Gérer la politique de sécurité',
+  'permission.organization.security.manage':
+    'Gérer la politique de sécurité (pas encore disponible)',
   'permission.stores.close': 'Suspendre et fermer des boutiques',
   'permission.stores.transfer': 'Transférer des boutiques',
   'permission.store.staff.manage': 'Gérer l’équipe de cette boutique',
@@ -4118,7 +4123,8 @@ export const FR: Catalogue = {
   'permission.store.billing.approve': 'Approuver les frais d’applications',
   'permission.store.billing.read': 'Voir les frais d’applications',
   'role.system.organization-owner': 'Propriétaire de l’organisation',
-  'role.system.store-administrator': 'Administrateur de la boutique',
+  'role.system.store-administrator':
+    'Administrateur de la boutique (intégré)',
   'role.system.staff': 'Équipe',
   'organization.roles.hidden.one': 'Ce rôle a aussi 1 permission pour une fonction désactivée. Elle est conservée à l’enregistrement.',
   'organization.roles.hidden.many': 'Ce rôle a aussi {count} permissions pour des fonctions désactivées. Elles sont conservées à l’enregistrement.',

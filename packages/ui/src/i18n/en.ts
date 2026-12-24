@@ -564,7 +564,7 @@ export const EN: Catalogue = {
   'error.load': 'Could not load {resource}.',
   'error.notFound': 'Could not find {resource}.',
   'error.notFound.body':
-    'Nothing at that address exists in this store. It may belong to another store in your organisation.',
+    'Nothing at that address exists in this store. It may belong to another store in your organization.',
   'session.unreadable': 'This page could not be opened',
   'error.resource.session': 'your account',
   'error.resource.partners': 'your partner accounts',
@@ -637,7 +637,7 @@ export const EN: Catalogue = {
   'error.resource.menus': 'menus',
   'error.resource.messages': 'messages',
   'error.resource.orders': 'orders',
-  'error.resource.organisation': 'this organisation',
+  'error.resource.organisation': 'this organization',
   'error.resource.page': 'this page',
   'error.resource.pages': 'pages',
   'error.resource.partnerCatalogs': 'partner catalogs',
@@ -676,7 +676,7 @@ export const EN: Catalogue = {
    * only useful half of the message.
    */
   'access.denied.permissionMissing':
-    'Your role does not include {permission}. Ask whoever manages roles in this store to add it.',
+    'Your role does not include “{permission}”. Ask whoever manages roles in this store to add it.',
   'access.denied.supportPermissionMissing':
     'This support session was issued without {permission}, so it cannot do this.',
   'access.denied.supportSessionExpired':
@@ -905,7 +905,7 @@ export const EN: Catalogue = {
   'company.theirReference': 'Their reference: {reference}',
   'page.newOfType': 'New {name}',
   'page.search.results.sub': 'Results for “{term}”',
-  'page.partnerSearch.sub': 'Stores, apps and catalogs this organisation can see',
+  'page.partnerSearch.sub': 'Stores, apps and catalogs this organization can see',
   'order.section.payment': 'Payment',
   'order.section.customer': 'Customer',
   'order.section.shippingAddress': 'Shipping address',
@@ -958,7 +958,7 @@ export const EN: Catalogue = {
   'page.security.sub': 'How you sign in to your account.',
   'page.apps.sub': 'What this app is, and what it is doing',
   'page.catalogs.sub':
-    'Sets of products this organisation offers to the merchants it works with',
+    'Sets of products this organization offers to the merchants it works with',
   'page.partnerCatalogs.sub':
     'Sets of products the agencies you work with have published to this store',
   'page.developerStores.sub':
@@ -1453,21 +1453,22 @@ export const EN: Catalogue = {
   'organization.subtitle': 'The business these stores trade under',
   'organization.error.title': 'That did not save',
   'organization.name': 'Organization name',
-  'organization.name.help': 'What staff see above every store in this organisation.',
+  'organization.name.help': 'What staff see above every store in this organization.',
   'organization.readOnly': 'Your seat can see this but not change it.',
   'organization.save': 'Save',
   'organization.counts.stores.one': '1 store',
   'organization.counts.stores.many': '{count} stores',
   'organization.counts.people.one': '1 person',
   'organization.counts.people.many': '{count} people',
-  'organization.rename.failed': 'Could not rename this organisation.',
+  'organization.rename.failed': 'Could not rename this organization.',
   'organization.entities.description':
-    'The legal companies this organisation trades as. A store belongs to one of them, which is what decides who invoices a customer and where tax is owed.',
+    'The legal companies behind this organization. This is a record for now: a store cannot be linked to one yet.',
   'organization.entities.failed': 'Could not add that company.',
   'organization.failed': 'That did not work.',
 
   'organization.entities.title': 'Business entities',
-  'organization.entities.empty': 'No entities recorded. Stores here are not attached to a legal company yet.',
+  'organization.entities.empty':
+    'No company recorded yet.',
   'organization.entities.add': 'Add a company',
   'organization.entities.save': 'Add company',
   'organization.entities.cancel': 'Cancel',
@@ -1478,7 +1479,8 @@ export const EN: Catalogue = {
   'organization.entities.tax': 'Tax registration',
   'organization.entities.tax.help': 'Optional. A company that has not registered yet is a real state.',
   'organization.entities.taxOnFile': 'Tax ID on file',
-  'organization.entities.invoiceHelp': 'What appears on invoices.',
+  'organization.entities.invoiceHelp':
+    'The name it is registered under.',
   'organization.entities.archived': 'Archived',
   'organization.entities.archive': 'Archive',
   'organization.entities.restore': 'Restore',
@@ -1487,7 +1489,6 @@ export const EN: Catalogue = {
   'organization.users.title': 'Users',
   'organization.users.hidden': 'Your seat cannot see who else has access.',
   'organization.users.noRole': 'No role',
-  'organization.entities.none': 'No entity',
 
   'organization.invitations.title': 'Invitations',
   'organization.invitations.description':
@@ -1508,16 +1509,18 @@ export const EN: Catalogue = {
   'organization.invitations.withdraw': 'Withdraw',
   'organization.invitations.invitedBy': 'invited by {name}',
 
-  'organization.missing.title': 'What is not here yet',
+  'organization.missing.title':
+    'Security policy',
   'organization.missing.body':
-    'The organisation security policy — session length, two-factor requirements, IP rules — is not part of this install.',
+    'Session length, two-factor requirements and IP rules cannot be set for an organization yet.',
 
   // Organization — roles
   'organization.roles.title': 'Roles',
   'organization.roles.description':
     'What a colleague can do. Built-in roles cannot be changed; write your own for anything narrower.',
   'organization.roles.builtIn': 'Built in',
-  'organization.roles.summary': '{permissions} permissions · {people} holding it',
+  'organization.roles.summary':
+    'Permissions: {permissions} · People: {people}',
   'organization.roles.name': 'Role name',
   'organization.roles.choose': 'Choose what this role can do.',
   'organization.roles.notYours': 'you do not have this yourself',
@@ -1844,9 +1847,6 @@ export const EN: Catalogue = {
     'Lowercase letters, digits and hyphens. This is the store’s URL.',
   'partnerStores.ask.title':
     'Working with clients',
-
-  // Partner · apps. The client secret line matters most: it is shown once and
-  // a partner who dismisses it unsaved has to register the app again.
   'partnerStores.ask.notOffered':
     'Working in a client’s store, and handing a store over to a client, are not available yet. Your own stores are not affected.',
   'partnerStores.status.notUsable':
@@ -1855,6 +1855,9 @@ export const EN: Catalogue = {
     'The store approved you, but partners cannot enter a client’s store yet.',
   'partnerStores.reach.noSeat':
     'You have no access to this store. Its owner can give it to you.',
+
+  // Partner · apps. The client secret line matters most: it is shown once and
+  // a partner who dismisses it unsaved has to register the app again.
   'partnerApps.title': 'Apps',
   'partnerApps.empty.title': 'No apps yet',
   'partnerApps.empty.body':
@@ -2334,7 +2337,7 @@ export const EN: Catalogue = {
   'themes.editor.unknownSetting.lead': 'This theme uses a',
   'themes.editor.unknownSetting.tail':
     'setting, which this editor shows as plain text for now.',
-  'themes.partner.subtitle': 'Themes this organisation offers to merchants',
+  'themes.partner.subtitle': 'Themes this organization offers to merchants',
   'themes.partner.empty.title': 'No theme listings',
   'themes.partner.empty.body':
     'Theme listing is not part of this install yet. Nothing has been submitted, and there is no review queue for it to sit in.',
@@ -2843,7 +2846,6 @@ export const EN: Catalogue = {
   'settings.policies.save': 'Save',
 
   // The two residuals the analyst named.
-  'organization.noEntity': 'No entity',
 
   // Partner — Payouts. A shell, and the copy is the product: no money moves
   // in this install, so the screen says so rather than offering a button.
@@ -2851,7 +2853,7 @@ export const EN: Catalogue = {
   'payouts.subtitle': 'Earnings from referrals, and how they are paid out',
   'payouts.empty.title': 'No payouts yet',
   'payouts.empty.body':
-    'Payouts appear here when referral earnings are recorded. Nothing has been earned by this organisation, so there is nothing owed.',
+    'Payouts appear here when referral earnings are recorded. Nothing has been earned by this organization, so there is nothing owed.',
   'payouts.method.title': 'Payout method',
   'payouts.method.body':
     'Not configured. This install has no settlement provider, so there is no account for money to arrive in and no schedule to show you.',
@@ -2869,7 +2871,7 @@ export const EN: Catalogue = {
   'team.role.admin': 'Admin',
   'team.role.member': 'Member',
   'team.role.owner.means': 'Everything, including who works here',
-  'team.role.admin.means': 'Client work, and asking merchants for access',
+  'team.role.admin.means': 'Client work, and creating stores',
   'team.role.member.means': 'Read-only in every client store',
   'team.owner.transfer': 'Transfer ownership to change',
   'team.remove': 'Remove',
@@ -3196,7 +3198,7 @@ export const EN: Catalogue = {
   'invitation.organization.unnamed': 'your organization',
   // The stand-in when an organisation has no name yet — a FALLBACK, which is
   // the shape **B73-004** named and this is its last instance under `app/`.
-  'partners.organization.unnamed': 'This organisation',
+  'partners.organization.unnamed': 'This organization',
   // Same shape on the partner home: the heading names the organisation, and
   // this is what it says on the day the `/partners` read fails.
   'partners.overview.unnamed': 'Overview',
@@ -3210,8 +3212,7 @@ export const EN: Catalogue = {
    * `products.status.*` for the product status select, `products.archive.action`
    * for Archive, `page.visibility.publish` for Publish, `nav.partner.*` for the
    * partner overview destinations, `nav.section.apps` / `page.scopeRequests` /
-   * `page.apiExplorer` / `page.modules` for the operator rail, and
-   * `stores.type.clientTransfer` for the developer-stores tab.
+   * `page.apiExplorer` / `page.modules` for the operator rail.
    */
   'company.terms.dueOnReceipt': 'Due on receipt',
   'company.terms.net15': 'Net 15',
@@ -3389,7 +3390,8 @@ export const EN: Catalogue = {
   'setup.writePage.description': 'The page people read to find out who you are.',
   'setup.writePost.label': 'Write your first blog post',
   'setup.writePost.description': 'Posts are what bring readers back to your site.',
-  'access.notHere.title': '{title} is not available for this store',
+  'access.notHere.title':
+    'Not available for this store: {title}',
   'access.notHere.untitled': 'This page',
   'access.notHere.body': 'This feature is not turned on for this store. Your data is safe, and the page will work again if the feature is turned on.',
   'access.notHere.home': 'Go to Home',
@@ -3568,7 +3570,8 @@ export const EN: Catalogue = {
   'platform.userStatus.invited': 'Invited',
   'platform.userStatus.suspended': 'Suspended',
   'platform.userStatus.closed': 'Closed',
-  'platform.membershipStatus.pending': 'Invited',
+  'platform.membershipStatus.pending':
+    'Invitation pending',
   'platform.membershipStatus.undelivered': 'Invitation not delivered',
   'platform.membershipStatus.revoked': 'Removed',
   'platform.domainStatus.verified': 'Verified',
@@ -3666,6 +3669,7 @@ export const EN: Catalogue = {
   'auth.signup.partner.sub': 'Your account will allow you to partner with {brand}.',
   'auth.invitedOnly.title': 'Accounts are by invitation',
   'auth.invitedOnly.body': 'You cannot sign up here on your own. If somebody invited you, open the link in the email they sent. If you already have an account, log in.',
+  'auth.invitedOnly.who': 'No invitation yet? Ask somebody who manages the users of a store or an organization on {brand} to invite you.',
   'auth.invitedOnly.note': 'New accounts are by invitation. If you were invited, open the link in that email first.',
   'store.start.post': 'Write a blog post',
   'store.start.page': 'Build a page',
@@ -3980,7 +3984,8 @@ export const EN: Catalogue = {
   'platform.picker.more': 'Show more stores',
   'platform.picker.results': 'Stores found',
   'platform.picker.add': 'Find a store to add',
-  'platform.picker.add.help': 'Search by name or handle.',
+  'platform.picker.add.help':
+    'Search by store name, handle or organization.',
   'platform.picker.add.action': 'Add',
   'platform.picker.add.name': 'Add {name}',
   'platform.picker.listed': 'On the list',
@@ -4265,7 +4270,8 @@ export const EN: Catalogue = {
   'permission.stores.create': 'Create stores',
   'permission.organization.manage': 'Manage the organization',
   'permission.organization.roles.manage': 'Manage roles',
-  'permission.organization.security.manage': 'Manage the security policy',
+  'permission.organization.security.manage':
+    'Manage the security policy (not available yet)',
   'permission.stores.close': 'Pause and close stores',
   'permission.stores.transfer': 'Transfer stores',
   'permission.store.staff.manage': 'Manage staff on this store',
@@ -4310,7 +4316,8 @@ export const EN: Catalogue = {
   'permission.store.billing.approve': 'Approve app charges',
   'permission.store.billing.read': 'View app charges',
   'role.system.organization-owner': 'Organization owner',
-  'role.system.store-administrator': 'Store administrator',
+  'role.system.store-administrator':
+    'Store administrator (built in)',
   'role.system.staff': 'Staff',
   'organization.roles.hidden.one': 'This role also has 1 permission for a feature that is switched off. It is kept when you save.',
   'organization.roles.hidden.many': 'This role also has {count} permissions for features that are switched off. They are kept when you save.',

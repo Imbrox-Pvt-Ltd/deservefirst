@@ -30,6 +30,7 @@ import {
   scalar,
 } from '../../core/query';
 import type { RoleSummary } from '../application/role-service';
+import { presetOf } from '../domain/store-access';
 import type { VerificationToken } from '../domain/verification';
 
 export class SqlInvitationRepository {
@@ -140,6 +141,7 @@ export class SqlInvitationRepository {
       .select(
         col('r.id'),
         col('r.name'),
+        col('r.handle'),
         col('r.description'),
         col('r.permissions'),
         col('r.system'),
@@ -173,6 +175,7 @@ export class SqlInvitationRepository {
         permissions: Array.isArray(parsed) ? parsed.map((entry) => String(entry)) : [],
         system: Number(row.system ?? 0) === 1,
         memberCount: Number(row.member_count ?? 0),
+        preset: presetOf(row.handle, name),
       });
     }
     return roles;
