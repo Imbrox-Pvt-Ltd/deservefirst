@@ -273,7 +273,6 @@ export const FR: Catalogue = {
   'preferences.save': 'Enregistrer',
   'preferences.cancel': 'Annuler',
   'preferences.count': '{used} caractères utilisés sur {max}',
-  'preferences.home.heading': 'Page d’accueil dans les résultats de recherche',
   'preferences.home.help':
     'Ce qu’un moteur de recherche peut afficher pour votre page d’accueil. Laissez le titre vide pour utiliser le nom de la boutique.',
   'preferences.home.title': 'Titre de la page d’accueil',
@@ -1465,7 +1464,6 @@ export const FR: Catalogue = {
   'collection.untitled': 'Collection sans titre',
 
   // --- theme library and editor (lane themes)
-  'themes.library.subtitle': 'Votre thème en ligne et les brouillons sur lesquels vous travaillez.',
   'themes.library.drafts': 'Thèmes en brouillon',
   'themes.library.draft': 'Brouillon',
   'themes.library.noDrafts': 'Aucun thème en brouillon. Dupliquez votre thème en ligne pour essayer des modifications sans les montrer aux visiteurs.',
@@ -1492,7 +1490,6 @@ export const FR: Catalogue = {
   'themes.library.duplicated': '{name} a été ajouté à vos thèmes en brouillon.',
   'themes.library.deleted': '{name} a été supprimé.',
   'themes.library.working': 'En cours…',
-  'themes.upload.title': 'Importer un thème',
   'themes.upload.body': 'Choisissez un fichier ZIP de moins de 50 Mo. Décompressé, il peut contenir 100 Mo et 5 000 fichiers, d’au plus 20 Mo chacun. Le thème est vérifié, puis ajouté à vos brouillons. Les visiteurs ne voient rien avant sa publication.',
   'themes.upload.choose': 'Importer un fichier ZIP',
   'themes.upload.sending': 'Envoi… {percent} %',
@@ -1543,7 +1540,6 @@ export const FR: Catalogue = {
   'themes.editor.type.password': 'Mot de passe',
   'themes.editor.type.notFound': 'Page 404',
   'themes.editor.previewing': 'Aperçu de',
-  'themes.editor.desktop': 'Aperçu ordinateur',
   'themes.editor.mobile': 'Aperçu mobile',
   'themes.editor.desktop.short': 'Ordinateur',
   'themes.editor.mobile.short': 'Mobile',
@@ -1560,11 +1556,8 @@ export const FR: Catalogue = {
   'themes.editor.noThemeSettings': 'Ce thème n’a pas de paramètres.',
   'themes.editor.addSectionTo': 'Ajouter une section',
   'themes.editor.addBlockTo': 'Ajouter un bloc',
-  'themes.editor.moveSectionUp': 'Monter {name}',
-  'themes.editor.moveSectionDown': 'Descendre {name}',
   'themes.editor.hide': 'Masquer {name}',
   'themes.editor.show': 'Afficher {name}',
-  'themes.editor.duplicateSection': 'Dupliquer la section',
   'themes.editor.removeSection': 'Supprimer la section',
   'themes.editor.removeBlockLong': 'Supprimer le bloc',
   'themes.editor.noSettings': 'Il n’y a rien à configurer ici.',

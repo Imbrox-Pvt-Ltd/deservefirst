@@ -386,7 +386,6 @@ export const EN: Catalogue = {
   'preferences.save': 'Save',
   'preferences.cancel': 'Cancel',
   'preferences.count': '{used} of {max} characters used',
-  'preferences.home.heading': 'Home page search listing',
   'preferences.home.help':
     'What a search engine can show for your home page. Leave the title blank to use your store name.',
   'preferences.home.title': 'Home page title',
@@ -2200,7 +2199,6 @@ export const EN: Catalogue = {
   'request.status.cancelled': 'cancelled',
 
   // --- theme library and editor (lane themes)
-  'themes.library.subtitle': 'Your live theme and the drafts you are working on.',
   'themes.library.drafts': 'Draft themes',
   'themes.library.draft': 'Draft',
   'themes.library.noDrafts': 'No draft themes. Duplicate your live theme to try changes without showing them to visitors.',
@@ -2227,7 +2225,6 @@ export const EN: Catalogue = {
   'themes.library.duplicated': '{name} was added to your draft themes.',
   'themes.library.deleted': '{name} was deleted.',
   'themes.library.working': 'Working…',
-  'themes.upload.title': 'Upload a theme',
   'themes.upload.body': 'Choose a ZIP file smaller than 50 MB. Unpacked, it may hold 100 MB and 5,000 files, none over 20 MB. The theme is checked, then added to your drafts. Visitors see nothing until you publish it.',
   'themes.upload.choose': 'Upload ZIP file',
   'themes.upload.sending': 'Uploading… {percent}%',
@@ -2278,7 +2275,6 @@ export const EN: Catalogue = {
   'themes.editor.type.password': 'Password',
   'themes.editor.type.notFound': '404 page',
   'themes.editor.previewing': 'Previewing',
-  'themes.editor.desktop': 'Desktop preview',
   'themes.editor.mobile': 'Mobile preview',
   'themes.editor.desktop.short': 'Desktop',
   'themes.editor.mobile.short': 'Mobile',
@@ -2295,11 +2291,8 @@ export const EN: Catalogue = {
   'themes.editor.noThemeSettings': 'This theme has no settings.',
   'themes.editor.addSectionTo': 'Add section',
   'themes.editor.addBlockTo': 'Add block',
-  'themes.editor.moveSectionUp': 'Move {name} up',
-  'themes.editor.moveSectionDown': 'Move {name} down',
   'themes.editor.hide': 'Hide {name}',
   'themes.editor.show': 'Show {name}',
-  'themes.editor.duplicateSection': 'Duplicate section',
   'themes.editor.removeSection': 'Remove section',
   'themes.editor.removeBlockLong': 'Remove block',
   'themes.editor.noSettings': 'There is nothing to configure here.',

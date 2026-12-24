@@ -42,6 +42,7 @@ import { uploadThemeArchive } from '../lib/upload-file';
 import { ActionMenu } from './theme-editor/ActionMenu';
 import { Glyph } from './theme-editor/glyphs';
 import { BrokenFiles } from './theme-editor/BrokenFiles';
+import { ThemePicture } from './ThemePicture';
 import { ThemeRenderProblems, type ThemeRenderProblem } from './ThemeRenderProblems';
 import { useStoreTime } from './StoreTime';
 import { useFormWork } from './platform/use-form-work';
@@ -212,26 +213,29 @@ export function ThemeLibrary({ handle, themes, problems = [], storeUrl, privateS
     return (
       <Card key={theme.id}>
         <InlineStack align="space-between" blockAlign="center" gap="300">
-          <BlockStack gap="100">
-            <InlineStack gap="200" blockAlign="center">
-              <Text as="h3" variant="headingMd" breakWord>
-                {theme.name}
-              </Text>
-              <Badge tone={isLive ? 'success' : undefined}>
-                {t(isLive ? 'themes.live' : 'themes.library.draft')}
-              </Badge>
-            </InlineStack>
-            {isLive && storeUrl ? (
-              <Link url={storeUrl} external>
-                {new URL(storeUrl).host}
-              </Link>
-            ) : null}
-            {theme.updatedAt ? (
-              <Text as="p" tone="subdued" variant="bodySm">
-                {t('themes.library.savedAt', { date: when(theme.updatedAt, { withTime: true }) })}
-              </Text>
-            ) : null}
-          </BlockStack>
+          <InlineStack gap="400" blockAlign="center">
+            {isLive ? <ThemePicture themeId={theme.id} /> : null}
+            <BlockStack gap="100">
+              <InlineStack gap="200" blockAlign="center">
+                <Text as="h3" variant="headingMd" breakWord>
+                  {theme.name}
+                </Text>
+                <Badge tone={isLive ? 'success' : undefined}>
+                  {t(isLive ? 'themes.live' : 'themes.library.draft')}
+                </Badge>
+              </InlineStack>
+              {isLive && storeUrl ? (
+                <Link url={storeUrl} external>
+                  {new URL(storeUrl).host}
+                </Link>
+              ) : null}
+              {theme.updatedAt ? (
+                <Text as="p" tone="subdued" variant="bodySm">
+                  {t('themes.library.savedAt', { date: when(theme.updatedAt, { withTime: true }) })}
+                </Text>
+              ) : null}
+            </BlockStack>
+          </InlineStack>
 
           <InlineStack gap="200" blockAlign="center">
             <ActionMenu
