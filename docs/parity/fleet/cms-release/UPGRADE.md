@@ -239,7 +239,9 @@ the API. A machine used for development now has to say so: `run dev` does.
   reaches it. A write from a page at any other address is refused. If saving
   fails, look for `Refused a POST` in the admin's log.
 - **Everybody signs in once more**, because the session cookie has a new name
-  (`__Host-df_session`). Browsers accept it over HTTPS only, or on `localhost`.
+  (`__Host-df_session`). Browsers accept it over HTTPS only. Most also accept it
+  on `http://localhost`; Safari does not, and there signing in returns to the
+  first screen without a message. Try the admin in another browser, or over HTTPS.
 - **The proxy.** Set `TRUSTED_PROXIES` to the addresses the proxy and the admin
   connect from, for the API and the admin alike. All on one machine:
   `TRUSTED_PROXIES=127.0.0.1`. Elsewhere, name each one, or a range that holds

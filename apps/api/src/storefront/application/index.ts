@@ -33,3 +33,4 @@ export * from './render-limit-page';
 export * from './theme-checks';
 export * from './foreign-names';
 export * from './contact-notice';
+export * from './shared-drawings';

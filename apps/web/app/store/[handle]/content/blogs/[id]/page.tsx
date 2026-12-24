@@ -11,7 +11,7 @@ import { BlogDetail } from '../../../../../../components/BlogDetail';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import type { BlogRecord } from '../../../../../../lib/content-admin';
-import { allBlogs, alternateTemplates, contentRights, customFields } from '../../../../../../lib/content-admin-read';
+import { allBlogs, alternateTemplates, contentRights, customFields, postsIn } from '../../../../../../lib/content-admin-read';
 import type { PageSeoDto, ProductTranslationsDto } from '../../../../../../lib/types';
 
 export default async function BlogDetailPage({
@@ -35,12 +35,13 @@ export default async function BlogDetailPage({
       .then((result) => result.data)
       .catch(() => null);
 
-    const [seo, templates, blogs, rights, fields] = await Promise.all([
+    const [seo, templates, blogs, rights, fields, postCount] = await Promise.all([
       apiFetch<PageSeoDto>(`/content/blogs/${id}/seo`).then((r) => r.data).catch(() => null),
       alternateTemplates('blog'),
       allBlogs(),
       contentRights(),
       customFields('blog', id),
+      postsIn(id),
     ]);
 
     return (
@@ -51,6 +52,7 @@ export default async function BlogDetailPage({
         seo={seo}
         templates={templates}
         others={blogs.filter((blog) => blog.id !== id)}
+        postCount={postCount}
         translations={translations}
         rights={rights}
         fields={fields}

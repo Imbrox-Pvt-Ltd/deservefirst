@@ -197,7 +197,7 @@ test('a page is right on the very next visit after a change', { skip }, async ()
   assert.deepEqual((await texts()).slice(0, 3).map(({ status }) => status), [404, 404, 404]);
 });
 
-test('a long list is read a page at a time, and a page past the end is missing', { skip }, async () => {
+test('a long list is read a page at a time, and a page past the end says so', { skip }, async () => {
   const type = await typeOf(`many_${run}`, 'Many', { name: 'single_line_text' }, { order: 'name' });
   const { address } = type.settings;
   for (let n = 10; n < 24; n += 1) await entryOf(type, { name: `Number ${n}` });
@@ -207,8 +207,16 @@ test('a long list is read a page at a time, and a page past the end is missing',
   const second = await visit(`/pages/${address}?page=2`);
   assert.match(second.body, /Number 23/);
   assert.doesNotMatch(second.body, /Number 21/);
-  // The theme decides how many are on a page, so only one past every entry is certainly missing.
-  assert.equal((await visit(`/pages/${address}?page=15`)).status, 404);
+  const past = await visit(`/pages/${address}?page=3`);
+  assert.equal(past.status, 200);
+  assert.doesNotMatch(past.body, /Number \d/);
+  assert.match(past.body, /There is nothing on this page\./);
+  assert.doesNotMatch(past.body, /Nothing has been published/);
+  assert.ok(past.body.includes(`href="/pages/${address}">Back to the first page<`), past.body.slice(0, 3000));
+  assert.doesNotMatch(past.body, /\?page=/);
+  assert.equal(past.headers['x-robots-tag'], 'noindex, follow');
+  // A number above the count of entries is no different.
+  assert.equal((await visit(`/pages/${address}?page=15`)).status, 200);
 });
 
 test('search and the sitemap name live entries, and a type without pages is in neither', { skip }, async () => {

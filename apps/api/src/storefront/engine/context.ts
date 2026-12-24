@@ -101,6 +101,9 @@ export interface RenderContext {
    * page behind it would be a 404.
    */
   readonly missing?: { readonly catalog?: boolean; readonly accounts?: boolean };
+
+  /** Told of each list `paginate` shows: whether it has the page asked for. */
+  readonly listShown?: (within: boolean) => void;
 }
 
 /**

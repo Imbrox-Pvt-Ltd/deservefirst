@@ -29,9 +29,9 @@ export const onlyLive = (liquid) => `{% if shop.name != 'Preview' %}${liquid}{% 
 export const before = (liquid) => (source) => `${liquid}\n${source}`;
 
 /** The theme every new store starts with, as an archive, with some files changed. */
-export function archive(changes) {
+export function archive(changes, base = 'blog-theme') {
   const folder = mkdtempSync(join(tmpdir(), 'df-runaway-'));
-  cpSync(join(ROOT, 'tools/platform-cli/blog-theme'), join(folder, 'theme'), { recursive: true });
+  cpSync(join(ROOT, `tools/platform-cli/${base}`), join(folder, 'theme'), { recursive: true });
   for (const [path, change] of Object.entries(changes)) {
     const file = join(folder, 'theme', path);
     writeFileSync(file, typeof change === 'function' ? change(readFileSync(file, 'utf8')) : change);
@@ -93,12 +93,12 @@ export async function merchantOf(ask, { storeId, email = 'dev@acme.test', passwo
   await admin('POST', '/auth/login', { rid, email, password });
   if (storeId) await admin('POST', '/auth/switch-store', { storeId });
 
-  const install = (changes) =>
-    admin('POST', '/storefront/editor/themes?name=Mine', archive(changes));
+  const install = (changes, base) =>
+    admin('POST', '/storefront/editor/themes?name=Mine', archive(changes, base));
   const publish = (themeId) => admin('POST', '/storefront/editor/publish', { themeId });
   /** Installs a theme and puts it live. */
-  const wear = async (changes) => {
-    const theme = await install(changes);
+  const wear = async (changes, base) => {
+    const theme = await install(changes, base);
     assert.equal(theme.status, 200, theme.text);
     const live = await publish(theme.data.themeId);
     assert.equal(live.status, 200, live.text);

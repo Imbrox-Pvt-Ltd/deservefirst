@@ -40,6 +40,8 @@ export const FOLIO_SHIPPED = {
     'ca835015f15de5c4ba6c8ff32e8091bcef0b96f9',
     '37131fd780bdec420d817426c55275c07546d973',
     'e2f8cd818dfa4631f33eaf8c34299ae886ad8129',
+    'cf371d3fedfab0453c006332781965edd1ff66b3',
+    'a9181742785de4890880a4f0d62b92939eac681e',
   ],
   'locales/en.default.schema.json': [
     'e114a299cd29d49abdf37ae51efb2cbc7d5de479',
@@ -61,6 +63,8 @@ export const FOLIO_SHIPPED = {
     'fdfc3c6dd699e213f6708624fe4caaf222d6682b',
     'e34e48567b85fa485e95c3a4e5df418bb8a6a45b',
     'c5ca3dfc59e86b7dea5852d2ad6a9db4531b4979',
+    '39988960e2d588bc2ad7bf8b3da556f89fb2e891',
+    'f7962b05ff9d6cac04dcb08de7afa3ece6909cf7',
   ],
   'locales/fr.schema.json': [
     'a53691a527d33560f381a6e9304ec9e023068f58',
@@ -127,12 +131,15 @@ export const FOLIO_SHIPPED = {
     '1a8e2206150fadf21d241294d708021644340fcf',
     'a7d8d25450a58ddadf9bcf771e271eef633acb0e',
     '8840b3ea91272b0141bd7dc43290ba40a603bbf4',
+    '555175a368f42f36d5f16d9ffab174a618748a9f',
   ],
   'sections/main-collection.liquid': [
     '49877bd414dd1ffec1fcc1b921b12e666391063d',
+    '2e1d488ebdd602d479904826b781e0091b17ddbd',
   ],
   'sections/main-entries.liquid': [
     '5bad04ab01027c100c997a85264f762dc4a9500b',
+    'f2763f422b98288c81b16c12b553147fa22cd3fa',
   ],
   'sections/main-entry.liquid': [
     '4670af81a25b1bc3cc5d5644e9767adde78e34ee',
@@ -175,6 +182,8 @@ export const FOLIO_SHIPPED = {
   ],
   'snippets/pagination.liquid': [
     'f6be881752eab7b5c6bc804194481824efc7046f',
+    '82e11c9ece2e608cf3edb4e140f8d1167bd06e37',
+    'e29fb1ca0dbcc080b3db7789a98fa66a8bd955c8',
   ],
   'snippets/post-row.liquid': [
     '32644ee83ffab6d5dce64527fdcdfb2e97f68d9a',

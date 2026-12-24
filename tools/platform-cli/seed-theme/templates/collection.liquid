@@ -15,7 +15,7 @@
       <span class="product-card-price">{{ product.price | money }}</span>
     </li>
   {%- else %}
-    <li class="product-grid-empty">{{ 'collections.empty' | t }}</li>
+    {% unless paginate.current_page > paginate.pages %}<li class="product-grid-empty">{{ 'collections.empty' | t }}</li>{% endunless %}
   {%- endfor %}
 </ul>
 {% render 'pagination', paginate: paginate %}

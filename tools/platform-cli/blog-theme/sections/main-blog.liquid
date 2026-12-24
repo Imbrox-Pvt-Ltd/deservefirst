@@ -22,7 +22,7 @@
     {%- for article in posts %}
       {% render 'post-row', article: article, heading: 'h2', show_excerpt: section.settings.show_excerpt, show_author: section.settings.show_author %}
     {%- else %}
-      <p class="empty">{% if current_tags %}{{ 'blog.empty_tag' | t }}{% else %}{{ 'blog.empty' | t }}{% endif %}</p>
+      {% unless paginate.current_page > paginate.pages %}<p class="empty">{% if current_tags %}{{ 'blog.empty_tag' | t }}{% else %}{{ 'blog.empty' | t }}{% endif %}</p>{% endunless %}
     {%- endfor %}
     {% render 'pagination', paginate: paginate %}
   {% endpaginate %}

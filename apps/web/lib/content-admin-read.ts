@@ -65,6 +65,14 @@ export const usedTags = () => orElse<readonly string[]>('/content/blog_posts/tag
 export const allBlogs = () =>
   orElse<readonly BlogRecord[]>('/content/blogs?limit=250&order=createdAt+asc', []);
 
+/** How many posts a blog has, published or not. Null when that cannot be read. */
+export async function postsIn(blogId: string): Promise<number | null> {
+  const search = new URLSearchParams({ query: `blogId:${blogId}`, limit: '1', total: 'true' });
+  return apiFetch<unknown[]>(`/content/blog_posts?${search.toString()}`)
+    .then(({ meta }) => meta.pagination?.totalCount ?? null)
+    .catch(() => null);
+}
+
 /** A fresh signed link to one record as it was last saved. Throws the refusal. */
 export async function previewUrl(kind: 'pages' | 'blog_posts' | 'metaobjects', id: string): Promise<string> {
   const { data } = await apiFetch<{ url: string }>(`/content/${kind}/${id}/preview-link`, {

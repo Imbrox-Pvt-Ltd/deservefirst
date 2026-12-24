@@ -94,6 +94,9 @@ function installer() {
   };
   const themes = {
     rows: [],
+    async all() {
+      return this.rows;
+    },
     async create(row) {
       this.rows.push(row);
     },
@@ -137,4 +140,16 @@ test('a schema the editor cannot use refuses the upload and stores nothing', asy
 
   assert.equal(versions.written.length, 0, 'nothing is stored when the schema is refused');
   assert.equal(themes.rows.length, 0);
+});
+
+test('a second theme with the same name in its files gets a number', async () => {
+  const { service, themes } = installer();
+  for (let time = 0; time < 3; time++) await service.install(storedZip(validTheme), 'Folio');
+  await service.install(storedZip(validTheme), 'folio');
+  await service.install(storedZip(validTheme), 'x'.repeat(50));
+  await service.install(storedZip(validTheme), 'x'.repeat(50));
+  assert.deepEqual(
+    themes.rows.map(({ name }) => name),
+    ['Folio', 'Folio 2', 'Folio 3', 'folio 4', 'x'.repeat(50), `${'x'.repeat(48)} 2`],
+  );
 });

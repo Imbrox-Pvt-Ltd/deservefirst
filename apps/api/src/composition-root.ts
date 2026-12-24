@@ -1362,6 +1362,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * service counts, so it needs the throw.
    */
   const recordRedirectStrict = async (from: string, to: string): Promise<void> => {
+    // The new address is in use, so a rule of ours that leads away from it is
+    // over. Without this, a second change back to it is refused as a circle.
+    const away = await urlRedirects.findByPath(to);
+    if (away?.bySystem) await urlRedirects.remove(away.id);
     await new RedirectService(urlRedirects, async (type, payload) => {
       await events.emit(type, payload);
     }).create({ from, to, bySystem: true });
@@ -2651,7 +2655,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * read can answer, so the working-out is a class rather than a pure function.
    */
   const entryAddressMoves = new EntryAddressMoves(executor, dialect, async (storeId) => (await localesOf(storeId)).slice(1));
-  const blogAddressMoves = new BlogAddressMoves(executor, dialect, urlRedirects, async (storeId) =>
+  const blogAddressMoves = new BlogAddressMoves(executor, dialect, async (storeId) =>
     (await localesOf(storeId)).slice(1),
   );
   events.subscribe('storefront', CONTENT_EVENTS.blogPostUpdated, async (envelope) => {

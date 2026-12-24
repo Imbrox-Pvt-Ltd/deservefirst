@@ -41,6 +41,7 @@ export function SearchListingCard({
   fallbackDescription,
   descriptionAdvice,
   redirects,
+  redirectNote,
   disabled,
   readOnly = false,
   errorFor,
@@ -59,6 +60,8 @@ export function SearchListingCard({
   fallbackDescription: string;
   descriptionAdvice: number;
   redirects: readonly RedirectChoice[];
+  /** One sentence above the choices, where their labels do not say enough. */
+  redirectNote?: string;
   disabled?: boolean;
   /** The listing as it stands, with nothing offered to change it. */
   readOnly?: boolean;
@@ -164,15 +167,22 @@ export function SearchListingCard({
                   {t('cms.redirect.tooLong', { max: REDIRECT_PATH_LENGTH })}
                 </Text>
               ) : REDIRECT_CHOICE_READY ? (
-                redirects.map((choice) => (
-                  <Checkbox
-                    key={choice.labelKey}
-                    label={t(choice.labelKey, { from: `${path}${savedAddress}` })}
-                    checked={choice.checked}
-                    disabled={disabled}
-                    onChange={choice.onChange}
-                  />
-                ))
+                <>
+                  {redirectNote ? (
+                    <Text as="p" tone="subdued" variant="bodySm">
+                      {redirectNote}
+                    </Text>
+                  ) : null}
+                  {redirects.map((choice) => (
+                    <Checkbox
+                      key={choice.labelKey}
+                      label={t(choice.labelKey, { from: `${path}${savedAddress}` })}
+                      checked={choice.checked}
+                      disabled={disabled}
+                      onChange={choice.onChange}
+                    />
+                  ))}
+                </>
               ) : (
                 <Text as="p" tone="subdued" variant="bodySm">
                   {t('cms.redirect.always', { from: `${path}${savedAddress}` })}

@@ -4225,6 +4225,9 @@ export const EN: Catalogue = {
   'cms.listing.longDescription': 'Search engines may cut a description longer than {max} characters.',
   'cms.redirect.one': 'Redirect {from} to the new address',
   'cms.redirect.posts': 'Redirect the posts under {from} to their new addresses',
+  'cms.redirect.blog': 'While these are ticked, old links to this blog, its feed, its tag pages and its posts lead to the new addresses in every language.',
+  'cms.redirect.blog.one': 'While these are ticked, old links to this blog, its feed, its tag pages and its {count} post lead to the new addresses in every language.',
+  'cms.redirect.blog.many': 'While these are ticked, old links to this blog, its feed, its tag pages and its {count} posts lead to the new addresses in every language.',
   'cms.redirect.always': '{from} will redirect to the new address, so existing links keep working.',
   'cms.tags.label': 'Tags',
   'cms.tags.one': 'Tag',
@@ -4937,6 +4940,7 @@ export const EN: Catalogue = {
   // --- refusals of the blog-only screens, and disconnecting a domain ---
   'seo.error.title': 'That search title is too long. Use {max} characters or fewer.',
   'seo.error.description': 'That search description is too long. Use {max} characters or fewer.',
+  'seo.error.unknownField': 'A search listing has no field “{field}”.',
   'seo.error.canonical': 'A canonical address must be complete, starting with https:// or http://.',
   'security.error.alreadyOn': 'Two-step authentication is already on.',
   'security.error.notOn': 'Two-step authentication is not on.',

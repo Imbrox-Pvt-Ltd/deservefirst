@@ -17,7 +17,7 @@
   {%- endfor %}
 </div>
 {%- else %}
-<p class="article-list-empty">{{ 'entries.empty' | t }}</p>
+{% unless paginate.current_page > paginate.pages %}<p class="article-list-empty">{{ 'entries.empty' | t }}</p>{% endunless %}
 {%- endif %}
 {% render 'pagination', paginate: paginate %}
 {% endpaginate %}

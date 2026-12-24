@@ -78,6 +78,7 @@ export const SHIPPED = {
     'a5ebb97454ac25d323914628c34580155b3be1c4',
     '213a50ce7407a86cb9b8fd6aa8184751aeb1ca93',
     '68f9d7a04684622b6c8abd64ce816b5b2a8e0362',
+    'a5abc9b70d0fd21ba4d408265c1f6292944e86e0',
   ],
   'locales/fr.json': [
     '23479bb80e69c332a846b3691f129fdaf3cbeb6e',
@@ -88,6 +89,7 @@ export const SHIPPED = {
     '4d409cff207a5f06eb93195ce351422900ea317d',
     '85c4ee8fc578f4ba9874c794155e9424fd9a768a',
     'eb0adfe52c2b26b13322c77ad428e2776c63d0bc',
+    'ed005c64c7e2ef2aa52f6665c71281edf85cbd40',
   ],
   'snippets/comments.liquid': [
     '136bdf327e8a70319e8925cb49ad1bd1b9e09470',
@@ -100,6 +102,10 @@ export const SHIPPED = {
   'snippets/form-messages.liquid': [
     'cf88edb105f13b42c9580ddf13d74f4754382be8',
     '83b3f5db564ffc118f54940f752cceee23a26f7c',
+  ],
+  'snippets/pagination.liquid': [
+    '336365d29c1e48bbfc057fb4c5af02e677de2254',
+    '937f216c1380a0868a2713a26b186a0eeeed5350',
   ],
   'snippets/post-card.liquid': ['e58a83d805bad51052e919e35f55621fc55a39aa'],
   'templates/404.liquid': [
@@ -117,6 +123,7 @@ export const SHIPPED = {
     '144aa6ce1b95005bf75d69fe8db332c0bf942bbe',
     '7a8707ace69467ae09dcc0599efab9c54b303cc6',
     '88dad5c0121ecc0af36c2f96b2669e4a265d0f61',
+    '2ac84ff6bafd49b9fb006ae24ace0f857e698dc3',
   ],
   'templates/cart.liquid': [
     'c814074fcebb859a1a1dee67595bf44020dea26e',
@@ -125,6 +132,7 @@ export const SHIPPED = {
   'templates/collection.liquid': [
     'd98aa44df3daa6e56d27171722710349a6ee64da',
     '52b6410c515cb49e695fdfc64e42b038e61c6dff',
+    '6b923159a35948ed6e228ed1e3da471c6c875e52',
   ],
   'templates/index.liquid': [
     '30c75b4c5d5d400a5c273deaedba13cb05d8cad2',
@@ -136,6 +144,9 @@ export const SHIPPED = {
     'd95963d79dc228451012481740bd2154f777905f',
     '1fa25870238dec88f12711a2f479a6e92c42266f',
   ],
+  'templates/metaobject-list.liquid': ['c7f1ce52f5decf72abf31ae5a8e2bf42063b1524'],
+  'templates/metaobject-list/faq.liquid': ['baec222320d19d7ad7a2d8ac7b10a598a626f7fb'],
+  'templates/metaobject-list/testimonial.liquid': ['2add2e01193a4aa958c596fb90e5c38e35c4de86'],
   'templates/page.contact.liquid': ['23430669f8fabb80cc281b3ffe1efb1e73a3d3fb'],
   'templates/page.liquid': [
     'dbd27e3716a05c2f20b1fe384c5a7c3e35062ebf',

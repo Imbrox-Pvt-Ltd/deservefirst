@@ -784,7 +784,12 @@ async function start(): Promise<void> {
         .send(`${shopperMessage(preferredLocale(request.headers['accept-language'] ?? null), 'storefront.form.tooLong')}\n`);
     }
 
+    const left = new AbortController();
+    // Also fires after an answer that was sent whole, which changes nothing by then.
+    reply.raw.once('close', () => left.abort());
+
     const answering = platform.storefront.handle({
+      gone: left.signal,
       host,
       path: url.pathname,
       query: url.search.replace(/^\?/, ''),

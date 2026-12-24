@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { EMPTY_SEO, readSeo, writeSeo } from '../../../dist/core/entity-toolkit/index.js';
+import { seoRoutes } from '../../../dist/core/http/index.js';
 
 const FIELDS = {
   title: 'Linen clothing, made in Portland',
@@ -91,4 +92,27 @@ test('validation runs before the port is touched', async () => {
     (error) => error.status === 422 && error.pointer === 'canonicalUrl',
   );
   assert.equal(rows.rows.size, 0, 'a refused save writes nothing');
+});
+
+test('a save changes the fields it names, and a name nobody knows changes nothing', async () => {
+  const rows = port(['p1', { ...FIELDS, noIndex: true }]);
+  const [, save] = seoRoutes({
+    path: '/pages/:id/seo',
+    readPermission: 'r',
+    writePermission: 'w',
+    load: async () => ({ title: 'Page', description: '', url: '/pages/page' }),
+    read: (_request, id) => rows.get(id),
+    write: async (_request, id, fields) => (await rows.put(id, fields), fields),
+  });
+  const send = (body) => save.handle({ params: { id: 'p1' }, body });
+
+  // 200 and an empty listing, before.
+  await assert.rejects(() => send({ metaTitle: 'New' }), { status: 422, reason: 'seo.error.unknownField', pointer: 'metaTitle' });
+  assert.deepEqual(rows.rows.get('p1'), { ...FIELDS, noIndex: true });
+
+  await send({ title: 'New' });
+  assert.deepEqual(rows.rows.get('p1'), { ...FIELDS, title: 'New', noIndex: true });
+  // What the address itself answered may be sent back whole.
+  await send(await send({ description: ' ', noIndex: false }));
+  assert.deepEqual(rows.rows.get('p1'), { ...FIELDS, title: 'New', description: null });
 });

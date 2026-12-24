@@ -25,6 +25,8 @@
       "home": "Home"
     },
     "pagination": {
+      "nothing": "There is nothing on this page.",
+      "first": "Back to the first page",
       "label": "Pages",
       "previous": "Newer",
       "next": "Older",

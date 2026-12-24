@@ -40,6 +40,7 @@ import {
 } from '../domain';
 import type { ThemeVersionStore } from './publish-service';
 import type { ThemeChecks } from './theme-checks';
+import { THEME_NAME_LIMIT } from './theme-library';
 import { isRead, themeProblems } from './theme-syntax';
 
 export interface InstalledTheme {
@@ -73,12 +74,24 @@ export class ThemeInstallError extends Error {
 }
 
 export interface ThemeInstallRepository {
+  /** The store's themes, for the names that are taken. */
+  all(): Promise<readonly { readonly name: string }[]>;
   /** Records the installed theme. Always unpublished — see below. */
   create(input: {
     readonly id: string;
     readonly name: string;
     readonly versionRef: string;
   }): Promise<void>;
+}
+
+/** `Folio`, or `Folio 2` where there is one: a theme brings its own name, and two alike cannot be told apart. */
+function freeName(wanted: string, taken: readonly string[]): string {
+  const used = new Set(taken.map((name) => name.toLowerCase()));
+  let name = wanted;
+  for (let count = 2; used.has(name.toLowerCase()); count += 1) {
+    name = `${wanted.slice(0, THEME_NAME_LIMIT - ` ${count}`.length).trimEnd()} ${count}`;
+  }
+  return name;
 }
 
 export class ThemeInstallService {
@@ -107,7 +120,7 @@ export class ThemeInstallService {
      * publishing — a merchant installing a theme to look at it must not find
      * they have replaced the storefront their customers are on.
      */
-    const themeName = name?.trim() || read.name;
+    const themeName = freeName(name?.trim() || read.name, (await this.themes.all()).map((theme) => theme.name));
     await this.themes.create({ id: themeId, name: themeName, versionRef });
 
     return { themeId, name: themeName, versionRef, fileCount: files.length, warnings };

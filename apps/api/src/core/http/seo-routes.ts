@@ -61,17 +61,35 @@ const text = (value: unknown): string | null => {
   return trimmed === '' ? null : trimmed;
 };
 
-const fieldsFrom = (body: Readonly<Record<string, unknown>>): SeoFields => ({
-  title: text(body.title),
-  description: text(body.description),
-  canonicalUrl: text(body.canonicalUrl),
-  ogImageUrl: text(body.ogImageUrl),
-  // Absent is false, deliberately: a form that omits the checkbox is a form
-  // that did not tick it, and defaulting to noindex would hide a page nobody
-  // asked to hide.
-  noIndex: body.noIndex === true,
-  noFollow: body.noFollow === true,
-});
+const TEXTS = ['title', 'description', 'canonicalUrl', 'ogImageUrl'] as const;
+const TICKS = ['noIndex', 'noFollow'] as const;
+/** `preview` is ours: whoever sends back what they read has said nothing with it. */
+const KNOWN: ReadonlySet<string> = new Set([...TEXTS, ...TICKS, 'preview']);
+
+/**
+ * What was stored, with the fields that were sent in their place.
+ *
+ * A field left out keeps its value. Taken as empty, a misspelt name answered 200
+ * and cleared the title and description. A name nobody knows is refused.
+ */
+function fieldsFrom(body: Readonly<Record<string, unknown>>, stored: SeoFields): SeoFields {
+  const unknown = Object.keys(body).find((name) => !KNOWN.has(name));
+  if (unknown !== undefined) {
+    throw Object.assign(new Error(`A search listing has no field "${unknown.slice(0, 60)}".`), {
+      status: 422,
+      code: 'validation_failed',
+      pointer: unknown.slice(0, 60),
+      reason: 'seo.error.unknownField',
+      params: { field: unknown.slice(0, 60) },
+    });
+  }
+  const sent = (name: string) => body[name] !== undefined;
+  return {
+    ...stored,
+    ...Object.fromEntries(TEXTS.filter(sent).map((name) => [name, text(body[name])])),
+    ...Object.fromEntries(TICKS.filter(sent).map((name) => [name, body[name] === true])),
+  };
+}
 
 /**
  * The read and the write for one entity's search listing.
@@ -112,7 +130,8 @@ export function seoRoutes(config: SeoRouteConfig): RouteDefinition[] {
       permission: config.writePermission,
       handle: async (request) => {
         const id = request.params.id!;
-        return answer(request, id, await config.write(request, id, fieldsFrom(request.body)));
+        const fields = fieldsFrom(request.body, await config.read(request, id));
+        return answer(request, id, await config.write(request, id, fields));
       },
     },
   ];
