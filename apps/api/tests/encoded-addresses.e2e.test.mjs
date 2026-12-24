@@ -46,7 +46,8 @@ describe('one address, many spellings', { skip: OWN_API_WANTED ? false : `needs 
         host: `127.0.0.1:${api.port}`, connection: 'close', ...headers,
         ...(body ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) } : {}),
       };
-      socket.write(`${method} ${target} HTTP/1.1\r\n${Object.entries(sent).map(([k, v]) => `${k}: ${v}`).join('\r\n')}\r\n\r\n${body}`);
+      // `latin1` leaves each byte of an address as it was given.
+      socket.write(`${method} ${target} HTTP/1.1\r\n${Object.entries(sent).map(([k, v]) => `${k}: ${v}`).join('\r\n')}\r\n\r\n${body}`, 'latin1');
     });
   /** Each session has a budget of its own, so many questions are shared between several. */
   let turn = 0;
@@ -209,6 +210,173 @@ describe('one address, many spellings', { skip: OWN_API_WANTED ? false : `needs 
       assert.equal(other.status, 404, 'a name is an ordinary parameter in the API');
       assert.match(other.body, /"errors"/, 'answered by the route, not by the router');
     }
+  });
+
+  test('an app may do what its scopes say, and nothing in a module that is off, however it asks', async () => {
+    const person = await crowd.signUp('app-spelling');
+    const partner = await person('POST', '/partners', { name: 'App Spelling', type: 'agency' });
+    const back = 'https://app.example.com/back';
+    const made = await person('POST', `/partners/${partner.data.id}/apps`, {
+      name: 'Reader', handle: `reader-${Date.now().toString(36)}`, appUrl: 'https://app.example.com',
+      redirectUris: [back], requestedScopes: ['read_products'], distribution: 'public',
+    });
+    const app = `/partners/${partner.data.id}/apps/${made.data.id}`;
+    const published = await person('PATCH', app, { status: 'published', version: made.data.version });
+    assert.equal(published.status, 200, JSON.stringify(published));
+    const granted = await crowd.ask(wide, 'POST', '/oauth/authorize', {
+      clientId: made.data.clientId, redirectUri: back, scopes: ['read_products'], tokenType: 'offline',
+    });
+    assert.equal(granted.status, 200, JSON.stringify(granted));
+    const exchanged = await fetch(`${api.url}/${V}/oauth/token`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        client_id: made.data.clientId, client_secret: made.data.clientSecret,
+        code: granted.data.code, redirect_uri: granted.data.redirectUri,
+      }),
+    }).then((answer) => answer.json());
+    const bearer = exchanged.access_token;
+    assert.ok(bearer, JSON.stringify(exchanged));
+    const deploy = await person('POST', `${app}/automation-tokens`, { label: 'CI', name: 'CI', capabilities: ['versions.write'] });
+    const automation = JSON.stringify(deploy).match(/dfa_[\w.-]+/)[0];
+
+    const with_ = (token, target, method = 'GET') => asked(target, {
+      method, body: method === 'GET' ? '' : '{}', headers: { cookie: '', authorization: `Bearer ${token}` },
+    });
+    const every = async (token, method, path, verdict) => {
+      for (const target of [`/${V}${path}`, ...spellings(`/${V}${path}`)]) {
+        const answer = await with_(token, target, method);
+        assert.ok(verdict(answer), `${method} ${target}: ${answer.status} ${answer.body.slice(0, 200)}`);
+      }
+    };
+    const refused = ({ status }) => status === 403;
+    await every(bearer, 'GET', '/catalog/products', ({ status }) => status === 200);
+    for (const [method, path] of [
+      ['POST', '/catalog/products'], ['GET', '/content/pages'], ['GET', '/customers/customers'], ['GET', '/files/files'],
+      ['GET', '/partners'], ['GET', `${app}/versions`], ['POST', `${app}/versions`], ['GET', '/platform/jobs'],
+    ]) await every(bearer, method, path, refused);
+    for (const path of ['/catalog/products', '/content/pages', '/partners', '/platform/jobs']) await every(automation, 'GET', path, refused);
+
+    assert.equal(await release('off'), 0);
+    try {
+      const off = ({ status, body }) => status === 403 && !/"data":[[{]/.test(body);
+      await every(bearer, 'GET', '/catalog/products', off);
+      await every(automation, 'POST', `${app}/versions`, off);
+    } finally {
+      assert.equal(await release('public'), 0);
+    }
+    await every(bearer, 'GET', '/catalog/products', ({ status }) => status === 200);
+  });
+
+  describe('a private store', () => {
+    const SECRET = 'quillwort';
+    let owner;
+    let shop;
+    let storeId;
+    let blog;
+    const from = (address, target, cookie = '') => ask(target, { headers: { host: shop, cookie, 'x-forwarded-for': address } });
+    let visitor = 0;
+    const visit = (target, cookie) => from(`198.51.100.${(visitor += 1) % 250}`, target, cookie);
+    const access = async (change) => assert.equal((await owner('PUT', '/storefront/access', change)).status, 200);
+    /** A page and a post with this in their addresses. Answers the handles they got. */
+    const publish = async (handle) => {
+      const about = { title: `Garden ${SECRET}`, handle, body: `<p>${SECRET}</p>` };
+      const page = await owner('POST', '/content/pages', about);
+      assert.equal(page.status, 201, JSON.stringify(page));
+      const live = await owner('POST', `/content/pages/${page.data.id}/status`, { status: 'published', version: page.data.version });
+      assert.equal(live.status, 200, JSON.stringify(live));
+      const post = await owner('POST', '/content/blog_posts', { ...about, blogId: blog.id, status: 'published', tags: ['garden'] });
+      assert.equal(post.status, 201, JSON.stringify(post));
+      return [page.data.handle, post.data.handle];
+    };
+    /** One page asked for in the ways a gate and a router might read differently. */
+    const ways = (path) => {
+      const [address, query] = path.split('?');
+      const tail = query ? `?${query}` : '';
+      const parts = address.split('/').slice(1);
+      return [
+        path, `/%${parts[0].charCodeAt(0).toString(16)}${parts[0].slice(1)}${parts.slice(1).map((part) => `/${part}`).join('')}${tail}`,
+        `/${parts.map(hex).join('/')}${tail}`, address.replaceAll('.', '%2E') + tail, `/${parts.join('%2F')}${tail}`,
+        `/${encodeURIComponent(parts.map(hex).join('/'))}${tail}`, `${address}/${tail}`, `/${path}`, address.toUpperCase() + tail,
+        `/en${path}`, `/x/..${path}`, `/assets/..${path}`, `/assets/%2e%2e${path}`, `/assets/..%2f${path.slice(1)}`,
+        `/password/..${path}`, `/robots.txt/..${path}`, `/robots.txt;${path}`, `${address};x${tail}`,
+        `http://${shop}${path}`, `HTTP://${shop}${path}`, `http://${shop}/${parts.map(hex).join('/')}${tail}`,
+      ];
+    };
+
+    before(async () => {
+      owner = await crowd.signUp('private-spelling');
+      const handle = `sealed-${Date.now().toString(36)}`;
+      shop = `${handle}.localhost:${api.port}`;
+      const store = await owner('POST', '/stores', { name: 'Sealed', handle, type: 'live' });
+      assert.equal(store.status, 201, JSON.stringify(store));
+      storeId = store.data.id;
+      assert.equal((await owner('POST', '/auth/switch-store', { storeId })).status, 200);
+      blog = (await owner('POST', '/content/blogs', { title: 'Journal' })).data;
+      await publish('garden');
+      await access({ password: 'spring-2027' });
+    });
+
+    test('shows a visitor without the password nothing, however it is asked', async () => {
+      const paths = [
+        '/pages/garden', `/blogs/${blog.handle}`, `/blogs/${blog.handle}/garden`, `/blogs/${blog.handle}/tagged/garden`,
+        `/blogs/${blog.handle}.atom`, '/sitemap.xml', '/search?q=garden', '/search/suggest.json?q=garden&resources[type]=page,article',
+      ];
+      await access({ state: 'open' });
+      const shown = [];
+      for (const path of paths) if ((await visit(path)).body.includes(path === '/sitemap.xml' ? '<sitemap' : SECRET)) shown.push(path);
+      assert.deepEqual(shown, paths, 'there is something to hide');
+      await access({ state: 'private' });
+
+      const child = '/sitemap_pages_1.xml';
+      for (const path of [...paths, child, `/${V}/content/pages`, `/${V}/files/files`, `/files/${storeId}/`]) {
+        for (const target of ways(path)) {
+          const answer = await visit(target);
+          assert.ok(!answer.body.includes(SECRET) && !/<(sitemap|url|entry)>|\/pages\/garden</.test(answer.body), `${target}: ${answer.status}`);
+          assert.ok(answer.status !== 200 || /not open|name="password"/i.test(answer.body), `${target}: 200 ${answer.body.slice(0, 200)}`);
+        }
+      }
+      for (const target of [`/${V}/files/files`, ...spellings(`/${V}/files/files`)]) {
+        assert.equal((await asked(target, { headers: { cookie: '' } })).status, 401, target);
+      }
+    });
+
+    test('and an open one counts every search it answers', async () => {
+      await access({ state: 'open' });
+      const kinds = [...new Set([...ways('/search?q=garden'), ...ways('/search/suggest.json?q=garden&resources[type]=page')])];
+      let free = 0;
+      for (const [i, target] of kinds.entries()) {
+        const answers = await Promise.all(Array.from({ length: 60 }, () => from(`203.0.113.${i + 1}`, target)));
+        const found = answers.filter(({ status, body }) => status === 200 && body.includes(SECRET)).length;
+        assert.ok(found <= 45, `${target}: ${found} of 60 searches answered`);
+        if (found > 0) assert.ok(answers.some(({ status }) => status === 429), target);
+        else free += 1;
+      }
+      assert.ok(free < kinds.length, 'some of them are searches');
+    });
+
+    test('names stored in other scripts open, and are hidden, like any other', async (t) => {
+      const stamp = Date.now().toString(36);
+      const records = [];
+      for (const word of ['مقال-جديد', '新しい記事']) {
+        const handle = `${word}-${stamp}`;
+        const stored = await publish(handle);
+        if (!stored.includes(handle)) return t.skip('a handle keeps only a-z here');
+        assert.deepEqual(stored, [handle, handle]);
+        const name = encodeURIComponent(handle);
+        const typed = Buffer.from(handle).toString('latin1'); // Its bytes, as a client that encodes nothing sends them.
+        records.push(...[name, name.toLowerCase(), typed].flatMap((one) => [`/pages/${one}`, `/blogs/${blog.handle}/${one}`, `http://${shop}/pages/${one}`]));
+      }
+      await access({ state: 'open' });
+      for (const target of records) {
+        const answer = await visit(target);
+        assert.ok(answer.status === 200 && answer.body.includes(SECRET), `open ${target}: ${answer.status}`);
+      }
+      await access({ state: 'private' });
+      for (const target of records) {
+        const answer = await visit(target);
+        assert.ok(!answer.body.includes(SECRET), `private ${target}: ${answer.status}`);
+      }
+    });
   });
 
   test('looking for an address is counted, whatever is asked for', async () => {
