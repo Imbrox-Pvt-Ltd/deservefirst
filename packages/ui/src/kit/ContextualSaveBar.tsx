@@ -68,7 +68,9 @@ export function ContextualSaveBar({
         // French needs two lines on a phone; without this the page scrolled sideways.
         style={{ flexWrap: 'wrap', gap: `${SPACE['100']} ${SPACE['600']}` }}
       >
-        <span>{label}</span>
+        <span className="df-savebar__long">{label}</span>
+        {/* The region already carries the whole of it. */}
+        <span className="df-savebar__short" aria-hidden="true">{t('kit.saveBar.short')}</span>
 
         <InlineStack gap="100">
           {discardAction ? (

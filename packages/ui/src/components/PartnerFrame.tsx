@@ -27,6 +27,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { CONTENT_ID, SkipLink } from './SkipLink';
 import { Icon, isIconName } from './icons';
 import { navSectionTitleId } from './rail-sections';
 import { StreamedContent } from './StreamedContent';
@@ -142,6 +143,7 @@ export function PartnerFrame({
 
   return (
     <div className="dfp-shell">
+      <SkipLink />
       <ToastHost />
       <header className="dfp-topbar">
         {/* Sized to the rail so the wordmark and the rail share an edge, which
@@ -348,7 +350,7 @@ export function PartnerFrame({
           ))}
         </nav>
 
-        <main className="dfp-main">
+        <main className="dfp-main" id={CONTENT_ID} tabIndex={-1}>
           <WindowPlaceContext.Provider value={place}>
             <StreamedContent>{children}</StreamedContent>
           </WindowPlaceContext.Provider>

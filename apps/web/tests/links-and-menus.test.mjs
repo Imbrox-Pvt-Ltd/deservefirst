@@ -39,9 +39,15 @@ const hrefs = (markup) => [...markup.matchAll(/<a [^>]*href="([^"]+)"/g)].map(([
 test('every row of the rail is a link to where it goes', () => {
   const [rail, below] = renderToStaticMarkup(frame()).split('<main');
   assert.deepEqual(hrefs(rail), [
-    '/store/shop', '/store/shop/pages', '/store/shop/content/menus', '/store/shop/settings',
+    '#df-content', '/store/shop', '/store/shop/pages', '/store/shop/content/menus', '/store/shop/settings',
   ]);
   assert.deepEqual(hrefs(below), ['/store/shop'], 'Home, in the bar of a phone');
+});
+
+test('the first stop of the Tab key leads past the rail to the page', () => {
+  const markup = renderToStaticMarkup(frame());
+  assert.match(/<(?:a|button|input)\b[^>]*>/.exec(markup)[0], /class="df-skip" href="#df-content"/);
+  assert.match(markup, /<main [^>]*id="df-content" tabindex="-1"/);
 });
 
 test('a list row is a link in its first cell, and settings rows are links', () => {

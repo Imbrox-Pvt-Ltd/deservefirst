@@ -944,9 +944,10 @@ export const FR: Catalogue = {
   'kit.banner.critical': 'Erreur',
   'kit.colon': ' :',
   'kit.about': '{name} : {value}',
+  'kit.saveBar.short': 'Non enregistré',
   'kit.saveBar.unsaved': 'Modifications non enregistrées',
   'kit.save': 'Enregistrer',
-  'kit.discard': 'Annuler les modifications',
+  'kit.discard': 'Ignorer',
   'kit.discard.title': 'Annuler vos modifications ?',
   'kit.discard.body': 'Tout ce que vous avez modifié depuis le dernier enregistrement sera perdu.',
   'kit.discard.confirm': 'Annuler les modifications',
@@ -983,6 +984,7 @@ export const FR: Catalogue = {
   'chrome.alerts.noneUnread': 'Aucune alerte non lue',
   'chrome.alerts.new': 'Non lue',
   'chrome.fold': 'Réduire la navigation',
+  'chrome.skip': 'Aller au contenu',
   'chrome.unfold': 'Agrandir la navigation',
   'chrome.navPhone': 'Raccourcis',
   'chrome.more': 'Plus',
@@ -1183,6 +1185,7 @@ export const FR: Catalogue = {
    * nécessaire, il porte sur un mot fixe (« élément »), pas sur le nom inséré.
    */
   'list.empty': 'La liste des {plural} est vide.',
+  'list.empty.description': 'Vos {plural} apparaîtront ici.',
   'list.empty.filtered': 'Rien dans la liste des {plural} ne correspond à ces filtres.',
   'list.search': 'Rechercher des {plural}',
   'list.filters.add': 'Ajouter un filtre…',

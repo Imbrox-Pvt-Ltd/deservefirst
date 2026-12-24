@@ -74,6 +74,8 @@ export interface PageAction {
 
 export interface PageProps {
   readonly title?: string;
+  /** What the browser tab says when it is not the title: Home greets, its tab says Home. */
+  readonly windowTitle?: string;
   readonly subtitle?: string;
   /** Beside the title — a status badge for the thing being edited. */
   readonly titleMetadata?: ReactNode;
@@ -99,6 +101,9 @@ export interface PageProps {
    * Widens to fill. Off by default: a line of body text past about 90
    * characters is measurably harder to track back from, and most admin screens
    * are text. Tables ask for it.
+   *
+   * It also says the page is a list: with a way back it keeps its own name in
+   * the slim row, where a record puts its name large above its cards.
    */
   readonly fullWidth?: boolean;
   readonly children: ReactNode;
@@ -106,6 +111,7 @@ export interface PageProps {
 
 export function Page({
   title,
+  windowTitle,
   subtitle,
   titleMetadata,
   narrowWidth,
@@ -121,7 +127,7 @@ export function Page({
   const t = useTranslate();
 
   const icon = useContext(SectionIcon);
-  useWindowTitle(title);
+  useWindowTitle(windowTitle ?? title);
   const secondary = Array.isArray(secondaryActions) ? (secondaryActions as readonly PageAction[]) : [];
   const asItem = (action: PageAction): MenuAction => ({
     ...action,
@@ -142,6 +148,8 @@ export function Page({
       {titleMetadata}
     </InlineStack>
   ) : null;
+  /** A list under another screen: back, and its own name, in one slim row. */
+  const slim = Boolean(fullWidth && title);
   const words = subtitle ? (
     <Text as="p" variant="bodyMd" tone="subdued">
       {subtitle}
@@ -158,6 +166,8 @@ export function Page({
               {backAction ? (
                 <a
                   className="df-page__back"
+                  aria-label={slim ? backAction.content ?? t('kit.back') : undefined}
+                  title={slim ? backAction.content ?? t('kit.back') : undefined}
                   href={backAction.url ?? '#'}
                   onClick={
                     backAction.onAction
@@ -171,10 +181,11 @@ export function Page({
                   }
                 >
                   <span className="df-page__round"><Icon name="arrow-left" size={16} /></span>
-                  {icon ? <Icon name={icon} size={18} outline /> : null}
-                  <span className="df-page__crumb">{backAction.content ?? t('kit.back')}</span>
+                  {icon && !slim ? <Icon name={icon} size={18} outline /> : null}
+                  {slim ? null : <span className="df-page__crumb">{backAction.content ?? t('kit.back')}</span>}
                 </a>
-              ) : (
+              ) : null}
+              {backAction && !slim ? null : (
                 <>
                   {icon ? <Icon name={icon} size={18} outline /> : null}
                   {heading}
@@ -215,7 +226,7 @@ export function Page({
       ) : null}
 
       <div className="df-page__body">
-        {backAction && (heading || words) ? (
+        {backAction && !slim && (heading || words) ? (
           <div className="df-page__heading">
             {heading}
             {words}
