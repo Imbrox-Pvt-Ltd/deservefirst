@@ -245,7 +245,7 @@ for (const engine of ENGINES) {
         assert.equal(await shop.index.isWhole(), false);
         await shop.index.build();
         assert.equal(await shop.index.isWhole(), true);
-        await shop.service.deleteDefinition(id, 1);
+        await shop.service.deleteDefinition(id, 1, EDITOR);
         await finish({ kind: 'entry', typeId: id });
         assert.deepEqual([await rowsIn(), await pointsIn()], [[], []]);
         assert.equal(await shop.query.table('content_index_runs').where('scope', id).count(), 0);
