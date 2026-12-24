@@ -20,6 +20,23 @@ import { pipeline } from 'node:stream/promises';
 /** Longer than storing a gigabyte takes once it has all arrived. */
 const SILENCE_MS = 10 * 60 * 1000;
 
+/**
+ * What to say when nobody could tell us whose upload this is: never "signed out",
+ * which would not be true. Asked too often or busy is a pause, and the browser
+ * tries again by itself; anything else is a server that did not answer.
+ */
+export function whenNotKnownWho(error: unknown): { status: number; error: Record<string, unknown> } {
+  const { status, params } = (error ?? {}) as { status?: number; params?: { seconds?: number } };
+  if (status !== 429 && status !== 503) {
+    return {
+      status: 502,
+      error: { code: 'internal_error', detail: 'The upload did not reach the server.', reason: 'files.upload.network' },
+    };
+  }
+  const [code, reason] = status === 429 ? ['rate_limited', 'error.rateLimited'] : ['internal_error', 'error.busy'];
+  return { status, error: { code, detail: 'Try again in a moment.', reason, params: { seconds: params?.seconds ?? 3 } } };
+}
+
 export interface UploadAnswer {
   readonly status: number;
   readonly text: string;

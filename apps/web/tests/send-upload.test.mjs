@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 
-import { sendUpload } from '../lib/send-upload.ts';
+import { sendUpload, whenNotKnownWho } from '../lib/send-upload.ts';
 
 const MB = 1024 * 1024;
 let server;
@@ -85,4 +85,14 @@ test('a refusal half way is the answer, and silence or a lost browser is an erro
   });
   await assert.rejects(sendUpload(target, 'POST', {}, broken), /browser left/);
   await gone;
+});
+
+test('a question about who is asking that was not answered is a pause, never "signed out"', () => {
+  const often = whenNotKnownWho({ status: 429, params: { seconds: 4 } });
+  assert.deepEqual([often.status, often.error.reason, often.error.params], [429, 'error.rateLimited', { seconds: 4 }]);
+  const busy = whenNotKnownWho({ status: 503 });
+  assert.deepEqual([busy.status, busy.error.reason, busy.error.params], [503, 'error.busy', { seconds: 3 }]);
+  for (const other of [{ status: 500 }, new Error('fetch failed'), undefined]) {
+    assert.deepEqual([whenNotKnownWho(other).status, whenNotKnownWho(other).error.reason], [502, 'files.upload.network']);
+  }
 });
