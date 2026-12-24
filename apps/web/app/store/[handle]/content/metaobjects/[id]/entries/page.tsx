@@ -16,6 +16,7 @@ import { keepOpen } from '../../../../../../../lib/keep-open';
 import { storeClock } from '../../../../../../../lib/store-clock';
 import { ownViews, viewActions } from '../../../../../../../lib/saved-views';
 import { listQueryFrom } from '../../../../../../../lib/stores';
+import { entriesOf } from '../../../../../../../lib/view-lists';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../../../../../../lib/types';
 
 const view = (id: string, name: string, query: string, position: number): SavedView => ({
@@ -32,8 +33,7 @@ export default keepOpen(async function EntriesPage({ params, searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle, id } = await params;
-  const viewed = `entries:${id}` as const;
-  const views = [...VIEWS, ...(await ownViews(viewed))];
+  const views = [...VIEWS, ...(await ownViews(entriesOf(id)))];
   const query = listQueryFrom(await searchParams, views);
 
   try {
@@ -57,7 +57,7 @@ export default keepOpen(async function EntriesPage({ params, searchParams }: {
         search={query.toString()}
         list={list}
         views={views}
-        viewActions={viewActions(viewed)}
+        viewActions={viewActions(entriesOf(id))}
         clock={clock}
         now={Date.now()}
         rights={rights}

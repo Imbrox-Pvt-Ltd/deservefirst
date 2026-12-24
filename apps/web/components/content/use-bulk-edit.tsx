@@ -13,7 +13,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition, type ReactNode } from 'react';
 
 import type { CustomFieldType } from '@deservefirst/contracts';
-import { Banner, BlockStack, Modal, Select, Text, useTranslate, type BulkAction } from '@deservefirst/ui';
+import { Banner, BlockStack, Modal, Select, Text, toast, useTranslate, type BulkAction } from '@deservefirst/ui';
 
 import { bulkEdit, type BulkEditRequest } from '../../app/actions/bulk-edit';
 import type { ContentRights } from '../../lib/content-admin';
@@ -32,7 +32,7 @@ export interface EditableField {
 }
 
 type Row = { readonly id: string; readonly version: number };
-type Note = { readonly tone: 'success' | 'warning' | 'critical'; readonly text: string; readonly details: readonly string[] };
+type Note = { readonly tone: 'warning' | 'critical'; readonly text: string; readonly details: readonly string[] };
 
 export function useBulkEdit<T extends Row>({ kind, handle, rows, fields, rights, nameOf }: {
   readonly kind: BulkEditRequest['kind'];
@@ -65,10 +65,10 @@ export function useBulkEdit<T extends Row>({ kind, handle, rows, fields, rights,
         const row = rows.find((candidate) => candidate.id === id);
         return t('kit.about', { name: row ? nameOf(row) : id, value: reason ? t(reason, params) : message });
       });
-      setNote({
-        tone: failed.length === 0 ? 'success' : succeeded.length === 0 ? 'critical' : 'warning',
-        text: t(failed.length === 0 ? 'cms.bulk.done' : 'cms.bulk.partial', { done: succeeded.length, failed: failed.length }),
-        details,
+      const counts = { done: succeeded.length, failed: failed.length };
+      if (failed.length === 0) toast(t('cms.bulk.done', counts));
+      setNote(failed.length === 0 ? null : {
+        tone: succeeded.length === 0 ? 'critical' : 'warning', text: t('cms.bulk.partial', counts), details,
       });
       setRound((current) => current + 1);
       router.refresh();

@@ -169,9 +169,8 @@ export function FieldDefinitionForm({
         setTimeout(() => window.location.reload());
       }}
     >
-      <SettingsCard title={record ? base.name : t('customField.add')}>
+      <SettingsCard>
         <BlockStack gap="400">
-          <Link url={list}>{t(`customField.back.${owner}`)}</Link>
           {held ? (
             <Banner tone="info" title={t('contentType.held.title')}>
               <Text as="p">{t(`content.live.${held}`)}</Text>

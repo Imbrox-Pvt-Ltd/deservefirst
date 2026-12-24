@@ -38,7 +38,7 @@ export function KindSelect({ label, name, value, disabled, helpText, error, onCh
   const listed = kind !== value;
   const about = (words: string) => (name === undefined ? words : t('kit.about', { name, value: words }));
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', flex: '1 1 260px', minWidth: 0 }}>
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'flex-start', minWidth: 0, ...(name === undefined ? {} : { flex: '1 1 260px' }) }}>
       <div style={{ flex: '1 1 150px', minWidth: 0 }}>
         <Select
           label={about(label)}

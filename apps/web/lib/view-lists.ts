@@ -23,6 +23,9 @@ const PATHS = {
 
 export type ViewedList = keyof typeof PATHS | `entries:${string}`;
 
+/** The entries of one content type. */
+export const entriesOf = (type: string): ViewedList => `entries:${type}`;
+
 /** Null for a name that is no list: an action is told it by a browser. */
 export function viewsPath(list: string): string | null {
   if (list.startsWith('entries:')) return `/content/views/entries/${encodeURIComponent(list.slice('entries:'.length))}`;
