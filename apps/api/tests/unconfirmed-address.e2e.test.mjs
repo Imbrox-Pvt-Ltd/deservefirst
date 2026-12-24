@@ -382,12 +382,89 @@ describe('an address somebody else signed up with', { concurrency: 1 }, () => {
 
     const colleague = await signInAsOwner(mate);
     assert.deepEqual(await storeIds(colleague), []);
+    const paused = async (call) => (await call('GET', '/auth/me')).data.accessPaused;
+    assert.deepEqual(await paused(colleague), [{ storeNames: ['kept-invited shop'], ask: [stranger.email] }]);
+    assert.deepEqual(await paused(real), []);
     const { data: waiting } = await real('GET', '/auth/access-review');
     assert.equal(waiting.length, 1, 'only of the company they opened, not of the one that invited them');
     await real('POST', '/auth/access-review', { ids: [waiting[0].id], allow: true });
     assert.deepEqual(await storeIds(colleague), [shop]);
+    assert.deepEqual(await paused(colleague), []);
     assert.equal((await colleague('POST', '/auth/switch-store', { storeId: shop })).status, 200);
     assert.equal((await colleague('GET', '/content/pages')).status, 200, 'with the role they had');
+  });
+
+  test('kept: a partner, an app and an address wait, and each is opened or ended over HTTP', async (t) => {
+    if (!api) return t.skip();
+    for (const allow of [true, false]) {
+      const name = `kept-things-${allow ? 'yes' : 'no'}`;
+      const stranger = await squat(name);
+      const [shop] = await storeIds(stranger.session);
+      const handle = stranger.email.split('@')[0];
+      await stranger.session('POST', '/auth/switch-store', { storeId: shop });
+
+      const agency = await crowd.signUp(`${name}-agency`);
+      const partner = await agency('POST', '/partners', { name: `${name} agency`, payoutCurrency: 'USD' });
+      assert.equal(partner.status, 201, JSON.stringify(partner));
+      const links = `/partners/${partner.data.id}/stores`;
+      const asked = await agency('POST', links, { storeHandle: handle, accessLevel: 'full' });
+      assert.equal(asked.status, 201, JSON.stringify(asked));
+      const granted = await stranger.session('POST', `/auth/partner-access/${asked.data.id}/decide`, { grant: true });
+      assert.equal(granted.status, 200, JSON.stringify(granted));
+
+      const { data: events } = await stranger.session('GET', '/platform/webhook-events');
+      const eventType = events[0].type ?? events[0].key ?? events[0];
+      const hook = await stranger.session('POST', '/platform/webhooks', { eventType, url: `https://${name}.test/hook` });
+      assert.equal(hook.status, 201, JSON.stringify(hook));
+
+      const bearer = `${name}-${Date.now()}`;
+      await pool.query(
+        "INSERT INTO apps (id, handle, name, partner_id, client_id, client_secret_hash, requested_scopes, status) VALUES (?, ?, 'An app', 'p', ?, 'x', '[]', 'draft')",
+        [bearer, bearer, bearer],
+      );
+      await pool.query(
+        "INSERT INTO app_installations (id, app_id, store_id, status, granted_scopes, installed_at) VALUES (UUID(), ?, ?, 'installed', '[\"read_customers\"]', NOW())",
+        [bearer, shop],
+      );
+      await pool.query(
+        "INSERT INTO app_tokens (id, app_id, store_id, token_type, token_hash, scopes) VALUES (UUID(), ?, ?, 'offline', ?, '[\"read_customers\"]')",
+        [bearer, shop, createHash('sha256').update(bearer).digest('hex')],
+      );
+      await pool.query(
+        "INSERT INTO webhook_subscriptions (id, store_id, handle, event_type, url, secret, app_id, status) VALUES (UUID(), ?, UUID(), 'apps.app.installed', 'https://app.test/hook', 'x', ?, 'active')",
+        [shop, bearer],
+      );
+      const byToken = async () =>
+        (await fetch(`${api.url}/2026-01/content/pages`, { headers: { authorization: `Bearer ${bearer}` } })).status;
+      const link = async () => (await agency('GET', links)).data.find((entry) => entry.id === asked.data.id).status;
+      assert.deepEqual([await link(), await byToken()], ['active', 403]);
+
+      assert.equal((await reset(await resetLink(stranger.email), 'keep')).data.toReview, true);
+      assert.deepEqual([await link(), await byToken()], ['paused', 401]);
+      const transferred = await agency('POST', `${links}/${shop}/transfer`);
+      assert.ok(transferred.status >= 400, 'a paused partner cannot move the store on');
+
+      const real = await signInAsOwner(stranger.email);
+      await real('POST', '/auth/switch-store', { storeId: shop });
+      const hooks = async () =>
+        (await real('GET', '/platform/webhooks')).data.map((entry) => [entry.url, entry.status]).sort();
+      assert.deepEqual((await hooks()).map(([, status]) => status), ['paused', 'paused']);
+      const { data: waiting } = await real('GET', '/auth/access-review');
+      // The app's own address is decided with the app, and not asked about twice.
+      assert.deepEqual(waiting.map((entry) => entry.kind).sort(), ['address', 'app', 'partner']);
+
+      const decided = await real('POST', '/auth/access-review', { ids: waiting.map((entry) => entry.id), allow });
+      assert.deepEqual([decided.status, decided.data?.decided], [200, 3], JSON.stringify(decided));
+      assert.deepEqual([await link(), await byToken()], allow ? ['active', 403] : ['revoked', 401]);
+      assert.deepEqual(
+        await hooks(),
+        allow ? [['https://app.test/hook', 'active'], [`https://${name}.test/hook`, 'active']] : [],
+      );
+      const [installation] = await rows('SELECT status FROM app_installations WHERE app_id = ?', [bearer]);
+      const [token] = await rows('SELECT revoked_at FROM app_tokens WHERE app_id = ?', [bearer]);
+      assert.deepEqual([installation.status, token.revoked_at === null], allow ? ['installed', true] : ['uninstalled', false]);
+      assert.equal((await real('GET', '/auth/me')).data.accessToReview, false);
+    }
   });
 
   test('the choice works once: a double click, two tabs and two letters', async (t) => {

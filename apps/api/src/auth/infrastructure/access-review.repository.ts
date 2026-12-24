@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { fullName } from '@deservefirst/contracts';
 
 import { add, as, col, compare, now, type Condition, type Query } from '../../core/query';
-import type { AccessWaiting, WaitingAccess } from '../application/access-review-service';
+import type { AccessWaiting, PausedSeat, WaitingAccess } from '../application/access-review-service';
 import { managesOrganization, managesStore } from '../domain';
 import { heldRoles, textOf } from './held-roles';
 
@@ -251,6 +251,43 @@ export class SqlAccessReview {
       found.push(
         ...addresses.filter((row) => !withApp(row)).map((row) => at('address', row, { name: String(row.url) })),
       );
+    }
+    return found;
+  }
+
+  /** Where this person's own access is paused, and who can open it again. */
+  async pausedSeatsOf(userId: string): Promise<readonly PausedSeat[]> {
+    const paused = await table(this.query, 'memberships', 'm')
+      .select(as(col('m.organization_id'), 'organization_id'), as(col('m.store_id'), 'store_id'), as(col('s.name'), 'name'))
+      .join('stores', compare(col('s.id'), '=', col('m.store_id')), 's')
+      .where('m.user_id', userId)
+      .where('m.status', 'paused')
+      .whereNull('m.deleted_at')
+      .whereNull('s.deleted_at')
+      .orderBy('s.name')
+      .get();
+    const found: PausedSeat[] = [];
+    for (const organizationId of idsOf(paused, 'organization_id')) {
+      const here = paused.filter((row) => row.organization_id === organizationId);
+      const openers = await table(this.query, 'memberships', 'm')
+        .distinct()
+        .select(as(col('u.id'), 'id'), as(col('u.email'), 'email'))
+        .join('users', compare(col('u.id'), '=', col('m.user_id')), 'u')
+        .where('m.organization_id', organizationId)
+        .where('m.status', 'active')
+        .whereNull('m.invited_by')
+        .whereNull('m.deleted_at')
+        .where('u.status', 'active')
+        .get();
+      const ask: string[] = [];
+      for (const opener of openers) {
+        const theirs = (await chargesOf(this.query, String(opener.id))).find(
+          (charge) => charge.organizationId === organizationId,
+        );
+        // Only somebody who is shown the whole of it can open the whole of it.
+        if (theirs && here.every((row) => theirs.stores.has(String(row.store_id)))) ask.push(String(opener.email));
+      }
+      found.push({ storeNames: here.map((row) => String(row.name ?? '')), ask });
     }
     return found;
   }

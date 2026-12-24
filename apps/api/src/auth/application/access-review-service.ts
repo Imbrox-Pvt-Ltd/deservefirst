@@ -28,10 +28,20 @@ export interface WaitingAccess {
   readonly subjectId: string;
 }
 
+/**
+ * A colleague's own paused access. By address and not by name: whoever had
+ * access knew the address already, and a name typed since is the owner's to give.
+ */
+export interface PausedSeat {
+  readonly storeNames: readonly string[];
+  readonly ask: readonly string[];
+}
+
 export type AccessWaiting = Pick<WaitingAccess, 'id' | 'storeId' | 'subjectId'>;
 
 export interface AccessReviewPorts {
   waitingFor(userId: string): Promise<readonly WaitingAccess[]>;
+  pausedSeatsOf(userId: string): Promise<readonly PausedSeat[]>;
   decidePerson(reviewerId: string, entry: AccessWaiting, allow: boolean): Promise<boolean>;
   decideAddress(entry: AccessWaiting, allow: boolean): Promise<boolean>;
   openApp(entry: AccessWaiting): Promise<boolean>;
@@ -52,6 +62,11 @@ export class AccessReviewService {
 
   async isWaiting(userId: string): Promise<boolean> {
     return (await this.ports.waitingFor(userId)).length > 0;
+  }
+
+  /** What a paused colleague is told instead of an error. */
+  pausedFor(userId: string): Promise<readonly PausedSeat[]> {
+    return this.ports.pausedSeatsOf(userId);
   }
 
   /**

@@ -4358,4 +4358,13 @@ export const FR: Catalogue = {
   'access.review.open': 'Vérifier les accès',
   'partnerAccess.status.paused': 'Suspendu',
   'partnerStores.status.paused': 'Suspendu par le propriétaire',
+  'auth.kept.title': 'Vous avez gardé votre compte',
+  'auth.kept.body':
+    'D’autres accès sont en attente. Connectez-vous avec votre nouveau mot de passe pour voir de qui il s’agit et rétablir leur accès.',
+  'auth.kept.go': 'Se connecter et vérifier',
+  'access.paused.title': 'Votre accès est suspendu',
+  'access.paused.ask':
+    'Vous ne pouvez pas ouvrir {stores} pour le moment. {email} peut rétablir votre accès.',
+  'access.paused.owner':
+    'Vous ne pouvez pas ouvrir {stores} pour le moment. Son propriétaire peut rétablir votre accès.',
 };

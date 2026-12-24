@@ -1457,6 +1457,7 @@ async function start(): Promise<void> {
         timeZone: user.timeZone,
         // Others with access wait for this person's word: see `AccessReviewService`.
         accessToReview: await platform.accessReview.isWaiting(user.id),
+        accessPaused: await platform.accessReview.pausedFor(user.id),
       },
       { requestId: context.requestId },
     );

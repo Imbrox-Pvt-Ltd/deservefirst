@@ -4546,4 +4546,11 @@ export const EN: Catalogue = {
   'access.review.open': 'Look at who has access',
   'partnerAccess.status.paused': 'Paused',
   'partnerStores.status.paused': 'Paused by the owner',
+  'auth.kept.title': 'You kept your account',
+  'auth.kept.body':
+    'Others had access to it and are waiting. Sign in with your new password to see who they are and let them back in.',
+  'auth.kept.go': 'Sign in and look',
+  'access.paused.title': 'Your access is paused',
+  'access.paused.ask': 'You cannot open {stores} at the moment. {email} can let you back in.',
+  'access.paused.owner': 'You cannot open {stores} at the moment. Its owner can let you back in.',
 };

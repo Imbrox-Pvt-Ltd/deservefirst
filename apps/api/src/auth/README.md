@@ -80,7 +80,10 @@ links, app installations with their lasting tokens, and webhook addresses.
 Invitations not yet accepted are withdrawn. Otherwise a second account the
 stranger made an owner could put the real owner out before they had signed in.
 The owner lets each back in or ends it at `/account/access`
-(`AccessReviewService`). In a company they only work for, nothing is touched.
+(`AccessReviewService`), and is pointed there before and after signing in. A
+paused person can still sign in, and `/auth/me` names the stores that wait and
+the owner's address (`accessPaused`). In a company the owner only works for,
+nothing is touched.
 
 **Fresh.** A NEW account id takes the address. The earlier account is closed with
 its credentials, and what was made in it stays there and becomes nobody else's.

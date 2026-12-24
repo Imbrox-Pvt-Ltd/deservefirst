@@ -28,8 +28,9 @@ import {
   type AddressChoice as Choice,
   type HeldThings,
 } from '../app/actions/confirm-address';
-import { signInUrl } from '../lib/auth-entry';
+import { SIGN_IN_PATH } from '../lib/auth-entry';
 import { roleLabel } from '../lib/staff-access';
+import { AccountKept } from './auth/AccountKept';
 import { AddressChoice } from './auth/AddressChoice';
 import { PersonNameFields } from './auth/PersonNameFields';
 import { useAuthForm } from './auth/use-auth-form';
@@ -64,6 +65,7 @@ export function AcceptInvitation({
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [choice, setChoice] = useState<Choice | null>(null);
+  const [kept, setKept] = useState(false);
   const [pending, startTransition] = useTransition();
   const form = useAuthForm(() => {
     setPassword('');
@@ -98,11 +100,14 @@ export function AcceptInvitation({
         acceptInvitation({ token, choice, ...(needsPassword ? { password, firstName, lastName } : {}) }),
       );
       if (!joined) return;
-      const next = signInUrl(joined.toReview ? '/account/access' : null);
-      router.replace(
-        email ? `${next}${next.includes('?') ? '&' : '?'}email=${encodeURIComponent(email)}` : next,
-      );
+      if (joined.toReview) {
+        setKept(true);
+        return;
+      }
+      router.replace(email ? `${SIGN_IN_PATH}?email=${encodeURIComponent(email)}` : SIGN_IN_PATH);
     });
+
+  if (kept) return <AccountKept brandName={brandName} email={email} />;
 
   return (
     <AuthShell

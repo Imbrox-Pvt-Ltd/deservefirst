@@ -59,7 +59,8 @@ for (const [what, path, name, props, prepare] of PAGES) {
     assert.deepEqual(radios().map((radio) => radio.checked), [true, false]);
     await send();
     assert.equal(asked[0].body.choice, 'keep');
-    if (name === 'ResetPassword') await act(() => one('Button').onClick());
+    assert.equal(one('AuthShell').title, 'auth.kept.title', 'told at once that others wait');
+    await act(() => one('Button').onClick());
     assert.match(navigations.at(-1).url ?? String(navigations.at(-1)), /returnPath=%2Faccount%2Faccess/);
     await leave();
   });
@@ -95,4 +96,22 @@ test('each waiting access is let in by one press, and ended only after a questio
   assert.deepEqual(asked.at(-1).body, { ids: ['p1'], allow: false });
   assert.ok(all('Banner').some((banner) => banner.children === 'access.review.gone'));
   await leave();
+});
+
+test('a paused colleague is told whom to ask', async () => {
+  const { AccessPausedNotice } = source('components/account/AccessPausedNotice.tsx');
+  const leave = await mount(element(AccessPausedNotice, {
+    paused: [{ storeNames: ['My blog'], ask: ['owner@shop.test'] }, { storeNames: ['Other'], ask: [] }],
+  }));
+  assert.match(text(), /access\.paused\.ask .*owner@shop\.test/);
+  assert.match(text(), /access\.paused\.owner .*Other/);
+  await leave();
+
+  // Opening a store would be refused, so it is not offered.
+  const { NoStores } = source('components/stores/NoStores.tsx');
+  for (const paused of [true, false]) {
+    const close = await mount(element(NoStores, { paused }));
+    assert.equal(all('Button').some((button) => button.url === '/create-store'), !paused);
+    await close();
+  }
 });

@@ -21,7 +21,8 @@ import {
   type AddressChoice as Choice,
   type HeldThings,
 } from '../../app/actions/confirm-address';
-import { signInUrl } from '../../lib/auth-entry';
+import { SIGN_IN_PATH } from '../../lib/auth-entry';
+import { AccountKept } from './AccountKept';
 import { AddressChoice } from './AddressChoice';
 import { useAuthForm } from './use-auth-form';
 
@@ -41,16 +42,17 @@ export function ResetPassword({
   const t = useTranslate();
   const [password, setPassword] = useState('');
   const [choice, setChoice] = useState<Choice | null>(null);
-  /** Where to go on to, once it is done. */
-  const [next, setNext] = useState<string | null>(null);
+  const [done, setDone] = useState<'changed' | 'review' | null>(null);
 
   const form = useAuthForm(() => setPassword(''));
   const { pending, run } = useAction(async () => {
-    const done = await form.ask(() => setNewPassword({ token, password, choice }));
-    if (done) setNext(signInUrl(done.toReview ? '/account/access' : null));
+    const settled = await form.ask(() => setNewPassword({ token, password, choice }));
+    if (settled) setDone(settled.toReview ? 'review' : 'changed');
   });
 
-  if (next) {
+  if (done === 'review') return <AccountKept brandName={BRAND} />;
+
+  if (done) {
     return (
       <AuthShell
         brandName={BRAND}
@@ -58,7 +60,7 @@ export function ResetPassword({
         subtitle="auth.passwordChanged.sub"
         pageNote={t('auth.needHelp.store')}
       >
-        <Button variant="primary" size="large" fullWidth onClick={() => router.push(next)}>
+        <Button variant="primary" size="large" fullWidth onClick={() => router.push(SIGN_IN_PATH)}>
           {t('auth.goToSignIn')}
         </Button>
       </AuthShell>

@@ -2868,6 +2868,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const waitingAccess = new SqlAccessReview(query);
   const accessReview = new AccessReviewService({
     waitingFor: (userId) => waitingAccess.waitingFor(userId),
+    pausedSeatsOf: (userId) => waitingAccess.pausedSeatsOf(userId),
     decidePerson: (reviewer, entry, allow) => waitingAccess.decidePerson(reviewer, entry, allow),
     decideAddress: (entry, allow) => waitingAccess.decideAddress(entry, allow),
     openApp: (entry) => waitingAccess.openApp(entry),
