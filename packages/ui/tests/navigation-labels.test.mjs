@@ -877,6 +877,8 @@ const NOT_COPY_ON_A_SCREEN = new Set([
   'taxSource',
   // Layout the order breakdown uses: `columns="1fr auto"`.
   'columns',
+  // Where typed text is kept on the device: `keep={`menu:${id}`}`.
+  'keep',
 ]);
 
 test('a finished screen declares its words under EVERY name, not just the known ones', () => {
