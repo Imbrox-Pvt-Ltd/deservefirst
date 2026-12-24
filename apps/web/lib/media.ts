@@ -14,6 +14,7 @@ import {
   type StoreModuleAccess,
 } from '@deservefirst/contracts';
 
+import type { FolderDto } from './file-folders';
 import type { FileDto } from './types';
 
 export const USAGE_KINDS = [
@@ -40,6 +41,10 @@ export interface FilePageDto {
   readonly total: number;
   readonly page: number;
   readonly pageSize: number;
+  /** The folders in the open one, or those a search found. */
+  readonly folders: readonly FolderDto[];
+  /** From the library down to the open folder. */
+  readonly path: readonly { readonly id: string; readonly name: string }[];
 }
 
 export interface FileLimitsDto {
@@ -126,6 +131,8 @@ export const ALTS = ['present', 'missing'] as const;
 
 export interface LibraryView {
   readonly status: 'ready' | 'archived';
+  /** The open folder, or '' for the library itself. */
+  readonly folder: string;
   readonly query: string;
   readonly kind: (typeof KINDS)[number] | '';
   readonly size: keyof typeof SIZES | '';
@@ -143,6 +150,7 @@ export function viewFrom(params: Readonly<Record<string, string | string[] | und
     allowed.find((value) => value === text(name)) ?? '';
   return {
     status: text('status') === 'archived' ? 'archived' : 'ready',
+    folder: /^[\w-]{1,64}$/.test(text('folder')) ? text('folder') : '',
     query: text('query').trim(),
     kind: one('kind', KINDS),
     size: one('size', Object.keys(SIZES) as (keyof typeof SIZES)[]),
@@ -158,7 +166,7 @@ export function viewFrom(params: Readonly<Record<string, string | string[] | und
 export function searchOf(view: LibraryView): string {
   const search = new URLSearchParams();
   if (view.status !== 'ready') search.set('status', view.status);
-  for (const name of ['query', 'kind', 'size', 'usedIn', 'alt'] as const) {
+  for (const name of ['folder', 'query', 'kind', 'size', 'usedIn', 'alt'] as const) {
     if (view[name]) search.set(name, view[name]);
   }
   if (view.sort !== 'newest') search.set('sort', view.sort);
@@ -169,7 +177,12 @@ export function searchOf(view: LibraryView): string {
 
 /** The API's query for a view. */
 export function apiSearchOf(view: LibraryView, pageSize?: number): string {
-  const search = new URLSearchParams({ status: view.status, sort: view.sort, page: String(view.page) });
+  const search = new URLSearchParams({
+    folder: view.folder || 'root',
+    status: view.status,
+    sort: view.sort,
+    page: String(view.page),
+  });
   for (const name of ['query', 'kind', 'usedIn', 'alt'] as const) {
     if (view[name]) search.set(name, view[name]);
   }

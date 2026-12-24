@@ -11,6 +11,12 @@ import { passUpload, uploadOutcome } from '../../../lib/pass-upload';
 /** How an upload ended, for a browser whose connection was cut before it heard. */
 export const GET = uploadOutcome;
 
+/** The name and the folder, and nothing else the address may say. */
+function kept(asked: URLSearchParams): string {
+  const folder = asked.get('folder');
+  return new URLSearchParams({ name: asked.get('name') ?? '', ...(folder ? { folder } : {}) }).toString();
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ handle: string }> },
@@ -25,5 +31,5 @@ export async function POST(
         'PUT',
         `/files/files/${encodeURIComponent(replaces)}/content?version=${encodeURIComponent(asked.get('version') ?? '')}`,
       )
-    : passUpload(request, handle, 'POST', `/files/uploads?name=${encodeURIComponent(asked.get('name') ?? '')}`);
+    : passUpload(request, handle, 'POST', `/files/uploads?${kept(asked)}`);
 }

@@ -24,6 +24,8 @@ export const MAX_FILES_AT_ONCE = 200;
 export interface Upload {
   readonly key: number;
   readonly file: File;
+  /** Where it was dropped, whatever is open by the time it is sent. */
+  readonly folder?: string;
   readonly state: 'waiting' | 'sending' | 'checking' | 'held' | 'done' | 'failed';
   readonly progress: number;
   readonly failure?: Omit<MediaFailure, 'ok'>;
@@ -34,6 +36,8 @@ export interface Upload {
 export function useUploads(options: {
   readonly handle: string;
   readonly limits: Pick<FileLimitsDto, 'maxBytes' | 'maxVideoBytes'>;
+  /** The folder that is open, where the files go. */
+  readonly folder?: string;
   /** Called once per file that arrived. */
   readonly onUploaded: (file: FileDto) => void;
 }) {
@@ -57,12 +61,13 @@ export function useUploads(options: {
   useEffect(() => {
     const sending = uploads.filter(({ state }) => state === 'sending' || state === 'checking' || state === 'held').length;
     const waiting = uploads.filter(({ state, key }) => state === 'waiting' && !started.current.has(key));
-    for (const { key, file } of waiting.slice(0, Math.max(0, AT_ONCE - sending))) {
+    for (const { key, file, folder } of waiting.slice(0, Math.max(0, AT_ONCE - sending))) {
       started.current.add(key);
       change(key, { state: 'sending' });
       void uploadFileBytes({
         handle: latest.current.handle,
         file,
+        folder,
         signal: leaving.current?.signal,
         onProgress: (progress) => change(key, { progress, state: progress >= 1 ? 'checking' : 'sending' }),
         onHeld: (held) => change(key, { state: held ? 'held' : 'sending' }),

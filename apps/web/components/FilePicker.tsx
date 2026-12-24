@@ -28,7 +28,7 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 import { useParams } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { browseFiles } from '../app/actions/media-library';
 import {
@@ -46,6 +46,7 @@ import {
   type LibraryView,
 } from '../lib/media';
 import type { FileDto } from '../lib/types';
+import { FolderMark, FolderPath } from './FileFolders';
 import { DropArea, FileThumb, UploadButton, UploadList } from './FileParts';
 import { useUploads } from './use-uploads';
 
@@ -83,6 +84,19 @@ function kindFor(accept: string | undefined): LibraryView['kind'] {
   return kinds.size === 1 && (only === 'image' || only === 'video') ? only : '';
 }
 
+const tile = (picked: boolean): CSSProperties => ({
+  display: 'block',
+  minWidth: 0,
+  padding: 6,
+  font: 'inherit',
+  color: color('text'),
+  overflowWrap: 'anywhere',
+  cursor: 'pointer',
+  borderRadius: RADIUS['300'],
+  border: `2px solid ${picked ? color('text') : 'transparent'}`,
+  background: picked ? color('surfaceSelected') : 'transparent',
+});
+
 export function FilePicker(props: FilePickerProps) {
   // Mounted only while open, so it always opens on a fresh read and no choice
   // left over from last time.
@@ -93,9 +107,10 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
   const t = useTranslate();
   const handle = String(useParams().handle ?? '');
   const [query, setQuery] = useState('');
-  const [asked, setAsked] = useState<{ query: string; page: number; sort: LibraryView['sort'] } & Narrowed>({
+  const [asked, setAsked] = useState<{ query: string; folder: string; page: number; sort: LibraryView['sort'] } & Narrowed>({
     ...EVERY,
     query: '',
+    folder: '',
     page: 1,
     sort: 'newest',
   });
@@ -139,6 +154,7 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
 
   const queue = useUploads({
     handle,
+    folder: asked.folder || undefined,
     limits: loaded?.limits ?? UNKNOWN_LIMITS,
     onUploaded: (file) => {
       if (isAccepted(file.mimeType, accept)) {
@@ -164,6 +180,11 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
   ] as const;
   const applied = filters.filter(({ field }) => asked[field] !== '');
   const narrow = (part: Partial<typeof asked>) => setAsked((current) => ({ ...current, page: 1, ...part }));
+  const openFolder = (id: string | null) => {
+    setQuery('');
+    narrow({ folder: id ?? '', query: '' });
+  };
+  const folders = asked.page === 1 ? (loaded?.page.folders ?? []) : [];
   const files = loaded?.page.items.filter((file) => isAccepted(file.mimeType, accept)) ?? [];
   const pages = loaded ? Math.max(1, Math.ceil(loaded.page.total / loaded.page.pageSize)) : 1;
 
@@ -222,12 +243,13 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
             }}
           />
           <UploadList uploads={queue.uploads} onRetry={queue.retry} onClear={queue.clear} busy={queue.busy} />
+          <FolderPath path={loaded?.page.path ?? []} onOpen={openFolder} />
 
           {loaded === null ? (
             error ? null : (
               <Spinner accessibilityLabel={t('files.loading')} />
             )
-          ) : files.length === 0 ? (
+          ) : files.length + folders.length === 0 ? (
             <Text as="p" tone="subdued">
               {t(asked.query || applied.length > 0 ? 'files.picker.none' : 'files.picker.empty')}
             </Text>
@@ -243,6 +265,25 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
                 gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))',
               }}
             >
+              {folders.map((folder) => (
+                <button key={folder.id} type="button" onClick={() => openFolder(folder.id)} style={tile(false)}>
+                  <span
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      aspectRatio: '1',
+                      borderRadius: RADIUS['200'],
+                      background: color('surfaceSecondary'),
+                    }}
+                  >
+                    <FolderMark size={56} />
+                  </span>
+                  <Text as="span" variant="bodySm">
+                    {folder.name}
+                  </Text>
+                </button>
+              ))}
               {files.map((file) => {
                 const picked = chosen.some(({ id }) => id === file.id);
                 return (
@@ -251,18 +292,7 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
                     type="button"
                     aria-pressed={picked}
                     onClick={() => toggle(file)}
-                    style={{
-                      display: 'block',
-                      minWidth: 0,
-                      padding: 6,
-                      font: 'inherit',
-                      color: color('text'),
-                      overflowWrap: 'anywhere',
-                      cursor: 'pointer',
-                      borderRadius: RADIUS['300'],
-                      border: `2px solid ${picked ? color('text') : 'transparent'}`,
-                      background: picked ? color('surfaceSelected') : 'transparent',
-                    }}
+                    style={tile(picked)}
                   >
                     <FileThumb file={{ ...file, alt: '' }} size="fill" />
                     <Text as="span" variant="bodySm">
