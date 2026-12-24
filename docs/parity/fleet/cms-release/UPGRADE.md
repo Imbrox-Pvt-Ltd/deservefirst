@@ -292,6 +292,30 @@ the API. A machine used for development now has to say so: `run dev` does.
 - **Webhooks** go to public addresses only. One that points at this server or a
   private network, by number or by name, is marked "Given up" after one attempt.
 
+## Required on an existing installation: switch commerce off
+
+This release is for publishing. **On an installation that already has stores, the
+next section is a required step.** The upgrade takes nothing away by itself, so
+until you do it, commerce, apps and the developer tools stay public for every
+store. One known fault comes with them (CMS-287): on a slow machine, a quote can
+be sent although an installed app refused it.
+
+Afterwards, check that it worked:
+
+- **On the Modules screen** (`/platform/modules`), choose "Public" under "Release
+  state". Only Content, Files, Online store, Platform and Identity are left.
+  "Off" lists the others, each with the reason you gave.
+- **One call that must be refused**, with the address of your API, and without
+  signing in:
+
+  ```
+  curl -i http://127.0.0.1:4000/2026-01/functions/points
+  ```
+
+  It has to answer `403` with `access.denied.moduleDisabledPlatform`. A `401`
+  means that the module is still on. A running API notices a change after a few
+  seconds; no restart is needed.
+
 ## Release setup: publishing only
 
 A new install is already set up this way. On an upgraded one, turn commerce, apps
