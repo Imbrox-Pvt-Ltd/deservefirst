@@ -75,22 +75,24 @@ export function EditorBar({
 
       <div>
         <h1 className="df-visually-hidden">{themeName}</h1>
-        <ActionMenu
-          label={t('themes.library.moreFor', { name: themeName })}
-          align="start"
-          plain="words"
-          items={[
-            { content: t('themes.library.preview'), onAction: onPreview },
-            { content: t('themes.keys.title'), onAction: onShortcuts },
-          ]}
-        >
-          <Text as="span" variant="headingSm">
-            {themeName}
-          </Text>
-          <Glyph name="open" />
-        </ActionMenu>
+        <div className="te-bar__theme">
+          <ActionMenu
+            label={t('themes.library.moreFor', { name: themeName })}
+            align="start"
+            plain="words"
+            items={[
+              { content: t('themes.library.preview'), onAction: onPreview },
+              { content: t('themes.keys.title'), onAction: onShortcuts },
+            ]}
+          >
+            <Text as="span" variant="headingSm" truncate>
+              {themeName}
+            </Text>
+            <Glyph name="open" />
+          </ActionMenu>
+        </div>
         <Badge tone={live ? 'success' : undefined}>{t(live ? 'themes.editor.active' : 'themes.library.draft')}</Badge>
-        <div style={{ width: 220 }}>
+        <div style={{ flex: '0 1 220px', minWidth: 120 }}>
           <Select
             size="slim"
             label={t('themes.editor.template')}
