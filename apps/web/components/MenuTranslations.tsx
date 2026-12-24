@@ -54,6 +54,7 @@ export function MenuTranslations({
       readOnly={!canManage}
       languagesUrl={languagesUrl}
       changedOnly
+      keep={`menu:${menu.id}`}
       revision={menu.version}
       labelFor={(field) =>
         field === 'title'

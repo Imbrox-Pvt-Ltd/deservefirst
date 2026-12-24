@@ -74,7 +74,10 @@ class Node extends Emitter {
   /** The kit is stood in for, so there is no control in here to find. */
   querySelector() { return null; }
   querySelectorAll() { return []; }
-  setAttribute() {}
+  setAttribute(name, value) { if (name === 'id') this.id = value; }
+  getElementById(id) {
+    return this.id === id ? this : this.childNodes.reduce((found, node) => found ?? node.getElementById(id), null);
+  }
   removeAttribute() {}
   get textContent() { return this.nodeValue ?? this.childNodes.map((node) => node.textContent).join(''); }
   set textContent(text) {
