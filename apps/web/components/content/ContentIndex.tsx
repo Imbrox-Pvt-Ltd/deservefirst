@@ -150,7 +150,6 @@ export function ContentIndex({
         // Fifty rows would otherwise ask the API for fifty editors nobody opened.
         prefetch={false}
         onClick={(event) => event.stopPropagation()}
-        style={{ color: 'inherit', fontWeight: 600 }}
       >
         {String(row.title)}
       </Link>
