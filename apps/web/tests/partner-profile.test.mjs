@@ -126,6 +126,16 @@ test('the wizard sends every answer, and gives them back when nothing answered',
   assert.match(text(), /cms\.create\.notKnown/, 'it may have been made, so look first');
   assert.equal(labelled('TextField', 'partner.profile.city').value, 'Laval');
 
+  // A refusal opens the step that has its field, and nothing is lost on the way.
+  answer = async () => ({ ok: false, reason: 'partner.error.country', field: 'countryCode' });
+  await submit();
+  assert.equal(labelled('Select', 'createOrg.country').error, 'partner.error.country');
+  assert.equal(labelled('Select', 'createOrg.state').value, 'QC');
+  await submit();
+  assert.equal(labelled('TextField', 'createOrg.businessName').value, 'Atelier');
+  assert.equal(labelled('TextField', 'partner.profile.phone').value, '514 555 0199');
+  assert.equal(one('Checkbox').checked, true);
+
   answer = async () => ({ ok: true, data: { id: 'p9' } });
   await submit();
   assert.ok(navigations.includes('push /partners/p9'));

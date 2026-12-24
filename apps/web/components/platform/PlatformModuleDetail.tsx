@@ -315,7 +315,7 @@ export function PlatformModuleDetail({
       >
         <BlockStack gap="400">
           {notice ? (
-            <div ref={outcome} tabIndex={-1} style={{ outline: 'none' }}>
+            <div ref={outcome} tabIndex={-1}>
               {notice.tone === 'conflict' ? (
                 <Banner
                   tone="critical"
@@ -373,7 +373,7 @@ export function PlatformModuleDetail({
                         </div>
                       ) : null}
                       {blocker ? (
-                        <div ref={blocked} tabIndex={-1} style={{ outline: 'none' }}>
+                        <div ref={blocked} tabIndex={-1}>
                           <Banner
                             tone="critical"
                             title={t('platform.module.blocked')}

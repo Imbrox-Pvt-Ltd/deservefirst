@@ -223,7 +223,7 @@ export function OrganizationDetails({
     >
       <BlockStack gap="400">
         {error ? (
-          <div ref={reason} tabIndex={-1} style={{ outline: 'none' }}>
+          <div ref={reason} tabIndex={-1}>
             <Banner tone="critical" title={t('organization.error.title')} onDismiss={() => setError(null)}>
               <Text as="p">{error}</Text>
             </Banner>
