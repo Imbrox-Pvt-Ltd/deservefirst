@@ -101,6 +101,21 @@ test('a save clears needs-review — the merchant just looked at both', async ()
   );
 });
 
+test('a save that says what it saw changes that row and no other, in one statement', async () => {
+  const saved = await run((repository) => repository.save('prd_1', 'fr-CA', 'title', 'x', 'tr_1'));
+  assert.equal(saved.result, true);
+  assert.equal(saved.seen.length, 1);
+  assert.match(saved.seen[0].sql, /^UPDATE .* SET .*`id` = \?.* WHERE .*`id` = \?/);
+  assert.ok(saved.seen[0].parameters.includes('tr_1'));
+
+  const cleared = await run((repository) => repository.clear('prd_1', 'fr-CA', 'title', 'tr_1'));
+  assert.match(cleared.seen[0].sql, /^DELETE .*`id` = \?/);
+
+  // Nothing was seen: a plain insert, so a row that came meanwhile stops it.
+  const first = await run((repository) => repository.save('prd_1', 'fr-CA', 'title', 'x', null));
+  assert.deepEqual(first.seen.map(({ sql }) => sql.split(' ')[0]), ['INSERT']);
+});
+
 test('marking outdated updates the changed fields in every language', async () => {
   /**
    * Every locale at once, and only the fields that moved. Scoped by owner, so
@@ -133,10 +148,10 @@ test('a stored row is read back as the panel needs it, MySQL’s 1/0 included', 
    */
   const { result } = await run(
     (repository) => repository.forOwner('prd_1', 'fr-CA'),
-    [{ field: 'title', value: 'Chemise en lin', outdated: 1 }],
+    [{ id: 'tr_1', field: 'title', value: 'Chemise en lin', outdated: 1 }],
   );
 
-  assert.deepEqual(result, { title: { value: 'Chemise en lin', outdated: true } });
+  assert.deepEqual(result, { title: { value: 'Chemise en lin', outdated: true, version: 'tr_1' } });
 });
 
 test('the read is scoped to one product and one language', async () => {
