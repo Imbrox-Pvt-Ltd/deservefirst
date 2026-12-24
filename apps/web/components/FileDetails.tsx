@@ -61,7 +61,8 @@ export function FileDetails({
   readonly limits: FileLimitsDto;
   readonly onClose: () => void;
   readonly onChanged: () => void;
-  readonly onDelete: (id: string) => void;
+  /** Absent where a file is edited in passing: it is archived and deleted in Files. */
+  readonly onDelete?: (id: string) => void;
 }) {
   const t = useTranslate();
   const when = useStoreTime();
@@ -269,7 +270,7 @@ export function FileDetails({
                     </Text>
                   )}
                 </div>
-                {canManage ? (
+                {canManage && onDelete ? (
                   <BlockStack gap="200">
                     <InlineStack gap="200">
                       <Button size="slim" disabled={busy !== null} onClick={() => void toggleArchived()}>

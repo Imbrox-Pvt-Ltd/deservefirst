@@ -212,6 +212,11 @@ export const sizePlural = (bytes: number, locale: string) => pluralOf(measured(b
 export const isRaster = (mimeType: string) => /^image\/(png|jpeg|gif|webp)$/.test(mimeType);
 export const isPicture = (mimeType: string) => mimeType.startsWith('image/');
 
+const LIBRARY_ADDRESS = /\/files\/[A-Za-z0-9_-]+\/files\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})-/;
+
+/** The file of a library an address names, or null when it is an address elsewhere. */
+export const libraryFileId = (address: string): string | null => LIBRARY_ADDRESS.exec(address)?.[1] ?? null;
+
 /** A small copy for a tile. A server without an image library sends the original. */
 export function thumbnailOf(file: { url: string; mimeType: string }, width: number): string {
   if (!isRaster(file.mimeType)) return file.url;

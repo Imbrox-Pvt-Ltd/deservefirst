@@ -77,6 +77,27 @@ export async function fileDetail(handle: string, id: string): Promise<MediaResul
   );
 }
 
+/** One file with what this person may change of it. No file when this library has none by that id. */
+export async function fileToEdit(
+  handle: string,
+  id: string,
+): Promise<MediaResult<{ file: FileDetailDto | null; limits: FileLimitsDto; canManage: boolean }>> {
+  return inStore(handle, async () => {
+    const [file, limits, session] = await Promise.all([
+      apiFetch<FileDetailDto>(`/files/files/${encodeURIComponent(id)}`).then(
+        ({ data }) => data,
+        (error: unknown) => {
+          if (error instanceof ApiError && error.status === 404) return null;
+          throw error;
+        },
+      ),
+      apiFetch<FileLimitsDto>('/files/limits'),
+      currentSession(),
+    ]);
+    return { file, limits: limits.data, canManage: (session?.permissions ?? []).includes('files.write') };
+  });
+}
+
 export async function filesUsage(
   handle: string,
   ids: readonly string[],

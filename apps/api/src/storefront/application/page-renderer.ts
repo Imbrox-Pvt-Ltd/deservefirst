@@ -24,6 +24,7 @@ import {
   type PageType,
   type TemplateSection,
 } from '../domain/template-resolution';
+import { themeSettingsSchema } from '../domain/editor-documents';
 import { resolveFontSettings } from '../domain/font-handle';
 import type { ThemeSource } from '../domain/theme-source';
 import { RenderAllocationRefused, RenderBudgetExhausted, compatMap, resolveColorSettings, type ThemeEngine } from '../engine';
@@ -245,7 +246,26 @@ export class PageRenderer {
     return { own, blocks: new Map(section.blocks.map((block, at) => [block, blocks[at]!] as const)) };
   }
 
-  async render(request: PageRequest): Promise<RenderedPage> {
+  /**
+   * The theme's own settings, with its pictures and videos as the files they
+   * name. The schema is only read when a setting holds an address of a file.
+   */
+  private async withThemeFiles(scope: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const settings = scope.settings as Record<string, unknown> | undefined;
+    const holdsFile = Object.values(settings ?? {}).some((value) => typeof value === 'string' && value.includes('/files/'));
+    if (!settings || !holdsFile) return scope;
+    try {
+      const { settings: all } = themeSettingsSchema(await this.source.read('config/settings_schema.json'));
+      const files = await new SettingValues(scope, this.engine.escaped).files(declaredSettings(all), settings);
+      return { ...scope, settings: { ...settings, ...files } };
+    } catch {
+      // A schema nobody can read: the addresses are shown as they were typed.
+      return scope;
+    }
+  }
+
+  async render(asked: PageRequest): Promise<RenderedPage> {
+    const request = { ...asked, scope: await this.withThemeFiles(asked.scope) };
     const available = await this.source.manifest();
     const choice = resolveTemplate(
       { pageType: request.pageType, suffix: request.suffix ?? null, type: request.type ?? null },
@@ -403,7 +423,7 @@ export class PageRenderer {
     const failures: SectionFailure[] = [];
     const html = await this.renderSections(
       [{ id: type, type, settings: {}, blocks: [], disabled: false }],
-      scope,
+      await this.withThemeFiles(scope),
       failures,
     );
 

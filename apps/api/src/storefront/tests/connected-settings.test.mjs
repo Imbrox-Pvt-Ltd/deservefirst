@@ -182,3 +182,55 @@ test('many settings on a page are read together', async () => {
   assert.equal(shown.main.match(/About usFriend/g).length, 25);
   assert.deepEqual(shown.asked.sort(), ['entries', 'names', 'names', 'pages']);
 });
+
+const ID = '0192f0c0-1111-4222-8333-444455556666';
+const OWN = `http://files.test/files/s1/files/${ID}-pic.jpg`;
+const library = (mimeType, more = {}) => ({
+  libraryFiles: async (ids) => ids.filter((id) => id === ID).map((id) => ({
+    id, name: 'pic', src: `/files/s1/files/${id}-pic.jpg?v=2`, mimeType, alt: EVIL, width: 800, height: 600, ...more,
+  })),
+});
+const PICTURE = '{{ section.settings.x.width }}x{{ section.settings.x.height }} {{ section.settings.x.presentation.focal_point }} {{ section.settings.x }}';
+
+test('a picture chosen from Files brings its size, its alternative text and its focal point', async () => {
+  const more = library('image/jpeg', { focalPoint: { x: 20, y: 70 } });
+  assert.equal(await one('image_picker', OWN, PICTURE, { more }), `800x600 20% 70% /files/s1/files/${ID}-pic.jpg?v=2`);
+  const tag = await one('image_picker', OWN, '{{ section.settings.x | image_url: width: 100 | image_tag: alt: section.settings.x.alt }}', { more });
+  assert.match(tag, /src="[^"]*\?v=2&(amp;)?width=100"/);
+  assert.match(tag, /alt="[^"]*&lt;script/);
+  assert.match(await one('image_picker', OWN, PICTURE, { more: library('image/jpeg') }), / 50% 50% /);
+});
+
+test('an address typed by hand is left as it was typed', async () => {
+  for (const address of ['https://cdn.example/a.jpg', '/assets/a.png', `/files/other-store/files/${ID}-pic.jpg`]) {
+    assert.equal(await one('image_picker', address, '{{ section.settings.x }}|{{ section.settings.x.width }}', { more: library('image/jpeg') }), `${address}|`);
+  }
+});
+
+test('a picture that was deleted, or is no picture, is as if none was chosen', async () => {
+  const print = '{% if section.settings.x != blank %}shown{% else %}none{% endif %}';
+  assert.equal(await one('image_picker', OWN, print, { more: library('image/jpeg') }), 'shown');
+  assert.equal(await one('image_picker', OWN, print, { more: { libraryFiles: async () => [] } }), 'none');
+  assert.equal(await one('image_picker', OWN, print, { more: library('application/pdf') }), 'none');
+});
+
+test('a video chosen from Files or taken from a field can be played', async () => {
+  const more = library('video/mp4');
+  const print = '{{ section.settings.x | video_tag: controls: true }}';
+  assert.match(await one('video', OWN, print, { more }), new RegExp(`<video[^>]*controls[^>]*><source src="/files/s1/files/${ID}-pic\\.jpg\\?v=2" type="video/mp4"></video>`));
+  assert.equal(await one('video', 'https://cdn.example/a.mp4', '{{ section.settings.x }}', { more }), 'https://cdn.example/a.mp4');
+  const field = '{{ page.metafields.custom.clip.value }}';
+  const asField = { more, path: '/pages/about', metafields: { custom: { clip: cell(['file_reference', ID], 'clip') } } };
+  assert.match(await one('video', field, print, asField), /<source /);
+  assert.equal(await one('video', field, print, { ...asField, more: library('image/jpeg') }), '');
+});
+
+test('every picture of a page is read in one query', async () => {
+  let queries = 0;
+  const { libraryFiles } = library('image/jpeg');
+  await show({
+    settings: { x: 'image_picker', y: 'image_picker' }, stored: { x: OWN, y: OWN }, section: '{{ section.settings.x.width }}', count: 8,
+    more: { libraryFiles: async (ids) => { queries += 1; return libraryFiles(ids); } },
+  });
+  assert.equal(queries, 1);
+});

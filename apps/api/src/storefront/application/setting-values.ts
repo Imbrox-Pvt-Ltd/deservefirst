@@ -56,6 +56,9 @@ const NAMES: Readonly<Record<string, NamedKind>> = {
   metaobject: 'entry',
   metaobject_list: 'entry',
 };
+
+/** Kinds that hold the address of a file, and what the file must be. */
+const FILES: Readonly<Record<string, 'image' | 'video'>> = { image_picker: 'image', video: 'video' };
 const isListSetting = (type: string): boolean => type.endsWith('_list');
 
 const EMPTY = (type: string): unknown => (isListSetting(type) ? [] : '');
@@ -117,10 +120,33 @@ export class SettingValues {
           const shown = await this.shown(setting, stored[id] as string);
           if (!isBlank(shown)) return [id, shown];
         }
-        return Object.hasOwn(NAMES, type) && Object.hasOwn(plain, id) ? [id, await this.record(setting, plain[id])] : null;
+        if (!Object.hasOwn(plain, id)) return null;
+        if (Object.hasOwn(FILES, type)) return [id, await this.file(FILES[type]!, plain[id])];
+        return Object.hasOwn(NAMES, type) ? [id, await this.record(setting, plain[id])] : null;
       }),
     );
     return { ...plain, ...Object.fromEntries(read.filter((one) => one !== null)) };
+  }
+
+  /** Of the theme's own settings, those that hold a file. */
+  async files(declared: readonly DeclaredSetting[], values: Values): Promise<Record<string, unknown>> {
+    if (!this.records) return {};
+    const held = declared.filter(({ id, type }) => Object.hasOwn(FILES, type) && Object.hasOwn(values, id));
+    return Object.fromEntries(
+      await Promise.all(held.map(async ({ id, type }) => [id, await this.file(FILES[type]!, values[id])] as const)),
+    );
+  }
+
+  /**
+   * The picture or the video at an address, when it is one of this store's own:
+   * a theme then has its size and its alternative text. Any other address is
+   * left as it was typed, and a file that was deleted is as if none was chosen.
+   */
+  private async file(kind: 'image' | 'video', value: unknown): Promise<unknown> {
+    const id = typeof value === 'string' ? this.records!.fileAt(value) : null;
+    if (!id) return value;
+    const file = await this.records!.file(id, kind);
+    return file ? called(file.drop, file.src) : '';
   }
 
   /** What a setting names. A name nobody holds is as if nothing was chosen. */
@@ -180,6 +206,10 @@ export class SettingValues {
       case 'image_picker': {
         const src = (value as { src?: unknown }).src;
         return typeof src === 'string' && src !== '' ? called(value as object, src) : null;
+      }
+      case 'video': {
+        const file = await this.records!.file(String((value as { id?: unknown }).id ?? ''), 'video');
+        return file ? called(file.drop, file.src) : null;
       }
       case 'page':
       case 'blog':

@@ -5,10 +5,11 @@
 {% endcomment %}
 <div class="wrap image-with-text{% if section.settings.image_position == 'right' %} image-with-text--reverse{% endif %}">
   {%- assign picture = section.settings.image %}
+  {%- assign words = section.settings.image_alt | default: picture.alt %}
   {%- if picture != blank or request.design_mode %}
   <div class="image-with-text__media">
     {%- if picture != blank -%}
-      {{ picture | image_url: width: 1200 | image_tag: widths: '480, 800, 1200', sizes: '(min-width: 750px) 50vw, 100vw', loading: 'lazy', width: picture.width, height: picture.height, alt: section.settings.image_alt }}
+      {{ picture | image_url: width: 1200 | image_tag: widths: '480, 800, 1200', sizes: '(min-width: 750px) 50vw, 100vw', loading: 'lazy', width: picture.width, height: picture.height, alt: words }}
     {%- else -%}
       <div class="image-with-text__empty" aria-hidden="true"></div>
     {%- endif -%}

@@ -119,9 +119,7 @@ export interface SettingDefinition {
   /**
    * MIME types an `image_picker` will accept, in the reference product.
    *
-   * The shape is checked at upload. Nothing in the editor reads this yet —
-   * filtering a merchant's file picker is an editor behaviour, and inventing
-   * one without a picker to hang it on would be a product decision.
+   * The shape is checked at upload, and the editor offers only these.
    */
   readonly accept?: readonly string[];
   /**

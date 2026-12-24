@@ -78,6 +78,8 @@ export interface ImageRow {
   readonly height?: number | null;
   readonly alt?: string | null;
   readonly position?: number | null;
+  /** The point that matters most, in hundredths of the picture. */
+  readonly focalPoint?: { readonly x: number; readonly y: number } | null;
 }
 
 export interface CollectionRow {
@@ -162,16 +164,14 @@ export const imageDrop = defineDrop<ImageRow>('image', {
    * thing any theme asks for.
    */
   /**
-   * How a merchant chose to present this image — focal point, alt text policy.
-   *
-   * Null until presentation is modelled. Themes test it before reading a focal
-   * point and centre the image when it is absent, which is the right default.
+   * Where the picture is held when a theme cuts it to a shape. Printed whole
+   * the point is a CSS position, and without one it is the middle.
    */
-  presentation: pending(
-    'Image presentation — focal point and cropping — is not modelled, so a '
-    + 'theme centres the image, which is the right default.',
-    null,
-  ),
+  presentation: ({ focalPoint }) => {
+    const { x, y } = focalPoint ?? { x: 50, y: 50 };
+    const point = Object.defineProperty({ x, y }, 'toString', { value: () => `${x}% ${y}%` });
+    return { focal_point: point };
+  },
 
   preview_image: (image) => ({
     src: image.src ?? '',

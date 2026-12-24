@@ -29,7 +29,6 @@
 
 import { LIST_SETTING_LIMIT } from '@deservefirst/contracts';
 import {
-  Badge,
   BlockStack,
   Box,
   Checkbox,
@@ -43,6 +42,7 @@ import {
 
 import type { PickFrom } from '../../app/actions/theme-resources';
 import type { ThemeAbout } from './types';
+import { FileSetting } from './FileSetting';
 import { isPickableListType, ResourceListPicker } from './ResourceListPicker';
 import { isPickableType, ResourcePicker } from './ResourcePicker';
 import { useChosen } from './use-chosen';
@@ -64,6 +64,8 @@ export interface SettingDefinition {
   readonly step?: number;
   readonly unit?: string;
   readonly content?: string;
+  /** The file types a picture setting takes, when the theme names some. */
+  readonly accept?: readonly string[];
   readonly default?: unknown;
   /** A list setting's cap, when the theme's schema declares one. */
   readonly limit?: number;
@@ -94,20 +96,8 @@ const TEXT_TYPES = new Set(['text', 'url', 'video_url', 'inline_richtext']);
 /** Types drawn as a multi-line field. */
 const AREA_TYPES = new Set(['textarea', 'richtext', 'html', 'liquid']);
 
-/**
- * Types that take a value with nothing to search for it.
- *
- * Products, collections, pages, blogs, posts, menus, entries, content types
- * and fields are chosen in `ResourcePicker`: this store owns them and the
- * editor can list them. What remains are values that live outside the catalogue: an image URL,
- * a video URL, a font family. They keep a labelled field with the expected
- * value named beside it, which is honest about there being nothing to browse.
- */
-const PICKER_TYPES: Readonly<Record<string, string>> = {
-  image_picker: 'themes.editor.imageUrl',
-  video: 'themes.editor.videoUrl',
-  font_picker: 'themes.editor.fontFamily',
-};
+/** Types chosen from Files. A video on another site is `video_url`, and an address. */
+const FILE_TYPES: Readonly<Record<string, 'image' | 'video'>> = { image_picker: 'image', video: 'video' };
 
 /** Settings for one entry are asked for by another name than what they pick. */
 const PICKS: Readonly<Record<string, string>> = { metaobject: 'entry' };
@@ -371,37 +361,30 @@ export function SettingInput({ setting, value, values = {}, about = null, onChan
     );
   }
 
-  const pickerKey = PICKER_TYPES[setting.type];
-  if (pickerKey) {
-    const pickerLabel = t(pickerKey);
+  const fileKind = FILE_TYPES[setting.type];
+  if (fileKind) {
     return (
-      <BlockStack gap="100">
-        <TextField
-          label={label}
-          helpText={help}
-          value={String(value ?? '')}
-          onChange={onChange}
-          placeholder={pickerLabel}
-          disabled={disabled}
-          autoComplete="off"
-        />
-        <InlineStack gap="150">
-          {/* Named honestly: nothing to search for these yet, so it stays a
-              field with the expected value spelled out beside it. */}
-          <Badge tone="info">{pickerLabel}</Badge>
-        </InlineStack>
-      </BlockStack>
+      <FileSetting
+        kind={fileKind}
+        accept={setting.accept}
+        label={label}
+        helpText={help}
+        value={typeof value === 'string' ? value : ''}
+        onChange={onChange}
+        disabled={disabled}
+      />
     );
   }
 
-  if (TEXT_TYPES.has(setting.type)) {
+  // A font has nothing to browse, so what is expected is written in the empty field.
+  if (TEXT_TYPES.has(setting.type) || setting.type === 'font_picker') {
     return (
       <TextField
         label={label}
         helpText={help}
         value={String(value ?? '')}
         onChange={onChange}
-        placeholder={setting.placeholder}
+        placeholder={setting.type === 'font_picker' ? t('themes.editor.fontFamily') : setting.placeholder}
         disabled={disabled}
         autoComplete="off"
       />

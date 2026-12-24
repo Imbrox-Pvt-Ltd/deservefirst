@@ -3366,7 +3366,7 @@ export class StorefrontHandler {
         drops,
       ),
       metaobjects: metaobjectsDrop(budget, drops),
-      [SETTING_RECORDS]: new SettingRecords(data, drops, activeLocale),
+      [SETTING_RECORDS]: new SettingRecords(data, drops, activeLocale, store.storeId),
       linklists: linklistsScope(
         // A menu names the posts and pages it leads to.
         (store.closed

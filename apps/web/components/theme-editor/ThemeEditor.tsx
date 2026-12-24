@@ -33,6 +33,7 @@ import { discardThemeDraft } from '../../app/actions/theme-editor';
 import { publishThemeLive } from '../../app/actions/theme-library';
 import { templateLabel, themeMessage } from '../../lib/theme-messages';
 import { CreateTemplateDialog, alternateTypes } from './CreateTemplateDialog';
+import { PreviewRefresh } from './FileSetting';
 import { Glyph, type GlyphName } from './glyphs';
 import { PreviewPane, type PreviewTarget } from './PreviewPane';
 import { ResourcePicker } from './ResourcePicker';
@@ -262,7 +263,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
   );
 
   return (
-    <div>
+    <PreviewRefresh.Provider value={editor.refresh}>
       <style dangerouslySetInnerHTML={{ __html: LAYOUT }} />
 
       <Box padding="200" borderBlockEndWidth="025" borderColor="border">
@@ -510,6 +511,6 @@ export function ThemeEditor(props: ThemeEditorProps) {
       >
         {t('themes.library.publishFirst', { name: props.themeName })}
       </Modal>
-    </div>
+    </PreviewRefresh.Provider>
   );
 }

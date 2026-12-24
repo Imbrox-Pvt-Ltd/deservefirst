@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { afterEach, test } from 'node:test';
 
-import { act, all, api, asked, element, mount, one, source, text } from './mount.mjs';
+import { act, all, api, asked, element, mount, one, refuse, source, text } from './mount.mjs';
 
 const { SettingRow } = source('components/theme-editor/SettingRow.tsx');
 const { TypeSettingsCard } = source('components/content-types/TypeSettingsCard.tsx');
@@ -58,17 +58,19 @@ const press = async (words) => {
   }
 };
 const queries = () => asked.map(({ path }) => Object.fromEntries(new URL(`http://x${path}`).searchParams));
-/** The rows of a search are plain buttons, found by what React gave them. */
-const rows = () => {
+/** Plain elements, found by what React gave them. */
+const elements = (matches) => {
   const found = [];
   const walk = (node) => {
     const key = Object.keys(node).find((name) => name.startsWith('__reactProps'));
-    if (key && node[key].className === 'match-row') found.push(node[key]);
+    if (key && matches(node[key], node)) found.push(node[key]);
     node.childNodes.forEach(walk);
   };
   walk(document.body);
   return found;
 };
+const rows = () => elements(({ className }) => className === 'match-row');
+const pressed = (words) => elements((props, node) => 'aria-pressed' in props && words.test(node.textContent))[0];
 
 test('an entry is chosen from its type and shown by its name', async () => {
   answers({ entry: [PIE], content_type: [{ ...PIE, handle: 'recipe' }] });
@@ -197,4 +199,94 @@ test('a list template is chosen, and one the theme lost is named and kept', asyn
   const unread = await mount(card(null));
   assert.equal(all('Select', ({ label }) => label === 'contentType.listTemplateSuffix').length, 0);
   await unread();
+});
+
+const ID = '0192f0c0-1111-4222-8333-444455556666';
+const PICTURE = {
+  id: ID, name: 'sea.jpg', url: `http://api.test/files/s1/files/${ID}-sea.jpg?v=1`, alt: 'The sea', width: 800, height: 600, mimeType: 'image/jpeg',
+  sizeBytes: 9, status: 'ready', version: 3, focalPoint: null, usedIn: [], locked: false, createdAt: '2026-01-01T00:00:00Z',
+};
+const LIMITS = { maxBytes: 9, maxVideoBytes: 9, types: [], resizesImages: true };
+/** Files of one store: what is asked of it is kept in `asked`. */
+const files = (held, permissions = ['files.write']) =>
+  api(({ method, path }) => {
+    if (path.startsWith('/files/limits')) return LIMITS;
+    if (path.startsWith('/files/library')) return { items: held, total: held.length, page: 1, pageSize: 24 };
+    if (path.startsWith('/files/files/')) {
+      const found = held.find(({ id }) => path.includes(id));
+      if (!found) throw refuse(404, { code: 'not_found' });
+      return method === 'PATCH' ? { ...found, version: 4 } : found;
+    }
+    return { user: { id: 'u' }, storeId: 's1', stores: [{ id: 's1', handle: 'shop' }], permissions, matches: [] };
+  });
+
+test('a picture is chosen from Files, edited, changed and taken away', async () => {
+  files([PICTURE]);
+  const { sent, leave, again } = await row({ type: 'image_picker' });
+  assert.match(text(), /themes\.picker\.nothing/);
+  assert.equal(all('TextField').length, 0, 'no address has to be typed');
+  await press('themes.file.image.choose');
+  assert.match(asked.find(({ path }) => path.startsWith('/files/library')).path, /kind=image/);
+  await act(() => pressed(/sea\.jpg/).onClick());
+  await act(() => one('Modal').primaryAction.onAction());
+  assert.deepEqual(sent.splice(0), [['x', PICTURE.url]]);
+  await again();
+  assert.match(text(), /sea\.jpg.*themes\.file\.alt \{"alt":"The sea"\}/);
+  await press('themes.file.editPicture');
+  assert.equal(one('TextField', ({ label }) => label === 'files.alt').value, 'The sea');
+  assert.equal(all('Button', ({ children }) => children === 'files.delete').length, 0, 'a file is deleted in Files, not here');
+  await act(() => one('Modal').onClose());
+  await press('themes.file.remove');
+  assert.deepEqual(sent, [['x', '']]);
+  await leave();
+});
+
+test('new alternative text is saved in Files and the page is drawn again, the theme unchanged', async () => {
+  files([PICTURE]);
+  let drawn = 0;
+  const { PreviewRefresh } = source('components/theme-editor/FileSetting.tsx');
+  const sent = [];
+  leaving = await mount(element(PreviewRefresh.Provider, { value: () => { drawn += 1; } }, element(SettingRow, {
+    setting: { id: 'x', label: 'Label', type: 'image_picker' }, values: { x: PICTURE.url }, about, connectable: true, onChange: (...one) => sent.push(one),
+  })));
+  await act(() => {});
+  await press('themes.file.editPicture');
+  await act(() => one('TextField', ({ label }) => label === 'files.alt').onChange('Waves'));
+  await act(() => one('Modal').primaryAction.onAction());
+  assert.deepEqual(asked.find(({ method }) => method === 'PATCH').body, { version: 3, alt: 'Waves' });
+  assert.equal(drawn, 1);
+  assert.deepEqual(sent, []);
+});
+
+test('an address typed in an older theme stays, can be changed by hand and offers Files', async () => {
+  files([PICTURE]);
+  const { sent, leave } = await row({ type: 'image_picker' }, { x: 'https://cdn.example/a.jpg' });
+  assert.equal(one('TextField').value, 'https://cdn.example/a.jpg');
+  await act(() => one('TextField').onChange('https://cdn.example/b.jpg'));
+  assert.deepEqual(sent, [['x', 'https://cdn.example/b.jpg']]);
+  assert.equal(all('Button', ({ children }) => children === 'themes.file.image.change').length, 1);
+  await leave();
+});
+
+test('a file that is gone is said to be, and nothing is changed by looking', async () => {
+  files([]);
+  const { sent, leave } = await row({ type: 'image_picker' }, { x: PICTURE.url });
+  assert.match(text(), /themes\.file\.image\.missing/);
+  assert.deepEqual(sent, []);
+  await leave();
+  api(() => { throw new TypeError('fetch failed'); });
+  const unread = await row({ type: 'image_picker' }, { x: PICTURE.url });
+  assert.doesNotMatch(text(), /missing/, 'not said while it cannot be asked');
+  await unread.leave();
+});
+
+test('a video is chosen from the videos in Files, and somebody who may not change files is not offered to', async () => {
+  const video = { ...PICTURE, name: 'sea.mp4', mimeType: 'video/mp4' };
+  files([video], []);
+  const { leave } = await row({ type: 'video' }, { x: PICTURE.url });
+  assert.match(text(), /sea\.mp4/);
+  assert.equal(all('Button', ({ children }) => children === 'themes.file.edit').length, 0);
+  await press('themes.file.video.change');
+  assert.match(asked.find(({ path }) => path.startsWith('/files/library')).path, /kind=video/);
+  await leave();
 });
