@@ -9,9 +9,10 @@ import { notFound } from 'next/navigation';
 import { CompanyDetail } from '../../../../../components/CompanyDetail';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
+import { keepOpen } from '../../../../../lib/keep-open';
 import type { CompanyDto, CustomerDto } from '../../../../../lib/types';
 
-export default async function CompanyPage({
+export default keepOpen(async function CompanyPage({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -42,4 +43,4 @@ export default async function CompanyPage({
       />
     );
   }
-}
+});

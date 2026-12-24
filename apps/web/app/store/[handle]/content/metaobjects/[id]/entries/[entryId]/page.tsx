@@ -14,6 +14,7 @@ import { apiFetch, isNotFound, refusal } from '../../../../../../../../lib/api';
 import { alternateTemplates, contentRights } from '../../../../../../../../lib/content-admin-read';
 import type { EntryNames } from '../../../../../../../../lib/custom-field-form';
 import { entryVersion, type EntryRevision } from '../../../../../../../../lib/entry-versions';
+import { keepOpen } from '../../../../../../../../lib/keep-open';
 import type { FileUsageDto } from '../../../../../../../../lib/media';
 import { partReader, type Part } from '../../../../../../../../lib/part-read';
 import { storeClock } from '../../../../../../../../lib/store-clock';
@@ -21,7 +22,7 @@ import type {
   BlogPostSeoDto, MetaobjectDefinitionDto, MetaobjectEntryDto, ProductTranslationsDto,
 } from '../../../../../../../../lib/types';
 
-export default async function EntryDetail({
+export default keepOpen(async function EntryDetail({
   params,
 }: {
   params: Promise<{ handle: string; id: string; entryId: string }>;
@@ -77,4 +78,4 @@ export default async function EntryDetail({
       />
     );
   }
-}
+});

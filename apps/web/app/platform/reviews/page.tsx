@@ -7,9 +7,10 @@
 import { PlatformLoadError } from '../../../components/platform/PlatformLoadError';
 import { apiFetch, refusal } from '../../../lib/api';
 import { ScopeReviewQueue } from '../../../components/ScopeReviewQueue';
+import { keepOpen } from '../../../lib/keep-open';
 import type { ScopeReviewDto } from '../../../lib/types';
 
-export default async function PlatformScopeReviewQueuePage() {
+export default keepOpen(async function PlatformScopeReviewQueuePage() {
   let data: ScopeReviewDto[];
   try {
     data = (await apiFetch<ScopeReviewDto[]>('/platform/app-reviews')).data;
@@ -20,4 +21,4 @@ export default async function PlatformScopeReviewQueuePage() {
   }
 
   return <ScopeReviewQueue queue={data} />;
-}
+});

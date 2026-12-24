@@ -14,9 +14,10 @@ import type { ReactNode } from 'react';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { apiFetch, isUnauthenticated } from '../../../lib/api';
 import { PartnerShell } from '../../../components/PartnerShell';
+import { keepOpen } from '../../../lib/keep-open';
 import type { NavigationDto, PartnerSummaryDto } from '../../../lib/types';
 
-export default async function PartnerLayout({
+export default keepOpen(async function PartnerLayout({
   children,
   params,
 }: {
@@ -88,4 +89,4 @@ export default async function PartnerLayout({
       {children}
     </PartnerShell>
   );
-}
+});

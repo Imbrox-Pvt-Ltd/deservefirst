@@ -20,11 +20,11 @@ export async function newStoreModules(): Promise<readonly string[]> {
   }
 }
 
+/** Throws when there is no answer, for a screen that must not take that for "has none". */
+export const readModuleAccess = cache(
+  async (): Promise<readonly StoreModuleAccess[]> =>
+    (await apiFetch<readonly StoreModuleAccess[]>('/platform/module-access')).data,
+);
+
 /** Empty when it cannot be read, so nothing is offered that might not be there. */
-export const moduleAccess = cache(async (): Promise<readonly StoreModuleAccess[]> => {
-  try {
-    return (await apiFetch<readonly StoreModuleAccess[]>('/platform/module-access')).data;
-  } catch {
-    return [];
-  }
-});
+export const moduleAccess = (): Promise<readonly StoreModuleAccess[]> => readModuleAccess().catch(() => []);

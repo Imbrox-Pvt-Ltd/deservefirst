@@ -11,10 +11,11 @@ import {
 } from '../../../../components/OnlineStorePreferences';
 import { StoreAccess } from '../../../../components/StoreAccess';
 import { apiFetch, refusal } from '../../../../lib/api';
+import { keepOpen } from '../../../../lib/keep-open';
 import { readStoreAccess } from '../../../../lib/store-access';
 import type { FileDto } from '../../../../lib/types';
 
-export default async function OnlineStorePreferencesPage({
+export default keepOpen(async function OnlineStorePreferencesPage({
   params,
 }: {
   params: Promise<{ handle: string }>;
@@ -51,4 +52,4 @@ export default async function OnlineStorePreferencesPage({
       />
     );
   }
-}
+});

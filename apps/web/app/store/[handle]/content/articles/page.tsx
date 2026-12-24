@@ -14,6 +14,7 @@ import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, facetsFor, refusal, withSearch, withTotal } from '../../../../../lib/api';
 import { allBlogs, contentRights, usedTags } from '../../../../../lib/content-admin-read';
 import { editableFields, fieldListOf } from '../../../../../lib/field-lists-read';
+import { keepOpen } from '../../../../../lib/keep-open';
 import { storeClock } from '../../../../../lib/store-clock';
 import { listQueryFrom } from '../../../../../lib/stores';
 
@@ -32,7 +33,7 @@ const VIEWS: SavedView[] = [
   { id: 'hidden', entity: 'BlogPost', name: 'articles.visibility.hidden', query: 'visibility:hidden', sort: null, columns: [], shared: true, position: 2 },
 ];
 
-export default async function BlogPostsPage({
+export default keepOpen(async function BlogPostsPage({
   params,
   searchParams,
 }: {
@@ -103,4 +104,4 @@ export default async function BlogPostsPage({
       />
     );
   }
-}
+});

@@ -18,6 +18,7 @@ import type {
   Schemas,
 } from '../../../../../components/theme-editor/types';
 import { apiFetch, refusal } from '../../../../../lib/api';
+import { keepOpen } from '../../../../../lib/keep-open';
 import { readerLocale } from '../../../../../lib/reader-locale';
 import { readTemplatePath } from '../../../../../lib/theme-messages';
 
@@ -58,7 +59,7 @@ const SAMPLE_TYPES: Readonly<Record<string, string>> = {
 /** The content type a template is for alone: `templates/metaobject/recipe.json`. */
 const ownTypeOf = (path: string): string | null => /^templates\/metaobject(?:-list)?\/([^./]+)/.exec(path)?.[1] ?? null;
 
-export default async function ThemeEditorPage({
+export default keepOpen(async function ThemeEditorPage({
   params,
   searchParams,
 }: {
@@ -136,4 +137,8 @@ export default async function ThemeEditorPage({
       />
     );
   }
-}
+}, async ({ searchParams }) => {
+  // Another template or sample is another page here too.
+  const { theme = '', template = '', resource = '' } = await searchParams;
+  return [theme, template, resource].join('|');
+});

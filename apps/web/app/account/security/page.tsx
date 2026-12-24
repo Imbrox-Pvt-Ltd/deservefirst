@@ -19,9 +19,10 @@ import { AccountSecurityScreen } from '../../../components/account/AccountSecuri
 import { apiFetch } from '../../../lib/api';
 import { signInUrl } from '../../../lib/auth-entry';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
+import { keepOpen } from '../../../lib/keep-open';
 import { readSession } from '../../../lib/stores';
 
-export default async function AccountSecurityPage() {
+export default keepOpen(async function AccountSecurityPage() {
   const read = await readSession();
   if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
   if (read.kind === 'signedOut') redirect(signInUrl('/account/security'));
@@ -41,4 +42,4 @@ export default async function AccountSecurityPage() {
   }
 
   return <AccountSecurityScreen mfaEnabled={mfaEnabled} />;
-}
+});

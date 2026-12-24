@@ -15,9 +15,10 @@ import type { ReactNode } from 'react';
 import { OperatorShell } from '../../components/OperatorShell';
 import { SessionUnreadable } from '../../components/SessionUnreadable';
 import { signInUrl } from '../../lib/auth-entry';
+import { keepOpen } from '../../lib/keep-open';
 import { readSession } from '../../lib/stores';
 
-export default async function PlatformLayout({ children }: { children: ReactNode }) {
+export default keepOpen(async function PlatformLayout({ children }: { children: ReactNode }) {
   const read = await readSession();
   if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
   if (read.kind === 'signedOut') redirect(signInUrl('/platform'));
@@ -29,4 +30,4 @@ export default async function PlatformLayout({ children }: { children: ReactNode
   if (!isOperator) redirect('/');
 
   return <OperatorShell>{children}</OperatorShell>;
-}
+});

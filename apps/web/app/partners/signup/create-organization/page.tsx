@@ -13,9 +13,10 @@ import { signInUrl } from '../../../../lib/auth-entry';
 
 import { CreateOrganization } from '../../../../components/partners/CreateOrganization';
 import { SessionUnreadable } from '../../../../components/SessionUnreadable';
+import { keepOpen } from '../../../../lib/keep-open';
 import { readSession } from '../../../../lib/stores';
 
-export default async function CreateOrganizationPage() {
+export default keepOpen(async function CreateOrganizationPage() {
   const read = await readSession();
   if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
   if (read.kind === 'signedOut') {
@@ -25,4 +26,4 @@ export default async function CreateOrganizationPage() {
   }
 
   return <CreateOrganization />;
-}
+});

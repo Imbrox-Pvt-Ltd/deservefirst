@@ -11,10 +11,11 @@ import { EntryImportScreen } from '../../../../../../../../components/content-ty
 import { ErrorState } from '../../../../../../../../components/ErrorState';
 import { apiFetch, isNotFound, refusal } from '../../../../../../../../lib/api';
 import { contentRights } from '../../../../../../../../lib/content-admin-read';
+import { keepOpen } from '../../../../../../../../lib/keep-open';
 import { storeClock } from '../../../../../../../../lib/store-clock';
 import type { MetaobjectDefinitionDto } from '../../../../../../../../lib/types';
 
-export default async function ImportEntriesPage({ params }: { params: Promise<{ handle: string; id: string }> }) {
+export default keepOpen(async function ImportEntriesPage({ params }: { params: Promise<{ handle: string; id: string }> }) {
   const { handle, id } = await params;
   const type = `/content/metaobject-definitions/${encodeURIComponent(id)}`;
   try {
@@ -41,4 +42,4 @@ export default async function ImportEntriesPage({ params }: { params: Promise<{ 
       />
     );
   }
-}
+});

@@ -23,12 +23,15 @@ import { signInUrl } from '../../../../../lib/auth-entry';
 
 import { ApiError, apiFetch } from '../../../../../lib/api';
 import { customDataView } from '../../../../../lib/custom-data-paths';
+import { keepOpen } from '../../../../../lib/keep-open';
 import { localChoices } from '../../../../../lib/local-choices';
 import { availableSettings, hiddenSettingsSections, isSettingsSection } from '../../../../../lib/settings-sections';
 import { partReader } from '../../../../../lib/part-read';
-import { moduleAccess } from '../../../../../lib/module-access';
+import { readModuleAccess } from '../../../../../lib/module-access';
 import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
 import { readSession } from '../../../../../lib/stores';
+import { isNoAnswer } from '../../../../../lib/unreachable';
+import { KeepScreen } from '../../../../../components/KeepScreen';
 import { StoreSettings } from '../../../../../components/StoreSettings';
 import type {
   PaymentMethodDto,
@@ -55,7 +58,7 @@ import type {
   WebhookSubscriptionDto,
 } from '../../../../../lib/types';
 
-export default async function SettingsPage({
+export default keepOpen(async function SettingsPage({
   params,
 }: {
   params: Promise<{ handle: string; section?: string[] }>;
@@ -64,7 +67,9 @@ export default async function SettingsPage({
   const active = section?.[0] ?? 'general';
 
   const read = await readSession();
-  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
+  // Keyed, so that one section never stands in for another.
+  const unread = (error: unknown) => <KeepScreen key={active} instead={<SessionUnreadable error={error} />} />;
+  if (read.kind === 'failed') return unread(read.error);
   if (read.kind === 'signedOut') redirect(signInUrl());
   const { session } = read;
 
@@ -72,6 +77,19 @@ export default async function SettingsPage({
   // A handle this operator has no membership for is a 404 to them, not a
   // silent fallback to whichever store happens to be first.
   if (!store) redirect('/');
+
+  /** Set when something this screen is drawn from got no answer. */
+  let unanswered: unknown = null;
+  const orNone = <T,>(none: T) => (error: unknown): T => {
+    if (isNoAnswer(error)) unanswered ??= error;
+    return none;
+  };
+  /** The same for what a section is made of: drawn empty, it would say there is none. */
+  let listUnanswered: unknown = null;
+  const orNoList = <T,>(none: T) => (error: unknown): T => {
+    if (isNoAnswer(error)) listUnanswered ??= error;
+    return none;
+  };
 
   /**
    * The store record's own fields.
@@ -83,14 +101,17 @@ export default async function SettingsPage({
   let profile: StoreProfileDto | null = null;
   try {
     profile = (await apiFetch<StoreProfileDto>('/auth/store-profile')).data;
-  } catch {
-    profile = null;
+  } catch (error) {
+    // These two sections are the profile: without it they would be left out.
+    const none = ['general', 'languages'].includes(active) ? orNoList : orNone;
+    profile = none<typeof profile>(null)(error);
   }
 
-  const available = availableModuleIds(await moduleAccess());
+  const available = availableModuleIds(await readModuleAccess().catch(orNone([])));
   const closed = closedSettings(session.permissions);
   // An address of a section this person cannot use leads to one they can.
   if (closed.includes(active)) {
+    if (unanswered) return unread(unanswered);
     redirect(settingsEntry(handle, session.permissions, available) ?? storePaths.root(handle));
   }
   let contributed: SettingDto[] = [];
@@ -105,10 +126,10 @@ export default async function SettingsPage({
     ]);
     contributed = availableSettings(declared.data, available);
     effective = resolved.data;
-  } catch {
+  } catch (error) {
     // The settings screen must still open when the API is down; an empty form
     // is better than a stack trace where the settings should be.
-    contributed = [];
+    contributed = orNone<SettingDto[]>([])(error);
     effective = [];
   }
 
@@ -116,14 +137,18 @@ export default async function SettingsPage({
   // refused here, and then its row is not offered either.
   const organizationId = await apiFetch<{ id: string }>('/auth/organization').then(
     ({ data }) => data.id,
-    () => null,
+    orNone(null),
   );
   // It has a screen of its own, beside every store rather than inside one.
   if (active === 'organization-details' && organizationId) {
     redirect(organizationPaths.details(organizationId));
   }
   const hiddenSections = [...closed, ...hiddenSettingsSections(contributed, available, organizationId)];
-  if (!isSettingsSection(active, hiddenSections)) redirect(settingsPaths.general(handle));
+  if (!isSettingsSection(active, hiddenSections)) {
+    // "It is not there" was not said, so nobody is sent away from it.
+    if (unanswered && isSettingsSection(active, closed)) return unread(unanswered);
+    redirect(settingsPaths.general(handle));
+  }
   if (profile) profile = { ...profile, choices: localChoices(profile, session.locale ?? 'en') };
 
   // Fetched only for the section that shows them. Every section paying for the
@@ -141,8 +166,8 @@ export default async function SettingsPage({
       subscriptions = subs.data;
       deliveries = dels.data;
       eventTypes = events.data;
-    } catch {
-      subscriptions = [];
+    } catch (error) {
+      subscriptions = orNoList<typeof subscriptions>([])(error);
       deliveries = [];
       eventTypes = [];
     }
@@ -158,23 +183,23 @@ export default async function SettingsPage({
     staffOverview = await apiFetch<StaffOverviewDto>('/auth/organization/users')
       .then(({ data }) => data)
       .catch((error: unknown) => {
-        if (error instanceof ApiError && error.status === 403) return null;
+        if (isNoAnswer(error) || (error instanceof ApiError && error.status === 403)) return orNoList(null)(error);
         throw error;
       });
   }
-  if (active === 'organization-account' && !staffOverview) {
+  if (active === 'organization-account' && !staffOverview && !listUnanswered) {
     try {
       staff = (await apiFetch<StaffMemberDto[]>('/auth/staff')).data;
-    } catch {
-      staff = [];
+    } catch (error) {
+      staff = orNoList<typeof staff>([])(error);
     }
   }
 
   if (active === 'organization-account') {
     try {
       partnerAccess = (await apiFetch<PartnerAccessDto[]>('/auth/partner-access')).data;
-    } catch {
-      partnerAccess = [];
+    } catch (error) {
+      partnerAccess = orNoList<typeof partnerAccess>([])(error);
     }
   }
 
@@ -194,8 +219,8 @@ export default async function SettingsPage({
       const answer = await apiFetch<{ domains: DomainDto[]; setUp: boolean }>('/storefront/domains');
       domains = answer.data.domains;
       domainsSetUp = answer.data.setUp;
-    } catch {
-      domains = [];
+    } catch (error) {
+      domains = orNoList<typeof domains>([])(error);
     }
   }
 
@@ -210,8 +235,8 @@ export default async function SettingsPage({
       // Every location, archived included — this screen manages them, and a
       // picker's "active only" list would hide the ones you came here to restore.
       locations = (await apiFetch<LocationSettingsDto[]>('/inventory/locations/all')).data;
-    } catch {
-      locations = [];
+    } catch (error) {
+      locations = orNoList<typeof locations>([])(error);
     }
   }
 
@@ -219,7 +244,7 @@ export default async function SettingsPage({
   if (active === 'custom_data') {
     const view = customDataView(section?.slice(1) ?? []);
     if (view === undefined) redirect(settingsPaths.customData(handle));
-    const read = <T,>(path: string) => apiFetch<readonly T[]>(path).then(({ data }) => data, () => null);
+    const read = <T,>(path: string) => apiFetch<readonly T[]>(path).then(({ data }) => data, orNone(null));
     const [fields, contentTypes, hidden, erased, reaches] = await Promise.all([
       read<CustomFieldDefinition>('/content/field-definitions'),
       read<ContentTypeChoice>('/content/metaobject-definitions?limit=250'),
@@ -241,8 +266,8 @@ export default async function SettingsPage({
   if (active === 'apps') {
     try {
       installedApps = (await apiFetch<InstalledAppDto[]>('/apps/installations')).data;
-    } catch {
-      installedApps = [];
+    } catch (error) {
+      installedApps = orNoList<typeof installedApps>([])(error);
     }
   }
 
@@ -250,8 +275,8 @@ export default async function SettingsPage({
   if (active === 'billing') {
     try {
       charges = (await apiFetch<AppChargeDto[]>('/billing/charges')).data;
-    } catch {
-      charges = [];
+    } catch (error) {
+      charges = orNoList<typeof charges>([])(error);
     }
   }
 
@@ -272,13 +297,13 @@ export default async function SettingsPage({
   const [shippingRates, paymentMethods] = await Promise.all([
     apiFetch<ShippingRateDto[]>('/delivery/shipping-rates')
       .then((response) => response.data)
-      .catch(() => null),
+      .catch(orNone(null)),
     apiFetch<PaymentMethodDto[]>('/payments/payment-methods')
       .then((response) => response.data)
-      .catch(() => null),
+      .catch(orNone(null)),
   ]);
 
-  return (
+  const screen = (
     <StoreSettings
       handle={handle}
       storeName={profile?.name ?? store.name}
@@ -323,4 +348,9 @@ export default async function SettingsPage({
       canManageInventory={session.permissions.includes('inventory.manage')}
     />
   );
-}
+  if (listUnanswered) return unread(listUnanswered);
+  // Read in part, it would take away what is open; a first visit gets what there is.
+  return unanswered || parts.unread.length > 0
+    ? <KeepScreen key={active} instead={screen} />
+    : <KeepScreen key={active} screen={screen} />;
+}, async ({ params }) => (await params).section?.[0] ?? 'general');

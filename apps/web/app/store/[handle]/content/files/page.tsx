@@ -8,13 +8,14 @@
  */
 
 import { apiFetch, refusal } from '../../../../../lib/api';
+import { keepOpen } from '../../../../../lib/keep-open';
 import { apiSearchOf, usedInChoices, viewFrom, type FileLimitsDto, type FilePageDto } from '../../../../../lib/media';
 import { moduleAccess } from '../../../../../lib/module-access';
 import { currentSession } from '../../../../../lib/stores';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { FilesLibrary } from '../../../../../components/FilesLibrary';
 
-export default async function FilesPage({
+export default keepOpen(async function FilesPage({
   params,
   searchParams,
 }: {
@@ -54,4 +55,4 @@ export default async function FilesPage({
       />
     );
   }
-}
+});

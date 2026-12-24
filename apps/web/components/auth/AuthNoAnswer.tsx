@@ -17,7 +17,12 @@ import { AuthShell, Banner, BlockStack, Button, useTranslate } from '@deservefir
 import { platformName } from '../../lib/brand';
 import type { AuthRefusal } from '../../lib/auth-call';
 
-export function AuthNoAnswer({ title = 'auth.login', refusal }: { readonly title?: string; readonly refusal: AuthRefusal }) {
+export function AuthNoAnswer({ title = 'auth.login', refusal, again }: {
+  readonly title?: string;
+  readonly refusal: AuthRefusal;
+  /** Where to try again, when it is not this very page. */
+  readonly again?: string;
+}) {
   const router = useRouter();
   const t = useTranslate();
   const [pending, startTransition] = useTransition();
@@ -31,7 +36,7 @@ export function AuthNoAnswer({ title = 'auth.login', refusal }: { readonly title
           size="large"
           fullWidth
           loading={pending}
-          onClick={() => startTransition(() => router.refresh())}
+          onClick={() => startTransition(() => (again ? router.push(again) : router.refresh()))}
         >
           {t('platform.retry')}
         </Button>

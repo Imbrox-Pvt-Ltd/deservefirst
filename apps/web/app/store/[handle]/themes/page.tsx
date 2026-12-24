@@ -14,10 +14,11 @@ import { PrivateStoreBanner } from '../../../../components/PrivateStoreBanner';
 import { ThemeLibrary, type ThemeDto } from '../../../../components/ThemeLibrary';
 import type { ThemeRenderProblem } from '../../../../components/ThemeRenderProblems';
 import { apiFetch, refusal } from '../../../../lib/api';
+import { keepOpen } from '../../../../lib/keep-open';
 import { readStoreAccess } from '../../../../lib/store-access';
 import { currentSession } from '../../../../lib/stores';
 
-export default async function ThemesPage({ params }: { params: Promise<{ handle: string }> }) {
+export default keepOpen(async function ThemesPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
 
   try {
@@ -54,4 +55,4 @@ export default async function ThemesPage({ params }: { params: Promise<{ handle:
       />
     );
   }
-}
+});

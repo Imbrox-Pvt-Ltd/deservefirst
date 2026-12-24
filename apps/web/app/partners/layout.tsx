@@ -14,11 +14,12 @@ import type { ReactNode } from 'react';
 
 import { signInUrl } from '../../lib/auth-entry';
 import { SessionUnreadable } from '../../components/SessionUnreadable';
+import { keepOpen } from '../../lib/keep-open';
 import { readSession } from '../../lib/stores';
 
-export default async function PartnersLayout({ children }: { children: ReactNode }) {
+export default keepOpen(async function PartnersLayout({ children }: { children: ReactNode }) {
   const read = await readSession();
   if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
   if (read.kind === 'signedOut') redirect(signInUrl('/partners'));
   return <>{children}</>;
-}
+});

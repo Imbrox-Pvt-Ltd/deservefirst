@@ -7,10 +7,11 @@
 
 import { CustomerDetail } from '../../../../../components/CustomerDetail';
 import { ErrorState } from '../../../../../components/ErrorState';
-import { apiFetch, isNotFound } from '../../../../../lib/api';
+import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
+import { keepOpen } from '../../../../../lib/keep-open';
 import type { CustomerDto } from '../../../../../lib/types';
 
-export default async function CustomerDetailPage({
+export default keepOpen(async function CustomerDetailPage({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -29,14 +30,9 @@ export default async function CustomerDetailPage({
         tone={notFound ? 'warning' : 'critical'}
         title={notFound ? 'error.notFound' : 'error.load'}
         resource="error.resource.customer"
-        message={
-          notFound
-            ? 'error.notFound.body'
-            : error instanceof Error
-              ? error.message
-              : 'error.unknown'
-        }
+        {...refusal(error)}
+        {...(notFound ? { message: 'error.notFound.body', messageValues: undefined } : {})}
       />
     );
   }
-}
+});

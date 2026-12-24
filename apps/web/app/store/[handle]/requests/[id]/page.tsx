@@ -8,10 +8,11 @@
 
 import { ErrorState } from '../../../../../components/ErrorState';
 import { RequestDetail } from '../../../../../components/RequestDetail';
-import { apiFetch, isNotFound } from '../../../../../lib/api';
+import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
+import { keepOpen } from '../../../../../lib/keep-open';
 import type { RequestDto } from '../../../../../lib/types';
 
-export default async function RequestDetailPage({
+export default keepOpen(async function RequestDetailPage({
   params,
   searchParams,
 }: {
@@ -46,14 +47,9 @@ export default async function RequestDetailPage({
         tone={notFound ? 'warning' : 'critical'}
         title={notFound ? 'error.notFound' : 'error.load'}
         resource="error.resource.request"
-        message={
-          notFound
-            ? 'error.notFound.body'
-            : error instanceof Error
-              ? error.message
-              : 'error.unknown'
-        }
+        {...refusal(error)}
+        {...(notFound ? { message: 'error.notFound.body', messageValues: undefined } : {})}
       />
     );
   }
-}
+});

@@ -14,9 +14,10 @@ import { notFound } from 'next/navigation';
 import { AppFunctions } from '../../../../../../../components/AppFunctions';
 import { ErrorState } from '../../../../../../../components/ErrorState';
 import { apiFetch, isNotFound, refusal } from '../../../../../../../lib/api';
+import { keepOpen } from '../../../../../../../lib/keep-open';
 import type { FunctionDeploymentDto, FunctionPointDto, PartnerAppDto } from '../../../../../../../lib/types';
 
-export default async function DeveloperAppFunctionsPage({
+export default keepOpen(async function DeveloperAppFunctionsPage({
   params,
 }: {
   params: Promise<{ orgId: string; appId: string }>;
@@ -53,4 +54,4 @@ export default async function DeveloperAppFunctionsPage({
       />
     );
   }
-}
+});
