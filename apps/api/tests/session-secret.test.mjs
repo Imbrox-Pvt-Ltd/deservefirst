@@ -23,6 +23,24 @@ test('what the usual generators make is accepted, down to eight bytes', () => {
   }
 });
 
+test('the documented command is never refused', () => {
+  // `openssl rand -hex 32`, and its shortest sensible form.
+  for (let round = 0; round < 100_000; round += 1) {
+    for (const bytes of [32, 8]) {
+      const secret = randomBytes(bytes).toString('hex');
+      assert.equal(isGuessable(secret), false, secret);
+    }
+  }
+});
+
+test('sequences and patterns are refused', () => {
+  for (const secret of [
+    'abcdefghijklmnopqrstuvwxyz', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', 'zyxwvutsrqponmlkjihgfedcba', '0123456789abcdef',
+    'asdfghjklzxcvbnm', 'qwertyuiopasdfghjkl', '1qaz2wsx3edc4rfv', 'abcd1234abcd1234efgh5678', 'mysite1-mysite1-mysite1',
+    'deservefirst-deservefirst.com',
+  ]) assert.equal(isGuessable(secret), true, secret);
+});
+
 test('short, repeated and placeholder ones are refused', () => {
   for (const secret of [
     'abc', 'secret', 'Tr0ub4dor&3', 'a'.repeat(64), 'abc'.repeat(20), 'abcdefgh'.repeat(4), '0101010101010101',
