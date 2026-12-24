@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
 import { createMysqlPool } from '../dist/core/database/mysql-executor.js';
+import { planCsv, readCsvRow } from '../dist/modules/content/domain/entry-csv.js';
 import { askerOf, merchantOf } from './hostile-theme.mjs';
 import { forgetContentTypes, OWN_API_NEEDS, OWN_API_WANTED, runApi, startOwnApi } from './own-api.mjs';
 
@@ -330,24 +331,35 @@ test('reading a full file holds up nobody else', { skip }, async () => {
     await new Promise((resolve) => setTimeout(resolve, 40));
     return { data, ms };
   };
-  // The same request with nothing to read, so that a busy machine is not taken for a busy API.
-  let quiet = 0;
-  for (let n = 0; n < 25; n += 1) quiet = Math.max(quiet, (await asked()).ms);
-  // Asked from before the file is sent: the reading may start before that request is answered.
-  const slowest = (async () => {
+  // What reading it in one piece takes here and now: that long nobody else would be answered.
+  const from = performance.now();
+  const plan = planCsv(csv, { fields: type.fields });
+  for (const line of plan.lines) readCsvRow(plan, line, 'UTC');
+  const reading = performance.now() - from;
+  const slowestOf = async (done) => {
     let longest = 0;
-    for (let done = false; !done;) {
+    for (let n = 1; ; n += 1) {
       const { data, ms } = await asked();
       longest = Math.max(longest, ms);
-      done = data.length > 0 && !data[0].busy;
+      if (done(data, n)) return longest;
     }
-    return Math.round(longest);
-  })();
-  const { id } = await ok('POST', `/content/metaobject-definitions/${type.id}/imports`, { csv, fileName: 'full.csv' });
-  const waited = await slowest;
-  assert.equal((await settled(id)).failedRows, 5000);
-  console.log(`# an ordinary request waited ${waited} ms at most, and ${Math.round(quiet)} ms with nothing to read`);
-  assert.ok(waited < quiet + 350, `an ordinary request waited ${waited} ms, and ${Math.round(quiet)} ms with nothing to read`);
+  };
+  // A busy machine holds up a request now and then; a reading in one piece does so every time.
+  const tries = [];
+  for (let n = 0; n < 3; n += 1) {
+    const quiet = await slowestOf((_, count) => count === 25);
+    const before = (await asked()).data.length;
+    // Asked from before the file is sent: the reading may start before that request is answered.
+    const slowest = slowestOf((data) => data.length > before && !data[0].busy);
+    const { id } = await ok('POST', `/content/metaobject-definitions/${type.id}/imports`, { csv, fileName: 'full.csv' });
+    const waited = await slowest;
+    assert.equal((await settled(id)).failedRows, 5000);
+    tries.push(waited - quiet);
+    if (waited - quiet < reading / 2) break;
+  }
+  const said = `an ordinary request waited ${tries.map(Math.round).join(', ')} ms longer; the reading takes ${Math.round(reading)} ms`;
+  console.log(`# ${said}`);
+  assert.ok(tries.at(-1) < reading / 2, said);
 });
 
 test('one stopped halfway keeps what it did; one whose process ended goes on from there', { skip }, async () => {
