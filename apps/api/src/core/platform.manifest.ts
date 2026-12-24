@@ -291,6 +291,24 @@ export const platformManifest: ModuleManifest = {
         { name: 'value', type: 'json' },
       ],
     },
+    {
+      /**
+       * How somebody looks at a list, saved under a name: one person's, in one
+       * store. `handle` is a hash of the person, the list and the name, so the
+       * base entity's unique index allows one name once.
+       */
+      name: 'ListView',
+      tableName: 'list_views',
+      toolkit: { ...OPERATOR_TOOLKIT, timeline: false, softDelete: false },
+      indexes: [{ name: 'mine', fields: ['userId', 'listKey'] }],
+      fields: [
+        { name: 'userId', type: 'reference', references: 'User', required: true },
+        { name: 'listKey', type: 'string', required: true },
+        { name: 'name', type: 'string', required: true },
+        // The search words, filters and order, each checked by itself. Never an address.
+        { name: 'content', type: 'json' },
+      ],
+    },
   ],
 
   /**

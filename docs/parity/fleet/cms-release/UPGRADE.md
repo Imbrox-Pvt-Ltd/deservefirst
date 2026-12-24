@@ -46,8 +46,8 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0041; some numbers in between do not exist
-P migrate:status     # thirty-eight applied, none changed or missing
+P migrate            # applies 0003 to 0044; some numbers in between do not exist
+P migrate:status     # forty applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
@@ -64,6 +64,11 @@ signs in with the next code, not with the one they just typed.
 `users` for it, empty for everybody. From the fifth wrong code on there is a
 wait after each, one minute at first and at most four hours, and the person gets
 an email. A recovery code works during the wait, and a new password ends it.
+
+**Saved views and folders start empty.** 0043 adds a table for the views people
+save of their lists. 0044 adds one for the folders of the file library, and a
+column to `files` that says which folder a file is in. Every file stays at the top
+of the library, and no address changes.
 
 **Deleted pages give their address back.** 0031 does it for the ones already
 deleted, so a new page may take the address an old one had.
@@ -260,7 +265,7 @@ To go back to reporting, set `DF_CSP_ENFORCE=false` and restart the API.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0041 on an empty database
+P migrate            # applies 0001 to 0044 on an empty database
 ```
 
 For a whole server, from nginx to backups, follow [LAUNCH.md](../../../LAUNCH.md).

@@ -31,6 +31,7 @@ export interface NewFileRow {
   readonly contentVersion: string;
   /** Part of the bytes could not be read, and may hold a position. */
   readonly unchecked: boolean;
+  readonly folderId?: string | null;
 }
 
 /** What an edit may change. Never the key: the address is for good. */
@@ -45,6 +46,8 @@ export interface FileChanges {
 export interface FileQuery extends FileFilter {
   /** Files to keep, or to leave out — the answer to "used in". */
   readonly ids?: { readonly in: readonly string[] } | { readonly notIn: readonly string[] };
+  /** Only what lies directly in one of these; null is the top. */
+  readonly folders?: readonly (string | null)[];
   readonly limit?: number;
   readonly offset?: number;
 }
@@ -88,6 +91,7 @@ export class SqlFileRepository {
         row.focal_x === null || row.focal_x === undefined || row.focal_y === null || row.focal_y === undefined
           ? null
           : { x: Number(row.focal_x), y: Number(row.focal_y) },
+      folderId: row.folder_id ? String(row.folder_id) : null,
     };
   }
 
@@ -161,6 +165,12 @@ export class SqlFileRepository {
       query.whereCondition(or(contains('name', term), contains('alt', term)));
     }
 
+    if (options.folders) {
+      const named = options.folders.filter((id): id is string => id !== null);
+      const top = named.length < options.folders.length ? [isNull(col('folder_id'))] : [];
+      query.whereCondition(or(...top, ...(named.length > 0 ? [inList(col('folder_id'), named)] : [])));
+    }
+
     if (options.ids) {
       const wanted = 'in' in options.ids;
       const ids = 'in' in options.ids ? options.ids.in : options.ids.notIn;
@@ -225,6 +235,7 @@ export class SqlFileRepository {
         content_version: file.contentVersion,
         cleaned: file.unchecked ? NOT_CHECKED : CLEANED,
         status: 'ready',
+        folder_id: file.folderId ?? null,
       },
     ]);
 
@@ -279,6 +290,15 @@ export class SqlFileRepository {
    */
   async softDelete(id: string): Promise<void> {
     await this.files().where('id', id).update({ deleted_at: new Date(), status: 'removing', updated_at: new Date() });
+  }
+
+  /** The same for all that a folder held. */
+  async softDeleteMany(ids: readonly string[]): Promise<void> {
+    const at = new Date();
+    for (let from = 0; from < ids.length; from += 500) {
+      await this.files().whereIn('id', ids.slice(from, from + 500)).whereNull('deleted_at')
+        .update({ deleted_at: at, status: 'removing', updated_at: at });
+    }
   }
 
   /** What became of a deleted file's bytes, in the status a live file no longer needs. */

@@ -9,6 +9,7 @@
 export * from './cleaning';
 export * from './file';
 export * from './file-type';
+export * from './folder';
 export * from './image-variant';
 export * from './object-path';
 export * from './serving';

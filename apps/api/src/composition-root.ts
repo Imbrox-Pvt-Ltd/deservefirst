@@ -353,6 +353,7 @@ import {
   FileDelivery,
   MAX_LEFT_BEHIND,
   FileService,
+  FolderService,
   createServingGate,
   cleanStored,
   withCurrentVersions,
@@ -361,6 +362,7 @@ import {
   type UsageSource,
 } from './modules/files/application';
 import { DEFAULT_MAX_VIDEO_BYTES, MAX_FILE_BYTES, TYPES_TO_CLEAN, type StoredFile } from './modules/files/domain';
+import { SqlListViews } from './core/list-views';
 import { publicFileUrl, storageConfigFromEnv, type StorageConfig } from './modules/files/config';
 import {
   LocalStorageProvider,
@@ -369,6 +371,7 @@ import {
   PREFERENCES_USAGE,
   SqlFileUsageSource,
   SqlFileRepository,
+  SqlFolderRepository,
   createImageEngine,
   createStorageProvider,
   registerStorageProvider,
@@ -815,6 +818,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const drawings = new DrawingLine();
   /** What the public file route remembers about a store. */
   const servedKey = (storeId: string) => cache.keyFor(storeId as StoreId, 'files-served');
+  /** How people saved their lists, for whichever module the list is of. */
+  const listViews = new SqlListViews(executor, dialect);
   const makeFileService = (storeId: string): FileService =>
     new FileService(
       storeId as StoreId,
@@ -3836,6 +3841,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
        */
       filesController({
         fileServiceFor: makeFileService,
+        folderServiceFor: (storeId) => new FolderService(makeFileService(storeId), new SqlFolderRepository(executor, storeId, dialect)),
+        listViews,
         resizesImages: fileDelivery.resizes,
         limits: uploadLimits,
         spool: uploadSpool,
@@ -3977,12 +3984,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         ),
         blogPosts: blogPostService,
         fieldLists,
+        listViews,
         timeZoneFor: storeTimeZone,
       }),
       commentController({
         comments: commentService,
         context: new SqlCommentContext(executor, dialect),
         storefrontUrlFor,
+        listViews,
       }),
       // The merchant's half of the partner gate: store-scoped, so it mounts with
       // the modules. The partner's own half is not store-scoped and does not.
@@ -4077,6 +4086,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
        * rules a handle change wrote could not be seen, let alone undone.
        */
       redirectsController({
+        listViews,
         redirects: () =>
           new RedirectService(
             urlRedirects,
