@@ -40,6 +40,7 @@ export function BlogsList({
 
   return (
     <Page
+      fullWidth
       title={t('blogs.title')}
       backAction={{ content: t('articles.title'), url: `/store/${handle}/content/articles` }}
       // An empty store is offered it once, where the list would be.
