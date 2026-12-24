@@ -3756,6 +3756,24 @@ export function newRequestId(): string {
   return randomUUID();
 }
 
+const PLACEHOLDER_WORDS =
+  /change|replace|this|with|your|session|secret|password|passphrase|random|string|example|production|development|staging|test|key|here|please|admin|qwerty|1234567890|123456789|12345678|1234567|123456/gi;
+
+/**
+ * Whether somebody could arrive at this secret by trying.
+ *
+ * Lenient on purpose. No earlier release said how long it had to be, and a
+ * server that runs must go on running after an upgrade: 16 characters is the
+ * shortest that common generators give (`openssl rand -hex 8`). What it refuses
+ * is short, one piece written several times, or made of placeholder words.
+ */
+export function isGuessable(secret: string): boolean {
+  // Found again inside itself written twice: the length of the piece it repeats.
+  const piece = secret.slice(0, `${secret}${secret}`.indexOf(secret, 1));
+  if (piece.length < 16 || new Set(piece).size < 5) return true;
+  return piece.replace(PLACEHOLDER_WORDS, '').replace(/[^a-z0-9]/gi, '').length < 8;
+}
+
 /**
  * The session secret, or a refusal to boot without one.
  *
@@ -3781,6 +3799,12 @@ export function resolveSessionSecret(env: string): string {
         'start without it. Set it to the output of `openssl rand -hex 32`. On your own machine, ' +
         'start with `pnpm --filter @deservefirst/api run dev` instead, or set NODE_ENV=development: ' +
         'unset means production.',
+    );
+  }
+  if (env === 'production' && configured && isGuessable(configured)) {
+    throw new Error(
+      'SESSION_SECRET is too easy to guess, and whoever guesses it can sign in as anybody. ' +
+        'Set it to the output of `openssl rand -hex 32`.',
     );
   }
 

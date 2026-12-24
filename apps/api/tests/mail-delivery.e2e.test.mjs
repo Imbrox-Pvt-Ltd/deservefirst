@@ -39,7 +39,7 @@ describe('email, end to end', { skip: OWN_API_WANTED ? false : skipNote('mail de
     smtp = await startFakeSmtp({ certificate, login: LOGIN });
     env = {
       // As deployed: production, so nothing here leans on a development allowance.
-      NODE_ENV: 'production', SESSION_SECRET: 'e2e-only-e2e-only-e2e-only-e2e-only',
+      NODE_ENV: 'production', SESSION_SECRET: 'e2e-only-Yb7kQz4mTn9wRx2cVd5h',
       MAIL_TRANSPORT: 'smtp', SMTP_HOST: 'localhost', SMTP_PORT: String(smtp.port), SMTP_TLS: 'starttls',
       SMTP_USERNAME: LOGIN.user, SMTP_PASSWORD: LOGIN.pass, SMTP_SEND_TIMEOUT_SECONDS: '4', SMTP_CONNECT_TIMEOUT_SECONDS: '4',
       MAIL_FROM_EMAIL: 'no-reply@shop.test', MAIL_FROM_NAME: 'DeserveFirst', WEB_PUBLIC_URL: LINKS,

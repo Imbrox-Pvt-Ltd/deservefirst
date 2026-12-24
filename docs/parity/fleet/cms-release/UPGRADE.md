@@ -192,7 +192,7 @@ the API. A machine used for development now has to say so: `run dev` does.
 
 | Setting | Without it, in production |
 |---|---|
-| `SESSION_SECRET` | The API does not start. It signs sessions, previews and file links. |
+| `SESSION_SECRET` | The API does not start. It signs sessions, previews and file links. **Changed.** It does not start either with one that is easy to guess: under 16 characters, one short piece repeated, or placeholder words such as `change-me`. Make one with `openssl rand -hex 32`. A new value signs everybody out and loses emails still waiting, so check yours before you upgrade. |
 | `SMTP_HOST`, or `MAIL_TRANSPORT=disabled` | The API does not start. |
 | `HOST` | **Changed.** Both listen on `127.0.0.1` only. They used to accept connections from any machine. |
 | `TRUSTED_PROXIES` | **New.** Behind a proxy, everybody shares one sign-in limit, and store cookies are not `Secure`. |
