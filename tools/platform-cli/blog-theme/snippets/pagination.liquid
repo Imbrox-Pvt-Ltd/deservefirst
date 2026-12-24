@@ -4,6 +4,7 @@
   Layer: theme (first-party blog theme).
 {% endcomment %}
 {%- if paginate.current_page > paginate.pages %}
+<p class="empty">{{ 'general.pagination.nothing' | t }}</p>
 <nav class="pagination" aria-label="{{ 'general.pagination.label' | t }}">
   <a href="{{ paginate.parts.first.url | escape }}">{{ 'general.pagination.first' | t }}</a>
 </nav>

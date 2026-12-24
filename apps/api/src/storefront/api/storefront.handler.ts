@@ -3711,6 +3711,7 @@ export class StorefrontHandler {
                       next: shopperMessage(activeLocale, 'storefront.list.next'),
                       first: shopperMessage(activeLocale, 'storefront.list.first'),
                       empty: shopperMessage(activeLocale, 'storefront.list.empty'),
+                      nothing: shopperMessage(activeLocale, 'storefront.list.nothing'),
                     }),
                     drops,
                   ),

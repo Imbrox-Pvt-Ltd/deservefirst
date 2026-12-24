@@ -154,7 +154,8 @@ test('a long list is read a page at a time, and a page past the end says so', { 
   const past = await visit(`/pages/${address}?page=3`);
   assert.equal(past.status, 200);
   assert.doesNotMatch(past.body, /Number \d/);
-  assert.match(past.body, /Nothing has been published here yet\./);
+  assert.match(past.body, /There is nothing on this page\./);
+  assert.doesNotMatch(past.body, /Nothing has been published/);
   assert.ok(past.body.includes(`href="/pages/${address}">Back to the first page<`), past.body.slice(0, 3000));
   assert.doesNotMatch(past.body, /\?page=[^3]/);
 });

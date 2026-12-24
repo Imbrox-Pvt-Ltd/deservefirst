@@ -49,10 +49,6 @@ after(async () => {
   if (!skip) await dropWorktreeDatabase(SUFFIX);
 });
 
-const EMPTY = {
-  'blog-theme': { blog: 'New writing will appear here.', tag: 'No posts with this tag.', collection: 'Nothing here yet.' },
-  'seed-theme': { blog: 'Nothing published yet. New posts will appear here.', tag: 'Nothing published yet. New posts will appear here.', collection: 'Nothing in this collection yet.' },
-};
 test('a page past the end is an empty list that says so and leads back, in both themes', { skip }, async (t) => {
   await newBlog('short', ['care', 'linen']);
   const type = await ok('POST', '/content/metaobject-definitions', {
@@ -63,13 +59,13 @@ test('a page past the end is an empty list that says so and leads back, in both 
   for (const name of ['Only one', 'Only two', 'Only three']) {
     await ok('POST', '/content/metaobjects', { definitionId: type.id, values: { name }, status: 'published' });
   }
-  for (const [theme, words] of Object.entries(EMPTY)) {
+  for (const theme of ['blog-theme', 'seed-theme']) {
     await owner.wear({}, theme);
-    for (const [path, sentence, shown] of [
-      ['/blogs/short', words.blog, 'About care'],
-      ['/blogs/short/tagged/care', words.tag, 'About care'],
-      ['/collections/all', words.collection, 'class="product'],
-      ['/pages/short-list', 'Nothing has been published here yet.', 'Only one'],
+    for (const [path, shown] of [
+      ['/blogs/short', 'About care'],
+      ['/blogs/short/tagged/care', 'About care'],
+      ['/collections/all', 'class="product'],
+      ['/pages/short-list', 'Only one'],
     ]) {
       await t.test(`${theme} ${path}`, async () => {
         const first = await ask(shop, path);
@@ -77,16 +73,18 @@ test('a page past the end is an empty list that says so and leads back, in both 
         assert.ok(first.body.includes(shown) && !first.body.includes('Back to the first page'), 'page one is as it was');
         for (const page of [2, 999]) {
           const { status, body } = await ask(shop, `${path}?page=${page}`);
-          if (path === '/collections/all' && page === 2 && !body.includes(sentence)) continue;
+          if (path === '/collections/all' && page === 2 && !body.includes('There is nothing on this page.')) continue;
           assert.equal(status, 200);
           const main = /<main[\s\S]*<\/main>/.exec(body)[0];
-          assert.ok(main.includes(sentence), `${page}: ${main}`);
+          assert.ok(main.includes('There is nothing on this page.'), `${page}: ${main}`);
+          assert.doesNotMatch(main, /appear here|Nothing (?:here|in this|published|has been)|No posts/);
           assert.match(main, new RegExp(`<a href="${path}">Back to the first page</a>`));
           assert.doesNotMatch(main, /[?]page=/);
         }
       });
     }
     const french = await ask(shop, '/fr-fr/blogs/short?page=999');
+    assert.match(french.body, /Il n’y a rien sur cette page\./);
     assert.match(french.body, /<a href="\/fr-fr\/blogs\/short">Retour à la première page<\/a>/);
   }
   assert.equal(await goes('/blogs/short?page=99999999999999999999'), 200);

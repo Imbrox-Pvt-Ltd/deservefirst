@@ -20,6 +20,7 @@
       "submit": "Changer de langue"
     },
     "pagination": {
+      "nothing": "Il n’y a rien sur cette page.",
       "first": "Retour à la première page",
       "label": "Pages",
       "previous": "Page précédente",

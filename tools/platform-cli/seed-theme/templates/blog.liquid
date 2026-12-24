@@ -23,7 +23,7 @@
   {%- for article in blog.articles %}
     {% render 'post-card', article: article, heading: 'h2' %}
   {%- else %}
-    <li class="article-list-empty">{{ 'blogs.empty' | t }}</li>
+    {% unless paginate.current_page > paginate.pages %}<li class="article-list-empty">{{ 'blogs.empty' | t }}</li>{% endunless %}
   {%- endfor %}
 </ul>
 {% render 'pagination', paginate: paginate %}
