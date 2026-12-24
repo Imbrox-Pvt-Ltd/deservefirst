@@ -68,13 +68,18 @@ export function serialiseDocument(document: {
 
   const sections: Record<string, unknown> = {};
   for (const section of document.sections) {
-    const entry: Record<string, unknown> = { type: section.type, settings: section.settings };
+    const entry: Record<string, unknown> = {
+      type: section.type,
+      ...(section.name ? { name: section.name } : {}),
+      settings: section.settings,
+    };
     if (section.blocks.length > 0) {
       entry.blocks = Object.fromEntries(
         section.blocks.map((block) => [
           block.id,
           {
             type: block.type,
+            ...(block.name ? { name: block.name } : {}),
             settings: block.settings,
             ...(block.disabled ? { disabled: true } : {}),
           },

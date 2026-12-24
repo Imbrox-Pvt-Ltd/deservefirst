@@ -141,10 +141,13 @@ export function resolveLayout(declared: unknown): string | null {
 export interface TemplateSection {
   readonly id: string;
   readonly type: string;
+  /** What the merchant calls it in the editor. Visitors never see it. */
+  readonly name?: string;
   readonly settings: Readonly<Record<string, unknown>>;
   readonly blocks: readonly {
     readonly id: string;
     readonly type: string;
+    readonly name?: string;
     readonly settings: Readonly<Record<string, unknown>>;
     /** Hidden by the merchant. Kept in the file, so its settings survive. */
     readonly disabled?: boolean;
@@ -157,6 +160,10 @@ export interface ParsedJsonTemplate {
   readonly layout: string | null;
   readonly wrapper?: string;
 }
+
+/** A name given in the editor, as an object holding it or nothing. */
+const named = (value: unknown): { readonly name?: string } =>
+  typeof value === 'string' && value.trim() !== '' ? { name: value } : {};
 
 export class TemplateParseError extends Error {
   constructor(
@@ -219,6 +226,7 @@ export function parseJsonTemplate(path: string, source: string): ParsedJsonTempl
 
     const entry = raw as {
       type?: unknown;
+      name?: unknown;
       settings?: unknown;
       blocks?: unknown;
       block_order?: unknown;
@@ -231,6 +239,7 @@ export function parseJsonTemplate(path: string, source: string): ParsedJsonTempl
     sections.push({
       id,
       type: entry.type,
+      ...named(entry.name),
       settings: (entry.settings as Record<string, unknown>) ?? {},
       blocks: parseBlocks(entry.blocks, entry.block_order),
       disabled: entry.disabled === true,
@@ -253,15 +262,16 @@ function parseBlocks(
   const defined = blocks as Record<string, unknown>;
   const order = Array.isArray(blockOrder) ? blockOrder.map(String) : Object.keys(defined);
 
-  const parsed: { id: string; type: string; settings: Record<string, unknown>; disabled?: boolean }[] = [];
+  const parsed: { id: string; type: string; name?: string; settings: Record<string, unknown>; disabled?: boolean }[] = [];
   for (const id of order) {
     const raw = defined[id];
     if (!raw || typeof raw !== 'object') continue;
-    const entry = raw as { type?: unknown; settings?: unknown; disabled?: unknown };
+    const entry = raw as { type?: unknown; name?: unknown; settings?: unknown; disabled?: unknown };
     if (typeof entry.type !== 'string') continue;
     parsed.push({
       id,
       type: entry.type,
+      ...named(entry.name),
       settings: (entry.settings as Record<string, unknown>) ?? {},
       ...(entry.disabled === true ? { disabled: true } : {}),
     });

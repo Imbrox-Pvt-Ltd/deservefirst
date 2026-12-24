@@ -87,6 +87,9 @@ export type EditorAction =
   | { readonly kind: 'add_section'; readonly sectionType: string; readonly atIndex?: number; readonly presetName?: string }
   | { readonly kind: 'remove_section'; readonly sectionId: string }
   | { readonly kind: 'duplicate_section'; readonly sectionId: string }
+  /** What the merchant calls a section, or one of its blocks, in the editor. */
+  | { readonly kind: 'rename'; readonly sectionId: string; readonly blockId?: string | null; readonly name: string }
+  | { readonly kind: 'duplicate_block'; readonly sectionId: string; readonly blockId: string }
   | { readonly kind: 'toggle_block'; readonly sectionId: string; readonly blockId: string; readonly disabled: boolean }
   /** Puts back an earlier state of the whole document, which is what undo is. */
   | { readonly kind: 'restore'; readonly sections: readonly TemplateSection[] }
@@ -131,7 +134,7 @@ export function applyEdit(
 
 /** Edits that can add no setting to a template. */
 const ONLY_ARRANGES: ReadonlySet<EditorAction['kind']> = new Set([
-  'move_section', 'remove_section', 'toggle_section', 'move_block', 'remove_block', 'toggle_block',
+  'move_section', 'remove_section', 'toggle_section', 'move_block', 'remove_block', 'toggle_block', 'rename',
 ]);
 
 /** How many fields the settings of these sections show, all together. */
@@ -259,6 +262,41 @@ function applyToSections(
         // looks a block up.
         blocks: original.blocks.map((block) => ({ ...block, id: newId() })),
       });
+      return sections;
+    }
+
+    case 'rename': {
+      const at = indexOf(action.sectionId);
+      const section = sections[at] as TemplateSection;
+      const name = partName(action.name);
+      if (!name) throw new EditorError('invalid', 'A name cannot be blank', 'themes.error.partName');
+      if (!action.blockId) {
+        sections[at] = { ...section, name };
+        return sections;
+      }
+      if (!section.blocks.some((block) => block.id === action.blockId)) {
+        throw new EditorError('not_found', `No block "${action.blockId}" in that section`);
+      }
+      sections[at] = {
+        ...section,
+        blocks: section.blocks.map((block) => (block.id === action.blockId ? { ...block, name } : block)),
+      };
+      return sections;
+    }
+
+    case 'duplicate_block': {
+      const at = indexOf(action.sectionId);
+      const section = sections[at] as TemplateSection;
+      const from = section.blocks.findIndex((block) => block.id === action.blockId);
+      const original = section.blocks[from];
+      if (!original) throw new EditorError('not_found', `No block "${action.blockId}" in that section`);
+      const schema = schemas.schemaFor(section.type);
+      if (schema && blockCapacity(schema, original.type, section.blocks) <= 0) {
+        throw new EditorError('limit_reached', `"${schema.name}" cannot take another "${original.type}" block`);
+      }
+      const blocks = [...section.blocks];
+      blocks.splice(from + 1, 0, { ...original, id: newId() });
+      sections[at] = { ...section, blocks };
       return sections;
     }
 
@@ -533,6 +571,13 @@ function assertValueAllowed(setting: SettingDefinition, value: unknown, where: s
   }
 }
 
+/** Long enough for a phrase, short enough for a line of the list. */
+const PART_NAME_MAX = 100;
+
+/** A given name on one line, or nothing. */
+const partName = (value: unknown): string =>
+  typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, PART_NAME_MAX) : '';
+
 /** What the panel calls a setting. A theme may give a translation key instead. */
 const nameOf = (setting: SettingDefinition): string =>
   setting.label && !setting.label.startsWith('t:') ? setting.label : String(setting.id);
@@ -659,9 +704,11 @@ function restored(
     if (!schema && !present.has(type)) refuse(`this theme has no "${type}" section`);
 
     const blocks = Array.isArray(entry.blocks) ? entry.blocks : [];
+    const called = (value: unknown) => (partName(value) ? { name: partName(value) } : {});
     return {
       id,
       type,
+      ...called(entry.name),
       disabled: entry.disabled === true,
       settings: mergeValidated({}, values(entry.settings), schema?.settings, type),
       blocks: blocks.map((block) => {
@@ -670,6 +717,7 @@ function restored(
         return {
           id: named(block?.id),
           type: blockType,
+          ...called(block?.name),
           settings: mergeValidated({}, values(block?.settings), definition?.settings, blockType),
           ...(block?.disabled === true ? { disabled: true } : {}),
         };
