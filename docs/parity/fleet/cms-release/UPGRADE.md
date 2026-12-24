@@ -145,6 +145,14 @@ about since is public again, and one an operator switched off stays off.
   names those blogs under COMMENTS before anything is written. The command
   changes no blog's setting: to keep the form off, set that blog's comments to
   Disabled first, under Content, Blog posts, Manage blogs.
+- **Themes that print the reader's address.** A page of an uploaded theme that
+  prints `request.url` or `request.query_string` is drawn anew at each visit,
+  because its text belongs to one reader. Nothing has to be done; a theme that
+  prints them on every page is slower.
+- **Pages kept from before the update.** The API keeps finished pages in its own
+  memory, so stopping it, as above, removes them all. A shared cache in front of
+  it may hold an old page for one more minute. Clear it if it has a button for
+  that, or wait: an old page can carry `noindex`, or its first reader's address.
 - **Stores with no theme.** A store made through the API before this release may
   never have had one, and its site answers 404, "Store not available". Give those
   stores the theme a new store opens with:
