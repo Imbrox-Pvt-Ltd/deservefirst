@@ -31,6 +31,12 @@ export interface MysqlPool {
   getConnection(): Promise<MysqlConnection>;
   /** Fires for each new physical connection, so per-session state can be set. */
   on(event: 'connection', listener: (connection: { query(sql: string): unknown }) => void): void;
+  once(
+    event: 'connection',
+    listener: (connection: {
+      query(sql: string, done: (error: unknown, rows?: readonly { version: string }[]) => void): unknown;
+    }) => void,
+  ): void;
 }
 
 export interface MysqlExecutorOptions {
@@ -132,6 +138,23 @@ export class MysqlExecutor implements GuardableExecutor {
 }
 
 /**
+ * What to say when the database is MySQL on another machine, or null.
+ *
+ * This pool does not encrypt its connection. MySQL 8 then hands out the key its
+ * password is locked with, and whoever stands between the two machines can hand
+ * out their own instead. MariaDB does not work that way.
+ */
+export function unsafeKeyWarning(host: string, version: string): string | null {
+  if (['127.0.0.1', '[::1]', 'localhost'].includes(host) || /mariadb/i.test(version)) return null;
+  return (
+    `WARN [Database] The connection to MySQL ${version} on ${host} is not encrypted. ` +
+    'Somebody between the two machines could pretend to be the database and learn its password. ' +
+    'Encrypt what runs between them, for example with a tunnel that checks certificates, ' +
+    'or at least keep them on a private network.'
+  );
+}
+
+/**
  * Builds a pool from a connection URL. `namedPlaceholders` stays off: the
  * compiler emits positional `?` and mixing the two silently changes how
  * parameters bind.
@@ -149,6 +172,9 @@ export async function createMysqlPool(url: string): Promise<MysqlPool> {
     user: decodeURIComponent(parsed.username),
     password: decodeURIComponent(parsed.password),
     database: parsed.pathname.replace(/^\//, ''),
+    // The driver did this unasked before 3.26. Kept, so that no server that
+    // starts today needs a new setting; `unsafeKeyWarning` says what it means.
+    allowPublicKeyRetrieval: true,
     waitForConnections: true,
     connectionLimit: 10,
     // Money is stored as an exact integer string; letting the driver coerce
@@ -176,6 +202,13 @@ export async function createMysqlPool(url: string): Promise<MysqlPool> {
    */
   pool.on('connection', (connection) => {
     connection.query("SET time_zone = '+00:00'");
+  });
+  pool.once('connection', (connection) => {
+    connection.query('SELECT VERSION() AS version', (error, rows) => {
+      const warning = error ? null : unsafeKeyWarning(parsed.hostname, String(rows?.[0]?.version));
+      // eslint-disable-next-line no-console
+      if (warning) console.warn(warning);
+    });
   });
 
   return pool;
