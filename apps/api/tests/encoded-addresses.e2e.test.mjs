@@ -357,20 +357,23 @@ describe('one address, many spellings', { skip: OWN_API_WANTED ? false : `needs 
     test('names stored in other scripts open, and are hidden, like any other', async (t) => {
       const stamp = Date.now().toString(36);
       const records = [];
+      const unread = [];
       for (const word of ['مقال-جديد', '新しい記事']) {
         const handle = `${word}-${stamp}`;
         const stored = await publish(handle);
         if (!stored.includes(handle)) return t.skip('a handle keeps only a-z here');
         assert.deepEqual(stored, [handle, handle]);
         const name = encodeURIComponent(handle);
-        const typed = Buffer.from(handle).toString('latin1'); // Its bytes, as a client that encodes nothing sends them.
-        records.push(...[name, name.toLowerCase(), typed].flatMap((one) => [`/pages/${one}`, `/blogs/${blog.handle}/${one}`, `http://${shop}/pages/${one}`]));
+        // Its bytes, as nobody's browser sends them: not an address at all.
+        unread.push(`/pages/${Buffer.from(handle).toString('latin1')}`);
+        records.push(...[name, name.toLowerCase()].flatMap((one) => [`/pages/${one}`, `/blogs/${blog.handle}/${one}`, `http://${shop}/pages/${one}`]));
       }
       await access({ state: 'open' });
       for (const target of records) {
         const answer = await visit(target);
         assert.ok(answer.status === 200 && answer.body.includes(SECRET), `open ${target}: ${answer.status}`);
       }
+      for (const target of unread) assert.equal((await visit(target)).status, 400, target);
       await access({ state: 'private' });
       for (const target of records) {
         const answer = await visit(target);
