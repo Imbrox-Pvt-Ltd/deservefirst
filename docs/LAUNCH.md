@@ -329,6 +329,10 @@ server {
     ssl_certificate     /etc/letsencrypt/live/admin.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/admin.example.com/privkey.pem;
 
+    # Browsers then use https only for this name, for a year, and cannot be talked
+    # out of it. Add it when the certificate has renewed by itself once.
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
     # A picture may be 20 MB, a theme 50 MB and a video 1 GB. nginx allows 1 MB
     # unless told. Lower it, with STORAGE_MAX_VIDEO_BYTES, if you want no videos.
     client_max_body_size 1100m;
@@ -376,6 +380,11 @@ server {
 
 If you add a `proxy_set_header` inside a `server` or `location`, nginx forgets
 the ones at the top for that place: repeat them there.
+
+The admin itself forbids every other site to show it in a frame. Do not take that
+header (`Content-Security-Policy: frame-ancestors 'none'`) away in nginx. The
+blogs have no `Strict-Transport-Security` here on purpose: a domain somebody
+connects in step 11 is theirs, and may have to work without https again.
 
 Until you close it in step 9, **anybody who can open the admin can make an
 account and a blog**. To let only your own addresses reach the admin at all, put
@@ -571,7 +580,10 @@ this code" if you forget the database.
 | Does email work? | `P mail:test you@example.com` |
 | Is the disk filling? | `df -h`. Uploads, backups and old releases grow. |
 
-In the logs, `[error]` is a request that failed on our side. `Failed to start`
+In the logs, `[error]` is a request that failed on our side, with the number the
+API's answer carries as `requestId`. When the database refused something, the line
+names its code, the table and the statement, with `?` for every value: what
+people wrote, their addresses and password hashes are not in it. `Failed to start`
 names the setting that is wrong. `Refused a POST` in the admin's log means
 `WEB_PUBLIC_URL` is not the address people use.
 
