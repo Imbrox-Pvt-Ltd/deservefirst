@@ -222,7 +222,7 @@ export function IndexTable({
                 </th>
               ) : null}
 
-              {headings.map((heading) => {
+              {headings.map((heading, at) => {
                 const sortable = Boolean(heading.sortable && heading.onSort);
                 const sorted = heading.sorted ?? null;
                 /**
@@ -242,7 +242,8 @@ export function IndexTable({
 
                 return (
                   <th
-                    key={heading.title}
+                    // By place: a merchant may name two columns alike.
+                    key={at}
                     scope="col"
                     aria-sort={ariaSort}
                     style={{
