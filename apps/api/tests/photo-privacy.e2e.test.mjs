@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, PREPARING_MS, startOwnApi } from './own-api.mjs';
 
 const require = createRequire(import.meta.url);
 // The engine the API resizes with, found where it finds it.
@@ -24,7 +24,7 @@ const sharp = createRequire(web.resolve('next/package.json'))('sharp');
 const STORE = 'seed-store-us';
 const TELLS = /QAPhone|SN-4711|Zoe Example/;
 
-test('nobody who asks for a photo learns where, with what or by whom it was taken', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: 300_000 }, async (t) => {
+test('nobody who asks for a photo learns where, with what or by whom it was taken', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: PREPARING_MS + 300_000 }, async (t) => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'df-photo-')));
   const api = await startOwnApi('photo', { STORAGE_ROOT: join(root, 'files'), STORAGE_SPOOL_DIR: join(root, 'spool') });
   t.after(async () => { await api.stop(); await rm(root, { recursive: true, force: true }); });

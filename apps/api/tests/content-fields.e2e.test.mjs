@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { askerOf, before, merchantOf } from './hostile-theme.mjs';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, PREPARING_MS, startOwnApi } from './own-api.mjs';
 
 const HOST = 'acme-us.localhost';
 const HERE = 'seed-store-us';
@@ -22,7 +22,7 @@ const run = Date.now().toString(36);
 const SHOW = `<i id="own">{% assign f = article.metafields.f_${run} %}[{{ f.minutes.value | plus: 1 }}][{{ f.secret.value }}]
 [{{ f.author.value.name.value }}][{{ f.author.value.system.handle }}][{% for p in f.people.value %}{{ p.name.value }};{% endfor %}{{ f.people.value.count }}]</i>`;
 
-test('a field is defined, filled, versioned, shown and withdrawn', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: 300_000 }, async (t) => {
+test('a field is defined, filled, versioned, shown and withdrawn', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: PREPARING_MS + 300_000 }, async (t) => {
   const api = await startOwnApi('fields', { MAIL_TRANSPORT: 'memory' });
   t.after(() => api.stop());
   const ask = askerOf(api);

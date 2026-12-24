@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 
 import { createMysqlPool } from '../dist/core/database/mysql-executor.js';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, PREPARING_MS, startOwnApi } from './own-api.mjs';
 import { ROOT, skipNote } from './stack.mjs';
 
 const SKIP = OWN_API_WANTED ? false : 'needs a stack';
@@ -25,7 +25,7 @@ const run = Date.now().toString(36);
 const PASSWORD = 'a-perfectly-fine-passphrase';
 const HASH = /\$?(?:argon2|scrypt)[^\s]{6}|[0-9a-f]{64}/;
 
-describe('a write the database refuses', { skip: SKIP, timeout: 180_000 }, () => {
+describe('a write the database refuses', { skip: SKIP, timeout: PREPARING_MS + 180_000 }, () => {
   let api, pool, said = '';
 
   before(async () => {

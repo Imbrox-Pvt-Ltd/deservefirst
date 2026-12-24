@@ -11,12 +11,12 @@ import { createRequire } from 'node:module';
 import test from 'node:test';
 
 import { askerOf, merchantOf } from './hostile-theme.mjs';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, PREPARING_MS, startOwnApi } from './own-api.mjs';
 
 const { createConnection } = createRequire(import.meta.url)('mysql2/promise');
 const STORE = 'seed-store-in';
 
-test('nobody saves over a policy they have not read', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: 300_000 }, async (t) => {
+test('nobody saves over a policy they have not read', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: PREPARING_MS + 300_000 }, async (t) => {
   const api = await startOwnApi('polrace');
   t.after(() => api.stop());
   const db = await createConnection(api.database);

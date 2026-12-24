@@ -9,12 +9,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { askerOf, merchantOf } from './hostile-theme.mjs';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, PREPARING_MS, startOwnApi } from './own-api.mjs';
 
 const run = Date.now().toString(36);
 const ns = `r_${run}`;
 
-test('fields of every kind', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: 300_000 }, async (t) => {
+test('fields of every kind', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: PREPARING_MS + 300_000 }, async (t) => {
   const api = await startOwnApi('field_rules', { MAIL_TRANSPORT: 'memory' });
   t.after(() => api.stop());
   const ask = askerOf(api);
