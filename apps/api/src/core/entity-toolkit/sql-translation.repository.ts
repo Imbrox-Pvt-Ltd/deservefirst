@@ -22,16 +22,20 @@ import { Query } from '../query';
 import type { QueryExecutor } from '../list-engine';
 import { postgresDialect, type SqlDialect } from '../list-engine/dialect';
 import { requireStoreContext } from '../tenant-context';
-import type { StoredTranslation, TranslationPort } from './translation-panel';
+import type { StoredTranslation, TranslationPort, TranslationSeen } from './translation-panel';
+
+/** Somebody else's row holds the place this one was for. */
+const isTaken = (error: unknown): boolean =>
+  ['ER_DUP_ENTRY', '23505'].includes(String((error as { code?: unknown } | null)?.code));
 
 interface Row extends Record<string, unknown> {}
 
 export class SqlTranslationRepository implements TranslationPort {
   constructor(
-    executor: QueryExecutor,
+    private readonly executor: QueryExecutor,
     /** The owning entity's satellite table, e.g. `collections_translations`. */
     private readonly tableName: string,
-    dialect: SqlDialect = postgresDialect,
+    private readonly dialect: SqlDialect = postgresDialect,
     /**
      * The satellite is store-scoped, so the tenant reaches the WHERE of every
      * read and the VALUES of every insert. The table NAME is a constructor
@@ -56,7 +60,7 @@ export class SqlTranslationRepository implements TranslationPort {
 
     const rows = await this.query
       .table<Row>(this.tableName)
-      .select('field', 'value', 'outdated')
+      .select('id', 'field', 'value', 'outdated')
       .where('owner_id', ownerId)
       .where('locale', locale)
       .get();
@@ -71,6 +75,7 @@ export class SqlTranslationRepository implements TranslationPort {
           // and the "needs review" badge would never appear on the dialect this
           // install actually runs.
           outdated: Boolean(row.outdated),
+          version: String(row.id),
         } satisfies StoredTranslation,
       ]),
     );
@@ -90,24 +95,37 @@ export class SqlTranslationRepository implements TranslationPort {
    *
    * Saving clears `outdated`: the merchant has just looked at the source and
    * the translation together, which is what reviewing means.
+   *
+   * With `seen`, the statement itself asks whether that is still what is there.
+   * By the row's id, which every save renews: the words would not do, because
+   * the database calls "Ete" and "Été" the same.
    */
-  async save(ownerId: string, locale: string, field: string, value: string): Promise<void> {
+  async save(ownerId: string, locale: string, field: string, value: string, seen?: TranslationSeen): Promise<boolean> {
     const storeId = requireStoreContext(`${this.tableName}.write`).storeId as StoreId;
 
-    await this.clear(ownerId, locale, field);
+    const written = { id: randomUUID(), value, status: 'published', outdated: false };
+    if (typeof seen === 'string') {
+      const rows = this.query.table(this.tableName).where('owner_id', ownerId).where('id', seen);
+      return (await rows.update(written)) > 0;
+    }
 
-    await this.query.table(this.tableName).insert([
-      {
-        id: randomUUID(),
-        store_id: storeId,
-        owner_id: ownerId,
-        field,
-        locale,
-        value,
-        status: 'published',
-        outdated: false,
-      },
-    ]);
+    if (seen === undefined) await this.clear(ownerId, locale, field);
+    try {
+      await this.query
+        .table(this.tableName)
+        .insert([{ ...written, store_id: storeId, owner_id: ownerId, field, locale }]);
+      return true;
+    } catch (error) {
+      if (seen === null && isTaken(error)) return false;
+      throw error;
+    }
+  }
+
+  /** The database undoes it all when `work` fails, and may run it again. */
+  async together<T>(work: (port: TranslationPort) => Promise<T>): Promise<T> {
+    return this.query.transaction((tx) =>
+      work(new SqlTranslationRepository(this.executor, this.tableName, this.dialect, tx)),
+    );
   }
 
   /**
@@ -117,13 +135,18 @@ export class SqlTranslationRepository implements TranslationPort {
    * when a field has no record, so a stored `''` would serve a blank title to
    * every customer reading in that language.
    */
-  async clear(ownerId: string, locale: string, field: string): Promise<void> {
-    await this.query
+  async clear(ownerId: string, locale: string, field: string, seen?: TranslationSeen): Promise<boolean> {
+    if (seen === null) return true;
+    const rows = this.query
       .table(this.tableName)
       .where('owner_id', ownerId)
       .where('locale', locale)
-      .where('field', field)
-      .delete();
+      .where('field', field);
+    if (seen === undefined) {
+      await rows.delete();
+      return true;
+    }
+    return (await rows.where('id', seen).delete()) > 0;
   }
 
   /**
