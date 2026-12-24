@@ -234,7 +234,7 @@ function languagesOf({ service, seo, translations }) {
   );
   const languages = {
     read: (...asked) => pages.entryTranslations(...asked),
-    write: (...asked) => pages.saveEntryTranslations(...asked),
+    write: (id, locale, values, actor = EDITOR, revisions = undefined) => pages.saveEntryTranslations(id, locale, values, actor, revisions),
   };
   return { languages, redirects, pages };
 }
@@ -256,6 +256,16 @@ test('words are translated by the rules of their field, and marked when the orig
   assert.equal(redirects.length, 0);
   await languages.write(id, 'fr', { handle: 'tarte' });
   assert.deepEqual(redirects, [['/fr/pages/recipes/la-tarte', '/fr/pages/recipes/tarte']]);
+
+  // Sent back as it was read, it gives way to what somebody else saved meanwhile, and nothing leads back.
+  const { revision } = (await languages.read(id, 'fr')).entries[0];
+  await languages.write(id, 'fr', { handle: 'tourte' });
+  const kept = await languages.write(id, 'fr', { handle: 'tarte', 'values.title': 'Pain' }, EDITOR, { handle: revision });
+  assert.deepEqual(kept.entries.slice(0, 2).map(({ value }) => value), ['tourte', 'Pain']);
+  assert.deepEqual(redirects.slice(1), [['/fr/pages/recipes/tarte', '/fr/pages/recipes/tourte']]);
+  // A redirect is public, so a draft of somebody who may not publish makes none.
+  await languages.write(id, 'fr', { handle: 'quiche' }, AUTHOR);
+  assert.equal(redirects.length, 2);
 
   await service.updateEntry(id, 1, { values: { title: 'Cake', body: '<p>Pie</p>', count: 2 } }, EDITOR);
   assert.deepEqual((await languages.read(id, 'fr')).entries.map((one) => one.outdated), [false, true, false]);
