@@ -103,7 +103,8 @@ export function TagsField({
             <InlineStack gap="100">
               {offered.map((tag) => (
                 <Button key={tag} size="slim" disabled={disabled} onClick={() => add(tag)}>
-                  {tag}
+                  {/* One long word would otherwise run out of the card. */}
+                  <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{tag}</span>
                 </Button>
               ))}
             </InlineStack>
