@@ -336,7 +336,7 @@ export class VerificationService {
   }
 
   /**
-   * Every session goes, and every sign-in left half way.
+   * Every session goes, every sign-in left half way, and every app acting as them.
    *
    * Somebody resetting a password is locked out or compromised. In the second
    * case an attacker holds a live session, and leaving it alive makes the

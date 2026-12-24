@@ -24,6 +24,7 @@ import {
   type HeldThings,
 } from '../domain';
 import { pauseOthers } from './access-review.repository';
+import { endSessionsOf } from './end-sessions';
 import { NO_WRONG_CODES_YET, wrongCodesColumns, wrongCodesOf } from './wrong-codes';
 
 type Row = Record<string, unknown>;
@@ -309,17 +310,6 @@ async function endEverything(tx: Query, userId: string, at: Date): Promise<void>
     .where('status', 'pending')
     .whereIn('purpose', ['email-verification', 'password-reset'])
     .update({ status: 'revoked' });
-  // Apps that act in this person's name.
-  await tx
-    .table('app_tokens', { scope: 'none' })
-    .where('user_id', userId)
-    .whereNull('revoked_at')
-    .update({ revoked_at: at });
-  await tx
-    .table('app_authorization_codes', { scope: 'none' })
-    .where('user_id', userId)
-    .whereNull('used_at')
-    .update({ used_at: at });
   // What builds and publishes a partner's apps without anybody signing in.
   const partners = await tx
     .table<Row>('partner_staff', { scope: 'none' })
@@ -337,7 +327,7 @@ async function endEverything(tx: Query, userId: string, at: Date): Promise<void>
   }
 }
 
-/** Sessions, sign-ins waiting for their next step, and other reset links. */
+/** Sessions, apps acting as the person, sign-ins waiting for their next step, other reset links. */
 async function endWaysIn(tx: Query, userId: string, at: Date): Promise<number> {
   await tx.table('login_flows', { scope: 'none' }).where('user_id', userId).update({ expires_at: at });
   await tx
@@ -346,11 +336,7 @@ async function endWaysIn(tx: Query, userId: string, at: Date): Promise<number> {
     .where('purpose', 'password-reset')
     .where('status', 'pending')
     .update({ status: 'revoked' });
-  return tx
-    .table('sessions', { scope: 'none' })
-    .where('user_id', userId)
-    .whereNull('revoked_at')
-    .update({ revoked_at: at });
+  return endSessionsOf(tx, userId, at);
 }
 
 /** What was sent to the address follows the address: seats not opened yet, their role, the link. */

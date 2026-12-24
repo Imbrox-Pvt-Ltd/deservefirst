@@ -67,7 +67,7 @@ const OTHERWISE = {
   'auth/infrastructure/address-proof.repository.ts moveInvitations': 'called by settleAccount only',
   'auth/infrastructure/device.repository.ts end': 'ends one',
   'auth/infrastructure/device.repository.ts endOthers': 'ends them',
-  'auth/infrastructure/device.repository.ts endAppsActingAs': 'ends them',
+  'auth/infrastructure/end-sessions.ts endAppsActingAs': 'ends them',
   'auth/infrastructure/identity.repository.ts createUser': 'a new account, with nothing in it',
   'auth/infrastructure/identity.repository.ts updateProfile': 'a name and a language',
   'auth/infrastructure/partner.repository.ts insertStaff': 'their own new partner, or an invited seat, which opens nothing',

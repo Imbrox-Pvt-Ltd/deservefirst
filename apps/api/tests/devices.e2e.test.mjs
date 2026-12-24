@@ -196,6 +196,80 @@ describe('devices and a new password', { skip: SKIP, concurrency: 1, timeout: 90
     assert.deepEqual(ended.map(({ id }) => id), [tokens[0]]);
   });
 
+  test('whatever ends every session ends the apps acting as the person with them, or neither', async () => {
+    const [{ organization }] = await rows("SELECT organization_id AS organization FROM stores WHERE id = 'seed-store-us'");
+    const platform = await signIn({ email: 'operator@deservefirst.test' });
+    const ways = {
+      reset: async (person) => {
+        const token = await resetToken(person);
+        return () => post('/auth/reset-password', { token, password: NEXT });
+      },
+      suspension: async (person) => () =>
+        post(`/platform/users/${person.id}/suspension`, { suspend: true, reason: 'Account takeover.' }, platform),
+      'leaving the staff': async (person) => {
+        const id = randomUUID();
+        await rows(
+          `INSERT INTO memberships (id, handle, user_id, organization_id, store_id, status, version)
+           VALUES (?, ?, ?, ?, 'seed-store-us', 'active', 1)`, [id, id, person.id, organization],
+        );
+        return () => post(`/auth/organization/members/${person.id}/remove`, {}, operator);
+      },
+    };
+    for (const [way, prepare] of Object.entries(ways)) {
+      const person = await signUp(`apps-${way.replaceAll(' ', '-')}`);
+      // Confirmed: an unconfirmed account is closed as a whole.
+      await rows('UPDATE users SET email_verified_at = ? WHERE id = ?', [new Date(), person.id]);
+      const act = await prepare(person);
+      const [online, offline, code] = [randomUUID(), randomUUID(), randomUUID()];
+      for (const [id, type, user] of [[online, 'online', person.id], [offline, 'offline', null]]) {
+        await rows(
+          `INSERT INTO app_tokens (id, handle, app_id, store_id, token_type, user_id, token_hash, version)
+           VALUES (?, ?, 'an-app', 'seed-store-us', ?, ?, ?, 1)`, [id, id, type, user, id],
+        );
+      }
+      await rows(
+        `INSERT INTO app_authorization_codes (id, handle, code, app_id, store_id, user_id, redirect_uri, token_type, expires_at, version)
+         VALUES (?, ?, ?, 'an-app', 'seed-store-us', ?, 'https://app.test', 'online', ?, 1)`,
+        [code, code, code, person.id, new Date(Date.now() + 60_000)],
+      );
+      const open = async () => {
+        const [[sessions], tokens, codes] = await Promise.all([
+          rows('SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND revoked_at IS NULL', [person.id]),
+          rows('SELECT id FROM app_tokens WHERE id IN (?, ?) AND revoked_at IS NULL', [online, offline]),
+          rows('SELECT id FROM app_authorization_codes WHERE id = ? AND used_at IS NULL', [code]),
+        ]);
+        return { sessions: Number(sessions.n), tokens: tokens.map(({ id }) => id).sort(), codes: codes.length };
+      };
+      const before = { sessions: 1, tokens: [online, offline].sort(), codes: 1 };
+      assert.deepEqual(await open(), before, way);
+
+      // Somebody has the token's row. The request waits for it, or gives up and
+      // undoes itself; either way nothing may have ended without the token.
+      const holder = await pool.getConnection();
+      let answer = null;
+      let acting;
+      try {
+        await holder.query('START TRANSACTION');
+        await holder.query('UPDATE app_tokens SET version = version + 1 WHERE id = ?', [online]);
+        acting = act().then((it) => (answer = it));
+        await until(`${way} reaches the tokens`, async () => answer !== null || (await rows(
+          `SELECT ID FROM information_schema.PROCESSLIST WHERE DB = ? AND ID <> CONNECTION_ID()
+             AND COMMAND IN ('Query','Execute') AND INFO LIKE 'UPDATE%app_tokens%'`,
+          [new URL(api.database).pathname.slice(1)],
+        )).length > 0);
+        assert.ok(answer === null || answer.status === 503, JSON.stringify(answer));
+        assert.deepEqual(await open(), before, `${way}: in one transaction`);
+        await holder.query('COMMIT');
+      } finally {
+        await holder.query('ROLLBACK');
+        holder.release();
+      }
+      // "Try again in a moment" is true: a reset link is not used up by it.
+      ok((await acting).status === 503 ? await act() : answer);
+      assert.deepEqual(await open(), { sessions: 0, tokens: [offline], codes: 0 }, way);
+    }
+  });
+
   test('a new password ends the others and the old cookie, and this device goes on', async () => {
     const person = await signUp('change');
     await rows("UPDATE users SET locale = 'fr-FR', email_verified_at = ? WHERE id = ?", [new Date(), person.id]);

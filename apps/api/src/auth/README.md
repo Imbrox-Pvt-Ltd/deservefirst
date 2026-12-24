@@ -106,6 +106,9 @@ The order is always the same: companies by ascending id, then the user, then the
 rest. Nothing is held during a call over the network or while somebody reads a
 consent page.
 
+Sessions of a person end through `infrastructure/end-sessions.ts`, which ends the
+apps acting in their name in the same transaction.
+
 Anything new that signs a person in, or is held by a person, is keyed by user
 id, so starting fresh needs no line for it. KEEPING does: add it to
 `endEverything`, and anything that gives others lasting access to `pauseOthers`.

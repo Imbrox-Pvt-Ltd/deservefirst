@@ -183,7 +183,7 @@ export function assertAdvance(from: LoginStep, to: LoginStep, rid: string): void
   }
 }
 
-/** A human-readable device label for the sessions screen. */
+/** What a device is called on the sessions screen: null where we do not know. */
 export interface Device {
   readonly browser: string | null;
   readonly system: string | null;

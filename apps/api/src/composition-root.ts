@@ -196,6 +196,7 @@ import { AccessReviewService } from './auth/application/access-review-service';
 import { SqlAccessReview } from './auth/infrastructure/access-review.repository';
 import { SqlAddressProof } from './auth/infrastructure/address-proof.repository';
 import { SqlDeviceRecords } from './auth/infrastructure/device.repository';
+import { endSessionsOf } from './auth/infrastructure/end-sessions';
 import { SqlStaffAccessRepository } from './auth/infrastructure/staff-access.repository';
 import { PartnerService } from './auth/application/partner-service';
 import { nameAuthor } from './modules/content/infrastructure/sql-author-names';
@@ -3244,7 +3245,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     invitationOf: (link) => staffRecords.invitationOf(link),
     isOrganizationOnly,
     // The same revocation a password reset uses: one way to end a session.
-    endSessions: (userId) => sessions.revokeAllForUser(userId as never, new Date()),
+    endSessions: (userId) => query.transaction((tx) => endSessionsOf(tx, userId, new Date())),
     endStoreSessions: (userId, storeIds) =>
       sessions.revokeForStores(userId as never, storeIds, new Date()),
   });

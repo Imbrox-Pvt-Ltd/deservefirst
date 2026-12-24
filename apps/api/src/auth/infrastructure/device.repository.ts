@@ -15,9 +15,10 @@
 import type { UserId } from '@deservefirst/contracts';
 
 import type { Allowed, GivesAccess } from '../../core/lasting-access';
-import { add, col, compare, type Query } from '../../core/query';
+import { add, col, type Query } from '../../core/query';
 import type { DeviceRecords, NewPassword, PasswordSet, SessionRepository } from '../application';
 import { afterNewPassword } from '../domain';
+import { endAppsActingAs, endSessionsOf } from './end-sessions';
 import { wrongCodesColumns, wrongCodesOf } from './wrong-codes';
 
 export class SqlDeviceRecords implements DeviceRecords {
@@ -54,23 +55,7 @@ const openSessions = (tx: Query, userId: string) =>
 async function endOthers(tx: Query, userId: string, keep: string, at: Date): Promise<number> {
   // First, so that one becoming a session now is a session below, or never.
   await tx.table('login_flows', { scope: 'none' }).where('user_id', userId).update({ expires_at: at });
-  const ended = await openSessions(tx, userId)
-    .whereCondition(compare(col('id'), '<>', keep))
-    .update({ revoked_at: at });
-  await endAppsActingAs(tx, userId, at);
-  return ended;
-}
-
-/**
- * A token that acts as the person does not say which device it was asked for
- * on, so all of them end. An app gets another when it is opened again. Codes
- * first: one being exchanged now is a token below, or never.
- */
-async function endAppsActingAs(tx: Query, userId: string, at: Date): Promise<void> {
-  await tx.table('app_authorization_codes', { scope: 'none' })
-    .where('user_id', userId).whereNull('used_at').update({ used_at: at });
-  await tx.table('app_tokens', { scope: 'none' })
-    .where('user_id', userId).whereNull('revoked_at').update({ revoked_at: at });
+  return endSessionsOf(tx, userId, at, keep);
 }
 
 /**
