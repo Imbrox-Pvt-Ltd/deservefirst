@@ -91,11 +91,11 @@ export async function changeFieldTypes(
     await query.transaction(async (tx) => {
       await stored.writeType(tx);
       // Locking reads: they see what was saved while this waited for the type.
-      const now = await entriesOf(tx).select('id', 'version').lockForShare().get();
+      const now = await entriesOf(tx).select('id', 'version').forShare().get();
       const again = now.map((row) => String(row.id)).filter((id, at) => toWrite.has(id) || seen.get(id) !== Number(now[at]!.version));
       const late = new Map<string, number>();
       for (const ids of inBatches(again)) {
-        const rows = await entriesOf(tx).whereIn('id', [...ids]).lockForShare().get();
+        const rows = await entriesOf(tx).whereIn('id', [...ids]).forShare().get();
         for (const row of rows) {
           const written = refit(stored.toEntry(row), (key) => late.set(key, (late.get(key) ?? 0) + 1));
           if (!written || late.size > 0) continue;
@@ -135,7 +135,7 @@ export async function whileTypeStands<T>(
       .select('fields')
       .where('id', entry.definitionId)
       .whereNull('deleted_at')
-      .lockForShare()
+      .forShare()
       .first();
     const fields = (typeof type?.fields === 'string' ? JSON.parse(type.fields) : (type?.fields ?? [])) as readonly MetaobjectFieldDefinition[];
     const now = new Map(fields.map(({ key, type: kind }) => [key, kind]));

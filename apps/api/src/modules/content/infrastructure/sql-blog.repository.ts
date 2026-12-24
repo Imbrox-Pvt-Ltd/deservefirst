@@ -17,6 +17,7 @@
 import type { Connection, FilterToken, ListQuery, ResourceDefinition } from '@deservefirst/contracts';
 
 import { SqlAggregateRepository } from '../../../core/database';
+import type { ListExtras } from '../../../core/list-engine';
 import type { VersionedAggregate } from '../../../core/database/aggregate-repository';
 import {
   and,
@@ -160,9 +161,13 @@ export class SqlBlogPostRepository extends HandledRepository<BlogPost> implement
    * Column selection is ignored: the caller gets whole posts, and a projection
    * that left out the body would hand back a post claiming to have none.
    */
-  override async list(query: ListQuery): Promise<Connection<BlogPost>> {
+  override async list(
+    query: ListQuery,
+    more: readonly Condition[] = [],
+    extras?: ListExtras,
+  ): Promise<Connection<BlogPost>> {
     const filters: FilterToken[] = [];
-    const conditions: Condition[] = [];
+    const conditions: Condition[] = [...more];
     for (const filter of query.filters) {
       if (filter.field === 'tag') {
         conditions.push(this.tagged(filter.value, filter.operator === ':!'));
@@ -172,7 +177,7 @@ export class SqlBlogPostRepository extends HandledRepository<BlogPost> implement
         filters.push({ ...filter, field: FILTER_ALIASES[filter.field] ?? filter.field });
       }
     }
-    return super.list({ ...query, filters, columns: [] }, conditions);
+    return super.list({ ...query, filters, columns: [] }, conditions, extras);
   }
 
   private tagged(tag: string, negated: boolean): Condition {

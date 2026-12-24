@@ -151,6 +151,7 @@ import {
   API_CONNECTIONS,
   createMysqlPool,
   RENDER_THREAD_CONNECTIONS,
+  joinable,
   EntitlementsService,
   EventBus,
   CORE_HOOK_KEYS,
@@ -273,6 +274,8 @@ import {
   SqlEarlierHandles,
   SqlDefinitionRepository,
   SqlEntryRepository,
+  SqlFieldIndex,
+  SqlFieldLists,
   SqlMenuRepository,
   SqlPageHistoryRepository,
   SqlPageRepository,
@@ -302,6 +305,7 @@ import { deliveryManifest } from './modules/delivery/delivery.manifest';
 import { distributionManifest } from './modules/distribution/distribution.manifest';
 import type { StorageProvider } from './core/adapters';
 import type { PartnerModuleController } from './core/http/controller';
+import type { ListRefinements } from './core/http/generic-list';
 import type { CatalogService as CatalogServiceType } from './modules/catalogs/application';
 import { catalogsManifest } from './modules/catalogs/catalogs.manifest';
 import { adsManifest } from './modules/ads/ads.manifest';
@@ -388,6 +392,7 @@ const JOB_WORK: Readonly<
       blogPostService: BlogPostService;
       metaobjectService: MetaobjectService;
       entryAddressMoves: EntryAddressMoves;
+      fieldIndex: SqlFieldIndex;
       removeLeftBehind: () => Promise<unknown>;
     }) => StoreWork
   >
@@ -466,10 +471,13 @@ const JOB_WORK: Readonly<
         .get(),
     run: () => blogPostService.announceDue(),
   }),
+  'content.index-build': ({ fieldIndex }) => ({ due: () => fieldIndex.due(), run: () => fieldIndex.build() }),
 };
 
 export interface Platform {
   readonly registry: ModuleRegistry;
+  /** Lists the generic reader cannot narrow by itself. */
+  readonly listRefinements: ListRefinements;
   /**
    * Object storage, already chosen. Exposed so the transport can serve a file's
    * bytes; nothing else should reach past it to a bucket.
@@ -681,8 +689,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * to subscribe to. What is exempt, and why, is `domain/public-writes.ts`.
    */
   let publicSite: StorefrontHandler | null = null;
-  const executor = watchWrites(guardExecutor(new MysqlExecutor({ pool }), guard), (write) =>
-    publicSite?.wrote(write, getRequestContext()?.storeId ?? null),
+  const executor = joinable(
+    watchWrites(guardExecutor(new MysqlExecutor({ pool }), guard), (write) =>
+      publicSite?.wrote(write, getRequestContext()?.storeId ?? null),
+    ),
   );
 
   /**
@@ -1404,6 +1414,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const customFieldService = new CustomFieldService(new SqlFieldDefinitionRepository(executor, dialect), {
     contentTypeHere: async (id) => (await definitions.findById(id)) !== null,
     emit: metaobjectToolkit.emit,
+    fieldsChanged: (owner) => fieldIndex.fieldsChanged(owner),
     values: (owner) => heldFieldValues[owner],
   });
   const heldFieldValues = {
@@ -1411,6 +1422,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     page: new SqlHeldFieldValues(executor, dialect, 'pages_metafields', 'page_revisions'),
     blog: new SqlHeldFieldValues(executor, dialect, 'blogs_metafields', null),
   };
+  /** What lists, unique values and "used in" know of every record's fields. */
+  const fieldIndex: SqlFieldIndex = new SqlFieldIndex(query, {
+    definition: (id) => definitions.findById(id),
+    customFields: (owner) => customFieldService.list(owner),
+  });
+  const fieldLists = new SqlFieldLists(query, fieldIndex, async (storeId) =>
+    (await storeRow<{ time_zone: string | null }>(storeId, 'time_zone'))?.time_zone ?? 'UTC',
+  );
   /** What a form shows of a file somebody chose, for whoever may see files. */
   const fileLabel = async (id: string) => {
     const file = await libraryFile(id);
@@ -1536,6 +1555,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     recordFields.page,
     pageAddresses,
     earlierHandles,
+    fieldIndex,
   );
 
   /**
@@ -1587,6 +1607,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       toolkit: blogPostToolkit,
       comments: commentService,
       fields: recordFields.article,
+      index: fieldIndex,
       staff: {
         nameOf: staffName,
         list: async () =>
@@ -1625,6 +1646,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     history: new SqlEntryRevisions(executor, dialect),
     nameOf: staffName,
     seo: entryParts.seo,
+    index: fieldIndex,
     addresses: pageAddresses,
     languages: {
       outdated: async (owner, id, fields) => {
@@ -3010,7 +3032,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       run: async () => {
         if (!(await moduleState.isEnabledPlatformWide(moduleId))) return;
         await runInStores(work({
-          executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves,
+          executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves, fieldIndex,
           removeLeftBehind: () =>
             makeFileService(String(requireStoreContext('files.remove-left-behind').storeId)).removeLeftBehind(),
         }), {
@@ -3042,6 +3064,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
 
   return {
     jobs,
+    listRefinements: {
+      'content:pages': (list) => fieldLists.refine({ kind: 'page' }, list),
+    },
     mailMessages,
     hooks,
     adCampaigns,
@@ -3664,6 +3689,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         recordLabels,
         // An entry is named by its id in a field, exactly as a file is.
         entryUsage: async (entryId) => {
+          // Until every record is in the index, what it lacks is searched for.
+          if (await fieldIndex.isWhole()) return fieldLists.usesOf({ kind: 'entry', id: entryId });
           const storeId = requireStoreContext('content.entry.usage').storeId as string;
           const found = await Promise.all(entryUsers.map((source) => source.find(storeId, [entryId])));
           return found.flat().map(({ kind, id, parentId, title }) => ({ kind, id, parentId, title }));
@@ -3718,9 +3745,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
             remove: (id) => blogRecords.softDelete(id),
             posts: blogPostService,
             fields: recordFields.blog,
+            index: fieldIndex,
           },
         ),
         blogPosts: blogPostService,
+        fieldLists,
         timeZoneFor: storeTimeZone,
       }),
       commentController({

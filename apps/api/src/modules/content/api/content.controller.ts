@@ -601,14 +601,20 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/metaobject-definitions/:id/entries',
       permission: 'content.read',
       handle: async (request) => {
+        const typeId = request.params.id!;
+        // First, so that a type of another store is not found, whatever is asked of it.
+        await metaobjects.getDefinition(typeId);
+        const { query, ...narrowed } = await services.fieldLists.refine({ kind: 'entry', typeId }, parseListQuery(request.query));
         const [{ definition, entries, total }, reach] = await Promise.all([
-          metaobjects.listEntries(request.params.id!, parseListQuery(request.query)),
-          metaobjects.reachOfType(request.params.id!),
+          metaobjects.listEntries(typeId, query, narrowed),
+          metaobjects.reachOfType(typeId),
         ]);
         return {
           definition: toDefinitionDto(definition),
           entries: entries.nodes.map((entry) => toEntryDto(definition, entry)),
           pageInfo: entries.pageInfo,
+          /** How many the list was narrowed to, when that was asked. */
+          ...(entries.totalCount === undefined ? {} : { matching: entries.totalCount }),
           /** Of the whole type, whatever the list was narrowed to. */
           total,
           /** `live` or `scheduled` when readers have entries of it, or will: some changes then take the right to publish. */

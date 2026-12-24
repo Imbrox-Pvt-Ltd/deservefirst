@@ -1,0 +1,72 @@
+/**
+ * Web · app/store/[handle]/content/metaobjects/[id]/entries/page.tsx
+ * The entries of one content type.
+ * Layer: web.
+ */
+
+import type { Connection, SavedView } from '@deservefirst/contracts';
+import { notFound } from 'next/navigation';
+
+import { EntryIndex } from '../../../../../../../components/content/EntryIndex';
+import { ErrorState } from '../../../../../../../components/ErrorState';
+import { apiFetch, isNotFound, refusal, withSearch, withTotal } from '../../../../../../../lib/api';
+import { contentRights } from '../../../../../../../lib/content-admin-read';
+import { fieldListOf } from '../../../../../../../lib/field-lists-read';
+import { storeClock } from '../../../../../../../lib/store-clock';
+import { listQueryFrom } from '../../../../../../../lib/stores';
+import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../../../../../../lib/types';
+
+const view = (id: string, name: string, query: string, position: number): SavedView => ({
+  id, entity: 'MetaobjectEntry', name, query, sort: null, columns: [], shared: true, position,
+});
+const VIEWS: SavedView[] = [
+  view('all', 'pages.views.all', '', 0),
+  view('published', 'page.visibility.visible', 'status:published', 1),
+  view('draft', 'page.visibility.hidden', 'status:draft', 2),
+];
+
+export default async function EntriesPage({ params, searchParams }: {
+  params: Promise<{ handle: string; id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { handle, id } = await params;
+  const query = listQueryFrom(await searchParams, VIEWS);
+
+  try {
+    const [response, list, clock, rights] = await Promise.all([
+      apiFetch<{
+        definition: MetaobjectDefinitionDto;
+        entries: MetaobjectEntryDto[];
+        pageInfo: Connection<unknown>['pageInfo'];
+        matching?: number;
+      }>(withSearch(`/content/metaobject-definitions/${encodeURIComponent(id)}/entries`, withTotal(query))),
+      fieldListOf(id),
+      storeClock(),
+      contentRights(),
+    ]);
+    const { definition, entries, pageInfo, matching } = response.data;
+    return (
+      <EntryIndex
+        handle={handle}
+        definition={definition}
+        connection={{ nodes: entries, pageInfo, ...(matching === undefined ? {} : { totalCount: matching }) }}
+        list={list}
+        views={VIEWS}
+        clock={clock}
+        now={Date.now()}
+        rights={rights}
+      />
+    );
+  } catch (error) {
+    if (isNotFound(error)) notFound();
+    return (
+      <ErrorState
+        pageTitle="nav.store.metaobjects"
+        title="error.load"
+        resource="error.resource.contentType"
+        {...refusal(error)}
+        hint="error.hint.temporary"
+      />
+    );
+  }
+}

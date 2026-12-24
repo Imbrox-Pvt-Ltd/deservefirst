@@ -13,6 +13,7 @@ import {
   type FieldReader,
   type FieldSnapshot,
   type FieldValues,
+  type PreparedFields,
   type RecordFields,
   type WithFields,
 } from './custom-field-values';
@@ -101,10 +102,12 @@ import {
   type Page,
 } from '../domain';
 
+import type { ListRefinement } from '../../../core/list-engine';
 import { CONTENT_EVENTS } from '../events';
 import { publishNotAllowed } from './blog-post-service';
 import {
-  entryIdentity, NO_EXTRAS, typeIdentity, type EntryExtras, type EntryRevision, type PageAddresses,
+  entryIdentity, NO_EXTRAS, NO_INDEX, typeIdentity,
+  type EntryExtras, type EntryRevision, type FieldIndex, type PageAddresses,
 } from './content-type-ports';
 import { assertMayChangeEntry, type EntryActor, type entryReach } from './entry-live';
 import { changesWhatReadersSee, typeReach } from './type-live';
@@ -152,7 +155,7 @@ export interface EntryRepository {
   withIds(ids: readonly string[]): Promise<readonly MetaobjectEntry[]>;
   newestOf(definitionId: string, limit: number, handle?: string): Promise<readonly MetaobjectEntry[]>;
   takenHandlesFor(definitionId: string, prefix: string): Promise<ReadonlySet<string>>;
-  listFor(definitionId: string, query: ListQuery): Promise<Connection<MetaobjectEntry>>;
+  listFor(definitionId: string, query: ListQuery, narrowed?: Omit<ListRefinement, 'query'>): Promise<Connection<MetaobjectEntry>>;
   countFor(definitionId: string): Promise<number>;
   softDeleteAllOf(definitionId: string): Promise<void>;
   /** How far the entries of a type reach: `live` if any is, else `scheduled` if any will be. */
@@ -331,6 +334,7 @@ export class PageService {
     /** Content types answer under `/pages` too, and two things cannot share an address. */
     private readonly types?: PageAddresses,
     private readonly earlier?: EarlierHandlesPort,
+    private readonly index: FieldIndex = NO_INDEX,
   ) {}
 
   private async wantedHandle(wanted: string): Promise<WantedHandle> {
@@ -493,9 +497,14 @@ export class PageService {
 
     assertPageValid(page);
     const fields = await this.fields?.prepare(null, input.fields, reader);
-    const saved = await writeNamed(wanted, (handle) => this.repository.insert({ ...page, handle }));
-    if (fields) await this.fields!.write(saved.id, fields);
-    if (copyFieldsFrom) await this.fields?.copy(copyFieldsFrom, saved.id);
+    const saved = await writeNamed(wanted, (handle) =>
+      this.index.saving({ kind: 'page' }, page.id, async () => {
+        const inserted = await this.repository.insert({ ...page, handle });
+        if (fields) await this.fields!.write(page.id, fields);
+        if (copyFieldsFrom) await this.fields?.copy(copyFieldsFrom, page.id);
+        return inserted;
+      }),
+    );
     // The first version. Without it, restoring the earliest edit would have
     // nothing to go back TO — the state the page was created in.
     await this.snapshot(saved, 'saved', null, author);
@@ -614,9 +623,8 @@ export class PageService {
     assertPageValid(next);
     assertHasContentToShow(shown(next), shown(current));
     const fields = await this.fields?.prepare(id, patch.fields, right);
-    const write = (address: string) => this.repository.update({ ...next, handle: address }, expectedVersion);
+    const write = (address: string) => this.stored({ ...next, handle: address }, expectedVersion, fields);
     const saved = await (wanted ? writeNamed(wanted, write) : write(handle));
-    if (fields) await this.fields!.write(id, fields);
 
     if (saved.handle !== current.handle) {
       await rememberHandle(this.earlier, right, { kind: 'page', was: current.handle, subjectId: id });
@@ -719,6 +727,15 @@ export class PageService {
     }
   }
 
+  /** The page, its own fields and what lists know of them, or none of the three. */
+  private stored(next: Page, expectedVersion: number, fields: PreparedFields | undefined): Promise<Page> {
+    return this.index.saving({ kind: 'page' }, next.id, async () => {
+      const saved = await this.repository.update(next, expectedVersion);
+      if (fields) await this.fields!.write(next.id, fields);
+      return saved;
+    });
+  }
+
   /** The saved versions of a page, newest first. */
   async revisionsFor(id: string, limit = 25): Promise<readonly WithFields<PageRevision>[]> {
     await this.get(id);
@@ -760,8 +777,7 @@ export class PageService {
     assertPageValid(next);
     assertHasContentToShow(shown(next), shown(page));
     const fields = await this.fields?.prepareRestore(id, revision.customFields, right);
-    const saved = await this.repository.update(next, page.version);
-    if (fields) await this.fields!.write(id, fields);
+    const saved = await this.stored(next, page.version, fields);
     await this.snapshot(saved, 'restored', revision.pageVersion, author);
     await this.toolkit.recordTimeline({
       ownerId: saved.id,
@@ -926,7 +942,7 @@ export class PageService {
   async delete(id: string, right: PublishRight): Promise<void> {
     const page = await this.get(id);
     assertMayChangeLive(right, reach(page));
-    await this.repository.softDelete(id);
+    await this.index.removing({ kind: 'page' }, id, () => this.repository.softDelete(id));
     await this.toolkit.emit(CONTENT_EVENTS.pageDeleted, {
       pageId: id,
       handle: page.handle,
@@ -1266,7 +1282,7 @@ export class MetaobjectService {
     assertFieldCount(definition.fields, 0);
     await this.assertSettings(definition, null);
     await this.assertTargetsHere(definition.fields, []);
-    const saved = await this.definitions.insert(definition);
+    const saved = await this.extras.index.typeChanged(definition.id, () => this.definitions.insert(definition));
     await this.toolkit.emit(CONTENT_EVENTS.definitionCreated, typeIdentity(saved));
     return saved;
   }
@@ -1328,8 +1344,9 @@ export class MetaobjectService {
     assertDefinitionValid(next);
     await this.assertSettings(next, current);
     await this.assertTargetsHere(next.fields, current.fields);
-    const saved = retyped.length > 0 ? await this.retype(next, expectedVersion, retyped) : await this.definitions.update(next, expectedVersion);
-    await this.extras.index.typeChanged(id);
+    const saved = await this.extras.index.typeChanged(id, () =>
+      retyped.length > 0 ? this.retype(next, expectedVersion, retyped) : this.definitions.update(next, expectedVersion),
+    );
     if (current.settings.listTitle !== saved.settings.listTitle) await this.extras.languages.outdated('type', id, ['listTitle']);
     await this.toolkit.emit(CONTENT_EVENTS.definitionUpdated, {
       ...typeIdentity(saved),
@@ -1426,10 +1443,10 @@ export class MetaobjectService {
     if (count !== entriesSeen) {
       throw new ContentInvariantError('entries', `this type has ${count} entries`, 'content.error.typeInUse', { count });
     }
-    // The type first: without it no entry of it can be read, by anybody.
-    await this.definitions.softDelete(id);
-    await this.entries.softDeleteAllOf(id);
-    await this.extras.index.typeChanged(id);
+    await this.extras.index.typeChanged(id, async () => {
+      await this.definitions.softDelete(id);
+      await this.entries.softDeleteAllOf(id);
+    });
     await this.toolkit.emit(CONTENT_EVENTS.definitionDeleted, {
       ...typeIdentity(definition),
       hadPages: publishesPages(definition.settings),
@@ -1479,10 +1496,11 @@ export class MetaobjectService {
   async listEntries(
     definitionId: string,
     query: ListQuery,
+    narrowed?: Omit<ListRefinement, 'query'>,
   ): Promise<{ definition: MetaobjectDefinition; entries: Connection<MetaobjectEntry>; total: number }> {
     const definition = await this.getDefinition(definitionId);
     const [entries, total] = await Promise.all([
-      this.entries.listFor(definitionId, query),
+      this.entries.listFor(definitionId, query, narrowed),
       this.entries.countFor(definitionId),
     ]);
     return { definition, entries, total };
@@ -1775,14 +1793,7 @@ export class MetaobjectService {
     write: () => Promise<MetaobjectEntry>,
     { before, actor, restoredFrom = null }: { before: MetaobjectEntry | null; actor: EntryActor; restoredFrom?: number | null },
   ): Promise<MetaobjectEntry> {
-    const fields = definition.fields.map((field) => ({
-      fieldKey: entryFieldKey(definition.id, field.key),
-      type: field.type,
-      value: entry.values[field.key] ?? null,
-      filterable: field.filterable === true,
-      uniqueValues: field.uniqueValues === true,
-    }));
-    const saved = await this.extras.index.saving({ kind: 'entry', id: entry.id }, fields, write);
+    const saved = await this.extras.index.saving({ kind: 'entry', typeId: definition.id }, entry.id, write);
     if (before === null || restoredFrom !== null || valuesMoved(definition, before.values, saved.values)) {
       await this.keepVersion(definition, saved, actor, restoredFrom);
     }
@@ -1840,8 +1851,7 @@ export class MetaobjectService {
   async deleteEntry(id: string, actor: EntryActor): Promise<void> {
     const { definition, entry } = await this.getEntry(id);
     this.assertMayChange(entry, actor);
-    await this.entries.softDelete(id);
-    await this.extras.index.clear([id]);
+    await this.extras.index.removing({ kind: 'entry', typeId: definition.id }, id, () => this.entries.softDelete(id));
     await this.toolkit.emit(CONTENT_EVENTS.entryDeleted, {
       ...entryIdentity(definition, entry),
       wasVisible: this.isLive(entry),
@@ -1916,6 +1926,7 @@ function changeOf(field: string, from: unknown, to: unknown) {
   return from === to ? null : { field, from, to };
 }
 export * from './content-type-ports';
+export * from './bulk-edit';
 export * from './entry-live';
 export * from './entry-versions';
 export * from './entry-page-service';

@@ -17,7 +17,6 @@ const KINDS: Readonly<Record<string, IndexedAs>> = {
   boolean: 'text',
   color: 'text',
   url: 'text',
-  link: 'text',
   integer: 'number',
   decimal: 'number',
   rating: 'number',

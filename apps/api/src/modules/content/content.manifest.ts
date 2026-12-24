@@ -98,6 +98,14 @@ export const contentManifest: ModuleManifest = {
       tenantScoped: true,
       maxAttempts: 3,
     },
+    {
+      /** What lists know of the fields, for records from before a field was one to filter by. */
+      key: 'content.index-build',
+      label: 'Build content lists',
+      schedule: '* * * * *',
+      tenantScoped: true,
+      maxAttempts: 3,
+    },
   ],
 
   capabilities: ['entities', 'resources', 'routes', 'navigation', 'permissions', 'events', 'search', 'dashboards', 'seo', 'jobs'],
@@ -270,7 +278,8 @@ export const contentManifest: ModuleManifest = {
         { name: 'text', fields: ['fieldKey', 'textValue', 'ownerId'] },
         { name: 'number', fields: ['fieldKey', 'numberValue', 'ownerId'] },
         { name: 'date', fields: ['fieldKey', 'dateValue', 'ownerId'] },
-        { name: 'owner', fields: ['ownerId'] },
+        /** Holds all a filter asks of one record, so the table itself is not read. */
+        { name: 'owner_values', fields: ['ownerId', 'fieldKey', 'numberValue', 'dateValue'] },
         { name: 'once', fields: ['fieldKey', 'uniqueValue'], unique: true },
       ],
     },

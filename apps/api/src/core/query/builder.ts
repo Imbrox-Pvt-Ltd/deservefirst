@@ -91,7 +91,7 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
   private limitTo: number | null = null;
   private offsetBy: number | null = null;
   private distinctRows = false;
-  private sharedLock = false;
+  private held: 'update' | 'share' | null = null;
   /** The tenant this query is confined to, if its table is scoped. */
   private scope: { readonly column: string; readonly value: string } | null = null;
   private joinScope: ((table: string) => { readonly column: string; readonly value: string } | null) | null = null;
@@ -282,12 +282,17 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
   }
 
   /**
-   * Holds the rows as they are read until the transaction ends: others may read
-   * them and hold them too, and nobody may change them. Reads what is committed
-   * now, even where the transaction began by reading something older.
+   * Keeps the rows from changing until the transaction ends, and reads them as
+   * they are now rather than as they were when it began.
    */
-  lockForShare(): this {
-    this.sharedLock = true;
+  forUpdate(): this {
+    this.held = 'update';
+    return this;
+  }
+
+  /** The same, for any number of transactions at once. */
+  forShare(): this {
+    this.held = 'share';
     return this;
   }
 
@@ -388,8 +393,8 @@ export class TableQuery<TRow extends Record<string, unknown> = Record<string, un
      */
     if (this.limitTo !== null) sql += ` LIMIT ${context.bind.add(this.limitTo)}`;
     if (this.offsetBy !== null) sql += ` OFFSET ${context.bind.add(this.offsetBy)}`;
-    // MariaDB has no FOR SHARE; MySQL keeps the older words for it.
-    if (this.sharedLock) sql += this.dialect.name === 'mysql' ? ' LOCK IN SHARE MODE' : ' FOR SHARE';
+    // Both engines want it last.
+    if (this.held) sql += ` ${this.held === 'update' ? 'FOR UPDATE' : this.dialect.shareLock}`;
 
     return sql;
   }

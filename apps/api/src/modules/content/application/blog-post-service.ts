@@ -14,8 +14,10 @@
  * Layer: application.
  */
 
+import type { ListRefinement } from '../../../core/list-engine';
 import { cleanTranslatedBody, cleanTranslatedHandle } from './body';
 import { eachOf, type BulkResult } from './bulk';
+import { NO_INDEX, type FieldIndex } from './content-type-ports';
 import { rememberHandle, type EarlierHandlesPort } from './earlier-handles';
 import { randomUUID } from 'node:crypto';
 
@@ -153,6 +155,7 @@ export interface BlogPostExtras {
   readonly imageOf?: LibraryImagePort;
   readonly comments?: CommentCountPort;
   readonly fields?: RecordFields;
+  readonly index?: FieldIndex;
   readonly toolkit?: Pick<ToolkitPorts, 'emit' | 'recordTimeline'>;
   readonly now?: () => Date;
   readonly earlier?: EarlierHandlesPort;
@@ -423,8 +426,8 @@ export class BlogPostService {
   }
 
   /** A page of posts with their tags and listings, in one read of each. */
-  async listRecords(query: ListQuery): Promise<Connection<BlogPostRecord>> {
-    const page = await this.posts.list(query);
+  async listRecords(query: ListQuery, narrowed?: Omit<ListRefinement, 'query'>): Promise<Connection<BlogPostRecord>> {
+    const page = await this.posts.list(query, narrowed?.conditions, narrowed);
     return { ...page, nodes: await this.complete(page.nodes) };
   }
 
@@ -547,11 +550,16 @@ export class BlogPostService {
     assertPostValid(post);
     assertHasContentToShow(this.shown(post), null);
 
-    const saved = await writeNamed(wanted, (address) => this.posts.insert({ ...post, handle: address }));
-    if (tags.length > 0) await this.extras.tags!.replace(saved.id, tags);
-    if (listing) await writeSeo(this.seo, saved.id, listing, 'blog posts');
-    if (fields) await this.extras.fields!.write(saved.id, fields);
-    if (copyFieldsFrom) await this.extras.fields?.copy(copyFieldsFrom, saved.id);
+    const saved = await writeNamed(wanted, (address) =>
+      this.index.saving({ kind: 'article' }, post.id, async () => {
+        const inserted = await this.posts.insert({ ...post, handle: address });
+        if (tags.length > 0) await this.extras.tags!.replace(post.id, tags);
+        if (listing) await writeSeo(this.seo, post.id, listing, 'blog posts');
+        if (fields) await this.extras.fields!.write(post.id, fields);
+        if (copyFieldsFrom) await this.extras.fields?.copy(copyFieldsFrom, post.id);
+        return inserted;
+      }),
+    );
     await this.snapshot(saved, 'saved', null, actor);
     await this.note(saved.id, `post "${saved.title}" created`);
     await this.emit(CONTENT_EVENTS.blogPostCreated, identity(saved));
@@ -618,12 +626,16 @@ export class BlogPostService {
     assertPostValid(next);
     assertHasContentToShow(this.shown(next), this.shown(current));
 
-    const saved = await (wanted
-      ? writeNamed(wanted, (address) => this.write({ ...next, handle: address }, version))
-      : this.write(next, version));
-    if (tags) await this.extras.tags!.replace(id, tags);
-    if (listing) await writeSeo(this.seo, id, listing, 'blog posts');
-    if (fields) await this.extras.fields!.write(id, fields);
+    const write = (address: string) =>
+      this.index.saving({ kind: 'article' }, id, async () => {
+        const updated = await this.write({ ...next, handle: address }, version);
+        if (tags) await this.extras.tags!.replace(id, tags);
+        if (listing) await writeSeo(this.seo, id, listing, 'blog posts');
+        if (fields) await this.extras.fields!.write(id, fields);
+        return updated;
+      });
+    // Tried again from outside: a refused insert ends the transaction it was in.
+    const saved = await (wanted ? writeNamed(wanted, write) : write(next.handle));
     await this.afterSave(current, saved, 'saved', null, actor, {
       createRedirect: patch.createRedirect !== false,
       fieldsMoved: fields !== undefined && fieldsMove(fields),
@@ -684,7 +696,7 @@ export class BlogPostService {
     const post = await this.get(id);
     assertMayChangeLive(actor, this.reach(post));
     if (!this.posts.softDelete) throw unavailable('delete posts');
-    await this.posts.softDelete(id);
+    await this.index.removing({ kind: 'article' }, id, () => this.posts.softDelete!(id));
     await this.note(id, `post "${post.title}" deleted`);
     await this.emit(CONTENT_EVENTS.blogPostDeleted, {
       ...identity(post),
@@ -796,8 +808,11 @@ export class BlogPostService {
     assertPostValid(next);
     assertHasContentToShow(this.shown(next), this.shown(current));
     const fields = await this.extras.fields?.prepareRestore(id, revision.customFields, actor);
-    const saved = await this.write(next, current.version);
-    if (fields) await this.extras.fields!.write(id, fields);
+    const saved = await this.index.saving({ kind: 'article' }, id, async () => {
+      const updated = await this.write(next, current.version);
+      if (fields) await this.extras.fields!.write(id, fields);
+      return updated;
+    });
     await this.afterSave(current, saved, 'restored', revision.postVersion, actor, {
       fieldsMoved: fields !== undefined && fieldsMove(fields),
     });
@@ -822,6 +837,10 @@ export class BlogPostService {
   }
 
   // --- parts -----------------------------------------------------------------
+
+  private get index(): FieldIndex {
+    return this.extras.index ?? NO_INDEX;
+  }
 
   private now(): Date {
     return this.extras.now?.() ?? new Date();

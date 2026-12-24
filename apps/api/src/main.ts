@@ -4056,7 +4056,7 @@ async function start(): Promise<void> {
   // Writes stay module-owned: a generic writer would be a way around the domain.
 
   const bindings = bindResources(platform.registry);
-  const reader = new GenericReader(platform.executor, platform.dialect);
+  const reader = new GenericReader(platform.executor, platform.dialect, platform.listRefinements);
 
   for (const [key, binding] of bindings) {
     const moduleId = key.split(':')[0]!;

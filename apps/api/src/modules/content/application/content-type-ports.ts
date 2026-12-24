@@ -13,32 +13,24 @@ import type { SeoPort } from '../../../core/entity-toolkit';
 
 import type { MetaobjectDefinition, MetaobjectEntry } from '../domain';
 
-/** One value as its field describes it, whoever holds it. */
-export interface IndexedField {
-  /** A post field's id, or `entryFieldKey(type, key)`. */
-  readonly fieldKey: string;
-  readonly type: string;
-  readonly value: unknown;
-  readonly filterable: boolean;
-  readonly uniqueValues: boolean;
-}
+/** Whose index: a content type's entries, or all posts, pages or blogs of the store. */
+export type IndexScope =
+  | { readonly kind: 'entry'; readonly typeId: string }
+  | { readonly kind: Exclude<ContentKind, 'entry'> };
 
 /**
  * `content_field_values` and `content_references`, kept with the records.
  *
- * `saving` is handed the record's own write, so that a value somebody else has
- * in a unique field is refused before anything is stored, and a write that
- * fails leaves the index as it was.
+ * Each of these is handed the write it belongs to and makes one transaction of
+ * both: what fails leaves the record and the index as they were, together. The
+ * write may be run again, so it does nothing but write.
  */
 export interface FieldIndex {
-  saving<T>(
-    owner: { readonly kind: ContentKind; readonly id: string },
-    fields: readonly IndexedField[],
-    write: () => Promise<T>,
-  ): Promise<T>;
-  clear(ownerIds: readonly string[]): Promise<void>;
-  /** The type changed or is gone, so what is kept of its entries is stale. */
-  typeChanged(definitionId: string): Promise<void>;
+  /** Refuses a value another record has in a field whose values must differ. */
+  saving<T>(scope: IndexScope, ownerId: string, write: () => Promise<T>): Promise<T>;
+  removing(scope: IndexScope, ownerId: string, write: () => Promise<void>): Promise<void>;
+  /** A type is made, changed or deleted. Its entries follow, a part at a time. */
+  typeChanged<T>(definitionId: string, write: () => Promise<T>): Promise<T>;
 }
 
 /** An entry as it stood at one save, by field key. Empty fields are null. */
@@ -54,6 +46,11 @@ export interface EntryRevision {
   readonly restoredFromVersion: number | null;
   readonly createdAt: string;
 }
+export const NO_INDEX: FieldIndex = {
+  saving: (_scope, _ownerId, write) => write(),
+  removing: (_scope, _ownerId, write) => write(),
+  typeChanged: (_definitionId, write) => write(),
+};
 
 /** `metaobject_entry_revisions`: an entry as it stood at each save. */
 export interface EntryHistory {
@@ -95,7 +92,7 @@ export interface EntryExtras {
 const nothing = async (): Promise<void> => {};
 
 export const NO_EXTRAS: EntryExtras = {
-  index: { saving: (_owner, _fields, write) => write(), clear: nothing, typeChanged: nothing },
+  index: NO_INDEX,
   history: { record: nothing, list: async () => [], find: async () => null },
   addresses: { takenBy: async () => null },
   languages: { outdated: nothing },

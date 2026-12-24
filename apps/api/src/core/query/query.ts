@@ -23,6 +23,7 @@
 import type { ResourceDefinition } from '@deservefirst/contracts';
 
 import type { SqlDialect } from '../list-engine/dialect';
+import { inTogether } from '../database/joined-work';
 import { againWhenUndone } from '../database/lost-lock';
 import { getRequestContext } from '../tenant-context';
 
@@ -292,6 +293,17 @@ export class Query {
       await session.rollback();
       throw error;
     }
+  }
+
+  /**
+   * The same, joined by every repository called inside it.
+   *
+   * For work that is written by more than one of them. The rules of
+   * `transaction` hold: the body may run again, and reaches nothing but the
+   * database.
+   */
+  together<T>(body: (tx: Query) => Promise<T>): Promise<T> {
+    return this.transaction((tx) => inTogether(tx.runner, () => body(tx)));
   }
 
   /** The dialect, for the graph reader. Not for modules. */

@@ -146,7 +146,8 @@ test('what is cleared by an event names events the module really sends', () => {
 test('the one connection the platform opens is the watched one', () => {
   const root = read('composition-root.ts');
   assert.equal(root.match(/new MysqlExecutor\(/g).length, 1);
-  assert.match(root, /const executor = watchWrites\(guardExecutor\(new MysqlExecutor\(/);
+  // `joinable` outside: a page is told of a joined write once it is committed.
+  assert.match(root, /const executor = joinable\(\s*watchWrites\(guardExecutor\(new MysqlExecutor\(/);
   assert.match(root, /publicSite = storefront;/);
   const elsewhere = readdirSync(src, { recursive: true })
     .map(String)

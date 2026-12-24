@@ -61,6 +61,8 @@ import {
 // The module's existing not-found error, so both halves of content answer the
 // same way and the transport keeps one mapping.
 import { CONTENT_EVENTS } from '../events';
+import type { ListExtras, ListRefinement } from '../../../core/list-engine';
+import { NO_INDEX, type FieldIndex } from './content-type-ports';
 import type { FieldReader, FieldValues, RecordFields } from './custom-field-values';
 import { rememberHandle, type EarlierHandlesPort } from './earlier-handles';
 import { ContentNotFoundError } from './index';
@@ -71,7 +73,7 @@ import { ContentNotFoundError } from './index';
  * expected version and throws on a mismatch; it does not return a boolean.
  */
 export interface Store<T> {
-  list(query: ListQuery): Promise<Connection<T>>;
+  list(query: ListQuery, conditions?: ListRefinement['conditions'], extras?: ListExtras): Promise<Connection<T>>;
   findById(id: string): Promise<T | null>;
   insert(entity: T): Promise<T>;
   update(entity: T, expectedVersion: number): Promise<T>;
@@ -377,6 +379,7 @@ export interface BlogExtras {
   readonly remove?: (blogId: string) => Promise<void>;
   readonly posts?: BlogPostsPort;
   readonly fields?: RecordFields;
+  readonly index?: FieldIndex;
   readonly earlier?: EarlierHandlesPort;
 }
 
@@ -503,9 +506,14 @@ export class BlogService {
     };
     assertBlogValid(blog);
     const fields = await this.extras.fields?.prepare(null, input.fields, right);
-    const saved = await writeNamed(wanted, (handle) => this.blogs.insert({ ...blog, handle }));
-    if (fields) await this.extras.fields!.write(saved.id, fields);
-    if (listing) await writeSeo(this.extras.seo, saved.id, listing, 'blogs');
+    const saved = await writeNamed(wanted, (handle) =>
+      this.index.saving({ kind: 'blog' }, blog.id, async () => {
+        const inserted = await this.blogs.insert({ ...blog, handle });
+        if (fields) await this.extras.fields!.write(blog.id, fields);
+        if (listing) await writeSeo(this.extras.seo, blog.id, listing, 'blogs');
+        return inserted;
+      }),
+    );
     await this.extras.toolkit?.emit(CONTENT_EVENTS.blogCreated, {
       blogId: saved.id,
       handle: saved.handle,
@@ -567,15 +575,18 @@ export class BlogService {
     };
     assertBlogValid(next);
     const fields = await this.extras.fields?.prepare(id, patch.fields, right);
-    const saved = await this.write(next, version).catch((error: unknown) => {
+    const saved = await this.index.saving({ kind: 'blog' }, id, async () => {
+      const updated = await this.write(next, version);
+      if (fields) await this.extras.fields!.write(id, fields);
+      if (listing) await writeSeo(this.extras.seo, id, listing, 'blogs');
+      return updated;
+    }).catch((error: unknown) => {
       // The database may hold two spellings to be one.
       throw handle !== current.handle && isDuplicateKey(error) ? taken() : error;
     });
-    if (fields) await this.extras.fields!.write(id, fields);
     if (saved.handle !== current.handle) {
       await rememberHandle(this.extras.earlier, right, { kind: 'blog', was: current.handle, subjectId: id });
     }
-    if (listing) await writeSeo(this.extras.seo, id, listing, 'blogs');
 
     /** A translation is only as current as its source (**B53-005**). */
     await markTranslationsOutdated(
@@ -628,7 +639,8 @@ export class BlogService {
     const count = await this.extras.posts.countIn(id);
     if (count > 0) throw new BlogNotEmptyError(count);
 
-    await this.extras.remove(id);
+    const { remove } = this.extras;
+    await this.index.removing({ kind: 'blog' }, id, () => remove(id));
     // Its posts moved, and a theme still names them by this blog.
     await rememberHandle(this.extras.earlier, right, { kind: 'blog', was: blog.handle, subjectId: id });
     await this.extras.toolkit?.emit(CONTENT_EVENTS.blogDeleted, {
@@ -645,6 +657,10 @@ export class BlogService {
       createRedirect: choice.createRedirect === true,
       createPostRedirects: choice.createPostRedirects === true,
     });
+  }
+
+  private get index(): FieldIndex {
+    return this.extras.index ?? NO_INDEX;
   }
 
   private async write(next: Blog, expected: number): Promise<Blog> {

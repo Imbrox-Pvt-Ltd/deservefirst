@@ -57,6 +57,7 @@ import {
   isNull,
   or,
   type Condition,
+  inList,
 } from '../query';
 import type { QueryRunner } from '../query/builder';
 
@@ -123,6 +124,8 @@ export interface CompileOptions {
   readonly dialect?: SqlDialect;
   /** Extra conditions from the entity's repository; see `ListRequest`. */
   readonly conditions?: readonly Condition[];
+  /** Among these records alone; see `ListRequest`. */
+  readonly ids?: readonly string[] | undefined;
 }
 
 
@@ -167,7 +170,7 @@ const COMPILE_ONLY: QueryRunner = {
   },
 };
 
-function conditionsFor(options: CompileOptions, dialect: SqlDialect): {
+export function conditionsFor(options: CompileOptions): {
   readonly conditions: Condition[];
   readonly sort: SortSpec;
   readonly sortColumn: string;
@@ -208,6 +211,7 @@ function conditionsFor(options: CompileOptions, dialect: SqlDialect): {
     }
   }
 
+  if (options.ids) conditions.push(inList(col('id'), [...options.ids]));
   conditions.push(...(options.conditions ?? []));
 
   // 4. Free-text search across the declared searchable fields.
@@ -271,8 +275,17 @@ function conditionsFor(options: CompileOptions, dialect: SqlDialect): {
   return { conditions, sort, sortColumn, emptyLast, paging };
 }
 
+export const limitOf = (query: ListQuery): number => Math.min(query.limit, MAX_PAGE_SIZE);
+
+/** The listed table, for a statement that is built here and run elsewhere. */
+export const listTable = (options: CompileOptions, { table = options.tableName, alias }: { table?: string; alias?: string } = {}) =>
+  new Query(COMPILE_ONLY, options.dialect ?? postgresDialect, { storeScopedTables: [] }).table(
+    safeIdentifier(table),
+    { scope: 'none', ...(alias ? { alias } : {}) },
+  );
+
 /** The columns a page projects, in the order the old compiler chose them. */
-function projectionFor(options: CompileOptions, sortColumn: string): string[] {
+export function projectionFor(options: CompileOptions, sortColumn: string): string[] {
   const { resource, query } = options;
   const byName = new Map(resource.fields.map((field) => [field.name, field]));
   const requested = query.columns.filter((name) => byName.has(name));
@@ -291,9 +304,9 @@ function projectionFor(options: CompileOptions, sortColumn: string): string[] {
 
 export function compileListQuery(options: CompileOptions): CompiledQuery {
   const dialect = options.dialect ?? postgresDialect;
-  const { conditions, sort, sortColumn, emptyLast, paging } = conditionsFor(options, dialect);
+  const { conditions, sort, sortColumn, emptyLast, paging } = conditionsFor(options);
   const columns = projectionFor(options, sortColumn);
-  const limit = Math.min(options.query.limit, MAX_PAGE_SIZE) + 1;
+  const limit = limitOf(options.query) + 1;
   /**
    * Going back, the whole order is reversed. The page before a row is the rows
    * NEAREST to it, and a limit on the list's own order keeps the farthest: it
@@ -337,7 +350,7 @@ export function compileCountQuery(options: CompileOptions): {
   parameters: readonly unknown[];
 } {
   const dialect = options.dialect ?? postgresDialect;
-  const { conditions } = conditionsFor(options, dialect);
+  const { conditions } = conditionsFor(options);
 
   const builder = new Query(COMPILE_ONLY, dialect, { storeScopedTables: [] }).table(
     safeIdentifier(options.tableName),
