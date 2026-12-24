@@ -13,6 +13,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 import { EntityList } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal, withSearch, withTotal } from '../../../../../lib/api';
+import { ownViews, viewActions } from '../../../../../lib/saved-views';
 import { currentSession, listQueryFrom } from '../../../../../lib/stores';
 
 /**
@@ -39,7 +40,8 @@ export default async function MetaobjectsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle } = await params;
-  const query = listQueryFrom(await searchParams, VIEWS);
+  const views = [...VIEWS, ...(await ownViews('types'))];
+  const query = listQueryFrom(await searchParams, views);
 
   try {
     const permissions = (await currentSession())?.permissions ?? [];
@@ -66,7 +68,8 @@ export default async function MetaobjectsPage({
         resourceName={{ singular: 'metaobjects.singular', plural: 'metaobjects.plural' }}
         columns={COLUMNS}
         connection={connection}
-        views={VIEWS}
+        views={views}
+        viewActions={viewActions('types')}
         createLabel={permissions.includes('content.definitions.manage') ? 'metaobjects.add' : undefined}
       />
     );
