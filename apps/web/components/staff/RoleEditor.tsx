@@ -14,7 +14,7 @@ import { useState } from 'react';
 
 import { settingsPaths } from '@deservefirst/contracts';
 import {
-  Banner, BlockStack, Button, ContextualSaveBar, Modal, SettingsCard, Text, TextField, useTranslate,
+  Banner, BlockStack, Button, ContextualSaveBar, Modal, SettingsCard, Text, TextField, toast, useTranslate,
 } from '@deservefirst/ui';
 
 import { addRole, removeRole, saveRole, type RoleResult } from '../../app/actions/roles';
@@ -44,7 +44,6 @@ export function RoleEditor({ handle, overview, view, canManage }: {
   );
   const [asking, setAsking] = useState(false);
   const [refused, setRefused] = useState<RoleResult | null>(null);
-  const [done, setDone] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [pending, run] = useFormWork((error) => setRefused({ ok: false, error }));
 
@@ -58,12 +57,11 @@ export function RoleEditor({ handle, overview, view, canManage }: {
     if (!dirty || pending) return;
     run(async () => {
       setRefused(null);
-      setDone(false);
       const result = role ? await saveRole(role.id, form) : await addRole(form);
       if (!result.ok) return setRefused(result);
       setSaved(form);
       if (role) {
-        setDone(true);
+        toast(t('state.saved'));
         return router.refresh();
       }
       setLeaving(true);
@@ -78,6 +76,7 @@ export function RoleEditor({ handle, overview, view, canManage }: {
       const result = await removeRole(role.id).finally(() => setAsking(false));
       if (!result.ok) return setRefused(result);
       setLeaving(true);
+      toast(t('roles.deleted'));
       router.replace(people);
     });
 
@@ -96,7 +95,6 @@ export function RoleEditor({ handle, overview, view, canManage }: {
           <Banner tone="critical" title={t('state.saveFailed')}>{t(refused.error, namedValues(t, refused.params))}</Banner>
         </div>
       ) : null}
-      {done && !dirty ? <Banner tone="success" onDismiss={() => setDone(false)}>{t('state.saved')}</Banner> : null}
       {role?.system ? <Banner tone="info">{t('roles.builtIn.help')}</Banner> : null}
 
       <form id="role" noValidate onSubmit={(event) => { event.preventDefault(); save(); }}>

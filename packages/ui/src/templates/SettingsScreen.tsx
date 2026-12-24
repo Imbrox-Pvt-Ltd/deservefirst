@@ -245,18 +245,9 @@ export function SettingsCard({
   children: ReactNode;
 }) {
   return (
-    <section className="df-setsection">
-      <div className="df-setsection__head">
-        <div>
-          <h2>{title}</h2>
-          {description ? <p>{description}</p> : null}
-        </div>
-        {actions ? <div className="df-setsection__actions">{actions}</div> : null}
-      </div>
-      <Card>
-        <BlockStack gap="300">{children}</BlockStack>
-      </Card>
-    </section>
+    <Card title={title} description={description} actions={actions}>
+      <BlockStack gap="300">{children}</BlockStack>
+    </Card>
   );
 }
 

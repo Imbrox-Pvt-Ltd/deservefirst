@@ -1606,6 +1606,8 @@ export const EN: Catalogue = {
   'roles.copyName': 'Copy of {name}',
   'roles.builtIn.help': 'A built-in role cannot be changed. Duplicate it to make one of your own.',
   'roles.duplicate': 'Duplicate',
+  'roles.deleted': 'Role deleted',
+  'languages.actions': 'Actions for {name}',
   'roles.details': 'Role details',
   'roles.description': 'Description',
   'roles.description.help': 'What the role is for, for the people who give it.',

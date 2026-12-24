@@ -13,7 +13,7 @@
 import { useState } from 'react';
 
 import {
-  Badge, Banner, Button, Modal, Select, SettingsCard, SettingsRow, SettingsRows, Text, useTranslate,
+  Badge, Banner, Button, Menu, Modal, Select, SettingsCard, SettingsRow, SettingsRows, Text, toast, useTranslate,
 } from '@deservefirst/ui';
 
 import { saveStoreIdentity, type StoreIdentityPatch } from '../app/actions/store-identity';
@@ -33,7 +33,6 @@ export function LanguageSettings({ handle, profile, canManage }: {
   const [asking, setAsking] = useState<Asking | null>(null);
   const [adding, setAdding] = useState('');
   const [refused, setRefused] = useState<StaffResult | null>(null);
-  const [done, setDone] = useState<string | null>(null);
   const [pending, run] = useFormWork((error) => setRefused({ ok: false, error }));
 
   const { locales, defaultLocale } = stored;
@@ -45,7 +44,6 @@ export function LanguageSettings({ handle, profile, canManage }: {
   const save = (patch: StoreIdentityPatch, said: string) =>
     run(async () => {
       setRefused(null);
-      setDone(null);
       const result = await saveStoreIdentity(handle, patch);
       if (!result.ok || !result.data) {
         setRefused(result);
@@ -53,7 +51,7 @@ export function LanguageSettings({ handle, profile, canManage }: {
       }
       setStored({ locales: result.data.locales, defaultLocale: result.data.defaultLocale });
       setAsking(null);
-      setDone(said);
+      toast(said);
     });
 
   const ask = (next: Asking) => {
@@ -71,7 +69,6 @@ export function LanguageSettings({ handle, profile, canManage }: {
   return (
     <>
       {asking ? null : problem}
-      {done ? <Banner tone="success" onDismiss={() => setDone(null)}>{done}</Banner> : null}
       <SettingsCard
         title={t('settings.general.languages')}
         description={t('settings.general.languages.help')}
@@ -93,24 +90,19 @@ export function LanguageSettings({ handle, profile, canManage }: {
                     {t(locale === defaultLocale ? 'languages.default' : 'languages.published')}
                   </Badge>
                   {canManage && locale !== defaultLocale ? (
-                    <>
-                      <Button
-                        size="slim"
-                        disabled={pending}
-                        accessibilityLabel={t('staff.actionFor', { action: t('languages.makeDefault'), name: nameOf(locale) })}
-                        onClick={() => ask({ kind: 'default', locale })}
-                      >
-                        {t('languages.makeDefault')}
-                      </Button>
-                      <Button
-                        size="slim"
-                        disabled={pending}
-                        accessibilityLabel={t('staff.actionFor', { action: t('languages.remove'), name: nameOf(locale) })}
-                        onClick={() => ask({ kind: 'remove', locale })}
-                      >
-                        {t('languages.remove')}
-                      </Button>
-                    </>
+                    <Menu
+                      iconOnly
+                      icon="more"
+                      size="slim"
+                      variant="tertiary"
+                      align="end"
+                      label={t('languages.actions', { name: nameOf(locale) })}
+                      disabled={pending}
+                      items={[
+                        { content: t('languages.makeDefault'), onAction: () => ask({ kind: 'default', locale }) },
+                        { content: t('languages.remove'), destructive: true, onAction: () => ask({ kind: 'remove', locale }) },
+                      ]}
+                    />
                   ) : null}
                 </>
               }

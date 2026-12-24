@@ -13,7 +13,7 @@
 import { useState, type ReactNode } from 'react';
 
 import {
-  Banner, ContextualSaveBar, InlineGrid, Select, SettingsCard, TextField, useTranslate,
+  Banner, ContextualSaveBar, InlineGrid, Select, SettingsCard, TextField, toast, useTranslate,
 } from '@deservefirst/ui';
 
 import { saveStoreIdentity, type StoreIdentityPatch } from '../app/actions/store-identity';
@@ -68,7 +68,6 @@ export function StoreProfileSettings({ handle, profile, canManage, defaultsExtra
   const [saved, setSaved] = useState(() => draftOf(profile));
   const [draft, setDraft] = useState(saved);
   const [refused, setRefused] = useState<StaffResult | null>(null);
-  const [done, setDone] = useState(false);
   const [pending, run] = useFormWork((error) => setRefused({ ok: false, error }));
 
   const patch = patchOf(draft, saved);
@@ -79,7 +78,6 @@ export function StoreProfileSettings({ handle, profile, canManage, defaultsExtra
     if (!dirty || pending) return;
     run(async () => {
       setRefused(null);
-      setDone(false);
       const result = await saveStoreIdentity(handle, patch);
       if (!result.ok || !result.data) {
         setRefused(result);
@@ -88,7 +86,7 @@ export function StoreProfileSettings({ handle, profile, canManage, defaultsExtra
       const stored = draftOf(result.data);
       setSaved(stored);
       setDraft(stored);
-      setDone(true);
+      toast(t('state.saved'));
     });
   };
 
@@ -119,7 +117,6 @@ export function StoreProfileSettings({ handle, profile, canManage, defaultsExtra
           <Banner tone="critical" title={t('settings.general.saveFailed')}>{t(refused.error, refused.params)}</Banner>
         </div>
       ) : null}
-      {done && !dirty ? <Banner tone="success" onDismiss={() => setDone(false)}>{t('state.saved')}</Banner> : null}
       {canManage ? null : <Banner tone="info">{t('settings.general.readOnly')}</Banner>}
 
       <form

@@ -35,6 +35,8 @@ export const FR: Catalogue = {
   'roles.copyName': 'Copie de {name}',
   'roles.builtIn.help': 'Un rôle intégré ne peut pas être modifié. Dupliquez-le pour créer le vôtre.',
   'roles.duplicate': 'Dupliquer',
+  'roles.deleted': 'Rôle supprimé',
+  'languages.actions': 'Actions pour {name}',
   'roles.details': 'Détails du rôle',
   'roles.description': 'Description',
   'roles.description.help': 'À quoi sert ce rôle, pour les personnes qui l’attribuent.',

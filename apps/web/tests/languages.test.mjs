@@ -23,8 +23,8 @@ const open = async (more = {}) => {
   leave = await mount(element(LanguageSettings, { handle: 'shop', profile, canManage: true, ...more }));
 };
 const dialog = () => all('Modal', (props) => props.open)[0];
-/** The buttons of a row are handed to it, not drawn: [make default, remove]. */
-const actions = (row) => row.end.props.children[1]?.props.children;
+/** The menu of a row: [make default, remove]. */
+const actions = (row) => row.end.props.children[1]?.props.items;
 
 test('the default comes first and has no actions; a new language is sent with the others', async () => {
   await open();
@@ -40,11 +40,11 @@ test('the default comes first and has no actions; a new language is sent with th
 
 test('removing asks first; a new default keeps the former one published', async () => {
   await open();
-  await act(() => actions(all('SettingsRow')[1])[1].props.onClick());
+  await act(() => actions(all('SettingsRow')[1])[1].onAction());
   assert.equal(asked.length, 0);
   assert.equal(dialog().destructive, true);
   await act(() => dialog().secondaryAction.onAction());
-  await act(() => actions(all('SettingsRow')[1])[0].props.onClick());
+  await act(() => actions(all('SettingsRow')[1])[0].onAction());
   await act(() => dialog().primaryAction.onAction());
   assert.deepEqual(asked.at(-1).body, { defaultLocale: 'fr', locales: ['en', 'fr'] });
   // The one without actions is the default now.
