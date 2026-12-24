@@ -198,8 +198,8 @@ export async function collectCases(dialect) {
   await collect('webhooks.subscriptionsForAppAcrossStores (timer)', subs, (repo) =>
     repo.subscriptionsForAppAcrossStores('a1', ['s1', 's2']),
   );
-  await collect('webhooks.save (timer, no context)', subs, (repo) =>
-    repo.save({
+  await collect('webhooks.recordOutcome (timer, no context)', subs, (repo) =>
+    repo.recordOutcome({
       id: 'w1', appId: 'a1', eventType: 'orders/create', url: 'https://x.test',
       secret: 's', status: 'disabled', consecutiveFailures: 5, disabledReason: 'too many',
       version: 2,
@@ -253,7 +253,6 @@ export async function collectCases(dialect) {
       ),
   );
 
-  const { Query } = await import(`${DIST}/core/query/index.js`);
   const { SqlGiftCardRepository } = await import(
     `${DIST}/modules/gift-cards/infrastructure/index.js`
   );
