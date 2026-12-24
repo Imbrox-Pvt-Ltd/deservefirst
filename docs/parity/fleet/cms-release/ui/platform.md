@@ -14,6 +14,7 @@ The superadmin has no public model, so its measure is our own store admin (5.1 t
 | Home | Counts that lead somewhere | A line of three links | S2 | Done |
 | Search | Finds what the lists hold | No people | S3 | Done, for an operator who may read users |
 | Apps | 5.4: a dialog for a decision; 5.5 | Suspending opened a card at the top of the page, away from its row | S2 | Done |
+| On a phone | One way between screens | A row of buttons above, and the same six in the bar | S3 | Done: the bar only |
 | Scope requests | 5.5 | A plain card | S2 | Done |
 | Users, stores, apps: red buttons in every row | Red text in rows, filled red only in the dialog | Filled red | S2 | shell, in the kit |
 
@@ -32,6 +33,8 @@ Marks: VERIFIED-CAPTURE, `REQUIREMENT/PARTNER-FLOW` and `create-organization*`, 
 | Start | "Logged in as {email}" | "Signed in already" | S2 | Done. "Join an existing" stays disabled on purpose |
 | Home | "Verify your business email address" until it is done; later payouts, referrals, revenue, news | Our own tiles | S3 | Not built: there is no verification of a business address. API developer |
 | Settings | Taxes, invoices, billing, API clients, command-line token (PLAN/01 3.7) | Name and role, nothing to change | S1 | Done for what we store; the rest needs an API developer |
+| Accounts | One place to create an organization | A form of its own with only a name; no tab title, no main region | S2 | Done: leads to the wizard |
+| Stores, Team on a phone | 5.1 | Two lines drawn over each other | S1 | Done |
 | Any form | | Leaving by the rail threw away what was typed | S1 | Done, for the whole partner frame |
 
 ## Developer dashboard
@@ -49,3 +52,4 @@ Marks: VERIFIED-CAPTURE, `REQUIREMENT/PARTNER-FLOW` and `create-organization*`, 
 | Roles | | Deleting a role asked nothing | S1 | Done: a dialog |
 | Details | Name, business entities, stores. Users, roles and security have pages of their own. VERIFIED-CAPTURE, PLAN/01 3.3 | All on one page | S3 | Open: needs routes in `packages/contracts/src/urls.ts` and the settings seat's staff list |
 | Security | Rules for the whole organization | Nothing | S3 | Open: API developer |
+| No organization, or somebody else's | | An error in English | S2 | Done: the page for a missing address, which keeps the frame where there is one |
