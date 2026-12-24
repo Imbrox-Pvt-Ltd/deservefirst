@@ -14,6 +14,7 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 
 import type { StoreId } from '@deservefirst/contracts';
 
+import type { Allowed, GivesAccess } from '../../core/lasting-access';
 import {
   App,
   AppRuleError,
@@ -54,6 +55,7 @@ export interface ScopeCatalogEntry {
 
 export interface AppServicePorts {
   readonly apps: SqlAppRepository;
+  readonly access: GivesAccess;
   /** Every scope the installed modules declare, keyed for lookup. */
   readonly scopeCatalog: () => readonly ScopeCatalogEntry[];
   /** Refuses a webhook address the platform would not deliver to. */
@@ -91,7 +93,7 @@ export interface AppServicePorts {
    * module has, because the merchant has no screen left on which to notice it.
    */
   readonly cancelBillingFor: (appId: string, storeId: StoreId) => Promise<number>;
-  readonly ensureAppSubscription: (input: {
+  readonly ensureAppSubscription: (allowed: Allowed, input: {
     appId: string;
     storeId: StoreId;
     url: string;
@@ -323,70 +325,73 @@ export class AppService {
     const offered = current ? current.scopes : app.requestedScopes;
     const granted = scopesToConsent({ ...app, requestedScopes: offered }, input.scopes);
     const at = this.now();
-
-    const existing = await this.ports.apps.findInstallation(app.id, input.storeId);
-    if (existing) {
-      assertInstallTransition(existing.status, 'installed');
-      await this.ports.apps.saveInstallation({
-        ...existing,
-        status: 'installed',
-        grantedScopes: granted,
-        versionId: current?.id ?? existing.versionId,
-        installedAt: existing.status === 'installed' ? existing.installedAt : at,
-        uninstalledAt: null,
-      });
-      await this.ports.publish({
-        type: existing.status === 'installed' ? 'apps.scopes.updated' : 'apps.app.installed',
-        payload: { appId: app.id, storeId: input.storeId, scopes: granted },
-      });
-    } else {
-      await this.ports.apps.insertInstallation({
-        id: randomUUID(),
-        appId: app.id,
-        storeId: input.storeId,
-        status: 'installed',
-        grantedScopes: granted,
-        // Which release they said yes to, so "what is this merchant running"
-        // is answerable without inferring it from their scope list.
-        versionId: current?.id ?? null,
-        installedAt: at,
-        uninstalledAt: null,
-      });
-      await this.ports.publish({
-        type: 'apps.app.installed',
-        payload: { appId: app.id, storeId: input.storeId, scopes: granted },
-      });
-    }
-
-    if (app.webhookUrl && app.webhookSecret) {
-      await this.ports.ensureAppSubscription({
-        appId: app.id,
-        storeId: input.storeId,
-        url: app.webhookUrl,
-        secret: app.webhookSecret,
-        eventTypes: [...APP_LIFECYCLE_EVENTS],
-      });
-    }
-
     const pkce = assertChallengeValid(
       input.codeChallenge ?? null,
       input.codeChallengeMethod ?? null,
     );
-
     const code = secret();
-    await this.ports.apps.insertCode({
-      code,
-      appId: app.id,
-      storeId: input.storeId,
-      userId: input.userId,
-      redirectUri: input.redirectUri,
-      scopes: granted,
-      tokenType: input.tokenType,
-      state: input.state ?? null,
-      codeChallenge: pkce.challenge,
-      codeChallengeMethod: pkce.method,
-      expiresAt: new Date(at.getTime() + CODE_TTL_SECONDS * 1000),
-      usedAt: null,
+
+    // The app, the address it is told things at and its code are one answer,
+    // given only while the person who gives it is still let in.
+    const before = await this.ports.access.give({ storeId: input.storeId }, async (allowed) => {
+      const existing = await this.ports.apps.findInstallation(app.id, input.storeId, allowed);
+      if (existing) {
+        assertInstallTransition(existing.status, 'installed');
+        await this.ports.apps.reinstall(
+          allowed,
+          {
+            ...existing,
+            grantedScopes: granted,
+            versionId: current?.id ?? existing.versionId,
+            installedAt: existing.status === 'installed' ? existing.installedAt : at,
+          },
+          existing.status,
+        );
+      } else {
+        await this.ports.apps.insertInstallation(allowed, {
+          id: randomUUID(),
+          appId: app.id,
+          storeId: input.storeId,
+          status: 'installed',
+          grantedScopes: granted,
+          // Which release they said yes to, so "what is this merchant running"
+          // is answerable without inferring it from their scope list.
+          versionId: current?.id ?? null,
+          installedAt: at,
+          uninstalledAt: null,
+        });
+      }
+
+      if (app.webhookUrl && app.webhookSecret) {
+        await this.ports.ensureAppSubscription(allowed, {
+          appId: app.id,
+          storeId: input.storeId,
+          url: app.webhookUrl,
+          secret: app.webhookSecret,
+          eventTypes: [...APP_LIFECYCLE_EVENTS],
+        });
+      }
+
+      await this.ports.apps.insertCode(allowed, {
+        code,
+        appId: app.id,
+        storeId: input.storeId,
+        userId: input.userId,
+        redirectUri: input.redirectUri,
+        scopes: granted,
+        tokenType: input.tokenType,
+        state: input.state ?? null,
+        codeChallenge: pkce.challenge,
+        codeChallengeMethod: pkce.method,
+        expiresAt: new Date(at.getTime() + CODE_TTL_SECONDS * 1000),
+        usedAt: null,
+      });
+      return existing?.status ?? null;
+    });
+
+    await this.ports.publish({
+      type: before === 'installed' ? 'apps.scopes.updated' : 'apps.app.installed',
+      payload: { appId: app.id, storeId: input.storeId, scopes: granted },
     });
 
     // The state goes back exactly as it arrived. Normalising it — trimming,
@@ -438,29 +443,31 @@ export class AppService {
     // a denial of service against the app it was aimed at.
     assertVerifier(stored, input.codeVerifier ?? null);
 
-    if (!(await this.ports.apps.claimCode(stored.code, this.now()))) {
-      throw new OAuthError('invalid_grant', 'This authorization code has already been used.');
-    }
-
-    const installation = await this.ports.apps.findInstallation(app.id, stored.storeId);
-    if (!installation || installation.status !== 'installed') {
-      throw new OAuthError('invalid_grant', 'This app is not installed on that store.');
-    }
-
     const at = this.now();
     const accessToken = secret();
-    const scopes = tokenScopes(stored, installation);
-
-    await this.ports.apps.insertToken({
-      id: randomUUID(),
-      appId: app.id,
-      storeId: stored.storeId,
-      tokenType: stored.tokenType,
-      userId: stored.tokenType === 'online' ? stored.userId : null,
-      tokenHash: digestOf(accessToken),
-      scopes,
-      expiresAt: tokenExpiry(stored.tokenType, at),
-      revokedAt: null,
+    // Spending the code is the proof: whoever ends an app's access marks its
+    // codes used, and takes the same rows first. All of it or nothing.
+    const scopes = await this.ports.access.onProof({ storeId: stored.storeId }, async (allowed) => {
+      if (!(await this.ports.apps.claimCode(allowed, stored.code, at))) {
+        throw new OAuthError('invalid_grant', 'This authorization code has already been used.');
+      }
+      const installation = await this.ports.apps.findInstallation(app.id, stored.storeId, allowed);
+      if (!installation || installation.status !== 'installed') {
+        throw new OAuthError('invalid_grant', 'This app is not installed on that store.');
+      }
+      const given = tokenScopes(stored, installation);
+      await this.ports.apps.insertToken(allowed, {
+        id: randomUUID(),
+        appId: app.id,
+        storeId: stored.storeId,
+        tokenType: stored.tokenType,
+        userId: stored.tokenType === 'online' ? stored.userId : null,
+        tokenHash: digestOf(accessToken),
+        scopes: given,
+        expiresAt: tokenExpiry(stored.tokenType, at),
+        revokedAt: null,
+      });
+      return given;
     });
 
     return { accessToken, scopes, expiresAt: tokenExpiry(stored.tokenType, at) };
@@ -503,11 +510,10 @@ export class AppService {
     assertInstallTransition(installation.status, 'uninstalled');
     const at = this.now();
 
-    await this.ports.apps.saveInstallation({
-      ...installation,
-      status: 'uninstalled',
-      uninstalledAt: at,
-    });
+    // By its id and not as it was read: it may have been paused meanwhile.
+    if (!(await this.ports.apps.endInstallation(installation.id, at))) {
+      throw new AppRuleError('appId', 'is not installed on this store');
+    }
     await this.ports.apps.revokeTokensFor(appId, storeId, at);
     // Before the event, so a subscriber reacting to the uninstall never sees a
     // removed app with a live subscription.
@@ -538,6 +544,7 @@ export class AppService {
   async resolveToken(bearer: string): Promise<
     | {
         ok: true;
+        tokenId: string;
         appId: string;
         storeId: StoreId;
         userId: string | null;
@@ -574,6 +581,7 @@ export class AppService {
     const scopes = effectiveScopes(token, installation);
     return {
       ok: true,
+      tokenId: token.id,
       appId: token.appId,
       storeId: token.storeId,
       userId: token.userId,

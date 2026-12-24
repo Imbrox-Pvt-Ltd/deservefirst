@@ -14,7 +14,8 @@ import type { StoreId } from '@deservefirst/contracts';
 
 import type { QueryExecutor } from '../list-engine';
 import type { SqlDialect } from '../list-engine/dialect';
-import { Query, col, compare, now } from '../query';
+import type { Allowed } from '../lasting-access';
+import { Query, add, col, compare, now } from '../query';
 import { requireStoreContext } from '../tenant-context';
 import type {
   WebhookDelivery,
@@ -80,10 +81,14 @@ export class SqlWebhookSubscriptionRepository implements WebhookSubscriptionRepo
   }
 
   /** An app's own endpoint on one store, if it has registered one. */
-  async forApp(storeId: StoreId, appId: string): Promise<readonly WebhookSubscription[]> {
-    const rows = await this.query
-      .forStore(storeId as unknown as string)
-      .table<SubscriptionRow>('webhook_subscriptions')
+  async forApp(
+    storeId: StoreId,
+    appId: string,
+    query: Query = this.query,
+  ): Promise<readonly WebhookSubscription[]> {
+    const rows = await query
+      .table<SubscriptionRow>('webhook_subscriptions', { scope: 'none' })
+      .where('store_id', storeId)
       .where('app_id', appId)
       .whereNull('deleted_at')
       .get();
@@ -160,20 +165,23 @@ export class SqlWebhookSubscriptionRepository implements WebhookSubscriptionRepo
   }
 
   /**
-   * Written by the delivery timer as well as by a request — an endpoint is
-   * disabled after enough consecutive failures — so this is `scope: 'none'`
-   * for the same reason `findById` above is, and reaches one row by id.
+   * How a delivery went, written by the timer once the receiver has answered.
+   * That can be ten seconds after the row was read, so only an endpoint that is
+   * still on is touched: one paused or removed meanwhile stays as it is.
+   * `scope: 'none'` for the reason `findById` gives.
    */
-  async save(subscription: WebhookSubscription): Promise<void> {
+  async recordOutcome(after: WebhookSubscription): Promise<void> {
     await this.query
       .table('webhook_subscriptions', { scope: 'none' })
-      .where('id', subscription.id)
+      .where('id', after.id)
+      .where('status', 'active')
+      .whereNull('deleted_at')
       .update({
-        url: subscription.url,
-        status: subscription.status,
-        consecutive_failures: subscription.consecutiveFailures,
-        disabled_reason: subscription.disabledReason,
-        version: subscription.version,
+        consecutive_failures: after.consecutiveFailures,
+        ...(after.status === 'disabled'
+          ? { status: 'disabled', disabled_reason: after.disabledReason }
+          : {}),
+        version: add(col('version'), 1),
         updated_at: now(),
       });
   }
@@ -188,10 +196,11 @@ export class SqlWebhookSubscriptionRepository implements WebhookSubscriptionRepo
     return rows.map((row) => this.toDomain(row));
   }
 
-  async insert(subscription: WebhookSubscription): Promise<void> {
-    requireStoreContext('core.webhooks');
-    await this.subscriptions().insert([
+  /** Lasting access: whoever holds the address is sent the store's data from now on. */
+  async insert(allowed: Allowed, storeId: StoreId, subscription: WebhookSubscription): Promise<void> {
+    await allowed.tx.table('webhook_subscriptions', { scope: 'none' }).insert([
       {
+        store_id: storeId,
         id: subscription.id,
         handle: subscription.id,
         app_id: subscription.appId,

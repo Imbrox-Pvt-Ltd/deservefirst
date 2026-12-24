@@ -35,7 +35,7 @@ function serviceWith({ stores = {}, onInsert = () => {} } = {}) {
     // `(partnerId, link)`, matching the repository — getting this wrong is how
     // the first run of this file read `undefined` and looked like a bug in the
     // service.
-    insertLink: async (_partnerId, link) => {
+    insertRequest: async (_partnerId, link) => {
       calls.insertedFor = link.storeId;
       onInsert(link);
     },

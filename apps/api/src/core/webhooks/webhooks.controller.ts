@@ -16,7 +16,10 @@
 
 import { randomUUID } from 'node:crypto';
 
+import type { StoreId } from '@deservefirst/contracts';
+
 import { controller, type ModuleController } from '../http/controller';
+import type { GivesAccess, Allowed } from '../lasting-access';
 import type { ModuleRegistry } from '../module-registry/registry';
 import type { ModuleStateService } from '../platform-state/module-state.service';
 import {
@@ -35,11 +38,12 @@ export interface WebhookControllerDeps {
   };
   readonly subscriptions: {
     listForStore(): Promise<readonly WebhookSubscription[]>;
-    insert(subscription: WebhookSubscription): Promise<void>;
+    insert(allowed: Allowed, storeId: StoreId, subscription: WebhookSubscription): Promise<void>;
     /** False when this store has no such webhook. */
     remove(id: string): Promise<boolean>;
   };
   readonly webhooks: WebhookDeliveryService;
+  readonly access: GivesAccess;
   /** Development only: see `loopbackAllowed`. */
   readonly allowLoopback: boolean;
   /** Sends what is due across every store — see the composition root. */
@@ -114,7 +118,7 @@ export function webhooksController(deps: WebhookControllerDeps): ModuleControlle
       path: '/webhooks',
       permission: 'store.webhooks.manage',
       status: 201,
-      async handle({ body }) {
+      async handle({ storeId, body }) {
         // Generated here rather than accepted from the caller: a secret somebody
         // chose is a secret somebody reused.
         const secret = randomUUID().replace(/-/g, '') + randomUUID().replace(/-/g, '');
@@ -134,7 +138,9 @@ export function webhooksController(deps: WebhookControllerDeps): ModuleControlle
         };
 
         assertSubscriptionValid(subscription, { allowLoopback: deps.allowLoopback });
-        await deps.subscriptions.insert(subscription);
+        await deps.access.give({ storeId }, (allowed) =>
+          deps.subscriptions.insert(allowed, storeId, subscription),
+        );
 
         // Returned exactly once. There is no endpoint that will show it again,
         // and the screen says so.

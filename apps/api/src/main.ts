@@ -11,6 +11,7 @@ import { adminOrigins, isOwnWrite, listenHost, platformEnv } from '@deservefirst
 import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
 import { DatabaseAddressError, isDatabaseUnavailable } from './core/database';
+import { actingAs } from './core/lasting-access';
 import { OPENED_STORE_HEADER, OtherStoreError, answerBrokenRequest, plainPage, assertTextFits, discardRest, errorStatusOf, isTooLongToStore, streamedBody } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
 import { Readable } from 'node:stream';
@@ -36,6 +37,7 @@ import {
   serializeRow,
   storeHeaderRefusal,
   success,
+  withCredential,
   withRequestContext,
 } from './core';
 import { boundaryOf, cookieValue, listsOf, parseMultipartAll, requestTokenFrom, scriptPolicyWarning } from './storefront/domain';
@@ -533,7 +535,7 @@ async function start(): Promise<void> {
         throw new InvalidTokenError();
       }
 
-      const appContext: RequestContext = {
+      const appContext = withCredential({
         ...base,
         actorType: 'app',
         appId: caller.appId,
@@ -544,7 +546,7 @@ async function start(): Promise<void> {
         organizationId: null,
         roleKeys: [],
         permissions: [...caller.permissions],
-      };
+      }, { appTokenId: caller.tokenId });
 
       // Stashed for the onResponse hook, which runs after the handler and would
       // otherwise have to repeat the token lookup to write one log line.
@@ -564,7 +566,7 @@ async function start(): Promise<void> {
       throw new OtherStoreError(opened);
     }
 
-    return {
+    return withCredential({
       ...base,
       userId: identity.userId,
       organizationId: identity.organizationId as OrganizationId | null,
@@ -575,7 +577,7 @@ async function start(): Promise<void> {
       // `member`, and an operator that silently stayed a member would be
       // refused by its own guard.
       accessType: identity.accessType,
-    };
+    }, { sessionId });
   };
 
   /**
@@ -1494,11 +1496,13 @@ async function start(): Promise<void> {
     const context = await requireUser(request, reply);
     if (!context) return reply;
     const body = (request.body ?? {}) as Record<string, unknown>;
-    const decided = await platform.accessReview.decide(
-      context.userId as string,
-      Array.isArray(body.ids) ? body.ids.map(String) : [],
-      // Only a plain yes opens anything.
-      body.allow === true,
+    const decided = await actingAs(context, () =>
+      platform.accessReview.decide(
+        context.userId as string,
+        Array.isArray(body.ids) ? body.ids.map(String) : [],
+        // Only a plain yes opens anything.
+        body.allow === true,
+      ),
     );
     return success(decided, { requestId: context.requestId });
   });
@@ -1708,9 +1712,11 @@ async function start(): Promise<void> {
     if (!context) return reply;
     const body = (request.body ?? {}) as Record<string, unknown>;
 
-    const result = await platform.mfa.confirmEnrolment(
-      context.userId as never,
-      String(body.code ?? ''),
+    const result = await actingAs(context, () =>
+      platform.mfa.confirmEnrolment(
+        context.userId as never,
+        String(body.code ?? ''),
+      ),
     );
     // The only time these are ever readable. The screen has to say so.
     return success(result, { requestId: context.requestId });
@@ -1721,7 +1727,9 @@ async function start(): Promise<void> {
     if (!context) return reply;
     const body = (request.body ?? {}) as Record<string, unknown>;
 
-    await platform.mfa.disable(context.userId as never, String(body.password ?? ''));
+    await actingAs(context, () =>
+      platform.mfa.disable(context.userId as never, String(body.password ?? '')),
+    );
     return success({ enabled: false }, { requestId: context.requestId });
   });
 
@@ -1730,9 +1738,11 @@ async function start(): Promise<void> {
     if (!context) return reply;
     const body = (request.body ?? {}) as Record<string, unknown>;
 
-    const result = await platform.mfa.regenerateRecoveryCodes(
-      context.userId as never,
-      String(body.password ?? ''),
+    const result = await actingAs(context, () =>
+      platform.mfa.regenerateRecoveryCodes(
+        context.userId as never,
+        String(body.password ?? ''),
+      ),
     );
     return success(result, { requestId: context.requestId });
   });
@@ -1779,9 +1789,11 @@ async function start(): Promise<void> {
     if (partnerId) {
       // The partner's organisation, whoever's the session is in: a partner seat
       // is no permission there. Without a seat that may create, this refuses.
-      ({ organizationId, ownerUserId } = await platform.partners.homeForNewStore(
-        partnerId as PartnerId,
-        context.userId as UserId,
+      ({ organizationId, ownerUserId } = await actingAs(context, () =>
+        platform.partners.homeForNewStore(
+          partnerId as PartnerId,
+          context.userId as UserId,
+        ),
       ));
     } else if (!isFirstStore) {
       await platform.access.assert({
@@ -1807,17 +1819,7 @@ async function start(): Promise<void> {
      * alternative to creating it here is asking a person who wants to open a
      * shop to first create an abstraction they have not heard of.
      */
-    if (!organizationId && isFirstStore) {
-      const created = await platform.identity.createOrganization({
-        id: randomUUID() as OrganizationId,
-        name: String(body.name ?? '').trim() || 'My organization',
-        requireSecureSignIn: false,
-        createdAt: new Date(),
-      });
-      organizationId = created.id;
-    }
-
-    if (!organizationId) {
+    if (!organizationId && !isFirstStore) {
       return reply.status(400).send(
         failure(
           [apiError('validation_failed', 'No organization', 'A store belongs to an organization.')],
@@ -1829,7 +1831,6 @@ async function start(): Promise<void> {
     const store = await withRequestContext(context, () =>
       platform.storeProvisioning.create({
         organizationId,
-        foundsOrganization: isFirstStore && !partnerId,
         ownerUserId,
         createdByUserId: context.userId as UserId,
         handle: String(body.handle ?? ''),
@@ -1974,7 +1975,9 @@ async function start(): Promise<void> {
     if (!context) return reply;
 
     const { partnerId, staffId } = request.params as { partnerId: string; staffId: string };
-    await platform.partners.removeStaff(partnerId as PartnerId, context.userId as UserId, staffId);
+    await actingAs(context, () =>
+      platform.partners.removeStaff(partnerId as PartnerId, context.userId as UserId, staffId),
+    );
     return success({ id: staffId, removed: true }, { requestId: context.requestId });
   });
 
@@ -2361,12 +2364,14 @@ async function start(): Promise<void> {
   app.post(`/${API_VERSION}/auth/organization/invitations`, async (request, reply) => {
     const context = await requireStaffAccess(request, reply, 'organization.users.manage');
     if (!context) return reply;
-    const invited = await platform.invitations.invite({
-      organizationId: context.organizationId,
-      invitedBy: context.userId,
-      email: String((request.body as { email?: unknown } | null)?.email ?? ''),
-      choice: accessChoice(request),
-    });
+    const invited = await actingAs(context, () =>
+      platform.invitations.invite({
+        organizationId: context.organizationId,
+        invitedBy: context.userId,
+        email: String((request.body as { email?: unknown } | null)?.email ?? ''),
+        choice: accessChoice(request),
+      }),
+    );
     return reply.status(201).send(success(invited, { requestId: context.requestId }));
   });
 
@@ -2375,11 +2380,13 @@ async function start(): Promise<void> {
     async (request, reply) => {
       const context = await requireStaffAccess(request, reply, 'organization.users.manage');
       if (!context) return reply;
-      await platform.invitations.revoke({
-        organizationId: context.organizationId,
-        actorId: context.userId,
-        membershipId: (request.params as { membershipId: string }).membershipId,
-      });
+      await actingAs(context, () =>
+        platform.invitations.revoke({
+          organizationId: context.organizationId,
+          actorId: context.userId,
+          membershipId: (request.params as { membershipId: string }).membershipId,
+        }),
+      );
       return success({ revoked: true }, { requestId: context.requestId });
     },
   );
@@ -2390,12 +2397,14 @@ async function start(): Promise<void> {
     async (request, reply) => {
       const context = await requireStaffAccess(request, reply, 'organization.users.manage');
       if (!context) return reply;
-      const invited = await platform.invitations.resend({
-        organizationId: context.organizationId,
-        invitedBy: context.userId,
-        membershipId: (request.params as { membershipId: string }).membershipId,
-        email: String((request.body as { email?: unknown } | null)?.email ?? ''),
-      });
+      const invited = await actingAs(context, () =>
+        platform.invitations.resend({
+          organizationId: context.organizationId,
+          invitedBy: context.userId,
+          membershipId: (request.params as { membershipId: string }).membershipId,
+          email: String((request.body as { email?: unknown } | null)?.email ?? ''),
+        }),
+      );
       return reply.status(201).send(success(invited, { requestId: context.requestId }));
     },
   );
@@ -2533,12 +2542,14 @@ async function start(): Promise<void> {
   app.post(`/${API_VERSION}/auth/organization/members/:userId/access`, async (request, reply) => {
     const context = await requireStaffAccess(request, reply, 'organization.users.manage');
     if (!context) return reply;
-    await platform.staffAccess.setAccess({
-      organizationId: context.organizationId,
-      actorId: context.userId,
-      userId: (request.params as { userId: string }).userId,
-      choice: accessChoice(request),
-    });
+    await actingAs(context, () =>
+      platform.staffAccess.setAccess({
+        organizationId: context.organizationId,
+        actorId: context.userId,
+        userId: (request.params as { userId: string }).userId,
+        choice: accessChoice(request),
+      }),
+    );
     return success({ changed: true }, { requestId: context.requestId });
   });
 
@@ -2555,12 +2566,14 @@ async function start(): Promise<void> {
       const context = await requireStaffAccess(request, reply, 'organization.users.manage');
       if (!context) return reply;
       const { userId, storeId } = request.params as { userId: string; storeId: string };
-      const removed = await platform.staffAccess.removeFromStore({
-        organizationId: context.organizationId,
-        actorId: context.userId,
-        userId,
-        storeId,
-      });
+      const removed = await actingAs(context, () =>
+        platform.staffAccess.removeFromStore({
+          organizationId: context.organizationId,
+          actorId: context.userId,
+          userId,
+          storeId,
+        }),
+      );
       return success(removed, { requestId: context.requestId });
     },
   );
@@ -2568,11 +2581,13 @@ async function start(): Promise<void> {
   app.post(`/${API_VERSION}/auth/organization/members/:userId/remove`, async (request, reply) => {
     const context = await requireStaffAccess(request, reply, 'organization.users.manage');
     if (!context) return reply;
-    const removed = await platform.staffAccess.remove({
-      organizationId: context.organizationId,
-      actorId: context.userId,
-      userId: (request.params as { userId: string }).userId,
-    });
+    const removed = await actingAs(context, () =>
+      platform.staffAccess.remove({
+        organizationId: context.organizationId,
+        actorId: context.userId,
+        userId: (request.params as { userId: string }).userId,
+      }),
+    );
     return success(removed, { requestId: context.requestId });
   });
 
@@ -2857,15 +2872,18 @@ async function start(): Promise<void> {
     await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
 
     const body = request.body as Record<string, unknown>;
-    const { token, secret } = await platform.automation.issue({
-      appId,
-      partnerId,
-      name: String(body.name ?? ''),
-      capabilities: Array.isArray(body.capabilities)
-        ? (body.capabilities as never)
-        : (['versions.write', 'functions.write'] as never),
-      expiresAt: typeof body.expiresAt === 'string' ? new Date(body.expiresAt) : null,
-    });
+    const { token, secret } = await actingAs(context, () =>
+      platform.automation.issue({
+        appId,
+        partnerId,
+        issuedBy: context.userId as string,
+        name: String(body.name ?? ''),
+        capabilities: Array.isArray(body.capabilities)
+          ? (body.capabilities as never)
+          : (['versions.write', 'functions.write'] as never),
+        expiresAt: typeof body.expiresAt === 'string' ? new Date(body.expiresAt) : null,
+      }),
+    );
 
     return reply.status(201).send(
       success(

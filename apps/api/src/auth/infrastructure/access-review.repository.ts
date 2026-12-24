@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { fullName } from '@deservefirst/contracts';
 
 import { add, as, col, compare, now, type Condition, type Query } from '../../core/query';
+import type { GivesAccess } from '../../core/lasting-access';
 import type { AccessWaiting, PausedSeat, WaitingAccess } from '../application/access-review-service';
 import { managesOrganization, managesStore } from '../domain';
 import { heldRoles, textOf } from './held-roles';
@@ -80,6 +81,9 @@ async function chargesOf(query: Query, userId: string): Promise<readonly Charge[
   return charges;
 }
 
+const answersFor = async (query: Query, userId: string, storeId: string): Promise<boolean> =>
+  (await chargesOf(query, userId)).some((charge) => charge.stores.has(storeId));
+
 /** Seats of others in what somebody answers for. */
 const seatsOf = (query: Query, charge: Charge, userId: string) => {
   const seats = table(query, 'memberships')
@@ -94,7 +98,8 @@ const changed = () => ({ updated_at: now(), version: add(col('version'), 1) });
 /**
  * Stops everybody and everything else, until the owner has looked at them.
  *
- * In the transaction that ends the owner's own earlier ways in: a stranger's
+ * In the transaction that ends the owner's own earlier ways in, and that holds
+ * their companies (`withAccountHeld`): a stranger's
  * second account, made an owner beforehand, could otherwise put the real one
  * out before they had signed in once. Says whether anything waits.
  */
@@ -102,8 +107,6 @@ export async function pauseOthers(tx: Query, userId: string, at: Date): Promise<
   let paused = 0;
   for (const charge of await chargesOf(tx, userId)) {
     const storeIds = [...charge.stores.keys()];
-    // The row every change to this company's staff takes first.
-    await table(tx, 'organizations').where('id', charge.organizationId).update({ updated_at: at });
 
     const others = idsOf(
       await seatsOf(tx, charge, userId).select('user_id').where('status', 'active').get(),
@@ -178,7 +181,10 @@ export async function pauseOthers(tx: Query, userId: string, at: Date): Promise<
 }
 
 export class SqlAccessReview {
-  constructor(private readonly query: Query) {}
+  constructor(
+    private readonly query: Query,
+    private readonly access: GivesAccess,
+  ) {}
 
   /** Everything that waits for this person. Empty for nearly everybody. */
   async waitingFor(userId: string): Promise<readonly WaitingAccess[]> {
@@ -310,14 +316,13 @@ export class SqlAccessReview {
 
   /** Every paused seat of one person, opened again or ended with its roles. */
   async decidePerson(reviewerId: string, entry: AccessWaiting, allow: boolean): Promise<boolean> {
-    return this.query.transaction(async (tx) => {
-      // Asked again inside: between the list and the button the reviewer may
-      // have lost the company, and the lock below is what makes that final.
+    return this.access.give({ storeId: entry.storeId, anySeat: true }, async ({ tx }) => {
+      // Asked again with the company held: between the list and the button the
+      // reviewer may have lost it, or been paused in it themselves.
       for (const charge of await chargesOf(tx, reviewerId)) {
         const seat = await seatsOf(tx, charge, reviewerId)
           .select('id').where('id', entry.id).where('status', 'paused').first();
         if (!seat) continue;
-        await table(tx, 'organizations').where('id', charge.organizationId).update({ updated_at: now() });
         const paused = () =>
           seatsOf(tx, charge, reviewerId).where('user_id', entry.subjectId).where('status', 'paused');
         if (allow) return (await paused().update({ status: 'active', ...changed() })) > 0;
@@ -365,8 +370,9 @@ export class SqlAccessReview {
   }
 
   /** The app's installation again, with the addresses it is told things at. */
-  async openApp(entry: AccessWaiting): Promise<boolean> {
-    return this.query.transaction(async (tx) => {
+  async openApp(reviewerId: string, entry: AccessWaiting): Promise<boolean> {
+    return this.access.give({ storeId: entry.storeId, anySeat: true }, async ({ tx }) => {
+      if (!(await answersFor(tx, reviewerId, entry.storeId))) return false;
       const opened = await table(tx, 'app_installations')
         .where('id', entry.id).where('store_id', entry.storeId).where('status', 'paused')
         .update({ status: 'installed', ...changed() });
@@ -379,8 +385,11 @@ export class SqlAccessReview {
     await this.addresses(this.query, entry.storeId, compare(col('app_id'), '=', entry.subjectId), false);
   }
 
-  async decideAddress(entry: AccessWaiting, allow: boolean): Promise<boolean> {
-    return (await this.addresses(this.query, entry.storeId, compare(col('id'), '=', entry.id), allow)) > 0;
+  async decideAddress(reviewerId: string, entry: AccessWaiting, allow: boolean): Promise<boolean> {
+    return this.access.give({ storeId: entry.storeId, anySeat: true }, async ({ tx }) =>
+      (await answersFor(tx, reviewerId, entry.storeId)) &&
+      (await this.addresses(tx, entry.storeId, compare(col('id'), '=', entry.id), allow)) > 0,
+    );
   }
 
   private addresses(query: Query, storeId: string, which: Condition, allow: boolean): Promise<number> {

@@ -263,6 +263,23 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
     return changed > 0;
   }
 
+  /** The person's row first, as below. */
+  async passPassword(
+    from: LoginFlow,
+    to: LoginFlow,
+    checked: { readonly hash: string; readonly rehashed: string | null },
+  ): Promise<'passed' | 'changed' | 'moved'> {
+    return this.query.transaction(async (tx) => {
+      const same = await tx
+        .table('users', { scope: 'none' })
+        .where('id', to.userId as string)
+        .where('password_hash', checked.hash)
+        .update({ password_hash: checked.rehashed ?? checked.hash });
+      if (same === 0) return 'changed';
+      return (await this.moveOn(tx, from, to)) ? 'passed' : 'moved';
+    });
+  }
+
   /**
    * The person's row first and the flow second, the order a password reset
    * takes them in as well.

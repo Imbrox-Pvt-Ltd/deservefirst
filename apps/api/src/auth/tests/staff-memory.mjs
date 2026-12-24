@@ -184,6 +184,8 @@ export function staffMemory(over = {}) {
   const storage = {
     records: () => records,
     exclusively: (_organizationId, body) => body(records),
+    byLink: (_link, body) => body(records),
+    takingBack: (_organizationId, body) => body(records),
     standingOf: async (userId) => standingOf(state.users.find((user) => user.id === userId)),
     heldBy: async (userId) => state.users.find((user) => user.id === userId)?.holds ?? null,
     invitationOf: async (token) => {

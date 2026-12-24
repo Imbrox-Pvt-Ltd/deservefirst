@@ -36,7 +36,8 @@ import { EVENT_ID_HEADER, SIGNATURE_HEADER, TOPIC_HEADER, sign, webhookBody } fr
 export interface WebhookSubscriptionRepository {
   listening(storeId: StoreId, eventType: string): Promise<readonly WebhookSubscription[]>;
   findById(id: string): Promise<WebhookSubscription | null>;
-  save(subscription: WebhookSubscription): Promise<void>;
+  /** Written after the receiver answered, and only on a subscription still on. */
+  recordOutcome(after: WebhookSubscription): Promise<void>;
 }
 
 export interface WebhookDeliveryRepository {
@@ -233,7 +234,7 @@ export class WebhookDeliveryService {
     });
     await this.options.deliveries.save(next);
 
-    await this.options.subscriptions.save(
+    await this.options.subscriptions.recordOutcome(
       applyToSubscription(subscription, next.status === 'delivered'),
     );
 

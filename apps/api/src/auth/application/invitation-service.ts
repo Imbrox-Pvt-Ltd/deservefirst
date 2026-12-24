@@ -245,7 +245,7 @@ export class InvitationService {
       console.warn(
         `WARN [Invitations] ${invited.membershipId} was not emailed: ${error instanceof Error ? error.name : 'unknown error'}`,
       );
-      await this.ports.exclusively(input.organizationId, (records) =>
+      await this.ports.takingBack(input.organizationId, (records) =>
         records.closeInvitation(invited.membershipId, 'undelivered'),
       );
       throw new InvitationError(
@@ -274,7 +274,7 @@ export class InvitationService {
 
   /** The mail server refused it for good, so nobody was reached. Listed as that, to be corrected. */
   async emailFailed(organizationId: OrganizationId, membershipId: string): Promise<void> {
-    await this.ports.exclusively(organizationId, async (records) => {
+    await this.ports.takingBack(organizationId, async (records) => {
       const waiting = (await records.invitations()).some(
         (entry) => entry.membershipId === membershipId && entry.status === 'pending',
       );
@@ -314,7 +314,7 @@ export class InvitationService {
       },
     });
     if (sent.userId !== failed.userId) {
-      await this.ports.exclusively(input.organizationId, async (fresh) => {
+      await this.ports.takingBack(input.organizationId, async (fresh) => {
         await fresh.replaceUndelivered(failed.userId);
         await fresh.clearRoles(failed.userId, 'everywhere');
       });
@@ -458,7 +458,8 @@ export class InvitationService {
       };
     }
 
-    const settled = await this.ports.exclusively(invitation.organizationId, async (records) => {
+    const by = { organizationId: invitation.organizationId, userId: link.userId };
+    const settled = await this.ports.byLink(by, async (records) => {
       const now = this.ports.now();
       const proven = await records.settleAccount(link.userId, account, now, input.choice ?? null);
       if (!proven) return null;

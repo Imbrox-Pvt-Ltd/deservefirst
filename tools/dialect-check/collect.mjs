@@ -177,14 +177,15 @@ export async function collectCases(dialect) {
   const { SettingsService } = await import(`${DIST}/core/platform-state/settings.service.js`);
   const { countRows } = await import(`${DIST}/core/dashboard/index.js`);
   const { createToolkitPorts } = await import(`${DIST}/core/entity-toolkit/toolkit-ports.js`);
-  const { col, compare } = await import(`${DIST}/core/query/index.js`);
+  const { Query, col, compare } = await import(`${DIST}/core/query/index.js`);
 
   const subs = (runner) => new SqlWebhookSubscriptionRepository(runner, dialect);
   const dels = (runner) => new SqlWebhookDeliveryRepository(runner, dialect);
 
-  await collect('webhooks.insert', subs, (repo) =>
+  const allowed = (runner) => ({ tx: new Query(runner, dialect, { storeScopedTables: [] }) });
+  await collect('webhooks.insert', (runner) => [subs(runner), allowed(runner)], ([repo, given]) =>
     withRequestContext(storefrontContext('s1'), () =>
-      repo.insert({
+      repo.insert(given, 's1', {
         id: 'w1', appId: 'a1', eventType: 'orders/create', url: 'https://x.test',
         secret: 's', status: 'active', consecutiveFailures: 0, disabledReason: null, version: 1,
       }),

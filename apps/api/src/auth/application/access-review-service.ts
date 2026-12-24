@@ -43,8 +43,8 @@ export interface AccessReviewPorts {
   waitingFor(userId: string): Promise<readonly WaitingAccess[]>;
   pausedSeatsOf(userId: string): Promise<readonly PausedSeat[]>;
   decidePerson(reviewerId: string, entry: AccessWaiting, allow: boolean): Promise<boolean>;
-  decideAddress(entry: AccessWaiting, allow: boolean): Promise<boolean>;
-  openApp(entry: AccessWaiting): Promise<boolean>;
+  decideAddress(reviewerId: string, entry: AccessWaiting, allow: boolean): Promise<boolean>;
+  openApp(reviewerId: string, entry: AccessWaiting): Promise<boolean>;
   endAppAddresses(entry: AccessWaiting): Promise<void>;
   /** The ordinary uninstall, which ends the app's tokens and its billing. */
   uninstall(appId: string, storeId: string): Promise<void>;
@@ -95,12 +95,12 @@ export class AccessReviewService {
 
   private async decideOne(userId: string, entry: WaitingAccess, allow: boolean): Promise<boolean> {
     if (entry.kind === 'person') return this.ports.decidePerson(userId, entry, allow);
-    if (entry.kind === 'address') return this.ports.decideAddress(entry, allow);
+    if (entry.kind === 'address') return this.ports.decideAddress(userId, entry, allow);
     if (entry.kind === 'partner') {
       await this.ports.decidePartner(entry.storeId, entry.id, allow);
       return true;
     }
-    if (allow) return this.ports.openApp(entry);
+    if (allow) return this.ports.openApp(userId, entry);
     await this.ports.uninstall(entry.subjectId, entry.storeId);
     await this.ports.endAppAddresses(entry);
     return true;
