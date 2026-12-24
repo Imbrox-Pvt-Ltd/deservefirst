@@ -43,6 +43,7 @@ import { ConfirmDelete } from './content/ConfirmDelete';
 import { ImageChooser } from './content/ImageChooser';
 import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
 import { SearchListingCard } from './content/SearchListingCard';
+import { StoredPicture } from './content/StoredPicture';
 import { TagsField } from './content/TagsField';
 import { TemplateCard } from './content/TemplateCard';
 import { VersionsCard } from './content/VersionsCard';
@@ -490,11 +491,9 @@ export function BlogPostEditor({
                   </Text>
                   {form.image ? (
                     <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <StoredPicture
                         src={form.image.url}
                         alt={form.image.alt}
-                        data-featured-image
                         style={{ width: '100%', maxHeight: 220, objectFit: 'contain', borderRadius: 8 }}
                       />
                       <TextField

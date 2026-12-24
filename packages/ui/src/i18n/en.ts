@@ -3931,6 +3931,8 @@ export const EN: Catalogue = {
   'unsaved.device.partly': 'Part of it has been saved or changed since. That part is not put back, but you can copy it.',
   'unsaved.device.reloaded.title': 'Your version from before the reload, {when}',
   'unsaved.device.reloaded.body': 'It is older than what is saved now. If you put it back and save, it replaces what somebody else has saved in the same place. You can also copy the text and add what is missing.',
+  'richtext.image.missing': 'This picture cannot be shown.',
+  'richtext.image.missing.readers': 'If it was deleted from Files, visitors see nothing in its place.',
   'unsaved.device.restore': 'Put it back',
   'unsaved.device.copy': 'Copy the text',
   'unsaved.device.delete': 'Delete it',

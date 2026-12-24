@@ -118,6 +118,16 @@ export class SqlFileRepository {
     return (await query.get()).map((row) => this.toFile(row));
   }
 
+  /** The files a page names: those that are there, and the ids of those that were deleted. */
+  async onPage(ids: readonly string[]): Promise<{ readonly files: readonly StoredFile[]; readonly deleted: ReadonlySet<string> }> {
+    const rows = ids.length === 0 ? [] : await this.files().whereIn('id', [...ids]).get();
+    const gone = (row: Row) => row.deleted_at !== null && row.deleted_at !== undefined;
+    return {
+      files: rows.filter((row) => !gone(row)).map((row) => this.toFile(row)),
+      deleted: new Set(rows.filter(gone).map((row) => String(row.id))),
+    };
+  }
+
   async count(options: FileQuery = {}): Promise<number> {
     return this.matching(options).count();
   }
