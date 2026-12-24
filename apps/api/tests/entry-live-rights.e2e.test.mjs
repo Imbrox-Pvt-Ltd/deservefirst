@@ -25,12 +25,20 @@ const LATER = '2099-01-01T00:00:00.000Z';
 /** What these change is not an entry. `writer-rights.e2e` has the same table for posts, pages, blogs, menus and policies, and `field-definition-rights.e2e` for their fields. */
 const OTHERS = /^\S+ \/content\/(blogs|blog_posts|pages|menus|policies|comments|custom-fields|field-definitions|hidden-fields)(\/|$)/;
 
+/** How somebody looks at a list, kept for that person alone, in a table of its own. */
+const VIEWS = Object.fromEntries(['blog_posts', 'comments', 'entries/{typeId}', 'metaobject-definitions', 'pages'].flatMap((list) =>
+  ['POST', 'POST /{viewId}/duplicate', 'PATCH /{viewId}', 'DELETE /{viewId}'].map((write) => {
+    const [method, rest = ''] = write.split(' ');
+    return [`${method} /content/views/${list}${rest}`, { safe: 'a saved view holds words and filters, and no entry' }];
+  })));
+
 /**
  * `tries`: each way to use the route on `entry`, which readers have or will, or
  * to give them `draft`. Every one is refused, and the store is as it was.
  * `safe`: why the route cannot do either. `own`: the test here that has it.
  */
 const ROUTES = {
+  ...VIEWS,
   'POST /content/metaobjects': {
     tries: ({ type }) => ({
       'made published': { body: { definitionId: type.id, values: { name: 'New' }, status: 'published' } },

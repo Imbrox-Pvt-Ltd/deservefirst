@@ -29,6 +29,7 @@ const LATER = new Date(Date.now() + 7 * 86_400_000).toISOString();
 const RECORD = join(tmpdir(), `df-field-routes-${process.pid}.json`);
 
 const TYPES = 'a content type’s: `entry-live-rights.e2e` has these';
+const VIEW = 'how one person looks at the list of types; it holds words and filters, and no definition';
 
 /**
  * `tries`: each way to use the route on a field that published content fills,
@@ -55,6 +56,10 @@ const ROUTES = {
   'PATCH /content/metaobject-definitions/:id/seo': { safe: TYPES },
   'PATCH /content/metaobject-definitions/:id/translations': { safe: TYPES },
   'POST /content/metaobject-definitions/:id/imports': { safe: TYPES },
+  'POST /content/views/metaobject-definitions': { safe: VIEW },
+  'POST /content/views/metaobject-definitions/:viewId/duplicate': { safe: VIEW },
+  'PATCH /content/views/metaobject-definitions/:viewId': { safe: VIEW },
+  'DELETE /content/views/metaobject-definitions/:viewId': { safe: VIEW },
 };
 
 let api;
