@@ -134,6 +134,22 @@ about since is public again, and one an operator switched off stays off.
   ```
   It widens what those people can do, so no migration runs it for you. Where it
   is not certain who created an organization, it names the reason and leaves it.
+  That includes organizations whose store a partner may enter or has asked to.
+  A partner who was removed or refused does not count.
+
+  An organization that was left alone keeps working, but nobody in it can open a
+  second store or define a content type. Ask the customer who the owner is, then
+  name that person. The id is in the list, in brackets:
+  ```
+  P owners:grant --organization=<id> --owner=<email>
+  P owners:grant --organization=<id> --owner=<email> --write
+  ```
+  Both print the organization, its stores and the person. The command refuses if
+  there is an owner already, if the person cannot enter any of its stores, or if
+  their address was never confirmed: a password reset confirms it. It also refuses somebody who works for a partner linked to the store, because the
+  store may be a client's and an owner can remove everybody else from it. Add
+  `--although-partner` only when you know that the store is the partner's own.
+  Each role given is in the audit log, the table `operator_actions`.
 - **Stores in somebody else's organization.** Before this release a new account
   could place a store in another organization. This query lists stores, seats and
   permissions that may have crossed. It only reads. The answer holds names and

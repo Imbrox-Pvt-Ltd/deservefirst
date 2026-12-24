@@ -13,7 +13,6 @@ import type { OrganizationId, PartnerId, StoreId, UserId } from '@deservefirst/c
 
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
 import { asOwned, type Partner, type PartnerStaff, type PartnerStoreLink } from '../domain/partner';
-import { SYSTEM_ROLES } from '../domain/permissions';
 
 interface PartnerRow extends Record<string, unknown> {
   id: string;
@@ -98,7 +97,7 @@ function toLink(row: LinkRow): PartnerStoreLink {
   return Number(row.owned ?? 0) > 0 ? asOwned(link) : link;
 }
 
-import { add, as, col, compare, count, now, scalar, star, type Query } from '../../core/query';
+import { add, as, col, compare, count, isNull, now, scalar, star, type Query } from '../../core/query';
 
 async function organizationOn(query: Query, id: PartnerId): Promise<OrganizationId | null> {
   const row = await query
@@ -121,20 +120,26 @@ export class SqlPartnerRepository {
    */
   constructor(private readonly query: Query) {}
 
-  /** Whether the owner of partner `p` owns the organisation that store `s` is in. */
+  /**
+   * Whether store `s` is the own store of the owner of partner `p`.
+   *
+   * The seat that opens the store, and one nobody invited them to, which only
+   * opening the store writes. Not the owner role: accounts from before it
+   * existed do not have it, and their stores open all the same. A colleague's
+   * seat in a client's store opens it too, and does not make it theirs.
+   */
   private owned() {
-    const owner = SYSTEM_ROLES.find((role) => role.key === 'owner')!;
     return as(
       scalar(
         this.query
-          .table('role_assignments', { scope: 'none', alias: 'ra' })
+          .table('memberships', { scope: 'none', alias: 'm' })
           .select(count())
-          .join('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
-          .whereCondition(compare(col('ra.organization_id'), '=', col('s.organization_id')))
-          .whereCondition(compare(col('ra.user_id'), '=', col('p.owner_user_id')))
-          .whereNull('ra.store_id')
-          .where('r.system', true)
-          .where('r.name', owner.name),
+          .whereCondition(compare(col('m.store_id'), '=', col('s.id')))
+          .whereCondition(compare(col('m.user_id'), '=', col('p.owner_user_id')))
+          .where('m.status', 'active')
+          .whereNull('m.invited_by')
+          .whereNull('m.deleted_at')
+          .whereCondition(isNull(col('s.deleted_at'))),
       ),
       'owned',
     );

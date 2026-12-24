@@ -62,6 +62,7 @@ test('what will be saved is announced until it is saved', async () => {
     });
   }
   const leave = await mount(element(Screen));
+  assert.match(text(), /shop-9 · Acme Group/, 'two stores of one name can be told apart');
   const press = (words) => act(() => all('Button', (props) => props.children === words || props.accessibilityLabel?.includes(words))[0].onClick());
   await press('platform.picker.remove');
   assert.match(text(), /platform\.picker\.said\.removed/);

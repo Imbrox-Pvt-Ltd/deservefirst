@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { certainOwner } from '../src/grant-owners.mjs';
+import { certainOwner, namedOwner } from '../src/grant-owners.mjs';
 
 const MADE = 'Created with the store, for whoever created it.';
 const admin = (user_id, store_id, over = {}) => ({
@@ -24,9 +24,12 @@ const facts = (over = {}) => ({
   ],
   seats: [seat('mina', 'first'), seat('mina', 'second')],
   grants: [admin('mina', 'first'), admin('mina', 'second')],
-  partnerStores: new Set(),
+  links: [],
   users: new Map([['mina', { status: 'active' }], ['ravi', { status: 'active' }]]),
   ...over,
+});
+const link = (status, over = {}) => ({
+  store_id: 'first', store: 'Mina Notes', partner: 'Studio Pat', status, deleted_at: null, people: new Set(['pat']), ...over,
 });
 const author = { name: 'Blog author', system: 0, description: '', permissions: '["content.manage"]' };
 
@@ -46,11 +49,50 @@ for (const [why, over, reason] of [
   ['they made only a later store', { grants: [admin('mina', 'second')] }, /did not create/],
   ['their role was given, not made with the store', { grants: [admin('mina', 'first', { description: '' })] }, /did not create/],
   ['the first store was somebody else’s and is deleted', { stores: [{ id: 'gone', created_at: '2025-01-01', deleted_at: '2025-02-01' }, { id: 'first', created_at: '2026-01-01', deleted_at: null }] }, /did not create/],
-  ['a partner is linked', { partnerStores: new Set(['second']) }, /partner/],
+  ['a partner may work there', { links: [link('active')] }, /Studio Pat is linked to its store Mina Notes \(active\)/],
+  ['a partner asks to work there', { links: [link('pending')] }, /\(pending\)/],
+  ['a partner’s access is paused', { links: [link('revoked'), link('paused')] }, /\(paused\)/],
+  ['it was opened by the partner whose access was removed', { links: [link('revoked', { people: new Set(['pat', 'mina']) })] }, /works for the partner Studio Pat/],
+  ['the same, with the record deleted', { links: [link('active', { deleted_at: '2026-03-01', people: new Set(['mina']) })] }, /works for the partner/],
   ['the account is suspended', { users: new Map([['mina', { status: 'suspended' }]]) }, /not active/],
   ['the account is gone', { users: new Map() }, /not active/],
   ['nobody administers it', { grants: [] }, /nobody/],
   ['every store is deleted', { stores: [{ id: 'first', created_at: '2026-01-01', deleted_at: '2026-02-01' }] }, /no store/],
 ]) {
   test(`left alone: ${why}`, () => assert.match(certainOwner(facts(over)).skip, reason));
+}
+
+test('a partner who was removed or refused does not stand in the way', () => {
+  for (const past of [link('revoked'), link('pending', { deleted_at: '2026-03-01' })]) {
+    assert.deepEqual(certainOwner(facts({ links: [past] })), { userId: 'mina' });
+  }
+});
+
+const mina = { id: 'mina', status: 'active', email_verified_at: '2026-01-01' };
+const name = (over, user = mina, althoughPartner = false) =>
+  namedOwner(facts(over), user, { ownerRole: 'Organization owner', althoughPartner });
+
+test('the operator may name the owner where a partner is linked', () => {
+  assert.deepEqual(name({ links: [link('active')] }), { userId: 'mina', notes: [] });
+  assert.match(name({ seats: [seat('mina', 'first', { invited_by: 'ravi' })] }).notes[0], /was invited/);
+});
+
+test('somebody of a linked partner is refused until the operator says it twice', () => {
+  for (const status of ['pending', 'active', 'paused', 'revoked']) {
+    const links = [link(status, { people: new Set(['pat', 'mina']) })];
+    assert.match(name({ links }).refuse, /works for the partner Studio Pat.*add --although-partner/);
+    assert.match(name({ links }, mina, true).notes[0], /works for the partner Studio Pat/);
+  }
+});
+
+for (const [why, over, user, reason] of [
+  ['it has an owner', { grants: [admin('ravi', null, { name: 'Organization owner' })] }, mina, /already has an owner/],
+  ['there is no such account', {}, null, /no active account/],
+  ['the account is suspended', {}, { id: 'mina', status: 'suspended' }, /no active account/],
+  ['the address was never confirmed', {}, { ...mina, email_verified_at: null }, /never confirmed/],
+  ['they have no seat', {}, { ...mina, id: 'pat' }, /can enter none/],
+  ['their seat was taken away', { seats: [seat('mina', 'first', { status: 'revoked' })] }, mina, /can enter none/],
+  ['the only store is deleted', { stores: [{ id: 'first', created_at: '2026-01-01', deleted_at: '2026-02-01' }] }, mina, /can enter none/],
+]) {
+  test(`refused, although named: ${why}`, () => assert.match(name(over, user, true).refuse, reason));
 }

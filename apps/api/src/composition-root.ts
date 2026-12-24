@@ -1200,11 +1200,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     translations: new SqlTranslationRepository(executor, 'menus_translations', dialect),
     storeLocales: localesHere,
   });
-  // A new store starts with a blog and the two menus every theme names.
+  // A new store starts with a blog and the two menus every theme names, in its language.
   events.subscribe('content', 'auth.tenant.created', async (envelope) => {
     const { storeId } = envelope.payload as { storeId: string };
     await withRequestContext(jobContext(storeId), async () =>
-      menuService.ensureDefaults(await blogPostService.defaultBlog()),
+      menuService.ensureDefaults(
+        await blogPostService.defaultBlog(),
+        (await storeRow<{ default_locale: string }>(storeId, 'default_locale'))?.default_locale,
+      ),
     );
   });
   const blogPostRecords = new SqlBlogPostRepository(executor, dialect);

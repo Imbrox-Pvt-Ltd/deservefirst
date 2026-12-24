@@ -91,7 +91,7 @@ export interface PartnerStoreLink {
    * label.
    */
   readonly createdByPartner: boolean;
-  /** Set where links are listed: the partner's owner also owns the store's organisation. */
+  /** Set where links are listed: the partner's owner opened the store and can still enter it. */
   readonly partnerOwnsStore?: boolean;
   readonly requestedAt: Date;
   readonly decidedAt: Date | null;
