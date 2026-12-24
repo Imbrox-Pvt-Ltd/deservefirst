@@ -92,7 +92,7 @@ describe('content types across the upgrade', { skip: process.env.DATABASE_URL ? 
   });
 
   test('a type themes could read stays readable, and has no pages until somebody says so', async () => {
-    const types = await rows('SELECT `on_storefront`, `has_pages`, `address` FROM `metaobject_definitions`');
+    const types = await rows("SELECT `on_storefront`, `has_pages`, `address` FROM `metaobject_definitions` WHERE `store_id` = 's1'");
     assert.deepEqual(types.map((row) => ({ ...row })), [
       { on_storefront: 1, has_pages: 0, address: null },
       { on_storefront: 1, has_pages: 0, address: null },

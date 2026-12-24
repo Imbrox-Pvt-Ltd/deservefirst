@@ -183,7 +183,7 @@ test('a filter that writes a date writes it in the language of the page', { skip
   const dated = await typeOf(DATED, [{ key: 'day', name: 'Day', type: 'date' }]);
   const { handle } = await entryOf(dated, { name: 'One', day: '2026-12-31' });
   const day = async (language) =>
-    /\[(.*?)\]/.exec((await ask('acme-us.localhost', `${language}/pages/${DATED.replaceAll('_', '-')}/${handle}`)).body)?.[1];
+    /\[(<time.*?)\]/.exec((await ask('acme-us.localhost', `${language}/pages/${DATED.replaceAll('_', '-')}/${handle}`)).body)?.[1];
   assert.equal(await day(''), '<time datetime="2026-12-31" class="metafield-date">December 31, 2026</time>');
   assert.equal(await day('/fr-fr'), '<time datetime="2026-12-31" class="metafield-date">31 décembre 2026</time>');
 });

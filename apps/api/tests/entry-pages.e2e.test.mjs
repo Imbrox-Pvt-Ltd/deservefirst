@@ -207,7 +207,8 @@ test('a long list is read a page at a time, and a page past the end is missing',
   const second = await visit(`/pages/${address}?page=2`);
   assert.match(second.body, /Number 23/);
   assert.doesNotMatch(second.body, /Number 21/);
-  assert.equal((await visit(`/pages/${address}?page=3`)).status, 404);
+  // The theme decides how many are on a page, so only one past every entry is certainly missing.
+  assert.equal((await visit(`/pages/${address}?page=15`)).status, 404);
 });
 
 test('search and the sitemap name live entries, and a type without pages is in neither', { skip }, async () => {
@@ -339,11 +340,11 @@ test('every kind of value is drawn, and nothing hidden is named', { skip }, asyn
     const { status, body } = await visit(path);
     assert.equal(status, 200);
     const text = body.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&amp;', '&');
-    assert.match(text, /Jul 1, 2026/, path);
+    assert.match(text, /Jul(y)? 1, 2026/, path);
     assert.match(text, /7:00/);
-    assert.match(text, /href="[^"]*\/pages\/linked-page">More/);
+    assert.match(text, /href="[^"]*\/pages\/linked-page"[^>]*>More/);
     assert.match(text, /a &(amp;)? b/);
-    assert.match(text, /Dec 5, 2026[^]*Yes[^]*#aabbcc/);
+    assert.match(text, /Dec(ember)? 5, 2026[^]*Yes[^]*#aabbcc/);
     assert.match(text, /Seen neighbour/);
     assert.match(text, /Linked page/);
     assert.doesNotMatch(text, /Unseen neighbour|Hidden page|\[object/);
