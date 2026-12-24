@@ -165,6 +165,7 @@ import {
   ModuleStateService,
   MysqlExecutor,
   watchWrites,
+  tellOnce,
   guardFor,
   isolationLog,
   RateLimiter,
@@ -172,6 +173,7 @@ import {
   SettingsService,
   SqlWebhookDeliveryRepository,
   SqlWebhookSubscriptionRepository,
+  AppNotices,
   WebhookDeliveryService,
   buildRouteRegistry,
   assertWebhookUrlValid,
@@ -252,6 +254,7 @@ import { contentManifest } from './modules/content/content.manifest';
 import {
   CustomFieldService,
   RecordFields,
+  EntryImportService,
   EntryPageService,
   MetaobjectService,
   NO_EXTRAS,
@@ -270,6 +273,10 @@ import {
   SqlHeldFieldValues,
   SqlPageAddresses,
   SqlRecordLabels,
+  type FilesByName,
+  openEntryFile,
+  SqlEntryFileNames,
+  SqlEntryImports,
   SqlBlogPostTags,
   SqlEarlierHandles,
   SqlDefinitionRepository,
@@ -392,6 +399,7 @@ const JOB_WORK: Readonly<
       blogPostService: BlogPostService;
       metaobjectService: MetaobjectService;
       entryAddressMoves: EntryAddressMoves;
+      entryImports: EntryImportService;
       fieldIndex: SqlFieldIndex;
       removeLeftBehind: () => Promise<unknown>;
     }) => StoreWork
@@ -432,6 +440,18 @@ const JOB_WORK: Readonly<
         .where('published_at', '<=', new Date())
         .get(),
     run: () => metaobjectService.announceDue(),
+  }),
+  'content.finish-imports': ({ query, entryImports }) => ({
+    due: () =>
+      query
+        .table<{ store_id: string }>('content_imports', { scope: 'none' })
+        .distinct()
+        .select('store_id')
+        .whereNull('finished_at')
+        .whereNull('deleted_at')
+        .where('updated_at', '<', new Date(Date.now() - 60_000))
+        .get(),
+    run: () => entryImports.resume(),
   }),
   /** The redirects of a renamed content type that did not fit in its save. */
   'content.move-addresses': ({ query, entryAddressMoves }) => ({
@@ -524,6 +544,9 @@ export interface Platform {
   /** Home and the other slots, composed from what the modules contribute. */
   readonly dashboard: DashboardService;
   readonly webhooks: WebhookDeliveryService;
+  readonly appNotices: AppNotices;
+  /** What somebody holds, with the narrower permissions their broad ones include. */
+  withImplied(held: readonly string[]): readonly string[];
   /**
    * Sends what is due, across every store.
    *
@@ -689,11 +712,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * to subscribe to. What is exempt, and why, is `domain/public-writes.ts`.
    */
   let publicSite: StorefrontHandler | null = null;
-  const executor = joinable(
-    watchWrites(guardExecutor(new MysqlExecutor({ pool }), guard), (write) =>
-      publicSite?.wrote(write, getRequestContext()?.storeId ?? null),
-    ),
-  );
+  const writes = tellOnce((write) => publicSite?.wrote(write, getRequestContext()?.storeId ?? null));
+  const executor = joinable(watchWrites(guardExecutor(new MysqlExecutor({ pool }), guard), writes.told));
 
   /**
    * The Query Adapter (ADR 0007 / §4.10).
@@ -1657,6 +1677,63 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     file: libraryFile,
     records: (kind, ids) => recordLabels.named(kind, ids),
   });
+  /** A file by its name, or by the address this store serves it at. The host in an address is never asked. */
+  const filesByName: FilesByName = {
+    find: async (names) => {
+      const storeId = requireStoreContext('content.import.files').storeId as string;
+      const found = new Map<string, readonly string[]>();
+      if (!(await moduleState.isEnabledForStore(storeId as StoreId, 'files'))) return found;
+      const library = new SqlFileRepository(executor, storeId, dialect);
+      // slow-pattern: our own configuration, never a request.
+      const origin = storageConfig.publicBaseUrl.replace(/\/+$/, '');
+      const here = `/files/${storeId}/`;
+      for (const name of names) {
+        const path = name.startsWith(`${origin}/`) ? name.slice(origin.length) : name;
+        if (!path.startsWith(here)) continue;
+        const file = await library.getByAddress(path.slice(here.length).split(/[?#]/)[0]!);
+        if (file) found.set(name, [file.id]);
+      }
+      const called = names.filter((name) => !found.has(name));
+      for (const file of await library.named(called)) {
+        found.set(file.name, [...(found.get(file.name) ?? []), file.id]);
+      }
+      return found;
+    },
+    addressesOf: async (ids) => {
+      const storeId = requireStoreContext('content.export.files').storeId as string;
+      const files = await new SqlFileRepository(executor, storeId, dialect).withIds(ids);
+      return new Map(files.map((file) => [file.id, storageUrlFor(storeId, file.storageKey)]));
+    },
+  };
+  const entryImports = new EntryImportService(
+    new SqlEntryImports(executor, dialect),
+    metaobjectService,
+    new SqlEntryFileNames(executor, dialect, filesByName),
+    openEntryFile,
+    {
+      now: () => new Date(),
+      newId: metaobjectToolkit.newId,
+      slugify: metaobjectToolkit.slugify,
+      timeZone: async () => storeTimeZone(requireStoreContext('content.import').storeId as string),
+      taken: (typeId, key, values) => fieldIndex.taken({ kind: 'entry', typeId }, key, values),
+      clearOnce: writes.once,
+      mayNow: async (userId) => {
+        const storeId = requireStoreContext('content.import').storeId as StoreId;
+        const person = userId as never;
+        const [user, inStore, onPlatform] = await Promise.all([
+          identity.findUserById(person), identity.permissionsFor(person, storeId), identity.platformPermissionsFor(person),
+        ]);
+        const held = user?.status === 'active' ? registry.withImplied([...inStore, ...onPlatform]) : [];
+        return {
+          write: held.includes('content.entries.manage'),
+          publish: held.includes('content.publish') || held.includes('content.entries.publish'),
+          files: held.includes('files.read'),
+          content: held.includes('content.read'),
+        };
+      },
+      nameOf: staffName,
+    },
+  );
   const entryPageService = new EntryPageService(
     metaobjectService,
     { entries: entryParts, types: typeParts },
@@ -1868,7 +1945,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    */
   const webhookSubscriptions = new SqlWebhookSubscriptionRepository(executor, dialect);
   const webhookDeliveries = new SqlWebhookDeliveryRepository(executor, dialect);
+  const appNotices = new AppNotices({
+    events: () => registry.events(),
+    app: async (appId, storeId) => {
+      const app = await appService.hearingOn(appId, storeId);
+      return app && { ...app, permissions: registry.withImplied(app.permissions) };
+    },
+    subscriptions: webhookSubscriptions,
+  });
   const webhooks = new WebhookDeliveryService({
+    appNotices,
     subscriptions: webhookSubscriptions,
     deliveries: webhookDeliveries,
     transport: httpTransport({ allowLoopback: webhookLoopback }),
@@ -3032,7 +3118,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       run: async () => {
         if (!(await moduleState.isEnabledPlatformWide(moduleId))) return;
         await runInStores(work({
-          executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves, fieldIndex,
+          executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves, entryImports, fieldIndex,
           removeLeftBehind: () =>
             makeFileService(String(requireStoreContext('files.remove-left-behind').storeId)).removeLeftBehind(),
         }), {
@@ -3299,6 +3385,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     settings,
     dashboard,
     webhooks,
+    appNotices,
+    withImplied: (held) => registry.withImplied(held),
     drainWebhooks,
     webhookSubscriptions,
     webhookDeliveries,
@@ -3682,6 +3770,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           };
         },
         metaobjects: metaobjectService,
+        entryImports,
         entryPages: entryPageService,
         customFields: customFieldService,
         recordFields,

@@ -21,7 +21,6 @@ import { heldByOthers } from './custom-field-service';
 import { addedReferences, referenceProblem, type ReferenceLookups } from './field-references';
 import {
   CONTENT_TYPE_LIMITS,
-  entryFieldKey,
   entryTranslationKey,
   holdsEntries,
   referencesIn,
@@ -86,6 +85,7 @@ import {
   withEntryVisibility,
   type EntryVisibility,
   checkedEntryValues,
+  completeEntryValues,
   entryTarget,
   valueRefusal,
   assertHasContentToShow,
@@ -153,6 +153,7 @@ export interface DefinitionRepository {
 export interface EntryRepository {
   findById(id: string): Promise<MetaobjectEntry | null>;
   withIds(ids: readonly string[]): Promise<readonly MetaobjectEntry[]>;
+  withHandles(definitionId: string, handles: readonly string[]): Promise<readonly MetaobjectEntry[]>;
   newestOf(definitionId: string, limit: number, handle?: string): Promise<readonly MetaobjectEntry[]>;
   takenHandlesFor(definitionId: string, prefix: string): Promise<ReadonlySet<string>>;
   listFor(definitionId: string, query: ListQuery, narrowed?: Omit<ListRefinement, 'query'>): Promise<Connection<MetaobjectEntry>>;
@@ -1548,21 +1549,29 @@ export class MetaobjectService {
     return { definition: await this.getDefinition(entry.definitionId), entry };
   }
 
+  findEntries(ids: readonly string[]): Promise<readonly MetaobjectEntry[]> {
+    return this.entries.withIds(ids);
+  }
+
+  entriesAt(definitionId: string, handles: readonly string[]): Promise<readonly MetaobjectEntry[]> {
+    return this.entries.withHandles(definitionId, handles);
+  }
+
   async createEntry(input: {
     definitionId: string;
     handle?: string;
     values: Record<string, unknown>;
     templateSuffix?: string | null;
     seo?: TypedListing;
-  } & EntryVisibility, actor: EntryActor, copied: MetaobjectEntry['values'] = {}): Promise<MetaobjectEntry> {
+  } & EntryVisibility & FromAnImport & { readonly id?: string }, actor: EntryActor, copied: MetaobjectEntry['values'] = {}): Promise<MetaobjectEntry> {
     const definition = await this.getDefinition(input.definitionId);
     const listing = input.seo && this.listingWith(EMPTY_SEO, input.seo);
 
     const draft: MetaobjectEntry = {
-      id: this.toolkit.newId(),
+      id: input.id ?? this.toolkit.newId(),
       definitionId: definition.id,
       handle: 'pending',
-      values: await checkedEntryValues(definition, input.values),
+      values: await entryValues(definition, input),
       status: 'draft',
       publishedAt: null,
       announcedAt: null,
@@ -1582,6 +1591,7 @@ export class MetaobjectService {
 
     const wanted = await this.wantedEntryHandle(definition, input.handle?.trim() || entryDisplayName(definition, draft));
 
+    if (input.checkOnly) return withEntryText(definition, { ...settled, handle: wanted.base });
     const saved = await writeNamed(wanted, (handle) => {
       const entry = withEntryText(definition, { ...settled, handle });
       return this.store(definition, entry, () => this.entries.insert(entry, definition.fields), { before: null, actor });
@@ -1602,7 +1612,9 @@ export class MetaobjectService {
       handle?: string;
       /** `false` leaves no redirect behind a moved handle. Absent leaves one. */
       createRedirect?: boolean;
-    } & EntryVisibility,
+      /** Puts back what an entry held, whatever today's rules say of it. */
+      restoring?: true;
+    } & EntryVisibility & FromAnImport,
     actor: EntryActor,
   ): Promise<MetaobjectEntry> {
     const { definition, entry } = await this.getEntry(id);
@@ -1618,9 +1630,11 @@ export class MetaobjectService {
       // Values are replaced wholesale rather than merged: a merged patch cannot
       // express clearing a field, and a form that cannot clear a field is a form
       // people work around.
-      values: patch.values
-        ? { ...hiddenValues(definition, entry.values), ...(await checkedEntryValues(definition, patch.values)) }
-        : entry.values,
+      values: !patch.values
+        ? entry.values
+        : patch.restoring
+          ? patch.values
+          : { ...hiddenValues(definition, entry.values), ...(await entryValues(definition, { ...patch, values: patch.values })) },
       templateSuffix: patch.templateSuffix === undefined ? entry.templateSuffix : patch.templateSuffix,
       version: entry.version + 1,
     };
@@ -1629,7 +1643,8 @@ export class MetaobjectService {
     assertMayMove(entry, next, actor);
 
     // Taking an entry down must work whatever an earlier version let it hold.
-    if (patch.values) await this.assertReferencesHere(definition, next.values, entry.values, actor);
+    if (patch.values && !patch.restoring) await this.assertReferencesHere(definition, next.values, entry.values, actor);
+    if (patch.checkOnly) return next;
     const write = (handle: string) => {
       const named = withEntryText(definition, { ...settled, handle });
       return this.store(
@@ -1859,6 +1874,17 @@ export class MetaobjectService {
   }
 }
 
+/** What an import asks of a save that a form does not. */
+interface FromAnImport {
+  /** Each value was checked on its own already. */
+  readonly checked?: true;
+  /** Answers with what would be stored, and stores nothing. */
+  readonly checkOnly?: true;
+}
+
+const entryValues = (definition: MetaobjectDefinition, { values, checked }: FromAnImport & { readonly values: Record<string, unknown> }) =>
+  checked ? completeEntryValues(definition, values) : checkedEntryValues(definition, values);
+
 /** The part of a search listing an entry's own save carries. */
 type TypedListing = { readonly title?: string | null; readonly description?: string | null };
 
@@ -1926,10 +1952,12 @@ function changeOf(field: string, from: unknown, to: unknown) {
   return from === to ? null : { field, from, to };
 }
 export * from './content-type-ports';
-export * from './bulk-edit';
 export * from './entry-live';
 export * from './entry-versions';
 export * from './entry-page-service';
+export * from './entry-import-ports';
+export * from './entry-import-service';
+export * from './bulk-edit';
 export * from './menu-blog-service';
 export * from './blog-post-service';
 export * from './custom-field-service';

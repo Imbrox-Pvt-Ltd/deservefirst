@@ -33,6 +33,12 @@ export interface FieldIndex {
   typeChanged<T>(definitionId: string, write: () => Promise<T>): Promise<T>;
 }
 
+export const NO_INDEX: FieldIndex = {
+  saving: (_scope, _ownerId, write) => write(),
+  removing: (_scope, _ownerId, write) => write(),
+  typeChanged: (_definitionId, write) => write(),
+};
+
 /** An entry as it stood at one save, by field key. Empty fields are null. */
 export interface EntryRevision {
   readonly id: string;
@@ -46,11 +52,6 @@ export interface EntryRevision {
   readonly restoredFromVersion: number | null;
   readonly createdAt: string;
 }
-export const NO_INDEX: FieldIndex = {
-  saving: (_scope, _ownerId, write) => write(),
-  removing: (_scope, _ownerId, write) => write(),
-  typeChanged: (_definitionId, write) => write(),
-};
 
 /** `metaobject_entry_revisions`: an entry as it stood at each save. */
 export interface EntryHistory {

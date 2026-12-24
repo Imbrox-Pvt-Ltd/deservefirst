@@ -182,6 +182,17 @@ export class SqlFileRepository {
     return row ? this.toFile(row) : null;
   }
 
+  async withIds(ids: readonly string[]): Promise<readonly StoredFile[]> {
+    if (ids.length === 0) return [];
+    return (await this.files().whereIn('id', [...ids]).whereNull('deleted_at').get()).map((row) => this.toFile(row));
+  }
+
+  /** Every file with one of these names. A name may be on several. */
+  async named(names: readonly string[]): Promise<readonly StoredFile[]> {
+    if (names.length === 0) return [];
+    return (await this.files().whereIn('name', [...names]).whereNull('deleted_at').get()).map((row) => this.toFile(row));
+  }
+
   async insert(id: string, file: NewFileRow): Promise<StoredFile> {
     await this.files().insert([
       {

@@ -101,5 +101,15 @@ export const entryFieldKey = (contentTypeId: string, key: string): string => `${
  */
 export const entryTranslationKey = (key: string): string => `values.${key}`;
 
+/** The kinds of field that hold words. A number or a date is the same in every language. */
+const TRANSLATED_KINDS: readonly string[] = ['single_line_text', 'multi_line_text', 'rich_text', 'list.single_line_text'];
+export const isTranslatedKind = (type: string): boolean => TRANSLATED_KINDS.includes(type);
+
+/** A list is translated as a whole, one item a line: another language may need more items, or fewer. */
+export const translationSource = (value: unknown): string =>
+  Array.isArray(value) ? value.join('\n') : typeof value === 'string' ? value : '';
+export const translatedValue = (type: string, text: string): string | readonly string[] =>
+  type.startsWith('list.') ? text.split('\n').map((item) => item.trim()).filter((item) => item !== '') : text;
+
 export type ContentImportState =
   | 'preview' | 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'undoing' | 'undone';

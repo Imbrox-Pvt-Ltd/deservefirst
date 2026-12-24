@@ -12,7 +12,7 @@ import { RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
 import type { RouteDefinition, RouteRequest } from '../../../core/http/controller';
 import type { MetaobjectDefinition, MetaobjectEntry } from '../domain';
 import { fieldValuesFrom } from './accept';
-import { actorOf, listingFrom } from './blog.routes';
+import { entryActorOf, listingFrom } from './blog.routes';
 import type { ContentServices } from './content.controller';
 
 export function entryHistoryRoutes(
@@ -25,19 +25,19 @@ export function entryHistoryRoutes(
     {
       method: 'GET',
       path: '/metaobjects/:id/revisions',
-      permission: 'content.read',
+      permission: 'content.entries.read',
       handle: async (request) => metaobjects.revisionsFor(request.params.id!),
     },
     {
       /** Never publishes, so writing is enough. */
       method: 'POST',
       path: '/metaobjects/:id/revisions/:revisionId/restore',
-      permission: 'content.manage',
+      permission: 'content.entries.manage',
       handle: async (request) => {
         const { definition, entry, fieldsKept } = await metaobjects.restoreRevision(
           request.params.id!,
           request.params.revisionId!,
-          actorOf(request),
+          entryActorOf(request),
         );
         return { ...toDto(definition, entry), fieldsKept };
       },
@@ -46,13 +46,13 @@ export function entryHistoryRoutes(
       method: 'POST',
       path: '/metaobjects/:id/duplicate',
       bodyLimit: RICH_TEXT_REQUEST_BYTES,
-      permission: 'content.manage',
+      permission: 'content.entries.manage',
       status: 201,
       handle: async (request) => {
         const { name, values, seo } = request.body;
         const copy = await metaobjects.duplicateEntry(
           request.params.id!,
-          actorOf(request),
+          entryActorOf(request),
           typeof name === 'string' ? name : undefined,
           { values: fieldValuesFrom(values, 'values'), seo: listingFrom(seo), templateSuffix: await templateIn(request) },
         );

@@ -6,6 +6,7 @@
 
 export * from './webhook';
 export * from './signing';
+export * from './app-notices';
 export * from './delivery.service';
 export * from './webhook.repository';
 export * from './webhooks.controller';

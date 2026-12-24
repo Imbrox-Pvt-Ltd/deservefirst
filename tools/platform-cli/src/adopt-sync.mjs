@@ -17,12 +17,12 @@
 const ADOPTABLE = new Set([
   '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014',
   '0020', '0021', '0022', '0023', '0024', '0025', '0026', '0027', '0028', '0029', '0030',
-  '0033',
+  '0033', '0034', '0035',
 ]);
 
 const DUPLICATE_COLUMN = 1060;
 const DUPLICATE_INDEX = 1061;
-const NO_SUCH_INDEX = 1091;
+const NOTHING_TO_DROP = 1091;
 
 const columnsOf = async (connection, table) =>
   new Set((await connection.query(`SHOW COLUMNS FROM \`${table}\``))[0].map((row) => String(row.Field)));
@@ -48,8 +48,8 @@ export async function beforeMigration(connection, version) {
 export async function alreadyDone(connection, version, statement, error) {
   if (!ADOPTABLE.has(version)) return false;
   if (error?.errno === DUPLICATE_INDEX) return true;
-  // An index this release replaces is not there when db:sync made the table.
-  if (error?.errno === NO_SUCH_INDEX) return /^ALTER TABLE `\w+` DROP INDEX `\w+`$/i.test(statement);
+  // What this release takes away is not there when db:sync made the table.
+  if (error?.errno === NOTHING_TO_DROP) return /^ALTER TABLE `\w+` DROP (INDEX|COLUMN) `\w+`$/i.test(statement);
   if (error?.errno !== DUPLICATE_COLUMN) return false;
 
   const table = /^ALTER TABLE `(\w+)`/i.exec(statement)?.[1];

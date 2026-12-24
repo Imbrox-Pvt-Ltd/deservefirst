@@ -20,7 +20,7 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 P migrate:mark 0001
 P migrate:mark 0002
 P migrate            # applies 0003 to 0036; some numbers in between do not exist
-P migrate:status     # thirty-one applied, none changed or missing
+P migrate:status     # thirty-three applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and

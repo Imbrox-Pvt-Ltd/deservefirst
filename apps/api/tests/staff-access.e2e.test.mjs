@@ -119,7 +119,8 @@ describe('a colleague, from the invitation to the removal', { concurrency: 1 }, 
     assert.equal((await call('POST', '/auth/switch-store', { storeId: IN })).status >= 400, true);
     const { data: me } = await call('GET', '/auth/session');
     assert.deepEqual([...me.permissions].sort(), [
-      'content.manage', 'content.read', 'files.read', 'files.write', 'store.read',
+      'content.entries.manage', 'content.entries.read', 'content.manage', 'content.read', 'content.types.read',
+      'files.read', 'files.write', 'store.read',
     ]);
     assert.equal(me.locale, 'fr-FR');
     assert.equal((await call('GET', '/auth/me')).data.emailVerified, true, 'the link reached that address');

@@ -78,6 +78,15 @@ describe('migrate after an early db:sync', { skip: process.env.DATABASE_URL ? fa
     assert.ok((await rows("SHOW INDEX FROM `operator_actions` WHERE `Key_name` = 'idx_operator_actions_subject'")).length > 0);
   });
 
+  test('a migration stopped before it was recorded is finished by the next run', async () => {
+    const mine = ['0033', '0034', '0035'];
+    await pool.query("DELETE FROM `schema_migrations` WHERE `version` IN ('0033', '0034', '0035')");
+    assert.deepEqual((await migrate(ROOT, { url })).applied.filter((version) => mine.includes(version)), mine);
+    const columns = (await rows('SHOW COLUMNS FROM `content_imports`')).map(({ Field }) => Field);
+    assert.ok(columns.includes('details') && columns.includes('last_row') && !columns.includes('column_map'));
+    assert.ok((await rows("SHOW INDEX FROM `url_redirects` WHERE `Key_name` = 'idx_url_redirects_path'")).length > 0);
+  });
+
   test('a later migration still stops on a column that is already there', async () => {
     assert.equal(await alreadyDone(pool, '0015', 'ALTER TABLE `files` ADD COLUMN `alt` TEXT', { errno: 1060 }), false);
   });

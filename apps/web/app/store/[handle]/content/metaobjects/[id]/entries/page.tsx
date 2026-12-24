@@ -50,6 +50,7 @@ export default async function EntriesPage({ params, searchParams }: {
         handle={handle}
         definition={definition}
         connection={{ nodes: entries, pageInfo, ...(matching === undefined ? {} : { totalCount: matching }) }}
+        search={query.toString()}
         list={list}
         views={VIEWS}
         clock={clock}

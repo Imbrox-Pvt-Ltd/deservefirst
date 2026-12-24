@@ -20,7 +20,7 @@ import {
 } from '@deservefirst/contracts';
 
 import { SqlAggregateRepository, parseJsonArray, parseJsonColumn } from '../../../core/database';
-import { Query, col, compare, exists, jsonHas, jsonWithout, now } from '../../../core/query';
+import { Query, col, compare, escapeLikeTerm, exists, jsonHas, jsonWithout, like, now } from '../../../core/query';
 import { randomUUID } from 'node:crypto';
 import type { PageRevision } from '../application';
 import { snapshotFrom } from './field-snapshot';
@@ -677,13 +677,24 @@ export class SqlEntryRepository
     return rows.map((row) => this.toDomain(row));
   }
 
+  async withHandles(definitionId: string, handles: readonly string[]): Promise<readonly MetaobjectEntry[]> {
+    if (handles.length === 0) return [];
+    const rows = await this.adapter
+      .table<EntryRow>(this.tableName)
+      .where('definition_id', definitionId)
+      .whereIn('handle', [...handles])
+      .whereNull('deleted_at')
+      .get();
+    return rows.map((row) => this.toDomain(row));
+  }
+
   /** Handles in use in this type. Another type's do not matter: a handle is unique in its type. */
   async takenHandlesFor(definitionId: string, prefix: string): Promise<ReadonlySet<string>> {
     const rows = await this.adapter
       .table<{ handle: string }>(this.tableName)
       .select('handle')
       .where('definition_id', definitionId)
-      .whereContains('handle', prefix)
+      .whereCondition(like(col('handle'), `${escapeLikeTerm(prefix)}%`))
       .get();
     return new Set(rows.map(({ handle }) => handle).filter((handle) => handle.startsWith(prefix)));
   }
@@ -776,4 +787,7 @@ export * from './sql-comment.repository';
 export * from './comment-ip-hash';
 export * from './sql-page-addresses';
 export * from './sql-record-labels';
+export * from './entry-file-reader';
+export * from './sql-entry-import.repository';
+export * from './sql-entry-file-names';
 export * from './sql-held-field-values';

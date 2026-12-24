@@ -138,7 +138,9 @@ describe('whoever creates an organisation', { concurrency: 1 }, () => {
     const guest = await signIn(email);
     assert.equal((await guest('POST', '/auth/switch-store', { storeId: US })).status, 200);
     assert.deepEqual([...(await guest('GET', '/auth/session')).data.permissions].sort(), [
-      'content.manage', 'content.read', 'files.read', 'files.write', 'store.read',
+      // The three narrower ones come with the right to content, and nothing to publish with.
+      'content.entries.manage', 'content.entries.read', 'content.manage', 'content.read', 'content.types.read',
+      'files.read', 'files.write', 'store.read',
     ]);
     assert.equal((await define(guest, 'intruder')).status, 403);
     assert.equal((await guest('PATCH', '/auth/organization', { name: 'Mine now' })).status, 403);

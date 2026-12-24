@@ -5498,7 +5498,7 @@
         "security": [
           {
             "permission": [
-              "content.read"
+              "content.types.read"
             ]
           }
         ],
@@ -5550,7 +5550,7 @@
         "security": [
           {
             "permission": [
-              "content.definitions.manage"
+              "content.types.manage"
             ]
           }
         ],
@@ -5617,7 +5617,7 @@
         "security": [
           {
             "permission": [
-              "content.read"
+              "content.types.read"
             ]
           }
         ],
@@ -5677,7 +5677,7 @@
         "security": [
           {
             "permission": [
-              "content.definitions.manage"
+              "content.types.manage"
             ]
           }
         ],
@@ -5743,7 +5743,7 @@
         "security": [
           {
             "permission": [
-              "content.definitions.manage"
+              "content.types.manage"
             ]
           }
         ],
@@ -5828,7 +5828,7 @@
         "security": [
           {
             "permission": [
-              "content.read"
+              "content.entries.read"
             ]
           }
         ],
@@ -5880,7 +5880,7 @@
         "security": [
           {
             "permission": [
-              "content.manage"
+              "content.entries.manage"
             ]
           }
         ],
@@ -5947,7 +5947,7 @@
         "security": [
           {
             "permission": [
-              "content.read"
+              "content.entries.read"
             ]
           }
         ],
@@ -6007,7 +6007,7 @@
         "security": [
           {
             "permission": [
-              "content.manage"
+              "content.entries.manage"
             ]
           }
         ],
@@ -6073,7 +6073,7 @@
         "security": [
           {
             "permission": [
-              "content.manage"
+              "content.entries.manage"
             ]
           }
         ],
@@ -15590,7 +15590,7 @@
         "security": [
           {
             "permission": [
-              "content.read"
+              "content.entries.read"
             ]
           }
         ],
@@ -16083,7 +16083,7 @@
         "security": [
           {
             "permission": [
-              "content.definitions.manage"
+              "content.types.manage"
             ]
           }
         ],
@@ -16144,7 +16144,7 @@
         "security": [
           {
             "permission": [
-              "content.definitions.manage"
+              "content.types.manage"
             ]
           }
         ],
@@ -16265,7 +16265,7 @@
         "security": [
           {
             "permission": [
-              "content.read"
+              "content.types.read"
             ]
           }
         ],
@@ -16318,7 +16318,7 @@
         "security": [
           {
             "permission": [
-              "content.read"
+              "content.entries.read"
             ]
           }
         ],
@@ -16371,7 +16371,7 @@
         "security": [
           {
             "permission": [
-              "content.read"
+              "content.entries.read"
             ]
           }
         ],
@@ -16477,7 +16477,7 @@
         "security": [
           {
             "permission": [
-              "content.read"
+              "content.entries.read"
             ]
           }
         ],
@@ -16522,7 +16522,7 @@
         "security": [
           {
             "permission": [
-              "content.manage"
+              "content.entries.manage"
             ]
           }
         ],
@@ -16590,7 +16590,7 @@
         "security": [
           {
             "permission": [
-              "content.read"
+              "content.entries.read"
             ]
           }
         ],
@@ -16651,7 +16651,7 @@
         "security": [
           {
             "permission": [
-              "content.manage"
+              "content.entries.manage"
             ]
           }
         ],
@@ -16719,7 +16719,7 @@
         "security": [
           {
             "permission": [
-              "content.manage"
+              "content.entries.manage"
             ]
           }
         ],
@@ -16740,6 +16740,488 @@
         },
         "responses": {
           "201": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record changed since it was read — reload and retry."
+          },
+          "422": {
+            "description": "A domain rule refused this."
+          }
+        }
+      }
+    },
+    "/2026-01/content/metaobject-definitions/{id}/entries/export": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "GET /metaobject-definitions/:id/entries/export",
+        "description": "Declared by the module. Writes go through its service, where the invariants and events are.",
+        "parameters": [
+          {
+            "name": "X-Store-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Every store-scoped call names its store. There is no implicit \"current store\"."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "content.entries.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record changed since it was read — reload and retry."
+          },
+          "422": {
+            "description": "A domain rule refused this."
+          }
+        }
+      }
+    },
+    "/2026-01/content/metaobject-definitions/{id}/entries/columns": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "GET /metaobject-definitions/:id/entries/columns",
+        "description": "Declared by the module. Writes go through its service, where the invariants and events are.",
+        "parameters": [
+          {
+            "name": "X-Store-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Every store-scoped call names its store. There is no implicit \"current store\"."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "content.types.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record changed since it was read — reload and retry."
+          },
+          "422": {
+            "description": "A domain rule refused this."
+          }
+        }
+      }
+    },
+    "/2026-01/content/metaobject-definitions/{id}/imports": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "GET /metaobject-definitions/:id/imports",
+        "description": "Declared by the module. Writes go through its service, where the invariants and events are.",
+        "parameters": [
+          {
+            "name": "X-Store-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Every store-scoped call names its store. There is no implicit \"current store\"."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "content.entries.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record changed since it was read — reload and retry."
+          },
+          "422": {
+            "description": "A domain rule refused this."
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "content"
+        ],
+        "summary": "POST /metaobject-definitions/:id/imports",
+        "description": "Declared by the module. Writes go through its service, where the invariants and events are.",
+        "parameters": [
+          {
+            "name": "X-Store-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Every store-scoped call names its store. There is no implicit \"current store\"."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "content.entries.manage"
+            ]
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "description": "The version last read. Omitting it is not \"no opinion\" — it is a lost update."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record changed since it was read — reload and retry."
+          },
+          "422": {
+            "description": "A domain rule refused this."
+          }
+        }
+      }
+    },
+    "/2026-01/content/entry-imports/{id}/detail": {
+      "get": {
+        "tags": [
+          "content"
+        ],
+        "summary": "GET /entry-imports/:id/detail",
+        "description": "Declared by the module. Writes go through its service, where the invariants and events are.",
+        "parameters": [
+          {
+            "name": "X-Store-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Every store-scoped call names its store. There is no implicit \"current store\"."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "content.entries.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record changed since it was read — reload and retry."
+          },
+          "422": {
+            "description": "A domain rule refused this."
+          }
+        }
+      }
+    },
+    "/2026-01/content/entry-imports/{id}/confirm": {
+      "post": {
+        "tags": [
+          "content"
+        ],
+        "summary": "POST /entry-imports/:id/confirm",
+        "description": "Declared by the module. Writes go through its service, where the invariants and events are.",
+        "parameters": [
+          {
+            "name": "X-Store-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Every store-scoped call names its store. There is no implicit \"current store\"."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "content.entries.manage"
+            ]
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "description": "The version last read. Omitting it is not \"no opinion\" — it is a lost update."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record changed since it was read — reload and retry."
+          },
+          "422": {
+            "description": "A domain rule refused this."
+          }
+        }
+      }
+    },
+    "/2026-01/content/entry-imports/{id}/cancel": {
+      "post": {
+        "tags": [
+          "content"
+        ],
+        "summary": "POST /entry-imports/:id/cancel",
+        "description": "Declared by the module. Writes go through its service, where the invariants and events are.",
+        "parameters": [
+          {
+            "name": "X-Store-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Every store-scoped call names its store. There is no implicit \"current store\"."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "content.entries.manage"
+            ]
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "description": "The version last read. Omitting it is not \"no opinion\" — it is a lost update."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record changed since it was read — reload and retry."
+          },
+          "422": {
+            "description": "A domain rule refused this."
+          }
+        }
+      }
+    },
+    "/2026-01/content/entry-imports/{id}/undo": {
+      "post": {
+        "tags": [
+          "content"
+        ],
+        "summary": "POST /entry-imports/:id/undo",
+        "description": "Declared by the module. Writes go through its service, where the invariants and events are.",
+        "parameters": [
+          {
+            "name": "X-Store-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Every store-scoped call names its store. There is no implicit \"current store\"."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "content.entries.manage"
+            ]
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "description": "The version last read. Omitting it is not \"no opinion\" — it is a lost update."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
             "description": "Success.",
             "content": {
               "application/json": {
@@ -16855,7 +17337,7 @@
         "security": [
           {
             "permission": [
-              "content.read"
+              "content.entries.read"
             ]
           }
         ],
@@ -16906,7 +17388,7 @@
         "security": [
           {
             "permission": [
-              "content.manage"
+              "content.entries.manage"
             ]
           }
         ],
@@ -16974,7 +17456,7 @@
         "security": [
           {
             "permission": [
-              "content.read"
+              "content.entries.read"
             ]
           }
         ],
@@ -17025,7 +17507,7 @@
         "security": [
           {
             "permission": [
-              "content.manage"
+              "content.entries.manage"
             ]
           }
         ],
@@ -17093,7 +17575,7 @@
         "security": [
           {
             "permission": [
-              "content.read"
+              "content.types.read"
             ]
           }
         ],
@@ -17144,7 +17626,7 @@
         "security": [
           {
             "permission": [
-              "content.definitions.manage"
+              "content.types.manage"
             ]
           }
         ],
@@ -17212,7 +17694,7 @@
         "security": [
           {
             "permission": [
-              "content.read"
+              "content.types.read"
             ]
           }
         ],
@@ -17263,7 +17745,7 @@
         "security": [
           {
             "permission": [
-              "content.definitions.manage"
+              "content.types.manage"
             ]
           }
         ],

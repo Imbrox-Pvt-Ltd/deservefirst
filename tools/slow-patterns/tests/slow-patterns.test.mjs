@@ -98,6 +98,7 @@ test('text comes in only where it is counted', () => {
     'apps/api/src/modules/content/api/blog.routes.ts': { 'bodyLimit: RICH_TEXT_REQUEST_BYTES': 2 },
     'apps/api/src/modules/content/api/content.controller.ts': { 'bodyLimit: RICH_TEXT_REQUEST_BYTES': 5 },
     'apps/api/src/modules/content/api/entry-history.routes.ts': { 'bodyLimit: RICH_TEXT_REQUEST_BYTES': 1 },
+    'apps/api/src/modules/content/api/entry-import.routes.ts': { 'bodyLimit: RICH_TEXT_REQUEST_BYTES': 1 },
     'apps/api/src/modules/content/api/entry-index.routes.ts': { 'bodyLimit: RICH_TEXT_REQUEST_BYTES': 1 },
     // Bytes of a file, never matched against a pattern before they are checked.
     'apps/api/src/modules/files/api/files.controller.ts': {

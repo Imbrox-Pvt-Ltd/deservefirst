@@ -37,5 +37,6 @@ export * from './field-rules';
 export * from './ready-made-fields';
 export * from './handles';
 export * from './content-types';
+export * from './entry-import';
 export * from './field-index';
 export * from './connected-settings';

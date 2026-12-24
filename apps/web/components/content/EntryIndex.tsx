@@ -17,6 +17,7 @@ import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../lib/type
 import { EntityList, type DeclaredColumn } from '../EntityList';
 import { FieldTools } from './FieldTools';
 import { useBulkEdit } from './use-bulk-edit';
+import { EntryTransfer } from '../content-types/EntryTransfer';
 import { useFreshList } from './use-fresh-list';
 
 /** Beside the name and the visibility, so that a row still fits. */
@@ -36,10 +37,12 @@ const FILTERS = [
 /** Only what reads as itself in a cell. A picked record would show its id. */
 const showsInCell = ({ type }: ListedField) => !itemKind(type).endsWith('_reference');
 
-export function EntryIndex({ handle, definition, connection, list, views, clock, now, rights }: {
+export function EntryIndex({ handle, definition, connection, search, list, views, clock, now, rights }: {
   readonly handle: string;
   readonly definition: MetaobjectDefinitionDto;
   readonly connection: Connection<MetaobjectEntryDto>;
+  /** What it was asked with. */
+  readonly search: string;
   readonly list: FieldListData;
   readonly views: readonly SavedView[];
   readonly clock: StoreClock;
@@ -126,7 +129,12 @@ export function EntryIndex({ handle, definition, connection, list, views, clock,
         secondaryActions={[{ label: 'fieldList.type', href: `content/metaobjects/${definition.id}` }]}
         renderers={renderers}
         rowsLink
-        tools={<FieldTools list={list} />}
+        tools={
+          <>
+            <EntryTransfer handle={handle} typeId={definition.id} typeKey={definition.type} search={search} mayImport={rights.manage} />
+            <FieldTools list={list} />
+          </>
+        }
         filterLabel={(filter) => chipFor(list.fields, filter, t)}
         bulkActions={[...bulk.publish, ...bulk.hide, ...bulk.setField, ...bulk.remove]}
       />

@@ -197,6 +197,8 @@ export interface Actor extends PublishRight {
   readonly userId: string | null;
   /** Whether they may look in the file library. Absent means yes. */
   readonly canSeeFiles?: boolean;
+  /** Whether they may see pages, posts and blogs. Only an app may not. */
+  readonly canSeeContent?: boolean;
 }
 
 /**
@@ -1127,10 +1129,12 @@ const updated = (
 });
 
 /** The refusal the platform's own permission check gives, for a check made here. */
-export const publishNotAllowed = (): Error =>
-  Object.assign(new Error('This action needs "content.publish".'), {
+export const permissionMissing = (permission: string): Error =>
+  Object.assign(new Error(`This action needs "${permission}".`), {
     status: 403,
     code: 'forbidden',
     reason: 'access.denied.permissionMissing',
-    params: { permission: 'content.publish' },
+    params: { permission },
   });
+
+export const publishNotAllowed = (): Error => permissionMissing('content.publish');

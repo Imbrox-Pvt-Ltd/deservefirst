@@ -14,6 +14,7 @@ import { translationRoutes } from '../../../core/http/translation-routes';
 import { publishRight } from '../../../core/entity-toolkit';
 import type {
   CustomFieldService,
+  EntryImportService,
   EntryPageService,
   MenuService,
   MetaobjectService,
@@ -23,8 +24,8 @@ import type {
   FileLabel,
 } from '../application';
 import { entryReferences, referenceLabels } from '../application';
-import { acceptOnly, fieldReader, fieldValuesFrom, listOf, refusePageStatus } from './accept';
-import { actorOf, blogRoutes, listingFrom, previewLink, yesNo, type BlogServices } from './blog.routes';
+import { acceptOnly, assertAppMay, fieldReader, fieldValuesFrom, listOf, mayAlso, refusePageStatus } from './accept';
+import { actorOf, blogRoutes, entryActorOf, listingFrom, previewLink, yesNo, type BlogServices } from './blog.routes';
 import { customFieldRoutes, type RecordLookup } from './custom-field.routes';
 import { entryHistoryRoutes } from './entry-history.routes';
 import { entryImportRoutes } from './entry-import.routes';
@@ -60,6 +61,7 @@ export interface ContentServices extends BlogServices {
   readonly policies: PolicyService;
   readonly metaobjects: MetaobjectService;
   readonly entryPages: EntryPageService;
+  readonly entryImports: EntryImportService;
   readonly menus: MenuService;
   readonly customFields: CustomFieldService;
   readonly recordFields: Readonly<Record<FieldOwner, RecordFields>>;
@@ -542,14 +544,14 @@ export function contentController(services: ContentServices): ModuleController {
     {
       method: 'GET',
       path: '/metaobject-definitions/:id/detail',
-      permission: 'content.read',
+      permission: 'content.types.read',
       handle: async (request) =>
         toDefinitionDto(await metaobjects.getDefinition(request.params.id!)),
     },
     {
       method: 'POST',
       path: '/metaobject-definitions',
-      permission: 'content.definitions.manage',
+      permission: 'content.types.manage',
       status: 201,
       handle: async (request) => {
         const { body } = request;
@@ -568,7 +570,7 @@ export function contentController(services: ContentServices): ModuleController {
     {
       method: 'PATCH',
       path: '/metaobject-definitions/:id',
-      permission: 'content.definitions.manage',
+      permission: 'content.types.manage',
       handle: async (request) => {
         const { body } = request;
         return toDefinitionDto(
@@ -579,7 +581,7 @@ export function contentController(services: ContentServices): ModuleController {
             displayNameKey: body.displayNameKey as string | null | undefined,
             settings: settingsFrom(body.settings),
             createRedirects: yesNo(body, 'createRedirects'),
-          }, actorOf(request)),
+          }, entryActorOf(request)),
         );
       },
     },
@@ -587,10 +589,13 @@ export function contentController(services: ContentServices): ModuleController {
       /** `entries` is how many the person was told would go with it. */
       method: 'DELETE',
       path: '/metaobject-definitions/:id',
-      permission: 'content.definitions.manage',
+      permission: 'content.types.manage',
       handle: async (request) => {
         const seen = request.query.get('entries');
-        await metaobjects.deleteDefinition(request.params.id!, seen !== null && /^\d+$/.test(seen) ? Number(seen) : -1, actorOf(request));
+        const count = seen !== null && /^\d+$/.test(seen) ? Number(seen) : -1;
+        // The entries go with it, and an app may have been given the types alone.
+        if (count !== 0) assertAppMay(request, 'content.entries.manage');
+        await metaobjects.deleteDefinition(request.params.id!, count, entryActorOf(request));
         return { deleted: true };
       },
     },
@@ -599,7 +604,7 @@ export function contentController(services: ContentServices): ModuleController {
       // would mean guessing which field names each row.
       method: 'GET',
       path: '/metaobject-definitions/:id/entries',
-      permission: 'content.read',
+      permission: 'content.entries.read',
       handle: async (request) => {
         const typeId = request.params.id!;
         // First, so that a type of another store is not found, whatever is asked of it.
@@ -610,7 +615,7 @@ export function contentController(services: ContentServices): ModuleController {
           metaobjects.reachOfType(typeId),
         ]);
         return {
-          definition: toDefinitionDto(definition),
+          definition: typeFor(request, definition),
           entries: entries.nodes.map((entry) => toEntryDto(definition, entry)),
           pageInfo: entries.pageInfo,
           /** How many the list was narrowed to, when that was asked. */
@@ -627,7 +632,7 @@ export function contentController(services: ContentServices): ModuleController {
     {
       method: 'GET',
       path: '/metaobjects/:id/detail',
-      permission: 'content.read',
+      permission: 'content.entries.read',
       handle: async (request) => {
         const { definition, entry } = await metaobjects.getEntry(request.params.id!);
         const named = await referenceLabels(entryReferences(definition, entry.values), {
@@ -637,7 +642,7 @@ export function contentController(services: ContentServices): ModuleController {
         }, fieldReader(request));
         const { settings } = definition;
         return {
-          definition: toDefinitionDto(definition),
+          definition: typeFor(request, definition),
           entry: toEntryDto(definition, entry),
           /** Where readers see it now, or null when they do not. */
           previewUrl:
@@ -652,7 +657,7 @@ export function contentController(services: ContentServices): ModuleController {
       method: 'POST',
       path: '/metaobjects',
       bodyLimit: RICH_TEXT_REQUEST_BYTES,
-      permission: 'content.manage',
+      permission: 'content.entries.manage',
       status: 201,
       handle: async (request) => {
         const { body } = request;
@@ -662,7 +667,7 @@ export function contentController(services: ContentServices): ModuleController {
           values: fieldValuesFrom(body.values, 'values') ?? {},
           seo: listingFrom(body.seo),
           ...(await visibilityOf(request)),
-        }, actorOf(request));
+        }, entryActorOf(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
       },
     },
@@ -680,7 +685,7 @@ export function contentController(services: ContentServices): ModuleController {
       method: 'PATCH',
       path: '/metaobjects/:id',
       bodyLimit: RICH_TEXT_REQUEST_BYTES,
-      permission: 'content.manage',
+      permission: 'content.entries.manage',
       handle: async (request) => {
         const { body } = request;
         const entry = await metaobjects.updateEntry(request.params.id!, expectedVersion(request), {
@@ -689,16 +694,16 @@ export function contentController(services: ContentServices): ModuleController {
           seo: listingFrom(body.seo),
           createRedirect: yesNo(body, 'createRedirect'),
           ...(await visibilityOf(request)),
-        }, actorOf(request));
+        }, entryActorOf(request));
         return toEntryDto(await metaobjects.getDefinition(entry.definitionId), entry);
       },
     },
     {
       method: 'DELETE',
       path: '/metaobjects/:id',
-      permission: 'content.manage',
+      permission: 'content.entries.manage',
       handle: async (request) => {
-        await metaobjects.deleteEntry(request.params.id!, actorOf(request));
+        await metaobjects.deleteEntry(request.params.id!, entryActorOf(request));
         return { deleted: true };
       },
     },
@@ -708,6 +713,10 @@ export function contentController(services: ContentServices): ModuleController {
     ...entryPageRoutes(services),
   ]);
 }
+
+/** The type an entry is of, for a caller who may see types. An app may have been given the entries alone. */
+const typeFor = (request: RouteRequest, definition: MetaobjectDefinition) =>
+  mayAlso(request, 'content.types.read') ? toDefinitionDto(definition) : null;
 
 function menuItems(value: unknown) {
   const items = listOf(value, 'items');

@@ -20,6 +20,7 @@ export * from './value-refusal';
 export * from './field-rules';
 export * from './custom-field-values';
 export * from './entry-values';
+export * from './entry-csv';
 export * from './field-type-change';
 export * from './content-type';
 export * from './field-index';

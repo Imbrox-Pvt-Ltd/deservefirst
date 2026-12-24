@@ -31,7 +31,7 @@
  */
 
 import { resolveLocaleChain, resolveTranslation } from '../../core/entity-toolkit/translations';
-import { entryPath, entryTranslationKey } from '@deservefirst/contracts';
+import { entryPath, entryTranslationKey, isTranslatedKind, translatedValue, translationSource } from '@deservefirst/contracts';
 import type { TranslationRecord } from '../../core/entity-toolkit/translations';
 import type {
   ArticleRow,
@@ -583,18 +583,15 @@ export function translatedData(
 }
 
 /** Core's shape, from the storefront's row. */
-/** The kinds of field that hold words. A number or a date is the same in every language. */
-const WORDS = new Set(['single_line_text', 'multi_line_text', 'rich_text']);
-
 function entryIn<TEntry extends EntryRow>(entry: TEntry, say: (field: string, source: string) => string): TEntry {
   const handle = say('handle', entry.handle);
   const fields = Object.fromEntries(
     Object.entries(entry.fields).map(([key, field]) => {
       const type = fieldTypeOf(field.type);
-      if (type === null || !WORDS.has(type)) return [key, field];
-      const said = say(entryTranslationKey(key), typeof field.value === 'string' ? field.value : '');
+      if (type === null || !isTranslatedKind(type)) return [key, field];
+      const said = say(entryTranslationKey(key), translationSource(field.value));
       // Cleaned as its original was: somebody else may have written it.
-      return [key, said === '' ? field : { ...field, value: shownValue(type, said) }];
+      return [key, said === '' ? field : { ...field, value: shownValue(type, translatedValue(type, said)) }];
     }),
   );
   const named = entry.nameKey === null ? null : fields[entry.nameKey]?.value;

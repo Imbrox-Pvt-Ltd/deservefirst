@@ -8,13 +8,13 @@
 import type { RouteDefinition } from '../../../core/http/controller';
 import { seoRoutes } from '../../../core/http/seo-routes';
 import { translationRoutes } from '../../../core/http/translation-routes';
-import { actorOf, previewLink } from './blog.routes';
+import { entryActorOf, previewLink } from './blog.routes';
 import type { ContentServices } from './content.controller';
 
 export function entryPageRoutes(services: ContentServices): readonly RouteDefinition[] {
   const { entryPages } = services;
-  const typePermissions = { readPermission: 'content.read', writePermission: 'content.definitions.manage' };
-  const entryPermissions = { readPermission: 'content.read', writePermission: 'content.manage' };
+  const typePermissions = { readPermission: 'content.types.read', writePermission: 'content.types.manage' };
+  const entryPermissions = { readPermission: 'content.entries.read', writePermission: 'content.entries.manage' };
   return [
     {
       method: 'POST',
@@ -30,26 +30,26 @@ export function entryPageRoutes(services: ContentServices): readonly RouteDefini
       ...entryPermissions,
       load: (_request, id) => entryPages.entryListing(id),
       read: (_request, id) => entryPages.entrySeo(id),
-      write: (request, id, fields) => entryPages.saveEntrySeo(id, fields, actorOf(request)),
+      write: (request, id, fields) => entryPages.saveEntrySeo(id, fields, entryActorOf(request)),
     }),
     ...translationRoutes({
       path: '/metaobjects/:id/translations',
       ...entryPermissions,
       read: (_request, id, locale) => entryPages.entryTranslations(id, locale),
-      write: (request, id, locale, values, revisions) => entryPages.saveEntryTranslations(id, locale, values, actorOf(request), revisions),
+      write: (request, id, locale, values, revisions) => entryPages.saveEntryTranslations(id, locale, values, entryActorOf(request), revisions),
     }),
     ...seoRoutes({
       path: '/metaobject-definitions/:id/seo',
       ...typePermissions,
       load: (_request, id) => entryPages.typeListing(id),
       read: (_request, id) => entryPages.typeSeo(id),
-      write: (request, id, fields) => entryPages.saveTypeSeo(id, fields, actorOf(request)),
+      write: (request, id, fields) => entryPages.saveTypeSeo(id, fields, entryActorOf(request)),
     }),
     ...translationRoutes({
       path: '/metaobject-definitions/:id/translations',
       ...typePermissions,
       read: (_request, id, locale) => entryPages.typeTranslations(id, locale),
-      write: (request, id, locale, values, revisions) => entryPages.saveTypeTranslations(id, locale, values, actorOf(request), revisions),
+      write: (request, id, locale, values, revisions) => entryPages.saveTypeTranslations(id, locale, values, entryActorOf(request), revisions),
     }),
   ];
 }

@@ -221,14 +221,7 @@ test('a type whose name and address change is the same type to a theme', { skip 
   await ok('DELETE', `/content/metaobjects/${tart.id}`);
 });
 
-/**
- * Waits for cms/types-apps, which holds the import of entries (lane G) and the
- * bulk edits of lane B: `/content/bulk-edits` and `/content/entry-imports`.
- * Set to false once that branch is merged here.
- */
-const WAITS = 'waits for the bulk edits and the import of cms/types-apps';
-
-test('a bulk edit and an import keep a renamed entry where a theme finds it', { skip: skip || WAITS }, async () => {
+test('a bulk edit and an import keep a renamed entry where a theme finds it', { skip }, async () => {
   let tart = await renamed(await entryOf(dish, { name: 'Tart' }, { handle: 'tart' }), 'cake');
   await published(TART);
   await ok('POST', '/content/bulk-edits', { kind: 'entry', action: 'set', items: [{ id: tart.id, version: tart.version }], field: 'name', value: 'By bulk edit' });

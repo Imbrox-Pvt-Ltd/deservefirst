@@ -217,7 +217,7 @@ export const metaobjectDefinitionResource: ResourceDefinition = {
   ],
   api: { graphql: true, rest: true, visibility: 'public' },
   screens: ['list', 'detail', 'create'],
-  permissions: { read: 'content.read', write: 'content.definitions.manage' },
+  permissions: { read: 'content.types.read', write: 'content.types.manage' },
 };
 
 export const metaobjectEntryResource: ResourceDefinition = {
@@ -247,7 +247,7 @@ export const metaobjectEntryResource: ResourceDefinition = {
   ],
   api: { graphql: true, rest: true, visibility: 'public' },
   screens: ['list', 'detail', 'create'],
-  permissions: { read: 'content.read', write: 'content.manage' },
+  permissions: { read: 'content.entries.read', write: 'content.entries.manage' },
 };
 
 /** An entry as it stood at one save. Its address, dates and visibility are not in it. */

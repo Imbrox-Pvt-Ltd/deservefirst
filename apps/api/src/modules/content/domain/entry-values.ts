@@ -56,11 +56,25 @@ export async function checkedEntryValues(
     await check.turn();
     const stored = checkedValue(entryTarget(field), values[field.key], check);
     if (stored !== null) checked[field.key] = readFieldValue(field.type, stored);
-    else if (field.required) {
-      throw new ContentInvariantError(`values.${field.key}`, `"${field.name}" is required`, 'content.error.valueRequired', { field: field.name });
-    }
+    else if (field.required) throw missing(field);
   }
   return checked;
+}
+
+const missing = ({ key, name }: MetaobjectFieldDefinition): ContentInvariantError =>
+  new ContentInvariantError(`values.${key}`, `"${name}" is required`, 'content.error.valueRequired', { field: name });
+
+/**
+ * Values each checked already, elsewhere: only whether all are there that must be.
+ * An import checks its file on a thread of its own, where a slow pattern holds up nobody.
+ */
+export function completeEntryValues(
+  { fields }: Pick<MetaobjectDefinition, 'fields'>,
+  values: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  const held = shownValues({ fields }, values);
+  for (const field of fields) if (field.required && (held[field.key] ?? null) === null) throw missing(field);
+  return held;
 }
 
 /** An entry's values without the ones of fields its type no longer shows. */

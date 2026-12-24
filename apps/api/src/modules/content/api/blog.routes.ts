@@ -128,6 +128,12 @@ export const actorOf = (request: RouteRequest): Actor => ({
   ...fieldReader(request),
 });
 
+/** The same for an entry, which an app may be allowed to publish without the rest of the content. */
+export const entryActorOf = (request: RouteRequest): Actor => {
+  const actor = actorOf(request);
+  return { ...actor, canPublish: actor.canPublish || request.context.permissions.includes('content.entries.publish') };
+};
+
 /** Undefined stays undefined (leave alone); null stays null (clear). */
 const textOr = (value: unknown): string | null | undefined =>
   value === undefined ? undefined : value === null ? null : String(value);
