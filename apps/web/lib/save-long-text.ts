@@ -10,6 +10,7 @@
 
 import { tooLongIn, tooLongReason } from '@deservefirst/contracts';
 
+import { ONCE_HEADER, newOnceId } from './once-id';
 import type { LongSaves } from '../app/store/[handle]/save/route';
 
 /** These hand over the fields alone. The API gets them as `values`, and measures them by that name. */
@@ -33,7 +34,7 @@ export async function saveLongText<K extends keyof LongSaves>(
     headers: {
       'content-type': 'application/json',
       // The same on a copy the browser sends by itself; see lib/once.ts.
-      'x-df-save-id': `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+      [ONCE_HEADER]: newOnceId(),
     },
     body: JSON.stringify({ save, args }),
   });

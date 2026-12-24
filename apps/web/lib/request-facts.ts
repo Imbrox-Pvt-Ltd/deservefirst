@@ -15,6 +15,11 @@
 
 import { headers } from 'next/headers';
 
+import { ONCE_HEADER } from './once-id';
+
+/** What this press of a button is known by; the browser's own copy of it says the same. */
+export const onceId = async (): Promise<string | null> => (await current())?.get(ONCE_HEADER) ?? null;
+
 const current = async (): Promise<Headers | null> => {
   try {
     return await headers();

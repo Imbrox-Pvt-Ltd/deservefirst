@@ -23,9 +23,11 @@ import { signInUrl } from '../../../../../lib/auth-entry';
 import { ApiError, apiFetch } from '../../../../../lib/api';
 import { localChoices } from '../../../../../lib/local-choices';
 import { availableSettings, hiddenSettingsSections, isSettingsSection } from '../../../../../lib/settings-sections';
-import { moduleAccess } from '../../../../../lib/module-access';
+import { readModuleAccess } from '../../../../../lib/module-access';
 import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
 import { readSession } from '../../../../../lib/stores';
+import { isNoAnswer } from '../../../../../lib/unreachable';
+import { KeepScreen } from '../../../../../components/KeepScreen';
 import { StoreSettings } from '../../../../../components/StoreSettings';
 import type {
   PaymentMethodDto,
@@ -57,7 +59,9 @@ export default async function SettingsPage({
   const active = section?.[0] ?? 'general';
 
   const read = await readSession();
-  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
+  // Keyed, so that one section never stands in for another.
+  const unread = (error: unknown) => <KeepScreen key={active} instead={<SessionUnreadable error={error} />} />;
+  if (read.kind === 'failed') return unread(read.error);
   if (read.kind === 'signedOut') redirect(signInUrl());
   const { session } = read;
 
@@ -80,10 +84,17 @@ export default async function SettingsPage({
     profile = null;
   }
 
-  const available = availableModuleIds(await moduleAccess());
+  /** Set when something that decides which sections there are got no answer. */
+  let unanswered: unknown = null;
+  const orNone = <T,>(none: T) => (error: unknown): T => {
+    if (isNoAnswer(error)) unanswered ??= error;
+    return none;
+  };
+  const available = availableModuleIds(await readModuleAccess().catch(orNone([])));
   const closed = closedSettings(session.permissions);
   // An address of a section this person cannot use leads to one they can.
   if (closed.includes(active)) {
+    if (unanswered) return unread(unanswered);
     redirect(settingsEntry(handle, session.permissions, available) ?? storePaths.root(handle));
   }
   let contributed: SettingDto[] = [];
@@ -98,10 +109,10 @@ export default async function SettingsPage({
     ]);
     contributed = availableSettings(declared.data, available);
     effective = resolved.data;
-  } catch {
+  } catch (error) {
     // The settings screen must still open when the API is down; an empty form
     // is better than a stack trace where the settings should be.
-    contributed = [];
+    contributed = orNone<SettingDto[]>([])(error);
     effective = [];
   }
 
@@ -109,14 +120,18 @@ export default async function SettingsPage({
   // refused here, and then its row is not offered either.
   const organizationId = await apiFetch<{ id: string }>('/auth/organization').then(
     ({ data }) => data.id,
-    () => null,
+    orNone(null),
   );
   // It has a screen of its own, beside every store rather than inside one.
   if (active === 'organization-details' && organizationId) {
     redirect(organizationPaths.details(organizationId));
   }
   const hiddenSections = [...closed, ...hiddenSettingsSections(contributed, available, organizationId)];
-  if (!isSettingsSection(active, hiddenSections)) redirect(settingsPaths.general(handle));
+  if (!isSettingsSection(active, hiddenSections)) {
+    // "It is not there" was not said, so nobody is sent away from it.
+    if (unanswered && isSettingsSection(active, closed)) return unread(unanswered);
+    redirect(settingsPaths.general(handle));
+  }
   if (profile) profile = { ...profile, choices: localChoices(profile, session.locale ?? 'en') };
 
   // Fetched only for the section that shows them. Every section paying for the
@@ -272,7 +287,7 @@ export default async function SettingsPage({
       .catch(() => null),
   ]);
 
-  return (
+  const screen = (
     <StoreSettings
       handle={handle}
       storeName={profile?.name ?? store.name}
@@ -317,4 +332,5 @@ export default async function SettingsPage({
       canManageInventory={session.permissions.includes('inventory.manage')}
     />
   );
+  return <KeepScreen key={active} screen={screen} />;
 }

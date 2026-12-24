@@ -10,10 +10,13 @@ import { LIST_QUERY_PARAMS } from '@deservefirst/contracts';
 import { cookies, headers } from 'next/headers';
 
 import { SESSION_COOKIE } from './auth-entry';
-import { openedStoreHeaders, visitorHeaders } from './request-facts';
+import { keptFor, type KeptFor } from './kept-for';
+import { once } from './once';
+import { onceId, openedStoreHeaders, visitorHeaders } from './request-facts';
 import { withReadRetry } from './read-retry';
 import { inReadersWords } from './refusal-words';
 import { translatorFor } from './server-translate';
+import { readSession } from './stores';
 import type { ApiResponse } from './types';
 import { UnreachableError, answerOf, browserLocale } from './unreachable';
 
@@ -91,14 +94,21 @@ export async function apiFetch<T>(
     ...(await openedStoreHeaders(path)),
     ...(init.headers ?? {}),
   };
-  const { response, body } = await answerOf<ApiResponse<T>>(() => withReadRetry(init.method, (signal) => fetch(`${BASE_URL}/${API_VERSION}${path}`, {
+  const method = (init.method ?? 'GET').toUpperCase();
+  const ask = () => answerOf<ApiResponse<T>>(() => withReadRetry(init.method, (signal) => fetch(`${BASE_URL}/${API_VERSION}${path}`, {
     ...init,
     headers: sent,
     ...(signal ? { signal } : {}),
     // The admin must always reflect current data; a cached product list is a
     // support ticket waiting to happen.
     cache: 'no-store',
-  })), unreachableText, (init.method ?? 'GET').toUpperCase() !== 'GET');
+  })), unreachableText, method !== 'GET');
+  const { response, body } = method === 'GET' ? await ask() : await once({
+    ...(await whoWrites(sent)),
+    what: `${method} ${path} ${typeof init.body === 'string' ? init.body : ''}`,
+    sizeOf: (answer) => JSON.stringify(answer.body).length,
+    tooLarge: async () => { throw new UnreachableError(await unreachableText('error.notKnown'), undefined, {}, 'error.notKnown'); },
+  }, ask);
 
   if (!response.ok || body.errors.length > 0) {
     const first = body.errors[0];
@@ -121,6 +131,20 @@ export async function apiFetch<T>(
   }
 
   return { data: body.data as T, meta: body.meta };
+}
+
+/**
+ * Whose write this is, asked of the API before anything is remembered for them.
+ * Nobody, or no answer: then nothing is, and the API judges the write as always.
+ */
+async function whoWrites(sent: Readonly<Record<string, unknown>>): Promise<{ id: string | null; by: KeptFor | null }> {
+  const id = await onceId();
+  if (!id || !sent.cookie) return { id: null, by: null };
+  const read = await readSession();
+  return {
+    id,
+    by: read.kind === 'session' ? keptFor(read.session, String(sent.cookie), String(sent['x-store-handle'] ?? '')) : null,
+  };
 }
 
 /** In the browser's language: whose session this is, is what could not be asked. */

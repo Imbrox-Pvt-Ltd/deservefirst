@@ -118,18 +118,6 @@ export async function signIn(
   return postLogin(rid ? { rid, email, password } : { email, password });
 }
 
-/**
- * Rescopes the session, for the route handler that enters a store.
- *
- * Separate from `chooseStore` only in that it throws rather than returning a
- * result — a route handler has no screen to show an error on, and swallowing
- * the failure would redirect into a store the session cannot read.
- */
-export async function scopeSessionToStore(storeId: string): Promise<void> {
-  const result = await chooseStore(storeId);
-  if (!result.ok) throw new Error(result.error ?? 'Could not open that store');
-}
-
 /** This browser's session, in the form the API expects it. */
 async function sessionCookie(): Promise<string | undefined> {
   const session = (await cookies()).get(SESSION_COOKIE);
