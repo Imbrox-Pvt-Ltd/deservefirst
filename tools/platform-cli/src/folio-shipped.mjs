@@ -42,6 +42,8 @@ export const FOLIO_SHIPPED = {
     'e2f8cd818dfa4631f33eaf8c34299ae886ad8129',
     'cf371d3fedfab0453c006332781965edd1ff66b3',
     'a9181742785de4890880a4f0d62b92939eac681e',
+    'ed8c637b5a2103a8ec1f013c61259e3895cbd6d9',
+    '62bbf56750195b43f59ad0a9591b113ae86aef0e',
   ],
   'locales/en.default.schema.json': [
     'e114a299cd29d49abdf37ae51efb2cbc7d5de479',
@@ -65,6 +67,8 @@ export const FOLIO_SHIPPED = {
     'c5ca3dfc59e86b7dea5852d2ad6a9db4531b4979',
     '39988960e2d588bc2ad7bf8b3da556f89fb2e891',
     'f7962b05ff9d6cac04dcb08de7afa3ece6909cf7',
+    '907e930ca3d25ee0ae0a69e5fd4d81fbaee788df',
+    '40156b23dd6c8ee79f06dee94369af870d999bba',
   ],
   'locales/fr.schema.json': [
     'a53691a527d33560f381a6e9304ec9e023068f58',
