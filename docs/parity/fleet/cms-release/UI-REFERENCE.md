@@ -127,7 +127,7 @@ of PLAN/01 3.5; no closing cross. Phone: the list first, then the page, with a b
 Only for a decision or a short focused task, never one from another. The button repeats the verb ("Delete", not "OK"), and
 the text says what follows. VERIFIED [modal]; button order VERIFIED-CAPTURE.
 
-**5.5 Empty state.** Inside the list's card, centred: optional picture, heading, one line, primary action, at most one
+**5.5 Empty state.** One part for all lists. Inside the list's card, centred: optional picture, heading, one line, primary action, at most one
 secondary. Empty list and "nothing matches" have different words; the second says how to change the filter.
 VERIFIED [empty-state]. SC's own product list shows a full-page welcome instead (VERIFIED-PICTURE); we do not copy its art.
 
@@ -152,7 +152,7 @@ Behaviour is in REFERENCE.md; here only structure. "R3" means its section 3.
 |---|---|---|
 | Home | Greeting, then what needs doing. Contents of a blogging store are ours | UNVERIFIED |
 | Blog posts | 5.1. Primary "Add blog post"; secondary "Manage blogs", "Manage comments" (absent without posts) | VERIFIED R2; columns UNVERIFIED: Title, Visibility, Author, Blog, Updated |
-| Blog post | Wide: Title and Content in one card without a section heading; Excerpt; Metafields; Search engine listing. Narrow, in order: Visibility, Image, Organization (Author, Blog, Tags), Theme template | fields VERIFIED R3; split into columns UNVERIFIED |
+| Blog post | Wide: Title and Content in one card without a section heading; Excerpt; Search engine listing; Metafields (at the end, see field cards below). Narrow, in order: Visibility, Image, Organization (Author, Blog, Tags), Theme template | fields VERIFIED R3; split into columns UNVERIFIED |
 | Blogs / Blog | "Add blog". Wide: Title, Search engine listing. Narrow: Comments, Theme template | VERIFIED R4; split UNVERIFIED |
 | Comments | 5.1 with status views; no primary action | VERIFIED R5; columns UNVERIFIED |
 | Pages / Page | As posts. "Add page". Narrow: Visibility, Theme template | VERIFIED R6 |
