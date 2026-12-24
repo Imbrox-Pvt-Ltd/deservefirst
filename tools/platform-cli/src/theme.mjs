@@ -22,6 +22,18 @@ import { join, relative, resolve } from 'node:path';
 
 /** Every `.liquid` file under a directory, depth first. */
 function templates(root) {
+  return filesOf(root, (name) => name.endsWith('.liquid'));
+}
+
+/** Every file the check reads, with its path inside the theme. */
+function themeFiles(root) {
+  return filesOf(root, (name) => /\.(liquid|json)$/.test(name)).map((file) => ({
+    path: relative(root, file).replaceAll('\\', '/'),
+    contents: readFileSync(file, 'utf8'),
+  }));
+}
+
+function filesOf(root, wanted) {
   const found = [];
   const walk = (dir) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -30,7 +42,7 @@ function templates(root) {
         walk(path);
         continue;
       }
-      if (entry.name.endsWith('.liquid')) found.push(path);
+      if (wanted(entry.name)) found.push(path);
     }
   };
   walk(root);
@@ -80,6 +92,7 @@ export async function checkTheme(root, themeDir, colours) {
    * reported a filter called `sizes` from `replace: '|||sizes|||'`.
    */
   const { createThemeEngine, defaultContext } = await engine(root);
+  const { themeProblems } = await import(`file://${join(root, 'apps/api/dist/storefront/application/theme-syntax.js')}`);
   const reader = createThemeEngine(defaultContext());
   const usage = { filters: [], tags: [], objects: [] };
   const bound = new Set();
@@ -123,6 +136,15 @@ export async function checkTheme(root, themeDir, colours) {
     console.log(dim('  Or render with compatibility mode on, and change nothing.'));
   }
 
+  // The files as an upload would read them. A name this platform lacks is reported further down.
+  const unreadable = themeProblems(themeFiles(themeDir)).filter(({ kind }) => kind === 'syntax');
+  if (unreadable.length > 0) {
+    console.log(red(`\n  ${unreadable.length} file(s) cannot be read, so what they show would be missing:\n`));
+    for (const { file, line, reason } of unreadable) {
+      console.log(`    ${red('error')} ${file}${line === null ? '' : `:${line}`}  ${reason}`);
+    }
+  }
+
   const errors = lint.filter((finding) => finding.severity === 'error');
   const warnings = lint.filter((finding) => finding.severity === 'warning');
 
@@ -137,7 +159,7 @@ export async function checkTheme(root, themeDir, colours) {
     if (lint.length > 12) console.log(dim(`    … and ${lint.length - 12} more`));
   }
 
-  const blocking = errors.length > 0;
+  const blocking = errors.length + unreadable.length > 0;
   console.log(
     blocking
       ? red('\nThis theme has errors that will render a broken page.')
@@ -148,7 +170,7 @@ export async function checkTheme(root, themeDir, colours) {
   // vocabulary perfectly and still use a filter this platform has not built.
   await reportCoverage(root, reader, usage, bound, colours);
 
-  return { foreign: foreign.length, errors: errors.length, warnings: warnings.length };
+  return { foreign: foreign.length, errors: errors.length + unreadable.length, warnings: warnings.length };
 }
 
 export async function portTheme(root, themeDir, colours, { dryRun }) {

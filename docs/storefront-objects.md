@@ -140,13 +140,9 @@ Also answers to, for themes written elsewhere:
 
 ## `image`
 
-8 implemented, 1 pending.
+9 implemented, 0 pending.
 
-`preview_image`, `id`, `src`, `width`, `height`, `alt`, `position`, `aspect_ratio`
-
-| Pending | Why |
-| --- | --- |
-| `presentation` | Image presentation — focal point and cropping — is not modelled, so a theme centres the image, which is the right default. |
+`presentation`, `preview_image`, `id`, `src`, `width`, `height`, `alt`, `position`, `aspect_ratio`
 
 ## `language`
 

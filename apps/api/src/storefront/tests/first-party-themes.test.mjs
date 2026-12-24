@@ -278,3 +278,46 @@ test('with commerce off, neither theme names a cart, a product or a collection o
     }
   }
 });
+
+test('Folio closes its menu on a phone before anything is painted', async () => {
+  const { html } = await siteOn('blog-theme').get('/');
+  const [, script] = /<\/details>\s*<script[^>]*>([\s\S]*?)<\/script>\s*<ul class="site-header__tools"/.exec(html) ?? [];
+  assert.ok(script, 'nothing closes the menu until the theme’s own file has arrived');
+  for (const wide of [false, true]) {
+    const nav = { open: true, setAttribute(name) { this[name] = true; } };
+    new Function('document', 'matchMedia', script)({ currentScript: { previousElementSibling: nav } }, () => ({ matches: wide }));
+    assert.deepEqual([nav.open, nav['data-ready']], [wide, true]);
+  }
+  // Hidden only once closed: with no scripts the menu is there to use.
+  assert.doesNotMatch(readFileSync(join(THEMES, 'blog-theme/assets/theme.css'), 'utf8'), /scripting: enabled/);
+});
+
+test('the starter offers its languages and policies in the footer, where there are any', async () => {
+  const policies = async () => ({ privacy: { title: 'Privacy', body: '<p>None kept.</p>', url: '/policies/privacy-policy', handle: 'privacy-policy' } });
+  const { get, store } = siteOn('seed-theme', { data: { policies } });
+  const { html } = await get('/fr/blogs/news');
+  const footer = html.slice(html.indexOf('<footer'));
+  assert.match(footer, /<label for="language">Langue<\/label>[\s\S]*<option value="fr" lang="fr" selected>français<\/option>[\s\S]*Changer de langue<\/button>/);
+  assert.match(footer, /href="[^"]*\/policies\/privacy-policy"/);
+  store.closed = true;
+  assert.doesNotMatch((await get('/')).html, /id="language"|policies\//, 'a closed site offers neither');
+  const plain = (await siteOn('seed-theme', { shop: { enabledLocales: ['en'] } }).get('/')).html;
+  assert.doesNotMatch(plain, /id="language"|policies\//);
+});
+
+test('the starter leads to the answer of a form, and to the field that is wrong', async () => {
+  const { get, post } = siteOn('seed-theme');
+  const first = (await get('/pages/contact')).html;
+  assert.match(first, /Name <span class="optional">\(optional\)<\/span>/);
+  assert.doesNotMatch(first, /aria-invalid|contact-answer/);
+  const { html } = await post('/contact', { form_type: 'contact', email: 'nope', body: 'Hello', return_to: '/pages/contact' });
+  assert.match(html, /id="contact-answer" role="alert" tabindex="-1"/);
+  assert.match(html, /getElementById\('contact-answer'\)\.focus/);
+  assert.match(html, /<input[^>]*type="email"[^>]*aria-invalid="true" aria-describedby="contact-answer"/);
+  assert.equal(html.match(/aria-invalid/g).length, 1, 'only the wrong one');
+  const comment = (await post('/fr/blogs/news/december-15/comments', {
+    form_type: 'new_comment', 'comment[author]': 'Ana', 'comment[email]': 'ana@example.com', 'comment[body]': '',
+  })).html;
+  assert.match(comment, /id="comment-answer" role="alert"/);
+  assert.match(comment, /<textarea[^>]*aria-invalid="true" aria-describedby="comment-answer"/);
+});

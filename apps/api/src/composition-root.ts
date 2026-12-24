@@ -2492,7 +2492,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         new SqlEditorResources(executor, dialect).resolve(type, handles),
       ),
 
-    publish: async (storeId: string, themeId: string) => {
+    publish: async (storeId: string, themeId: string, acceptErrors: boolean) => {
       await withRequestContext(storefrontContext(storeId), async () => {
         const repository = new SqlThemeRepository(executor, dialect, () => randomUUID());
         const theme = (await repository.all()).find((entry) => entry.id === themeId);
@@ -2515,10 +2515,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
          * promotes a theme instead of saving the work in front of them.
          */
         try {
-          await publisher.publish({ themeId: theme.id, source: themeSourceFor(theme) });
+          await publisher.publish({ themeId: theme.id, source: themeSourceFor(theme) }, acceptErrors);
         } catch (error) {
           if (error instanceof PublishError && error.code === 'nothing_to_publish') {
-            await publisher.makeLive(theme.id, themeSourceFor(theme));
+            await publisher.makeLive(theme.id, themeSourceFor(theme), acceptErrors);
             return;
           }
           throw error;
@@ -4049,6 +4049,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
             { themeId: job.theme.id, source },
             job.files,
             watch,
+            job.whole,
           );
         }
         try {

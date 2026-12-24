@@ -65,7 +65,8 @@ export interface EditorServices {
       contentType?: string;
     }>;
   }>;
-  publish(storeId: string, themeId: string): Promise<void>;
+  /** Refused with `has_errors` for a theme with a broken file, until that was accepted. */
+  publish(storeId: string, themeId: string, acceptErrors: boolean): Promise<void>;
   /** Records a setting can point at, for the picker. */
   searchResources(type: SearchableType, term: string): Promise<readonly ResourceMatch[]>;
   /** The records a list setting already names, in the order it names them. */
@@ -321,7 +322,9 @@ export function editorController(services: EditorServices): ModuleController {
          * it live. Kept as its own call rather than a flag on save, so a
          * merchant cannot publish by accident while tidying up.
          */
-        await run(() => services.publish(request.storeId, String(request.body.themeId ?? '')));
+        await run(() =>
+          services.publish(request.storeId, String(request.body.themeId ?? ''), request.body.acceptErrors === true),
+        );
         return { published: true };
       },
     },

@@ -20,6 +20,14 @@ import { UnreachableError, answerOf, browserLocale } from './unreachable';
 const API_VERSION = '2026-01';
 const BASE_URL = process.env.API_URL ?? 'http://127.0.0.1:4000';
 
+/** One of several things wrong, with its catalogue key when it has one. */
+export interface ApiProblem {
+  readonly detail: string;
+  readonly pointer?: string;
+  readonly reason?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -33,7 +41,7 @@ export class ApiError extends Error {
      * developer fixes in one pass. Keeping only the first would put that back
      * to one complaint at a time.
      */
-    readonly problems: readonly { detail: string; pointer?: string }[] = [],
+    readonly problems: readonly ApiProblem[] = [],
     /**
      * The catalogue key and its values (§4.9.4 / §9.24).
      *
@@ -113,7 +121,7 @@ export async function apiFetch<T>(
         : (error?.detail ?? `Request to ${path} failed with ${response.status}`),
       // The first error is the summary and is already the message; the rest are
       // the individual problems.
-      body.errors.slice(1).map((entry) => ({ detail: entry.detail, pointer: entry.pointer })),
+      body.errors.slice(1).map(({ detail, pointer, reason, params }) => ({ detail, pointer, reason, params })),
       error?.reason,
       error?.params ?? {},
       error?.pointer,

@@ -41,6 +41,7 @@ export * from './public-writes';
 export * from './domains';
 export * from './resource-search';
 export * from './theme-package';
+export * from './theme-problem';
 export * from './assets';
 export * from './translations';
 export * from './theme-settings';

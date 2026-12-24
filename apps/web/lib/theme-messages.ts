@@ -49,6 +49,26 @@ export function themeMessage(
   return key ? t(key) : (result.error ?? t('themes.error.generic'));
 }
 
+interface Problem {
+  readonly detail: string;
+  /** A file of the theme and its line, `sections/hero.liquid:12`, or a file, or a field. */
+  readonly pointer?: string;
+  readonly reason?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
+}
+
+/** The refusal of a theme that has broken files, which whoever publishes it may accept. */
+export const hasErrors = (result: ThemeRefusal): boolean => result.reason === 'themes.error.hasErrors';
+
+/** One thing that is wrong, with the file and the line it is in. */
+export function problemText(t: Translator, { detail, pointer, reason, params }: Problem): string {
+  const said = reason ? t(reason, params) : detail;
+  const what = said === reason ? detail : said;
+  if (!pointer) return what;
+  const line = /^(.+\.(?:liquid|json)):(\d+)$/.exec(pointer);
+  return line ? t('themes.problem.at', { file: line[1]!, line: line[2]!, what }) : `${pointer}: ${what}`;
+}
+
 const TYPE_KEYS: Readonly<Record<string, string>> = {
   index: 'index',
   product: 'product',

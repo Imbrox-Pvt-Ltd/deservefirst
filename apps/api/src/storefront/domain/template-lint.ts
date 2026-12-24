@@ -29,6 +29,9 @@ export interface TemplateFinding {
   readonly message: string;
   /** What to write instead. Every finding has one; a lint without a fix is a complaint. */
   readonly suggestion: string;
+  /** The message as a catalogue key, when it has one. */
+  readonly key?: string;
+  readonly params?: Readonly<Record<string, string>>;
 }
 
 /**

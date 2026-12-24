@@ -52,6 +52,7 @@ const REASONS: Readonly<Record<string, string>> = {
   name_too_long: 'themes.error.nameTooLong',
   theme_is_live: 'themes.error.isLive',
   would_break: 'themes.error.wouldBreak',
+  has_errors: 'themes.error.hasErrors',
   nothing_to_publish: 'themes.error.nothingToSave',
   no_rollback: 'themes.error.noRollback',
   exists: 'themes.error.templateExists',
@@ -86,8 +87,13 @@ export function themeFailure(error: unknown): unknown {
   }
   if (error instanceof PublishError) {
     if (error.code === 'not_found') return as(404, error.code);
-    return as(error.code === 'would_break' ? 422 : 409, error.code, {
-      problems: error.failures.map((failure) => ({ path: failure.template, reason: failure.reason })),
+    return as(error.code === 'would_break' || error.code === 'has_errors' ? 422 : 409, error.code, {
+      problems: error.failures.map((failure) => ({
+        path: failure.template,
+        reason: failure.reason,
+        key: failure.key,
+        params: failure.params,
+      })),
     });
   }
   return error;

@@ -18,7 +18,7 @@ import { imageDrop } from './catalog';
 import { articleDrop, blogDrop, pageDrop } from './content';
 import { defineDrop, dropList, type DropContext } from './define';
 import { partsOf, printsAs } from './field-values';
-import { metafieldDrop, type MetafieldRow, type MetafieldTree } from './media';
+import { mediaDrop, metafieldDrop, type MetafieldRow, type MetafieldTree } from './media';
 import { FOLLOWED_LOADERS, type FollowedKind } from '../entry-loaders';
 import { asSent } from '../redirects';
 import { FOLLOWED_REFERENCES } from '../followed-references';
@@ -53,7 +53,22 @@ export interface LibraryFileRow {
   readonly alt: string;
   readonly width: number | null;
   readonly height: number | null;
+  readonly focalPoint?: { readonly x: number; readonly y: number } | null;
 }
+
+/** A video of the library, as the video tag wants one. It has no still, so it names none. */
+export const libraryVideoDrop = (file: LibraryFileRow, context: DropContext): Record<string, unknown> =>
+  mediaDrop(
+    {
+      id: file.id,
+      mediaType: 'video',
+      alt: file.alt,
+      width: file.width,
+      height: file.height,
+      sources: [{ url: file.src, mimeType: file.mimeType, width: file.width, height: file.height }],
+    },
+    context,
+  );
 
 export const entrySystemDrop = defineDrop<EntryRow>('metaobject_system', {
   id: (entry) => entry.id,

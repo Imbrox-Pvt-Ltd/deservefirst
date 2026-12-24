@@ -7,7 +7,7 @@
  * Layer: application.
  */
 
-import type { ThemeSource } from '../domain';
+import type { ThemeProblem, ThemeSource } from '../domain';
 
 export interface ThemePreview {
   readonly themeId: string;
@@ -50,12 +50,15 @@ export function previewScript(input: {
   readonly sectionIdPrefix: string;
   /** The editor says when the page shows less than the theme asked for. */
   readonly referencesCut?: boolean;
+  /** What could not be shown, in the order the page marks the places. */
+  readonly problems?: readonly ThemeProblem[];
 }): string {
   const settings = JSON.stringify({
     query: previewQuery(input.preview),
     design: input.preview.designMode,
     prefix: input.sectionIdPrefix,
     cut: input.referencesCut ?? false,
+    problems: input.problems ?? [],
   }).replace(/</g, '\\u003c');
 
   return `<script${input.nonce ? ` nonce="${input.nonce}"` : ''} data-theme-preview>(${browserSide.toString()})(${settings});</script>`;
@@ -79,6 +82,7 @@ function browserSide(settings: {
   design: boolean;
   prefix: string;
   cut: boolean;
+  problems: readonly unknown[];
 }): void {
   const keep = (link: any): void => {
     if (link.origin !== location.origin) return;
@@ -125,6 +129,15 @@ function browserSide(settings: {
 
   window.addEventListener('message', (event: any) => {
     if (event.source !== window.parent || event.data?.source !== 'theme-editor') return;
+    // The page can be ready before the editor listens, which then asks.
+    if (event.data.type === 'ask') return ready();
+    if (Array.isArray(event.data.notices)) {
+      document.querySelectorAll('[data-theme-problem]').forEach((place: any) => {
+        const words = event.data.notices[Number(place.dataset.themeProblem)];
+        if (typeof words === 'string') place.textContent = words;
+      });
+      return;
+    }
     const section = document.getElementById(settings.prefix + event.data.sectionId);
     const target = event.data.blockId
       ? (section?.querySelector(`[data-block-id="${CSS_escape(event.data.blockId)}"]`) ?? section)
@@ -153,5 +166,8 @@ function browserSide(settings: {
   const before = sessionStorage.getItem(place);
   if (before) window.scrollTo(0, Number(before));
   window.addEventListener('pagehide', () => sessionStorage.setItem(place, String(window.scrollY)));
-  window.parent.postMessage({ source: 'theme-preview', type: 'ready', path: location.pathname, referencesCut: settings.cut }, '*');
+  function ready(): void {
+    window.parent.postMessage({ source: 'theme-preview', type: 'ready', path: location.pathname, referencesCut: settings.cut, problems: settings.problems }, '*');
+  }
+  ready();
 }

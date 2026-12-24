@@ -19,11 +19,7 @@ export interface Place {
   readonly blockId: string | null;
 }
 
-export type Refusal = Pick<ThemeResult, 'code' | 'error' | 'problems'> & {
-  /** Its sentence, when it was refused here and not by the server. */
-  readonly reason?: string;
-  readonly params?: Readonly<Record<string, number>>;
-};
+export type Refusal = Pick<ThemeResult, 'code' | 'error' | 'reason' | 'params' | 'problems'>;
 
 export interface HeldSetting extends Place {
   readonly settingId: string;

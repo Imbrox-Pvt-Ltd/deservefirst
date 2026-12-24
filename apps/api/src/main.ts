@@ -4843,7 +4843,7 @@ async function start(): Promise<void> {
     const problems = status >= 500 ? null : (error as { problems?: unknown }).problems;
     const detailed = Array.isArray(problems)
       ? problems
-          .filter((problem): problem is { path?: unknown; reason?: unknown; suggestion?: unknown } =>
+          .filter((problem): problem is { path?: unknown; reason?: unknown; suggestion?: unknown; key?: unknown; params?: unknown } =>
             !!problem && typeof problem === 'object',
           )
           .map((problem) =>
@@ -4852,6 +4852,9 @@ async function start(): Promise<void> {
               name,
               `${String(problem.reason ?? '')} ${String(problem.suggestion ?? '')}`.trim(),
               typeof problem.path === 'string' ? problem.path : undefined,
+              // The same sentence as a catalogue key, for a reader in another language.
+              typeof problem.key === 'string' ? problem.key : undefined,
+              problem.params as Readonly<Record<string, string>> | undefined,
             ),
           )
       : [];

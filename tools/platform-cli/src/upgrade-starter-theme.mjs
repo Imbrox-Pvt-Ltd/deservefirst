@@ -49,6 +49,9 @@ export const SHIPPED = {
     'f704da26060859342a72718a2cfe5a4d8083c221',
     'a0940119061b22fa3bdfde0a92d389c812334754',
     '5088d4a306f3870c704f5237d3d6dbb7b51ee92c',
+    '1d35ad244bf9acbb735a984c689da0ec31087d11',
+    '8d97b7ce00297876609f0bb42ee0657567b6f96e',
+    'ee35a720810de08db139dfc0f162003e8ef563c6',
   ],
   'config/settings_data.json': [
     '6ff14ca75295b4550592921e83808ef656a378b0',
@@ -64,12 +67,17 @@ export const SHIPPED = {
     '93d44d8f75fe0a9f52f94d61762398d2c00bf320',
     '3a30fcc8657e95d07254fa187fbe7f193fbda848',
     'a572cf27e2d4acf5bf11525857921dea2bef002c',
+    '5bf4dd95f0b58bdca5c59b87a9c43fb8e951edbd',
+    '33ca90778ff3c45ed8ad32f9f8ffcc9519349d88',
   ],
   'locales/en.default.json': [
     'dee134e0abc332f84d971fec4064725596a2d365',
     'c7d17e3ec5636980561131c141c42bccc098dbcc',
     'b400bce510d5c25eeaff44cf1840c4372f3969fc',
     '695fd7071179cfca9d964443f3fbb919cea9f938',
+    'a5ebb97454ac25d323914628c34580155b3be1c4',
+    '213a50ce7407a86cb9b8fd6aa8184751aeb1ca93',
+    '68f9d7a04684622b6c8abd64ce816b5b2a8e0362',
   ],
   'locales/fr.json': [
     '23479bb80e69c332a846b3691f129fdaf3cbeb6e',
@@ -77,9 +85,21 @@ export const SHIPPED = {
     '674776f5b9733fc18790a363dc6eddbe57a92c29',
     '303c73ffff9aa676db2586a797bb00455326ebe7',
     '6035369cb44743f93da07971bcefb3ab8621c0eb',
+    '4d409cff207a5f06eb93195ce351422900ea317d',
+    '85c4ee8fc578f4ba9874c794155e9424fd9a768a',
+    'eb0adfe52c2b26b13322c77ad428e2776c63d0bc',
   ],
-  'snippets/comments.liquid': ['136bdf327e8a70319e8925cb49ad1bd1b9e09470'],
-  'snippets/form-messages.liquid': ['cf88edb105f13b42c9580ddf13d74f4754382be8'],
+  'snippets/comments.liquid': [
+    '136bdf327e8a70319e8925cb49ad1bd1b9e09470',
+    '04986823393b3b77ce1993584486da99670cc0db',
+  ],
+  'snippets/contact-form.liquid': [
+    '4b886a74c79ba4362a62272d1f2774db0c92a475',
+  ],
+  'snippets/form-messages.liquid': [
+    'cf88edb105f13b42c9580ddf13d74f4754382be8',
+    '83b3f5db564ffc118f54940f752cceee23a26f7c',
+  ],
   'snippets/post-card.liquid': ['e58a83d805bad51052e919e35f55621fc55a39aa'],
   'templates/404.liquid': [
     'e4c174ce947da3084b79d5d6f6d0c26e28e8d439',

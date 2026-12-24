@@ -16,6 +16,7 @@ export * from './editor-service';
 export * from './publish-service';
 export * from './domain-service';
 export * from './theme-install';
+export { themeProblems } from './theme-syntax';
 export * from './checkout-page';
 export * from './shopper-messages';
 export * from './redirect-service';

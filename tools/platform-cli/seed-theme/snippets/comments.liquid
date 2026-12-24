@@ -28,20 +28,15 @@
 
   {% form 'new_comment', article %}
     <h3>{{ 'blogs.comments.leave' | t }}</h3>
-    {% if form.posted_successfully? %}
-      <p class="form-success" role="status">{% if article.moderated? %}{{ 'blogs.comments.success_moderated' | t }}{% else %}{{ 'blogs.comments.success' | t }}{% endif %}</p>
-    {% endif %}
-    {% if form.errors %}
-      <ul class="form-errors" role="alert">
-        {% for field in form.errors %}<li>{{ form.errors.messages[field] | escape_once }}</li>{% endfor %}
-      </ul>
-    {% endif %}
+    {% assign success = 'blogs.comments.success' | t %}
+    {% if article.moderated? %}{% assign success = 'blogs.comments.success_moderated' | t %}{% endif %}
+    {% render 'form-messages', form: form, success: success, id: 'comment' %}
     <p><label for="comment-author">{{ 'blogs.comments.name' | t }}</label>
-      <input id="comment-author" name="comment[author]" type="text" maxlength="100" autocomplete="name" required value="{{ form.author | escape_once }}"></p>
+      <input id="comment-author" name="comment[author]" type="text" maxlength="100" autocomplete="name" required{% if form.errors.messages.author %} aria-invalid="true" aria-describedby="comment-answer"{% endif %} value="{{ form.author | escape_once }}"></p>
     <p><label for="comment-email">{{ 'blogs.comments.email' | t }}</label>
-      <input id="comment-email" name="comment[email]" type="email" maxlength="254" autocomplete="email" required value="{{ form.email | escape_once }}"></p>
+      <input id="comment-email" name="comment[email]" type="email" maxlength="254" autocomplete="email" required{% if form.errors.messages.email %} aria-invalid="true" aria-describedby="comment-answer"{% endif %} value="{{ form.email | escape_once }}"></p>
     <p><label for="comment-body">{{ 'blogs.comments.body' | t }}</label>
-      <textarea id="comment-body" name="comment[body]" rows="5" maxlength="5000" required>{{ form.body | escape_once }}</textarea></p>
+      <textarea id="comment-body" name="comment[body]" rows="5" maxlength="5000" required{% if form.errors.messages.body %} aria-invalid="true" aria-describedby="comment-answer"{% endif %}>{{ form.body | escape_once }}</textarea></p>
     {% if article.moderated? %}<p>{{ 'blogs.comments.moderated' | t }}</p>{% endif %}
     <button type="submit">{{ 'blogs.comments.post' | t }}</button>
   {% endform %}
