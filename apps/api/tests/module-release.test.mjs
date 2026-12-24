@@ -16,8 +16,8 @@ import {
   CacheService,
   MemoryCacheStore,
   ModuleStateService,
-  modulesBehind,
 } from '../dist/core/index.js';
+import { modulesBehind } from '../dist/core/http/route-modules.js';
 import { mysqlDialect } from '../dist/core/list-engine/dialect.js';
 import { makeExecutor } from './memory-executor.mjs';
 
@@ -311,16 +311,6 @@ test('each change is recorded: who, old, new and why', async () => {
   assert.deepEqual(JSON.parse(stores.changes)[0], { field: 'stores', from: [], to: ['s1'] });
 });
 
-test('hand-registered routes name their module, and operator routes name none', () => {
-  assert.deepEqual(modulesBehind('/partners/p1/apps/a1/functions'), ['apps', 'developer', 'functions']);
-  assert.deepEqual(modulesBehind('/partners/p1/versions/v1/release'), ['apps', 'developer']);
-  assert.deepEqual(modulesBehind('/oauth/token'), ['apps']);
-  assert.deepEqual(modulesBehind('/billing/charges'), ['billing', 'apps']);
-  assert.deepEqual(modulesBehind('/platform/module-states/apps'), []);
-  assert.deepEqual(modulesBehind('/platform/apps'), []);
-  assert.deepEqual(modulesBehind('/partners/p1/staff'), []);
-});
-
 /** Every partner and app route registered by hand, and the modules it answers for. */
 const OWNERS = {
   'partners': [],
@@ -358,6 +348,6 @@ test('every partner and app route in main.ts has a decided owner', () => {
   );
   assert.deepEqual([...routes].sort(), Object.keys(OWNERS).sort(), 'a new route needs a module here');
   for (const [route, owners] of Object.entries(OWNERS)) {
-    assert.deepEqual(modulesBehind(`/${route}`), owners, route);
+    assert.deepEqual(modulesBehind(`/v/${route}`, 'v'), owners, route);
   }
 });

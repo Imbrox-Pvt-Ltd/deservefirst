@@ -33,7 +33,6 @@ import {
   partnerModuleAccess,
   paginated,
   ModuleReleaseController,
-  modulesBehind,
   serializeRow,
   storeHeaderRefusal,
   success,
@@ -75,7 +74,9 @@ import { AuthController, deviceLabelFor, platformTenancyRoutes, signupPolicyRout
 import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
 import { partnerPermissionsFor, reasonFor, sentenceFor } from './auth/domain';
 import { FINISH_MS, endsWithin, gracefulStop } from './core/graceful-stop';
+import { askedAddress, askedText, matchedRoute, namesAnotherHost } from './core/http/asked-address';
 import { OpenRequests } from './core/http/open-requests';
+import { assertRouteIsNamed, isAdminApi, modulesBehind, type MountedFor } from './core/http/route-modules';
 import { rateLimitBuckets } from './core/rate-limit/rate-limiter';
 import { queryCost } from './core/rate-limit/query-cost';
 
@@ -164,10 +165,6 @@ const SESSION_COOKIE = 'df_session';
  * therefore ships.
  */
 
-
-/** Two slashes would be read as a host, and nothing after them as no address at all. */
-const addressOf = (asked: string): URL =>
-  new URL(asked.startsWith('//') ? `http://internal${asked}` : asked, 'http://internal');
 
 const cookieFrom = (header: string | null): string | null => cookieValue(header, SESSION_COOKIE);
 
@@ -300,7 +297,7 @@ async function start(): Promise<void> {
           .type('text/html; charset=utf-8')
           .send(brokenPage(400, request.headers['accept-language'] ?? null));
       }
-      return void reply.status(400).send(
+      return void reply.status(400).header('cache-control', 'no-store').send(
         failure([apiError('validation_failed', 'Bad address', 'That address could not be read.')], { requestId: request.id }),
       );
     },
@@ -309,6 +306,7 @@ async function start(): Promise<void> {
   openRequests.watch(app.server);
   // Before the first route, so that every one of them is followed.
   app.addHook('onRoute', (route) => {
+    assertRouteIsNamed(route.url, API_VERSION, route.config as MountedFor | undefined);
     route.handler = openRequests.following(route.handler);
   });
 
@@ -376,11 +374,20 @@ async function start(): Promise<void> {
     }
   });
 
+  // First of all: what follows believes the header.
+  app.addHook('onRequest', async (request, reply) => {
+    if (!namesAnotherHost(request)) return;
+    return reply.status(400).header('cache-control', 'no-store').send(
+      failure([apiError('validation_failed', 'Bad address', 'The address and the Host header name different hosts.')], {
+        requestId: request.id,
+      }),
+    );
+  });
+
   // Before anything else reads them: see `entry-limits.ts`.
   app.addHook('onRequest', async (request, reply) => {
-    // Split by hand: `//` is an address somebody can ask for and `URL` throws on it.
-    const [path = '', ...query] = request.url.split('?');
-    if (addressFits(path, new URLSearchParams(query.join('?')))) return;
+    const { path, query } = askedText(request);
+    if (addressFits(path, query)) return;
     if (isStorefrontHost(String(request.headers.host ?? ''))) {
       return reply
         .status(414)
@@ -629,19 +636,20 @@ async function start(): Promise<void> {
     const context = (request as { deserveContext?: RequestContext }).deserveContext;
     if (!context || context.actorType !== 'app' || !context.appId || !context.storeId) return;
 
-    const url = addressOf(request.url);
+    const { pathname } = askedAddress(request);
+    const route = matchedRoute(request) ?? pathname;
     platform.appRequestLogger.record({
       appId: context.appId,
       storeId: context.storeId,
-      type: logTypeFor(url.pathname),
+      type: logTypeFor(route),
       method: request.method,
       // The path without the query: a health page groups by endpoint, and
       // keeping the query would make every filtered list its own row.
-      path: url.pathname,
+      path: pathname,
       status: reply.statusCode,
       durationMs: Math.round(reply.elapsedTime),
       apiVersion: API_VERSION,
-      deprecation: deprecationFor(url.pathname),
+      deprecation: deprecationFor(route),
       at: new Date(),
     });
   });
@@ -732,7 +740,7 @@ async function start(): Promise<void> {
      * those are one POST by one person, not a flood.
      */
     const address = request.ip ?? 'unknown';
-    const url = addressOf(request.url);
+    const url = askedAddress(request);
     let budget = await platform.rateLimiter.check(
       `storefront:ip:${address}`,
       rateLimitBuckets.storefrontApi,
@@ -955,7 +963,8 @@ async function start(): Promise<void> {
    * admin budget — and the host check below is the belt to that braces, because
    * the dispatch falls through for the platform's own hostnames.
    *
-   * Scoped to `/<version>/` because that is what "the admin API" means. `/health`
+   * Everything on our own hosts is "the admin API" unless it is named as public,
+   * and an address with no route counts: looking for one is not free. `/health`
    * is deliberately outside it: refusing an orchestrator's liveness probe is how
    * a rate limit gets a healthy node killed, which would make this control the
    * outage rather than the thing that prevented one. `/files/...` is outside it
@@ -968,13 +977,17 @@ async function start(): Promise<void> {
    */
   app.addHook('onRequest', async (request) => {
     if (isStorefrontHost(String(request.headers.host ?? ''))) return;
-    if (!request.url.startsWith(`/${API_VERSION}/`)) return;
+    if (!isAdminApi(matchedRoute(request))) return;
     await platform.rateLimiter.enforce(adminApiKey(request), rateLimitBuckets.adminApi);
   });
 
   app.addHook('onSend', async (request, reply) => {
     // People's names, addresses and messages: no proxy or browser keeps a copy.
-    if (request.url.startsWith(`/${API_VERSION}/`) && !reply.hasHeader('cache-control')) {
+    if (
+      !reply.hasHeader('cache-control') &&
+      isAdminApi(matchedRoute(request)) &&
+      !isStorefrontHost(String(request.headers.host ?? ''))
+    ) {
       reply.header('cache-control', 'no-store');
     }
     // Correlation ids propagate end to end so a log line can be traced to a
@@ -991,9 +1004,10 @@ async function start(): Promise<void> {
    * reason the limits above are hooks. The answer is cached: no query here.
    */
   app.addHook('onRequest', async (request) => {
-    const path = request.url.split('?', 1)[0]!;
-    if (!path.startsWith(`/${API_VERSION}/`)) return;
-    for (const moduleId of modulesBehind(path.slice(API_VERSION.length + 1))) {
+    const route = matchedRoute(request);
+    if (route === null) return;
+    // Never null: a route that names nothing was refused when it was registered.
+    for (const moduleId of modulesBehind(route, API_VERSION, request.routeOptions.config as MountedFor) ?? []) {
       await platform.access.assertModule(moduleId);
     }
   });
@@ -1562,8 +1576,7 @@ async function start(): Promise<void> {
      * module that runs inside every installed merchant's checkout.
      */
     if (context.actorType === 'system' && context.partnerId) {
-      const url = new URL(request.url, 'http://internal');
-      const needed = capabilityFor(url.pathname);
+      const needed = capabilityFor(matchedRoute(request) ?? '');
       const automation = (request as { deserveAutomation?: AutomationToken }).deserveAutomation;
 
       if (needed !== null && automation && can(automation, needed)) return context;
@@ -4097,7 +4110,8 @@ async function start(): Promise<void> {
       return context;
     };
 
-    app.get(base, async (request, reply) => {
+    const mounted = { config: { asks: binding.moduleId } };
+    app.get(base, mounted, async (request, reply) => {
       const context = await guardStore(request as never, reply as never);
       if (!context) return reply;
 
@@ -4109,8 +4123,8 @@ async function start(): Promise<void> {
       });
 
       return withRequestContext(context, async () => {
-        const url = new URL(request.url, 'http://internal');
-        const connection = await reader.list(binding, parseListQuery(url.searchParams));
+        const query = new URL(request.url, 'http://internal').searchParams;
+        const connection = await reader.list(binding, parseListQuery(query));
         return paginated(
           { ...connection, nodes: connection.nodes.map((row) => serializeRow(binding.resource, row)) },
           { requestId: context.requestId },
@@ -4129,7 +4143,7 @@ async function start(): Promise<void> {
      * caller may already read, so a separate permission would be ceremony that
      * protects nothing.
      */
-    app.get(`${base}/facets`, async (request, reply) => {
+    app.get(`${base}/facets`, mounted, async (request, reply) => {
       const context = await guardStore(request as never, reply as never);
       if (!context) return reply;
 
@@ -4145,7 +4159,7 @@ async function start(): Promise<void> {
       );
     });
 
-    app.get(`${base}/:id`, async (request, reply) => {
+    app.get(`${base}/:id`, mounted, async (request, reply) => {
       const context = await guardStore(request as never, reply as never);
       if (!context) return reply;
       const { id } = request.params as { id: string };
@@ -4260,7 +4274,10 @@ async function start(): Promise<void> {
         });
       };
 
-      const options = route.bodyLimit ? { bodyLimit: route.bodyLimit } : {};
+      const options = {
+        ...(route.bodyLimit ? { bodyLimit: route.bodyLimit } : {}),
+        config: { asks: moduleController.moduleId },
+      };
 
       switch (route.method) {
         case 'GET': app.get(url, options, handler); break;
@@ -4349,7 +4366,7 @@ async function start(): Promise<void> {
       // rest keep Fastify's own default, which is the point of asking.
       const options = {
         ...(route.bodyLimit ? { bodyLimit: route.bodyLimit } : {}),
-        ...(route.streams ? { config: { streams: true } } : {}),
+        config: { asks: moduleController.moduleId, ...(route.streams ? { streams: true } : {}) },
       };
 
       switch (route.method) {

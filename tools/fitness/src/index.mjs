@@ -7,6 +7,7 @@
  */
 
 import { loadSources } from './context.mjs';
+import { addressIsReadInOnePlace } from './addresses.mjs';
 import { routeRules } from './routes.mjs';
 import {
   allRules,
@@ -35,6 +36,7 @@ const RULES = [
   migrationNumbers,
   runtimeIsPinned,
   noDeclarationBesideSource,
+  addressIsReadInOnePlace,
   ...routeRules,
   ...permissionRules,
   ...webRules,
