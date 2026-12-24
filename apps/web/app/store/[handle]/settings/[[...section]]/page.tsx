@@ -11,6 +11,7 @@ import { redirect } from 'next/navigation';
 
 import {
   availableModuleIds,
+  SETTINGS_NAV,
   closedSettings,
   organizationPaths,
   settingsEntry,
@@ -57,6 +58,12 @@ import type {
   WebhookEventDto,
   WebhookSubscriptionDto,
 } from '../../../../../lib/types';
+
+/** The rights that decide what can be changed on these sections. */
+const CHANGING = [
+  'store.settings.manage', 'store.webhooks.manage', 'store.partners.manage', 'store.apps.manage',
+  'store.billing.approve', 'content.manage', 'content.publish', 'inventory.manage',
+] as const;
 
 export default keepOpen(async function SettingsPage({
   params,
@@ -107,11 +114,12 @@ export default keepOpen(async function SettingsPage({
     profile = none<typeof profile>(null)(error);
   }
 
-  const available = availableModuleIds(await readModuleAccess().catch(orNone([])));
+  const access = await readModuleAccess().catch(orNone(null));
+  const available = availableModuleIds(access ?? []);
   const closed = closedSettings(session.permissions);
-  // An address of a section this person cannot use leads to one they can.
+  // An address of a section this person cannot use leads to one they can. The
+  // session has said so, whatever else got no answer (F19).
   if (closed.includes(active)) {
-    if (unanswered) return unread(unanswered);
     redirect(settingsEntry(handle, session.permissions, available) ?? storePaths.root(handle));
   }
   let contributed: SettingDto[] = [];
@@ -145,8 +153,11 @@ export default keepOpen(async function SettingsPage({
   }
   const hiddenSections = [...closed, ...hiddenSettingsSections(contributed, available, organizationId)];
   if (!isSettingsSection(active, hiddenSections)) {
-    // "It is not there" was not said, so nobody is sent away from it.
-    if (unanswered && isSettingsSection(active, closed)) return unread(unanswered);
+    // "It is not there" was not said, so nobody is sent away from it. A module
+    // that is switched off was said, by the list of modules.
+    const modules = SETTINGS_NAV.find((row) => row.id === active)?.modules;
+    const off = modules?.every((id) => access?.some((entry) => entry.id === id && !entry.available)) ?? false;
+    if (unanswered && !off && isSettingsSection(active, closed)) return unread(unanswered);
     redirect(settingsPaths.general(handle));
   }
   if (profile) profile = { ...profile, choices: localChoices(profile, session.locale ?? 'en') };
@@ -349,8 +360,11 @@ export default keepOpen(async function SettingsPage({
     />
   );
   if (listUnanswered) return unread(listUnanswered);
-  // Read in part, it would take away what is open; a first visit gets what there is.
+  // Read in part, it would take away what is open; a first visit gets what there
+  // is. So does somebody who has just lost a right, if the section itself was read.
+  const whole = parts.unread.length === 0 && (!customData || Boolean(customData.fields && customData.contentTypes));
+  const rights = whole ? CHANGING.filter((right) => session.permissions.includes(right)) : undefined;
   return unanswered || parts.unread.length > 0
-    ? <KeepScreen key={active} instead={screen} />
-    : <KeepScreen key={active} screen={screen} />;
+    ? <KeepScreen key={active} instead={screen} rights={rights} />
+    : <KeepScreen key={active} screen={screen} rights={rights} />;
 }, async ({ params }) => (await params).section?.[0] ?? 'general');

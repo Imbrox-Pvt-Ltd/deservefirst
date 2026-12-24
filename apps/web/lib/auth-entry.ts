@@ -47,6 +47,12 @@ export const SESSION_COOKIE =
 /** The name it had before, cleared at the next sign-in or sign-out. */
 export const FORMER_SESSION_COOKIE = 'df_session';
 
+/**
+ * The store that was just entered. A page of it that still finds another store
+ * open says so with a button, and does not send the browser round again.
+ */
+export const ENTERED_COOKIE = 'df_entered';
+
 /** Shared with the API, which stores the path this app follows. */
 export { safeReturnPath };
 

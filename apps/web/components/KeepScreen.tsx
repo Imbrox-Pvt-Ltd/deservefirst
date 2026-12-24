@@ -20,29 +20,40 @@ import { createContext, useContext, useState, useTransition, type ReactNode } fr
 
 import { Banner, useTranslate } from '@deservefirst/ui';
 
+import { OpenedElsewhere } from './OpenedElsewhere';
+
 /** The frame and the page in it are both kept screens; one line says it for both. */
 const Said = createContext(false);
 
-export function KeepScreen({ screen, instead, refused = false }: {
+export function KeepScreen({ screen, instead, refused = false, elsewhere, rights }: {
   /** Left out when it could not be drawn. */
   readonly screen?: ReactNode;
   /** What a first visit gets then. */
   readonly instead?: ReactNode;
   /** The API did answer, and said no: nothing is kept. */
   readonly refused?: boolean;
+  /** Another tab opened another store; this is the one the screen belongs to. */
+  readonly elsewhere?: { readonly id: string; readonly name: string };
+  /** What this person may change here, when the session said it: a right that is gone counts at once. */
+  readonly rights?: readonly string[];
 }) {
   const [kept, setKept] = useState(screen);
   if (screen && screen !== kept) setKept(screen);
   if (refused && kept) setKept(undefined);
+  const may = rights?.join(' ');
+  const [had, setHad] = useState(may);
+  if (screen && may !== had) setHad(may);
+  const lost = !screen && rights !== undefined && Boolean(had?.split(' ').some((right) => right && !rights.includes(right)));
   const router = useRouter();
   const t = useTranslate();
   const [pending, startTransition] = useTransition();
   const said = useContext(Said);
-  const old = !screen && !refused && Boolean(kept);
+  const old = !screen && !refused && !lost && Boolean(kept);
 
   return (
     <Said value={said || old}>
-      {old && !said ? (
+      {old && !said && elsewhere ? <OpenedElsewhere store={elsewhere} /> : null}
+      {old && !said && !elsewhere ? (
         <div role="status" style={{ padding: '16px 20px 0' }}>
           <Banner
             tone="warning"
@@ -56,7 +67,7 @@ export function KeepScreen({ screen, instead, refused = false }: {
           </Banner>
         </div>
       ) : null}
-      {screen ?? (refused ? instead : (kept ?? instead))}
+      {screen ?? (refused || lost ? instead : (kept ?? instead))}
     </Said>
   );
 }

@@ -17,6 +17,7 @@ import {
 } from '@deservefirst/ui';
 
 import { namedValues } from '../lib/declared-words';
+import { EnterAgain } from './EnterAgain';
 import { SectionNotAvailable } from './SectionNotAvailable';
 
 /** The two refusals that mean a module is switched off, for everybody or here. */
@@ -106,6 +107,9 @@ export function ErrorState({
 
   // Waiting does not give anybody a right they do not have.
   const refused = message.startsWith('access.denied.');
+
+  // The page belongs to a store that is no longer the open one, and has nothing to lose.
+  if (message === 'error.otherStore') return <EnterAgain />;
 
   const Said = unanswered ? AskAgain : Banner;
 

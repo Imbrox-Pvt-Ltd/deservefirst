@@ -13,12 +13,13 @@ import { ErrorState } from '../../../../../../components/ErrorState';
 import { MenuEditor } from '../../../../../../components/MenuEditor';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import { contentRightsFrom, rightsOver } from '../../../../../../lib/content-admin';
+import { keepOpen } from '../../../../../../lib/keep-open';
 import { partReader } from '../../../../../../lib/part-read';
 import { currentSession } from '../../../../../../lib/stores';
 import type { MenuDetailDto, ProductTranslationsDto } from '../../../../../../lib/types';
 import { isNoAnswer } from '../../../../../../lib/unreachable';
 
-export default async function MenuDetail({
+export default keepOpen(async function MenuDetail({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -67,4 +68,4 @@ export default async function MenuDetail({
       />
     );
   }
-}
+});

@@ -13,7 +13,7 @@
 import { cookies } from 'next/headers';
 
 import { askAuth, type AuthRefusal } from '../../lib/auth-call';
-import { FORMER_SESSION_COOKIE, SESSION_COOKIE } from '../../lib/auth-entry';
+import { ENTERED_COOKIE, FORMER_SESSION_COOKIE, SESSION_COOKIE } from '../../lib/auth-entry';
 import { isOpenStep, urlForStep } from '../../lib/auth-steps';
 
 const COOKIE = {
@@ -125,6 +125,7 @@ async function sessionCookie(): Promise<string | undefined> {
 
 export async function chooseStore(storeId: string): Promise<{ ok: true } | AuthRefusal> {
   const answer = await askAuth('/auth/switch-store', { body: { storeId }, cookie: await sessionCookie() });
+  if (answer.ok) (await cookies()).set(ENTERED_COOKIE, storeId, { ...COOKIE, maxAge: 10 });
   return answer.ok ? { ok: true } : answer;
 }
 

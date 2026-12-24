@@ -12,12 +12,13 @@ import { PageEditor } from '../../../../../components/PageEditor';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
 import type { PageHistoryEntry, SavedRevision } from '../../../../../lib/content-admin';
 import { alternateTemplates, contentRights, customFields } from '../../../../../lib/content-admin-read';
+import { keepOpen } from '../../../../../lib/keep-open';
 import { partReader, type Part } from '../../../../../lib/part-read';
 import { storeClock } from '../../../../../lib/store-clock';
 import type { PageDto, PageSeoDto, ProductTranslationsDto } from '../../../../../lib/types';
 import { isNoAnswer } from '../../../../../lib/unreachable';
 
-export default async function PageDetail({
+export default keepOpen(async function PageDetail({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -77,4 +78,4 @@ export default async function PageDetail({
       />
     );
   }
-}
+});

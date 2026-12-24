@@ -6,6 +6,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { afterEach, test } from 'node:test';
 
 import { act, api, asked, element, mount, navigations, one, refuse, source } from './mount.mjs';
@@ -64,4 +65,82 @@ test('a section the store really does not have still leads to General', async ()
     await assert.rejects(page({ params: Promise.resolve({ handle: 'shop', section: [section] }) }), (error) =>
       error.redirectTo === '/store/shop/settings/general');
   }
+});
+
+const page = () => source('app/store/[handle]/settings/[[...section]]/page.tsx').default;
+const open = (...section) => page()({ params: Promise.resolve({ handle: 'shop', section }) });
+/** Everything answers but the paths named. */
+const world = (rights, silent, modules = []) => api(({ path }) => {
+  if (path === '/auth/session') return { ...SESSION, permissions: rights };
+  if (silent.includes(path)) throw NO_ANSWER[503]();
+  if (path === '/platform/module-access') return modules;
+  if (path === '/auth/organization') return { id: 'o1' };
+  if (path === '/auth/store-profile') throw refuse(403);
+  return [];
+});
+const without = (...gone) => permissions.filter((right) => !gone.includes(right));
+
+test('a section the session has closed is closed, whatever else got no answer (F19)', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const { closedSettings } = source('../../packages/contracts/src/index.ts');
+  for (const active of ['general', 'policies', 'custom_data', 'organization-account']) {
+    const gone = [...SETTINGS_NAV].find(({ id }) => id === active)?.permissions ?? permissions;
+    const rights = without(...gone);
+    assert.ok(closedSettings(rights).includes(active), active);
+    for (const silent of [['/auth/store-profile'], ['/platform/module-access'], ['/auth/store-profile', '/platform/settings', '/platform/module-access']]) {
+      world(rights, silent);
+      await assert.rejects(open(active), (error) => /^\/store\/shop/.test(error.redirectTo) && !error.redirectTo.endsWith(`/${active}`), `${active} ${silent}`);
+    }
+  }
+});
+
+test('a module the list says is off is off, and an unread list says nothing', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  world(permissions, ['/auth/store-profile'], SETTINGS_NAV.find(({ id }) => id === 'checkout').modules.map((id) => ({ id, available: false })));
+  await assert.rejects(open('checkout'), (error) => error.redirectTo === '/store/shop/settings/general');
+  world(permissions, ['/platform/module-access']);
+  assert.equal((await open('checkout')).type, source('components/KeepScreen.tsx').KeepScreen);
+});
+
+test('a right to change that is gone counts, although another read got no answer', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const silent = ['/payments/payment-methods'];
+  const on = SETTINGS_NAV.flatMap(({ modules = [] }) => modules.map((id) => ({ id, available: true })));
+  world([...permissions, 'content.publish'], [], on);
+  const whole = await open('policies');
+  assert.ok(whole.props.screen);
+  world([...permissions, 'content.publish'], silent, on);
+  const partly = await open('policies');
+  world(without('content.publish'), silent, on);
+  const less = await open('policies');
+
+  // The screens by name; what they draw is not the question here.
+  const name = (props, label) => ({ ...props, ...(props.screen ? { screen: label } : { instead: label }) });
+  const { KeepScreen } = source('components/KeepScreen.tsx');
+  const React = createRequire(import.meta.url)('react');
+  let redraw;
+  function Open() {
+    const [props, setProps] = React.useState(name(whole.props, 'whole'));
+    redraw = (next) => act(() => setProps(next));
+    return element(KeepScreen, props);
+  }
+  leave = await mount(element(Open));
+  const shown = () => document.body.textContent;
+  await redraw(name(partly.props, 'partly'));
+  assert.match(shown(), /whole/, 'the same rights: the open screen stays');
+  await redraw(name(less.props, 'less'));
+  assert.match(shown(), /less/);
+  assert.doesNotMatch(shown(), /whole/);
+});
+
+test('importing entries: the right is asked before the rest', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  api(({ path }) => {
+    if (path === '/auth/session') return { ...SESSION, permissions: without('content.manage') };
+    throw NO_ANSWER[503]();
+  });
+  const drawn = await source('app/store/[handle]/content/metaobjects/[id]/entries/import/page.tsx').default({
+    params: Promise.resolve({ handle: 'shop', id: 't1' }),
+  });
+  assert.equal(drawn.props.screen?.props.message, 'error.code.forbidden');
 });

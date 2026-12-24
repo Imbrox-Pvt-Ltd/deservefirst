@@ -10,18 +10,19 @@
 
 import { publicContact } from '@deservefirst/config';
 import { usableTimeZone } from '@deservefirst/contracts';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { signInUrl, storePickerUrl } from '../../../lib/auth-entry';
+import { ENTERED_COOKIE, signInUrl, storePickerUrl } from '../../../lib/auth-entry';
 import { languageNames } from '../../../lib/local-choices';
-import { storeEntryDecision } from '../../../lib/store-entry';
+import { elsewhereIn, isOpening } from '../../../lib/store-elsewhere';
 import type { ReactNode } from 'react';
 
 import { AdminShell } from '../../../components/AdminShell';
 import { LanguageNames } from '../../../components/LanguageNames';
 import { DraftsOf } from '../../../components/platform/DeviceDraft';
 import { StoreTime } from '../../../components/StoreTime';
+import { EnterAgain, StoreNotOpened } from '../../../components/EnterAgain';
 import { KeepScreen } from '../../../components/KeepScreen';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { StoreSuspended } from '../../../components/platform/StoreSuspended';
@@ -86,14 +87,21 @@ export default async function StoreLayout({
    * The cure is to go through the door rather than around it. `/enter/{handle}`
    * is the one place that can reissue the scoped session cookie, and it carries
    * the merchant back to the page they asked for.
+   *
+   * A page that is already open is left as it is and says so: something may be
+   * typed in it, and a redirect inside an open page never arrives (F20).
    */
-  const entry = storeEntryDecision({
-    sessionStoreId: session.storeId,
-    storeId: store.id,
-    handle,
-    path: (await headers()).get('x-df-path'),
-  });
-  if (entry.kind === 'enter') redirect(entry.url);
+  const elsewhere = elsewhereIn(session, (await headers()).get('x-df-path') ?? `/store/${handle}`);
+  if (elsewhere) {
+    if (!(await isOpening())) {
+      return <KeepScreen instead={<EnterAgain to={elsewhere.enter} />} elsewhere={{ id: elsewhere.id, name: elsewhere.name }} />;
+    }
+    // Entered a moment ago and still not in it: asking again would go round and round.
+    if ((await cookies()).get(ENTERED_COOKIE)?.value === store.id) {
+      return <StoreNotOpened name={store.name} to={elsewhere.enter} />;
+    }
+    redirect(elsewhere.enter);
+  }
 
   let navigation: StoreNavigation = { contributed: [], access: [] };
   let navigationUnread = false;

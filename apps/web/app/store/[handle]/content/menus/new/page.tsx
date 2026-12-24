@@ -8,9 +8,10 @@ import { KeepScreen } from '../../../../../../components/KeepScreen';
 import { SessionUnreadable } from '../../../../../../components/SessionUnreadable';
 import { MenuEditor } from '../../../../../../components/MenuEditor';
 import { contentRightsFrom, rightsOver } from '../../../../../../lib/content-admin';
+import { keepOpen } from '../../../../../../lib/keep-open';
 import { readSession } from '../../../../../../lib/stores';
 
-export default async function NewMenu({ params }: { params: Promise<{ handle: string }> }) {
+export default keepOpen(async function NewMenu({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   const read = await readSession();
   if (read.kind === 'failed') return <KeepScreen instead={<SessionUnreadable error={read.error} />} />;
@@ -28,4 +29,4 @@ export default async function NewMenu({ params }: { params: Promise<{ handle: st
       }
     />
   );
-}
+});
