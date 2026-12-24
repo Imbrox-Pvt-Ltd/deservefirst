@@ -112,11 +112,13 @@ async function send<T>(address: string, upload: Sending): Promise<Answer<T>> {
 /** What became of an upload whose connection was cut. A question, so it may be asked again. */
 async function howItEnded<T>(address: string, id: string, upload: Sending): Promise<Answer<T>> {
   const until = Date.now() + ASK_MS;
+  // `/uploads/<store>`, whichever of the two upload addresses it was sent to.
+  const about = address.split('?')[0]!.split('/').slice(0, 3).join('/');
   while (Date.now() < until && !upload.signal?.aborted) {
     upload.onHeld?.(true);
     await new Promise((resolve) => setTimeout(resolve, ASK_EVERY_MS));
     try {
-      const response = await fetch(`${address.replace(/(\/theme)?(\?.*)?$/, '')}?sent=${id}`, {
+      const response = await fetch(`${about}?sent=${id}`, {
         cache: 'no-store',
         ...(upload.signal ? { signal: upload.signal } : {}),
       });

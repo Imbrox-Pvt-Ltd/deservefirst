@@ -110,11 +110,12 @@ test('one that did arrive is not sent twice: its answer is fetched', async (t) =
 });
 
 test('when nobody knows, it is not sent again and the person is told', async (t) => {
-  outcomes(t, { state: 'notKnown' }, { state: 'notKnown' });
+  const questions = outcomes(t, { state: 'notKnown' }, { state: 'notKnown' });
   answers = ['cut', 'cut'];
   assert.equal((await through(t, uploadFileBytes(upload()))).reason, 'files.upload.notKnown');
   assert.equal(sent, 1);
-  assert.equal((await through(t, uploadThemeArchive(upload()))).reason, 'themes.upload.notKnown');
+  assert.equal((await through(t, uploadThemeArchive(upload({ handle: 'theme' })))).reason, 'themes.upload.notKnown');
+  assert.match(questions[1], /^\/uploads\/theme\?sent=/);
   assert.equal(sent, 2);
 });
 
