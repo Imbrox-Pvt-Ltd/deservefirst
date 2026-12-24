@@ -462,11 +462,13 @@ export function BlogPostEditor({
               {translations ? (
                 <TranslationsEditorPanel
                   translations={translations}
+                  kindOf={(field) => (field === 'body' || field === 'excerpt' ? 'rich' : 'line')}
+                  revision={record?.version}
                   emptyKey="article.translations.none"
                   readOnly={!rights.manage}
                   labelFor={(field) => t(`article.field.${field}`)}
                   read={(locale) => attempt(() => readArticleTranslations(record!.id, locale))}
-                  save={(locale, values) => attempt(() => saveLongText(handle, 'translations', 'blog_posts', record!.id, locale, values))}
+                  save={(locale, values, revisions) => attempt(() => saveLongText(handle, 'translations', 'blog_posts', record!.id, locale, values, revisions))}
                 />
               ) : null}
             </BlockStack>

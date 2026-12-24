@@ -543,6 +543,16 @@ export function translatedData(
         translateRows('blog_posts_translations', rows, [...ARTICLE_FIELDS]),
       ) as unknown as readonly ArticleRow[],
 
+    newestArticles: async () =>
+      translateRows(
+        'blog_posts_translations',
+        (await data.newestArticles?.()) ?? [],
+        [...ARTICLE_FIELDS],
+      ),
+
+    allBlogs: async () =>
+      translateRows('blogs_translations', (await data.allBlogs?.()) ?? [], [...BLOG_FIELDS]),
+
     feedArticles: async (blogId, limit) =>
       translateRows(
         'blog_posts_translations',

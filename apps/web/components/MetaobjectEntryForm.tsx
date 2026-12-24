@@ -418,8 +418,8 @@ export function MetaobjectEntryForm({
                   labelFor={(name) => translated(name)?.name ?? t('article.field.handle')}
                   kindOf={(name) => KIND_OF_INPUT[translated(name)?.type ?? ''] ?? 'line'}
                   read={(locale) => attempt(() => readTranslations('metaobjects', record.id, locale))}
-                  save={(locale, values) =>
-                    attempt(() => saveLongText(handle, 'translations', 'metaobjects', record.id, locale, values))
+                  save={(locale, values, revisions) =>
+                    attempt(() => saveLongText(handle, 'translations', 'metaobjects', record.id, locale, values, revisions))
                   }
                 />
               ) : null}

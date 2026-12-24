@@ -432,11 +432,13 @@ export async function saveTranslations(
   id: string,
   locale: string,
   values: Record<string, string>,
+  revisions?: Record<string, string>,
 ): Promise<ContentResult<ProductTranslationsDto>> {
   try {
     const data = await send<ProductTranslationsDto>(`/content/${kind}/${id}/translations`, 'PATCH', {
       locale,
       values,
+      revisions,
     });
     return { ok: true, data };
   } catch (error) {

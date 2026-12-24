@@ -58,6 +58,8 @@ export interface RichTextImagePickerProps {
 
 export interface RichTextEditorProps {
   readonly label: string;
+  /** For a screen that already says it above. */
+  readonly labelHidden?: boolean;
   readonly value: string;
   readonly onChange: (next: string) => void;
   readonly disabled?: boolean;
@@ -79,7 +81,8 @@ type Pending = Partial<Record<Mark, boolean>> & Partial<Record<InlineStyle, stri
 const MARKS: readonly Mark[] = ['bold', 'italic', 'underline'];
 
 export function RichTextEditor({
-  label, value, onChange, disabled = false, helpText, error, renderImagePicker, renderVideoPicker,
+  label, labelHidden = false, value, onChange, disabled = false, helpText, error,
+  renderImagePicker, renderVideoPicker,
 }: RichTextEditorProps) {
   const t = useTranslate();
   const id = useId();
@@ -645,7 +648,7 @@ export function RichTextEditor({
 
   return (
     <BlockStack gap="100">
-      <span id={`${id}-label`} className="df-rte__label">{label}</span>
+      <span id={`${id}-label`} className={labelHidden ? 'df-visually-hidden' : 'df-rte__label'}>{label}</span>
 
       <div className={`df-rte${error ? ' df-rte--error' : ''}${disabled ? ' df-rte--disabled' : ''}`}>
         <Toolbar

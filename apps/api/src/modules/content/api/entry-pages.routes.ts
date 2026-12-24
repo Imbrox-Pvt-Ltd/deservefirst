@@ -36,7 +36,7 @@ export function entryPageRoutes(services: ContentServices): readonly RouteDefini
       path: '/metaobjects/:id/translations',
       ...entryPermissions,
       read: (_request, id, locale) => entryPages.entryTranslations(id, locale),
-      write: (request, id, locale, values) => entryPages.saveEntryTranslations(id, locale, values, entryActorOf(request)),
+      write: (request, id, locale, values, revisions) => entryPages.saveEntryTranslations(id, locale, values, entryActorOf(request), revisions),
     }),
     ...seoRoutes({
       path: '/metaobject-definitions/:id/seo',
@@ -49,7 +49,7 @@ export function entryPageRoutes(services: ContentServices): readonly RouteDefini
       path: '/metaobject-definitions/:id/translations',
       ...typePermissions,
       read: (_request, id, locale) => entryPages.typeTranslations(id, locale),
-      write: (request, id, locale, values) => entryPages.saveTypeTranslations(id, locale, values, entryActorOf(request)),
+      write: (request, id, locale, values, revisions) => entryPages.saveTypeTranslations(id, locale, values, entryActorOf(request), revisions),
     }),
   ];
 }

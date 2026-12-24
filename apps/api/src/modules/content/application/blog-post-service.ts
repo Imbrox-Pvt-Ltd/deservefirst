@@ -18,6 +18,7 @@ import type { ListRefinement } from '../../../core/list-engine';
 import { cleanTranslatedBody, cleanTranslatedHandle } from './body';
 import { eachOf, type BulkResult } from './bulk';
 import { NO_INDEX, type FieldIndex } from './content-type-ports';
+import { rememberHandle, type EarlierHandlesPort } from './earlier-handles';
 import { randomUUID } from 'node:crypto';
 
 import {
@@ -46,6 +47,7 @@ import {
   mayPublish,
   type PublishRight,
   type Reach,
+  type TranslationRevisions,
   type SeoFields,
   type SeoPort,
   type StoreLocalesPort,
@@ -156,6 +158,7 @@ export interface BlogPostExtras {
   readonly index?: FieldIndex;
   readonly toolkit?: Pick<ToolkitPorts, 'emit' | 'recordTimeline'>;
   readonly now?: () => Date;
+  readonly earlier?: EarlierHandlesPort;
 }
 
 /** A post with the parts that live beside its row. */
@@ -289,6 +292,7 @@ export class BlogPostService {
     locale: string,
     values: Readonly<Record<string, string>>,
     actor: Actor,
+    revisions?: TranslationRevisions,
   ): Promise<EntityTranslations> {
     const post = await this.get(id);
     assertMayChangeLive(actor, this.reach(post));
@@ -300,7 +304,7 @@ export class BlogPostService {
       ...cleanTranslatedBody(values),
       ...cleanTranslatedHandle(values),
       ...(values.excerpt === undefined ? {} : { excerpt: cleanExcerpt(values.excerpt) ?? '' }),
-    });
+    }, revisions);
     await this.emit(CONTENT_EVENTS.blogPostUpdated, updated(post, post, this.isLive(post)));
 
     const was = before.handle?.value?.trim() ?? '';
@@ -1030,6 +1034,12 @@ export class BlogPostService {
         .filter((field) => field !== 'body' && field !== 'excerpt')
         .map((field) => ({ field, from: before[field], to: after[field] })),
     );
+
+    if (before.handle !== after.handle || before.blogId !== after.blogId) {
+      await rememberHandle(this.extras.earlier, actor, {
+        kind: 'article', scope: before.blogId, was: before.handle, subjectId: after.id,
+      });
+    }
 
     const wasVisible = this.isLive(before);
     await this.emit(

@@ -700,12 +700,19 @@ export class SqlEntryRepository
   }
 
   async countHolding(definitionId: string, key: string): Promise<number> {
+    return this.holding(definitionId, key).count();
+  }
+
+  async countPublishedHolding(definitionId: string, key: string): Promise<number> {
+    return this.holding(definitionId, key).where('status', 'published').count();
+  }
+
+  private holding(definitionId: string, key: string) {
     return this.adapter
       .table(this.tableName)
       .where('definition_id', definitionId)
       .whereNull('deleted_at')
-      .whereCondition(jsonHas('values', key))
-      .count();
+      .whereCondition(jsonHas('values', key));
   }
 
   /** Deleted entries too: they are kept, and so is what they hold. The versions stay, for open editors. */
@@ -765,6 +772,7 @@ export * from './sql-seo.repository';
 export * from './sql-blog.repository';
 export * from './sql-blog-post-parts.repository';
 export * from './sql-entry-revisions.repository';
+export * from './sql-earlier-handles';
 export * from './sql-blog-addresses.repository';
 export * from './sql-comment.repository';
 export * from './comment-ip-hash';

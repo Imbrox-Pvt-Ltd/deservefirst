@@ -33,6 +33,11 @@ import { useTranslate } from '../i18n/provider';
 
 export interface AuthShellProps {
   readonly brandName: string;
+  /**
+   * Writes the name beside the mark. For a screen whose card does not say it,
+   * such as the first one after signing up.
+   */
+  readonly showName?: boolean;
   /** The heading inside the card — "Log in", "Create your account". */
   readonly title: string;
   /** One line under the heading. Optional: not every step needs explaining. */
@@ -61,6 +66,7 @@ const CARD_WIDTH = 480;
 
 export function AuthShell({
   brandName,
+  showName = false,
   title,
   subtitle,
   footer,
@@ -115,7 +121,7 @@ export function AuthShell({
           width: 64,
           height: 64,
           flexShrink: 0,
-          marginBottom: '40px',
+          marginBottom: showName ? '12px' : '40px',
           borderRadius: '16px',
           background: 'var(--df-brand)',
           color: 'var(--df-text-on-brand)',
@@ -129,6 +135,11 @@ export function AuthShell({
       >
         {brandName.trim().charAt(0).toUpperCase()}
       </span>
+      {showName ? (
+        <span aria-hidden className="df-auth__name">
+          {brandName}
+        </span>
+      ) : null}
 
       <div style={{ width: '100%', maxWidth: CARD_WIDTH }}>
         {/**

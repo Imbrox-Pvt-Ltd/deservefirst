@@ -74,6 +74,7 @@ export const FOLIO_SHIPPED = {
   'sections/featured-posts.liquid': [
     'b832aeca87a77354bd5e3d7da512f8c47bfa0cc3',
     '75921ce9f7e0d3b4a33a5e065876476f810a39d8',
+    '9193e73e599fe8f8ca27ffb7de764de97a37a1a5',
   ],
   'sections/footer.liquid': [
     'da17e5875387a405b38a5ae3d7588fb265d9b6ee',
@@ -83,6 +84,7 @@ export const FOLIO_SHIPPED = {
   'sections/header.liquid': [
     '91de9e4cbd522cf7aaff8309bb0ec1c8662e899d',
     '48c36cd0f8766a9398d09f42071c0f07d8c9510b',
+    '532b53d185485d20b84aa5719df29685a9792536',
   ],
   'sections/image-with-text.liquid': [
     '169dded553f0defe25280dd8c7748d25b3230f23',
@@ -143,6 +145,7 @@ export const FOLIO_SHIPPED = {
   ],
   'snippets/site-menu.liquid': [
     'aaca486e1f36d98528b3577bd79397422d5df7dd',
+    'c976501c1650363b63b2ba9fba55c75b3cf9453e',
   ],
   'templates/index.json': [
     'f4119cf678b06ef2728c2d5edbc3049328e7ccb3',

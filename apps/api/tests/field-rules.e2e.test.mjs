@@ -128,7 +128,7 @@ test('fields of every kind', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`
     const keep = type.fields.filter(({ key }) => key !== 'color');
     const path = `/content/metaobject-definitions/${type.id}`;
     await ok('PATCH', path, { version: type.version, fields: keep });
-    assert.deepEqual(await ok('GET', `${path}/hidden-fields`), [{ key: 'color', name: 'color', type: 'color', records: 1 }]);
+    assert.deepEqual(await ok('GET', `${path}/hidden-fields`), [{ key: 'color', name: 'color', type: 'color', records: 1, published: 0 }]);
     await refused(['DELETE', `${path}/hidden-fields/color?records=2`], 'records');
     await refused(['DELETE', `${path}/hidden-fields/color`], 'records');
     await refused(['DELETE', `${path}/hidden-fields/name?records=1`], null, 404);
