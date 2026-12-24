@@ -52,6 +52,15 @@ export const permissionLabel = (
   permission: { readonly key: string; readonly label: string },
 ): string => wordsFor(t, `permission.${permission.key}`, permission.label);
 
+/** What an app may reach, by the key it asks for. */
+export const scopeWords = (
+  t: Translate,
+  scope: { readonly key: string; readonly label: string; readonly description: string },
+) => ({
+  label: wordsFor(t, `appScope.${scope.key}.label`, scope.label),
+  description: wordsFor(t, `appScope.${scope.key}.description`, scope.description),
+});
+
 /** Built-in roles are ours to name. One an organisation wrote keeps its name. */
 export const roleName = (
   t: Translate,

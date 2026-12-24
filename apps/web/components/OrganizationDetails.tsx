@@ -49,6 +49,7 @@ import { StoreTime } from './StoreTime';
 import { permissionLabel, roleName as shownRole } from '../lib/declared-words';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
+import { useRefusalFocus } from './use-refusal-focus';
 
 /** A role this organisation can hand out. */
 export interface RoleDto {
@@ -133,6 +134,7 @@ export function OrganizationDetails({
   const [entityTax, setEntityTax] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useFormWork(setError);
+  const reason = useRefusalFocus(error, pending);
   const [roleName, setRoleName] = useState('');
   const [rolePermissions, setRolePermissions] = useState<readonly string[]>([]);
 
@@ -214,9 +216,11 @@ export function OrganizationDetails({
     >
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title={t('organization.error.title')} onDismiss={() => setError(null)}>
-            <Text as="p">{error}</Text>
-          </Banner>
+          <div ref={reason} tabIndex={-1} style={{ outline: 'none' }}>
+            <Banner tone="critical" title={t('organization.error.title')} onDismiss={() => setError(null)}>
+              <Text as="p">{error}</Text>
+            </Banner>
+          </div>
         ) : null}
 
         <Card>
