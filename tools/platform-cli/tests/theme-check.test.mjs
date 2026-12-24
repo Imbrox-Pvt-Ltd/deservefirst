@@ -41,6 +41,25 @@ test('a file with a syntax error is named with its line, and counts as an error'
   assert.doesNotMatch(text, /Nothing here will break/);
 });
 
+test('an unknown filter, an unknown tag and a missing snippet count as errors, each with its line', async () => {
+  const broken = join(folder, 'snippets/broken.liquid');
+  for (const [source, reason] of [
+    ['{{ x | sparkle }}', 'undefined filter "sparkle"'],
+    ['{% twinkle %}', 'unknown tag "twinkle"'],
+    ["{% render 'not-there' %}", 'snippets/not-there.liquid is missing'],
+  ]) {
+    writeFileSync(broken, `<p>One</p>\n${source}\n`);
+    const { result, text } = await check();
+    assert.equal(result.errors, 1, text);
+    assert.ok(text.includes(`snippets/broken.liquid:2  ${reason}`), text);
+    assert.doesNotMatch(text, /Nothing here will break|This theme will run/);
+  }
+  rmSync(broken);
+  const { result, text } = await check();
+  assert.equal(result.errors, 0);
+  assert.match(text, /Nothing here will break/);
+});
+
 test('a theme with comments in its JSON is read, and another mistake is counted from the top of the file', async () => {
   rmSync(join(folder, 'snippets/broken.liquid'), { force: true });
   const comment = '/*\n * Written by an editor.\n */\n';
