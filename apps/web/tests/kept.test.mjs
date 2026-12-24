@@ -166,3 +166,24 @@ test('uploads: nothing for a made-up session, and an outcome only for whoever st
   delete sessions.ann;
   assert.equal((await ask()).status, 401);
 });
+
+test('uploads: a refused file is read all the same, so that the connection can be used again', async () => {
+  const { passUpload } = source('lib/pass-upload.ts');
+  /** What was read of a file of so many megabytes, by the time nothing more is. */
+  const read = async (megabytes) => {
+    let taken = 0;
+    const body = new ReadableStream({
+      pull(to) {
+        if (taken === megabytes) return to.close();
+        taken += 1;
+        to.enqueue(new Uint8Array(1024 * 1024));
+      },
+    });
+    const sent = new Request('http://admin.test/uploads/shop', { method: 'POST', body, duplex: 'half' });
+    assert.equal((await passUpload(sent, 'shop', 'POST', '/files/uploads')).status, 403);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    return taken;
+  };
+  assert.equal(await read(3), 3);
+  assert.ok((await read(500)) < 40, 'but nobody makes this process read without end');
+});

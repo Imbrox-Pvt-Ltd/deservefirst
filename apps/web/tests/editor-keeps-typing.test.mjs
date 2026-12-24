@@ -130,6 +130,7 @@ for (const kind of ['post', 'page', 'entry']) {
     await type('Saved');
     await save();
     assert.ok(said().includes('cms.outOfDate.title'), said());
+    if (kind === 'page') assert.equal(toasts.at(-1), 'cms.saved.page');
     await type('Typed since');
     assert.equal(title().value, 'Typed since');
 

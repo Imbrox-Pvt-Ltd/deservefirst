@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { PROLOGUE_MAX, detectType, isHeic, nameForType } from '../../../../dist/modules/files/domain/index.js';
+import { PROLOGUE_MAX, detectType, isHeic, nameForType, servingHeaders } from '../../../../dist/modules/files/domain/index.js';
 
 const box = (brand, rest = '') => Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from(`ftyp${brand}\0\0\0\0${rest}`, 'latin1')]);
 
@@ -122,4 +122,10 @@ test('a name is given the extension its bytes earn, and keeps one it has', () =>
   assert.equal(nameForType('photo.JPEG', 'image/jpeg'), 'photo.JPEG');
   assert.equal(nameForType('report.v2', 'application/pdf'), 'report.v2.pdf');
   assert.equal(nameForType('../../x/logo', 'image/png'), 'logo.png');
+});
+
+test('a file asked for as a download is one, though a browser could show it', () => {
+  const input = { key: '0f8fad5b-d9cb-469f-a165-70867728950e-tea.png', contentType: 'image/png', version: 'v', requestedVersion: 'v' };
+  assert.equal(servingHeaders(input)['Content-Disposition'], 'inline; filename="tea.png"');
+  assert.equal(servingHeaders({ ...input, download: true })['Content-Disposition'], 'attachment; filename="tea.png"');
 });

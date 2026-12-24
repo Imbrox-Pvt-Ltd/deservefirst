@@ -190,7 +190,10 @@ export function filesController(services: FilesServices): ModuleController {
       permission: 'files.read',
       handle: async (request: RouteRequest) =>
         request.query.has('folder')
-          ? services.folderServiceFor(request.storeId).open(folderFrom(request.query.get('folder')), pageFrom(request.query))
+          ? services.folderServiceFor(request.storeId).open(folderFrom(request.query.get('folder')), {
+              ...pageFrom(request.query),
+              only: filterFrom(new URLSearchParams({ kind: request.query.get('only') ?? '' })).kind,
+            })
           : services.fileServiceFor(request.storeId).page(pageFrom(request.query)),
     },
 

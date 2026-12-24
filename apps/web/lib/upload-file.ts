@@ -26,6 +26,8 @@ export interface UploadRequest {
   readonly file: File;
   /** Puts these bytes in place of an existing file instead of adding one. */
   readonly replaces?: { readonly id: string; readonly version: number };
+  /** The folder a new file goes into. */
+  readonly folder?: string;
   /** 0 to 1. At 1 the bytes have left and the server is checking them. */
   readonly onProgress?: (fraction: number) => void;
   /** True while the server has asked for a pause, false when it is over. */
@@ -46,6 +48,7 @@ const ASK_MS = 12 * 60 * 1000;
 
 export function uploadFileBytes(upload: UploadRequest): Promise<MediaResult<FileDto>> {
   const search = new URLSearchParams({ name: upload.file.name });
+  if (upload.folder) search.set('folder', upload.folder);
   if (upload.replaces) {
     search.set('replaces', upload.replaces.id);
     search.set('version', String(upload.replaces.version));

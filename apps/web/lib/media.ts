@@ -14,6 +14,7 @@ import {
   type StoreModuleAccess,
 } from '@deservefirst/contracts';
 
+import type { FolderDto } from './file-folders';
 import type { FileDto } from './types';
 
 export const USAGE_KINDS = [
@@ -40,6 +41,10 @@ export interface FilePageDto {
   readonly total: number;
   readonly page: number;
   readonly pageSize: number;
+  /** The folders in the open one, or those a search found. */
+  readonly folders: readonly FolderDto[];
+  /** From the library down to the open folder. */
+  readonly path: readonly { readonly id: string; readonly name: string }[];
 }
 
 export interface FileLimitsDto {
@@ -89,6 +94,22 @@ export const SIZES = {
 
 export const KINDS = ['image', 'video', 'document'] as const;
 export const SORTS = ['newest', 'oldest', 'name', 'name-desc', 'largest', 'smallest'] as const;
+/** What files can be sorted by, with each direction's own word in an address. */
+export const SORT_FIELDS = [
+  { id: 'date', asc: 'oldest', desc: 'newest' },
+  { id: 'name', asc: 'name', desc: 'name-desc' },
+  { id: 'size', asc: 'smallest', desc: 'largest' },
+] as const;
+type Sort = (typeof SORTS)[number];
+
+export function sortParts(sort: Sort): { readonly selected: string; readonly direction: 'asc' | 'desc' } {
+  const field = SORT_FIELDS.find(({ asc, desc }) => asc === sort || desc === sort)!;
+  return { selected: field.id, direction: field.asc === sort ? 'asc' : 'desc' };
+}
+
+export const sortOf = (id: string, direction: 'asc' | 'desc'): Sort =>
+  (SORT_FIELDS.find((field) => field.id === id) ?? SORT_FIELDS[0])[direction];
+
 export const USED_IN = ['any', 'none', 'post', 'page', 'product', 'collection', 'theme'] as const;
 
 /** Whose content each choice is about. The rest are the library's own. */
@@ -110,6 +131,10 @@ export const ALTS = ['present', 'missing'] as const;
 
 export interface LibraryView {
   readonly status: 'ready' | 'archived';
+  /** The open folder, or '' for the library itself. */
+  readonly folder: string;
+  /** The person's own view these filters came from, or ''. */
+  readonly ownView: string;
   readonly query: string;
   readonly kind: (typeof KINDS)[number] | '';
   readonly size: keyof typeof SIZES | '';
@@ -127,6 +152,8 @@ export function viewFrom(params: Readonly<Record<string, string | string[] | und
     allowed.find((value) => value === text(name)) ?? '';
   return {
     status: text('status') === 'archived' ? 'archived' : 'ready',
+    folder: /^[\w-]{1,64}$/.test(text('folder')) ? text('folder') : '',
+    ownView: /^[\w-]{1,64}$/.test(text('view')) ? text('view') : '',
     query: text('query').trim(),
     kind: one('kind', KINDS),
     size: one('size', Object.keys(SIZES) as (keyof typeof SIZES)[]),
@@ -142,9 +169,10 @@ export function viewFrom(params: Readonly<Record<string, string | string[] | und
 export function searchOf(view: LibraryView): string {
   const search = new URLSearchParams();
   if (view.status !== 'ready') search.set('status', view.status);
-  for (const name of ['query', 'kind', 'size', 'usedIn', 'alt'] as const) {
+  for (const name of ['folder', 'query', 'kind', 'size', 'usedIn', 'alt'] as const) {
     if (view[name]) search.set(name, view[name]);
   }
+  if (view.ownView) search.set('view', view.ownView);
   if (view.sort !== 'newest') search.set('sort', view.sort);
   if (view.layout !== 'list') search.set('layout', view.layout);
   if (view.page > 1) search.set('page', String(view.page));
@@ -152,14 +180,21 @@ export function searchOf(view: LibraryView): string {
 }
 
 /** The API's query for a view. */
-export function apiSearchOf(view: LibraryView, pageSize?: number): string {
-  const search = new URLSearchParams({ status: view.status, sort: view.sort, page: String(view.page) });
+export function apiSearchOf(view: LibraryView, pageSize?: number, only?: LibraryView['kind']): string {
+  const search = new URLSearchParams({
+    folder: view.folder || 'root',
+    status: view.status,
+    sort: view.sort,
+    page: String(view.page),
+  });
   for (const name of ['query', 'kind', 'usedIn', 'alt'] as const) {
     if (view[name]) search.set(name, view[name]);
   }
   if (view.size) {
     for (const [name, value] of Object.entries(SIZES[view.size])) search.set(name, String(value));
   }
+  // What a picker is for limits the files and is no search, so the folders stay.
+  if (only) search.set('only', only);
   if (pageSize) search.set('pageSize', String(pageSize));
   return search.toString();
 }
@@ -208,6 +243,10 @@ export function sizeText(bytes: number, locale: string): string {
 /** The form of a word that agrees with a size as it is written. */
 export const sizePlural = (bytes: number, locale: string) => pluralOf(measured(bytes).value, locale);
 
+/** A type as people say it: `image/svg+xml` is SVG. */
+export const formatOf = (mimeType: string): string =>
+  mimeType.replace(/^.*\//, '').replace(/\+.*$/, '').replace('quicktime', 'mov').replace('mpeg', 'mp3').replace('plain', 'txt').toUpperCase();
+
 /** Formats a browser draws that the server can also make a smaller copy of. */
 export const isRaster = (mimeType: string) => /^image\/(png|jpeg|gif|webp)$/.test(mimeType);
 export const isPicture = (mimeType: string) => mimeType.startsWith('image/');
@@ -222,6 +261,10 @@ export function thumbnailOf(file: { url: string; mimeType: string }, width: numb
   if (!isRaster(file.mimeType)) return file.url;
   return `${file.url}${file.url.includes('?') ? '&' : '?'}width=${width}`;
 }
+
+/** The file itself, to keep: the server names it an attachment, so the page stays. */
+export const downloadOf = ({ url }: { url: string }): string =>
+  `${url}${url.includes('?') ? '&' : '?'}download=1`;
 
 /** Whether a type matches an `accept` list such as `image/*` or `image/png,application/pdf`. */
 export function isAccepted(mimeType: string, accept: string | undefined): boolean {

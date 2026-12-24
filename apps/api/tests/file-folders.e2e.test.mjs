@@ -73,6 +73,11 @@ describe('folders of the library', { skip: !OWN_API_WANTED, concurrency: 1 }, ()
     const shown = root.folders.find(({ id }) => id === top.id);
     assert.deepEqual([shown.files, shown.folders], [0, 1]);
     assert.ok(!ids(root.folders).includes(inner.id));
+    // A picker of one kind limits the files and is no search: the folders stay to be opened.
+    const pictures = await open(null, '&only=image');
+    assert.ok(ids(pictures.folders).includes(top.id) && ids(pictures.items).includes(beside.id) && !ids(pictures.items).includes(picture.id));
+    const documents = await open(null, '&only=document');
+    assert.ok(ids(documents.folders).includes(top.id) && !ids(documents.items).includes(beside.id));
     // Asked without a folder, the library is whole, as it always was.
     assert.ok(ids((await ok(owner('GET', '/files/library'))).items).includes(picture.id));
 

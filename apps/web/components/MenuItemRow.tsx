@@ -140,9 +140,13 @@ export function MenuItemRow({
           <Button variant="tertiary" size="slim" onClick={onEdit}>
             {t('menu.item.edit')}
           </Button>
-          <Button variant="tertiary" size="slim" onClick={onRemove}>
-            {t('variants.remove')}
-          </Button>
+          <Button
+            variant="tertiary"
+            size="slim"
+            icon="delete"
+            accessibilityLabel={t('menu.item.remove.named', { title: name })}
+            onClick={onRemove}
+          />
         </div>
       ) : null}
     </li>

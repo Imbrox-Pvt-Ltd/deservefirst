@@ -55,6 +55,9 @@ test('files are counted, moved and deleted by the folder they are in', { skip },
   const page = await folders.open(inner.id, {});
   assert.deepEqual([page.items.map(({ id }) => id), page.path.map(({ name }) => name)], [['f1'], ['Top', 'Inner']]);
   assert.deepEqual((await folders.open(null, {})).items.map(({ id }) => id), ['f2']);
+  // What a picker takes limits the files and leaves the folders; a filter is a search, and hides them.
+  const shown = async (query) => { const { items, folders: at } = await folders.open(null, query); return [items.length, at.map(({ name }) => name)]; };
+  assert.deepEqual([await shown({ only: 'image' }), await shown({ only: 'document' }), await shown({ kind: 'image' })], [[1, ['Top']], [0, ['Top']], [2, []]]);
   assert.deepEqual((await folders.all()).map(({ name, files, folders: below }) => [name, files, below]), [['Inner', 1, 0], ['Top', 0, 1]]);
   assert.deepEqual(await foldersOf('two').all(), []);
   await assert.rejects(folders.move({ fileIds: [], folderIds: [top.id], to: inner.id }), { reason: 'files.folder.error.inside' });

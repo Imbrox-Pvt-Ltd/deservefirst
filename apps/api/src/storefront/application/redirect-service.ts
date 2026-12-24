@@ -140,14 +140,16 @@ export class RedirectService {
   }
 
   /**
-   * Every rule as a file the import reads back.
+   * Every rule, or the ones named, as a file the import reads back.
    *
    * Every field is quoted. A path always starts with `/`, which is what keeps a
    * spreadsheet from reading one as a formula; a hand-written row that does not
    * is prefixed so it cannot be.
    */
-  async exportCsv(): Promise<string> {
-    const rows = (await this.redirects.list()).map((rule) => `${csvCell(rule.from)},${csvCell(rule.to)}`);
+  async exportCsv(ids?: readonly string[]): Promise<string> {
+    const wanted = ids ? new Set(ids) : null;
+    const rules = (await this.redirects.list()).filter((rule) => !wanted || wanted.has(rule.id));
+    const rows = rules.map((rule) => `${csvCell(rule.from)},${csvCell(rule.to)}`);
     return `${['Redirect from,Redirect to', ...rows].join('\r\n')}\r\n`;
   }
 
@@ -269,7 +271,11 @@ export class RedirectService {
    * a loop, another host, a duplicate source, the home page — so a rule that
    * fails here fails for a reason the merchant would have seen anyway.
    */
-  async importCsv(text: string): Promise<RedirectImportReport> {
+  async importCsv(
+    text: string,
+    /** Says what the file would do and writes nothing, for the review before it. */
+    { check = false }: { readonly check?: boolean } = {},
+  ): Promise<RedirectImportReport> {
     const { headers, rows } = parseCsv(text);
     if (rows.length === 0) throw new RedirectRefused('invalid', 'redirect.import.noRows', {}, 'csv');
 
@@ -313,6 +319,8 @@ export class RedirectService {
     }
 
     const results: RedirectImportRow[] = [];
+    /** Sources this file has already named: by its second row, the rule is there. */
+    const named = new Set<string>();
     for (const [index, row] of rows.entries()) {
       const line = index + 2;
       const from = column(row, ['from', 'oldpath', 'oldurl', 'redirectfrom', 'path']);
@@ -321,10 +329,13 @@ export class RedirectService {
       try {
         // A map is imported again after it is corrected, so a source that is
         // already here takes the file's target.
-        const existing = await this.redirects.findByPath(normaliseRedirectPath(from));
-        if (existing) await this.update(existing.id, { from, to });
+        const source = normaliseRedirectPath(from);
+        const existing = await this.redirects.findByPath(source);
+        if (check) await this.checked({ from, to }, existing?.id);
+        else if (existing) await this.update(existing.id, { from, to });
         else await this.create({ from, to });
-        results.push({ line, from, to, status: existing ? 'updated' : 'created' });
+        results.push({ line, from, to, status: existing || (check && named.has(source)) ? 'updated' : 'created' });
+        named.add(source);
       } catch (error) {
         /**
          * A refused ROW carries the same key a refused form does.

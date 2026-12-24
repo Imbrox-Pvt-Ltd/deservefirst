@@ -13,6 +13,8 @@ import {
 } from '../../../../components/RedirectList';
 import { apiFetch, refusal, withSearch, withTotal } from '../../../../lib/api';
 import { keepOpen } from '../../../../lib/keep-open';
+import { addedSince, addedWithinFrom } from '../../../../lib/redirects';
+import { ownViews, viewActions } from '../../../../lib/saved-views';
 import { listQueryFrom } from '../../../../lib/stores';
 
 export default keepOpen(async function RedirectsPage({
@@ -23,7 +25,14 @@ export default keepOpen(async function RedirectsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle } = await params;
-  const query = listQueryFrom(await searchParams);
+  const views = await ownViews('redirects');
+  const query = listQueryFrom(await searchParams, views);
+  const viewId = query.get('savedViewId') ?? '';
+  query.delete('savedViewId');
+  const search = query.get('query') ?? '';
+  const added = addedWithinFrom(query.get('added'));
+  query.delete('added');
+  if (added) query.set('query', `${search} createdAt:>=${addedSince(added, new Date())}`.trim());
   // Newest first: the rule a merchant is looking for is almost always the one
   // that appeared because of what they just did.
   if (!query.has('order')) query.set('order', 'createdAt desc');
@@ -58,7 +67,11 @@ export default keepOpen(async function RedirectsPage({
         handle={handle}
         redirects={response.data}
         stale={stale?.data ?? []}
-        query={query.get('query') ?? ''}
+        query={search}
+        added={added}
+        views={views}
+        viewId={viewId}
+        viewActions={viewActions('redirects')}
         pageInfo={response.meta.pagination ?? undefined}
       />
     );

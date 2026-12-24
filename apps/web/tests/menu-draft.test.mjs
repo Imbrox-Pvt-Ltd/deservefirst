@@ -22,7 +22,7 @@ let here;
 let leave;
 beforeEach(() => {
   here = device();
-  api(({ body }) => ({ ...MENU, ...body, version: 2 }));
+  api(({ path, body }) => (path.startsWith('/content/menu_link_') ? [] : { ...MENU, ...body, version: 2 }));
 });
 afterEach(async () => { await leave?.(); leave = null; });
 
@@ -97,4 +97,17 @@ test('discarding deletes it, and somebody who may only read is offered no way ba
   await open(MENU, { canManage: false });
   assert.match(text(), /unsaved\.device\.locked/);
   assert.equal(button('unsaved.device.restore').length, 0);
+});
+
+test('a new menu nobody answered for: look in the list, and try again from the message', async () => {
+  const made = { ...MENU, id: 'm2', title: 'Side', handle: 'side', items: [] };
+  api(({ method }) => { if (method === 'POST') throw new TypeError('fetch failed'); return []; });
+  await open(null);
+  await act(() => field('menu.field.menuTitle').onChange('Side'));
+  await act(() => one('ContextualSaveBar').saveAction.onAction());
+  assert.match(text(), /cms\.create\.notKnown/);
+  api(() => made);
+  await act(() => button('cms.tryAgain')[0].onClick());
+  assert.doesNotMatch(text(), /cms\.create\.notKnown/);
+  assert.equal(asked.findLast(({ method }) => method === 'POST').body.title, 'Side');
 });

@@ -1863,7 +1863,6 @@ test('a title that says what a body already says shares its key', () => {
 
   assert.ok(banners.has('state.saveFailed'), 'the save banner must reuse the state key');
   assert.ok(banners.has('state.actionFailed'), 'and so must the generic one');
-  assert.ok(banners.has('state.saved'), 'and the success one');
   assert.ok(!banners.has('banner.saveFailed'), 'a parallel title vocabulary is the defect, not the fix');
 
   // Every key any title asks for exists in both catalogues.

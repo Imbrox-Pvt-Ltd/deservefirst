@@ -81,7 +81,7 @@ const forms = {
   redirects: {
     file: 'RedirectList', props: { redirects: [] },
     before: () => press('redirect.form.submit'),
-    field: 'redirect.form.from', also: 'redirect.form.to', save: 'redirect.form.submit', actions: 'redirects',
+    field: 'redirect.form.from', also: 'redirect.form.to', save: 'redirect.edit.submit', actions: 'redirects',
   },
 };
 
