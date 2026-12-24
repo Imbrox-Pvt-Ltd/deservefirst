@@ -1,0 +1,194 @@
+# CMS release: the measure for look and structure
+
+Role `lead`, 25 December 2026. Companion of [REFERENCE.md](REFERENCE.md) (behaviour, limits, permissions) and of
+`PLAN/01-reference-url-and-screen-map.md` (addresses, Spring '26 screens). Facts that stand there are not repeated.
+"SC" is the reference platform. Its name appears only inside source addresses.
+
+## 1. Which look is the measure
+
+**The look SC began to roll out on 15 September 2026.** VERIFIED [cl-new-look] [blog-new-look]. Reasons: the owner asked
+for the current admin; the change covers every page; it arrives in every store without a choice.
+The Spring '26 captures (`out/screenshots`, `PLAN/01`, `REQUIREMENT/STORE-*`) show the look **before** it. They stay
+evidence for structure, order, labels and flows, never for the frame, colours, button shape or type.
+
+| Mark | Meaning |
+|---|---|
+| VERIFIED [key] | read on the linked public page |
+| VERIFIED-PICTURE [key] | seen in a picture SC published of the new look. Sizes are measured in it, on the assumption that the drawn window is 1440 px wide, so give or take 1-2 px |
+| VERIFIED-CAPTURE | seen in our Spring '26 capture, older look |
+| UNVERIFIED | no public source. We follow the general pattern in this file. Never fail a screen on such a line alone |
+
+Limits. Nobody opened a live SC admin. The published pictures show an empty product list, an order record, a picture
+editor and the open and closed navigation. **There is no picture of a filled list, a settings page, the blog editor,
+themes or a phone in the new look**, so for these the measure is the public component documentation plus the help pages.
+Nobody may write "exact" about them.
+
+What stays ours: brand colours and marks, icons, words that SC does not have, and everything under "additions to keep"
+in REFERENCE.md section 15. SC's assistant has no counterpart here, so its floating bar is left out, not imitated.
+
+## 2. Frame and navigation
+
+| # | Fact | Mark |
+|---|---|---|
+| N1 | No top bar. Search, alerts and store picker are in the side navigation, which can be collapsed | VERIFIED [cl-new-look] |
+| N2 | The frame is near black; the page is a white sheet in it, with about 4 px of frame above, right and below it and about 18 px round corners | VERIFIED-PICTURE [blog-new-look] |
+| N3 | Order from the top: mark at left with the collapse button at right; search field; primary rows; heading "Channels" with its rows; heading "Apps" with its rows. At the bottom: Settings, then store picture and name with the alerts bell at right on the same row | VERIFIED-PICTURE. The help page still says "Sales channels" [admin-overview]; use "Sales channels" (written source) |
+| N4 | Open width about 224 px. Rows about 30 px high, 1 px apart, 13 px inset, about 10 px round corners; 13-14 px text, medium weight; thin outline icon at left | VERIFIED-PICTURE |
+| N5 | Selected row: slightly lighter fill, text white. Other rows grey-white. Count (open orders) as a small round badge at the right end of its row | VERIFIED-PICTURE |
+| N6 | Rows under a section open below the active section, without icons, indented to the parent's text, in a dimmer colour | VERIFIED-PICTURE |
+| N7 | Collapsed: about 54 px, icons only, thin lines instead of headings, search as an icon. At the bottom, from top: Settings, alerts, store picture | VERIFIED-PICTURE |
+| N8 | Order of primary rows. One picture has Home, Orders, Products, Customers, Growth, Discounts, Content, Markets, Finance, Analytics; two others show a shorter, different order. Keep ours (PLAN/01 3.4) | VERIFIED-PICTURE, contradictory |
+| N9 | Content children: Metaobjects, Files, Menus, Blog posts | VERIFIED-CAPTURE (this closes an UNVERIFIED line of REFERENCE.md) |
+| N10 | Search opens with Ctrl/Cmd+K. Results can be filtered by category; earlier searches can be cleared | VERIFIED [admin-overview] |
+| N11 | Alerts: bell with the number not yet seen; the list opens; one alert or all can be marked read | VERIFIED [admin-overview] |
+| N12 | Store picker: store name, recent stores, "View all" for a searchable list | VERIFIED [admin-overview] |
+| N13 | Whether the collapsed state is remembered; hover names on collapsed rows; the content of the store menu (account, log out) | UNVERIFIED. Ours: remember it, show names on hover and focus, keep account and log out in the store menu |
+| N14 | Phone browser: a bottom bar holds search; alerts and store picker are in the header of Home; Settings is reached through More | VERIFIED [admin-overview] [general]. Other entries of the bar UNVERIFIED |
+
+## 3. Page header
+
+| # | Fact | Mark |
+|---|---|---|
+| P1 | One slim row at the top of the sheet. Left: round white back button (28 px), icon of the section, name of the parent. Right: actions | VERIFIED-PICTURE |
+| P2 | Right side order: secondary actions (as one "More actions" menu when several), primary action, then "..." | VERIFIED [title-bar] |
+| P3 | Grouped icon buttons share one round white pill; previous/next record arrows are a pair in their own pill | VERIFIED-PICTURE |
+| P4 | **Record and settings pages**: large title in the page below the row, about 24-26 px, medium weight, tight letters; status badge beside it; a grey 14 px line under it | VERIFIED-PICTURE; VERIFIED [page] |
+| P5 | **Lists and wide pages**: no large title in the page; the title is in the slim row | VERIFIED [page] |
+| P6 | When the large title scrolls away, the row shows it | VERIFIED [page]. Size S3 for us |
+| P7 | One primary action per page | VERIFIED [page] |
+
+## 4. Surfaces, type, controls
+
+| # | Fact | Mark |
+|---|---|---|
+| S1 | Page is white and flat, with few containers | VERIFIED [blog-new-look] |
+| S2 | A top-level section has its **heading above its card**, on the page, not in the card; an explaining line under the heading, not a paragraph in the card; count beside the heading; status and actions at the right end of the heading row | VERIFIED [new-look-dev] [details] |
+| S3 | Card: white, hairline grey border, soft shadow, about 16 px round corners, 16 px inside; lists reach the card's edges | VERIFIED-PICTURE; VERIFIED [details] |
+| S4 | **Side column has no cards**: headings on the page, thin lines between groups | VERIFIED [new-look-dev]; VERIFIED-PICTURE. Heading colour: grey in the pictures, normal text colour since release candidate 1 of 1 October [rc1]. Use the normal colour |
+| S5 | Spacing on a 4 px grid; density does not change within a page | VERIFIED [layout] |
+| S6 | Type: 14 px body on 20 px lines; section heading about 16-17 px medium; weights lighter than before | VERIFIED-PICTURE |
+| S7 | Buttons are pills, about 28 px high. Primary near black with white text; secondary **grey fill without border**; destructive tinted red fill; tertiary without fill. In the page header, secondary buttons are white with a hairline border | VERIFIED [new-look-dev]; VERIFIED-PICTURE [title-bar] |
+| S8 | Labels: verb first, sentence case, no full stop. Destructive tone only for what is hard to undo | VERIFIED [button] |
+| S9 | Badge: small, about 20 px high, 6-8 px round corners, pill on phones; tones neutral, info, success, caution, warning, critical; optional icon at left; one or two words; own column in lists | VERIFIED [badge] [rc1] |
+| S10 | Banner: tinted block without shadow, title and text in one block, up to two secondary buttons, can be closed where that is safe | VERIFIED [new-look-dev] [banner] |
+| S11 | Text field: label above, about 10 px round corners, hairline border, help or error under it; select has the same height | VERIFIED-PICTURE; VERIFIED [rc1] |
+| S12 | Dark mode exists | reported by merchants, not documented: UNVERIFIED in look |
+
+## 5. Screen types
+
+**5.1 List.** Title and actions in the slim row; one card with the table reaching its edges; under it a centred "Learn more
+about ..." line. VERIFIED [index].
+
+| # | Fact | Mark |
+|---|---|---|
+| L1 | Views as tabs above the rows, "+" to add one, search and filter together behind one button pair, sort in its own button | VERIFIED [list-views]; VERIFIED-CAPTURE |
+| L2 | A newer layout exists on some lists: one search bar with filters as tags, a view menu instead of tabs, and Save > Update view / Save as new view. The help page describes both and does not say which lists have which | VERIFIED [list-views]. **Decision: tabs for all our lists**; do not mix |
+| L3 | A click on the selected own view opens Rename view, Duplicate view, Delete view; built-in views cannot be changed | VERIFIED [list-views]. We have no own views: no "+" and no menu until it works |
+| L4 | 50 rows a page; a click on a column name sorts and turns the order round | VERIFIED [list-views] |
+| L5 | The whole row opens the record, the checkbox only selects. With a selection, the bulk actions take the place of the column heads, lowest ones move to "..." ; none of them is a primary button | VERIFIED [table]; place VERIFIED-CAPTURE (older look) |
+| L6 | Selection is cleared after an action, a new search or filter | VERIFIED [table] [index] |
+| L7 | Phone: rows become a list with the name first and the second line under it; own views cannot be made there | VERIFIED [table] [list-views] |
+
+**5.2 Record editor.** Two columns: what defines the record in the wide one, status and facts in the narrow one
+(about 612 to 276 px with 46 px between them). VERIFIED [details]; VERIFIED-PICTURE. On phones the narrow one follows
+below. New and existing record have the same page; delete is on the existing one only.
+
+**5.3 Settings page.** Narrow single column of sections, heading and explanation above each card, one save bar for the
+page. VERIFIED [settings-tpl]. SC says that settings now keep the merchant "anchored in the broader admin" [blog-new-look],
+but shows no picture. Decision: main navigation stays visible; the settings list stands beside the content, in the order
+of PLAN/01 3.5; no closing cross. Phone: the list first, then the page, with a back button. UNVERIFIED in detail.
+
+**5.4 Dialog.** Title at left, close cross at right, text, buttons at the right end of the foot: secondary then primary.
+Only for a decision or a short focused task, never one from another. The button repeats the verb ("Delete", not "OK"), and
+the text says what follows. VERIFIED [modal]; button order VERIFIED-CAPTURE.
+
+**5.5 Empty state.** Inside the list's card, centred: optional picture, heading, one line, primary action, at most one
+secondary. Empty list and "nothing matches" have different words; the second says how to change the filter.
+VERIFIED [empty-state]. SC's own product list shows a full-page welcome instead (VERIFIED-PICTURE); we do not copy its art.
+
+**5.6 Save bar.** Floating near-black pill, **top centre**, about 36 px high, over the header row: "Unsaved changes",
+Discard (dark grey pill), Save (white pill). Shown only while something is unsaved. VERIFIED-PICTURE [save-bar] [blog-new-look].
+Leaving with unsaved text asks first: VERIFIED [save-bar] in purpose, wording UNVERIFIED. An error keeps the bar, and the text.
+
+**5.7 Toast.** At the **top** on the web, short, by itself for 5 to 11 seconds, waits while pointed at or focused; may carry
+one action. VERIFIED [toast]. Success only; an error the person must act on is a banner or stands at the field.
+
+**5.8 Phone.** One column; heading's primary action moves below the card rather than squeezing it [rc1]; no sideways
+scrolling of the page; bottom bar (N14). Anything fixed at the bottom must not cover the last control.
+
+**5.9 Always.** Keyboard reaches everything, focus is visible, focus returns to the opener after a dialog, icon-only
+buttons have a name, status is not told by colour alone. Our rule, stricter than the reference where needed.
+
+## 6. Screens of the release
+
+Behaviour is in REFERENCE.md; here only structure. "R3" means its section 3.
+
+| Screen | Structure and labels | Mark |
+|---|---|---|
+| Home | Greeting, then what needs doing. Contents of a blogging store are ours | UNVERIFIED |
+| Blog posts | 5.1. Primary "Add blog post"; secondary "Manage blogs", "Manage comments" (absent without posts) | VERIFIED R2; columns UNVERIFIED: Title, Visibility, Author, Blog, Updated |
+| Blog post | Wide: Title and Content in one card without a section heading; Excerpt; Metafields; Search engine listing. Narrow, in order: Visibility, Image, Organization (Author, Blog, Tags), Theme template | fields VERIFIED R3; split into columns UNVERIFIED |
+| Blogs / Blog | "Add blog". Wide: Title, Search engine listing. Narrow: Comments, Theme template | VERIFIED R4; split UNVERIFIED |
+| Comments | 5.1 with status views; no primary action | VERIFIED R5; columns UNVERIFIED |
+| Pages / Page | As posts. "Add page". Narrow: Visibility, Theme template | VERIFIED R6 |
+| Files | "Upload files" primary. Thumbnail, name and type, alt text, date added, size, references | R8; columns UNVERIFIED |
+| Menus / Menu | "Create menu" (UNVERIFIED label). Name card, then items card with drag handles and "Add menu item" at the end | VERIFIED R7 |
+| URL redirects | Reached from Menus. "Create URL redirect" primary; Import, Export secondary | VERIFIED R10 |
+| Metaobjects | Definitions list, "Add definition". A definition opens its entries, "Add entry"; search by display name | VERIFIED [entries] [metaobject-def] |
+| Definition of a type | Name (type made from it, editable before the first save); Fields with "Add field", drag handles, required mark, row opens for rules and description; Field options (Display name, Display thumbnail); Metaobject options (Storefronts API access, Publish entries as web pages) | VERIFIED [metaobject-def] |
+| Entry | Fields in the definition's order; Status drop-down Active / Draft, **new entries are Active**; Delete then Delete | VERIFIED [entries] |
+| Field definitions | Settings > "Metafields and metaobjects"; list of record types, each opens its definitions, "Add definition". Form order: Name; Namespace and key; Select type with One value / List of values; Add description; Validation; Storefront API access; pinned | VERIFIED [metafield-def] |
+| Field cards on records | Section "Metafields" at the end of the wide column, pinned definitions shown, link to all; inside it "Add definition" | VERIFIED [metafield-def] |
+| Themes | Live theme first with picture, name, Live, last saved, "Edit theme" and "..."; then "Draft themes"; "Import theme" | VERIFIED R9 |
+| Theme editor | R9: top bar left / centre / right; settings on the right from 1600 px. Own frame, no main navigation | VERIFIED R9 |
+| Preferences | 5.3; order in R9. Only sections that have an effect here | VERIFIED R9 |
+| Settings > General | Store contact details (Store name, Store address); Store defaults (currency, unit system, weight unit, Time zone); Order ID format (commerce: hidden) | VERIFIED [general] |
+| Settings > Users | "Add users"; people who have not accepted are Pending; Roles below it, with "Add role" | VERIFIED [users] |
+| Settings > Languages | "Add language"; per row "..." with Publish, Unpublish, Change default, Remove language (unpublished only) | VERIFIED [languages] |
+| Settings > Policies | "Written policies": Return, Privacy, Terms of service, Shipping, Legal notice, Contact information. Each opens a rich text editor; "Insert template"; Save publishes | VERIFIED [policies] |
+| Settings > Domains | "Connect existing domain", primary domain first, status per domain | addresses VERIFIED-CAPTURE; labels UNVERIFIED |
+| Account; sign in and up; create store | `REQUIREMENT/` captures and PLAN/01 3.1 and 3.2. Outside the admin frame; no evidence that they changed in September | VERIFIED-CAPTURE |
+| Partner | `REQUIREMENT/PARTNER-FLOW/IMAGE-16.png`, batch 05. **Keeps its captured frame**: the announcement speaks of the admin only | VERIFIED-CAPTURE |
+| Dashboard, organization | PLAN/01 3.3 and 3.6. Kit parts take the new look; the frame follows shell's decision for the partner frame | VERIFIED-CAPTURE |
+| Superadmin | No reference. Follows 5.1 to 5.7 as its own admin | our own |
+
+Words. Where our word and SC's differ and both are in this table, use SC's label for the control. The rail and headings keep
+"Content types" and "Custom fields" where a decision already chose them (CONTENT-TYPES.md).
+
+## 7. Settled questions
+
+| # | Question | Decision |
+|---|---|---|
+| D1 | Menu items that lead to a deleted page or post | Kept and marked, not deleted. Known difference, put to the owner |
+| D2 | Own saved views, folders in Files, code editor, app embeds | Not in this round. No control is shown for them |
+| D3 | Preferences sections without an effect behind them | Not shown |
+| D4 | Card headings | Through the kit (`title` of Card, sections of DetailScreen), never by hand |
+| D5 | Partner frame | Stays as captured |
+
+[cl-new-look]: https://changelog.shopify.com/posts/see-the-shopify-admin-s-new-look
+[blog-new-look]: https://www.shopify.com/blog/admin-new-look
+[new-look-dev]: https://shopify.dev/docs/apps/build/app-home/polaris2
+[rc1]: https://shopify.dev/changelog/posts/what-s-new-in-polaris-2-0-0-rc-1
+[layout]: https://shopify.dev/docs/apps/design/layout
+[title-bar]: https://shopify.dev/docs/api/app-home/v2.1-rc/app-bridge-web-components/title-bar
+[page]: https://shopify.dev/docs/api/app-home/v2.1-rc/web-components/layout-and-structure/page
+[table]: https://shopify.dev/docs/api/app-home/v2.1-rc/web-components/layout-and-structure/table
+[button]: https://shopify.dev/docs/api/app-home/v2.1-rc/web-components/actions/button
+[badge]: https://shopify.dev/docs/api/app-home/v2.1-rc/web-components/feedback-and-status-indicators/badge
+[banner]: https://shopify.dev/docs/api/app-home/v2.1-rc/web-components/feedback-and-status-indicators/banner
+[empty-state]: https://shopify.dev/docs/api/app-home/v2.1-rc/web-components/feedback-and-status-indicators/empty-state
+[modal]: https://shopify.dev/docs/api/app-home/v2.1-rc/web-components/overlays/modal
+[index]: https://shopify.dev/docs/api/app-home/v2.1-rc/patterns/templates/resource-index
+[details]: https://shopify.dev/docs/api/app-home/v2.1-rc/patterns/templates/details
+[settings-tpl]: https://shopify.dev/docs/api/app-home/v2.1-rc/patterns/templates/settings
+[save-bar]: https://shopify.dev/docs/api/app-home/v2.1-rc/apis/user-interface-and-interactions/save-bar-api
+[toast]: https://shopify.dev/docs/api/app-home/v2.1-rc/apis/user-interface-and-interactions/toast-api
+[admin-overview]: https://help.shopify.com/en/manual/shopify-admin/shopify-admin-overview
+[list-views]: https://help.shopify.com/en/manual/shopify-admin/productivity-tools/searching-filtering-views
+[general]: https://help.shopify.com/en/manual/intro-to-shopify/initial-setup/setup-business-settings
+[users]: https://help.shopify.com/en/manual/your-account/users
+[languages]: https://help.shopify.com/en/manual/markets/languages/manage-languages
+[policies]: https://help.shopify.com/en/manual/checkout-settings/refund-privacy-tos
+[metafield-def]: https://help.shopify.com/en/manual/custom-data/metafields/metafield-definitions/creating-custom-metafield-definitions
+[metaobject-def]: https://help.shopify.com/en/manual/custom-data/metaobjects/building-a-metaobject
+[entries]: https://help.shopify.com/en/manual/custom-data/metaobjects/creating-entries
