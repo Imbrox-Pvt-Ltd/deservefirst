@@ -8,6 +8,8 @@ import { PICTURES_WITH_NOTES } from '../../../core/media';
 
 /** A file whose stored bytes say nothing about who took them. */
 export const CLEANED = 1;
+/** As far as it could be read. A note may still be in the rest, and nothing more can be done. */
+export const NOT_CHECKED = 2;
 /** Below zero is how many tries failed; at this many it is left alone. */
 export const GIVEN_UP = -5;
 

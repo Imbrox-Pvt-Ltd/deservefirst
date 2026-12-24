@@ -27,6 +27,8 @@ export interface Upload {
   readonly state: 'waiting' | 'sending' | 'checking' | 'held' | 'done' | 'failed';
   readonly progress: number;
   readonly failure?: Omit<MediaFailure, 'ok'>;
+  /** It arrived, and may still say where it was taken. */
+  readonly unchecked?: boolean;
 }
 
 export function useUploads(options: {
@@ -66,7 +68,7 @@ export function useUploads(options: {
         onHeld: (held) => change(key, { state: held ? 'held' : 'sending' }),
       }).then((result) => {
         if (leaving.current?.signal.aborted) return;
-        change(key, result.ok ? { state: 'done', progress: 1 } : { state: 'failed', failure: result });
+        change(key, result.ok ? { state: 'done', progress: 1, unchecked: result.data.unchecked } : { state: 'failed', failure: result });
         if (result.ok) latest.current.onUploaded(result.data);
       });
     }

@@ -3809,8 +3809,7 @@ export class StorefrontHandler {
     const decided = assetResponseFor(themePath, versioned);
     // A photograph packed with a theme says where it was taken like any other.
     const type = decided.contentType;
-    const body = type.startsWith('image/') ? withoutPrivateParts(type, bytes) : bytes;
-    if (!body) return text(404, 'Not found');
+    const body = type.startsWith('image/') ? withoutPrivateParts(type, bytes).body : bytes;
 
     return {
       status: 200,

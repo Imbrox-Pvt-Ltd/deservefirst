@@ -295,6 +295,8 @@ export interface FileDto {
   /** Goes up on every edit; sent back so a stale page cannot overwrite one. */
   readonly version: number;
   readonly contentVersion: string | null;
+  /** Part of it could not be read, so it may still say where it was taken. */
+  readonly unchecked: boolean;
   readonly focalPoint: { readonly x: number; readonly y: number } | null;
   /** Built by the storage provider. The admin never constructs this (R2). */
   readonly url: string;

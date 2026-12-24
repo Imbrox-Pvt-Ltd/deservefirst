@@ -8,6 +8,7 @@
  */
 
 import {
+  Banner,
   BlockStack,
   Button,
   InlineStack,
@@ -199,6 +200,7 @@ export function UploadList({
   if (uploads.length === 0) return null;
   const done = uploads.filter(({ state }) => state === 'done').length;
   const failed = uploads.filter(({ state }) => state === 'failed').length;
+  const unchecked = uploads.filter((upload) => upload.unchecked).map(({ file }) => file.name);
 
   return (
     <div
@@ -224,6 +226,11 @@ export function UploadList({
             </Button>
           )}
         </InlineStack>
+        {unchecked.length > 0 ? (
+          <Banner tone="warning" title={t('files.unchecked.uploads', { names: unchecked.join(', ') })}>
+            {t('files.unchecked.body')}
+          </Banner>
+        ) : null}
         <ul style={{ listStyle: 'none', margin: 0, padding: 0, maxHeight: 220, overflowY: 'auto' }}>
           {uploads.map((upload) => (
             <li key={upload.key} style={{ padding: `${SPACE['100']} 0` }}>

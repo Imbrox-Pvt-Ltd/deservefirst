@@ -64,8 +64,10 @@ export interface StoredFile {
   readonly version: number;
   /** Names the current bytes; null for a file stored before versions were kept. */
   readonly contentVersion: string | null;
-  /** False while the stored bytes may still say who took them, and where. */
+  /** False while the stored bytes are still to be cleaned of who took them, and where. */
   readonly clean: boolean;
+  /** True when part of the file could not be read, so that a position may still be in it. */
+  readonly unchecked: boolean;
   /** What a crop must keep in view, or null for the middle. */
   readonly focalPoint: FocalPoint | null;
 }

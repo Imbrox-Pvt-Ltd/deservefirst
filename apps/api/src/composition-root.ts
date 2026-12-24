@@ -986,7 +986,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     storage: storageProvider,
     spool: uploadSpool,
     // eslint-disable-next-line no-console
-    warn: (message: string, error: unknown) => console.warn(message, error),
+    warn: (message: string, error?: unknown) => console.warn(message, ...(error === undefined ? [] : [error])),
     stopping: () => jobs.stopping,
   });
   const cleaningLine = new CleaningLine(cleaningFor);

@@ -1347,6 +1347,10 @@ export const FR: Catalogue = {
   'files.upload.state.checking': 'Vérification…',
   'files.upload.state.held': 'En attente du serveur. La suite est automatique.',
   'files.upload.state.done': 'Téléversé',
+  'files.unchecked.title': 'Présence d’un lieu non entièrement vérifiée',
+  'files.unchecked.uploads': 'Présence d’un lieu non entièrement vérifiée : {names}',
+  'files.unchecked.body':
+    'Une partie du fichier n’a pas pu être lue et a été laissée telle quelle. Elle peut encore indiquer où le fichier a été créé, ou avec quel appareil. Si cela compte pour vous, enregistrez-en une nouvelle copie avec une application de photo ou de vidéo, puis téléversez-la à la place.',
   'files.upload.network': 'Le serveur est injoignable. Vérifiez votre connexion, puis réessayez.',
   'files.upload.cancelled': 'Le téléversement a été annulé.',
   'files.upload.tooMany': 'Seuls {count} fichiers peuvent être téléversés à la fois.',

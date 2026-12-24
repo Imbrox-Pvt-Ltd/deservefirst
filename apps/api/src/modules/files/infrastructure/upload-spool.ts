@@ -17,7 +17,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, open, readdir, rm, stat, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { overwrite, privatePartsOfVideo } from '../../../core/media';
+import { firstPast, overwrite, privatePartsOfVideo, type Range } from '../../../core/media';
 
 import { sayIfFull, serverFull, tooLarge } from '../domain';
 import type { SpooledFile, UploadSpool } from '../application/ports';
@@ -72,7 +72,7 @@ export class DiskSpool implements UploadSpool {
     return { path, size, sha256: hash.digest('hex'), head, discard };
   }
 
-  async clean(file: SpooledFile): Promise<SpooledFile | null> {
+  async clean(file: SpooledFile): Promise<SpooledFile & { readonly checked: boolean }> {
     const handle = await open(file.path, 'r+');
     try {
       const read = async (from: number, length: number): Promise<Buffer> => {
@@ -84,9 +84,8 @@ export class DiskSpool implements UploadSpool {
         }
         return wanted;
       };
-      const patches = await privatePartsOfVideo(read, file.size);
-      if (patches === null) return null;
-      if (patches.length === 0) return file;
+      const { patches, played, checked } = await privatePartsOfVideo(read, file.size);
+      if (patches.length === 0) return { ...file, checked };
 
       // Read again as it is written: its hash is another one now.
       const hash = createHash('sha256');
@@ -97,6 +96,7 @@ export class DiskSpool implements UploadSpool {
         const before = Buffer.from(piece);
         overwrite(piece, at, patches);
         if (!piece.equals(before)) {
+          if (!samePlayed(before, piece, at, played)) throw new Error('Cleaning would have changed what a film plays.');
           for (let put = 0; put < piece.length; ) {
             put += (await handle.write(piece, put, piece.length - put, at + put)).bytesWritten;
           }
@@ -105,7 +105,7 @@ export class DiskSpool implements UploadSpool {
         hash.update(piece);
         at += piece.length;
       }
-      return { ...file, sha256: hash.digest('hex'), head };
+      return { ...file, sha256: hash.digest('hex'), head, checked };
     } finally {
       await handle.close();
     }
@@ -126,4 +126,14 @@ export class DiskSpool implements UploadSpool {
       if (age > ABANDONED_MS) await rm(path, { force: true });
     }
   }
+}
+
+/** Whether two versions of the piece at `at` agree wherever one of these stretches, in order, reaches into it. */
+function samePlayed(before: Buffer, after: Buffer, at: number, played: readonly Range[]): boolean {
+  for (let index = firstPast(played, at); index < played.length && played[index]!.from < at + before.length; index += 1) {
+    const start = Math.max(played[index]!.from - at, 0);
+    const end = Math.min(played[index]!.to - at, before.length);
+    if (before.compare(after, start, end, start, end) !== 0) return false;
+  }
+  return true;
 }

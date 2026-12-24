@@ -111,6 +111,7 @@ interface Contents {
   readonly width: number | null;
   readonly height: number | null;
   readonly version: string;
+  readonly unchecked: boolean;
 }
 
 /** What somebody may do to the places that show a file. */
@@ -233,11 +234,10 @@ export class FileService {
         name, mimeType, bytes: received.size,
         limitBytes: this.ports.limits?.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES,
       });
-      const film = isMovie(mimeType!) && this.ports.spool ? await this.ports.spool.clean(received) : received;
-      if (!film) throw unreadable();
+      const film = isMovie(mimeType!) && this.ports.spool ? await this.ports.spool.clean(received) : { ...received, checked: true };
       return {
         body: film, bytes: film.size, mimeType: mimeType!,
-        width: null, height: null, version: film.sha256.slice(0, VERSION_LENGTH),
+        width: null, height: null, version: film.sha256.slice(0, VERSION_LENGTH), unchecked: !film.checked,
       };
     }
     const detect = () => detectType(received, name);
@@ -246,6 +246,7 @@ export class FileService {
     const type = mimeType!;
 
     let body = received;
+    let unchecked = false;
     let size: { width: number; height: number } | null;
     if (type === 'image/svg+xml') {
       const clean = await (this.ports.drawings ?? new DrawingLine()).run(this.storeId, async () => {
@@ -259,12 +260,12 @@ export class FileService {
       // stored. In the buffer it came in, so it is never held twice.
       const clean = () => withoutPrivateParts(type, received, { reuse: true });
       const cleaned = received.byteLength > WORTH_A_TURN ? await inTurn(clean) : clean();
-      if (!cleaned) throw unreadable();
-      body = cleaned;
+      body = cleaned.body;
+      unchecked = !cleaned.checked;
       size = imageSizeOf(type, body);
     }
     assertImageAllowed(size);
-    return { body, bytes: body.byteLength, mimeType: type, width: size?.width ?? null, height: size?.height ?? null, version: versionOf(body) };
+    return { body, bytes: body.byteLength, mimeType: type, width: size?.width ?? null, height: size?.height ?? null, version: versionOf(body), unchecked };
   }
 
   /** `freed` is what the write gives back, when it replaces something. */
@@ -316,6 +317,7 @@ export class FileService {
         width: contents.width,
         height: contents.height,
         contentVersion: contents.version,
+        unchecked: contents.unchecked,
       });
     } catch (error) {
       /**
@@ -363,6 +365,7 @@ export class FileService {
       width: contents.width,
       height: contents.height,
       contentVersion: contents.version,
+      unchecked: contents.unchecked,
     };
     try {
       await this.write(file.storageKey, contents.body, contents.mimeType);
@@ -540,9 +543,6 @@ function bounded(ids: readonly string[]): readonly string[] {
   }
   return ids;
 }
-
-const unreadable = (): FileRuleError =>
-  new FileRuleError('That file could not be read.', 'files.error.unreadable');
 
 function notFound(): Error {
   return Object.assign(new Error('That file does not exist.'), {

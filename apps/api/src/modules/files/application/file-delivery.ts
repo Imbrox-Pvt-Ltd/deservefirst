@@ -186,8 +186,8 @@ export class FileDelivery {
   }
 
   /**
-   * A stored file with nothing in it that must not be told, or null when there
-   * is none, or none that can be vouched for.
+   * A stored file without what must not be told, or null when there is none.
+   * What cannot be read is sent as it is: its page in the admin says so.
    */
   private async picture(storeId: string, key: string): Promise<{ readonly body: Buffer; readonly version: string } | null> {
     const id = `${storeId}|${key}`;
@@ -210,14 +210,13 @@ export class FileDelivery {
     if (this.clean.get(id) === version) return { body: stored, version };
 
     const work = () => withoutPrivateParts(contentTypeOf(key), stored, { reuse: true });
-    const body = stored.byteLength > WORTH_A_TURN ? await inTurn(work) : work();
+    const { body } = stored.byteLength > WORTH_A_TURN ? await inTurn(work) : work();
     if (body === stored) {
       if (this.clean.size >= REMEMBERED) this.clean.clear();
       this.clean.set(id, version);
       return { body, version };
     }
     this.clean.delete(id);
-    if (!body) return null;
     this.notClean(storeId, key);
     return { body, version: versionOf(body) };
   }
@@ -230,7 +229,6 @@ export class FileDelivery {
     if (!file || size === null) return NOT_HERE;
 
     const patches = file.clean || !isMovie(file.mimeType) ? [] : await this.patchesOf(storeId, file, size);
-    if (!patches) return NOT_HERE;
     if (patches.length > 0) this.notClean(request.storeId, request.key);
 
     const headers = servingHeaders({
@@ -263,21 +261,19 @@ export class FileDelivery {
   }
 
   /** What to write over in a film stored before films were cleaned. */
-  private async patchesOf(storeId: StoreId, file: StoredFile, size: number): Promise<readonly Patch[] | null> {
+  private async patchesOf(storeId: StoreId, file: StoredFile, size: number): Promise<readonly Patch[]> {
     const id = `${storeId}|${file.id}|${file.version}|${size}`;
     const known = this.films.get(id);
     if (known) return known;
-    const patches = await privatePartsOfVideo(async (from, length) => {
+    const { patches } = await privatePartsOfVideo(async (from, length) => {
       const part = from < size ? await this.storage.read(storeId, file.storageKey, { start: from, end: Math.min(from + length, size) - 1 }) : null;
       const pieces: Buffer[] = [];
       for await (const piece of part ?? []) pieces.push(piece as Buffer);
       return Buffer.concat(pieces);
     }, size);
-    if (patches) {
-      const oldest = this.films.keys().next();
-      if (this.films.size >= REMEMBERED_FILMS && !oldest.done) this.films.delete(oldest.value);
-      this.films.set(id, patches);
-    }
+    const oldest = this.films.keys().next();
+    if (this.films.size >= REMEMBERED_FILMS && !oldest.done) this.films.delete(oldest.value);
+    this.films.set(id, patches);
     return patches;
   }
 

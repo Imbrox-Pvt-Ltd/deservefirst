@@ -55,7 +55,7 @@ const fileResource: ResourceDefinition = {
       type: 'integer',
       visibility: 'internal',
       description:
-        'Whether what a camera writes beside a picture was taken out: 1 when it was, empty or below zero (tries) when not yet.',
+        'Whether what a camera writes beside a picture was taken out: 1 when it was, 2 when part of the file could not be read, empty or below zero (tries) when not yet.',
     },
     { name: 'focalX', type: 'integer', description: 'What a crop keeps in view, in percent from the left.' },
     { name: 'focalY', type: 'integer', description: 'What a crop keeps in view, in percent from the top.' },

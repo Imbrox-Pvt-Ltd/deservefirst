@@ -125,6 +125,42 @@ test('nobody who asks for a photo learns where, with what or by whom it was take
   assert.equal(tag('Theirs'), '<img src="https://elsewhere.test/a.jpg" alt="Theirs">');
   for (const [, address] of tag('Trees').matchAll(/(\S+) \d+w/g)) await silent(address.replaceAll('&amp;', '&').replace(/^.*srcset="/, ''), 'a copy a post names');
 
+  // With a part nobody can read: taken, sent as it is there, and said to the person.
+  const box = (type, ...parts) => {
+    const body = Buffer.concat(parts.map((part) => Buffer.from(part)));
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(body.length + 8);
+    head.write(type, 4, 'latin1');
+    return Buffer.concat([head, body]);
+  };
+  const odd = Buffer.from([0, 0, 0, 12, 1, 2, 3, 4, 9, 9, 9, 9]);
+  const film = (between) => Buffer.concat([box('ftyp', 'isom', Buffer.alloc(4)), between, box('mdat', 'PICTURES'),
+    box('moov', box('mvhd', 'length'), box('udta', box('loci', 'Zoe Example')))]);
+  for (const [name, body, keeps, unchecked] of [
+    ['odd.jpg', Buffer.concat([photo, Buffer.from('BEHIND')]), Buffer.from('BEHIND'), true],
+    ['odd.mp4', film(odd), odd, true],
+    ['plain.mp4', film(Buffer.alloc(0)), Buffer.from('PICTURES'), false],
+  ]) {
+    const taken = await ask('POST', `/files/uploads?name=${name}&alt=x`, body);
+    assert.equal(taken.unchecked, unchecked, name);
+    assert.equal((await ask('GET', `/files/files/${taken.id}`)).unchecked, unchecked, name);
+    const sent = await silent(taken.url, name);
+    assert.ok(sent.includes(keeps), name);
+    // As it was stored before, by an owner who does nothing.
+    const [[stored]] = await db.query('SELECT storage_key FROM files WHERE id = ?', [taken.id]);
+    const place = join(root, 'files', STORE, stored.storage_key);
+    await writeFile(place, body);
+    await db.query('UPDATE files SET cleaned = NULL, content_version = ?, size_bytes = ? WHERE id = ?', ['0123456789abcdef', body.length, taken.id]);
+    await silent(taken.url, `${name}, stored before`);
+    for (const until = Date.now() + 90_000; ; await new Promise((done) => setTimeout(done, 1000))) {
+      const [[now]] = await db.query('SELECT cleaned FROM files WHERE id = ?', [taken.id]);
+      if (now.cleaned !== null) { assert.equal(now.cleaned, unchecked ? 2 : 1, name); break; }
+      assert.ok(Date.now() < until, `${name}: never looked at`);
+    }
+    const kept = await readFile(place);
+    assert.ok(kept.includes(keeps) && !TELLS.test(kept.toString('latin1')), name);
+  }
+
   // Deleted: gone from the page, and still named in the text that is stored.
   await ask('DELETE', `/files/files/${file.id}`);
   const without = await visit();
