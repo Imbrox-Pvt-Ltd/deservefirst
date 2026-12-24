@@ -210,14 +210,39 @@ test('two people translate one entry: the second is told, for an entry and for i
     type: `pair_${run}`, name: 'Pair', fields: [{ key: 'name', name: 'Name', type: 'single_line_text' }],
     settings: { hasPages: true, address: `pair-${run}`, listTitle: 'Pairs' },
   });
-  const entry = await ok('POST', '/content/metaobjects', { definitionId: type.id, values: { name: 'Pie' } });
+  const entry = await ok('POST', '/content/metaobjects', { definitionId: type.id, values: { name: 'Pie' }, status: 'published' });
   for (const [path, field] of [[`/content/metaobjects/${entry.id}`, 'values.name'], [`/content/metaobject-definitions/${type.id}`, 'listTitle']]) {
     const read = async () => (await ok('GET', `${path}/translations?locale=fr-FR`)).entries.find((one) => one.field === field);
     const { revision } = await read();
-    const save = (word) => owner('PATCH', `${path}/translations`, { locale: 'fr-FR', values: { [field]: word }, revisions: { [field]: revision } });
+    const save = (word, revisions = { [field]: revision }) => owner('PATCH', `${path}/translations`, { locale: 'fr-FR', values: { [field]: word }, revisions });
     assert.equal((await save('Une')).status, 200, path);
     const second = await save('Deux');
     assert.deepEqual([second.status, second.errors?.[0]?.reason], [409, 'translation.stale'], path);
     assert.equal((await read()).value, 'Une');
+
+    // At the same moment: with nothing there yet, over a text, and one of them clearing it.
+    await save('', {});
+    for (const words of [['Un', 'Ün', 'Ûn'], ['Deux', 'Déux', 'Dèux'], ['', 'Trois', 'Tróis']]) {
+      const seen = { [field]: (await read()).revision };
+      const answers = await Promise.all(words.map((word) => save(word, seen)));
+      const said = `${path}: ${answers.map(({ status }) => status)}`;
+      const kept = answers.findIndex(({ status }) => status === 200);
+      assert.deepEqual(answers.map(({ status }) => status).sort(), [200, 409, 409], said);
+      assert.ok(answers.every(({ status, errors }) => status === 200 || errors[0].reason === 'translation.stale'), said);
+      assert.equal((await read()).value, words[kept], said);
+    }
   }
+
+  // An address sent back as it was read gives way to a newer one, which nothing then leads away from.
+  const path = `/content/metaobjects/${entry.id}/translations`;
+  const send = (values, revisions) => ok('PATCH', path, { locale: 'fr-FR', values, revisions });
+  await send({ handle: `tarte-${run}` });
+  const { entries } = await ok('GET', `${path}?locale=fr-FR`);
+  const seen = Object.fromEntries(entries.map((one) => [one.field, one.revision]));
+  await send({ handle: `tourte-${run}` }, seen);
+  const saved = await send({ handle: `tarte-${run}`, 'values.name': 'Tarte' }, seen);
+  assert.equal(saved.entries.find((one) => one.field === 'handle').value, `tourte-${run}`);
+  const old = await visit(`/fr-fr/pages/pair-${run}/tarte-${run}`);
+  assert.deepEqual([old.status, new URL(old.headers.location, 'http://x').pathname], [301, `/fr-fr/pages/pair-${run}/tourte-${run}`]);
+  assert.equal((await visit(`/fr-fr/pages/pair-${run}/tourte-${run}`)).status, 200);
 });
