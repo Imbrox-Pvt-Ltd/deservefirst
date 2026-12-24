@@ -90,6 +90,8 @@ describe('one address, many spellings', { skip: OWN_API_WANTED ? false : `needs 
     api = await startOwnApi('spellings', {
       NODE_OPTIONS: `--require ${JSON.stringify(join(ROOT, 'apps/api/tests/recorded-routes.cjs'))}`,
       DF_TEST_ROUTES: RECORD,
+      // Visitors are told apart by the address the proxy names, whatever `.env` says.
+      TRUSTED_PROXIES: '127.0.0.1',
     });
     routes = JSON.parse(readFileSync(RECORD, 'utf8'));
     crowd = people(api.url);
@@ -277,9 +279,13 @@ describe('one address, many spellings', { skip: OWN_API_WANTED ? false : `needs 
     let shop;
     let storeId;
     let blog;
-    const from = (address, target, cookie = '') => ask(target, { headers: { host: shop, cookie, 'x-forwarded-for': address } });
+    const from = (address, target) => ask(target, { headers: { host: shop, 'x-forwarded-for': address } });
     let visitor = 0;
-    const visit = (target, cookie) => from(`198.51.100.${(visitor += 1) % 250}`, target, cookie);
+    const visit = async (target) => {
+      const answer = await from(`198.51.100.${(visitor += 1) % 250}`, target);
+      assert.notEqual(answer.status, 429, `${target}: refused for its number, which says nothing about the page`);
+      return answer;
+    };
     const access = async (change) => assert.equal((await owner('PUT', '/storefront/access', change)).status, 200);
     /** A page and a post with this in their addresses. Answers the handles they got. */
     const publish = async (handle) => {
