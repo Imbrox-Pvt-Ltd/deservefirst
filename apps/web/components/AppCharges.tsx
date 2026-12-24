@@ -22,6 +22,8 @@ import { Badge, Banner, BlockStack, Button, InlineStack, SettingsCard, Text, use
 import { decideCharge } from '../app/actions/billing';
 import type { AppChargeDto } from '../lib/types';
 
+type Translate = ReturnType<typeof useTranslate>;
+
 const TONE = {
   pending: 'attention',
   active: 'success',
@@ -30,18 +32,16 @@ const TONE = {
   expired: undefined,
 } as const;
 
-function priceLine(charge: AppChargeDto): string {
+function priceLine(t: Translate, charge: AppChargeDto): string {
   const price = `${charge.price.amount} ${charge.price.currency}`;
 
   if (charge.kind === 'usage') {
-    return `Up to ${charge.cappedAmount?.amount ?? '—'} ${charge.price.currency} per period, charged on use`;
+    return t('charges.price.usage', { price: `${charge.cappedAmount?.amount ?? '—'} ${charge.price.currency}` });
   }
-  if (charge.kind === 'one_time') return `${price}, once`;
+  if (charge.kind === 'one_time') return t('charges.price.once', { price });
 
-  const every = charge.interval === 'annual' ? 'a year' : 'every 30 days';
-  return charge.trialDays > 0
-    ? `${price} ${every}, after a ${charge.trialDays}-day free trial`
-    : `${price} ${every}`;
+  const every = t(charge.interval === 'annual' ? 'charges.price.yearly' : 'charges.price.monthly', { price });
+  return charge.trialDays > 0 ? t('charges.price.trial', { price: every, days: charge.trialDays }) : every;
 }
 
 export function AppCharges({
@@ -84,22 +84,22 @@ export function AppCharges({
               {charge.name}
             </Text>
             <Badge tone={TONE[charge.status]}>{t(`charges.status.${charge.status}`)}</Badge>
-            {charge.isTest ? <Badge>Test — nothing is billed</Badge> : null}
+            {charge.isTest ? <Badge>{t('charges.test')}</Badge> : null}
           </InlineStack>
 
           {/* Stated in full before the decision, not behind a link. */}
           <Text as="span" tone="subdued">
-            {priceLine(charge)}
+            {priceLine(t, charge)}
           </Text>
 
           {charge.status === 'active' && charge.kind === 'usage' ? (
             <Text as="span" tone="subdued" variant="bodySm">
-              {charge.balanceUsed.amount} used this period · {charge.remaining?.amount ?? '—'} left
+              {t('charges.used', { used: charge.balanceUsed.amount, left: charge.remaining?.amount ?? '—' })}
             </Text>
           ) : null}
           {charge.status === 'active' && charge.due.amount !== '0.00' ? (
             <Text as="span" tone="subdued" variant="bodySm">
-              Due now: {charge.due.amount} {charge.due.currency}
+              {t('charges.due', { price: `${charge.due.amount} ${charge.due.currency}` })}
             </Text>
           ) : null}
         </BlockStack>
@@ -120,7 +120,7 @@ export function AppCharges({
         <SettingsCard title={t('page.chargesWaiting')}>
           <BlockStack gap="400">
             <Text as="p" tone="subdued">
-              These apps have asked to charge your store. Nothing is billed until you approve.
+              {t('charges.waiting.help')}
             </Text>
             {waiting.map((charge) =>
               row(
@@ -132,10 +132,10 @@ export function AppCharges({
                       disabled={pending}
                       onClick={() => run(charge.id, 'approve')}
                     >
-                      Approve
+                      {t('charges.approve')}
                     </Button>
                     <Button disabled={pending} onClick={() => run(charge.id, 'decline')}>
-                      Decline
+                      {t('charges.decline')}
                     </Button>
                   </InlineStack>
                 ) : null,
@@ -149,7 +149,7 @@ export function AppCharges({
         <BlockStack gap="400">
           {running.length === 0 ? (
             <Text as="p" tone="subdued">
-              No app is charging this store.
+              {t('charges.none')}
             </Text>
           ) : (
             running.map((charge) =>
@@ -162,7 +162,7 @@ export function AppCharges({
                     disabled={pending}
                     onClick={() => run(charge.id, 'cancel')}
                   >
-                    Cancel
+                    {t('charges.cancel')}
                   </Button>
                 ) : null,
               ),

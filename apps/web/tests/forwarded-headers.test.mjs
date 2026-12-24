@@ -64,3 +64,25 @@ test('the API is told who is visiting, by both ways of asking it', async () => {
   await source('lib/sign-in-methods.ts').signInOffer('login', 'store');
   assert.deepEqual(told, Array(3).fill('203.0.113.9 A browser'));
 });
+
+test('it is told so too when a refusal has to be put in the reader’s language', async () => {
+  const next = createRequire(import.meta.url)('next/headers');
+  const { SESSION_COOKIE } = source('lib/auth-entry.ts');
+  next.headers = async () => new Headers({ 'x-forwarded-for': '203.0.113.9', 'user-agent': 'A browser' });
+  next.cookies = async () => ({ get: (name) => (name === SESSION_COOKIE ? { value: 's' } : undefined) });
+  const told = [];
+  const before = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const sent = new Headers(init?.headers);
+    told.push(`${new URL(url).pathname.split('/').slice(2).join('/')} ${sent.get('x-forwarded-for')} ${sent.get('user-agent')}`);
+    return String(url).endsWith('/auth/session')
+      ? Response.json({ data: { locale: 'fr' }, errors: [] })
+      : Response.json({ data: null, errors: [{ code: 'invalid', detail: 'x' }] }, { status: 422 });
+  };
+  try {
+    await assert.rejects(source('lib/api.ts').apiFetch('/products'));
+  } finally {
+    globalThis.fetch = before;
+  }
+  assert.deepEqual(told, ['products 203.0.113.9 A browser', 'auth/session 203.0.113.9 A browser']);
+});
