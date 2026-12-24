@@ -104,12 +104,14 @@ export interface ContentToShow {
   readonly body: string;
   /** A featured image is something to see by itself. */
   readonly hasImage: boolean;
+  /** A page drawn by a template of its own shows what that template holds, whatever its text. */
+  readonly hasTemplate?: boolean;
   /** `scheduled` is a promise to show it, so it is held to the same rule. */
   readonly visibility: 'visible' | 'scheduled' | 'hidden';
 }
 
 const isEmpty = (content: ContentToShow): boolean =>
-  !content.hasImage && isRichTextBlank(content.body);
+  !content.hasImage && !content.hasTemplate && isRichTextBlank(content.body);
 
 /**
  * Whether this change would put an empty page or post in front of readers.

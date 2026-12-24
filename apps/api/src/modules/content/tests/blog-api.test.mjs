@@ -341,4 +341,7 @@ test('a page follows the same rule', async () => {
   await assert.rejects(service.setStatus('g1', 1, 'published', PUBLISHER), empty);
   await assert.rejects(service.schedule('g1', 1, new Date('2030-01-01T00:00:00Z'), PUBLISHER), empty);
   assert.equal((await service.bulk('publish', ['g1'], PUBLISHER)).failed[0].reason, 'cms.body.required');
+  // One drawn by a template of its own has something to show.
+  pages.held.get('g1').templateSuffix = 'landing';
+  assert.equal((await service.setStatus('g1', pages.held.get('g1').version, 'published', PUBLISHER)).status, 'published');
 });

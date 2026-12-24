@@ -123,6 +123,7 @@ export { type BulkResult } from './bulk';
 const shown = (page: Page): ContentToShow => ({
   body: page.body,
   hasImage: false,
+  hasTemplate: page.templateSuffix !== null,
   visibility: page.status === 'published' ? 'visible' : page.scheduledAt ? 'scheduled' : 'hidden',
 });
 
