@@ -43,6 +43,7 @@ import { ConfirmDelete } from './content/ConfirmDelete';
 import { ImageChooser } from './content/ImageChooser';
 import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
 import { SearchListingCard } from './content/SearchListingCard';
+import { StoredPicture } from './content/StoredPicture';
 import { TagsField } from './content/TagsField';
 import { TemplateCard } from './content/TemplateCard';
 import { VersionsCard } from './content/VersionsCard';
@@ -166,7 +167,7 @@ export function BlogPostEditor({
   const leave = useLeave();
   const set = (patch: Partial<PostForm>) => setForm((current) => ({ ...current, ...patch }));
   const { withRestored, nameLater, ...kept } = useKeptForm(own, base, form, RICH);
-  const { offer } = useDeviceDraft<Record<string, unknown>>({
+  const { offer, reload } = useDeviceDraft<Record<string, unknown>>({
     kind: 'post',
     record: record?.id ?? null,
     ...kept,
@@ -375,11 +376,7 @@ export function BlogPostEditor({
         locked={rights.locked}
         onSave={save}
         onDiscard={discard}
-        onReload={() => {
-          // Put back first: they were just told, and pressed Reload.
-          setForm(base);
-          setTimeout(() => window.location.reload());
-        }}
+        onReload={reload}
       >
         {offer}
         <DraftOffersPlace />
@@ -496,11 +493,9 @@ export function BlogPostEditor({
                   </Text>
                   {form.image ? (
                     <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <StoredPicture
                         src={form.image.url}
                         alt={form.image.alt}
-                        data-featured-image
                         style={{ width: '100%', maxHeight: 220, objectFit: 'contain', borderRadius: 8 }}
                       />
                       <TextField

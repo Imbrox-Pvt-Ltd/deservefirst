@@ -27,6 +27,7 @@ import { imageStyleFor, readImageLayout, sanitiseRichText } from '@deservefirst/
 import { useTranslate } from '../i18n/provider';
 import { BlockStack } from './Stack';
 import { Text } from './Text';
+import { useMissingPictures } from './rich-text/missing-pictures';
 import {
   IDLE_STATE, applyInlineStyle, applyMark, clearFormatting, closest, deleteSelection, editTable,
   ensureBlocks, ensureTail, imageIn, indentList, insertHtml, isEmptyBlock, neighbourCell, outdentList,
@@ -656,6 +657,9 @@ export function RichTextEditor({
     () => (source ? sanitiseRichText(value, 'staffContent').removed : []),
     [source, value],
   );
+  const { styles: missing } = useMissingPictures(surface, `${id}-surface`, [
+    t('richtext.image.missing'), t('richtext.image.missing.readers'),
+  ]);
   const describedBy = [helpText ? `${id}-help` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ');
 
   return (
@@ -713,6 +717,8 @@ export function RichTextEditor({
             if (surface.current && !surface.current.firstElementChild) ensureBlocks(surface.current);
           }}
         />
+
+        {missing ? <style>{missing}</style> : null}
 
         {source ? (
           <textarea

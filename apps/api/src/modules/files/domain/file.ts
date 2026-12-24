@@ -64,6 +64,8 @@ export interface StoredFile {
   readonly version: number;
   /** Names the current bytes; null for a file stored before versions were kept. */
   readonly contentVersion: string | null;
+  /** False while the stored bytes may still say who took them, and where. */
+  readonly clean: boolean;
   /** What a crop must keep in view, or null for the middle. */
   readonly focalPoint: FocalPoint | null;
 }
@@ -87,6 +89,25 @@ export const isVideo = (mimeType: string | null): boolean => mimeType?.startsWit
 /** 25 megapixels, and nothing longer than a hundred times its own width. */
 export const MAX_IMAGE_PIXELS = 25_000_000;
 const MAX_IMAGE_RATIO = 100;
+
+/** No room on the disk, or none left of what this program may use. */
+const DISK_FULL = new Set(['ENOSPC', 'EDQUOT']);
+
+export const serverFull = (): FileRuleError =>
+  new FileRuleError('The server has no room for new files. Nothing is wrong with this one.', 'files.error.serverFull');
+
+export const isServerFull = (error: unknown): boolean =>
+  error instanceof FileRuleError && error.reason === 'files.error.serverFull';
+
+/**
+ * A full disk in words for whoever uploads, and a line in the log for whoever
+ * runs the server: nobody else can do anything about it.
+ */
+export function sayIfFull(error: unknown, where: string): unknown {
+  if (!DISK_FULL.has(String((error as { code?: unknown } | null)?.code))) return error;
+  console.error(`[files] NO ROOM ON THE DISK (${where}). Uploads are refused until there is.`);
+  return serverFull();
+}
 
 export class FileRuleError extends Error {
   readonly status = 422;

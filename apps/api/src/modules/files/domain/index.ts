@@ -6,6 +6,7 @@
  * Layer: domain (pure).
  */
 
+export * from './cleaning';
 export * from './file';
 export * from './file-type';
 export * from './image-variant';

@@ -307,6 +307,11 @@ export class JobRunner {
     this.timer.unref?.();
   }
 
+  /** Asked by a long job between two pieces of its work. */
+  get stopping(): boolean {
+    return this.stopped;
+  }
+
   /** Begins no other job. Resolves when the one under way has ended. */
   async stop(): Promise<void> {
     this.stopped = true;

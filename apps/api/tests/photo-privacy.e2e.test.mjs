@@ -1,0 +1,134 @@
+/**
+ * apps/api · tests/photo-privacy.e2e.test.mjs
+ * A phone's photo, asked for every way a visitor can: right way up, small enough
+ * for the screen, and silent about where it was taken. Uploaded before that was
+ * so, too.
+ * SKIPPED unless `API_TEST_URL` and `DATABASE_URL` name a stack.
+ * Layer: tests.
+ */
+
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+
+const require = createRequire(import.meta.url);
+// The engine the API resizes with, found where it finds it.
+const web = createRequire(new URL('../../web/package.json', import.meta.url));
+const sharp = createRequire(web.resolve('next/package.json'))('sharp');
+const STORE = 'seed-store-us';
+const TELLS = /QAPhone|SN-4711|Zoe Example/;
+
+test('nobody who asks for a photo learns where, with what or by whom it was taken', { skip: !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`, timeout: 300_000 }, async (t) => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'df-photo-')));
+  const api = await startOwnApi('photo', { STORAGE_ROOT: join(root, 'files'), STORAGE_SPOOL_DIR: join(root, 'spool') });
+  t.after(async () => { await api.stop(); await rm(root, { recursive: true, force: true }); });
+  const db = await require('mysql2/promise').createConnection(api.database);
+  t.after(() => db.end());
+
+  const V = `${api.url}/2026-01`;
+  const json = { 'content-type': 'application/json' };
+  let cookie = '';
+  const ask = async (method, path, body) => {
+    const raw = Buffer.isBuffer(body);
+    const response = await fetch(`${V}${path}`, {
+      method,
+      headers: { cookie, ...(raw ? { 'content-type': 'application/octet-stream' } : json) },
+      body: raw ? body : body && JSON.stringify(body),
+    });
+    cookie = response.headers.get('set-cookie')?.split(';')[0] ?? cookie;
+    const answer = await response.json();
+    assert.ok(response.status < 300, `${method} ${path}: ${JSON.stringify(answer.errors)}`);
+    return answer.data;
+  };
+  await ask('POST', '/auth/login', { email: 'dev@acme.test', password: 'a-perfectly-fine-passphrase' });
+  await ask('POST', '/auth/switch-store', { storeId: STORE });
+
+  // Lying on its side, as a phone writes it: 1200 wide and 900 high, to be turned.
+  const photo = await sharp(randomBytes(1200 * 900 * 3), { raw: { width: 1200, height: 900, channels: 3 } })
+    .withMetadata({
+      orientation: 6, icc: 'p3',
+      exif: { IFD0: { Make: 'QAPhone', Artist: 'Zoe Example' }, IFD2: { BodySerialNumber: 'SN-4711' }, IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '48/1 51/1 30/1' } },
+    }).jpeg().toBuffer();
+  assert.match(photo.toString('latin1'), TELLS);
+  const exact = async (body) => sharp(body).raw().toBuffer();
+
+  const read = async (address) => {
+    const response = await fetch(new URL(address, api.url));
+    const body = Buffer.from(await response.arrayBuffer());
+    return { status: response.status, body, length: response.headers.get('content-length') };
+  };
+  const silent = async (address, what) => {
+    const { status, body } = await read(address);
+    assert.equal(status, 200, `${what} ${address}`);
+    assert.doesNotMatch(body.toString('latin1'), TELLS, what);
+    assert.ok(!body.includes(Buffer.from('N\0\0\0')), what);
+    return body;
+  };
+
+  const file = await ask('POST', '/files/uploads?name=walk.jpg&alt=Walk', photo);
+  const served = await silent(file.url, 'the original address');
+  const seen = await sharp(served).metadata();
+  assert.equal(seen.orientation, 6);
+  assert.ok(seen.icc?.length > 0, 'the colour profile stays');
+  assert.deepEqual(await exact(served), await exact(photo), 'not a pixel is different');
+  const width = (address, w) => `${address}${address.includes('?') ? '&' : '?'}width=${w}`;
+  await silent(width(file.url, 400), 'a smaller copy');
+
+  // As it was stored before: the same row, with the photo as it came from the phone.
+  const [[row]] = await db.query('SELECT * FROM files WHERE id = ?', [file.id]);
+  const at = join(root, 'files', STORE, row.storage_key);
+  assert.doesNotMatch((await readFile(at)).toString('latin1'), TELLS, 'and nothing is kept of it on disk');
+  await writeFile(at, photo);
+  await db.query('UPDATE files SET cleaned = NULL, content_version = ?, size_bytes = ? WHERE id = ?', ['0123456789abcdef', photo.length, file.id]);
+  const old = file.url.replace(/v=.*/, 'v=0123456789abcdef');
+  await silent(old, 'an older file, asked for before the job has come to it');
+
+  // The job then keeps it clean, under a new address.
+  for (const until = Date.now() + 90_000; ; await new Promise((done) => setTimeout(done, 1000))) {
+    const [[now]] = await db.query('SELECT cleaned, version FROM files WHERE id = ?', [file.id]);
+    if (now.cleaned === 1) { assert.ok(now.version > row.version); break; }
+    assert.ok(Date.now() < until, 'never cleaned');
+  }
+  assert.doesNotMatch((await readFile(at)).toString('latin1'), TELLS);
+  const again = await ask('GET', `/files/files/${file.id}`);
+  assert.notEqual(again.url, old, 'a copy kept somewhere under the old address is not asked for again');
+  await silent(old, 'the old address');
+
+  const blog = await ask('POST', '/content/blogs', { title: 'Walks', handle: `walks-${file.id.slice(0, 8)}` });
+  const post = await ask('POST', '/content/blog_posts', {
+    blogId: blog.id, title: 'A walk', status: 'published',
+    body: `<p>One.</p><p><img src="${file.url}" alt="Hills"></p><p><img src="${file.url}" alt="Trees"></p><p><img src="https://elsewhere.test/a.jpg" alt="Theirs"></p>`,
+  });
+  const [[{ handle }]] = await db.query('SELECT handle FROM stores WHERE id = ?', [STORE]);
+  const visit = () => new Promise((resolve, reject) => {
+    require('node:http').get({ port: api.port, path: `/blogs/${blog.handle}/${post.handle}`, headers: { host: `${handle}.localhost:${api.port}` } }, (response) => {
+      let text = '';
+      response.on('data', (part) => { text += part; }).on('end', () => resolve(text));
+    }).on('error', reject);
+  });
+  const page = await visit();
+  const tag = (alt) => new RegExp(`<img[^>]*alt="${alt}"[^>]*>`).exec(page)?.[0] ?? '';
+  for (const alt of ['Hills', 'Trees']) {
+    assert.match(tag(alt), /srcset="[^"]*400w[^"]*"/, page.slice(0, 2000));
+    assert.match(tag(alt), /sizes="/);
+    // Turned: higher than wide.
+    assert.match(tag(alt), /width="900" height="1200"/);
+  }
+  assert.doesNotMatch(tag('Hills'), /loading="lazy"/);
+  assert.match(tag('Trees'), /loading="lazy"/);
+  assert.equal(tag('Theirs'), '<img src="https://elsewhere.test/a.jpg" alt="Theirs">');
+  for (const [, address] of tag('Trees').matchAll(/(\S+) \d+w/g)) await silent(address.replaceAll('&amp;', '&').replace(/^.*srcset="/, ''), 'a copy a post names');
+
+  // Deleted: gone from the page, and still named in the text that is stored.
+  await ask('DELETE', `/files/files/${file.id}`);
+  const without = await visit();
+  assert.ok(!without.includes(file.id), 'a deleted picture is not asked for');
+  assert.match(without, /elsewhere\.test\/a\.jpg/);
+  assert.ok((await ask('GET', `/content/blog_posts/${post.id}`)).body.includes(file.id));
+});

@@ -51,6 +51,15 @@ about since is public again, and one an operator switched off stays off.
   SELECT store_id FROM store_module_states WHERE module_id = 'files' AND enabled = 0;
   P module:enable files --store=<handle>
   ```
+- **Photographs and films.** Until now a photograph was public with everything the
+  phone wrote into it, the place included. From the first start on, no address
+  gives that away, for old files too, and nobody has to do anything. In the
+  background the stored files are cleaned as well: up to 15 seconds a minute for
+  each store, and at once for a file somebody asks for. Each file changed
+  gets a new address, so afterwards **purge `/files` once at your CDN**: copies it
+  took earlier still hold the place. Not cleaned: WebM films, PDF and MP3 files,
+  and captions inside a film. Do not upload one of those if it says where you
+  live. 0040 adds the column that says which files are done.
 - **Installed starter and Folio themes.** The command covers both. Folio copies
   gain the new password page, header and footer, and a "Custom field" block for
   posts and pages. Older starter copies print titles and search terms

@@ -12,17 +12,23 @@
  *
  * Video is passed through a piece at a time and never held.
  *
+ * Nothing leaves here that says where a picture was taken or with whose camera.
+ * Uploads are cleaned before they are stored. A file from before that was so is
+ * cleaned here, on its way out, until the job has replaced the stored one.
+ *
  * Making copies is bounded in three ways, because anybody may ask: two at a
  * time, a short queue behind them, and a fixed amount of memory for finished
  * ones. Past the queue the original is served — larger than asked for, and
  * still the right picture. Layer: application.
  */
 
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 
 import type { StoreId } from '@deservefirst/contracts';
 
 import type { StorageProvider } from '../../../core/adapters';
+import { WORTH_A_TURN, inTurn } from '../../../core/http/in-turn';
+import { isMovie, overwritten, privatePartsOfVideo, withoutPrivateParts, type Patch } from '../../../core/media';
 import {
   assertObjectPath,
   contentTypeOf,
@@ -43,6 +49,11 @@ import type { ServingGate } from './serving-gate';
 const MAX_RUNNING = 2;
 const MAX_WAITING = 32;
 const CACHE_BYTES = 48 * 1024 * 1024;
+/** Pictures not known to be clean that are held at once. Others wait with nothing in hand. */
+const MAX_UNKNOWN = 4;
+/** How many answers to "is it clean" are remembered. */
+const REMEMBERED = 20_000;
+const REMEMBERED_FILMS = 200;
 
 export interface DeliveryRequest {
   readonly storeId: string;
@@ -70,6 +81,11 @@ export class FileDelivery {
   private running = 0;
   private readonly waiting: (() => void)[] = [];
   private readonly pending = new Map<string, Promise<Buffer>>();
+  /** The version of each picture that was found to have nothing to take out. */
+  private readonly clean = new Map<string, string>();
+  private unknown = 0;
+  private readonly inLine: (() => void)[] = [];
+  private readonly films = new Map<string, readonly Patch[]>();
 
   constructor(
     private readonly storage: StorageProvider,
@@ -77,6 +93,8 @@ export class FileDelivery {
     /** The file an address names, by the id in it. */
     private readonly fileAt: (storeId: string, key: string) => Promise<StoredFile | null>,
     private readonly gate: ServingGate,
+    /** Told of a stored file that is still to be cleaned, so that it is, once. */
+    private readonly notClean: (storeId: string, key: string) => void = () => undefined,
   ) {}
 
   /** Whether this install can make sized copies at all. */
@@ -99,19 +117,19 @@ export class FileDelivery {
     if (isVideo(contentTypeOf(request.key))) return this.video(request);
 
     let key = request.key;
-    let original = await this.storage.get(request.storeId as StoreId, key);
-    if (!original) {
+    let found = await this.picture(request.storeId, key);
+    if (!found) {
       const file = await this.fileAt(request.storeId, key);
       // Never read whole, whatever extension the address was given.
       if (file && isVideo(file.mimeType)) return this.video(request);
       if (file && file.storageKey !== key) {
         key = file.storageKey;
-        original = await this.storage.get(request.storeId as StoreId, key);
+        found = await this.picture(request.storeId, key);
       }
     }
-    if (!original) return NOT_HERE;
+    if (!found) return NOT_HERE;
+    const { body: original, version } = found;
 
-    const version = versionOf(original);
     const originalType = contentTypeOf(key);
     let body = original;
     let contentType = originalType;
@@ -167,12 +185,53 @@ export class FileDelivery {
     return { status: 200, headers, body };
   }
 
+  /**
+   * A stored file with nothing in it that must not be told, or null when there
+   * is none, or none that can be vouched for.
+   */
+  private async picture(storeId: string, key: string): Promise<{ readonly body: Buffer; readonly version: string } | null> {
+    const id = `${storeId}|${key}`;
+    if (this.clean.has(id)) return this.cleaned(id, storeId, key);
+    if (this.unknown >= MAX_UNKNOWN) await new Promise<void>((resolve) => this.inLine.push(resolve));
+    else this.unknown += 1;
+    try {
+      return await this.cleaned(id, storeId, key);
+    } finally {
+      const next = this.inLine.shift();
+      if (next) next();
+      else this.unknown -= 1;
+    }
+  }
+
+  private async cleaned(id: string, storeId: string, key: string) {
+    const stored = await this.storage.get(storeId as StoreId, key);
+    if (!stored) return null;
+    const version = versionOf(stored);
+    if (this.clean.get(id) === version) return { body: stored, version };
+
+    const work = () => withoutPrivateParts(contentTypeOf(key), stored, { reuse: true });
+    const body = stored.byteLength > WORTH_A_TURN ? await inTurn(work) : work();
+    if (body === stored) {
+      if (this.clean.size >= REMEMBERED) this.clean.clear();
+      this.clean.set(id, version);
+      return { body, version };
+    }
+    this.clean.delete(id);
+    if (!body) return null;
+    this.notClean(storeId, key);
+    return { body, version: versionOf(body) };
+  }
+
   /** The row says the version, because hashing a video for every request would be reading it. */
   private async video(request: DeliveryRequest): Promise<Delivery> {
     const storeId = request.storeId as StoreId;
     const file = await this.fileAt(storeId, request.key);
     const size = file ? await this.storage.sizeOf(storeId, file.storageKey) : null;
     if (!file || size === null) return NOT_HERE;
+
+    const patches = file.clean || !isMovie(file.mimeType) ? [] : await this.patchesOf(storeId, file, size);
+    if (!patches) return NOT_HERE;
+    if (patches.length > 0) this.notClean(request.storeId, request.key);
 
     const headers = servingHeaders({
       key: file.storageKey,
@@ -181,7 +240,7 @@ export class FileDelivery {
       requestedVersion: request.query.get('v'),
       // Mid-replacement the row and the bytes can disagree for a moment, and an
       // answer from that moment must not be kept for a year.
-      revalidate: size !== file.sizeBytes,
+      revalidate: size !== file.sizeBytes || patches.length > 0,
     });
     if (alreadyHeld(request, headers)) return { status: 304, headers, body: null };
 
@@ -199,8 +258,27 @@ export class FileDelivery {
         'Content-Length': String(end - start + 1),
         ...(range ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {}),
       },
-      body,
+      body: patches.length > 0 ? Readable.from(overwritten(body, start, patches), { objectMode: false }) : body,
     };
+  }
+
+  /** What to write over in a film stored before films were cleaned. */
+  private async patchesOf(storeId: StoreId, file: StoredFile, size: number): Promise<readonly Patch[] | null> {
+    const id = `${storeId}|${file.id}|${file.version}|${size}`;
+    const known = this.films.get(id);
+    if (known) return known;
+    const patches = await privatePartsOfVideo(async (from, length) => {
+      const part = from < size ? await this.storage.read(storeId, file.storageKey, { start: from, end: Math.min(from + length, size) - 1 }) : null;
+      const pieces: Buffer[] = [];
+      for await (const piece of part ?? []) pieces.push(piece as Buffer);
+      return Buffer.concat(pieces);
+    }, size);
+    if (patches) {
+      const oldest = this.films.keys().next();
+      if (this.films.size >= REMEMBERED_FILMS && !oldest.done) this.films.delete(oldest.value);
+      this.films.set(id, patches);
+    }
+    return patches;
   }
 
   private async copy(

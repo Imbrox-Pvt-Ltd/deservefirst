@@ -21,6 +21,7 @@
 
 import { WORTH_A_TURN, inTurn } from '../../../core/http/in-turn';
 import { LiveContentError, mayPublish, type PublishRight } from '../../../core/entity-toolkit';
+import { isMovie, withoutPrivateParts } from '../../../core/media';
 import type { StoreId } from '@deservefirst/contracts';
 
 import type { StorageProvider } from '../../../core/adapters';
@@ -232,9 +233,11 @@ export class FileService {
         name, mimeType, bytes: received.size,
         limitBytes: this.ports.limits?.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES,
       });
+      const film = isMovie(mimeType!) && this.ports.spool ? await this.ports.spool.clean(received) : received;
+      if (!film) throw unreadable();
       return {
-        body: received, bytes: received.size, mimeType: mimeType!,
-        width: null, height: null, version: received.sha256.slice(0, VERSION_LENGTH),
+        body: film, bytes: film.size, mimeType: mimeType!,
+        width: null, height: null, version: film.sha256.slice(0, VERSION_LENGTH),
       };
     }
     const detect = () => detectType(received, name);
@@ -251,7 +254,15 @@ export class FileService {
       if (!clean) throw new FileRuleError('That SVG could not be read.', 'files.error.svg');
       body = clean.body;
       size = clean.width && clean.height ? { width: clean.width, height: clean.height } : null;
-    } else size = imageSizeOf(type, body);
+    } else {
+      // Where it was taken, and with whose camera, goes before anything is
+      // stored. In the buffer it came in, so it is never held twice.
+      const clean = () => withoutPrivateParts(type, received, { reuse: true });
+      const cleaned = received.byteLength > WORTH_A_TURN ? await inTurn(clean) : clean();
+      if (!cleaned) throw unreadable();
+      body = cleaned;
+      size = imageSizeOf(type, body);
+    }
     assertImageAllowed(size);
     return { body, bytes: body.byteLength, mimeType: type, width: size?.width ?? null, height: size?.height ?? null, version: versionOf(body) };
   }
@@ -358,7 +369,10 @@ export class FileService {
       await this.commit(file, { contents: facts }, async () => {
         // Deleted meanwhile: neither the new bytes nor the old may come back.
         if ((await this.files.get(id).catch(() => file)) === null) await this.erase(file, true);
-        else if (previous) await this.write(file.storageKey, previous, file.mimeType);
+        else if (previous) {
+          await this.write(file.storageKey, previous, file.mimeType);
+          await this.files.markUnclean(id);
+        }
       });
     } finally {
       if (previous && !Buffer.isBuffer(previous)) await previous.discard();
@@ -526,6 +540,9 @@ function bounded(ids: readonly string[]): readonly string[] {
   }
   return ids;
 }
+
+const unreadable = (): FileRuleError =>
+  new FileRuleError('That file could not be read.', 'files.error.unreadable');
 
 function notFound(): Error {
   return Object.assign(new Error('That file does not exist.'), {

@@ -24,7 +24,7 @@ import type { StoreId } from '@deservefirst/contracts';
 
 import type { ByteRange, LocalFile, StorageProvider, StoredObject } from '../../../core/adapters';
 import { publicFileUrl, type StorageConfig } from '../config';
-import { ObjectPathError, objectPathFor } from '../domain';
+import { ObjectPathError, objectPathFor, sayIfFull } from '../domain';
 
 export class LocalStorageProvider implements StorageProvider {
   private readonly root: string;
@@ -88,7 +88,9 @@ export class LocalStorageProvider implements StorageProvider {
    */
   private async place(storeId: StoreId, path: string, write: (partial: string) => Promise<void>): Promise<void> {
     const full = this.pathFor(storeId, path);
-    await mkdir(dirname(full), { recursive: true });
+    await mkdir(dirname(full), { recursive: true }).catch((error: unknown) => {
+      throw sayIfFull(error, 'storing a file');
+    });
     if (!(await this.holds(storeId, dirname(full)))) throw new ObjectPathError();
     const partial = `${full}.${randomUUID()}.partial`;
     try {
@@ -96,7 +98,7 @@ export class LocalStorageProvider implements StorageProvider {
       await rename(partial, full);
     } catch (error) {
       await rm(partial, { force: true });
-      throw error;
+      throw sayIfFull(error, 'storing a file');
     }
   }
 

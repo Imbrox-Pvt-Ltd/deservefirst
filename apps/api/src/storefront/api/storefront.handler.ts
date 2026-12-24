@@ -201,6 +201,7 @@ import { randomUUID } from 'node:crypto';
 import { contentTypePath } from '@deservefirst/contracts';
 
 import { EMPTY_SEO } from '../../core/entity-toolkit';
+import { withoutPrivateParts } from '../../core/media';
 import { platformContext, storefrontContext, withRequestContext } from '../../core/tenant-context';
 import type {
   CachedPage,
@@ -451,8 +452,11 @@ export interface StorefrontOptions {
    * the result, not a page from thirty seconds ago.
    */
   readonly pageCache?: PageCache;
-  /** The same text, with each file address naming the bytes the file has now. */
-  readonly currentFiles?: (storeId: string, text: string) => Promise<string>;
+  /**
+   * The same text, with each file address naming the bytes the file has now.
+   * On a page, pictures in the merchant's text are given sizes as well.
+   */
+  readonly currentFiles?: (storeId: string, text: string, isPage: boolean) => Promise<string>;
   /** Seconds a cached page stays usable. */
   readonly pageCacheTtlSeconds?: number;
   /**
@@ -1660,7 +1664,8 @@ export class StorefrontHandler {
   private async serve(store: ResolvedStore, input: StorefrontRequestInput): Promise<StorefrontResponse> {
     const response = await this.answer(store, input);
     if (typeof response.body !== 'string' || !this.options.currentFiles) return response;
-    return { ...response, body: await this.options.currentFiles(store.storeId, response.body) };
+    const isPage = (response.headers['content-type'] ?? '').startsWith('text/html');
+    return { ...response, body: await this.options.currentFiles(store.storeId, response.body, isPage) };
   }
 
   private async answer(
@@ -3928,6 +3933,10 @@ export class StorefrontHandler {
     if (bytes === null) return text(404, 'Not found');
 
     const decided = assetResponseFor(themePath, versioned);
+    // A photograph packed with a theme says where it was taken like any other.
+    const type = decided.contentType;
+    const body = type.startsWith('image/') ? withoutPrivateParts(type, bytes) : bytes;
+    if (!body) return text(404, 'Not found');
 
     return {
       status: 200,
@@ -3939,7 +3948,7 @@ export class StorefrontHandler {
           ? {}
           : { 'content-disposition': 'attachment' }),
       },
-      body: bytes,
+      body,
       // Cached by the URL alone: an asset does not vary on anything, and its
       // path is the whole of its identity.
       cacheKey: themePath,

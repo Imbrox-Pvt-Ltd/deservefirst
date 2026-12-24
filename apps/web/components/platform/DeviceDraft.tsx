@@ -87,11 +87,12 @@ export interface DeviceDraftForm<T extends object> {
 /**
  * Declares a form unsaved, as `useUnsavedChanges` does, and keeps it as well.
  * `offer` is what to show above the form. `forget` is for a save that leaves the
- * screen with the form still filled in.
+ * screen with the form still filled in. `reload` is for a form that was refused
+ * because somebody else saved first: it opens the page again and keeps the text.
  */
 export function useDeviceDraft<T extends object>({
   kind, record, base, form, onRestore, rich = NONE, locked = false, language,
-}: DeviceDraftForm<T>): { readonly offer: ReactNode; readonly forget: () => void } {
+}: DeviceDraftForm<T>): { readonly offer: ReactNode; readonly forget: () => void; readonly reload: () => void } {
   const t = useTranslate();
   const when = useStoreTime();
   const owner = useContext(Owner);
@@ -132,7 +133,24 @@ export function useDeviceDraft<T extends object>({
   }, []);
 
   const dirty = useMemo(() => Object.keys(changedFields(base, form)).length > 0, [base, form]);
-  useUnsavedChanges(dirty, { onLost: forget });
+  /** Asked for by the person, and the text is kept: there is nothing to ask. */
+  const [reloading, setReloading] = useState(false);
+  useUnsavedChanges(dirty && !reloading, { onLost: forget });
+
+  const reload = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    const draft = mine.current;
+    if (draft && !forgottenSince(draft.since)) {
+      writeDraft(draft.key, changedFields(now.current.base, now.current.form), true);
+    }
+    settled.current = now.current.form;
+    draft?.release();
+    mine.current = null;
+    setReloading(true);
+    // Not before the browser's own question has been taken away.
+    setTimeout(() => window.location.reload());
+  }, []);
 
   useEffect(() => {
     if (!place) return;
@@ -185,7 +203,7 @@ export function useDeviceDraft<T extends object>({
     [draft, base, form, locked],
   );
   const canRestore = Object.keys(safe).length > 0;
-  const texts = Object.entries(behind).filter((field): field is [string, string] =>
+  const texts = Object.entries(draft?.reloaded ? { ...safe, ...behind } : behind).filter((field): field is [string, string] =>
     typeof field[1] === 'string' && field[1] !== '');
 
   /** Saved after all, or put back a moment ago. */
@@ -216,15 +234,15 @@ export function useDeviceDraft<T extends object>({
 
   const offer = draft && !spent ? (
     <Banner
-      tone={canRestore ? 'info' : 'warning'}
-      title={t(language ? 'unsaved.device.translation' : 'unsaved.device.title', {
+      tone={canRestore && !draft.reloaded ? 'info' : 'warning'}
+      title={t(draft.reloaded ? 'unsaved.device.reloaded.title' : language ? 'unsaved.device.translation' : 'unsaved.device.title', {
         when: when(draft.at, { withTime: true }),
         ...(language ? { language } : {}),
       })}
     >
       <BlockStack gap="200">
-        <Text as="p">{t(canRestore ? 'unsaved.device.body' : locked ? 'unsaved.device.locked' : 'unsaved.device.behind')}</Text>
-        {canRestore && texts.length > 0 ? <Text as="p">{t('unsaved.device.partly')}</Text> : null}
+        <Text as="p">{t(canRestore ? (draft.reloaded ? 'unsaved.device.reloaded.body' : 'unsaved.device.body') : locked ? 'unsaved.device.locked' : 'unsaved.device.behind')}</Text>
+        {canRestore && Object.keys(behind).length > 0 ? <Text as="p">{t('unsaved.device.partly')}</Text> : null}
         <InlineStack gap="200">
           {canRestore ? (
             <Button size="slim" onClick={() => onRestore(safe as Partial<T>)}>
@@ -244,7 +262,7 @@ export function useDeviceDraft<T extends object>({
     </Banner>
   ) : null;
 
-  return { offer, forget };
+  return { offer, forget, reload };
 }
 
 const PLACE = 'kept-text-offers';

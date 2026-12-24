@@ -1,0 +1,14 @@
+/**
+ * Files · domain/cleaning.ts
+ * Which files are cleaned of what a camera notes, and how far one has come.
+ * Layer: domain (pure).
+ */
+
+import { PICTURES_WITH_NOTES } from '../../../core/media';
+
+/** A file whose stored bytes say nothing about who took them. */
+export const CLEANED = 1;
+/** Below zero is how many tries failed; at this many it is left alone. */
+export const GIVEN_UP = -5;
+
+export const TYPES_TO_CLEAN: readonly string[] = [...PICTURES_WITH_NOTES, 'video/mp4', 'video/quicktime'];

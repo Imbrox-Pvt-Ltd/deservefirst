@@ -1417,7 +1417,7 @@ export const FR: Catalogue = {
     'Cette image est trop étroite. Un côté peut mesurer au plus 100 fois l’autre.',
   'files.error.svg': 'Ce SVG n’a pas pu être lu.',
   'files.error.quota': 'Il n’y a plus de place pour ce fichier. Supprimez d’abord des fichiers.',
-  'files.error.serverFull': 'Le serveur n’a pas de place pour ce fichier pour le moment. Réessayez plus tard.',
+  'files.error.serverFull': 'Le serveur n’a plus de place pour de nouveaux fichiers. Le vôtre n’a aucun problème et vous n’avez rien à changer. Prévenez la personne qui gère cette plateforme, puis réessayez plus tard.',
   'files.error.sameType': 'Le nouveau fichier doit être au même format que celui qu’il remplace.',
   'files.error.focalPoint': 'Ce point focal n’est pas sur l’image.',
   'files.error.bulk': 'Choisissez entre 1 et {count} fichiers.',
@@ -3766,6 +3766,10 @@ export const FR: Catalogue = {
   'unsaved.device.behind': 'Ce contenu a été enregistré ou modifié depuis : le texte ne le remplacera pas. Copiez-le si vous en avez encore besoin.',
   'unsaved.device.locked': 'Vous ne pouvez plus modifier ce contenu : le texte n’est donc pas rétabli. Copiez-le si vous en avez encore besoin.',
   'unsaved.device.partly': 'Une partie a été enregistrée ou modifiée depuis. Elle n’est pas rétablie, mais vous pouvez la copier.',
+  'unsaved.device.reloaded.title': 'Votre version d’avant le rechargement, {when}',
+  'unsaved.device.reloaded.body': 'Elle est plus ancienne que la version enregistrée. Si vous la reprenez et enregistrez, elle remplacera ce qu’une autre personne a enregistré au même endroit. Vous pouvez aussi copier le texte et ajouter ce qui manque.',
+  'richtext.image.missing': 'Cette image ne peut pas être affichée.',
+  'richtext.image.missing.readers': 'Si elle a été supprimée de Fichiers, les visiteurs ne voient rien à sa place.',
   'unsaved.device.restore': 'Reprendre mon texte',
   'unsaved.device.copy': 'Copier le texte',
   'unsaved.device.delete': 'Supprimer',
@@ -4088,6 +4092,8 @@ export const FR: Catalogue = {
   'cms.bulk.apply': 'Appliquer',
   'cms.bulk.done': 'Modifications effectuées : {done}.',
   'cms.bulk.partial': 'Modifications effectuées : {done}. Sans changement : {failed}.',
+  'policy.versions.note':
+    'La restauration ne rétablit que le texte : l’adresse web ne change pas et les visiteurs voient aussitôt le texte rétabli. La version que vous quittez est conservée, vous pourrez donc y revenir.',
   'page.versions.note':
     'La restauration ne rétablit que le titre, le contenu et vos champs personnalisés : l’adresse web de la page ne change pas et sa visibilité reste « {visibility} ». La version que vous quittez est conservée, vous pourrez donc y revenir.',
 
