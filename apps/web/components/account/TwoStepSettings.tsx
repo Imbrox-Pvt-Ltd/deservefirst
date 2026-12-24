@@ -18,8 +18,8 @@ import {
   BlockStack,
   Box,
   Button,
-  Card,
   InlineStack,
+  SettingsCard,
   Text,
   TextField,
   useAction,
@@ -88,20 +88,12 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
   });
 
   return (
-    <Card padding="600">
-      <BlockStack gap="500">
-        <InlineStack align="space-between" blockAlign="start">
-          <BlockStack gap="100">
-            <Text as="h2" variant="headingMd">
-              {t('twoStep.title')}
-            </Text>
-            <Text as="p" variant="bodyMd" tone="subdued">
-              {t('twoStep.subtitle')}
-            </Text>
-          </BlockStack>
-          <Badge tone={enabled ? 'success' : 'neutral'}>{enabled ? t('twoStep.on') : t('twoStep.off')}</Badge>
-        </InlineStack>
-
+    <SettingsCard
+      title={t('twoStep.title')}
+      description={t('twoStep.subtitle')}
+      actions={<Badge tone={enabled ? 'success' : 'neutral'}>{enabled ? t('twoStep.on') : t('twoStep.off')}</Badge>}
+    >
+      <BlockStack gap="400">
         {error ? <Banner tone="critical">{error}</Banner> : null}
 
         {phase === 'codes' ? (
@@ -211,6 +203,6 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
           </InlineStack>
         ) : null}
       </BlockStack>
-    </Card>
+    </SettingsCard>
   );
 }

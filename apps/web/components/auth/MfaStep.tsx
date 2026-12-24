@@ -45,7 +45,7 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
   return (
     <AuthShell
       brandName={BRAND}
-      title={t('auth.twoStep')}
+      title={t(useRecovery ? 'auth.mfa.title.recovery' : 'auth.mfa.title')}
       subtitle={useRecovery ? t('auth.twoStep.sub.recovery') : t('auth.twoStep.sub.app')}
       pageNote={t('auth.needHelp.store')}
     >
@@ -65,6 +65,8 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
 
           <TextField
             label={useRecovery ? t('auth.field.recovery') : t('auth.field.verification')}
+            size="large"
+            placeholder={useRecovery ? undefined : '000000'}
             value={code}
             autoFocus
             // Lets the OS offer a code it has just seen, and brings up digits.
@@ -73,12 +75,14 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
             onChange={setCode}
           />
 
-          <Button submit variant="primary" size="large" fullWidth loading={pending}>
-            {form.submitLabel('auth.verifyCode')}
-          </Button>
-
-          <div style={{ textAlign: 'center' }}>
-            <Link
+          <BlockStack gap="200">
+            <Button submit variant="primary" size="large" fullWidth loading={pending}>
+              {form.submitLabel('auth.login')}
+            </Button>
+            {/* Drawn as a button, because whoever needs it has lost their phone. */}
+            <Button
+              size="large"
+              fullWidth
               onClick={() => {
                 setUseRecovery((current) => !current);
                 setCode('');
@@ -86,8 +90,8 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
               }}
             >
               {t(useRecovery ? 'auth.useAuthenticator' : 'auth.useRecoveryCode')}
-            </Link>
-          </div>
+            </Button>
+          </BlockStack>
           {form.paused ? (
             <div style={{ textAlign: 'center' }}>
               <Link url="/forgot-password">{t('auth.forgotPassword')}</Link>

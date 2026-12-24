@@ -122,9 +122,9 @@ test('typing in one language is there again after a look at another', async () =
 test('one language: a sentence, and the way to add another only for who may', async () => {
   const { state } = shop();
   const single = { locales: ['fr-CA'], translatable: [], locale: null, entries: [] };
-  await open(state.menu, single, { languagesUrl: '/store/shop/settings/general' }, { 'fr-CA': 'français (Canada)' });
+  await open(state.menu, single, { languagesUrl: '/store/shop/settings/languages' }, { 'fr-CA': 'français (Canada)' });
   assert.match(text(), /menu\.translations\.none \{"language":"français \(Canada\)"\}/);
-  assert.equal(one('Link').url, '/store/shop/settings/general');
+  assert.equal(one('Link').url, '/store/shop/settings/languages');
   await leave();
   await open(state.menu, single);
   assert.equal(all('Link').length, 0);

@@ -101,7 +101,7 @@ export function LocationSettings({
   };
 
   return (
-    <SettingsCard title={t('locations.title')}>
+    <SettingsCard>
       <BlockStack gap="400">
         <Text as="p" tone="subdued" variant="bodySm">
           {t('locations.subtitle')}

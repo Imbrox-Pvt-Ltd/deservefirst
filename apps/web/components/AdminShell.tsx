@@ -185,7 +185,8 @@ function Shell({
       sections={sections}
       counts={counts}
       navNotice={navigationUnread && !read ? <UnreadMenu onRead={setRead} /> : undefined}
-      settingsPath={settingsEntry(handle, permissions, availableModuleIds(access)) ?? undefined}
+      // Its root: a phone shows the list of sections there, a wide screen the first one beside it.
+      settingsPath={settingsEntry(handle, permissions, availableModuleIds(access)) ? settingsPaths.root(handle) : undefined}
       settingsSelected={pathname.startsWith(settingsPaths.root(handle))}
       createOptions={createOptions}
       pathname={pathname}

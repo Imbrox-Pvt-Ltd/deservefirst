@@ -2,9 +2,10 @@
  * Web · lib/request-facts.ts
  * What every call to the API says about the request it is made for.
  *
- * Sent by the shared call paths, so no screen or action can forget either one:
+ * Sent by the shared call paths, so no screen or action can forget one:
  * - the visitor's address, or every sign-in limit counts this server as one
  *   person. `instrumentation.ts` has already made sure it is the real one;
+ * - the visitor's browser, or every line in their list of devices is this server;
  * - the store the page was opened for. A session holds one store, and opening
  *   another in a second tab moves it for both. The API refuses a mismatch.
  *
@@ -29,8 +30,10 @@ const current = async (): Promise<Headers | null> => {
 };
 
 export async function visitorHeaders(): Promise<Record<string, string>> {
-  const address = (await current())?.get('x-forwarded-for');
-  return address ? { 'x-forwarded-for': address } : {};
+  const from = await current();
+  const address = from?.get('x-forwarded-for');
+  const browser = from?.get('user-agent');
+  return { ...(address ? { 'x-forwarded-for': address } : {}), ...(browser ? { 'user-agent': browser } : {}) };
 }
 
 /** Asked to find out who is here, before anybody can know the store is wrong. */

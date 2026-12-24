@@ -165,9 +165,10 @@ export class RateLimiter {
  *   client without letting a stranger spend a victim's budget. Charged before
  *   the attempt and refunded on a success or a step forward, same as
  *   `authPerIp`.
- * - `passwordAgain` — `main.ts`, turning two-step off and making new recovery
- *   codes. Per person: only a session of theirs reaches it. Charged before the
- *   password is checked and refunded when it was right.
+ * - `passwordAgain` — `main.ts`, turning two-step off, making new recovery codes
+ *   and changing the password. Per person: only a session of theirs reaches it.
+ *   Charged before the password is checked and refunded when it was right,
+ *   except for a changed password: each sends a letter.
  * - `adminApi` — `main.ts`, an `onRequest` hook over `/<version>/`, keyed per
  *   token, else per session, else per source address.
  * - `storefrontApi` — `main.ts`, the storefront dispatch hook, keyed per source

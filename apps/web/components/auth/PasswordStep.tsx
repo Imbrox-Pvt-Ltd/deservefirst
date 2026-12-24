@@ -19,6 +19,7 @@ import { useState } from 'react';
 import { AuthShell, BlockStack, Button, Link, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { signIn } from '../../app/actions/auth';
+import { AddressRow } from './AddressRow';
 import { useAuthForm } from './use-auth-form';
 
 const BRAND = themeMeta.platformName;
@@ -63,7 +64,7 @@ export function PasswordStep({
   });
 
   return (
-    <AuthShell brandName={BRAND} title={t('auth.login')} subtitle={email} pageNote={t('auth.needHelp.store')}>
+    <AuthShell brandName={BRAND} title={t('auth.login')} subtitle={t('auth.continueTo', { brand: BRAND })} pageNote={t('auth.needHelp.store')}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -78,37 +79,36 @@ export function PasswordStep({
         <BlockStack gap="400">
           {form.banner}
 
+          <AddressRow email={email} />
+
           {/**
            * A real field, so a password manager can see which account this
            * password belongs to. Hidden inputs are ignored by some managers.
            */}
           <input type="hidden" name="username" autoComplete="username" value={email} readOnly />
 
-          <TextField
-            label={t('auth.field.password')}
-            type="password"
-            value={password}
-            autoComplete="current-password"
-            autoFocus
-            revealable
-            onChange={setPassword}
-          />
+          <BlockStack gap="100">
+            <TextField
+              label={t('auth.field.password')}
+              type="password"
+              size="large"
+              value={password}
+              autoComplete="current-password"
+              autoFocus
+              revealable
+              onChange={setPassword}
+            />
+            <div>
+              {/* Carries the address across, so nobody types it twice. */}
+              <Link removeUnderline url={`/forgot-password?email=${encodeURIComponent(email)}`}>
+                {t('auth.forgotPassword')}
+              </Link>
+            </div>
+          </BlockStack>
 
           <Button submit variant="primary" size="large" fullWidth loading={pending}>
             {form.submitLabel('auth.login')}
           </Button>
-
-          <div style={{ textAlign: 'center' }}>
-            {/* Carries the address across, so nobody types it twice. */}
-            <Link url={`/forgot-password?email=${encodeURIComponent(email)}`}>
-              {t('auth.forgotPassword')}
-            </Link>
-          </div>
-
-          <div style={{ textAlign: 'center' }}>
-            {/* A link, not a handler: a different address is a new flow. */}
-            <Link url="/lookup">{t('auth.differentEmail')}</Link>
-          </div>
         </BlockStack>
       </form>
     </AuthShell>

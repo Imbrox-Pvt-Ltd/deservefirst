@@ -50,16 +50,17 @@ test('a browser’s name is left alone, and one no browser has is cut', async ()
 });
 
 test('the API is told who is visiting, by both ways of asking it', async () => {
-  createRequire(import.meta.url)('next/headers').headers = async () => new Headers({ 'x-forwarded-for': '203.0.113.9' });
+  createRequire(import.meta.url)('next/headers').headers = async () => new Headers({ 'x-forwarded-for': '203.0.113.9', 'user-agent': 'A browser' });
   const told = [];
   api(() => ({ methods: [] }));
   const send = globalThis.fetch;
   globalThis.fetch = (url, init) => {
-    told.push(new Headers(init?.headers).get('x-forwarded-for'));
+    const sent = new Headers(init?.headers);
+    told.push(`${sent.get('x-forwarded-for')} ${sent.get('user-agent')}`);
     return send(url, init);
   };
   await source('lib/api.ts').apiFetch('/products');
   await source('lib/auth-call.ts').askAuth('/auth/login', { body: {} });
   await source('lib/sign-in-methods.ts').signInOffer('login', 'store');
-  assert.deepEqual(told, ['203.0.113.9', '203.0.113.9', '203.0.113.9']);
+  assert.deepEqual(told, Array(3).fill('203.0.113.9 A browser'));
 });

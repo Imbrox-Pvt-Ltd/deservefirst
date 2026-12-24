@@ -15,7 +15,7 @@
  * Layer: web.
  */
 
-import { Badge, BlockStack, enumLabel, InlineStack, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
+import { Badge, enumLabel, SettingsCard, SettingsRow, SettingsRows, Text, useTranslate } from '@deservefirst/ui';
 
 import { roleLabels, type RoleLabelDto, type StaffOverviewDto } from '../lib/staff-access';
 import { StaffAccess } from './staff/StaffAccess';
@@ -34,56 +34,51 @@ export function StaffSettings({
   overview,
   viewerId,
   storeId,
+  adding = false,
 }: {
   readonly staff: readonly StaffMemberDto[];
   /** Null for somebody who may not manage staff. */
   readonly overview: StaffOverviewDto | null;
   readonly viewerId: string;
   readonly storeId: string;
+  /** The page that invites, instead of the list. */
+  readonly adding?: boolean;
 }) {
   const t = useTranslate();
-  if (overview) return <StaffAccess overview={overview} viewerId={viewerId} storeId={storeId} />;
+  if (overview) {
+    return (
+      <StaffAccess
+        overview={overview}
+        viewerId={viewerId}
+        storeId={storeId}
+        part={adding ? 'invite' : 'people'}
+      />
+    );
+  }
 
   return (
-    <SettingsCard title={t('staff.title')}>
-      <BlockStack gap="400">
-        <Text as="p" tone="subdued" variant="bodySm">
-          {t('staff.subtitle')}
-        </Text>
-
-        {staff.length === 0 ? (
-          <Text as="p" tone="subdued">
-            {t('staff.empty')}
-          </Text>
-        ) : (
-          <BlockStack gap="300">
-            {staff.map((member) => (
-              <InlineStack key={member.userId} align="space-between" blockAlign="start" gap="300">
-                <BlockStack gap="50">
-                  <InlineStack gap="200" blockAlign="center">
-                    <Text as="h3" variant="headingSm">
-                      {member.name ?? member.email}
-                    </Text>
-                    {member.status === 'active' ? null : (
-                      <Badge>{enumLabel(t, 'members.status', member.status)}</Badge>
-                    )}
-                  </InlineStack>
-                  <Text as="p" tone="subdued" variant="bodySm">
-                    {member.email}
-                  </Text>
-                  <Text as="p" tone="subdued" variant="bodySm">
-                    {/**
-                      * Every role, not the first. A seat can hold more than one
-                      * and naming only one misdescribes what they can do.
-                      */}
-                    {roleLabels(t, member.roleLabels)}
-                  </Text>
-                </BlockStack>
-              </InlineStack>
-            ))}
-          </BlockStack>
-        )}
-      </BlockStack>
+    <SettingsCard>
+      <Text as="p" tone="subdued">{t('staff.subtitle')}</Text>
+      {staff.length === 0 ? (
+        <Text as="p" tone="subdued">{t('staff.empty')}</Text>
+      ) : (
+        <SettingsRows>
+          {staff.map((member) => (
+            <SettingsRow
+              key={member.userId}
+              name={member.name ?? member.email}
+              line={member.name ? member.email : undefined}
+              end={
+                <>
+                  {member.status === 'active' ? null : <Badge>{enumLabel(t, 'members.status', member.status)}</Badge>}
+                  {/* Every role, not the first: one of two would misdescribe what they can do. */}
+                  <span>{roleLabels(t, member.roleLabels)}</span>
+                </>
+              }
+            />
+          ))}
+        </SettingsRows>
+      )}
     </SettingsCard>
   );
 }
