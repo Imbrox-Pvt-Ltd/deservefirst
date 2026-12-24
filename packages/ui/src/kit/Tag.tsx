@@ -10,8 +10,7 @@
 
 import type { ReactNode } from 'react';
 
-import { color } from '../system/colors';
-import { RADIUS, SPACE, TYPE } from '../system/scales';
+import { Icon } from '../components/icons';
 
 import { useTranslate } from '../i18n/provider';
 
@@ -24,21 +23,7 @@ export function Tag({ onRemove, children }: TagProps) {
   const t = useTranslate();
 
   return (
-    <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: SPACE['100'],
-        maxWidth: '100%',
-        overflowWrap: 'anywhere',
-        background: color('surfaceSelected'),
-        color: color('text'),
-        borderRadius: RADIUS['200'],
-        padding: `${SPACE['50']} ${SPACE['200']}`,
-        fontSize: TYPE.bodySm.fontSize,
-        lineHeight: TYPE.bodySm.lineHeight,
-      }}
-    >
+    <span className="df-tag">
       {children}
       {onRemove ? (
         <button
@@ -56,17 +41,9 @@ export function Tag({ onRemove, children }: TagProps) {
           aria-label={t('kit.tag.remove', {
             name: typeof children === 'string' ? children : t('kit.tag.item'),
           })}
-          style={{
-            border: 0,
-            background: 'none',
-            color: 'inherit',
-            cursor: 'pointer',
-            padding: 0,
-            lineHeight: 1,
-            fontSize: 14,
-          }}
+          className="df-tag__remove"
         >
-          ×
+          <Icon name="close" size={12} />
         </button>
       ) : null}
     </span>

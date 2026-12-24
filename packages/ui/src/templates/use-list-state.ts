@@ -12,6 +12,7 @@ import { useCallback, useMemo } from 'react';
 import {
   type FilterToken,
   type ListQuery,
+  type SavedView,
   parseListQuery,
   serializeListQuery,
   type SortSpec,
@@ -29,7 +30,13 @@ export interface ListRouter {
 }
 
 export interface ListState {
+  /**
+   * What the list is narrowed by. Under a view that the address names without
+   * filters of its own, the view's.
+   */
   readonly query: ListQuery;
+  /** Somebody searched or filtered beyond the view they are in. */
+  readonly narrowed: boolean;
   setText(text: string): void;
   setFilter(token: FilterToken): void;
   /** Every condition on one field at once, such as a range. None takes the field off. */
@@ -46,8 +53,17 @@ export interface ListState {
   openDialog(dialog: string | null): void;
 }
 
-export function useListState(router: ListRouter): ListState {
-  const query = useMemo(() => parseListQuery(router.searchParams), [router.searchParams]);
+export function useListState(router: ListRouter, views: readonly SavedView[] = []): ListState {
+  const { query, view, narrowed } = useMemo(() => {
+    const asked = parseListQuery(router.searchParams);
+    const text = router.searchParams.get('query') ?? '';
+    const view = views.find((entry) => entry.id === asked.savedViewId);
+    // The server reads the view the same way. Without its filters here, a word
+    // typed under "Hidden" searched everything and the tab still said Hidden.
+    if (!view?.query || text) return { query: asked, view, narrowed: text !== '' && text !== (view?.query ?? '') };
+    const { text: words, filters } = parseListQuery(new URLSearchParams({ query: view.query }));
+    return { query: { ...asked, text: words, filters }, view, narrowed: false };
+  }, [router.searchParams, views]);
 
   const apply = useCallback(
     (next: ListQuery, options: { replace: boolean }) => {
@@ -63,12 +79,17 @@ export function useListState(router: ListRouter): ListState {
    * result set would page through rows that no longer match.
    */
   const applyFilterChange = useCallback(
-    (next: ListQuery) => apply({ ...next, cursor: null, before: null }, { replace: true }),
-    [apply],
+    (next: ListQuery) => {
+      // With nothing left to narrow by, a view that narrows is not where they are.
+      const left = view?.query && next.text.trim() === '' && next.filters.length === 0;
+      apply({ ...next, ...(left ? { savedViewId: null } : {}), cursor: null, before: null }, { replace: true });
+    },
+    [apply, view],
   );
 
   return {
     query,
+    narrowed,
 
     setText: (text) => applyFilterChange({ ...query, text }),
 
@@ -102,7 +123,8 @@ export function useListState(router: ListRouter): ListState {
     // the previous tab rather than skipping the whole list.
     selectView: (savedViewId) =>
       apply(
-        { ...query, savedViewId, cursor: null, before: null, selectedId: null, dialog: null },
+        // Its own filters come with the view; what was typed under the last one stays there.
+        { ...query, text: '', filters: [], savedViewId, cursor: null, before: null, selectedId: null, dialog: null },
         { replace: false },
       ),
 

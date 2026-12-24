@@ -23,6 +23,7 @@ import { Icon, isIconName } from './icons';
 import { navSectionTitleId, railSections } from './rail-sections';
 import { StreamedContent } from './StreamedContent';
 import { useMenu } from './use-menu';
+import { ToastHost } from '../kit/Toast';
 import { useTranslate } from '../i18n/provider';
 import type { NavSection } from '../navigation';
 import {
@@ -228,6 +229,7 @@ export function AdminFrame({
 
   return (
     <div className="df-shell">
+      <ToastHost />
       <header className="df-topbar">
         <div className="df-topbar__brand">
           <button

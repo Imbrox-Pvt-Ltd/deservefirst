@@ -65,7 +65,7 @@ export function ProductsList({
     // `push` for real navigation. The hook decides which per action.
     navigate: (url, options) =>
       options.replace ? router.replace(url, { scroll: false }) : router.push(url),
-  });
+  }, views);
 
   /**
    * An enum value's label is a key; a merchant's own vendor name is not.
