@@ -106,6 +106,30 @@ GRANT ALL ON blog_restore.* TO 'blog'@'127.0.0.1';
 (On a server with MySQL the programs are called `mysql` and `mysqldump`; with
 MariaDB, `mariadb` and `mariadb-dump`. Use the pair you have, in step 10 too.)
 
+### A database on another machine
+
+Skip this when the database is on this server. Otherwise everything the blog
+stores crosses a network, so choose the first of these that you can have:
+
+1. **An encrypted connection, with the certificate checked.** Copy the
+   certificate of the authority that signed the database's certificate to
+   `/etc/blog/database-ca.pem` (a hosting company offers it for download), let
+   the user `blog` read it, and write the machine by the name in its certificate,
+   not by its number:
+
+   ```
+   DATABASE_URL=mysql://blog:<database password>@db.example.com:3306/blog?tls=/etc/blog/database-ca.pem
+   ```
+
+   `?tls=system` instead uses the authorities this server trusts already. If the
+   name or the authority is wrong, the API does not start and says which.
+2. **A private network** that only your own machines are on. MariaDB works
+   there as it is. MySQL 8 does not: choose the first way, or read the third.
+3. **MySQL 8 without encryption**, only on such a private network, with
+   `?allowPublicKeyRetrieval=true` at the end. **Warning:** anybody who gets
+   between the two machines can then pretend to be the database and learn its
+   password. Without this ending the API refuses to start and names the choice.
+
 The API keeps up to 27 connections to it: 11 of its own and 4 for each of the
 four threads that make pages. That fits the usual limit of 151. `platform doctor`
 compares the two and says so when yours allows too few.
