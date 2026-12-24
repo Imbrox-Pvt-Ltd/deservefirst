@@ -69,7 +69,7 @@ export function CreateStore({
       router.push(`/enter/${result.handle}${next}`);
       router.refresh();
     } catch {
-      setError(t('cms.save.unreachable'));
+      setError(t('error.notKnown'));
     }
   };
 

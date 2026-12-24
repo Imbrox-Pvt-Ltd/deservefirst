@@ -85,6 +85,7 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
   /** 0 to 1 while it is on its way; at 1 the server is checking it. */
   const [sent, setSent] = useState<number | null>(null);
   const uploading = sent !== null;
+  const [held, setHeld] = useState(false);
   /** A refused name is said beside the name, which stays where it was typed. */
   const refuse = (said: Notice) => {
     if (dialog?.kind === 'rename') return setNameError(said.text);
@@ -125,7 +126,7 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
     setNotice(null);
     setSent(0);
     startTransition(async () => {
-      const result = await uploadThemeArchive({ handle, file, onProgress: setSent });
+      const result = await uploadThemeArchive({ handle, file, onProgress: setSent, onHeld: setHeld });
       setSent(null);
       if (!result.ok || !result.data) {
         setNotice(refused(result, t('themes.upload.refused')));
@@ -315,6 +316,8 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
                 <Text as="p" tone="subdued" variant="bodySm">
                   {sent === null
                     ? t('themes.upload.body')
+                    : held
+                    ? t('files.upload.state.held')
                     : sent < 1
                       ? t('themes.upload.sending', { percent: Math.floor(sent * 100) })
                       : t('themes.upload.checking')}

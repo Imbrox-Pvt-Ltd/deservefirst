@@ -11,7 +11,7 @@ import { ReceivingDetail } from '../../../../../components/ReceivingDetail';
 import { formatMerchantDate } from '../../../../format-merchant-date';
 import { purchaseOrderLines } from '../../../../../lib/receiving';
 import { apiFetch, isNotFound, refusal, withSearch } from '../../../../../lib/api';
-import { currentSession } from '../../../../../lib/stores';
+import { readerLocale } from '../../../../../lib/reader-locale';
 import type { LocationDto, PurchaseOrderDto } from '../../../../../lib/types';
 
 export default async function PurchaseOrderPage({
@@ -20,7 +20,7 @@ export default async function PurchaseOrderPage({
   params: Promise<{ handle: string; id: string }>;
 }) {
   const { handle, id } = await params;
-  const locale = (await currentSession())?.locale ?? 'en';
+  const locale = await readerLocale();
 
   try {
     const [order, locations, products] = await Promise.all([

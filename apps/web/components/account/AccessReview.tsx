@@ -80,6 +80,7 @@ export function AccessReview({ waiting }: { readonly waiting: readonly WaitingAc
                 <Text as="h2" variant="headingSm">
                   {t(`access.review.kind.${kind}`)}
                 </Text>
+                {kind === 'partner' ? <Text as="p">{t('access.review.partnerNotOffered')}</Text> : null}
                 {entries.map((entry) => (
                   <BlockStack key={entry.id} gap="200">
                     <BlockStack gap="50">

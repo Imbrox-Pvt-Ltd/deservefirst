@@ -44,6 +44,7 @@ import {
   cleanTemplateSuffix,
   ContentInvariantError,
   DEFAULT_MENUS,
+  firstMenuWords,
   isDefaultMenu,
   linkReports,
   menuLabels,
@@ -149,19 +150,24 @@ export class MenuService {
    *
    * With a blog, the main menu leads to it: a new site whose first post nobody
    * can reach from the home page looks unpublished.
+   *
+   * In the store's own language, for its readers. A menu that exists is never
+   * reworded: the owner may have chosen its words.
    */
-  async ensureDefaults(blog?: Pick<Blog, 'id' | 'handle'>): Promise<void> {
+  async ensureDefaults(blog?: Pick<Blog, 'id' | 'handle'>, locale?: string | null): Promise<void> {
+    const words = firstMenuWords(locale);
     const toBlog: Menu['items'] = blog
-      ? [{ id: 'mi-blog', title: 'Blog', target: 'blog', url: `/blogs/${blog.handle}`, subjectId: blog.id, children: [] }]
+      ? [{ id: 'mi-blog', title: words.blog, target: 'blog', url: `/blogs/${blog.handle}`, subjectId: blog.id, children: [] }]
       : [];
     for (const menu of DEFAULT_MENUS) {
       if ((await this.menus.takenHandles(menu.handle)).has(menu.handle)) continue;
       await this.create({
-        ...menu,
+        title: words[menu.name],
+        handle: menu.handle,
         items:
           menu.handle === 'main-menu'
-            ? [{ id: 'mi-home', title: 'Home', target: 'home', url: '/', subjectId: null, children: [] }, ...toBlog]
-            : [{ id: 'mi-search', title: 'Search', target: 'search', url: '/search', subjectId: null, children: [] }],
+            ? [{ id: 'mi-home', title: words.home, target: 'home', url: '/', subjectId: null, children: [] }, ...toBlog]
+            : [{ id: 'mi-search', title: words.search, target: 'search', url: '/search', subjectId: null, children: [] }],
       }, BY_PLATFORM);
     }
   }

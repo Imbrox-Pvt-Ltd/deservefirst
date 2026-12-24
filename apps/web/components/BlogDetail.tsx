@@ -115,7 +115,7 @@ export function BlogDetail({
         record ? { id: record.id, version: record.version } : null,
         patch,
         listing,
-      ));
+      ), !record);
       if (result.data) setRecord(result.data);
       if (!result.ok || !result.data) return setRefusal(result);
 

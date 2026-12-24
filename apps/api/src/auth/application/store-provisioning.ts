@@ -27,6 +27,7 @@ import {
   type Store,
 } from '../domain/identity';
 import { SYSTEM_ROLES } from '../domain/permissions';
+import { firstStoreLocale } from '../domain/store-profile';
 
 /**
  * What a store can be created as.
@@ -121,6 +122,8 @@ export class StoreProvisioningService {
     type: CreatableStoreType;
     baseCurrency?: string;
     timeZone?: string;
+    /** The language of whoever opens it, which becomes the store's first. */
+    language?: string | null;
     /** Set when a partner is building it, which makes the store theirs. */
     partnerId?: string | null;
   }): Promise<Store> {
@@ -149,7 +152,7 @@ export class StoreProvisioningService {
       name: input.name.trim(),
       type: input.type,
       status: 'active',
-      defaultLocale: 'en-US',
+      defaultLocale: firstStoreLocale(input.language),
       timeZone: input.timeZone ?? 'UTC',
       baseCurrency: input.baseCurrency ?? 'USD',
       featurePreviews: [],

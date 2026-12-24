@@ -188,7 +188,8 @@ suite('a module release over HTTP', () => {
     const path = '/platform/module-states/discounts/stores';
     const first = await operator.get(`${path}?limit=1`);
     assert.equal(first.body.meta.pagination.hasNextPage, true);
-    assert.deepEqual(Object.keys(first.body.data[0]).sort(), ['handle', 'name', 'storeId']);
+    assert.deepEqual(Object.keys(first.body.data[0]).sort(), ['handle', 'name', 'organizationName', 'storeId']);
+    assert.equal(first.body.data[0].organizationName, 'Acme Group');
     const second = await operator.get(
       `${path}?limit=1&after=${first.body.meta.pagination.endCursor}`,
     );

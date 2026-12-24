@@ -11,7 +11,7 @@
  * Layer: composition root.
  */
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -320,6 +320,7 @@ import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
 import {
+  DrawingLine,
   FileDelivery,
   MAX_LEFT_BEHIND,
   FileService,
@@ -714,6 +715,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     maxVideoBytes: storageConfig.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES,
   };
   const uploadSpool = new DiskSpool(storageConfig.spoolDir!);
+  const drawings = new DrawingLine();
   /** What the public file route remembers about a store. */
   const servedKey = (storeId: string) => cache.keyFor(storeId as StoreId, 'files-served');
   const makeFileService = (storeId: string): FileService =>
@@ -727,6 +729,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         quota: async () => storageConfig.quotaBytes ?? null,
         limits: uploadLimits,
         spool: uploadSpool,
+        drawings,
         leftBehind: {
           forgetServed: (id) => cache.forget([servedKey(id)]),
           // eslint-disable-next-line no-console
@@ -799,6 +802,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   registerCoreHooks(hooks);
 
   const rateLimiter = new RateLimiter(new MemoryTokenBucketStore());
+  /** One mail to an address, counted by a hash of it: 0 when it may go, else the seconds to wait. */
+  const mailWait = async (purpose: string, email: string): Promise<number> => {
+    const { allowed, retryAfterSeconds } = await rateLimiter.check(
+      `mail:${purpose}:${createHash('sha256').update(email).digest('hex')}`,
+      rateLimitBuckets.mailPerRecipient,
+    );
+    return allowed ? 0 : retryAfterSeconds;
+  };
 
   const entitlements = new EntitlementsService(
     {
@@ -1193,11 +1204,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     translations: new SqlTranslationRepository(executor, 'menus_translations', dialect),
     storeLocales: localesHere,
   });
-  // A new store starts with a blog and the two menus every theme names.
+  // A new store starts with a blog and the two menus every theme names, in its language.
   events.subscribe('content', 'auth.tenant.created', async (envelope) => {
     const { storeId } = envelope.payload as { storeId: string };
     await withRequestContext(jobContext(storeId), async () =>
-      menuService.ensureDefaults(await blogPostService.defaultBlog()),
+      menuService.ensureDefaults(
+        await blogPostService.defaultBlog(),
+        (await storeRow<{ default_locale: string }>(storeId, 'default_locale'))?.default_locale,
+      ),
     );
   });
   const blogPostRecords = new SqlBlogPostRepository(executor, dialect);
@@ -2767,6 +2781,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       now: () => new Date(),
       baseUrl: () => process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200',
       brandName: () => branding.platformName,
+      mailWait,
       /**
        * Onto the bus, exactly as the auth ports do — there is no audit store
        * yet, and a second private one inside this service is how a platform
@@ -2867,8 +2882,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const staffAccess = new StaffAccessService({
     records: (id) => staffRecords.records(id),
     exclusively: (id, body) => staffRecords.exclusively(id, body),
-    byLink: (link, body) => staffRecords.byLink(link, body),
-    takingBack: (id, body) => staffRecords.takingBack(id, body),
+          byLink: (link, body) => staffRecords.byLink(link, body),
+          takingBack: (id, body) => staffRecords.takingBack(id, body),
     invitationOf: (link) => staffRecords.invitationOf(link),
     isOrganizationOnly,
     // The same revocation a password reset uses: one way to end a session.
@@ -2880,13 +2895,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const accessReview = new AccessReviewService({
     waitingFor: (userId) => waitingAccess.waitingFor(userId),
     pausedSeatsOf: (userId) => waitingAccess.pausedSeatsOf(userId),
-    decidePerson: (reviewer, entry, allow) => waitingAccess.decidePerson(reviewer, entry, allow),
-    decideAddress: (reviewer, entry, allow) => waitingAccess.decideAddress(reviewer, entry, allow),
-    openApp: (reviewer, entry) => waitingAccess.openApp(reviewer, entry),
+    letBackIn: (reviewer, ids) => waitingAccess.letBackIn(reviewer, ids),
+    endPerson: (reviewer, entry) => waitingAccess.endPerson(reviewer, entry),
+    endAddress: (entry) => waitingAccess.endAddress(entry),
     endAppAddresses: (entry) => waitingAccess.endAppAddresses(entry),
     uninstall: (appId, storeId) => appService.uninstall(appId, storeId as never),
-    decidePartner: async (storeId, linkId, grant) => {
-      await partnerService.decideStoreAccess(storeId as never, linkId, { grant }, { anySeat: true });
+    endPartner: async (storeId, linkId) => {
+      await partnerService.decideStoreAccess(storeId as never, linkId, { grant: false }, { anySeat: true });
     },
     audit: async ({ action, userId, metadata }) => {
       await events.emit('auth.audit', {
@@ -2986,11 +3001,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           // follows this in a browser.
           baseUrl: () => process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200',
           brandName: () => branding.platformName,
+          mailWait: (email) => mailWait('invitation', email),
           organizationName: (id) => repository.organizationName(id),
           records: (id) => staffRecords.records(id),
           exclusively: (id, body) => staffRecords.exclusively(id, body),
-    byLink: (link, body) => staffRecords.byLink(link, body),
-    takingBack: (id, body) => staffRecords.takingBack(id, body),
+          byLink: (link, body) => staffRecords.byLink(link, body),
+          takingBack: (id, body) => staffRecords.takingBack(id, body),
           invitationOf: (link) => staffRecords.invitationOf(link),
           findToken: (hash) => repository.findToken(hash),
           displayName: (userId) => repository.displayName(userId),
@@ -3809,7 +3825,28 @@ export function newRequestId(): string {
 }
 
 const PLACEHOLDER_WORDS =
-  /change|replace|this|with|your|session|secret|password|passphrase|random|string|example|production|development|staging|test|key|here|please|admin|qwerty|1234567890|123456789|12345678|1234567|123456/gi;
+  /change|replace|this|with|your|session|secret|password|passphrase|random|string|example|production|development|staging|test|key|here|please|admin/g;
+
+/** What a hand follows along the alphabet or a keyboard, in either direction. */
+const SEQUENCES = [
+  'abcdefghijklmnopqrstuvwxyz', '01234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik9ol0p',
+].flatMap((row) => [row, [...row].reverse().join('')]);
+
+/** Without every piece of four or more that follows a sequence or was there before. */
+function unforeseen(text: string): string {
+  let left = '';
+  for (let at = 0; at < text.length; ) {
+    let length = 0;
+    for (let next = 4; at + next <= text.length; next += 1) {
+      const piece = text.slice(at, at + next);
+      if (!SEQUENCES.some((row) => row.includes(piece)) && !text.slice(0, at).includes(piece)) break;
+      length = next;
+    }
+    if (length === 0) left += text[at];
+    at += length || 1;
+  }
+  return left;
+}
 
 /**
  * Whether somebody could arrive at this secret by trying.
@@ -3817,13 +3854,15 @@ const PLACEHOLDER_WORDS =
  * Lenient on purpose. No earlier release said how long it had to be, and a
  * server that runs must go on running after an upgrade: 16 characters is the
  * shortest that common generators give (`openssl rand -hex 8`). What it refuses
- * is short, one piece written several times, or made of placeholder words.
+ * is short, or leaves too little once repetition, sequences, placeholder words
+ * and our own name are taken away.
  */
 export function isGuessable(secret: string): boolean {
   // Found again inside itself written twice: the length of the piece it repeats.
   const piece = secret.slice(0, `${secret}${secret}`.indexOf(secret, 1));
   if (piece.length < 16 || new Set(piece).size < 5) return true;
-  return piece.replace(PLACEHOLDER_WORDS, '').replace(/[^a-z0-9]/gi, '').length < 8;
+  const plain = piece.toLowerCase().replace(PLACEHOLDER_WORDS, '').replaceAll(branding.slug, '').replace(/[^a-z0-9]/g, '');
+  return unforeseen(plain).length < 8;
 }
 
 /**

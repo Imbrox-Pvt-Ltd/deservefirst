@@ -51,6 +51,10 @@ const enrol = async (owner, partnerId, name, role) => {
   return data.id;
 };
 
+/** All that "Hand to client" ever wrote. */
+const HANDED_OVER =
+  "UPDATE partner_store_links SET created_by_partner = 0, status = 'pending', access_level = 'limited', permissions = '[]', decided_at = NULL WHERE store_id = ?";
+
 before(async () => {
   if (!OWN_API_WANTED) {
     console.log(skipNote('partner store', OWN_API_NEEDS));
@@ -186,8 +190,132 @@ describe('a store a partner builds', { concurrency: 1 }, () => {
       list.map((row) => [row.finding, row.store_id, row.opened_by ?? row.person, row.may_create]),
       [['4 partner store', store, address('editor'), 0], ['5 partner store seat', store, address('author'), undefined]],
     );
-    // Handing it over to a client does not hide it.
-    assert.equal((await editor('POST', `/partners/${partnerId}/stores/${store}/transfer`)).status, 200);
+    // Handing it over to a client, as an earlier release did, does not hide it.
+    await pool.query(HANDED_OVER, [store]);
     assert.equal((await found()).length, 2);
+  });
+});
+
+describe('access to a client’s store', { concurrency: 1 }, () => {
+  const linkOf = async (id) =>
+    (await rows('SELECT status, access_level, revoked_reason FROM partner_store_links WHERE id = ?', [id]))[0];
+  const refused = ({ status, reason }) => [status, reason];
+  const NOT_OFFERED = [403, 'partner.error.accessNotOffered'];
+
+  test('is neither asked for nor given, and one given before opens nothing and can be removed', async (t) => {
+    if (!api) return t.skip();
+    const agency = await signUp('agency');
+    const partnerId = await partner(agency, `Agency ${run}`);
+    const own = await build(agency, partnerId, 'agency-own');
+    assert.equal(own.status, 201, JSON.stringify(own));
+
+    // By its address, by its id, and for one that does not exist: one answer.
+    const { data: session } = await acme('GET', '/auth/session');
+    const { handle } = session.stores.find((store) => store.id === US);
+    for (const store of [{ storeHandle: handle }, { storeId: US }, { storeHandle: 'no-such-store' }]) {
+      const answer = await agency('POST', `/partners/${partnerId}/stores`, { ...store, accessLevel: 'full' });
+      assert.deepEqual(refused(answer), NOT_OFFERED);
+    }
+    assert.equal((await rows('SELECT id FROM partner_store_links WHERE partner_id = ?', [partnerId])).length, 1);
+
+    // One of each, as the release before could leave them behind.
+    const other = await partner(agency, `Second agency ${run}`);
+    const [asked, given] = [`asked-${run}`, `given-${run}`];
+    for (const [id, by, status] of [[asked, partnerId, 'pending'], [given, other, 'active']]) {
+      await pool.query(
+        `INSERT INTO partner_store_links (id, partner_id, store_id, status, access_level, permissions, created_by_partner, requested_at)
+         VALUES (?, ?, ?, ?, 'full', '[]', 0, UTC_TIMESTAMP())`,
+        [id, by, US, status],
+      );
+    }
+    const decide = (id, body) => acme('POST', `/auth/partner-access/${id}/decide`, body);
+    for (const id of [asked, given]) {
+      assert.deepEqual(refused(await decide(id, { grant: true, accessLevel: 'full' })), NOT_OFFERED);
+    }
+    assert.deepEqual([(await linkOf(asked)).status, (await linkOf(given)).status], ['pending', 'active']);
+
+    // Approved before, and still no way in. Their own store opens as it did.
+    assert.equal((await agency('POST', '/auth/switch-store', { storeId: US })).status, 401);
+    assert.equal((await agency('POST', '/auth/switch-store', { storeId: own.data.id })).status, 200);
+
+    for (const id of [asked, given]) {
+      assert.equal((await decide(id, { grant: false, reason: 'No longer needed' })).status, 200);
+      assert.deepEqual({ ...(await linkOf(id)) }, { status: 'revoked', access_level: 'full', revoked_reason: 'No longer needed' });
+    }
+  });
+});
+
+describe('a store handed to a client', { concurrency: 1 }, () => {
+  test('cannot be handed over now, and one from before is the partner’s again', async (t) => {
+    if (!api) return t.skip();
+    const maker = await signUp('maker');
+    const partnerId = await partner(maker, `Maker ${run}`);
+    const { id: store } = (await build(maker, partnerId, 'handed')).data;
+    const listed = async () => {
+      const { data } = await maker('GET', `/partners/${partnerId}/stores`);
+      return data.map(({ storeId, status, createdByPartner, accessLevel }) => [storeId, status, createdByPartner, accessLevel]);
+    };
+    const theirs = [[store, 'active', true, 'full']];
+    assert.deepEqual(await listed(), theirs);
+    const record = async () => (await rows('SELECT * FROM partner_store_links WHERE store_id = ?', [store]))[0];
+
+    const written = await record();
+    const refused = await maker('POST', `/partners/${partnerId}/stores/${store}/transfer`);
+    assert.deepEqual([refused.status, refused.reason], [403, 'partner.error.handoverNotOffered']);
+    assert.deepEqual(await record(), written);
+
+    await pool.query(HANDED_OVER, [store]);
+    const old = await record();
+    assert.deepEqual(await listed(), theirs);
+    assert.equal((await maker('POST', '/auth/switch-store', { storeId: store })).status, 200);
+    const [shown] = (await maker('GET', '/auth/partner-access')).data;
+    assert.deepEqual([shown.status, shown.createdByPartner, shown.partnerOwnsStore], ['active', true, true]);
+    assert.deepEqual(await record(), old, 'what was written stays');
+
+    // The release that wrote such records gave its people no role over the
+    // organisation. The store opens for them all the same, so it is listed.
+    const [{ user_id: owner }] = await rows('SELECT user_id FROM memberships WHERE store_id = ?', [store]);
+    await pool.query('DELETE FROM role_assignments WHERE user_id = ? AND store_id IS NULL', [owner]);
+    const enters = async () => (await maker('POST', '/auth/switch-store', { storeId: store })).status;
+    assert.equal(await enters(), 200);
+    assert.deepEqual(await listed(), theirs);
+    const [still] = (await maker('GET', '/auth/partner-access')).data;
+    assert.deepEqual([still.status, still.partnerOwnsStore], ['active', true]);
+
+    // Where the door is closed, or somebody else let them in, it is not theirs.
+    const asked = [[store, 'pending', false, 'limited']];
+    await pool.query('UPDATE memberships SET invited_by = ? WHERE store_id = ?', ['seed-user', store]);
+    assert.equal(await enters(), 200);
+    assert.deepEqual(await listed(), asked);
+    await pool.query("UPDATE memberships SET invited_by = NULL, status = 'revoked' WHERE store_id = ?", [store]);
+    assert.equal(await enters(), 401);
+    assert.deepEqual(await listed(), asked);
+    await pool.query("UPDATE memberships SET status = 'active' WHERE store_id = ?", [store]);
+    assert.deepEqual(await listed(), theirs);
+
+    // The same record in a client's store is not theirs.
+    await pool.query('UPDATE partner_store_links SET store_id = ? WHERE store_id = ?', [US, store]);
+    assert.deepEqual(await listed(), [[US, 'pending', false, 'limited']]);
+  });
+});
+
+describe('the first language of a store', { concurrency: 1 }, () => {
+  test('is the one its owner signed up in, English for one there is not, and can be changed', async (t) => {
+    if (!api) return t.skip();
+    // What the sign-up sends; Spanish is refused there, and the account stays English.
+    for (const [spoken, saved, starts] of [['en', 200, 'en-US'], ['fr', 200, 'fr-FR'], ['es', 422, 'en-US']]) {
+      const person = await signUp(`speaks-${spoken}`);
+      assert.equal((await person('PATCH', '/auth/me', { locale: spoken })).status, saved);
+      const made = await person('POST', '/stores', { name: 'Notes', handle: `notes-${spoken}-${run}`, type: 'live' });
+      assert.equal(made.status, 201, JSON.stringify(made));
+      assert.equal((await person('POST', '/auth/switch-store', { storeId: made.data.id })).status, 200);
+      const profile = async () => (await person('GET', '/auth/store-profile')).data;
+      assert.equal((await profile()).defaultLocale, starts, spoken);
+      const labels = (await rows('SELECT items FROM menus WHERE store_id = ? ORDER BY handle', [made.data.id]))
+        .flatMap(({ items }) => (typeof items === 'string' ? JSON.parse(items) : items).map((item) => item.title));
+      assert.deepEqual(labels, spoken === 'fr' ? ['Recherche', 'Accueil', 'Blog'] : ['Search', 'Home', 'Blog'], spoken);
+      assert.equal((await person('PATCH', '/auth/store-profile', { defaultLocale: 'de-DE' })).status, 200);
+      assert.equal((await profile()).defaultLocale, 'de-DE');
+    }
   });
 });

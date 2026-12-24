@@ -7,12 +7,14 @@
 
 import { notFound } from 'next/navigation';
 
+import { KeepScreen } from '../../../../../../components/KeepScreen';
 import { BlogDetail } from '../../../../../../components/BlogDetail';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import type { BlogRecord } from '../../../../../../lib/content-admin';
 import { allBlogs, alternateTemplates, contentRights } from '../../../../../../lib/content-admin-read';
 import type { PageSeoDto, ProductTranslationsDto } from '../../../../../../lib/types';
+import { isNoAnswer } from '../../../../../../lib/unreachable';
 
 export default async function BlogDetailPage({
   params,
@@ -43,26 +45,35 @@ export default async function BlogDetailPage({
     ]);
 
     return (
-      <BlogDetail
-        key={id}
-        handle={handle}
-        blog={response.data}
-        seo={seo}
-        templates={templates}
-        others={blogs.filter((blog) => blog.id !== id)}
-        translations={translations}
-        rights={rights}
+      <KeepScreen
+        screen={
+          <BlogDetail
+            key={id}
+            handle={handle}
+            blog={response.data}
+            seo={seo}
+            templates={templates}
+            others={blogs.filter((blog) => blog.id !== id)}
+            translations={translations}
+            rights={rights}
+          />
+        }
       />
     );
   } catch (error) {
     if (isNotFound(error)) notFound();
     return (
-      <ErrorState
-        pageTitle="error.page.blogs"
-        backUrl={`/store/${handle}/content/blogs`}
-        title="error.load"
-        resource="error.resource.blog"
-        {...refusal(error)}
+      <KeepScreen
+        refused={!isNoAnswer(error)}
+        instead={
+          <ErrorState
+            pageTitle="error.page.blogs"
+            backUrl={`/store/${handle}/content/blogs`}
+            title="error.load"
+            resource="error.resource.blog"
+            {...refusal(error)}
+          />
+        }
       />
     );
   }

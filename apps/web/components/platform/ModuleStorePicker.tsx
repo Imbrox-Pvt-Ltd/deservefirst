@@ -143,7 +143,7 @@ export function ModuleStorePicker({
   readonly onUndo: (store: PlatformStoreRef) => void;
 }) {
   const t = useTranslate();
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useState<{ key: string; name: string } | null>(null);
   const removedIds = new Set(removed.map((store) => store.storeId));
   const addedIds = new Set(added.map((store) => store.storeId));
   const savedIds = new Set(saved.stores.map((store) => store.storeId));
@@ -151,7 +151,7 @@ export function ModuleStorePicker({
 
   const act = (key: string, store: PlatformStoreRef, run: (store: PlatformStoreRef) => void) => {
     run(store);
-    setSaid(t(key, { name: store.name }));
+    setSaid({ key, name: store.name });
   };
 
   return (
@@ -163,7 +163,10 @@ export function ModuleStorePicker({
           </Text>
         </div>
         <div role="status" className="df-opsaid">
-          {said}
+          {/* What will be saved is said while there is something to save. */}
+          {said && (said.key === 'platform.picker.said.undone' || added.length + removed.length > 0)
+            ? t(said.key, { name: said.name })
+            : null}
         </div>
 
         {added.length > 0 ? (
@@ -375,7 +378,7 @@ function StoreRow({
             {badge ? <Badge tone="warning">{badge}</Badge> : null}
           </InlineStack>
           <Text tone="subdued" variant="bodySm" breakWord>
-            {store.handle}
+            {[store.handle, store.organizationName].filter(Boolean).join(' · ')}
           </Text>
         </BlockStack>
         {children}

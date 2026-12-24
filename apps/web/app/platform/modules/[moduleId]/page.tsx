@@ -12,7 +12,7 @@ import { PlatformLoadError } from '../../../../components/platform/PlatformLoadE
 import { PlatformModuleDetail } from '../../../../components/platform/PlatformModuleDetail';
 import { refusal } from '../../../../lib/api';
 import { moduleStates } from '../../../../lib/module-states';
-import { currentSession } from '../../../../lib/stores';
+import { readerLocale } from '../../../../lib/reader-locale';
 import type { PlatformModuleStateDto } from '../../../../lib/types';
 import { listModuleHistory } from '../../../actions/platform-module-history';
 import { listModuleStores } from '../../../actions/platform-modules';
@@ -52,10 +52,10 @@ export default async function PlatformModulePage({
 
   // Neither is fatal: a module must be possible to turn off while its list or its
   // history is unreadable. Each says so in its own place on the page.
-  const [stores, history, session] = await Promise.all([
+  const [stores, history, locale] = await Promise.all([
     found.switchable ? listModuleStores(moduleId, '', null) : null,
     listModuleHistory(moduleId, null),
-    currentSession(),
+    readerLocale(),
   ]);
 
   return (
@@ -66,7 +66,7 @@ export default async function PlatformModulePage({
       stores={stores?.ok ? stores : null}
       storesError={stores && !stores.ok ? stores.error : null}
       history={history}
-      locale={session?.locale ?? 'en'}
+      locale={locale}
     />
   );
 }

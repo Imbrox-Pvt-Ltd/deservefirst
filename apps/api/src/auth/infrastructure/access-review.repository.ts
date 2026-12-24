@@ -17,7 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { fullName } from '@deservefirst/contracts';
 
 import { add, as, col, compare, now, type Condition, type Query } from '../../core/query';
-import type { GivesAccess } from '../../core/lasting-access';
+import type { Allowed, GivesAccess } from '../../core/lasting-access';
 import type { AccessWaiting, PausedSeat, WaitingAccess } from '../application/access-review-service';
 import { managesOrganization, managesStore } from '../domain';
 import { heldRoles, textOf } from './held-roles';
@@ -80,9 +80,6 @@ async function chargesOf(query: Query, userId: string): Promise<readonly Charge[
   }
   return charges;
 }
-
-const answersFor = async (query: Query, userId: string, storeId: string): Promise<boolean> =>
-  (await chargesOf(query, userId)).some((charge) => charge.stores.has(storeId));
 
 /** Seats of others in what somebody answers for. */
 const seatsOf = (query: Query, charge: Charge, userId: string) => {
@@ -188,8 +185,12 @@ export class SqlAccessReview {
 
   /** Everything that waits for this person. Empty for nearly everybody. */
   async waitingFor(userId: string): Promise<readonly WaitingAccess[]> {
+    return this.waitingIn(this.query, await chargesOf(this.query, userId), userId);
+  }
+
+  private async waitingIn(query: Query, charges: readonly Charge[], userId: string): Promise<readonly WaitingAccess[]> {
     const found: WaitingAccess[] = [];
-    for (const charge of await chargesOf(this.query, userId)) {
+    for (const charge of charges) {
       const storeIds = [...charge.stores.keys()];
       const named = (rows: readonly Row[]) => idsOf(rows, 'store_id').flatMap((id) => charge.stores.get(id) ?? []);
       const at = (kind: WaitingAccess['kind'], row: Row, over: Partial<WaitingAccess>): WaitingAccess => ({
@@ -204,8 +205,8 @@ export class SqlAccessReview {
         ...over,
       });
 
-      const seats = await this.people(charge, userId);
-      const roles = seats.length > 0 ? await heldRoles(this.query, charge.organizationId) : [];
+      const seats = await this.people(query, charge, userId);
+      const roles = seats.length > 0 ? await heldRoles(query, charge.organizationId) : [];
       for (const person of idsOf(seats, 'user_id')) {
         const theirs = seats.filter((row) => row.user_id === person);
         const first = theirs[0]!;
@@ -223,7 +224,7 @@ export class SqlAccessReview {
         );
       }
 
-      const partners = await table(this.query, 'partner_store_links', 'l')
+      const partners = await table(query, 'partner_store_links', 'l')
         .select(as(col('l.id'), 'id'), as(col('l.store_id'), 'store_id'), as(col('p.name'), 'name'))
         .join('partners', compare(col('p.id'), '=', col('l.partner_id')), 'p')
         .whereIn('l.store_id', storeIds)
@@ -232,7 +233,7 @@ export class SqlAccessReview {
         .get();
       found.push(...partners.map((row) => at('partner', row, {})));
 
-      const apps = await table(this.query, 'app_installations', 'i')
+      const apps = await table(query, 'app_installations', 'i')
         .select(
           as(col('i.id'), 'id'), as(col('i.store_id'), 'store_id'),
           as(col('i.app_id'), 'app_id'), as(col('a.name'), 'name'),
@@ -244,7 +245,7 @@ export class SqlAccessReview {
         .get();
       found.push(...apps.map((row) => at('app', row, { subjectId: String(row.app_id) })));
 
-      const addresses = await table(this.query, 'webhook_subscriptions')
+      const addresses = await table(query, 'webhook_subscriptions')
         .select('id', 'store_id', 'app_id', 'url')
         .whereIn('store_id', storeIds)
         .where('status', 'paused')
@@ -298,8 +299,8 @@ export class SqlAccessReview {
     return found;
   }
 
-  private people(charge: Charge, userId: string): Promise<readonly Row[]> {
-    const seats = table(this.query, 'memberships', 'm')
+  private people(query: Query, charge: Charge, userId: string): Promise<readonly Row[]> {
+    const seats = table(query, 'memberships', 'm')
       .select(
         as(col('m.id'), 'id'), as(col('m.user_id'), 'user_id'), as(col('m.store_id'), 'store_id'),
         as(col('u.email'), 'email'), as(col('u.first_name'), 'first_name'), as(col('u.last_name'), 'last_name'),
@@ -314,41 +315,103 @@ export class SqlAccessReview {
     return seats.get();
   }
 
-  /** Every paused seat of one person, opened again or ended with its roles. */
-  async decidePerson(reviewerId: string, entry: AccessWaiting, allow: boolean): Promise<boolean> {
-    return this.access.give({ storeId: entry.storeId, anySeat: true }, async ({ tx }) => {
-      // Asked again with the company held: between the list and the button the
-      // reviewer may have lost it, or been paused in it themselves.
-      for (const charge of await chargesOf(tx, reviewerId)) {
-        const seat = await seatsOf(tx, charge, reviewerId)
-          .select('id').where('id', entry.id).where('status', 'paused').first();
-        if (!seat) continue;
-        const paused = () =>
-          seatsOf(tx, charge, reviewerId).where('user_id', entry.subjectId).where('status', 'paused');
-        if (allow) return (await paused().update({ status: 'active', ...changed() })) > 0;
-
-        const storeIds = idsOf(await paused().select('store_id').get(), 'store_id');
-        const ended = await paused().update({ status: 'revoked', deleted_at: now(), ...changed() });
-        const staysSomewhere = await table(tx, 'memberships')
-          .where('organization_id', charge.organizationId)
-          .where('user_id', entry.subjectId)
-          .where('status', 'active')
-          .whereNull('deleted_at')
-          .count();
-        const roles = table(tx, 'role_assignments')
-          .where('organization_id', charge.organizationId)
-          .where('user_id', entry.subjectId);
-        if (staysSomewhere > 0) roles.whereIn('store_id', storeIds);
-        if (staysSomewhere === 0 || storeIds.length > 0) await roles.delete();
-        await this.takeOver(tx, charge, reviewerId, storeIds);
-        return ended > 0;
+  /** All of them in one transaction, so that nobody is let in half way through. */
+  async letBackIn(reviewerId: string, ids: readonly string[]): Promise<readonly WaitingAccess[]> {
+    const back = await this.answering(reviewerId, async (allowed, charges) => {
+      const opened: WaitingAccess[] = [];
+      for (const entry of await this.waitingIn(allowed.tx, charges, reviewerId)) {
+        if (ids.includes(entry.id) && (await this.putBack(allowed, charges, reviewerId, entry))) opened.push(entry);
       }
-      return false;
+      return opened;
+    });
+    return back ?? [];
+  }
+
+  /**
+   * Holds every company the reviewer answers for, and then reads again which
+   * those are: one they lost between the list and the button is not decided, and
+   * neither is one that came after and is not held. Null when there is none.
+   */
+  private async answering<T>(
+    reviewerId: string,
+    body: (allowed: Allowed, charges: readonly Charge[]) => Promise<T>,
+  ): Promise<T | null> {
+    const companies = (await chargesOf(this.query, reviewerId)).map((charge) => charge.organizationId);
+    if (companies.length === 0) return null;
+    return this.access.give({ companies }, async (allowed) => {
+      const charges = await chargesOf(allowed.tx, reviewerId);
+      return body(allowed, charges.filter((charge) => companies.includes(charge.organizationId)));
     });
   }
 
+  private async putBack(
+    allowed: Allowed,
+    charges: readonly Charge[],
+    reviewerId: string,
+    entry: WaitingAccess,
+  ): Promise<boolean> {
+    if (entry.kind === 'person') return this.decidePerson(allowed, charges, reviewerId, entry, true);
+    if (entry.kind === 'app') return this.openApp(allowed, entry);
+    if (entry.kind === 'address') return this.decideAddress(allowed.tx, entry, true);
+    /**
+     * Only the state the pause took is given back; what the partner may do and
+     * when that was approved stay as written. This approves nothing, so it does
+     * not ask whether approving is offered (`PartnerService.decideStoreAccess`).
+     */
+    const links = await table(allowed.tx, 'partner_store_links')
+      .where('id', entry.id).where('store_id', entry.storeId).where('status', 'paused')
+      .update({ status: 'active', ...changed() });
+    return links > 0;
+  }
+
+  /** A store left without anybody by this gets the reviewer's own seat: that gives, too. */
+  async endPerson(reviewerId: string, entry: AccessWaiting): Promise<boolean> {
+    return (await this.answering(reviewerId, (allowed, charges) =>
+      this.decidePerson(allowed, charges, reviewerId, entry, false))) ?? false;
+  }
+
+  endAddress(entry: AccessWaiting): Promise<boolean> {
+    return this.decideAddress(this.query, entry, false);
+  }
+
+  /** Every paused seat of one person, opened again or ended with its roles. */
+  private async decidePerson(
+    allowed: Allowed,
+    charges: readonly Charge[],
+    reviewerId: string,
+    entry: AccessWaiting,
+    allow: boolean,
+  ): Promise<boolean> {
+    const { tx } = allowed;
+    for (const charge of charges) {
+      const seat = await seatsOf(tx, charge, reviewerId)
+        .select('id').where('id', entry.id).where('status', 'paused').first();
+      if (!seat) continue;
+      const paused = () =>
+        seatsOf(tx, charge, reviewerId).where('user_id', entry.subjectId).where('status', 'paused');
+      if (allow) return (await paused().update({ status: 'active', ...changed() })) > 0;
+
+      const storeIds = idsOf(await paused().select('store_id').get(), 'store_id');
+      const ended = await paused().update({ status: 'revoked', deleted_at: now(), ...changed() });
+      const staysSomewhere = await table(tx, 'memberships')
+        .where('organization_id', charge.organizationId)
+        .where('user_id', entry.subjectId)
+        .where('status', 'active')
+        .whereNull('deleted_at')
+        .count();
+      const roles = table(tx, 'role_assignments')
+        .where('organization_id', charge.organizationId)
+        .where('user_id', entry.subjectId);
+      if (staysSomewhere > 0) roles.whereIn('store_id', storeIds);
+      if (staysSomewhere === 0 || storeIds.length > 0) await roles.delete();
+      await this.takeOver(allowed, charge, reviewerId, storeIds);
+      return ended > 0;
+    }
+    return false;
+  }
+
   /** A store only the removed person had a seat in is not left without anybody. */
-  private async takeOver(tx: Query, charge: Charge, userId: string, storeIds: readonly string[]): Promise<void> {
+  private async takeOver({ tx }: Allowed, charge: Charge, userId: string, storeIds: readonly string[]): Promise<void> {
     if (!charge.whole || storeIds.length === 0) return;
     const seated = idsOf(
       await table(tx, 'memberships')
@@ -370,26 +433,20 @@ export class SqlAccessReview {
   }
 
   /** The app's installation again, with the addresses it is told things at. */
-  async openApp(reviewerId: string, entry: AccessWaiting): Promise<boolean> {
-    return this.access.give({ storeId: entry.storeId, anySeat: true }, async ({ tx }) => {
-      if (!(await answersFor(tx, reviewerId, entry.storeId))) return false;
-      const opened = await table(tx, 'app_installations')
-        .where('id', entry.id).where('store_id', entry.storeId).where('status', 'paused')
-        .update({ status: 'installed', ...changed() });
-      if (opened > 0) await this.addresses(tx, entry.storeId, compare(col('app_id'), '=', entry.subjectId), true);
-      return opened > 0;
-    });
+  private async openApp({ tx }: Allowed, entry: AccessWaiting): Promise<boolean> {
+    const opened = await table(tx, 'app_installations')
+      .where('id', entry.id).where('store_id', entry.storeId).where('status', 'paused')
+      .update({ status: 'installed', ...changed() });
+    if (opened > 0) await this.addresses(tx, entry.storeId, compare(col('app_id'), '=', entry.subjectId), true);
+    return opened > 0;
   }
 
   async endAppAddresses(entry: AccessWaiting): Promise<void> {
     await this.addresses(this.query, entry.storeId, compare(col('app_id'), '=', entry.subjectId), false);
   }
 
-  async decideAddress(reviewerId: string, entry: AccessWaiting, allow: boolean): Promise<boolean> {
-    return this.access.give({ storeId: entry.storeId, anySeat: true }, async ({ tx }) =>
-      (await answersFor(tx, reviewerId, entry.storeId)) &&
-      (await this.addresses(tx, entry.storeId, compare(col('id'), '=', entry.id), allow)) > 0,
-    );
+  private async decideAddress(query: Query, entry: AccessWaiting, allow: boolean): Promise<boolean> {
+    return (await this.addresses(query, entry.storeId, compare(col('id'), '=', entry.id), allow)) > 0;
   }
 
   private addresses(query: Query, storeId: string, which: Condition, allow: boolean): Promise<number> {

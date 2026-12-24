@@ -12,8 +12,8 @@ import { CommentsList } from '../../../../../components/CommentsList';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal, withSearch, withTotal } from '../../../../../lib/api';
 import type { CommentDto, CommentPostDto, CommentRow } from '../../../../../lib/comments';
-import { screenSession, storeClock } from '../../../../../lib/store-clock';
-import { listQueryFrom } from '../../../../../lib/stores';
+import { storeClock } from '../../../../../lib/store-clock';
+import { currentSession, listQueryFrom } from '../../../../../lib/stores';
 import { formatMerchantDate } from '../../../../format-merchant-date';
 
 const view = (id: string, name: string, query: string, position: number): SavedView => ({
@@ -48,7 +48,7 @@ export default async function CommentsPage({
   const filteredPost = /(?:^|\s)postId:"?([^\s"]+)/.exec(typed)?.[1];
 
   try {
-    const [session, clock] = await Promise.all([screenSession(), storeClock()]);
+    const [session, clock] = await Promise.all([currentSession(), storeClock()]);
     const response = await apiFetch<CommentDto[]>(withSearch('/content/comments', withTotal(query)));
 
     // Losing the titles costs a column, not the queue.

@@ -129,6 +129,7 @@ const kit = {
   useAction: (run) => ({ pending: false, run }),
   themeMeta: { platformName: 'Platform' },
   Layout: Object.assign(recorder('Layout'), { Section: recorder('Section') }),
+  IndexTable: Object.assign(recorder('IndexTable'), { Row: recorder('Row'), Cell: recorder('Cell') }),
 };
 
 export const navigations = [];

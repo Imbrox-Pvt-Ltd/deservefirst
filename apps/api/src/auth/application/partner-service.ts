@@ -84,6 +84,16 @@ export interface PartnerServicePorts {
     userId: UserId;
   }) => Promise<void>;
   readonly now?: () => Date;
+  /**
+   * Whether partners may ask for a client's store and be let in. Off unless
+   * said: nothing limits what an owner hands out yet, and no request reads what
+   * was granted, so an approval would promise a way in that does not exist.
+   * Access granted before this works must never begin to work by itself when it
+   * is built: the store's owner has to confirm it anew.
+   */
+  readonly offersClientAccess?: boolean;
+  /** Whether a store can be handed to a client. Off: nobody is asked who the client is. */
+  readonly offersHandover?: boolean;
 }
 
 /**
@@ -121,6 +131,14 @@ export class PartnerService {
       throw new PartnerAccessError('You do not have access to this partner.');
     }
     return member;
+  }
+
+  private assertClientAccessOffered(): void {
+    if (this.ports.offersClientAccess) return;
+    throw new PartnerAccessError(
+      'Partner access to a client’s store is not available yet.',
+      'partner.error.accessNotOffered',
+    );
   }
 
   private assertCan(member: PartnerStaff, permission: string): void {
@@ -341,6 +359,7 @@ export class PartnerService {
   ): Promise<PartnerStoreLink> {
     const member = await this.seat(partnerId, actingUserId);
     this.assertCan(member, 'partner.stores.request');
+    this.assertClientAccessOffered();
 
     /**
      * A handle OR an id, resolved here rather than trusted from the client.
@@ -425,6 +444,13 @@ export class PartnerService {
   ): Promise<PartnerStoreLink> {
     const member = await this.seat(partnerId, actingUserId);
 
+    if (!this.ports.offersHandover) {
+      throw new PartnerAccessError(
+        'Handing a store to a client is not available yet.',
+        'partner.error.handoverNotOffered',
+      );
+    }
+
     const link = await this.ports.partners.findLink(partnerId, storeId);
     if (!link) throw new IdentityRuleError('storeId', 'this partner has no link to that store');
 
@@ -466,6 +492,9 @@ export class PartnerService {
     if (found.link.storeId !== storeId) {
       throw new IdentityRuleError('linkId', 'is not a partner request for this store');
     }
+
+    // Taking access away always works, whatever became of offering it.
+    if (decision.grant) this.assertClientAccessOffered();
 
     const at = this.now();
     const target = decision.grant ? 'active' : 'revoked';

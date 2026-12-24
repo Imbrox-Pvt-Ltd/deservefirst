@@ -173,6 +173,16 @@ describe('the way in', () => {
 });
 
 describe('email, reset and the developer mailbox', () => {
+  /** The newest letters, once one of this kind to this address is among them: it follows the answer. */
+  const letterTo = async (email, kind) => {
+    for (let tries = 0; ; tries++) {
+      const mail = await (await get('/dev/mail?limit=5')).json();
+      const there = mail.data?.messages.some((message) => message.to.includes(email) && message.metadata.kind === kind);
+      if (there || mail.errors?.length || tries === 40) return mail;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  };
+
   test('forgot-password answers identically for known and unknown addresses', async (t) => {
     if (!reachable) return t.skip();
 
@@ -230,7 +240,7 @@ describe('email, reset and the developer mailbox', () => {
     assert.deepEqual(created.errors, [], 'the same sign-up can still be finished');
 
     await post('/auth/forgot-password', { email });
-    const mail = await (await get('/dev/mail?limit=5')).json();
+    const mail = await letterTo(email, 'password-reset');
     if (mail.errors?.length) return t.skip('mailbox unavailable');
     const link = mail.data.messages.find(
       (message) => message.to.includes(email) && message.metadata.kind === 'password-reset',
@@ -252,7 +262,7 @@ describe('email, reset and the developer mailbox', () => {
     await post('/auth/login', { rid: flow.rid, newPassword: 'a-perfectly-fine-passphrase' });
 
     await post('/auth/forgot-password', { email });
-    const mail = await (await get('/dev/mail?limit=5')).json();
+    const mail = await letterTo(email, 'password-reset');
     if (mail.errors?.length) return t.skip('mailbox unavailable');
 
     const reset = mail.data.messages.find(

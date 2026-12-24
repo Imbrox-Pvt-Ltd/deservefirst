@@ -13,11 +13,7 @@ import type { OrganizationId, PartnerId, StoreId, UserId } from '@deservefirst/c
 
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
 import type { Allowed } from '../../core/lasting-access';
-import type {
-  Partner,
-  PartnerStaff,
-  PartnerStoreLink,
-} from '../domain/partner';
+import { asOwned, type Partner, type PartnerStaff, type PartnerStoreLink } from '../domain/partner';
 
 interface PartnerRow extends Record<string, unknown> {
   id: string;
@@ -48,6 +44,8 @@ interface LinkRow extends Record<string, unknown> {
   requested_at: Date;
   decided_at: Date | null;
   revoked_reason: string | null;
+  /** Only where links are listed. */
+  owned?: unknown;
 }
 
 function toPartner(row: PartnerRow): Partner {
@@ -86,7 +84,7 @@ function toList(value: unknown): readonly string[] {
 }
 
 function toLink(row: LinkRow): PartnerStoreLink {
-  return {
+  const link: PartnerStoreLink = {
     id: row.id,
     storeId: row.store_id as StoreId,
     status: row.status as PartnerStoreLink['status'],
@@ -97,9 +95,10 @@ function toLink(row: LinkRow): PartnerStoreLink {
     decidedAt: row.decided_at,
     revokedReason: row.revoked_reason,
   };
+  return Number(row.owned ?? 0) > 0 ? asOwned(link) : link;
 }
 
-import { add, as, col, compare, now, star, type Query } from '../../core/query';
+import { add, as, col, compare, count, isNull, now, scalar, star, type Query } from '../../core/query';
 
 async function organizationOn(query: Query, id: PartnerId): Promise<OrganizationId | null> {
   const row = await query
@@ -121,6 +120,31 @@ export class SqlPartnerRepository {
    * adapter's now: `update()` reports what it changed on either engine.
    */
   constructor(private readonly query: Query) {}
+
+  /**
+   * Whether store `s` is the own store of the owner of partner `p`.
+   *
+   * The seat that opens the store, and one nobody invited them to, which only
+   * opening the store writes. Not the owner role: accounts from before it
+   * existed do not have it, and their stores open all the same. A colleague's
+   * seat in a client's store opens it too, and does not make it theirs.
+   */
+  private owned() {
+    return as(
+      scalar(
+        this.query
+          .table('memberships', { scope: 'none', alias: 'm' })
+          .select(count())
+          .whereCondition(compare(col('m.store_id'), '=', col('s.id')))
+          .whereCondition(compare(col('m.user_id'), '=', col('p.owner_user_id')))
+          .where('m.status', 'active')
+          .whereNull('m.invited_by')
+          .whereNull('m.deleted_at')
+          .whereCondition(isNull(col('s.deleted_at'))),
+      ),
+      'owned',
+    );
+  }
 
   async findById(id: PartnerId): Promise<Partner | null> {
     const row = await this.query
@@ -305,7 +329,8 @@ export class SqlPartnerRepository {
         'partner_store_links',
         { scope: 'none', alias: 'l' },
       )
-      .select(star('l'), as(col('s.name'), 'store_name'), as(col('s.handle'), 'store_handle'))
+      .select(star('l'), as(col('s.name'), 'store_name'), as(col('s.handle'), 'store_handle'), this.owned())
+      .join('partners', compare(col('p.id'), '=', col('l.partner_id')), 'p')
       .leftJoin('stores', compare(col('s.id'), '=', col('l.store_id')), 's')
       .where('l.partner_id', partnerId)
       .whereNull('l.deleted_at')
@@ -353,8 +378,9 @@ export class SqlPartnerRepository {
         scope: 'none',
         alias: 'l',
       })
-      .select(star('l'), as(col('p.name'), 'partner_name'))
+      .select(star('l'), as(col('p.name'), 'partner_name'), this.owned())
       .join('partners', compare(col('p.id'), '=', col('l.partner_id')), 'p')
+      .join('stores', compare(col('s.id'), '=', col('l.store_id')), 's')
       .where('l.store_id', storeId)
       .whereNull('l.deleted_at')
       .orderBy('l.requested_at', 'DESC')

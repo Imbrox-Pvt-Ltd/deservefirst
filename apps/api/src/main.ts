@@ -12,7 +12,11 @@ import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
 import { DatabaseAddressError, isDatabaseUnavailable } from './core/database';
 import { actingAs } from './core/lasting-access';
-import { OPENED_STORE_HEADER, OtherStoreError, answerBrokenRequest, plainPage, assertTextFits, discardRest, errorStatusOf, isTooLongToStore, streamedBody } from './core/http';
+import {
+  BusyError, LARGE_BODY_BYTES, LargeBodies, OPENED_STORE_HEADER, OtherStoreError, WORTH_A_TURN,
+  answerBrokenRequest, assertTextFits, brokenOff, discardRest, endIfTooSlow, errorStatusOf, inTurn,
+  isTooLongToStore, largeBodyWeight, plainPage, streamedBody,
+} from './core/http';
 import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
 import { Readable } from 'node:stream';
 import { createHash, randomUUID } from 'node:crypto';
@@ -325,11 +329,19 @@ async function start(): Promise<void> {
     (_request, body, done) => {
       const text = typeof body === 'string' ? body.trim() : '';
       if (text.length === 0) return done(null, {});
+      const read = () => {
+        try {
+          return JSON.parse(text) as unknown;
+        } catch {
+          // The caller's mistake, which was answered as a failure of ours.
+          throw Object.assign(new Error('The body is not valid JSON.'), { status: 400, code: 'validation_failed' });
+        }
+      };
+      if (text.length > WORTH_A_TURN) return void inTurn(read).then((value) => done(null, value), done);
       try {
-        done(null, JSON.parse(text));
-      } catch {
-        // The caller's mistake, which was answered as a failure of ours.
-        done(Object.assign(new Error('The body is not valid JSON.'), { status: 400, code: 'validation_failed' }));
+        done(null, read());
+      } catch (error) {
+        done(error as Error);
       }
     },
   );
@@ -372,7 +384,8 @@ async function start(): Promise<void> {
   });
   // Whatever refused it, an upload not read to its end must not block the connection.
   app.addHook('onSend', async (request, reply) => {
-    if (request.headers['content-type'] === 'application/octet-stream' || reply.statusCode === 415) {
+    const large = Number(request.headers['content-length'] ?? 0) > LARGE_BODY_BYTES;
+    if (large || request.headers['content-type'] === 'application/octet-stream' || reply.statusCode === 415) {
       discardRest(request.raw);
     }
   });
@@ -1300,7 +1313,13 @@ async function start(): Promise<void> {
     const context = await contextFor(request as never);
     const body = (request.body ?? {}) as Record<string, unknown>;
 
-    await platform.verification.requestPasswordReset(String(body.email ?? ''));
+    const email = String(body.email ?? '');
+    await platform.verification.admitPasswordReset(email);
+    // Not waited for: looking an address up, and writing to it, take longer for
+    // one that exists, and the clock would say what the answer does not.
+    void platform.verification.requestPasswordReset(email).catch((error: unknown) => {
+      console.error('[auth] a password reset was not started', error);
+    });
     return success(
       { sent: true, message: 'If that address has an account, a reset link is on its way.' },
       { requestId: context.requestId },
@@ -1828,7 +1847,7 @@ async function start(): Promise<void> {
       );
     }
 
-    const store = await withRequestContext(context, () =>
+    const store = await withRequestContext(context, async () =>
       platform.storeProvisioning.create({
         organizationId,
         ownerUserId,
@@ -1837,6 +1856,8 @@ async function start(): Promise<void> {
         name: String(body.name ?? ''),
         type: body.type === 'development' ? 'development' : 'live',
         baseCurrency: typeof body.baseCurrency === 'string' ? body.baseCurrency : undefined,
+        // From the account, not the session: signing up sets it a moment before.
+        language: (await platform.identity.findUserById(context.userId as UserId))?.locale,
         partnerId,
       }),
     );
@@ -2342,12 +2363,23 @@ async function start(): Promise<void> {
     return context as RequestContext & { organizationId: OrganizationId; userId: UserId };
   };
 
+  const storeIdsIn = (request: FastifyRequest, key: 'storeIds' | 'leaveStoreIds'): string[] => {
+    const ids = ((request.body ?? {}) as Record<string, unknown>)[key];
+    return Array.isArray(ids) ? ids.map(String) : [];
+  };
+  /** What the dialog showed when it was opened, when it says so. */
+  const accessSeen = (request: FastifyRequest) => {
+    const { seen } = (request.body ?? {}) as { seen?: { storeIds?: unknown; wholeOrganization?: unknown } };
+    return seen && Array.isArray(seen.storeIds)
+      ? { storeIds: seen.storeIds.map(String), wholeOrganization: seen.wholeOrganization === true }
+      : undefined;
+  };
   /** Which role, and where. Read strictly: only `true` is the whole organisation. */
   const accessChoice = (request: FastifyRequest) => {
     const body = (request.body ?? {}) as Record<string, unknown>;
     return {
       roleId: String(body.roleId ?? ''),
-      storeIds: Array.isArray(body.storeIds) ? body.storeIds.map(String) : [],
+      storeIds: storeIdsIn(request, 'storeIds'),
       wholeOrganization: body.wholeOrganization === true,
     };
   };
@@ -2548,6 +2580,8 @@ async function start(): Promise<void> {
         actorId: context.userId,
         userId: (request.params as { userId: string }).userId,
         choice: accessChoice(request),
+        leaveStoreIds: storeIdsIn(request, 'leaveStoreIds'),
+        seen: accessSeen(request),
       }),
     );
     return success({ changed: true }, { requestId: context.requestId });
@@ -4358,11 +4392,18 @@ async function start(): Promise<void> {
     }
   }
 
+  const largeBodies = new LargeBodies();
+  const places = new WeakMap<
+    FastifyRequest,
+    { readonly context: RequestContext & { storeId: StoreId }; readonly leave: () => void; working: boolean }
+  >();
+
   for (const moduleController of platform.controllers) {
     for (const route of moduleController.routes) {
       const url = `/${API_VERSION}/${moduleController.moduleId}${route.path}`;
 
-      const handler = async (request: FastifyRequest, reply: FastifyReply) => {
+      /** Who is asking and for which store, or null when the refusal is sent. */
+      const allowed = async (request: FastifyRequest, reply: FastifyReply): Promise<(RequestContext & { storeId: StoreId }) | null> => {
         const context = await contextFor(request as never);
 
         /**
@@ -4374,11 +4415,14 @@ async function start(): Promise<void> {
          * them. The same misleading-fallthrough this file had for bad tokens.
          */
         const refusedAutomation = automationRefusal(context);
-        if (refusedAutomation) return reply.status(403).send(refusedAutomation);
+        if (refusedAutomation) {
+          reply.status(403).send(refusedAutomation);
+          return null;
+        }
 
         if (context.storeId === null) {
-          if (signedOut(context)) return reply.status(401).send(notSignedIn(context));
-          return reply.status(400).send(
+          if (signedOut(context)) reply.status(401).send(notSignedIn(context));
+          else reply.status(400).send(
             failure(
               [
               apiError(
@@ -4390,6 +4434,7 @@ async function start(): Promise<void> {
               { requestId: context.requestId },
             ),
           );
+          return null;
         }
 
         await enforceAppBudget(context, moduleController.moduleId);
@@ -4403,6 +4448,50 @@ async function start(): Promise<void> {
           moduleId: moduleController.moduleId,
         });
 
+        return { ...context, storeId: context.storeId as StoreId };
+      };
+
+      /**
+       * A large body, asked about before any of it is read. Its place is given
+       * back when the work is done, or when the connection closes before any
+       * work began.
+       */
+      const admit = async (request: FastifyRequest, reply: FastifyReply) => {
+        const weight = largeBodyWeight(route, request.headers);
+        if (weight === 0) return;
+        const context = await allowed(request, reply);
+        if (context === null) return reply;
+        const account = context.appId ?? context.userId ?? 'unknown';
+        const place = { context, leave: largeBodies.enter({ account, store: context.storeId }, weight), working: false };
+        const gone = () => {
+          if (!place.working) place.leave();
+        };
+        reply.raw.once('close', gone);
+        // After the place, so that waiting for one does not use up the rate.
+        await platform.rateLimiter.enforce(`large-body:${account}`, rateLimitBuckets.largeBody);
+        // Closed while we were still asking who it is: nobody would say so again.
+        if (reply.raw.destroyed || request.raw.destroyed) gone();
+        places.set(request, place);
+        endIfTooSlow(request.raw);
+      };
+
+      const handler = async (request: FastifyRequest, reply: FastifyReply) => {
+        const place = places.get(request);
+        if (!place) return answer(request, reply, await allowed(request, reply));
+        place.working = true;
+        try {
+          return await answer(request, reply, place.context);
+        } finally {
+          place.leave();
+        }
+      };
+
+      const answer = async (
+        request: FastifyRequest,
+        reply: FastifyReply,
+        context: (RequestContext & { storeId: StoreId }) | null,
+      ) => {
+        if (context === null) return reply;
         return withRequestContext(context, async () => {
           const payload = await route.handle({
             params: (request.params ?? {}) as Record<string, string>,
@@ -4410,7 +4499,7 @@ async function start(): Promise<void> {
             ...(route.streams ? { stream: streamedBody(request.body) } : {}),
             query: new URL(request.url, 'http://internal').searchParams,
             context,
-            storeId: context.storeId as StoreId,
+            storeId: context.storeId,
           });
 
           if (payload instanceof FileResult) {
@@ -4436,6 +4525,7 @@ async function start(): Promise<void> {
       const options = {
         ...(route.bodyLimit ? { bodyLimit: route.bodyLimit } : {}),
         config: { asks: moduleController.moduleId, ...(route.streams ? { streams: true } : {}) },
+        ...(route.streams || route.bodyLimit ? { onRequest: admit } : {}),
       };
 
       switch (route.method) {
@@ -4493,6 +4583,18 @@ async function start(): Promise<void> {
                 seconds: Math.max(1, Math.ceil(retryAfter ?? 1)),
               }),
             ],
+            { requestId },
+          ),
+        );
+    }
+
+    if (error instanceof BusyError) {
+      return reply
+        .status(503)
+        .header('retry-after', String(error.retryAfterSeconds))
+        .send(
+          failure(
+            [apiError('internal_error', 'Busy', message, undefined, 'error.busy', { seconds: error.retryAfterSeconds })],
             { requestId },
           ),
         );
@@ -4804,6 +4906,13 @@ async function start(): Promise<void> {
             { requestId },
           ),
         );
+    }
+
+    if (brokenOff(error, request.raw)) {
+      // The path is cut short: its sender chose it.
+      console.info(`[request] broken off by its sender: ${request.method} ${askedText(request).path.slice(0, 120)}`);
+      // Nobody is left to read it.
+      return reply.status(499).send();
     }
 
     // Internal detail never reaches the client; the log keeps it.

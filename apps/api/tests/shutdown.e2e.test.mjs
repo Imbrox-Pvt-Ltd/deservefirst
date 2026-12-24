@@ -10,6 +10,8 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -216,6 +218,33 @@ describe('stopping the API', { skip: OWN_API_WANTED ? false : `set ${OWN_API_NEE
       await holder.query('UNLOCK TABLES');
       holder.release();
     }
+  });
+
+  test('a port that somebody else took is given up, whatever answers on it', async () => {
+    let asked = 0;
+    const stranger = createServer((_request, response) => { asked += 1; response.end('{}'); });
+    await new Promise((resolve) => stranger.listen(0, '127.0.0.1', resolve));
+    const { port } = stranger.address();
+    const own = await runApi(api.database, env, port);
+    try {
+      assert.notEqual(own.port, port);
+      assert.match(own.output(), new RegExp(`API listening on 127\\.0\\.0\\.1:${own.port} `));
+      assert.equal(asked, 0, 'the stranger was taken for the API');
+    } finally {
+      await own.stop();
+      stranger.close();
+    }
+  });
+
+  test('a suite whose API ends by itself fails at once', () => {
+    const suite = `
+      const { runApi } = await import(${JSON.stringify(join(ROOT, 'apps/api/tests/own-api.mjs'))});
+      const api = await runApi(${JSON.stringify(api.database)}, ${JSON.stringify(env)});
+      process.kill(api.process.pid, 'SIGKILL');
+      setTimeout(() => process.exit(0), 10_000);`;
+    const { status, stderr } = spawnSync(process.execPath, ['--input-type=module', '-e', suite], { cwd: ROOT, encoding: 'utf8', timeout: 90_000 });
+    assert.equal(status, 1, stderr);
+    assert.match(stderr, /The API of this suite ended by itself \(SIGKILL\)/);
   });
 
   test('a query that never returns: it goes by force, in time, and says why', async () => {

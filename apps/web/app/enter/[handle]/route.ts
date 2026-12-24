@@ -21,10 +21,10 @@
 
 import { redirect } from 'next/navigation';
 
-import { safeReturnPath, signInUrl, storeHandleOf } from '../../../lib/auth-entry';
+import { safeReturnPath, signInUrl, storeHandleOf, storePickerUrl } from '../../../lib/auth-entry';
 
 import { readSession } from '../../../lib/stores';
-import { scopeSessionToStore } from '../../actions/auth';
+import { chooseStore } from '../../actions/auth';
 
 export async function GET(
   request: Request,
@@ -49,9 +49,9 @@ export async function GET(
    * already allowed to open.
    */
   const store = session.stores.find((candidate) => candidate.handle === handle);
-  if (!store) redirect('/');
+  // Named on the way, or the store list would open their only store instead.
+  if (!store) redirect(storePickerUrl(`/store/${handle}`));
 
-  await scopeSessionToStore(store.id);
 
   /**
    * On to where they were actually going.
@@ -60,6 +60,14 @@ export async function GET(
    * and then following a path into another would land somebody in a store the
    * session is not scoped to. Anything else falls back to the store home.
    */
-  const wanted = safeReturnPath(new URL(request.url).searchParams.get('returnPath'));
-  redirect(wanted && storeHandleOf(wanted) === handle ? wanted : `/store/${handle}`);
+  const asked = safeReturnPath(new URL(request.url).searchParams.get('returnPath'));
+  const wanted = asked && storeHandleOf(asked) === handle ? asked : null;
+
+  const opened = await chooseStore(store.id);
+  // Not into the store: the session is not in it, so its frame would lead back here.
+  if (!opened.ok && opened.retry) {
+    redirect(`/enter/${handle}/busy${wanted ? `?returnPath=${encodeURIComponent(wanted)}` : ''}`);
+  }
+  if (!opened.ok) throw new Error(opened.error);
+  redirect(wanted ?? `/store/${handle}`);
 }

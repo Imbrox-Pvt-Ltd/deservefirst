@@ -667,6 +667,8 @@ export interface PartnerAccessDto {
   readonly permissions: readonly string[];
   /** True for a store the partner built — access without a decision. */
   readonly createdByPartner: boolean;
+  /** The partner's own store: there is nobody to take it away from them. */
+  readonly partnerOwnsStore?: boolean;
   readonly requestedAt: string;
   readonly decidedAt: string | null;
   readonly revokedReason: string | null;
@@ -826,7 +828,7 @@ export interface PlatformStoreRef {
   readonly storeId: string;
   readonly name: string;
   readonly handle: string;
-  /** Sent by the store search, which finds stores by it too. */
+  /** Tells two stores of one name apart. The search finds stores by it too. */
   readonly organizationName?: string | null;
 }
 

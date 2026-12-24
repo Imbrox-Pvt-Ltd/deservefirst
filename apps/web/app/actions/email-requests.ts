@@ -16,6 +16,7 @@ export interface EmailRequest {
   readonly ok: boolean;
   /** An i18n key when the API gave one, and its own words otherwise. */
   readonly error?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
 }
 
 async function ask(path: string, body: object): Promise<EmailRequest> {
@@ -23,7 +24,8 @@ async function ask(path: string, body: object): Promise<EmailRequest> {
     await apiFetch(path, { method: 'POST', body: JSON.stringify(body) });
     return { ok: true };
   } catch (error) {
-    return { ok: false, error: refusal(error).message };
+    const { message, messageValues } = refusal(error);
+    return { ok: false, error: message, params: messageValues };
   }
 }
 

@@ -9,6 +9,8 @@
  * Layer: web/lib.
  */
 
+import { cache } from 'react';
+
 import type { SavedView } from '@deservefirst/contracts';
 
 export interface StoreSummary {
@@ -37,8 +39,14 @@ export interface SessionSummary {
   readonly stores: readonly StoreSummary[];
 }
 
+/**
+ * Who is signed in, or null for nobody. No answer is neither, so it throws:
+ * taken for nobody, it told people who were signed in that they were not, or
+ * that they may not write here. A caller without a `catch` wants `readSession`.
+ */
 export async function currentSession(): Promise<SessionSummary | null> {
   const read = await readSession();
+  if (read.kind === 'failed') throw read.error;
   return read.kind === 'session' ? read.session : null;
 }
 
@@ -48,25 +56,55 @@ export type SessionRead =
   /** Nobody could say. The person may well be signed in. */
   | { readonly kind: 'failed'; readonly error: unknown };
 
+type Ask = (signal?: AbortSignal) => Promise<SessionSummary | null>;
+
+/** Pauses before asking again. A restart of the API takes about this long. */
+const AGAIN_AFTER_MS = [250, 1000, 2000];
+/** Nobody waits longer than this for one more try. */
+const PATIENCE_MS = 6000;
+
+/** Busy, too often, or not there at all. Any other refusal would only be repeated. */
+const maySoonAnswer = (error: unknown): boolean => {
+  const status = (error as { status?: number } | null)?.status;
+  return status === undefined || [429, 502, 503, 504].includes(status);
+};
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 /**
  * The same question, with "no" told apart from "no answer".
  *
  * Only a 401 means signed out. A busy or broken API used to send people to the
- * sign-in screen too, where a password would not have helped them.
+ * sign-in screen too, where a password would not have helped them. It is asked
+ * again quietly first, which a question can be. Each try has a `signal` of its
+ * own, or React would answer the same question from memory.
  */
-export async function readSession(
-  ask: () => Promise<SessionSummary | null> = async () => {
+export async function readSession(ask?: Ask, wait: (ms: number) => Promise<void> = pause): Promise<SessionRead> {
+  return ask ? askAgain(ask, wait) : asOneRead();
+}
+
+/** One question for one drawing of a page, however many of its parts want to know. */
+const asOneRead = cache(() =>
+  askAgain(async (signal) => {
     const { apiFetch } = await import('./api');
-    return (await apiFetch<SessionSummary | null>('/auth/session')).data;
-  },
-): Promise<SessionRead> {
-  try {
-    const session = await ask();
-    return session ? { kind: 'session', session } : { kind: 'signedOut' };
-  } catch (error) {
-    return (error as { status?: number } | null)?.status === 401
-      ? { kind: 'signedOut' }
-      : { kind: 'failed', error };
+    return (await apiFetch<SessionSummary | null>('/auth/session', signal ? { signal } : {})).data;
+  }, pause),
+);
+
+async function askAgain(ask: Ask, wait: (ms: number) => Promise<void>): Promise<SessionRead> {
+  const from = Date.now();
+  for (let tries = 0; ; tries += 1) {
+    try {
+      const session = await ask(tries > 0 ? new AbortController().signal : undefined);
+      return session ? { kind: 'session', session } : { kind: 'signedOut' };
+    } catch (error) {
+      if ((error as { status?: number } | null)?.status === 401) return { kind: 'signedOut' };
+      const ms = AGAIN_AFTER_MS[tries];
+      if (ms === undefined || !maySoonAnswer(error) || Date.now() - from + ms > PATIENCE_MS) {
+        return { kind: 'failed', error };
+      }
+      await wait(ms);
+    }
   }
 }
 

@@ -1409,13 +1409,47 @@ html.df-scheme-light .dfp-shell {
     width: auto;
   }
 
-  .dfp-nav {
-    --dfp-rail-w: 68px;
+  /* No room for a rail beside the page: its entries become a strip above it.
+     With their words, because an icon alone does not say where it leads. */
+  .dfp-body {
+    flex-direction: column;
   }
 
-  .dfp-navrow__label,
+  .dfp-nav {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 2px;
+    box-sizing: border-box;
+    width: 100%;
+    padding-block: 6px;
+    border-right: 0;
+    border-bottom: 1px solid var(--dfp-line);
+  }
+
+  .dfp-nav__section {
+    display: contents;
+  }
+
+  .dfp-navrow {
+    width: auto;
+    min-height: 32px;
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+
+  .dfp-navrow + .dfp-navrow {
+    margin-top: 0;
+  }
+
+  .dfp-navrow--selected::before,
+  .dfp-navrow__icon,
   .dfp-nav__title {
     display: none;
+  }
+
+  .dfp-main {
+    min-height: 0;
   }
 }
 
@@ -1665,14 +1699,14 @@ html.df-scheme-dark .dfp-main .df-card {
     display: none;
   }
 
-  /* An operator's table becomes one block a row. Sideways it hid its last
+  /* An operator's or a partner's table becomes one block a row. Sideways it hid its last
      columns, and the last column is the one with the button in it. The sizes
      are the table's own inline styles, which only `!important` reaches. */
-  .df-shell:has(.df-opnav) .df-main :is(table, thead, tbody) {
+  :is(.df-shell:has(.df-opnav) .df-main, .dfp-main) :is(table, thead, tbody) {
     display: block;
   }
 
-  .df-shell:has(.df-opnav) .df-main tr {
+  :is(.df-shell:has(.df-opnav) .df-main, .dfp-main) tr {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1681,12 +1715,12 @@ html.df-scheme-dark .dfp-main .df-card {
     border-block-end: 1px solid var(--df-border);
   }
 
-  .df-shell:has(.df-opnav) .df-main :is(th, td) {
+  :is(.df-shell:has(.df-opnav) .df-main, .dfp-main) :is(th, td) {
     padding: 0 !important;
     border: 0 !important;
   }
 
-  .df-shell:has(.df-opnav) .df-main td:first-child {
+  :is(.df-shell:has(.df-opnav) .df-main, .dfp-main) td:first-child {
     flex: 1 0 100%;
   }
 

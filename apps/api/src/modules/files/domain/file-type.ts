@@ -53,6 +53,8 @@ export const PROLOGUE_MAX = 64 * 1024;
 
 const SPACE = /\s*/y;
 const SVG_DOCTYPE = /<!doctype\s+svg/iy;
+/** Whatever opens here, and the word after it: `<!doctype svg`, `<html>`. */
+const OPENING = /<[^\s>]*\s*[^\s>]*/y;
 
 /**
  * The first real tag onwards, past the prologue, comments and doctype; empty
@@ -88,12 +90,16 @@ function fromFirstTag(text: string): string | null {
       if (!past('?>')) return missing;
       continue;
     }
+    // Cut off in the middle, it could be anything.
+    OPENING.lastIndex = at;
+    if (missing === null && OPENING.test(start) && OPENING.lastIndex === start.length) return null;
+
     SVG_DOCTYPE.lastIndex = at;
     if (!SVG_DOCTYPE.test(start)) return text.slice(at);
     doctypes += 1;
     if (doctypes > 1) return null;
     while (at < start.length && start[at] !== '[' && start[at] !== '>') at += 1;
-    if (start[at] === '[' && !past(']')) return missing;
+    if (start[at] === '[' && !past(']')) return null;
     if (!past('>')) return missing;
   }
 }

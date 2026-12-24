@@ -24,6 +24,7 @@ import {
   CURRENCIES,
   EMPTY_ADDRESS,
   LOCALES,
+  firstStoreLocale,
   StoreProfileInvalid,
   TIME_ZONES,
 } from '../../../dist/auth/domain/store-profile.js';
@@ -290,4 +291,11 @@ test('a legacy store can still add a language from the list', () => {
 
   assert.deepEqual(bilingual.locales, ['en', 'fr-CA']);
   assert.doesNotThrow(() => assertStoreProfileValid(bilingual, legacy));
+});
+
+test('a new store starts in the language of whoever opens it, or in English', () => {
+  for (const [spoken, starts] of [
+    ['en-US', 'en-US'], ['fr-FR', 'fr-FR'], ['fr-ca', 'fr-CA'], ['fr', 'fr-FR'], ['de-AT', 'de-DE'],
+    ['es-ES', 'en-US'], ['', 'en-US'], [null, 'en-US'], [undefined, 'en-US'],
+  ]) assert.equal(firstStoreLocale(spoken), starts, String(spoken));
 });

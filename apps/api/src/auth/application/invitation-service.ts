@@ -48,6 +48,7 @@ import {
   type HeldThings,
   type StaffSeat,
 } from '../domain';
+import { refuseWait } from '../domain/mail-limit';
 import {
   checkPasswordPolicy,
   generateToken,
@@ -67,6 +68,8 @@ export interface InvitationPorts extends StaffStorage {
   now(): Date;
   baseUrl(): string;
   brandName(): string;
+  /** Counts one invitation to this address: 0 when it may be sent, else the seconds to wait. */
+  mailWait(email: string): Promise<number>;
   organizationName(organizationId: OrganizationId): Promise<string>;
   findToken(tokenHash: string): Promise<VerificationToken | null>;
   displayName(userId: UserId): Promise<string | null>;
@@ -184,6 +187,8 @@ export class InvitationService {
           'staff.error.alreadyInvited',
         );
       }
+      // Last, so a refusal above costs nothing, and before anything is written.
+      refuseWait(await this.ports.mailWait(email));
 
       const userId = account?.id ?? (await records.createAccount(email)).id;
       const roleId = await records.storedRoleId(decided.role);

@@ -20,9 +20,9 @@ import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
 import { SubscribersNote } from '../../../../components/SubscribersNote';
 import { apiFetch, facetsFor, refusal, withSearch, withTotal } from '../../../../lib/api';
-import { screenSession, storeClock } from '../../../../lib/store-clock';
+import { storeClock } from '../../../../lib/store-clock';
 import { MANAGE_MESSAGES, messageStart, messageTime, SUBSCRIBERS, type MessageDto } from '../../../../lib/messages';
-import { listQueryFrom } from '../../../../lib/stores';
+import { currentSession, listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
   { field: 'email', label: 'messages.column.from', defaultVisible: true },
@@ -134,7 +134,7 @@ export default async function MessagesPage({
       apiFetch<MessageDto[]>(withSearch('/storefront/contact-messages', withTotal(query))),
       storeClock(),
       subscribers ? lastExport() : null,
-      screenSession(),
+      currentSession(),
     ]);
 
     // The store's own filter values (**B40-008**). A failure here costs the

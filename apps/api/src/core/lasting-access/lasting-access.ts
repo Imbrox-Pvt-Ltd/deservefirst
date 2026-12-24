@@ -40,6 +40,8 @@ export interface Allowed {
 export type Within =
   /** `anySeat`: a seat in the store's company will do. `write` asks what the caller answers for. */
   | { readonly storeId: string; readonly anySeat?: true }
+  /** Several companies, all held. A seat in one will do, and `write` asks here as well. */
+  | { readonly companies: readonly string[] }
   /** `partnerId`: done from a seat at the partner whose company it is. */
   | { readonly organizationId: string; readonly partnerId?: string }
   | { readonly account: string; readonly partnerId?: string };
@@ -93,8 +95,8 @@ export class LastingAccess {
   /** Runs `write` if the caller of this request is still let in where it writes. */
   give<T>(within: Within, write: (allowed: Allowed) => Promise<T>): Promise<T> {
     const caller = getRequestContext() ?? callers.getStore();
-    return this.locked(within, async (tx, company) => {
-      await assertStillLetIn(tx, caller, within, company);
+    return this.locked(within, async (tx, companies) => {
+      await assertStillLetIn(tx, caller, within, companies);
       return write({ tx } as Allowed);
     });
   }
@@ -110,31 +112,36 @@ export class LastingAccess {
 
   private async locked<T>(
     within: Within,
-    body: (tx: Query, company: string | null) => Promise<T>,
+    body: (tx: Query, companies: readonly string[]) => Promise<T>,
   ): Promise<T> {
-    const company = 'account' in within ? null : await this.companyOf(within);
+    const companies = 'account' in within ? [] : await this.companiesOf(within);
     return this.query.transaction(async (tx) => {
       // Written before anything is read: a transaction sees the rows as they
       // were at its first read, and that must come after the wait for this one.
-      const waited = company === null
-        ? await tx.table('users', { scope: 'none' })
-            .where('id', (within as { account: string }).account).update({ updated_at: now() })
-        : await tx.table('organizations', { scope: 'none' }).where('id', company).update({ updated_at: now() });
-      if (waited === 0) throw new AccessEndedError();
-      return body(tx, company);
+      let held = 0;
+      // In one order, for the same reason as `withAccountHeld`.
+      for (const id of companies) {
+        held += await tx.table('organizations', { scope: 'none' }).where('id', id).update({ updated_at: now() });
+      }
+      if ('account' in within) {
+        held = await tx.table('users', { scope: 'none' }).where('id', within.account).update({ updated_at: now() });
+      }
+      if (held === 0 || held < companies.length) throw new AccessEndedError();
+      return body(tx, companies);
     });
   }
 
   /** Asked outside the transaction. A store never changes its company. */
-  private async companyOf(within: Exclude<Within, { account: string }>): Promise<string> {
-    if ('organizationId' in within) return within.organizationId;
+  private async companiesOf(within: Exclude<Within, { account: string }>): Promise<readonly string[]> {
+    if ('companies' in within) return [...new Set(within.companies)].sort();
+    if ('organizationId' in within) return [within.organizationId];
     const store = await this.query
       .table<{ organization_id: string }>('stores', { scope: 'none' })
       .select('organization_id')
       .where('id', within.storeId)
       .first();
     if (!store) throw new AccessEndedError();
-    return String(store.organization_id);
+    return [String(store.organization_id)];
   }
 }
 
@@ -146,7 +153,7 @@ async function assertStillLetIn(
   tx: Query,
   caller: RequestContext | undefined,
   within: Within,
-  company: string | null,
+  companies: readonly string[],
 ): Promise<void> {
   if (!caller) throw new NoLastingAccessError();
   const credential = credentialOf(caller);
@@ -190,6 +197,6 @@ async function assertStillLetIn(
   const seats = tx.table('memberships', { scope: 'none' })
     .where('user_id', caller.userId).where('status', 'active').whereNull('deleted_at');
   if ('storeId' in within && !within.anySeat) seats.where('store_id', within.storeId);
-  else seats.where('organization_id', company);
+  else seats.whereIn('organization_id', companies);
   if ((await seats.update({ status: 'active' })) === 0) throw new AccessEndedError();
 }

@@ -110,6 +110,27 @@ const appOf = async (who, partnerId, webhookUrl) =>
     name: 'An app', handle: `app-${randomUUID().slice(0, 8)}`, distribution: 'custom',
     redirectUris: [BACK], requestedScopes: [], ...(webhookUrl ? { webhookUrl } : {}),
   }));
+/** A shop of their own and one their agency builds, each with an address that waits to be let back in. */
+const inTwoCompanies = async (name) => {
+  const of = await shopkeeper(name);
+  const partnerId = await partnerOf(of);
+  const built = ok(await of.session('POST', '/stores', {
+    name: 'Built', handle: `${of.handle}-built`, type: 'development', partnerId,
+  }));
+  const stores = await rows('SELECT id, organization_id AS company FROM stores WHERE id IN (?, ?)', [of.storeId, built.id]);
+  stores.sort((one, other) => (one.company < other.company ? -1 : 1));
+  assert.notEqual(stores[0].company, stores[1].company);
+  const hooks = stores.map(() => randomUUID());
+  for (const [index, store] of stores.entries()) {
+    await pool.query(
+      `INSERT INTO webhook_subscriptions (id, store_id, handle, event_type, url, secret, status, disabled_reason, version)
+       VALUES (?, ?, UUID(), 'apps.app.installed', 'https://late.test/hook', 'x', 'paused', 'access-review', 1)`,
+      [hooks[index], store.id],
+    );
+  }
+  // Both sides take the companies in this order, so the first is where they meet.
+  return { ...of, company: stores[0].company, stores, hooks };
+};
 const consent = (as, app) =>
   as('POST', '/oauth/authorize', { clientId: app.clientId, redirectUri: BACK, scopes: [], tokenType: 'online' });
 const twoStep = async (who) => {
@@ -196,18 +217,16 @@ const WRITERS = {
       wrote: () => count('SELECT COUNT(*) FROM app_tokens WHERE store_id = ?', [of.storeId]),
     };
   },
-  'a yes to a partner': async (name) => {
-    const of = await shopkeeper(name);
-    const mate = await colleague(of, `${name}-mate`);
-    const author = await stranger(`${name}-author`);
-    const asked = ok(await author.session('POST', `/partners/${await partnerOf(author)}/stores`, {
-      storeHandle: of.handle, accessLevel: 'full',
-    }));
+  // A partner's access is not offered at present, so there is no request to hold;
+  // the row one would write is held in the same way where it can be reached.
+  'everything let back in, in two companies at once': async (name) => {
+    const of = await inTwoCompanies(name);
     return {
       of,
-      send: () => mate('POST', `/auth/partner-access/${asked.id}/decide`, { grant: true }),
+      send: () => of.session('POST', '/auth/access-review', { ids: of.hooks, allow: true }),
       done: 200,
-      wrote: () => count("SELECT COUNT(*) FROM partner_store_links WHERE id = ? AND status <> 'pending'", [asked.id]),
+      // Opened, and then paused again by "keep": each counts one up.
+      wrote: () => count('SELECT SUM(version) FROM webhook_subscriptions WHERE id IN (?, ?)', of.hooks),
     };
   },
   'another store in the company': async (name) => {
@@ -503,6 +522,46 @@ describe('a write that gives access, while "keep" is answered', { concurrency: f
     assert.deepEqual(data.stores.map((store) => store.id).sort(), [one.storeId, two.storeId].sort());
   });
 
+  test('letting back in: a company lost between the list and the button stays shut, and the rest is decided', async (t) => {
+    if (!api) return t.skip();
+    const status = async (of) =>
+      Promise.all(of.hooks.map(async (id) => (await rows('SELECT status FROM webhook_subscriptions WHERE id = ?', [id]))[0].status));
+    for (const lost of [0, 1]) {
+      const of = await inTwoCompanies(`lost${lost}`);
+      const listed = ok(await of.session('GET', '/auth/access-review'), 200);
+      assert.deepEqual(listed.map((entry) => entry.id).sort(), [...of.hooks].sort());
+      const answer = () => of.session('POST', '/auth/access-review', { ids: of.hooks, allow: true });
+      const holder = await pool.getConnection();
+      let decided;
+      try {
+        await holder.query('START TRANSACTION');
+        await holder.query('SELECT id FROM organizations WHERE id = ? FOR UPDATE', [of.stores[lost].company]);
+        const pressed = answer();
+        await waitFor('the button waits', 1);
+        await holder.query("UPDATE memberships SET status = 'paused' WHERE user_id = ? AND organization_id = ?", [
+          of.userId, of.stores[lost].company,
+        ]);
+        await holder.query('COMMIT');
+        decided = await pressed;
+      } finally {
+        await holder.query('ROLLBACK');
+        holder.release();
+      }
+      assert.deepEqual([decided.status, decided.data], [200, { decided: 1 }], JSON.stringify(decided));
+      const expected = ['active', 'active'];
+      expected[lost] = 'paused';
+      assert.deepEqual(await status(of), expected);
+
+      // Nothing left that this person answers for and that waits.
+      const again = await answer();
+      assert.deepEqual([again.status, again.reason], [422, 'access.review.gone']);
+      await pool.query("UPDATE memberships SET status = 'paused' WHERE user_id = ?", [of.userId]);
+      const nowhere = await answer();
+      assert.deepEqual([nowhere.status, nowhere.reason], [422, 'access.review.gone'], 'no company at all');
+      assert.deepEqual(await status(of), expected);
+    }
+  });
+
   test('who else may give lasting access: apps on their own store, the platform, operators, and nobody unknown', async (t) => {
     if (!api) return t.skip();
     const of = await shopkeeper('callers');
@@ -529,6 +588,9 @@ describe('a write that gives access, while "keep" is answered', { concurrency: f
     assert.equal(await as(me, mine, { organizationId: of.company }), 'given');
     assert.equal(await as(me, mine, { account: other.userId }), 403, 'somebody else’s account');
     assert.equal(await as(me, mine, { storeId: other.storeId }), 401, 'no seat there');
+    assert.equal(await as(me, mine, { companies: [other.company, of.company] }), 'given', 'a seat in one of them');
+    assert.equal(await as(me, mine, { companies: [other.company] }), 401, 'a seat in none');
+    assert.equal(await as(me, mine, { companies: [of.company, 'no-such'] }), 401, 'one that is gone');
     assert.equal(await as(me, null), 401, 'a person without a session');
     assert.equal(await as(me, await session(other.userId)), 401, 'with another person’s session');
     assert.equal(await as(me, await session(of.userId, { revoked_at: new Date() })), 401, 'ended');
