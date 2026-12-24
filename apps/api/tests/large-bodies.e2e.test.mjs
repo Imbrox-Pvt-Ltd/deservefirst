@@ -12,7 +12,7 @@ import http from 'node:http';
 import { after, before, test } from 'node:test';
 
 import { createMysqlPool } from '../dist/core/database/mysql-executor.js';
-import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, PREPARING_MS, startOwnApi } from './own-api.mjs';
 import { people } from './people.mjs';
 
 const live = OWN_API_WANTED ? test : test.skip;
@@ -73,8 +73,7 @@ before(async () => {
   api = await startOwnApi('large');
   one = await merchant('first');
   two = await merchant('second');
-  // Making a schema takes minutes when other suites make theirs.
-}, { timeout: 600_000 });
+}, { timeout: PREPARING_MS });
 after(async () => {
   for (const request of open) request.destroy();
   await api?.stop();

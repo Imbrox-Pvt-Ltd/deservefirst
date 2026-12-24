@@ -20,6 +20,11 @@ import { ROOT, apiBaseUrl, worktreeDatabase } from './stack.mjs';
 /** Naming a stack is still how somebody says they want the live suites. */
 export const OWN_API_WANTED = apiBaseUrl() !== null && Boolean(process.env.DATABASE_URL);
 export const OWN_API_NEEDS = 'API_TEST_URL and DATABASE_URL';
+/**
+ * How long `startOwnApi` may take, for whoever has a time limit around it. It
+ * makes 228 tables: seconds alone, minutes while other suites make theirs.
+ */
+export const PREPARING_MS = 600_000;
 
 const freePort = () =>
   new Promise((resolve, reject) => {
