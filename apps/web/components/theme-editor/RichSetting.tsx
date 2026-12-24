@@ -18,7 +18,7 @@ import { RichTextEditor } from '@deservefirst/ui';
 export const toInline = (html: string): string =>
   html
     .replace(/<\/p>\s*<p(?:\s[^>]*)?>/gi, '<br>')
-    .replace(/<\/?p(?:\s[^>]*)?>/gi, '')
+    .replace(/<\/?p(?:\s[^<>]*)?>/gi, '')
     .replace(/^(?:\s|<br\s*\/?>)+$/i, '');
 
 export function RichSetting({

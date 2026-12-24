@@ -245,7 +245,7 @@ export const sizePlural = (bytes: number, locale: string) => pluralOf(measured(b
 
 /** A type as people say it: `image/svg+xml` is SVG. */
 export const formatOf = (mimeType: string): string =>
-  mimeType.replace(/^.*\//, '').replace(/\+.*$/, '').replace('quicktime', 'mov').replace('mpeg', 'mp3').replace('plain', 'txt').toUpperCase();
+  (mimeType.replace(/^.*\//, '').split('+')[0] ?? '').replace('quicktime', 'mov').replace('mpeg', 'mp3').replace('plain', 'txt').toUpperCase();
 
 /** Formats a browser draws that the server can also make a smaller copy of. */
 export const isRaster = (mimeType: string) => /^image\/(png|jpeg|gif|webp)$/.test(mimeType);
