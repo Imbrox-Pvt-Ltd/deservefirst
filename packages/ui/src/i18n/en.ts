@@ -383,7 +383,6 @@ export const EN: Catalogue = {
   'nav.store.onlineStorePreferences': 'Preferences',
   'error.resource.preferences': 'online store preferences',
   'preferences.page.title': 'Preferences',
-  'preferences.save': 'Save',
   'preferences.cancel': 'Cancel',
   'preferences.count': '{used} of {max} characters used',
   'preferences.home.help':

@@ -37,7 +37,7 @@ const place = (id) => ({
 const forms = {
   preferences: {
     file: 'OnlineStorePreferences', props: { preferences: { homeTitle: 'Before', homeDescription: '', socialImage: null, version: 1 }, images: [] },
-    field: 'preferences.home.title', save: 'preferences.save', actions: 'online-store-preferences',
+    field: 'preferences.home.title', save: 'bar', actions: 'online-store-preferences',
   },
   'store access message': {
     file: 'StoreAccess', props: { access: { state: 'open', hasPassword: false, message: null, version: 1 } },
@@ -141,6 +141,7 @@ for (const [name, form] of Object.entries(forms)) {
     lost(form.actions);
     if (form.save === 'submit') await submit();
     else if (form.save === 'form') await act(() => one('Page').primaryAction.onAction());
+    else if (form.save === 'bar') await act(() => one('ContextualSaveBar').saveAction.onAction());
     else await press(form.save);
     assert.equal(field(form.field).value, 'Typed');
     assert.ok(said().includes('cms.save.unreachable'), said());

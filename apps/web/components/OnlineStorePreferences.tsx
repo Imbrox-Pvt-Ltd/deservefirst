@@ -11,11 +11,13 @@ import {
   BlockStack,
   Button,
   Card,
+  ContextualSaveBar,
   InlineStack,
   Modal,
   Page,
   Text,
   TextField,
+  toast,
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
@@ -60,8 +62,9 @@ export function OnlineStorePreferences({
   const [description, setDescription] = useState(preferences.homeDescription ?? '');
   const [image, setImage] = useState<PreferenceImage | null>(preferences.socialImage);
   const [choosing, setChoosing] = useState(false);
-  const [notice, setNotice] = useState<{ tone: 'success' | 'critical'; text: string } | null>(null);
-  const [pending, startTransition] = useFormWork((text) => setNotice({ tone: 'critical', text }));
+  /** Why it was not saved. */
+  const [notice, setNotice] = useState<string | null>(null);
+  const [pending, startTransition] = useFormWork(setNotice);
 
   const dirty =
     title !== (preferences.homeTitle ?? '') ||
@@ -77,48 +80,43 @@ export function OnlineStorePreferences({
         socialImageFileId: image?.fileId ?? null,
         expectedVersion: preferences.version,
       });
-      setNotice(
-        result.ok
-          ? { tone: 'success', text: t('state.saved') }
-          : {
-              tone: 'critical',
-              text: result.reason
-                ? t(result.reason, result.params ?? {})
-                : (result.error ?? t('state.saveFailed')),
-            },
-      );
-      if (result.ok) router.refresh();
+      if (!result.ok) {
+        setNotice(
+          result.reason ? t(result.reason, result.params ?? {}) : (result.error ?? t('state.saveFailed')),
+        );
+        return;
+      }
+      setNotice(null);
+      toast(t('state.saved'));
+      router.refresh();
     });
 
+  const discard = () => {
+    setTitle(preferences.homeTitle ?? '');
+    setDescription(preferences.homeDescription ?? '');
+    setImage(preferences.socialImage);
+    setNotice(null);
+  };
+
   return (
-    <Page
-      title={t('preferences.page.title')}
-      narrowWidth
-      primaryAction={{
-        content: t('preferences.save'),
-        onAction: save,
-        formId: 'home-listing',
-        loading: pending,
-        disabled: !dirty || pending,
-      }}
-    >
+    <Page title={t('preferences.page.title')} narrowWidth>
+      {dirty ? (
+        <ContextualSaveBar
+          saveAction={{ onAction: save, formId: 'home-listing', loading: pending, disabled: pending }}
+          discardAction={{ onAction: discard }}
+        />
+      ) : null}
       <BlockStack gap="400">
         {notice ? (
-          <Banner tone={notice.tone} onDismiss={() => setNotice(null)}>
-            <Text as="p">{notice.text}</Text>
+          <Banner tone="critical" onDismiss={() => setNotice(null)}>
+            <Text as="p">{notice}</Text>
           </Banner>
         ) : null}
 
         {access}
 
-        <Card>
+        <Card title={t('preferences.sharing.heading')} description={t('preferences.home.help')}>
           <BlockStack form="home-listing" gap="300">
-            <Text as="h2" variant="headingMd">
-              {t('preferences.sharing.heading')}
-            </Text>
-            <Text as="p" tone="subdued" variant="bodySm">
-              {t('preferences.home.help')}
-            </Text>
             <TextField
               label={t('preferences.home.title')}
               autoComplete="off"

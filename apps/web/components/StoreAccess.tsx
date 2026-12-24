@@ -109,17 +109,15 @@ export function StoreAccess({
 
   return (
     <div id="store-access" style={{ scrollMarginTop: 80 }}>
-      <Card>
+      <Card
+        title={t('access.heading')}
+        actions={
+          <Badge tone={isOpen ? 'success' : 'attention'}>
+            {t(isOpen ? 'access.state.open' : 'access.state.private')}
+          </Badge>
+        }
+      >
         <BlockStack gap="400">
-          <InlineStack gap="200" blockAlign="center">
-            <Text as="h2" variant="headingMd">
-              {t('access.heading')}
-            </Text>
-            <Badge tone={isOpen ? 'success' : 'attention'}>
-              {t(isOpen ? 'access.state.open' : 'access.state.private')}
-            </Badge>
-          </InlineStack>
-
           {notice ? (
             <Banner tone={notice.tone} onDismiss={() => setNotice(null)}>
               <Text as="p">{notice.text}</Text>

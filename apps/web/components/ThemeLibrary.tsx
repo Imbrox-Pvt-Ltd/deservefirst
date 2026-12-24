@@ -21,10 +21,12 @@ import {
   Card,
   InlineStack,
   Link,
+  Menu,
   Modal,
   Page,
   Text,
   TextField,
+  toast,
   useTranslate,
 } from '@deservefirst/ui';
 
@@ -39,8 +41,6 @@ import {
 import { hasErrors, problemText, themeMessage, type ThemeRefusal } from '../lib/theme-messages';
 import { openThemePreview } from '../lib/open-theme-preview';
 import { uploadThemeArchive } from '../lib/upload-file';
-import { ActionMenu } from './theme-editor/ActionMenu';
-import { Glyph } from './theme-editor/glyphs';
 import { BrokenFiles } from './theme-editor/BrokenFiles';
 import { ThemePicture } from './ThemePicture';
 import { ThemeRenderProblems, type ThemeRenderProblem } from './ThemeRenderProblems';
@@ -121,7 +121,7 @@ export function ThemeLibrary({ handle, themes, problems = [], storeUrl, privateS
       const result = await work();
       if (!result.ok) return refuse(refused(result));
       setDialog(null);
-      if (done) setNotice({ tone: 'success', text: done });
+      if (done) toast(done);
     });
   };
 
@@ -133,7 +133,7 @@ export function ThemeLibrary({ handle, themes, problems = [], storeUrl, privateS
       if (hasErrors(result)) return setDialog({ kind: 'publish', theme, broken: refused(result).details });
       if (!result.ok) return refuse(refused(result));
       setDialog(null);
-      setNotice({ tone: 'success', text: t('themes.library.published', { name: theme.name }) });
+      toast(t('themes.library.published', { name: theme.name }));
     });
   };
 
@@ -238,8 +238,11 @@ export function ThemeLibrary({ handle, themes, problems = [], storeUrl, privateS
           </InlineStack>
 
           <InlineStack gap="200" blockAlign="center">
-            <ActionMenu
+            <Menu
               label={t('themes.library.moreFor', { name: theme.name })}
+              icon="more"
+              iconOnly
+              align="end"
               disabled={pending}
               items={[
                 { content: t('themes.library.preview'), onAction: () => preview(theme) },
@@ -271,9 +274,7 @@ export function ThemeLibrary({ handle, themes, problems = [], storeUrl, privateS
                       },
                     ]),
               ]}
-            >
-              <Glyph name="more" />
-            </ActionMenu>
+            />
             {isLive ? null : (
               <Button disabled={pending} onClick={() => setDialog({ kind: 'publish', theme })}>
                 {t('themes.publish')}
@@ -326,15 +327,12 @@ export function ThemeLibrary({ handle, themes, problems = [], storeUrl, privateS
             <Text as="h2" variant="headingMd">
               {t('themes.library.drafts')}
             </Text>
-            <ActionMenu
+            <Menu
               label={t('themes.import')}
-              size="slim"
+              align="end"
               disabled={pending}
-              items={[{ content: t('themes.upload.choose'), onAction: () => setImporting(true) }]}
-            >
-              {t('themes.import')}
-              <Glyph name="open" />
-            </ActionMenu>
+              items={[{ content: t('themes.upload.choose'), icon: 'upload', onAction: () => setImporting(true) }]}
+            />
           </InlineStack>
           {/* Always here, so that the first words are read out as well. */}
           <div role="status">

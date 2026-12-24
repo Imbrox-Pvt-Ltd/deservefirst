@@ -275,7 +275,6 @@ export const FR: Catalogue = {
   'nav.store.onlineStorePreferences': 'Préférences',
   'error.resource.preferences': 'les préférences de la boutique en ligne',
   'preferences.page.title': 'Préférences',
-  'preferences.save': 'Enregistrer',
   'preferences.cancel': 'Annuler',
   'preferences.count': '{used} caractères utilisés sur {max}',
   'preferences.home.help':
