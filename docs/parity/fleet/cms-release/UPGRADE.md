@@ -92,6 +92,11 @@ about since is public again, and one an operator switched off stays off.
   Where two redirects turn out to be the same address, the one that answered
   before stays and the other is deleted. Do not record 0037 with `migrate:mark`:
   its work would be skipped.
+- **Names of entries.** On MariaDB, 0023 wrote an emoji in the name of an entry as
+  "?". 0039 gives those entries the name they have in their own field again, and
+  changes nothing else. It needs the built API too, and says how many it changed.
+  Do not record 0039 with `migrate:mark`. An old entry whose handle holds a space
+  keeps it, and its page opens under that address.
 - **Authors.** 0013 takes every email address out of the author of posts and
   revisions. A person without a name is credited as the store until they add one
   under their name in the top bar, Your account.
