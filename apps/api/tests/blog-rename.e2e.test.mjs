@@ -100,10 +100,13 @@ test('an address in another language goes there and back as well', { skip }, asy
   const blog = await blogOf('news');
   const post = await postIn(blog, 'story');
   await inFrench('blog_posts', post.id, 'histoire');
-  for (const handle of ['actualites', 'nouvelles', 'actualites', 'nouvelles']) await inFrench('blogs', blog.id, handle);
-  for (const under of ['', '/histoire']) {
-    assert.equal(await goes(`/fr-fr/blogs/nouvelles${under}`), 200);
-    assert.equal(await goes(`/fr-fr/blogs/actualites${under}`), `301 /fr-fr/blogs/nouvelles${under}`);
+  await inFrench('blogs', blog.id, 'actualites');
+  for (const [to, was] of [['nouvelles', 'actualites'], ['actualites', 'nouvelles'], ['nouvelles', 'actualites']]) {
+    await inFrench('blogs', blog.id, to);
+    for (const under of ['', '/histoire']) {
+      assert.equal(await goes(`/fr-fr/blogs/${to}${under}`), 200);
+      assert.equal(await goes(`/fr-fr/blogs/${was}${under}`), `301 /fr-fr/blogs/${to}${under}`);
+    }
   }
   assert.equal(await goes('/fr-fr/blogs/actualites.atom'), '301 /fr-fr/blogs/nouvelles.atom');
   // The plain address moves; the French one is its own and stays.

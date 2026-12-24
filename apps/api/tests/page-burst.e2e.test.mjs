@@ -30,7 +30,7 @@ before(async () => {
   // Two threads, one for each store at most: the smallest there is. And two
   // connections in each pool, so pages holding one while they wait would stop
   // the store beside them.
-  api = await startOwnApi(SUFFIX, { DF_RENDER_THREADS: '2', DF_TEST_DB_CONNECTIONS: '2' });
+  api = await startOwnApi(SUFFIX, { DF_RENDER_THREADS: '2', DF_TEST_DB_CONNECTIONS: '2', TRUSTED_PROXIES: '127.0.0.1' });
   ask = askerOf(api);
   ({ admin } = await merchantOf(ask, { storeId: 'seed-store-us' }));
   const { data: blog } = await admin('POST', '/content/blogs', { title: 'Burst', handle: 'burst' });
@@ -54,6 +54,18 @@ const save = async () => {
   const { status, text } = await admin('PATCH', `/content/blog_posts/${id}`, { version: data.version, title: `${data.title}!` });
   assert.ok(status < 300, text);
 };
+let visitors = 0;
+/** Somebody else each time: one address alone is soon refused for asking too often. */
+const comeFor = (path, answered) =>
+  http
+    .get(
+      {
+        host: '127.0.0.1', port: api.port, path, agent: false,
+        headers: { host: 'acme-us.localhost', 'x-forwarded-for': `10.1.${visitors >> 8}.${visitors++ & 255}` },
+      },
+      answered,
+    )
+    .on('error', () => answered({ statusCode: 'gone', resume() {} }));
 const count = (answers) => answers.reduce((sum, { status }) => ({ ...sum, [status]: (sum[status] ?? 0) + 1 }), {});
 
 test('every reader gets the page, and the shop beside it is not slowed', { skip }, async () => {
@@ -69,10 +81,7 @@ test('every reader gets the page, and the shop beside it is not slowed', { skip 
 
 test('a crowd that leaves is not waited for', { skip }, async () => {
   await save();
-  const crowd = Array.from({ length: 300 }, (_, index) =>
-    http
-      .get({ host: '127.0.0.1', port: api.port, path: `/search?q=left${index}`, headers: { host: 'acme-us.localhost' }, agent: false })
-      .on('error', () => {}));
+  const crowd = Array.from({ length: 300 }, (_, index) => comeFor(`/search?q=left${index}`, (answer) => answer.resume()));
   await new Promise((done) => setTimeout(done, 150));
   for (const request of crowd) request.destroy();
   const started = performance.now();
@@ -81,6 +90,7 @@ test('a crowd that leaves is not waited for', { skip }, async () => {
 });
 
 test('and so does every search', { skip }, async () => {
-  const words = Array.from({ length: 40 }, (_, index) => `/search?q=burst${index}`);
-  assert.deepEqual(count(await Promise.all(words.map((path) => ask('acme-us.localhost', path)))), { 200: 40 });
+  const searches = Array.from({ length: 40 }, (_, index) =>
+    new Promise((done) => comeFor(`/search?q=burst${index}`, (answer) => { answer.resume(); done({ status: answer.statusCode }); })));
+  assert.deepEqual(count(await Promise.all(searches)), { 200: 40 });
 });
