@@ -14,7 +14,7 @@
 import { useState } from 'react';
 
 import {
-  BlockStack, Box, Button, Card, Checkbox, InlineStack, Text, TextField, useTranslate,
+  BlockStack, Box, Button, Card, Checkbox, Text, TextField, useTranslate,
 } from '@deservefirst/ui';
 
 import { mixesScripts, REDIRECT_PATH_LENGTH } from '@deservefirst/contracts';
@@ -82,19 +82,15 @@ export function SearchListingCard({
   const count = (length: number, max: number) => t('cms.listing.count', { length, max });
 
   return (
-    <Card>
+    <Card
+      title={t('page.seo.title')}
+      actions={readOnly ? undefined : (
+        <Button size="slim" pressed={open} onClick={() => setEditing(!open)}>
+          {t(open ? 'cms.listing.done' : 'cms.listing.edit')}
+        </Button>
+      )}
+    >
       <BlockStack gap="300">
-        <InlineStack align="space-between" blockAlign="center">
-          <Text as="h2" variant="headingSm">
-            {t('page.seo.title')}
-          </Text>
-          {readOnly ? null : (
-            <Button size="slim" pressed={open} onClick={() => setEditing(!open)}>
-              {t(open ? 'cms.listing.done' : 'cms.listing.edit')}
-            </Button>
-          )}
-        </InlineStack>
-
         {title === '' && description === '' ? (
           <Text as="p" tone="subdued" variant="bodySm">
             {t('cms.listing.empty')}

@@ -22,7 +22,7 @@ import { useMemo, useState, useTransition } from 'react';
 import { isRichTextBlank, storefrontPaths, storePaths, wouldShowNothing } from '@deservefirst/contracts';
 import {
   Badge, BlockStack, Box, Button, Card, InlineStack, Link, Layout, Modal, Page, RichTextEditor, Select,
-  Text, TextField, useTranslate,
+  Text, TextField, toast, useTranslate,
 } from '@deservefirst/ui';
 
 import {
@@ -273,6 +273,7 @@ export function BlogPostEditor({
       setRefusal(null);
       setRemoved(result.data.removedFromBody ?? []);
       own.saved(result.data.id);
+      toast(t('cms.saved.post'));
       setRedirect(true);
       setBase(saved);
       setForm(saved);
@@ -376,6 +377,12 @@ export function BlogPostEditor({
                     url: `${storePaths.article(handle, record.id)}/preview`,
                     external: true,
                   }]),
+            ]
+          : []
+      }
+      moreActions={
+        record
+          ? [
               {
                 content: t('comments.manage'),
                 url: `/store/${handle}/content/comments?query=${encodeURIComponent(`postId:${record.id}`)}`,
@@ -432,10 +439,18 @@ export function BlogPostEditor({
                 </BlockStack>
               </Card>
 
-              <Card>
+              <Card
+                title={t('article.field.excerpt')}
+                actions={!excerptOpen && rights.manage ? (
+                  <Button size="slim" onClick={() => setExcerptOpen(true)}>
+                    {t('cms.excerpt.add')}
+                  </Button>
+                ) : undefined}
+              >
                 {excerptOpen ? (
                   <RichTextEditor
                     label={t('article.field.excerpt')}
+                    labelHidden
                     value={form.excerpt}
                     disabled={locked}
                     onChange={(excerpt) => set({ excerpt })}
@@ -445,16 +460,7 @@ export function BlogPostEditor({
                     renderVideoPicker={chooseVideo}
                   />
                 ) : (
-                  <InlineStack align="space-between" blockAlign="center">
-                    <Text as="h2" variant="headingSm">
-                      {t('article.field.excerpt')}
-                    </Text>
-                    {rights.manage ? (
-                      <Button size="slim" onClick={() => setExcerptOpen(true)}>
-                        {t('cms.excerpt.add')}
-                      </Button>
-                    ) : null}
-                  </InlineStack>
+                  <Text as="p" tone="subdued">{t('cms.excerpt.help')}</Text>
                 )}
               </Card>
 
@@ -524,11 +530,8 @@ export function BlogPostEditor({
                 error={errorFor('visibility')}
               />
 
-              <Card>
+              <Card title={t('cms.image.title')}>
                 <BlockStack gap="300">
-                  <Text as="h2" variant="headingSm">
-                    {t('cms.image.title')}
-                  </Text>
                   {form.image ? (
                     <>
                       <StoredPicture
@@ -568,11 +571,8 @@ export function BlogPostEditor({
                 </BlockStack>
               </Card>
 
-              <Card>
+              <Card title={t('cms.organization')}>
                 <BlockStack gap="300">
-                  <Text as="h2" variant="headingSm">
-                    {t('cms.organization')}
-                  </Text>
                   <Select
                     label={t('cms.author.label')}
                     value={form.authorUserId}
@@ -677,6 +677,7 @@ export function BlogPostEditor({
         run={() => deletePost(record!.id)}
         onClose={() => setDeleting(false)}
         onDone={() => {
+          toast(t('cms.deleted.post'));
           router.push(storePaths.articles(handle));
         }}
       />

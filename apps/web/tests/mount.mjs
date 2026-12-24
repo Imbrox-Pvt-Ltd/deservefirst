@@ -121,14 +121,21 @@ function recorder(name) {
       return () => void mounted.delete(here);
     }, []);
     // A closed dialog has nothing in it to find.
-    return props.open === false ? null : (props.children ?? null);
+    if (props.open === false) return null;
+    // A card's actions stand beside its title, where a person finds them too.
+    return name === 'Card' && props.actions
+      ? React.createElement(React.Fragment, null, props.actions, props.children)
+      : (props.children ?? null);
   }
   return Recorded;
 }
 
 // A name with what it is about reads as in English: labels are found by it.
 const say = (key, params) => key === 'kit.about' ? `${params.name}: ${params.value}` : (params && Object.keys(params).length > 0 ? `${key} ${JSON.stringify(params)}` : key);
+/** What was said to have worked, newest last. */
+export const toasts = [];
 const kit = {
+  toast: (words) => void toasts.push(words),
   useTranslate: () => say,
   useLocale: () => 'fr-CA',
   useListState: () => ({ query: { filters: [], sort: null, text: '', columns: [] } }),

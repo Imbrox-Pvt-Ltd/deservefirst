@@ -15,6 +15,7 @@ import {
   ListScreen,
   Modal,
   Text,
+  toast,
   useListState,
   useTranslate,
   type ListColumn,
@@ -70,6 +71,7 @@ export function CommentsList({
   const run = (ids: readonly string[], action: CommentAction) =>
     startTransition(async () => {
       const result = await moderateComments(handle, ids, action);
+      if (result.ok && result.failed === 0) toast(t('cms.bulk.done', { done: ids.length }));
       setError(
         !result.ok
           ? t(result.error)

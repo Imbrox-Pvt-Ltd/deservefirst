@@ -59,7 +59,7 @@ export function UnreadPart<T>({ title, read, onRead, kept = false, keep = '', ba
   );
   const body: ReactNode = (
     <BlockStack gap="200">
-      <Text as="h2" variant="headingSm">{title}</Text>
+      {bare ? <Text as="h2" variant="headingSm">{title}</Text> : null}
       <Text as="p">{t('part.unread')}</Text>
       {refusal ? (
         <div role="alert">
@@ -82,7 +82,7 @@ export function UnreadPart<T>({ title, read, onRead, kept = false, keep = '', ba
           </Banner>
         </AtOffersPlace>
       ) : null}
-      {bare ? body : <Card>{body}</Card>}
+      {bare ? body : <Card title={title}>{body}</Card>}
     </>
   );
 }

@@ -89,6 +89,11 @@ test('a new tab gets rel=noopener', () => {
   assert.match(html, /rel="noopener noreferrer"/);
 });
 
+test('a link as the text editor writes it is stored whole, for both profiles', () => {
+  const link = '<p><a href="/pages/about" title="About us" target="_blank" rel="noopener noreferrer">Linked</a></p>';
+  for (const profile of ['default', 'staffContent']) assert.equal(sanitiseRichText(link, profile).html, link);
+});
+
 test('a > inside a quoted attribute does not cut the tag in half', () => {
   /**
    * A regex that stops at the first `>` splits this tag, emits the remainder as

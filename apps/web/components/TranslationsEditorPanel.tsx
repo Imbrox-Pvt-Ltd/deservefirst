@@ -330,11 +330,8 @@ export function TranslationsEditorPanel({
 
   if (locale === null || !page) {
     return (
-      <Card>
+      <Card title={t('product.translations.title')}>
         <BlockStack gap="100">
-          <Text as="h2" variant="headingMd">
-            {t('product.translations.title')}
-          </Text>
           <Text as="p" tone="subdued" variant="bodySm">
             {t(emptyKey, { language: languageName(languages.locales[0] ?? '') })}
           </Text>

@@ -16,7 +16,7 @@ import { useState, useTransition } from 'react';
 
 import { storefrontPaths } from '@deservefirst/contracts';
 import {
-  BlockStack, Card, Layout, Page, Select, TextField, useTranslate,
+  BlockStack, Card, Layout, Page, Select, TextField, toast, useTranslate,
 } from '@deservefirst/ui';
 
 import { deleteBlog, readListing, readTranslations, saveBlog, saveTranslations } from '../app/actions/content-admin';
@@ -175,6 +175,7 @@ export function BlogDetail({
       setBase(saved);
       setForm(saved);
       contentWasEdited();
+      toast(t('blogs.saved'));
       // Still pending until the saved blog's own screen is there, so nothing is typed into this one.
       if (!record) startTransition(() => router.replace(`${list}/${result.data!.id}`));
     });
@@ -184,7 +185,7 @@ export function BlogDetail({
     <Page
       title={record ? record.title : t('cms.blogs.add')}
       backAction={{ content: t('blogs.title'), url: list }}
-      secondaryActions={
+      moreActions={
         record && rights.manage
           ? [{ content: t('cms.blogs.delete'), destructive: true, disabled: pending, onAction: () => setDeleting(true) }]
           : []
@@ -281,9 +282,10 @@ export function BlogDetail({
 
           <Layout.Section variant="oneThird">
             <BlockStack gap="400">
-              <Card>
+              <Card title={t('cms.comments.label')}>
                 <Select
                   label={t('cms.comments.label')}
+                  labelHidden
                   value={form.commentPolicy}
                   disabled={locked}
                   onChange={(commentPolicy) => set({ commentPolicy })}
@@ -331,6 +333,7 @@ export function BlogDetail({
           setDeleting(false);
         }}
         onDone={() => {
+          toast(t('cms.deleted.blog'));
           router.push(list);
         }}
       />

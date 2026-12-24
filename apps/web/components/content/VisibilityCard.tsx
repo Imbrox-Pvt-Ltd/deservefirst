@@ -61,13 +61,9 @@ export function VisibilityCard({
   const scheduled = value.at !== '';
 
   return (
-    <Card>
+    <Card title={t('page.visibility.title')}>
       <fieldset style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
-        <legend style={{ padding: 0, marginBottom: 12 }}>
-          <Text as="span" variant="headingSm">
-            {t('page.visibility.title')}
-          </Text>
-        </legend>
+        <legend className="df-visually-hidden">{t('page.visibility.title')}</legend>
         <BlockStack gap="200">
           {(['visible', 'hidden'] as const).map((state) => (
             <InlineStack key={state} gap="200" blockAlign="center">
