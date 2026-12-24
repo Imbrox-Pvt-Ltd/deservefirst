@@ -125,7 +125,7 @@ test('a refused comment names each field, echoes safely and stores nothing', asy
 test('the refusal is in the reader’s language, and the way back keeps it', async () => {
   const { post } = shop({ locales: ['en', 'fr'] });
   const path = '/fr/blogs/news/linen/comments';
-  assert.match(String((await post({ 'comment[email]': '' }, { path })).body), /Entrez votre adresse courriel/);
+  assert.match(String((await post({ 'comment[email]': '' }, { path })).body), /Entrez votre adresse e-mail/);
   assert.equal((await post({}, { path })).headers.location, '/fr/blogs/news/linen?posted=commented');
 });
 

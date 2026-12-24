@@ -25,7 +25,7 @@ export interface Assessment {
   readonly advice: string;
 }
 
-export function assessPassword(value: string, minimum = 8): Assessment {
+export function assessPassword(value: string, minimum: number): Assessment {
   if (value.length === 0) return { level: 'weak', advice: '' };
 
   if (value.length < minimum) {

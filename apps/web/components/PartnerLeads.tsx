@@ -19,11 +19,11 @@
 import { BlockStack, Box, Card, EmptyState, InlineStack, Page, Tag, Text, useTranslate } from '@deservefirst/ui';
 import { PARTNER_LEAD_KINDS, type PartnerLeadKind } from '@deservefirst/contracts';
 
-/** How each kind reads to a person; the contract carries the identifier only. */
+/** The catalogue key of each kind; the contract carries the identifier only. */
 const LEAD_KIND_LABELS: Record<PartnerLeadKind, string> = {
-  plus: 'Enterprise plan',
-  pos: 'Point of sale',
-  b2b: 'B2B / wholesale',
+  plus: 'partner.leads.kind.plus',
+  pos: 'partner.leads.kind.pos',
+  b2b: 'partner.leads.kind.b2b',
 };
 
 export interface PartnerLeadsProps {
@@ -42,9 +42,9 @@ export function PartnerLeads(_props: PartnerLeadsProps) {
         <Card padding="0">
           <EmptyState
             art="inbox"
-            heading="No leads yet"
-            description="A lead is a merchant you have introduced to the platform. None have been recorded for this organisation."
-            detail="Submitting and tracking leads arrives with the referrals module. Until it is installed there is nowhere to put one, so this page does not offer a form that would throw it away."
+            heading={t('partner.leads.empty')}
+            description={t('partner.leads.empty.body')}
+            detail={t('partner.leads.empty.detail')}
           />
         </Card>
 
@@ -52,17 +52,15 @@ export function PartnerLeads(_props: PartnerLeadsProps) {
           <Box padding="200">
             <BlockStack gap="300" inlineAlign="start">
               <Text as="h3" variant="headingSm">
-                Referral kinds this platform recognises
+                {t('partner.leads.kinds')}
               </Text>
               <InlineStack gap="200" wrap>
                 {PARTNER_LEAD_KINDS.map((kind) => (
-                  <Tag key={kind}>{LEAD_KIND_LABELS[kind]}</Tag>
+                  <Tag key={kind}>{t(LEAD_KIND_LABELS[kind])}</Tag>
                 ))}
               </InlineStack>
               <Text as="p" tone="subdued">
-                Each kind is a different conversation with a merchant and is paid
-                differently. They are listed here so you know which ones count; the
-                module that records them will use this same list.
+                {t('partner.leads.kinds.body')}
               </Text>
             </BlockStack>
           </Box>

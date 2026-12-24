@@ -79,7 +79,7 @@ import { rateLimitBuckets } from './core/rate-limit/rate-limiter';
 import { queryCost } from './core/rate-limit/query-cost';
 
 import { toProductDto } from './modules/catalog/api/product.controller';
-import {
+import { PASSWORD_LIMITS,
   moneyFromDecimalString,
   parseListQuery,
   toDecimalString,
@@ -4524,6 +4524,7 @@ async function start(): Promise<void> {
                 sentenceFor(rule.field, rule.detail),
                 rule.field,
                 reasonFor(rule.field, rule.detail),
+                rule.field === 'password' ? PASSWORD_LIMITS : undefined,
               ),
             ],
             { requestId },

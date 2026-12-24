@@ -97,6 +97,7 @@ export function OnlineStorePreferences({
       primaryAction={{
         content: t('preferences.save'),
         onAction: save,
+        formId: 'home-listing',
         loading: pending,
         disabled: !dirty || pending,
       }}
@@ -111,7 +112,7 @@ export function OnlineStorePreferences({
         {access}
 
         <Card>
-          <BlockStack gap="300">
+          <BlockStack form="home-listing" gap="300">
             <Text as="h2" variant="headingMd">
               {t('preferences.home.heading')}
             </Text>

@@ -10,6 +10,8 @@
  * Layer: ui.
  */
 
+import { PASSWORD_MIN_LENGTH, isCommonPassword } from '@deservefirst/contracts';
+
 import { assessPassword, type StrengthLevel } from './password-strength';
 import { useTranslate } from '../i18n/provider';
 import { color } from '../system/colors';
@@ -17,8 +19,6 @@ import { RADIUS, SPACE, TYPE } from '../system/scales';
 
 export interface PasswordStrengthProps {
   readonly value: string;
-  /** The server's minimum, so the advice cannot contradict the rule. */
-  readonly minimum?: number;
 }
 
 const FILL: Record<StrengthLevel, { width: string; tone: string }> = {
@@ -28,9 +28,14 @@ const FILL: Record<StrengthLevel, { width: string; tone: string }> = {
   strong: { width: '100%', tone: 'success' },
 };
 
-export function PasswordStrength({ value, minimum = 8 }: PasswordStrengthProps) {
+export function PasswordStrength({ value }: PasswordStrengthProps) {
   const t = useTranslate();
-  const { level, advice } = assessPassword(value, minimum);
+  const minimum = PASSWORD_MIN_LENGTH;
+  // Refused whatever its length, so the meter must not call it good.
+  const { level, advice } =
+    value.length >= minimum && isCommonPassword(value)
+      ? { level: 'weak' as const, advice: 'password.error.common' }
+      : assessPassword(value, minimum);
   const fill = FILL[level];
 
   return (

@@ -72,6 +72,8 @@ export const SHIPPED = {
     '695fd7071179cfca9d964443f3fbb919cea9f938',
   ],
   'locales/fr.json': [
+    '23479bb80e69c332a846b3691f129fdaf3cbeb6e',
+    '843532b491f820d11f3fcb0defe485d8a49df76d',
     '674776f5b9733fc18790a363dc6eddbe57a92c29',
     '303c73ffff9aa676db2586a797bb00455326ebe7',
     '6035369cb44743f93da07971bcefb3ab8621c0eb',

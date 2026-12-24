@@ -13,14 +13,13 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
+import { PASSWORD_LIMITS, passwordProblem } from '@deservefirst/contracts';
 import { AuthShell, BlockStack, Button, Link, PasswordStrength, Text, TextField, themeMeta, useAction, useTranslate } from '@deservefirst/ui';
 
 import { resetPassword } from '../../app/actions/auth';
 import { useAuthForm } from './use-auth-form';
 
 const BRAND = themeMeta.platformName;
-const MIN_PASSWORD = 8;
-
 export function ResetPassword({ token }: { token: string }) {
   const router = useRouter();
   const t = useTranslate();
@@ -75,8 +74,9 @@ export function ResetPassword({ token }: { token: string }) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (password.length < MIN_PASSWORD) {
-            form.refuse('state.password.tooShort', { min: MIN_PASSWORD });
+          const problem = passwordProblem(password);
+          if (problem) {
+            form.refuse(`password.error.${problem}`, PASSWORD_LIMITS);
             return;
           }
           form.clear();
@@ -96,7 +96,7 @@ export function ResetPassword({ token }: { token: string }) {
               revealable
               onChange={setPassword}
             />
-            <PasswordStrength value={password} minimum={MIN_PASSWORD} />
+            <PasswordStrength value={password} />
           </BlockStack>
 
           <Button submit variant="primary" size="large" fullWidth loading={pending}>

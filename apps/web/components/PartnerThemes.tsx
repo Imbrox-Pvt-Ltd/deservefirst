@@ -31,7 +31,7 @@ export function PartnerThemes(_props: PartnerThemesProps) {
             art="layout"
             heading={t('themes.partner.empty.title')}
             description={t('themes.partner.empty.body')}
-            detail="This page is about the themes you sell. The theme a merchant is running lives in that store’s own admin, under its Online store section, and is not managed from here."
+            detail={t('themes.partner.empty.detail')}
           />
         </Card>
       </BlockStack>

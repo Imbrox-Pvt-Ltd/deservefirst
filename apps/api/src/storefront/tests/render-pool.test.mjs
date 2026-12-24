@@ -158,9 +158,28 @@ test('stopping does not wait for a page that will not end', async (t) => {
 
 test('a free thread that knows the store is used again', async (t) => {
   const pool = await poolOf(t);
-  const first = await pool.render(job('a', '/'));
-  await pool.render(job('b', '/'));
-  assert.equal((await pool.render(job('a', '/'))).response.body, first.response.body);
+  // Both threads up: with one, `b` gets the thread that knew `a`, and rightly so.
+  const [first, other] = await Promise.all([pool.render(job('a', '/wait80')), pool.render(job('b', '/wait80'))]);
+  assert.notEqual(first.response.body, other.response.body);
+  for (let index = 0; index < 5; index++) {
+    assert.equal((await pool.render(job('b', '/'))).response.body, other.response.body);
+    assert.equal((await pool.render(job('a', '/'))).response.body, first.response.body);
+  }
+});
+
+test('whatever pages do, each answer is for the page that was asked, and a thread renders one at a time', async (t) => {
+  const pool = await poolOf(t, { threads: 4, limitMs: 60, longestMs: 90, queueMs: 60_000 });
+  const paths = ['/', '/wait3', '/', '/wait9', '/fail', '/', '/wait200', '/die', '/hang'];
+  const pages = Array.from({ length: 90 }, (_, index) => {
+    const store = `s${(index * 5) % 9}`;
+    return pool.render(job(store, paths[index % paths.length])).then(
+      (outcome) => ({ store, outcome }),
+      (error) => assert.match(error.message, /the database said no/),
+    );
+  });
+  const done = (await Promise.all(pages)).filter((page) => page?.outcome.kind === 'done');
+  assert.ok(done.length >= 50, `${done.length} pages`);
+  for (const { store, outcome } of done) assert.deepEqual(outcome.response.headers, { store, together: '1' });
 });
 
 test('there are never fewer than two threads', () => {

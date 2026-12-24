@@ -14,7 +14,7 @@
  * Layer: ui.
  */
 
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, FormEvent, ReactNode } from 'react';
 
 import { SPACE, type SpaceToken } from '../system/scales';
 
@@ -45,10 +45,29 @@ export interface StackProps {
   readonly children: ReactNode;
 }
 
+export interface BlockStackProps extends StackProps {
+  /**
+   * The fields in here and the button marked `submit` are one form: Enter in a
+   * field presses that button, and does nothing while it is disabled. Forms
+   * cannot be nested. A string is the form's id, for a button elsewhere on the
+   * page that names it with `formId`.
+   */
+  readonly form?: boolean | string;
+}
+
 /** Children stacked one above the next. */
-export function BlockStack({ gap, align, inlineAlign, children }: StackProps) {
+export function BlockStack({ gap, align, inlineAlign, form, children }: BlockStackProps) {
+  const Tag = form ? 'form' : 'div';
   return (
-    <div
+    <Tag
+      {...(form
+        ? {
+            id: typeof form === 'string' ? form : undefined,
+            // What is wrong is said by the screen, in the person's language.
+            noValidate: true,
+            onSubmit: (event: FormEvent) => event.preventDefault(),
+          }
+        : {})}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -61,7 +80,7 @@ export function BlockStack({ gap, align, inlineAlign, children }: StackProps) {
       }}
     >
       {children}
-    </div>
+    </Tag>
   );
 }
 

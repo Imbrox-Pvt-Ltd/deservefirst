@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { detectType, isHeic, nameForType } from '../../../../dist/modules/files/domain/index.js';
+import { PROLOGUE_MAX, detectType, isHeic, nameForType } from '../../../../dist/modules/files/domain/index.js';
 
 const box = (brand, rest = '') => Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from(`ftyp${brand}\0\0\0\0${rest}`, 'latin1')]);
 
@@ -50,6 +50,36 @@ test('plain text needs a plain-text name', () => {
 test('an SVG is recognised past its prologue', () => {
   const doctype = '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "x.dtd" [ <!ENTITY a "b"> ]>';
   assert.equal(detectType(Buffer.from(`<?xml version="1.0"?><!-- x -->${doctype}<svg/>`), 'a.txt'), 'image/svg+xml');
+});
+
+test('a long licence before a drawing is read; a start that never ends is refused', () => {
+  const after = (length) => Buffer.from(`<!--${' '.repeat(length)}--><svg/>`);
+  assert.equal(detectType(after(40_000), 'a.svg'), 'image/svg+xml');
+  assert.equal(detectType(after(PROLOGUE_MAX), 'a.svg'), null);
+  // Not kept as text either: what follows could be a page.
+  assert.equal(detectType(Buffer.from(`${' '.repeat(PROLOGUE_MAX)}<html>`), 'a.txt'), null);
+  assert.equal(detectType(Buffer.from('word '.repeat(PROLOGUE_MAX)), 'a.txt'), 'text/plain');
+});
+
+test('a drawing has one doctype', () => {
+  assert.equal(detectType(Buffer.from('<!doctype svg><svg/>'), 'a.svg'), 'image/svg+xml');
+  assert.equal(detectType(Buffer.from('<!doctype svg><!-- x --><!doctype svg><svg/>'), 'a.svg'), null);
+});
+
+test('no start of a file costs more than its length', () => {
+  for (const part of ['<!doctype svg>', '<!doctype svg [ ]>', '<!doctype svg [', '<!-- -->', '<!--', '<?x?>', '<?', ' ', '\uFEFF']) {
+    const time = (length) => {
+      const body = Buffer.from(part.repeat(length / part.length));
+      return Math.min(...[1, 2, 3].map(() => {
+        const from = performance.now();
+        detectType(body, 'a.svg');
+        return performance.now() - from;
+      }));
+    };
+    // Eight times the length: eight times the work, not sixty-four.
+    const [small, large] = [time(250_000), time(2_000_000)];
+    assert.ok(large < 25 * Math.max(small, 0.2), `${part}: ${small.toFixed(2)} ms, then ${large.toFixed(2)} ms`);
+  }
 });
 
 test('a file of unfinished comments is read once, not exponentially', () => {

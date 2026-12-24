@@ -95,8 +95,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
           <Banner tone="warning" title={t('partnerApps.secret.title')}>
             <BlockStack gap="200">
               <Text as="p">
-                This is the only time it will be shown. There is no endpoint that returns it — if
-                it is lost, register the app again.
+                {t('partnerApps.secret.body')}
               </Text>
               <Box background="surfaceSecondary" padding="300" borderRadius="200">
                 <BlockStack gap="100">
@@ -136,7 +135,9 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
                       </Badge>
                     </InlineStack>
                     <Text as="span" tone="subdued" variant="bodySm">
-                      Asks for: {entry.requestedScopes.join(', ') || 'nothing'}
+                      {entry.requestedScopes.length > 0
+                        ? t('partnerApps.asks', { scopes: entry.requestedScopes.join(', ') })
+                        : t('partnerApps.asksNothing')}
                     </Text>
                     <Text as="span" tone="subdued" variant="bodySm">
                       <code>{entry.clientId}</code>
@@ -191,7 +192,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
         </Card>
 
         <Card>
-          <BlockStack gap="300">
+          <BlockStack form gap="300">
             <Text as="h2" variant="headingMd">
               {t('partnerApps.register.title')}
             </Text>
@@ -233,6 +234,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
 
             <InlineStack>
               <Button
+                submit
                 variant="primary"
                 disabled={pending || !name.trim() || !handle.trim() || !redirect.trim()}
                 onClick={create}

@@ -46,28 +46,55 @@ const MARKUP = /^<(?:!doctype\s+html|html|head|body|script|iframe|meta|link|styl
 const SVG = /^<(?:svg:)?svg[\s>/]/i;
 
 /**
- * The first real tag onwards: past the prologue, comments and doctype.
- *
- * By searching for each terminator rather than with one pattern. A repeated
- * lazy group over comments backtracks exponentially, and this reads whatever a
- * stranger uploads.
+ * How far in the first tag may start. Of 9,700 drawings on one computer the
+ * furthest started at 333; this leaves room for a whole licence in a comment.
  */
-function fromFirstTag(text: string): string {
-  let rest = text.replace(/^\uFEFF/, '').trimStart();
+export const PROLOGUE_MAX = 64 * 1024;
+
+const SPACE = /\s*/y;
+const SVG_DOCTYPE = /<!doctype\s+svg/iy;
+
+/**
+ * The first real tag onwards, past the prologue, comments and doctype; empty
+ * when it never comes, null when what comes first is not worth reading on.
+ *
+ * One pass that only moves forward and stops at PROLOGUE_MAX, because this
+ * reads whatever a stranger uploads while everybody else waits. A drawing has
+ * one doctype, so a second is refused.
+ */
+function fromFirstTag(text: string): string | null {
+  const start = text.slice(0, PROLOGUE_MAX);
+  /** Never found: the text ended, or only the part of it read here did. */
+  const missing = start.length < text.length ? null : '';
+  let at = 0;
+  let doctypes = 0;
+  const past = (end: string): boolean => {
+    const found = start.indexOf(end, at);
+    at = found + end.length;
+    return found !== -1;
+  };
+
   for (;;) {
-    const end = rest.startsWith('<!--') ? '-->' : rest.startsWith('<?') ? '?>' : null;
-    if (end !== null) {
-      const at = rest.indexOf(end);
-      if (at === -1) return '';
-      rest = rest.slice(at + end.length).trimStart();
+    SPACE.lastIndex = at;
+    SPACE.test(start);
+    at = SPACE.lastIndex;
+    if (at === start.length) return missing;
+
+    if (start.startsWith('<!--', at)) {
+      if (!past('-->')) return missing;
       continue;
     }
-    if (!/^<!doctype\s+svg/i.test(rest)) return rest;
-    const subset = rest.indexOf('[');
-    const close = rest.indexOf('>');
-    const at = subset !== -1 && subset < close ? rest.indexOf('>', rest.indexOf(']', subset)) : close;
-    if (at === -1) return '';
-    rest = rest.slice(at + 1).trimStart();
+    if (start.startsWith('<?', at)) {
+      if (!past('?>')) return missing;
+      continue;
+    }
+    SVG_DOCTYPE.lastIndex = at;
+    if (!SVG_DOCTYPE.test(start)) return text.slice(at);
+    doctypes += 1;
+    if (doctypes > 1) return null;
+    while (at < start.length && start[at] !== '[' && start[at] !== '>') at += 1;
+    if (start[at] === '[' && !past(']')) return missing;
+    if (!past('>')) return missing;
   }
 }
 
@@ -117,6 +144,7 @@ export function detectType(body: Buffer, name: string): string | null {
   const text = asText(body);
   if (text === null) return null;
   const visible = fromFirstTag(text);
+  if (visible === null) return null;
   if (SVG.test(visible)) return 'image/svg+xml';
   if (MARKUP.test(visible)) return null;
 

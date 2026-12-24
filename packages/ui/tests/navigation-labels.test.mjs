@@ -1302,7 +1302,7 @@ test('the state vocabulary is in both catalogues, and shared shapes share keys',
   // The merchant's own file name is a value; the sentence around it is ours.
   const fr = createTranslator({ en: EN, fr: FR }, 'fr-CA');
   assert.equal(fr('state.upload.busy', { name: 'Reçu 2026.pdf' }), 'Téléversement de Reçu 2026.pdf…');
-  assert.match(fr('state.password.tooShort', { min: 12 }), /12/);
+  assert.match(fr('password.error.tooShort', { min: 12 }), /12/);
   // One and many stay two keys (**B74-003**), and neither agrees with a value
   // it is handed (**B77-002**).
   assert.equal(fr('state.import.drafts.one'), '1 produit importé comme brouillon.');

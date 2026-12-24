@@ -40,5 +40,5 @@ test('a store found by its organisation shows the organisation', async () => {
 
 test('a store in the list opens by a link, which a keyboard can reach', () => {
   const list = readFileSync(new URL('../components/platform/PlatformStores.tsx', import.meta.url), 'utf8');
-  assert.match(list, /<Link url=\{`\/platform\/stores\/\$\{encodeURIComponent\(row\.id\)\}`\}>/);
+  assert.match(list, /rowHref=\{\(row\) => `\/platform\/stores\/\$\{encodeURIComponent\(row\.id\)\}`\}/);
 });

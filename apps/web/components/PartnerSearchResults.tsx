@@ -33,9 +33,9 @@ export interface PartnerSearchResultsProps {
 }
 
 const KIND_LABEL: Record<PartnerSearchHitDto['kind'], string> = {
-  store: 'Store',
-  app: 'App',
-  catalog: 'Catalog',
+  store: 'partner.search.kind.store',
+  app: 'partner.search.kind.app',
+  catalog: 'partner.search.kind.catalog',
 };
 
 export function PartnerSearchResults({ term, tooShort, hits, minLength }: PartnerSearchResultsProps) {
@@ -53,13 +53,12 @@ export function PartnerSearchResults({ term, tooShort, hits, minLength }: Partne
           <Card>
             <BlockStack gap="200">
               <Text as="h2" variant="headingMd">
-                {term === '' ? 'Type to search' : 'Keep typing'}
+                {t(term === '' ? 'partner.search.start' : 'partner.search.more')}
               </Text>
               <Text as="p" tone="subdued">
                 {/* One character matches most of everything, which is the whole
                     list with extra steps rather than a result. */}
-                Searches run from {minLength} characters. This looks across the stores you work
-                on, the apps you publish and the catalogs you offer.
+                {t('partner.search.help', { min: minLength })}
               </Text>
             </BlockStack>
           </Card>
@@ -67,11 +66,10 @@ export function PartnerSearchResults({ term, tooShort, hits, minLength }: Partne
           <Card>
             <BlockStack gap="200">
               <Text as="h2" variant="headingMd">
-                Nothing matches “{term}”
+                {t('partner.search.none', { term })}
               </Text>
               <Text as="p" tone="subdued">
-                This searches names and handles of your stores, apps and catalogs — not their
-                contents.
+                {t('partner.search.none.body')}
               </Text>
             </BlockStack>
           </Card>
@@ -94,7 +92,7 @@ export function PartnerSearchResults({ term, tooShort, hits, minLength }: Partne
                       ) : null}
                     </BlockStack>
                     {/* Which kind of thing this is — two of them can share a name. */}
-                    <Badge>{KIND_LABEL[hit.kind]}</Badge>
+                    <Badge>{t(KIND_LABEL[hit.kind])}</Badge>
                   </InlineStack>
                 </div>
               ))}

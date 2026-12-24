@@ -107,9 +107,7 @@ export function PartnerOverview({ partnerId, partnerName, stores }: PartnerOverv
         {waiting.length > 0 ? (
           <Card>
             <BlockStack gap="200">
-              <Text as="h2" variant="headingMd">
-                Waiting on a merchant
-              </Text>
+              <Text as="h2" variant="headingMd"> {t('partner.overview.waiting')} </Text>
               {waiting.map((entry) => (
                 <Text as="p" key={entry.id} tone="subdued">
                   {/**
@@ -125,8 +123,7 @@ export function PartnerOverview({ partnerId, partnerName, stores }: PartnerOverv
                    * been deleted; saying so beats printing an identifier that
                    * now resolves to nothing.
                    */}
-                  {entry.storeName ?? entry.storeHandle ?? 'A store that no longer exists'} — asked
-                  for {entry.accessLevel === 'full' ? 'full access' : 'limited access'}
+                  {t(entry.accessLevel === 'full' ? 'partner.overview.asked.full' : 'partner.overview.asked.limited', { store: entry.storeName ?? entry.storeHandle ?? t('partnerStores.gone') })}
                 </Text>
               ))}
             </BlockStack>
@@ -134,9 +131,7 @@ export function PartnerOverview({ partnerId, partnerName, stores }: PartnerOverv
         ) : null}
 
         <BlockStack gap="300">
-          <Text as="h2" variant="headingMd">
-            Where to go next
-          </Text>
+          <Text as="h2" variant="headingMd"> {t('partner.overview.next')} </Text>
           <InlineGrid columns={{ xs: 1, sm: 2, md: 3 }} gap="400">
             {destinations.map((destination) => (
               <Card key={destination.label}>
