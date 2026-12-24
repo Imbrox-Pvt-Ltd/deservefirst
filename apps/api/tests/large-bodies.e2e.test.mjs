@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { after, before, test } from 'node:test';
 
+import { createMysqlPool } from '../dist/core/database/mysql-executor.js';
 import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
 import { people } from './people.mjs';
 
@@ -104,18 +105,38 @@ live('a fifth is told to wait before it is read, however it is sent, and a close
   for (const sent of four) sent.stop();
 });
 
-live('a connection closed at any moment leaves no place taken', async () => {
-  for (let wait = 0; wait < 40; wait += 1) {
-    const sent = upload(one);
-    await new Promise((resolve) => setTimeout(resolve, wait / 2));
-    sent.stop();
-  }
-  assert.ok(await eventually(async () => {
-    const four = [1, 2, 3, 4].map(() => upload(one));
-    const answers = await Promise.all(four.map((sent) => settled(sent, 200)));
+live('a connection closed while we look up who it is leaves no place taken', { timeout: 60_000 }, async () => {
+  const pool = await createMysqlPool(api.database);
+  const lock = await pool.getConnection();
+  try {
+    // Nobody is recognised while this is held, so the closing certainly comes first.
+    await lock.query('LOCK TABLES `sessions` WRITE');
+    // As JSON: a file sent by itself ends its work when it finds nobody there, but this is never even begun.
+    const four = [1, 2, 3, 4].map(() => send(one, 'POST', '/files/files', { type: 'application/json', start: '{' }));
+    await new Promise((resolve) => setTimeout(resolve, 500));
     for (const sent of four) sent.stop();
-    return answers.every((answer) => answer === null);
-  }));
+    await new Promise((resolve) => setTimeout(resolve, 300));
+  } finally {
+    await lock.query('UNLOCK TABLES');
+    lock.release();
+    await pool.end();
+  }
+  assert.ok(await eventually(async () => (await upload(one, { body: PICTURE }).answer).status === 201), 'the places are still taken');
+});
+
+live('being told to wait for a place does not use up the rate', { timeout: 60_000 }, async () => {
+  const third = await merchant('third');
+  const four = [1, 2, 3, 4].map(() => upload(third));
+  for (const sent of four) assert.equal(await settled(sent), null);
+  // More refusals than the 120 the rate allows, and fewer at once than the API takes of one session.
+  for (const times of [90, 60]) {
+    for (let asked = 0; asked < times; asked += 1) assert.equal((await upload(third).answer).status, 429);
+    await new Promise((resolve) => setTimeout(resolve, 5_000));
+  }
+  for (const sent of four) sent.stop();
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  // The seconds above would give back some twenty of a used-up rate, not this many.
+  for (let sent = 0; sent < 40; sent += 1) assert.equal((await upload(third, { body: PICTURE }).answer).status, 201, `the ${sent + 1}th`);
 });
 
 live('a stranger gets no place, and is not read', async () => {
