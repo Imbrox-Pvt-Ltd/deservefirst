@@ -148,6 +148,22 @@ test('an open form outlives a drawing that found the API busy', async () => {
   assert.equal(all('Banner').length, 0);
 });
 
+test('the frame and the page in it say it once', async () => {
+  const frame = element(KeepScreen, { screen: element(Page, { first: screen() }) });
+  let whole;
+  function Frame() {
+    const [props, setProps] = React.useState(frame.props);
+    whole = (next) => act(() => setProps(next));
+    return element(KeepScreen, props);
+  }
+  leave = await mount(element(Frame));
+  await act(() => one('TextField').onChange('Typed'));
+  await draw({ instead: 'broken' });
+  await whole({ instead: 'broken' });
+  assert.equal(all('Banner').length, 1);
+  assert.equal(one('TextField').value, 'Typed');
+});
+
 test('a first visit gets the error, and a refusal is never papered over', async () => {
   leave = await mount(element(Page, { first: { instead: 'broken' } }));
   assert.ok(text().includes('broken'));

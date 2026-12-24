@@ -16,9 +16,12 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState, useTransition, type ReactNode } from 'react';
+import { createContext, useContext, useState, useTransition, type ReactNode } from 'react';
 
 import { Banner, useTranslate } from '@deservefirst/ui';
+
+/** The frame and the page in it are both kept screens; one line says it for both. */
+const Said = createContext(false);
 
 export function KeepScreen({ screen, instead, refused = false }: {
   /** Left out when it could not be drawn. */
@@ -34,10 +37,12 @@ export function KeepScreen({ screen, instead, refused = false }: {
   const router = useRouter();
   const t = useTranslate();
   const [pending, startTransition] = useTransition();
+  const said = useContext(Said);
+  const old = !screen && !refused && Boolean(kept);
 
   return (
-    <>
-      {!screen && !refused && kept ? (
+    <Said value={said || old}>
+      {old && !said ? (
         <div role="status" style={{ padding: '16px 20px 0' }}>
           <Banner
             tone="warning"
@@ -52,6 +57,6 @@ export function KeepScreen({ screen, instead, refused = false }: {
         </div>
       ) : null}
       {screen ?? (refused ? instead : (kept ?? instead))}
-    </>
+    </Said>
   );
 }
