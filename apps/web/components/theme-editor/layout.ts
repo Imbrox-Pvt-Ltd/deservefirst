@@ -41,9 +41,12 @@ export const LAYOUT = `
   .theme-editor[data-chosen='false'] .theme-editor__settings { display: none; }
   .theme-editor__close { display: flex; justify-content: flex-end; }
 }
-.te-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 8px; border-block-end: 1px solid ${color('border')}; background: ${color('surface')}; }
+.te-bar { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: 8px; padding: 8px; border-block-end: 1px solid ${color('border')}; background: ${color('surface')}; }
 .te-bar > * { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .te-bar > :last-child { justify-content: flex-end; }
+.te-bar__theme { flex: 0 1 auto; min-width: 0; }
+.te-bar__theme .te-tool { max-width: 100%; }
+.te-bar__theme .te-tool > span { min-width: 0; }
 .te-status { white-space: nowrap; }
 .te-status__short { display: none; }
 @media (max-width: 1399px) { .te-status__long { display: none; } .te-status__short { display: inline; } }
