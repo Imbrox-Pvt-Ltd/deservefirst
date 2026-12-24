@@ -294,6 +294,7 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
         blogPosts.tagsInUse({
           blogId: request.query.get('blogId') ?? undefined,
           search: request.query.get('query') ?? undefined,
+          mostUsed: request.query.get('order') === 'posts',
         }),
     },
     {

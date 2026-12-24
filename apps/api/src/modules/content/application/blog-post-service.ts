@@ -107,7 +107,8 @@ export interface PostTagPort {
   forOwners(postIds: readonly string[]): Promise<ReadonlyMap<string, readonly string[]>>;
   replace(postId: string, tags: readonly string[]): Promise<void>;
   /** Every tag in use on this store's posts, for a picker. */
-  all(options: { blogId?: string; search?: string }): Promise<readonly string[]>;
+  /** By name, or the tags on the most posts first. */
+  all(options: { blogId?: string; search?: string; mostUsed?: boolean }): Promise<readonly string[]>;
 }
 
 /** A byline a merchant may choose: a person on staff, or a name already used. */
@@ -498,7 +499,7 @@ export class BlogPostService {
     ];
   }
 
-  async tagsInUse(options: { blogId?: string; search?: string } = {}): Promise<readonly string[]> {
+  async tagsInUse(options: { blogId?: string; search?: string; mostUsed?: boolean } = {}): Promise<readonly string[]> {
     return this.extras.tags ? this.extras.tags.all(options) : [];
   }
 
