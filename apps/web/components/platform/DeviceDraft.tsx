@@ -22,6 +22,7 @@
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import { sanitiseRichText } from '@deservefirst/contracts';
 import { Banner, BlockStack, Button, InlineStack, Text, useTranslate } from '@deservefirst/ui';
@@ -68,7 +69,7 @@ const cleaned = (draft: FoundDraft, rich: readonly string[]): FoundDraft => ({
 });
 
 export interface DeviceDraftForm<T extends object> {
-  readonly kind: 'post' | 'page' | 'entry' | 'policies';
+  readonly kind: 'post' | 'page' | 'entry' | 'policies' | 'translation';
   /** Null for a record nobody has saved yet. */
   readonly record: string | null;
   /** The form as it was saved, and as it is now. */
@@ -79,6 +80,8 @@ export interface DeviceDraftForm<T extends object> {
   readonly rich?: readonly string[];
   /** A form its reader may not change: the text can be copied, not put back. */
   readonly locked?: boolean;
+  /** The language the form is in, for one of several on a screen. */
+  readonly language?: string;
 }
 
 /**
@@ -87,7 +90,7 @@ export interface DeviceDraftForm<T extends object> {
  * screen with the form still filled in.
  */
 export function useDeviceDraft<T extends object>({
-  kind, record, base, form, onRestore, rich = NONE, locked = false,
+  kind, record, base, form, onRestore, rich = NONE, locked = false, language,
 }: DeviceDraftForm<T>): { readonly offer: ReactNode; readonly forget: () => void } {
   const t = useTranslate();
   const when = useStoreTime();
@@ -214,7 +217,10 @@ export function useDeviceDraft<T extends object>({
   const offer = draft && !spent ? (
     <Banner
       tone={canRestore ? 'info' : 'warning'}
-      title={t('unsaved.device.title', { when: when(draft.at, { withTime: true }) })}
+      title={t(language ? 'unsaved.device.translation' : 'unsaved.device.title', {
+        when: when(draft.at, { withTime: true }),
+        ...(language ? { language } : {}),
+      })}
     >
       <BlockStack gap="200">
         <Text as="p">{t(canRestore ? 'unsaved.device.body' : locked ? 'unsaved.device.locked' : 'unsaved.device.behind')}</Text>
@@ -239,4 +245,42 @@ export function useDeviceDraft<T extends object>({
   ) : null;
 
   return { offer, forget };
+}
+
+const PLACE = 'kept-text-offers';
+
+/** Where a panel far down a long screen offers its text: at the top, with the form's own. */
+export function DraftOffersPlace() {
+  // No box of its own: empty it takes no room, and full its banners stand apart like any others.
+  return <div id={PLACE} style={{ display: 'contents' }} />;
+}
+
+/** Shown in that place, or here on a screen without one. Only for what appears after loading. */
+export function AtOffersPlace({ children }: { readonly children: ReactNode }) {
+  const place = document.getElementById(PLACE);
+  return place ? createPortal(children, place) : children;
+}
+
+/** Which of these records have text kept that no open tab is writing. Asked again when `asked` changes. */
+export function useKeptRecords(
+  kind: DeviceDraftForm<object>['kind'],
+  records: readonly string[],
+  asked: string,
+): readonly string[] {
+  const owner = useContext(Owner);
+  const [kept, setKept] = useState<readonly string[]>([]);
+  const all = JSON.stringify(records);
+  useEffect(() => {
+    if (!owner) return;
+    let gone = false;
+    void heldLocks().then((held) => {
+      if (gone) return;
+      setKept((JSON.parse(all) as string[]).filter((record) =>
+        draftsIn(draftPlace(owner, kind, record)).some(({ key }) => !held.has(key))));
+    });
+    return () => {
+      gone = true;
+    };
+  }, [owner, kind, all, asked]);
+  return kept;
 }

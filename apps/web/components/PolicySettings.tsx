@@ -234,6 +234,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                       <TranslationsEditorPanel
                         translations={translations[policy.policyType]!}
                         kindOf={(field) => (field === 'body' ? 'rich' : 'line')}
+                        keep={`policy:${policy.policyType}`}
                         revision={policy.version}
                         emptyKey="policy.translations.none"
                         readOnly={!canManage}
