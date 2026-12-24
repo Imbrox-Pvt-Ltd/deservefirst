@@ -182,6 +182,9 @@ import {
 } from './core';
 import { AccountService } from './auth/application/account-service';
 import { StaffAccessService } from './auth/application/staff-access-service';
+import { AccessReviewService } from './auth/application/access-review-service';
+import { SqlAccessReview } from './auth/infrastructure/access-review.repository';
+import { SqlAddressProof } from './auth/infrastructure/address-proof.repository';
 import { SqlStaffAccessRepository } from './auth/infrastructure/staff-access.repository';
 import { PartnerService } from './auth/application/partner-service';
 import { nameAuthor } from './modules/content/infrastructure/sql-author-names';
@@ -448,6 +451,8 @@ export interface Platform {
   readonly invitations: InvitationService;
   /** Who works here, in which stores, as what. */
   readonly staffAccess: StaffAccessService;
+  /** What waits for its owner after an unconfirmed account was kept. */
+  readonly accessReview: AccessReviewService;
   readonly roles: RoleService;
   /** The scheduler. Registered at build, started by the transport. */
   readonly jobs: JobRunner;
@@ -2735,6 +2740,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * not the API's — a person follows these links in a browser, and pointing
    * them at the API produces a JSON error instead of a screen.
    */
+  const addressProof = new SqlAddressProof(query);
   const verification = new VerificationService(
     verificationTokens,
     {
@@ -2746,7 +2752,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         const user = await identity.findUserById(id);
         return user ? { id: user.id, email: user.email, locale: user.locale } : null;
       },
-      updatePasswordHash: (userId, hash) => identity.updatePasswordHash(userId, hash),
+      passwordHashFor: (userId) => identity.passwordHashFor(userId),
+      standingOf: (userId) => addressProof.standingOf(userId),
+      heldBy: (userId) => addressProof.heldBy(userId),
+      resetPassword: (link) => addressProof.reset(link),
     },
     mailer,
     {
@@ -2754,7 +2763,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       now: () => new Date(),
       baseUrl: () => process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200',
       brandName: () => branding.platformName,
-      revokeAllSessions: (userId) => sessions.revokeAllForUser(userId, new Date()),
       /**
        * Onto the bus, exactly as the auth ports do — there is no audit store
        * yet, and a second private one inside this service is how a platform
@@ -2856,6 +2864,24 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     endStoreSessions: (userId, storeIds) =>
       sessions.revokeForStores(userId as never, storeIds, new Date()),
   });
+  const waitingAccess = new SqlAccessReview(query);
+  const accessReview = new AccessReviewService({
+    waitingFor: (userId) => waitingAccess.waitingFor(userId),
+    pausedSeatsOf: (userId) => waitingAccess.pausedSeatsOf(userId),
+    decidePerson: (reviewer, entry, allow) => waitingAccess.decidePerson(reviewer, entry, allow),
+    decideAddress: (entry, allow) => waitingAccess.decideAddress(entry, allow),
+    openApp: (entry) => waitingAccess.openApp(entry),
+    endAppAddresses: (entry) => waitingAccess.endAppAddresses(entry),
+    uninstall: (appId, storeId) => appService.uninstall(appId, storeId as never),
+    decidePartner: async (storeId, linkId, grant) => {
+      await partnerService.decideStoreAccess(storeId as never, linkId, { grant });
+    },
+    audit: async ({ action, userId, metadata }) => {
+      await events.emit('auth.audit', {
+        action, userId, storeId: null, severity: 'warning', at: new Date().toISOString(), ...metadata,
+      });
+    },
+  });
 
   return {
     jobs,
@@ -2954,7 +2980,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           invitationOf: (link) => staffRecords.invitationOf(link),
           findToken: (hash) => repository.findToken(hash),
           displayName: (userId) => repository.displayName(userId),
-          hasPassword: (userId) => repository.hasPassword(userId),
+          standingOf: (userId) => addressProof.standingOf(userId),
+          heldBy: (userId) => addressProof.heldBy(userId),
+          audit: async ({ action, userId, metadata }) => {
+            await events.emit('auth.audit', {
+              action, userId, storeId: null, severity: 'warning', at: new Date().toISOString(), ...metadata,
+            });
+          },
           emailOf: (userId) => repository.emailOf(userId),
           localeOf: (userId) => repository.localeOf(userId),
           isOrganizationOnly,
@@ -2964,6 +2996,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       return invitationService;
     })(),
     staffAccess,
+    accessReview,
     partnerSearch: new PartnerSearchService({
       stores: async (partnerId) =>
         (await partnerRecords.linksFor(partnerId as never)).map((entry) => ({

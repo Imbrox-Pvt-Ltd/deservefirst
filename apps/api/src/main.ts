@@ -46,7 +46,7 @@ import { logTypeFor } from './apps/application';
 import { AppRuleError } from './apps/domain';
 import { can, capabilityFor, headline, summarise, type AutomationToken } from './apps/domain';
 import { isErrorCode, type ErrorCode } from './core/http/response-envelope';
-import { ADMIN_LOCALES, PlatformRuleError, assertBusinessEntityValid } from './auth/domain';
+import { ADMIN_LOCALES, addressChoice, PlatformRuleError, assertBusinessEntityValid } from './auth/domain';
 import { ProductInvariantError } from './modules/catalog/domain';
 // Aliased: `Request` would collide with the transport's own Request type.
 import { RequestInvariantError, subtotal, type Request as QuoteRequest } from './modules/orders/domain';
@@ -1264,14 +1264,25 @@ async function start(): Promise<void> {
   /**
    * Confirming an address.
    *
-   * Unauthenticated: the whole point is that somebody who cannot get in can
-   * still prove the address is theirs.
+   * No session is required, but the link alone confirms nothing: it takes the
+   * session or the password of the account that signed up. A guess at that
+   * password is a guess like any other, and is limited like one.
    */
   app.post(`/${API_VERSION}/auth/verify-email`, async (request) => {
     const context = await contextFor(request as never);
     const body = (request.body ?? {}) as Record<string, unknown>;
 
-    const result = await platform.verification.verifyEmail(String(body.token ?? ''));
+    const token = String(body.token ?? '');
+    const password = typeof body.password === 'string' && body.password !== '' ? body.password : undefined;
+    if (password) {
+      const guess = createHash('sha256').update(token).digest('hex').slice(0, 16);
+      await platform.rateLimiter.enforce(`auth:confirm:${guess}`, rateLimitBuckets.authPerAccount);
+    }
+    const result = await platform.verification.verifyEmail({
+      token,
+      password,
+      signedInAs: context.userId as UserId | null,
+    });
     return success({ verified: true, userId: result.userId }, { requestId: context.requestId });
   });
 
@@ -1294,6 +1305,13 @@ async function start(): Promise<void> {
     );
   });
 
+  /** What a reset link will do, for the page it opens. The link is not spent. */
+  app.get(`/${API_VERSION}/auth/reset-password/preview`, async (request) => {
+    const context = await contextFor(request as never);
+    const token = String((request.query as Record<string, unknown>).token ?? '');
+    return success(await platform.verification.previewReset(token), { requestId: context.requestId });
+  });
+
   /** Completing a reset. Ends every other session — see the service. */
   app.post(`/${API_VERSION}/auth/reset-password`, async (request) => {
     const context = await contextFor(request as never);
@@ -1302,8 +1320,10 @@ async function start(): Promise<void> {
     const result = await platform.verification.resetPassword({
       token: String(body.token ?? ''),
       password: String(body.password ?? ''),
+      locale: typeof body.locale === 'string' ? body.locale : null,
+      choice: addressChoice(body.choice),
     });
-    return success({ reset: true, userId: result.userId }, { requestId: context.requestId });
+    return success({ reset: true, userId: result.userId, toReview: result.toReview }, { requestId: context.requestId });
   });
 
   /**
@@ -1449,9 +1469,38 @@ async function start(): Promise<void> {
         locale: user.locale,
         locales: ADMIN_LOCALES,
         timeZone: user.timeZone,
+        // Others with access wait for this person's word: see `AccessReviewService`.
+        accessToReview: await platform.accessReview.isWaiting(user.id),
+        accessPaused: await platform.accessReview.pausedFor(user.id),
       },
       { requestId: context.requestId },
     );
+  });
+
+  /**
+   * Who and what else could reach the stores of somebody who kept an account
+   * they had never confirmed. Each reader gets their own list, so no permission
+   * is asked: for anybody else it is empty.
+   */
+  app.get(`/${API_VERSION}/auth/access-review`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    return success(await platform.accessReview.list(context.userId as string), {
+      requestId: context.requestId,
+    });
+  });
+
+  app.post(`/${API_VERSION}/auth/access-review`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const decided = await platform.accessReview.decide(
+      context.userId as string,
+      Array.isArray(body.ids) ? body.ids.map(String) : [],
+      // Only a plain yes opens anything.
+      body.allow === true,
+    );
+    return success(decided, { requestId: context.requestId });
   });
 
   /** A person's own name and language. Nobody else's: there is no id to name. */
@@ -2544,6 +2593,7 @@ async function start(): Promise<void> {
       firstName: text('firstName'),
       lastName: text('lastName'),
       locale: text('locale'),
+      choice: addressChoice(body.choice),
     });
     return reply.status(200).send(success(accepted, { requestId: 'req-invite' }));
   });

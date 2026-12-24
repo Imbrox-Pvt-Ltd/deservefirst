@@ -24,7 +24,7 @@ import { DraftsOf } from '../../../components/platform/DeviceDraft';
 import { StoreTime } from '../../../components/StoreTime';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { StoreSuspended } from '../../../components/platform/StoreSuspended';
-import { VerifyEmailNotice } from '../../../components/account/VerifyEmailNotice';
+import { AccountNotices } from '../../../components/account/AccountNotices';
 import { apiFetch } from '../../../lib/api';
 import { moduleAccess } from '../../../lib/module-access';
 import { unreadMessages } from '../../../lib/unread-messages';
@@ -94,20 +94,6 @@ export default async function StoreLayout({
   });
   if (entry.kind === 'enter') redirect(entry.url);
 
-  /**
-   * Whether the address is confirmed. Read here rather than from the session,
-   * because a session minted before somebody confirmed would keep telling them
-   * to confirm.
-   */
-  let unverifiedEmail: string | null = null;
-  try {
-    const me = await apiFetch<{ email: string; emailVerified: boolean }>('/auth/me');
-    if (me.data && !me.data.emailVerified) unverifiedEmail = me.data.email;
-  } catch {
-    // Never block the admin on this. An unreachable check means no banner,
-    // which is the right failure: the notice is a nudge, not a gate.
-  }
-
   let contributed: NavigationDto[] = [];
   try {
     /**
@@ -144,11 +130,7 @@ export default async function StoreLayout({
     >
       {/* Above the screen rather than inside it, so it is on every page until
           it is dealt with, and no screen has to remember to render it. */}
-      {unverifiedEmail ? (
-        <div style={{ padding: '16px 20px 0' }}>
-          <VerifyEmailNotice email={unverifiedEmail} />
-        </div>
-      ) : null}
+      <AccountNotices />
       <StoreTime clock={{ timeZone: usableTimeZone(store.timeZone), locale: session.locale ?? 'en' }}>
         <LanguageNames names={languageNames(session.locale ?? 'en')}>
           <DraftsOf person={session.userId} store={store.id}>{children}</DraftsOf>

@@ -551,6 +551,41 @@ In the logs, `[error]` is a request that failed on our side. `Failed to start`
 names the setting that is wrong. `Refused a POST` in the admin's log means
 `WEB_PUBLIC_URL` is not the address people use.
 
+**Somebody chose "start fresh" and wants their blog back.** A person who never
+confirmed their email address is asked, when they follow a link from us, whether
+to keep what is in the account or start fresh. Starting fresh closes the earlier
+account with its blogs in it. There is no button to undo that, so do it by hand,
+and only when you are sure who is asking: whoever you give a blog to can read
+and change everything in it. Ask for something only its writer knows, by phone or
+in person, and make a backup first (step 9). Then, in `sudo mariadb blog`, with
+their address for `writer@example.com`:
+
+```sql
+SELECT u.id, u.status, u.created_at, s.name AS blog, s.handle
+FROM users u
+LEFT JOIN memberships m ON m.user_id = u.id AND m.status = 'active' AND m.deleted_at IS NULL
+LEFT JOIN stores s ON s.id = m.store_id
+WHERE u.email = 'writer@example.com'
+   OR (u.status = 'closed' AND u.secondary_email = 'writer@example.com');
+```
+
+The `closed` row is the earlier account, the `active` one is theirs now. Put both
+ids in below. If they already work in the same company with the new account, end
+that access under Settings, Users first.
+
+<!-- launch:hand-over -->
+```sql
+START TRANSACTION;
+UPDATE memberships SET user_id = '<their id now>', invited_by = NULL
+WHERE user_id = '<closed id>' AND status = 'active' AND deleted_at IS NULL;
+UPDATE role_assignments SET user_id = '<their id now>' WHERE user_id = '<closed id>';
+COMMIT;
+```
+
+*See:* after signing out and in again, they find the blog. Go through Settings,
+Users and Apps with them: whoever had access before still has it. A partner
+account is not moved by this.
+
 ## 15. Before you tell anybody
 
 - [ ] `P doctor` has nothing to fix, and you have read each warning.

@@ -25,6 +25,7 @@ import { AcceptInvitation } from '../../components/AcceptInvitation';
 import { AuthNoAnswer } from '../../components/auth/AuthNoAnswer';
 import { InvitationFailedScreen } from '../../components/auth/InvitationFailedScreen';
 import { invitationOffer } from '../actions/auth';
+import type { HeldThings } from '../actions/confirm-address';
 import { previewInvitation } from '../actions/auth';
 import { platformName } from '../../lib/brand';
 
@@ -42,6 +43,10 @@ export default async function InvitationPage({
 
   if (preview.ok) {
     const offer = await invitationOffer(token);
+    const { startsAfresh, holds } = preview as {
+      readonly startsAfresh?: boolean;
+      readonly holds?: HeldThings | null;
+    };
     return (
       <AcceptInvitation
         token={token}
@@ -58,6 +63,8 @@ export default async function InvitationPage({
         email={preview.email ?? null}
         offer={offer}
         needsPassword={preview.needsPassword ?? false}
+        startsAfresh={startsAfresh}
+        holds={holds}
         brandName={platformName}
       />
     );

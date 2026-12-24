@@ -2215,7 +2215,7 @@ export const FR: Catalogue = {
   'webhooks.error.internalAddress':
     'Cette adresse se trouve sur ce serveur ou sur un réseau privé. Utilisez une adresse accessible depuis Internet.',
   'auth.reset.sent': 'Si un compte existe pour cette adresse, un lien de réinitialisation est en route.',
-  'banner.email.why': 'Confirmer {email} vous permettra de réinitialiser votre mot de passe plus tard.',
+  'banner.email.why': 'Confirmez {email} pour que nous sachions que ce compte est le vôtre si vous perdez un jour votre mot de passe.',
   'mail.error.disabled': 'L’envoi d’e-mails est désactivé sur cette plateforme : rien n’a été envoyé.',
   'webhooks.deliveries.title': 'Livraisons récentes',
   'webhooks.deliveries.empty': 'Rien n’a encore été envoyé.',
@@ -4304,4 +4304,69 @@ export const FR: Catalogue = {
 
   // What a button in a list of people says to somebody who cannot see its row.
   'staff.actionFor': '{action} : {name}',
+
+  // A mailed link that is the first proof of an address (domain/address-proof).
+  'auth.startsAfresh.title': 'Pourquoi choisir un nouveau mot de passe',
+  'auth.startsAfresh.why':
+    'Quelqu’un s’est déjà inscrit avec cette adresse e-mail sans jamais la confirmer. Le compte est vide. Choisissez votre propre mot de passe : l’ancien ne fonctionnera plus.',
+  'auth.confirm.password': 'Saisissez le mot de passe choisi à l’inscription. Il montre que le compte est bien le vôtre.',
+  'auth.confirm.wrongPassword': 'Ce n’est pas le mot de passe de ce compte.',
+  'auth.confirm.notYou':
+    'Vous ne vous êtes pas inscrit ? Quelqu’un d’autre a donc utilisé votre adresse e-mail. Ne la confirmez pas. Pour utiliser cette adresse vous-même, choisissez votre propre mot de passe : le sien ne fonctionnera plus.',
+  'auth.confirm.takeBack': 'Choisir mon propre mot de passe',
+  'auth.choice.title': 'Ce compte contient déjà quelque chose',
+  'auth.choice.why':
+    'Quelqu’un s’est inscrit avec cette adresse e-mail sans jamais la confirmer. C’était peut-être vous, ou une personne qui a utilisé votre adresse. Voici ce qui s’y trouve :',
+  'auth.choice.made': 'Créée le {date}',
+  'auth.choice.people.none': 'Personne d’autre n’y a accès',
+  'auth.choice.people.one': '1 autre personne y a accès',
+  'auth.choice.people.many': '{count} autres personnes y ont accès',
+  'auth.choice.question': 'Est-ce vous qui avez créé cela ?',
+  'auth.choice.keep': 'C’est à moi, je le garde',
+  'auth.choice.keep.help':
+    'Vous continuez avec ce compte et votre nouveau mot de passe. Tous les appareils sont déconnectés et les codes en deux étapes sont désactivés : configurez-les à nouveau. L’accès des autres personnes, des partenaires et des applications est suspendu jusqu’à ce que vous l’ayez vérifié à la page suivante. Les invitations pas encore acceptées sont annulées.',
+  'auth.choice.fresh': 'Ce n’est pas moi, je repars de zéro',
+  'auth.choice.fresh.help':
+    'Vous obtenez un nouveau compte vide avec cette adresse e-mail. Tout ce qui est indiqué ci-dessus reste dans l’ancien compte, avec les articles, les pages et les images. Vous ne pourrez plus l’ouvrir ni le récupérer ensuite.',
+  'auth.choice.needed': 'Choisissez d’abord : garder le contenu de ce compte ou repartir de zéro.',
+  'auth.choice.answered':
+    'Vous avez déjà répondu à cette question, peut-être dans un autre onglet. Continuez avec ce que la page affiche maintenant.',
+
+  // What a kept account still has to look through (domain/address-proof).
+  'access.review.title': 'Qui d’autre a accès',
+  'access.review.intro':
+    'Vous avez gardé un compte dont l’adresse e-mail n’avait jamais été confirmée. Pour que personne d’autre n’entre, tous les accès ci-dessous sont suspendus. Rétablissez ceux que vous connaissez et supprimez les autres.',
+  'access.review.allowAll': 'Je les connais tous, rétablir les accès',
+  'access.review.allow': 'Rétablir l’accès',
+  'access.review.remove': 'Supprimer l’accès',
+  'access.review.kind.person': 'Personnes',
+  'access.review.kind.partner': 'Partenaires',
+  'access.review.kind.app': 'Applications',
+  'access.review.kind.address': 'Adresses auxquelles votre boutique envoie des événements',
+  'access.review.remove.title': 'Supprimer l’accès : {name}',
+  'access.review.remove.person':
+    'Cette personne ne pourra plus ouvrir vos boutiques. Vous pourrez l’inviter à nouveau plus tard.',
+  'access.review.remove.partner': 'Ce partenaire ne pourra plus ouvrir votre boutique.',
+  'access.review.remove.app':
+    'L’application est désinstallée de votre boutique et son accès prend fin.',
+  'access.review.remove.address': 'Votre boutique n’y enverra plus rien.',
+  'access.review.done': 'Rien n’attend votre vérification.',
+  'access.review.also':
+    'Si une autre personne a pu travailler dans ce compte, vérifiez aussi l’e-mail de contact, les domaines et le thème de votre boutique.',
+  'access.review.gone': 'Cet accès a déjà été traité.',
+  'access.review.notice': 'Des accès à vos boutiques sont suspendus',
+  'access.review.notice.body':
+    'Des personnes, des partenaires ou des applications ne peuvent pas entrer tant que vous ne les avez pas vérifiés.',
+  'access.review.open': 'Vérifier les accès',
+  'partnerAccess.status.paused': 'Suspendu',
+  'partnerStores.status.paused': 'Suspendu par le propriétaire',
+  'auth.kept.title': 'Vous avez gardé votre compte',
+  'auth.kept.body':
+    'D’autres accès sont en attente. Connectez-vous avec votre nouveau mot de passe pour voir de qui il s’agit et rétablir leur accès.',
+  'auth.kept.go': 'Se connecter et vérifier',
+  'access.paused.title': 'Votre accès est suspendu',
+  'access.paused.ask':
+    'Vous ne pouvez pas ouvrir {stores} pour le moment. {email} peut rétablir votre accès.',
+  'access.paused.owner':
+    'Vous ne pouvez pas ouvrir {stores} pour le moment. Son propriétaire peut rétablir votre accès.',
 };

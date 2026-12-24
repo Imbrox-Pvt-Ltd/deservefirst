@@ -100,7 +100,7 @@ describe('email, end to end', { skip: OWN_API_WANTED ? false : skipNote('mail de
     const message = await mailTo(email);
     assert.deepEqual([message.secure, message.signedIn], [true, LOGIN.user]);
     const token = linkIn(message, '/verify-email');
-    assert.equal((await call('/auth/verify-email', { token })).body.data.verified, true);
+    assert.equal((await call('/auth/verify-email', { token, password: PASSWORD })).body.data.verified, true);
   });
 
   test('a reset is written in the person’s language, works, and leaves no secret behind', async () => {

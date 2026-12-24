@@ -80,26 +80,6 @@ export class SqlVerificationTokenRepository {
   }
 
   /**
-   * Burns a token, and now reports whether there was one to burn.
-   *
-   * The write used to go through `query()`, which returns rows — so on MySQL it
-   * could not have told anybody it changed nothing. That matters here more than
-   * most places: this IS the single-use guarantee on a password reset, and a
-   * silent no-op is a key that keeps working.
-   *
-   * The count is returned rather than thrown on, deliberately. Making an
-   * already-used token an error is a behaviour change to a security flow and
-   * belongs with the code that would have to handle it — the honest step now is
-   * that the answer exists at all.
-   */
-  async markUsed(id: string, at: Date): Promise<number> {
-    return this.query
-      .table(this.table, { scope: 'none' })
-      .where('id', id)
-      .update({ status: 'used', used_at: at });
-  }
-
-  /**
    * Spends a confirmation link and records that the address is confirmed.
    *
    * A TIMESTAMP rather than a boolean, and the column already was one. When

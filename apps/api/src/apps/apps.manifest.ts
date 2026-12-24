@@ -70,7 +70,7 @@ export const appsManifest: ModuleManifest = {
       fields: [
         { name: 'appId', type: 'reference', references: 'App', indexed: true, filterable: true },
         { name: 'storeId', type: 'reference', references: 'Store', indexed: true, filterable: true },
-        { name: 'status', type: 'enum', values: ['installed', 'uninstalled'], filterable: true },
+        { name: 'status', type: 'enum', values: ['installed', 'paused', 'uninstalled'], filterable: true },
         // The merchant's answer, frozen at consent — not read back off the app,
         // which can change what it asks for at any time.
         { name: 'grantedScopes', type: 'json' },
