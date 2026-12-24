@@ -9,8 +9,30 @@
  * Layer: core.
  */
 
-import type { Server } from 'node:http';
+import type { Server, ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
+import { finished } from 'node:stream';
+
+interface Answer {
+  readonly raw: ServerResponse;
+  readonly sent: boolean;
+  then(done: () => void, failed?: (error: Error) => void): void;
+}
+
+/**
+ * Lets a handler that waits for its answer end when the visitor hangs up.
+ *
+ * Since Fastify 5.12 `return reply` and `await reply` never end after that, so
+ * neither did the handler, what comes after it, or the stop that waits for it.
+ */
+function endsWithConnection(reply: Answer): void {
+  reply.then = (done, failed) => {
+    if (reply.sent) return done();
+    finished(reply.raw, (error) =>
+      error && error.code !== 'ERR_STREAM_PREMATURE_CLOSE' && failed ? failed(error) : done(),
+    );
+  };
+}
 
 export class OpenRequests {
   /** Requests not yet answered, for each connection. */
@@ -36,6 +58,7 @@ export class OpenRequests {
   following<A extends unknown[], R>(handler: (...args: A) => R): (...args: A) => R {
     const { handlers } = this;
     return function (this: unknown, ...args: A): R {
+      endsWithConnection(args[1] as Answer);
       const answer = handler.apply(this, args);
       if (answer instanceof Promise) {
         const settled: Promise<unknown> = answer.then(() => {}, () => {}).finally(() => handlers.delete(settled));
