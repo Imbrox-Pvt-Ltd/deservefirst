@@ -23,7 +23,7 @@
  * Layer: web.
  */
 
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useMemo, type ReactNode } from 'react';
 
 import { branding } from '@deservefirst/config';
@@ -32,6 +32,7 @@ import { PartnerFrame, composePartnerNavigation, type ContributedNavItem } from 
 
 import { leaveAccount } from '../lib/leave-account';
 import type { NavigationDto } from '../lib/types';
+import { UnsavedGuardProvider, useGuardedPush } from './platform/UnsavedGuard';
 
 export interface PartnerShellProps {
   readonly partnerId: string;
@@ -46,7 +47,16 @@ export interface PartnerShellProps {
   readonly children: ReactNode;
 }
 
-export function PartnerShell({
+/** The guard sits outside the shell because the rail is one of the ways out. */
+export function PartnerShell(props: PartnerShellProps) {
+  return (
+    <UnsavedGuardProvider>
+      <Shell {...props} />
+    </UnsavedGuardProvider>
+  );
+}
+
+function Shell({
   partnerId,
   partnerName,
   partners,
@@ -55,7 +65,7 @@ export function PartnerShell({
   accountName,
   children,
 }: PartnerShellProps) {
-  const router = useRouter();
+  const push = useGuardedPush();
   const pathname = usePathname();
 
   // The permission each entry names is the PARTNER's own, not a store's. The
@@ -97,7 +107,7 @@ export function PartnerShell({
       organisation={{ id: partnerId, name: partnerName }}
       organisations={partners.map((partner) => ({ id: partner.id, name: partner.name }))}
       accountName={accountName}
-      onNavigate={(path) => router.push(path)}
+      onNavigate={(path) => push(path)}
       /**
        * The box asks a real question now.
        *
@@ -108,13 +118,13 @@ export function PartnerShell({
        */
       onSearch={(term) => {
         const trimmed = term.trim();
-        router.push(
+        push(
           trimmed
             ? `${partnerPaths.search(partnerId)}?q=${encodeURIComponent(trimmed)}`
             : partnerPaths.search(partnerId),
         );
       }}
-      onSwitchOrganisation={(id) => router.push(partnerPaths.root(id))}
+      onSwitchOrganisation={(id) => push(partnerPaths.root(id))}
       onSignOut={() => void leaveAccount()}
     >
       {children}

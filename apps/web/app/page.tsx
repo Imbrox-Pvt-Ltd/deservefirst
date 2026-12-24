@@ -70,16 +70,10 @@ export default async function StoreEntry({
   }
 
   return (
-    <>
-      <AccountNotices />
-      <StorePicker
-        stores={session.stores.map((store) => ({
-          handle: store.handle,
-          name: store.name,
-          entity: '',
-          currency: '',
-        }))}
-      />
-    </>
+    <StorePicker
+      stores={session.stores.map(({ handle, name }) => ({ handle, name }))}
+      canCreate={session.permissions.includes('stores.create')}
+      notice={<AccountNotices inCard />}
+    />
   );
 }

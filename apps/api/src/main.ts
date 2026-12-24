@@ -12,6 +12,7 @@ import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 
 import { DatabaseAddressError, isDatabaseUnavailable } from './core/database';
 import { actingAs } from './core/lasting-access';
+import { credentialOf } from './core/tenant-context/credential';
 import {
   BusyError, LARGE_BODY_BYTES, LargeBodies, OPENED_STORE_HEADER, OtherStoreError, WORTH_A_TURN,
   answerBrokenRequest, assertTextFits, brokenOff, discardRest, endIfTooSlow, errorStatusOf, inTurn,
@@ -1741,8 +1742,9 @@ async function start(): Promise<void> {
   });
 
   /** Asks a signed-in person's password. An unlocked computer is no place to guess it. */
+  const passwordAgainBucket = (userId: string) => `auth:password-again:${userId}`;
   const withPasswordAgain = async <T>(userId: string, work: () => Promise<T>): Promise<T> => {
-    const bucket = `auth:password-again:${userId}`;
+    const bucket = passwordAgainBucket(userId);
     await platform.rateLimiter.enforce(bucket, rateLimitBuckets.passwordAgain);
     const result = await work();
     await platform.rateLimiter.refund(bucket, rateLimitBuckets.passwordAgain);
@@ -1773,6 +1775,57 @@ async function start(): Promise<void> {
     return success(result, { requestId: context.requestId });
   });
 
+
+  /**
+   * Where this person is signed in, and a new password while signed in.
+   *
+   * `requireUser` lets in nobody but a person with a session, so there is one.
+   */
+  const ownSession = (context: RequestContext) => ({
+    userId: context.userId as UserId,
+    sessionId: (credentialOf(context) as { readonly sessionId: string }).sessionId,
+  });
+
+  app.get(`/${API_VERSION}/auth/sessions`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const { userId, sessionId } = ownSession(context);
+    return success(await platform.devices.list(userId, sessionId), { requestId: context.requestId });
+  });
+
+  app.post(`/${API_VERSION}/auth/sessions/:id/revoke`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const { userId, sessionId } = ownSession(context);
+    const { id } = request.params as { id: string };
+    await actingAs(context, () => platform.devices.signOut(userId, sessionId, id));
+    return success({ revoked: true }, { requestId: context.requestId });
+  });
+
+  app.post(`/${API_VERSION}/auth/sessions/revoke-others`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const { userId, sessionId } = ownSession(context);
+    const revoked = await actingAs(context, () => platform.devices.signOutOthers(userId, sessionId));
+    return success({ revoked }, { requestId: context.requestId });
+  });
+
+  app.post(`/${API_VERSION}/auth/me/password`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    const text = (key: string) => (typeof body[key] === 'string' ? body[key] : '');
+
+    const changed = await actingAs(context, () =>
+      platform.devices.changePassword(
+        { ...ownSession(context), current: text('currentPassword'), next: text('newPassword') },
+        // Never given back, also when it was right: each change sends a letter.
+        () => platform.rateLimiter.enforce(passwordAgainBucket(context.userId as string), rateLimitBuckets.passwordAgain),
+      ),
+    );
+    setSessionCookie(reply, platform.sealSession(changed.sessionId), changed.expiresAt);
+    return success({ revoked: changed.revoked }, { requestId: context.requestId });
+  });
 
   /**
    * Creating a store.
@@ -1926,6 +1979,8 @@ async function start(): Promise<void> {
       name: String(body.name ?? ''),
       payoutCurrency: typeof body.payoutCurrency === 'string' ? body.payoutCurrency : null,
       websiteUrl: typeof body.websiteUrl === 'string' ? body.websiteUrl : null,
+      profile: (body.profile as Record<string, unknown> | null | undefined) ?? undefined,
+      agreed: body.agreed === true,
     });
 
     return reply.status(201).send(
@@ -1942,6 +1997,8 @@ async function start(): Promise<void> {
 
     const { partnerId } = request.params as { partnerId: string };
     const partner = await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+    // Null for a seat that may not change these settings.
+    const about = await platform.partners.profile(partnerId as PartnerId, context.userId as UserId);
     return success(
       {
         id: partner.id,
@@ -1949,6 +2006,8 @@ async function start(): Promise<void> {
         status: partner.status,
         payoutCurrency: partner.payoutCurrency,
         websiteUrl: partner.websiteUrl,
+        profile: about?.profile ?? null,
+        agreedAt: about?.agreedAt ?? null,
         version: partner.version,
       },
       { requestId: context.requestId },
@@ -1969,6 +2028,7 @@ async function start(): Promise<void> {
         payoutCurrency:
           body.payoutCurrency === undefined ? undefined : (body.payoutCurrency as string | null),
         websiteUrl: body.websiteUrl === undefined ? undefined : (body.websiteUrl as string | null),
+        profile: (body.profile as Record<string, unknown> | null | undefined) ?? undefined,
         version: Number(body.version ?? 0),
       },
     );
@@ -2551,7 +2611,7 @@ async function start(): Promise<void> {
         organizationId,
         roleId,
         name: String(body.name ?? ''),
-        description: body.description === undefined ? null : String(body.description),
+        ...(body.description === undefined ? {} : { description: String(body.description) }),
         permissions: Array.isArray(body.permissions) ? body.permissions.map(String) : [],
         // The same ceiling as creating one, and it is not this store's: people may
         // hold the role in others, or in the whole organisation.

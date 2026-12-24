@@ -214,7 +214,8 @@ export class RoleService {
     organizationId: OrganizationId;
     roleId: string;
     name: string;
-    description: string | null;
+    /** Left out, it stays as it is: a form without the field must not empty it. */
+    description?: string | null;
     permissions: readonly string[];
   }): Promise<void> {
     const offered = await this.grantable(input.organizationId);
@@ -268,7 +269,7 @@ export class RoleService {
       }
       await records.update(input.organizationId, input.roleId, {
         name,
-        description: input.description?.trim() || null,
+        description: input.description === undefined ? role.description : input.description?.trim() || null,
         permissions,
       });
     });

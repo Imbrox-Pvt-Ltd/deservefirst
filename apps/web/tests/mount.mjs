@@ -128,11 +128,15 @@ function recorder(name) {
 
 // A name with what it is about reads as in English: labels are found by it.
 const say = (key, params) => key === 'kit.about' ? `${params.name}: ${params.value}` : (params && Object.keys(params).length > 0 ? `${key} ${JSON.stringify(params)}` : key);
+/** What was said to have worked, newest last. */
+export const toasts = [];
 const kit = {
+  toast: (words) => void toasts.push(words),
   useTranslate: () => say,
   useLocale: () => 'fr-CA',
   useListState: () => ({ query: { filters: [], sort: null, text: '', columns: [] } }),
   createTranslator: () => say,
+  toast: (words) => void toasts.push(words),
   useAction: (run) => ({ pending: false, run }),
   // Not a component: a stand-in with hooks in it must not run inside a memo.
   composeNavigation: () => [],

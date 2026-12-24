@@ -62,10 +62,10 @@ test('Off, Public and fixed modules have no switch here, only words and a way to
     module('auth', 'public', { switchable: false }),
   ]);
   assert.equal(buttons().length, 0);
-  assert.match(text(), /module\.public.*module\.offEverywhere.*offBecause.*Incident.*module\.undecided.*modules\.fixed/);
+  assert.match(text(), /modules\.fixed.*module\.offEverywhere.*offBecause.*Incident.*module\.undecided.*module\.public/);
   const page = (id) => `/platform/modules/${id}`;
-  // Each name, and once more beside each reason that can be acted on.
-  assert.deepEqual(links(), ['orders', 'orders', 'content', 'content', 'files', 'files', 'auth'].map(page));
+  // By name. Each once, and once more beside each reason that can be acted on.
+  assert.deepEqual(links(), ['auth', 'content', 'content', 'files', 'files', 'orders', 'orders'].map(page));
 });
 
 test('somebody else’s change is said, nothing is retried, and theirs is loaded when asked', async () => {

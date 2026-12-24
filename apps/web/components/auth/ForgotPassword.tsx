@@ -71,6 +71,7 @@ export function ForgotPassword({ initialEmail = '' }: { initialEmail?: string })
           {form.banner}
 
           <TextField
+            size="large"
             label={t('auth.field.email')}
             type="email"
             value={email}

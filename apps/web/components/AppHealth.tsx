@@ -73,11 +73,8 @@ export function AppHealth({
         </InlineGrid>
 
         {health.deprecations.length > 0 ? (
-          <Card>
+          <Card title={t('app.health.beingRemoved')}>
             <BlockStack gap="200">
-              <Text as="h2" variant="headingMd">
-                {t('app.health.beingRemoved')}
-              </Text>
               {health.deprecations.map((entry) => (
                 <Text as="p" key={entry.deprecation}>
                   {t(entry.calls === 1 ? 'app.health.deprecation.one' : 'app.health.deprecation.many', {
@@ -91,11 +88,8 @@ export function AppHealth({
         ) : null}
 
         {health.slowest.length > 0 ? (
-          <Card>
+          <Card title={t('app.health.slowest')}>
             <BlockStack gap="200">
-              <Text as="h2" variant="headingMd">
-                {t('app.health.slowest')}
-              </Text>
               {health.slowest.map((entry) => (
                 <InlineStack key={entry.path} align="space-between">
                   <Text as="span">{entry.path}</Text>

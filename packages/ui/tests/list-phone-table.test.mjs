@@ -38,14 +38,21 @@ test('a value carries the name of its column for a phone, not read out twice', (
 });
 
 test('on a phone the headings are hidden, not removed', () => {
-  const rule = /\.df-main \.df-table thead th:not\(\.df-table__pick\),[^{]*\{([^}]*)\}/.exec(styles);
+  const rule = /:is\(\.df-main, \.dfp-main\) \.df-table thead th:not\(\.df-table__pick\),[^{]*\{([^}]*)\}/.exec(styles);
   assert.ok(rule);
   assert.doesNotMatch(rule[1], /display:\s*none/);
 });
 
-test('only a cell that is nothing but a state stands beside the name', () => {
-  // An address with a state under it needs its column's name and the whole width.
-  const beside = [...styles.matchAll(/td:has\(([^)]*df-status[^)]*)\)/g)].map(([, inside]) => inside);
-  assert.ok(beside.length > 0);
-  for (const inside of beside) assert.equal(inside, '> .df-table__value > .df-status:only-child');
+test('a cell stands beside the name when it begins with a state, not when one comes under other text', () => {
+  const rules = [...styles.matchAll(/\.df-table (?:tbody )?td:has\(([^{]*?df-status[^{]*?)\n\s*\)/g)].map(([, inside]) => inside.split(','));
+  assert.equal(rules.length, 2);
+  for (const rule of rules) for (const way of rule) {
+    assert.match(way.trim(), /^> \.df-table__value(?: > :first-child)* > \.df-status:first-child$/);
+  }
+});
+
+test('a partner\'s page draws a list on a phone as the admin does', () => {
+  // Rules of its own laid the second line of a cell over the next value.
+  assert.doesNotMatch(styles, /\.dfp-main\)? (?::is\(table|tr\b|td\b)/);
+  assert.match(styles, /:is\(\.df-main, \.dfp-main\) \.df-table tr \{/);
 });

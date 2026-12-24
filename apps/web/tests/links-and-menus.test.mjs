@@ -63,26 +63,22 @@ test('a list row is a link in its first cell, and settings rows are links', () =
 
   const settings = renderToStaticMarkup(element(SettingsScreen, {
     activeSection: 'general', title: 'General', storeName: 'Shop', storeCount: 1, organizationName: 'Org',
-    hiddenSections: ['organization-details'], sectionHref: (id) => `/settings/${id}`, onNavigate() {}, onClose() {},
+    hiddenSections: ['organization-details'], sectionHref: (id) => `/settings/${id}`, listHref: '/settings', onNavigate() {}, onList() {},
   }));
   assert.ok(hrefs(settings).includes('/settings/policies'));
   assert.ok(!hrefs(settings).includes('/settings/organization-details'));
 });
 
-test('on a phone the settings rail waits behind a button, and going somewhere closes it', async () => {
-  const at = (activeSection) => element(SettingsScreen, {
-    activeSection, title: 'x', storeName: 'Shop', storeCount: 1, organizationName: 'Org',
-    sectionHref: (id) => id, onNavigate() {}, onClose() {},
-  });
-  let show;
-  const Moving = () => { const [section, set] = require('react').useState('general'); show = set; return at(section); };
-  unmount = await mount(element(Moving));
-  const rail = () => under(document.body).map((node) => reactProps(node).className).find((name) => /^df-settings__rail/.test(name ?? ''));
-  assert.equal(rail(), 'df-settings__rail');
-  await act(() => reactProps(under(document.body).find((node) => node.nodeName === 'BUTTON' && node.textContent === 'All settings')).onClick());
-  assert.equal(rail(), 'df-settings__rail df-settings__rail--open');
-  await act(() => show('domains'));
-  assert.equal(rail(), 'df-settings__rail');
+test('on a phone the settings list is a screen of its own, and a section leads back to it', () => {
+  const at = (listFirst) => renderToStaticMarkup(element(SettingsScreen, {
+    activeSection: 'general', title: 'General', storeName: 'Shop', storeCount: 1, organizationName: 'Org', listFirst,
+    sectionHref: (id) => `/settings/${id}`, listHref: '/settings', onNavigate() {}, onList() {},
+  }));
+  assert.match(at(true), /class="df-settings df-settings--list"/);
+  assert.match(at(false), /class="df-settings"/);
+  assert.match(at(false), /<a (?=[^>]*df-settings__up--narrow)[^>]*href="\/settings"/);
+  const css = readFileSync(new URL('../../../packages/ui/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.df-settings--list \.df-settings__body \{ display: none; \}/);
 });
 
 test('a list whose rows have no screen offers no link, and one reached from elsewhere leads back', () => {

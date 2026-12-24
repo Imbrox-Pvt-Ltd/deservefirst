@@ -16,12 +16,12 @@ import {
   Banner,
   BlockStack,
   Button,
-  Card,
   InlineGrid,
-  Link,
   Page,
   Select,
-  Text,
+  SettingsCard,
+  SettingsRow,
+  SettingsRows,
   TextField,
   useTranslate,
 } from '@deservefirst/ui';
@@ -85,18 +85,12 @@ export function AccountScreen({
       narrowWidth
       backAction={back ? { content: back.name, url: back.url } : { content: t('chrome.allStores'), url: '/' }}
     >
-      <BlockStack gap="400">
+      <BlockStack gap="600">
         {refused?.error ? <Banner tone="critical">{t(refused.error, refused.params)}</Banner> : null}
         {saved ? <Banner tone="success">{t(saved)}</Banner> : null}
 
-        <Card>
+        <SettingsCard title={t('account.name.title')} description={t('account.name.help')}>
           <BlockStack form gap="300">
-            <Text as="h2" variant="headingSm">
-              {t('account.name.title')}
-            </Text>
-            <Text as="p" tone="subdued" variant="bodySm">
-              {t('account.name.help')}
-            </Text>
             <InlineGrid columns={2} gap="300">
               <TextField
                 label={t('auth.field.firstName')}
@@ -125,32 +119,30 @@ export function AccountScreen({
               </Button>
             </div>
           </BlockStack>
-        </Card>
+          <SettingsRows>
+            <SettingsRow name={t('auth.field.email')} line={account.email} />
+          </SettingsRows>
+        </SettingsCard>
 
-        <Card>
-          <BlockStack gap="300">
-            <Select
-              label={t('account.language')}
-              options={account.locales.map((value) => ({ value, label: ownNameOf(value) }))}
-              value={locale}
-              disabled={pending}
-              helpText={t('account.language.help')}
-              onChange={(next) => {
-                setLocale(next);
-                save({ locale: next }, 'account.language.saved');
-              }}
-            />
-          </BlockStack>
-        </Card>
+        <SettingsCard title={t('account.language')} description={t('account.language.help')}>
+          <Select
+            label={t('account.language')}
+            labelHidden
+            options={account.locales.map((value) => ({ value, label: ownNameOf(value) }))}
+            value={locale}
+            disabled={pending}
+            onChange={(next) => {
+              setLocale(next);
+              save({ locale: next }, 'account.language.saved');
+            }}
+          />
+        </SettingsCard>
 
-        <Card>
-          <BlockStack gap="200">
-            <Text as="h2" variant="headingSm">
-              {t('page.security')}
-            </Text>
-            <Link url="/account/security">{t('page.security.sub')}</Link>
-          </BlockStack>
-        </Card>
+        <SettingsCard title={t('page.security')}>
+          <SettingsRows>
+            <SettingsRow href="/account/security" onGo={router.push} name={t('account.security')} line={t('account.security.help')} />
+          </SettingsRows>
+        </SettingsCard>
       </BlockStack>
     </Page>
   );

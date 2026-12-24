@@ -9,7 +9,7 @@
 export * from './primitives';
 export * from './navigation';
 export * from './components/icons';
-export { useWindowTitle } from './components/window-title';
+export { WindowPlaceContext, useWindowTitle } from './components/window-title';
 export { StoreAvatar } from './components/StoreMenu';
 export type { FrameAlert } from './components/AlertsPanel';
 export type { SearchGroupOfHits } from './components/SearchDialog';

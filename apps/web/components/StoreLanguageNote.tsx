@@ -28,7 +28,7 @@ export function StoreLanguageNote({ handle, language, canManage }: {
         <Text as="p">{t('storeLanguage.body')}</Text>
         {canManage ? (
           <InlineStack>
-            <Button size="slim" url={`/store/${handle}/settings/general`}>
+            <Button size="slim" url={`/store/${handle}/settings/languages`}>
               {t('storeLanguage.change')}
             </Button>
           </InlineStack>

@@ -1295,7 +1295,9 @@ test('the state vocabulary is in both catalogues, and shared shapes share keys',
     }
   }
 
-  assert.ok(keys.size >= 17, `expected the state vocabulary, found ${keys.size}`);
+  // 17 until the partner organization got refusals of its own, one a field
+  // (`partner.profile.*`), and the two for its name and agreement went.
+  assert.ok(keys.size >= 15, `expected the state vocabulary, found ${keys.size}`);
   for (const key of keys) {
     assert.ok(Object.hasOwn(EN, key), `${key} has no English entry`);
     assert.ok(Object.hasOwn(FR, key), `${key} has no French entry`);

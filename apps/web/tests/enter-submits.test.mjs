@@ -13,8 +13,8 @@ import { test } from 'node:test';
 const ts = createRequire(new URL('../package.json', import.meta.url))('typescript');
 
 const SCREENS = [
-  'AcceptInvitation', 'staff/StaffAccess', 'account/AccountScreen', 'account/TwoStepSettings', 'OrganizationDetails',
-  'PartnerPicker', 'PartnerTeam', 'PartnerStores', 'PartnerApps', 'PartnerAccessSettings',
+  'AcceptInvitation', 'staff/StaffAccess', 'account/AccountScreen', 'account/TwoStepSettings', 'account/PasswordSettings', 'staff/RoleEditor', 'OrganizationDetails',
+  'PartnerTeam', 'partners/CreateStoreDialog', 'PartnerSettings', 'PartnerApps', 'PartnerAccessSettings',
   'StoreSettings', 'StoreProfileSettings', 'StoreAccess', 'DomainSettings', 'LocationSettings', 'WebhookSettings',
   'OnlineStorePreferences', 'PolicySettings',
 ];

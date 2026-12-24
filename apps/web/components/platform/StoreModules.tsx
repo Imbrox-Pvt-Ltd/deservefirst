@@ -15,7 +15,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import {
-  Badge, Banner, BlockStack, Button, InlineStack, Link, Modal, Text, enumLabel, useAction, useTranslate,
+  Badge, Banner, BlockStack, Button, InlineStack, Link, Modal, Text, enumLabel, useAction, useLocale, useTranslate,
 } from '@deservefirst/ui';
 
 import {
@@ -25,7 +25,6 @@ import {
 } from '../../app/actions/platform-modules';
 import { unansweredKey } from '../../lib/content-attempt';
 import type { PlatformStoreDetailDto } from '../../lib/platform-tenancy';
-import { ReleaseStateBadge } from './ReleaseStateBadge';
 
 type Notice =
   | { readonly kind: 'given' | 'taken'; readonly module: string }
@@ -48,6 +47,7 @@ export function StoreModules({
   readonly canRelease: boolean;
 }) {
   const t = useTranslate();
+  const locale = useLocale();
   const router = useRouter();
   const [notice, setNotice] = useState<Notice | null>(null);
   const [changing, setChanging] = useState<string | null>(null);
@@ -87,7 +87,7 @@ export function StoreModules({
   return (
     <BlockStack gap="300">
       {notice ? (
-        <div ref={outcome} tabIndex={-1} style={{ outline: 'none' }}>
+        <div ref={outcome} tabIndex={-1} className="df-readfrom">
           {notice.kind === 'conflict' ? (
             <Banner
               tone="critical"
@@ -117,22 +117,19 @@ export function StoreModules({
       ) : null}
 
       <ul className="df-oprows" aria-label={t('platform.stores.modules')}>
-        {modules.map((module) => (
+        {[...modules].sort((a, b) => a.label.localeCompare(b.label, locale)).map((module) => (
           <li key={module.moduleId}>
             <div className="df-oprow">
               <BlockStack gap="100">
-                <InlineStack gap="200">
-                  <Text as="h3" variant="headingSm">
-                    {canRelease ? (
-                      <Link url={`/platform/modules/${encodeURIComponent(module.moduleId)}`}>
-                        {module.label}
-                      </Link>
-                    ) : (
-                      module.label
-                    )}
-                  </Text>
-                  <ReleaseStateBadge state={module.releaseState} decided={module.decided} />
-                </InlineStack>
+                <Text as="h3" variant="headingSm">
+                  {canRelease ? (
+                    <Link url={`/platform/modules/${encodeURIComponent(module.moduleId)}`}>
+                      {module.label}
+                    </Link>
+                  ) : (
+                    module.label
+                  )}
+                </Text>
                 <Explanation module={module} canRelease={canRelease} />
               </BlockStack>
               <InlineStack gap="200">
@@ -218,7 +215,7 @@ function Explanation({
 
   return (
     <>
-      <Text as="p" variant="bodySm">
+      <Text as="p" tone="subdued" variant="bodySm">
         {release.join(' ')}
         {elsewhere ? (
           <>
@@ -235,7 +232,8 @@ function Explanation({
           {t('platform.modules.offBecause', { reason })}
         </Text>
       ) : null}
-      {module.decidedBy === 'undecided' ? null : (
+      {/* The line above already says what the platform decided; this is for the rest. */}
+      {module.decidedBy !== 'store' && module.decidedBy !== 'plan' ? null : (
         <Text as="p" tone="subdued" variant="bodySm">
           {t('platform.stores.module.decidedBy', {
             who: enumLabel(t, 'platform.decidedBy', module.decidedBy),
