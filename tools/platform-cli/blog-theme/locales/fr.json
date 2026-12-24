@@ -109,6 +109,9 @@
     "optional": "(facultatif)",
     "error_heading": "Veuillez vérifier les points suivants :",
     "errors": {
+      "email": "Saisissez une adresse e-mail valide.",
+      "author": "Saisissez votre nom.",
+      "body": "Rédigez un message.",
       "in_field": "{{ field }} : {{ message }}"
     },
     "contact": {

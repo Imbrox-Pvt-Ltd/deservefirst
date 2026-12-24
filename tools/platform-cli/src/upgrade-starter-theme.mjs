@@ -79,6 +79,7 @@ export const SHIPPED = {
     '213a50ce7407a86cb9b8fd6aa8184751aeb1ca93',
     '68f9d7a04684622b6c8abd64ce816b5b2a8e0362',
     '8dfdc23f0691a1bddf7bdb1ce53602c16ae02ab4',
+    '0524ba8c3214dcd3d56804bc05ee8146fcba35da',
   ],
   'locales/fr.json': [
     '23479bb80e69c332a846b3691f129fdaf3cbeb6e',
@@ -90,6 +91,7 @@ export const SHIPPED = {
     '85c4ee8fc578f4ba9874c794155e9424fd9a768a',
     'eb0adfe52c2b26b13322c77ad428e2776c63d0bc',
     '6109740d6ada2b3acb86ce15facafd2ada06f3f1',
+    '3664d9ea85dd725c516618a4fc5a5d5a751eaf49',
   ],
   'snippets/comments.liquid': [
     '136bdf327e8a70319e8925cb49ad1bd1b9e09470',

@@ -107,6 +107,7 @@
     "home": "Go to the home page"
   },
   "password": {
+    "text": "This site is not open yet. Please come back later.",
     "notice": "This site is not open yet. If you have the password, enter it here.",
     "closed": "This site is not open yet. Please come back later.",
     "label": "Password",

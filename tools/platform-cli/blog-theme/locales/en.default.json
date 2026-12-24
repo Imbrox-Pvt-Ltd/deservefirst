@@ -109,6 +109,9 @@
     "optional": "(optional)",
     "error_heading": "Please check the following:",
     "errors": {
+      "email": "Enter a valid email address.",
+      "author": "Enter your name.",
+      "body": "Write a message.",
       "in_field": "{{ field }}: {{ message }}"
     },
     "contact": {
