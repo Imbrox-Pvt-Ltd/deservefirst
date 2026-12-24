@@ -62,6 +62,7 @@ export const LAYOUT = `
 .te-row__input { flex: 1; min-width: 0; margin: 4px; padding: 5px 8px; border: 1px solid ${color('borderStrong')}; border-radius: 8px; background: ${color('surface')}; color: ${color('text')}; font: inherit; }
 .te-blocks { margin-inline-start: 26px; }
 .te-add { color: ${color('link')}; }
+.te-inline .df-choices { display: flex; flex-flow: row wrap; gap: 4px 16px; }
 .te-picker { position: fixed; z-index: 40; display: flex; flex-direction: column; gap: 8px; width: 300px; max-width: calc(100vw - 16px); max-height: 380px; box-sizing: border-box; padding: 12px; border: 1px solid ${color('border')}; border-radius: 12px; background: ${color('surface')}; box-shadow: 0 8px 24px rgba(0,0,0,.16); }
 .te-picker__list { overflow-y: auto; }
 .te-picker__item { display: block; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: transparent; color: ${color('text')}; font: inherit; text-align: start; cursor: pointer; }
