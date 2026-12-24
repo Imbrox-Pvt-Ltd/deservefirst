@@ -11,14 +11,17 @@
 
 import { Dashboard } from '../../../components/Dashboard';
 import { PrivateStoreBanner } from '../../../components/PrivateStoreBanner';
+import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { apiFetch } from '../../../lib/api';
 import { readStoreAccess } from '../../../lib/store-access';
-import { currentSession } from '../../../lib/stores';
+import { readSession } from '../../../lib/stores';
 import type { DashboardWidgetDto } from '../../../lib/types';
 
 export default async function StoreHome({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
-  const session = await currentSession();
+  const read = await readSession();
+  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
+  const session = read.kind === 'session' ? read.session : null;
   const store = session?.stores.find((entry) => entry.handle === handle);
 
   let widgets: DashboardWidgetDto[] = [];

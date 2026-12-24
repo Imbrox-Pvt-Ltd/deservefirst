@@ -22,6 +22,7 @@ import { AdminShell } from '../../../components/AdminShell';
 import { LanguageNames } from '../../../components/LanguageNames';
 import { DraftsOf } from '../../../components/platform/DeviceDraft';
 import { StoreTime } from '../../../components/StoreTime';
+import { KeepScreen } from '../../../components/KeepScreen';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { StoreSuspended } from '../../../components/platform/StoreSuspended';
 import { AccountNotices } from '../../../components/account/AccountNotices';
@@ -40,7 +41,7 @@ export default async function StoreLayout({
 }) {
   const { handle } = await params;
   const read = await readSession();
-  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
+  if (read.kind === 'failed') return <KeepScreen instead={<SessionUnreadable error={read.error} />} />;
 
   /**
    * The middleware owns the return path, because it is the only layer that can
@@ -116,7 +117,7 @@ export default async function StoreLayout({
     // empty nav is better than a merchant seeing a stack trace.
   }
 
-  return (
+  const shell = (
     <AdminShell
       handle={handle}
       storeName={store.name}
@@ -138,4 +139,5 @@ export default async function StoreLayout({
       </StoreTime>
     </AdminShell>
   );
+  return <KeepScreen screen={shell} />;
 }

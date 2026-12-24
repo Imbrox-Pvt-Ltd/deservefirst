@@ -430,6 +430,8 @@ export const FR: Catalogue = {
   'error.notFound.body':
     'Rien n’existe à cette adresse dans cette boutique. Cela appartient peut-être à une autre boutique de votre organisation.',
   'session.unreadable': 'Cette page n’a pas pu s’ouvrir',
+  'session.kept.title': 'Le serveur est occupé',
+  'session.kept.body': 'Cette page n’a pas pu être actualisée. Elle est restée telle quelle, avec tout ce que vous avez saisi. Réessayez dans un instant.',
   'error.resource.session': 'votre compte',
   'error.resource.partners': 'vos comptes partenaires',
   'error.tooLong': 'Ce texte dépasse {max} caractères. Raccourcissez-le et réessayez.',
@@ -437,6 +439,8 @@ export const FR: Catalogue = {
   'error.requestTooLarge': 'C’est plus que ce qui peut être envoyé en une fois. Raccourcissez le contenu et réessayez.',
   'error.tooLongToStore': 'L’un de ces textes est trop long pour être enregistré. Raccourcissez-le et réessayez.',
   'error.unreachable': 'Le serveur n’a pas répondu. Réessayez dans un instant.',
+  'error.notKnown':
+    'Le serveur n’a pas répondu : on ne sait pas si l’action a eu lieu. Rechargez la page pour le voir avant de recommencer.',
   'stores.none.title': 'Vous n’avez pas encore de boutique à ouvrir',
   'stores.none.body': 'Rédigez des articles, créez des pages et choisissez un design. Une nouvelle boutique est privée jusqu’à ce que vous l’ouvriez.',
   'stores.none.create': 'Créer une boutique',
@@ -1303,6 +1307,8 @@ export const FR: Catalogue = {
   'files.upload.state.held': 'En attente du serveur. La suite est automatique.',
   'files.upload.state.done': 'Téléversé',
   'files.upload.network': 'Le serveur est injoignable. Vérifiez votre connexion, puis réessayez.',
+  'files.upload.notKnown':
+    'La connexion a été perdue à la toute fin : on ne sait pas si ce fichier a été enregistré. Rechargez la page et cherchez-le avant de le renvoyer.',
   'files.upload.cancelled': 'Le téléversement a été annulé.',
   'files.upload.tooMany': 'Seuls {count} fichiers peuvent être téléversés à la fois.',
   'files.upload.signedOut': 'Votre session est terminée. Reconnectez-vous.',
@@ -1424,6 +1430,8 @@ export const FR: Catalogue = {
   'themes.upload.refused': 'Ce thème n’a pas été ajouté',
   'themes.error.generic': 'L’opération a échoué. Réessayez.',
   'themes.error.unreachable': 'Le serveur n’a pas répondu. Vérifiez votre connexion et réessayez.',
+  'themes.upload.notKnown':
+    'La connexion a été perdue à la toute fin : on ne sait pas si ce thème a été ajouté. Rechargez la page et cherchez-le avant de le renvoyer.',
   'themes.error.notFound': 'Ce thème n’existe plus. Rechargez la page.',
   'themes.error.nameRequired': 'Donnez un nom au thème.',
   'themes.error.nameTooLong': 'Un nom de thème peut comporter au maximum 50 caractères.',
@@ -3974,6 +3982,8 @@ export const FR: Catalogue = {
   'cms.outOfDate.title': 'Enregistré, mais le reste de cet écran n’est peut-être pas à jour',
   'cms.save.unreachable':
     'Le serveur est injoignable : l’enregistrement n’a peut-être pas eu lieu. Tout ce que vous avez saisi est encore là.',
+  'cms.create.notKnown':
+    'Le serveur n’a pas répondu : on ne sait pas si la création a eu lieu. Regardez la liste dans un autre onglet avant de réessayer, sinon il pourrait y en avoir deux. Tout ce que vous avez saisi est encore là.',
   'cms.save.unreadable':
     'La réponse du serveur est illisible. Vous avez peut-être été déconnecté. Tout ce que vous avez saisi est encore là.',
   'cms.save.signedOut': 'Votre session a expiré. Reconnectez-vous, puis revenez à cet onglet. Tout ce que vous avez saisi est encore là.',

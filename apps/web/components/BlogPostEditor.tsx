@@ -223,7 +223,7 @@ export function BlogPostEditor({
         record ? { id: record.id, version: record.version } : null,
         patch,
         extra ? form.listing : null,
-      ));
+      ), !record);
       if (result.data) setRecord(result.data);
       if (!result.ok || !result.data) return setRefusal(result);
 
@@ -257,7 +257,7 @@ export function BlogPostEditor({
   const duplicate = () =>
     leave(() =>
       startTransition(async () => {
-        const result = await attempt(() => duplicatePost(record!.id));
+        const result = await attempt(() => duplicatePost(record!.id), true);
         if (!result.ok || !result.data) return setRefusal({ ...result, again: duplicate });
         contentWasEdited();
         router.push(storePaths.article(handle, result.data.id));
@@ -287,7 +287,7 @@ export function BlogPostEditor({
     startTransition(async () => {
       const title = (newBlog ?? '').trim();
       if (title === '') return setBlogProblem(t('cms.title.required'));
-      const result = await attempt(() => saveBlog(handle, null, { title }, null));
+      const result = await attempt(() => saveBlog(handle, null, { title }, null), true);
       if (!result.ok || !result.data) return setBlogProblem(refusalText(result));
       setBlogs([...blogs, result.data]);
       set({ blogId: result.data.id });

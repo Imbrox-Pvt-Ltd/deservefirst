@@ -13,7 +13,7 @@ import { trustedProxies } from '@deservefirst/config/dist/trusted-proxies';
 import { DatabaseAddressError, isDatabaseUnavailable } from './core/database';
 import {
   BusyError, LARGE_BODY_BYTES, LargeBodies, OPENED_STORE_HEADER, OtherStoreError, WORTH_A_TURN,
-  answerBrokenRequest, assertTextFits, discardRest, endIfTooSlow, errorStatusOf, inTurn,
+  answerBrokenRequest, assertTextFits, brokenOff, discardRest, endIfTooSlow, errorStatusOf, inTurn,
   isTooLongToStore, largeBodyWeight, plainPage, streamedBody,
 } from './core/http';
 import { MAIL_STATUSES, isLocalCaller, localOrigin, mailboxExists, type MailStatus } from './core/mail';
@@ -4886,6 +4886,13 @@ async function start(): Promise<void> {
             { requestId },
           ),
         );
+    }
+
+    if (brokenOff(error, request.raw)) {
+      // The path is cut short: its sender chose it.
+      console.info(`[request] broken off by its sender: ${request.method} ${request.url.split('?')[0]!.slice(0, 120)}`);
+      // Nobody is left to read it.
+      return reply.status(499).send();
     }
 
     // Internal detail never reaches the client; the log keeps it.

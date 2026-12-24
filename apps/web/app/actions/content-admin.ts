@@ -21,27 +21,33 @@ import { menuItemsLeadingTo, type LinkedMenu, type MenuLinkKind } from '../../li
 import type {
   BlogRecord, ContentResult, ListingForm, PageHistoryEntry, PostRecord, SavedRevision,
 } from '../../lib/content-admin';
-import { currentSession } from '../../lib/stores';
+import { readSession } from '../../lib/stores';
 import type { PageDto, ProductTranslationsDto } from '../../lib/types';
 
-/** An ended session is answered like a store that was never chosen, so ask. */
-async function signedOut(error: ApiError): Promise<boolean> {
-  if (error.status === 401) return true;
-  if (error.code !== 'validation_failed' || error.reason || error.pointer) return false;
-  return apiFetch<unknown>('/auth/session').then(({ data }) => data === null, () => false);
+/**
+ * An ended session is answered like a store that was never chosen, so ask.
+ * When that has no answer either, the server is busy, and nobody is signed out.
+ */
+async function aboutTheSession(error: ApiError): Promise<Pick<ContentResult<never>, 'reason' | 'params'>> {
+  if (error.status === 401) return { reason: 'cms.save.signedOut' };
+  if (error.code !== 'validation_failed' || error.pointer) return {};
+  const read = await readSession();
+  if (read.kind === 'signedOut') return { reason: 'cms.save.signedOut' };
+  if (read.kind === 'session') return {};
+  return read.error instanceof ApiError && read.error.reason
+    ? { reason: read.error.reason, params: read.error.params }
+    : { reason: 'cms.save.unreachable' };
 }
 
 async function refused(error: unknown): Promise<ContentResult<never>> {
   // Not the API's envelope: it could not be reached, or something in between answered.
   if (!(error instanceof ApiError)) return { ok: false, reason: 'cms.save.unreachable' };
-  const reason =
-    error.reason ??
-    ((await signedOut(error)) ? 'cms.save.signedOut' : error.status >= 500 ? 'cms.save.serverError' : undefined);
+  const { reason, params } = error.reason ? error : await aboutTheSession(error);
   return {
     ok: false,
     error: error.message,
-    reason,
-    params: error.params,
+    reason: reason ?? (error.status >= 500 ? 'cms.save.serverError' : undefined),
+    params: params ?? error.params,
     field: error.pointer,
     conflict: error.code === 'conflict',
   };
@@ -49,10 +55,16 @@ async function refused(error: unknown): Promise<ContentResult<never>> {
 
 /**
  * A new record goes to the store the session is on, and signing in again in
- * another tab can change which one that is. Creating is refused until they agree.
+ * another tab can change which one that is. Creating is refused until they agree,
+ * and while nobody can say.
  */
 async function otherStore(handle: string): Promise<ContentResult<never> | null> {
-  const session = await currentSession();
+  const read = await readSession();
+  // Nothing was sent, so nothing about it is uncertain.
+  if (read.kind === 'failed') {
+    return read.error instanceof ApiError ? refused(read.error) : { ok: false, reason: 'error.unreachable' };
+  }
+  const session = read.kind === 'session' ? read.session : null;
   const current = session?.stores.find((store) => store.id === session.storeId);
   return current && current.handle !== handle ? { ok: false, reason: 'cms.save.otherStore' } : null;
 }
