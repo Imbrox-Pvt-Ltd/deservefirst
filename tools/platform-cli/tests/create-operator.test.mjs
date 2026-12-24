@@ -116,7 +116,7 @@ describe('operator:create', { skip: process.env.DATABASE_URL ? false : 'set DATA
         ['u1', OWNER, status, 'their-own-hash', verified],
       );
     await account(null, 'active');
-    await assert.rejects(make(OWNER), /never confirmed/);
+    await assert.rejects(make(OWNER), /never confirmed\. That person signs in themselves.*start fresh” is the right answer\. Then run this again\./);
     await pool.query('DELETE FROM users');
     await account(new Date(), 'suspended');
     await assert.rejects(make(OWNER), /suspended/);

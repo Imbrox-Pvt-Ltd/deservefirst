@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 
+import { PERSON_CONFIRMS } from './confirm-address.mjs';
 import { manifestsOf } from './manifests.mjs';
 
 const require = createRequire(import.meta.url);
@@ -119,7 +120,7 @@ export async function createOperator(root, { email: rawEmail, name, add = false,
     }
     // Signup is open, so anybody can hold an unconfirmed account in this name.
     if (existing && !already && !existing.emailVerifiedAt) {
-      throw new Error(`${email} has an account whose address was never confirmed. Reset its password from the sign-in page, which confirms it for whoever reads that mailbox, then run this again.`);
+      throw new Error(`${email} has an account whose address was never confirmed. ${PERSON_CONFIRMS}. Then run this again.`);
     }
 
     const now = new Date();
