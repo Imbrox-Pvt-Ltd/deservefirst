@@ -125,8 +125,15 @@ export const mayGive = (actor: StaffSeat, role: StaffRole, storeId: string): boo
  * A role can be held in any store, now or tomorrow, and whoever holds it gains
  * what is added there and then. So the permission has to be theirs in every
  * store, and the one they stand in proves nothing: whoever makes a store
- * administers it. Only an owner is asked about that store alone, because the
- * organisation is theirs whichever colleague made the others.
+ * administers it.
+ *
+ * Only an owner is asked about that store alone. They stand above the whole
+ * organisation, so the strict rule would protect nobody from them, and it would
+ * block honest work: an owner's own role holds nothing that belongs to a store
+ * alone, files and themes among it, so one store opened by a colleague would
+ * keep them from writing those into any role. An owner is somebody with the
+ * built-in role in the whole organisation. Owning one store is not that, nor is
+ * a role somebody gave the same name.
  */
 export const mayAddToRole = (
   actor: StaffSeat,
