@@ -165,6 +165,9 @@ export class RateLimiter {
  *   client without letting a stranger spend a victim's budget. Charged before
  *   the attempt and refunded on a success or a step forward, same as
  *   `authPerIp`.
+ * - `passwordAgain` — `main.ts`, turning two-step off and making new recovery
+ *   codes. Per person: only a session of theirs reaches it. Charged before the
+ *   password is checked and refunded when it was right.
  * - `adminApi` — `main.ts`, an `onRequest` hook over `/<version>/`, keyed per
  *   token, else per session, else per source address.
  * - `storefrontApi` — `main.ts`, the storefront dispatch hook, keyed per source
@@ -193,6 +196,7 @@ export class RateLimiter {
 export const rateLimitBuckets = {
   authPerIp: { refillPerSecond: 0.2, capacity: 10 } satisfies BucketSpec,
   authPerAccount: { refillPerSecond: 0.1, capacity: 5 } satisfies BucketSpec,
+  passwordAgain: { refillPerSecond: 1 / 300, capacity: 5 } satisfies BucketSpec,
   adminApi: { refillPerSecond: 20, capacity: 100 } satisfies BucketSpec,
   storefrontApi: { refillPerSecond: 100, capacity: 500 } satisfies BucketSpec,
   storefrontSearch: { refillPerSecond: 5, capacity: 30 } satisfies BucketSpec,

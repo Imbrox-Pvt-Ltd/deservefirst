@@ -196,6 +196,34 @@ export function passwordResetTemplate(input: {
   return compose(input.language, brand, wording[input.language]);
 }
 
+/** What somebody gets when wrong two-step codes keep coming after their right password. */
+export function codeGuessesTemplate(input: { language: MailLanguage; brand: string; url: string }): MailTemplate {
+  const { brand, url } = input;
+  const wording: Record<MailLanguage, Wording> = {
+    en: {
+      subject: `Wrong two-step codes for your ${brand} account`,
+      heading: 'Somebody is entering wrong codes',
+      paragraphs: [
+        'Somebody entered your password and then several wrong two-step codes. Nobody got in with them. Codes from your app now have to wait after each wrong one.',
+        'If it was not you, somebody knows your password: set a new one now.',
+        'If it was you, sign in with a recovery code, or wait as long as the sign-in page says. A new password ends the wait as well.',
+      ],
+      action: { label: 'Set a new password', url },
+    },
+    fr: {
+      subject: `Codes de validation erronés pour votre compte ${brand}`,
+      heading: 'Quelqu’un saisit des codes erronés',
+      paragraphs: [
+        'Quelqu’un a saisi votre mot de passe, puis plusieurs codes de validation erronés. Aucun n’a ouvert votre compte. Après chaque code erroné, il faut désormais attendre avant d’en saisir un autre.',
+        'Si ce n’était pas vous, quelqu’un connaît votre mot de passe : choisissez-en un nouveau maintenant.',
+        'Si c’était vous, connectez-vous avec un code de récupération ou attendez le temps indiqué sur la page de connexion. Un nouveau mot de passe met aussi fin à l’attente.',
+      ],
+      action: { label: 'Choisir un nouveau mot de passe', url },
+    },
+  };
+  return compose(input.language, brand, wording[input.language]);
+}
+
 /**
  * What a store's contact address gets when a visitor writes to it.
  *

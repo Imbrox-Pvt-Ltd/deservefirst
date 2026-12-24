@@ -18,7 +18,7 @@
 import type { UserId } from '@deservefirst/contracts';
 
 import type { Mailer } from '../../core/mail';
-import { mailLanguage, passwordResetTemplate, verifyEmailTemplate } from '../../core/mail';
+import { codeGuessesTemplate, mailLanguage, passwordResetTemplate, verifyEmailTemplate } from '../../core/mail';
 import {
   checkPasswordPolicy,
   expiryFor,
@@ -160,6 +160,18 @@ export class VerificationService {
       expiresAt,
       metadata: { kind: purpose, userId },
     });
+  }
+
+  /** Tells somebody that their password is known to whoever is guessing their two-step codes. */
+  async warnOfGuesses(userId: UserId): Promise<void> {
+    const user = await this.identity.findUserById(userId);
+    if (!user) return;
+    const template = codeGuessesTemplate({
+      language: mailLanguage(user.locale),
+      brand: this.ports.brandName(),
+      url: `${this.ports.baseUrl().replace(/\/+$/, '')}/forgot-password`,
+    });
+    await this.mailer.send({ to: user.email, ...template, metadata: { kind: 'code-guesses', userId } });
   }
 
   /** Sends a confirmation link. Called after signup, and on request. */

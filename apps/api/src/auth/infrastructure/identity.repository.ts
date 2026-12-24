@@ -24,6 +24,7 @@ import type {
   Store,
   User,
 } from '../domain';
+import { NO_WRONG_CODES_YET } from './wrong-codes';
 
 interface UserRow extends Record<string, unknown> {
   id: string;
@@ -267,14 +268,6 @@ export class SqlIdentityRepository implements IdentityRepository {
     return row?.password_hash ?? null;
   }
 
-  async mfaSecretFor(userId: UserId): Promise<string | null> {
-    const row = await this.table<{ mfa_secret: string | null }>('users')
-      .select('mfa_secret')
-      .where('id', userId)
-      .first();
-    return row?.mfa_secret ?? null;
-  }
-
   /**
    * Turns two-factor on: secret, flag, recovery codes and the code just used.
    *
@@ -295,6 +288,7 @@ export class SqlIdentityRepository implements IdentityRepository {
         mfa_secret: input.secret,
         recovery_code_hashes: JSON.stringify(input.recoveryCodeHashes),
         mfa_last_step: input.usedStep,
+        ...NO_WRONG_CODES_YET,
       });
     return changed > 0;
   }
@@ -308,6 +302,7 @@ export class SqlIdentityRepository implements IdentityRepository {
         mfa_secret: null,
         recovery_code_hashes: JSON.stringify([]),
         mfa_last_step: null,
+        ...NO_WRONG_CODES_YET,
       });
     return changed > 0;
   }

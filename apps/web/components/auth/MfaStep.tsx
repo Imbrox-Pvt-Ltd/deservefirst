@@ -88,6 +88,11 @@ export function MfaStep({ rid, returnPath }: { rid: string; returnPath: string }
               {t(useRecovery ? 'auth.useAuthenticator' : 'auth.useRecoveryCode')}
             </Link>
           </div>
+          {form.paused ? (
+            <div style={{ textAlign: 'center' }}>
+              <Link url="/forgot-password">{t('auth.forgotPassword')}</Link>
+            </div>
+          ) : null}
         </BlockStack>
       </form>
     </AuthShell>

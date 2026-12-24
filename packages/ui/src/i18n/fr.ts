@@ -3598,6 +3598,8 @@ export const FR: Catalogue = {
   'auth.error.inactive': 'Ce compte n’est pas actif.',
   'auth.error.invitedOnly': 'Les nouveaux comptes se font sur invitation. Si vous avez été invité, ouvrez le lien reçu par e-mail.',
   'auth.error.codeUsed': 'Ce code a déjà servi. Attendez le suivant dans votre application.',
+  'auth.error.codesPaused':
+    'Trop de codes erronés ont été saisis pour ce compte. Les codes de votre application fonctionneront de nouveau dans {minutes} min. Pour vous connecter maintenant, utilisez un code de récupération, ou réinitialisez votre mot de passe et saisissez un nouveau code.',
   'auth.error.startAgain': 'Cette connexion n’est plus ouverte. Recommencez.',
   'auth.link.invalid': 'Ce lien n’est pas valide. Demandez-en un nouveau.',
   'auth.link.expired': 'Ce lien a expiré. Demandez-en un nouveau.',

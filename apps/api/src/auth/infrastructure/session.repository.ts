@@ -18,15 +18,25 @@ import type { OrganizationId, StoreId, UserId } from '@deservefirst/contracts';
 
 import type { QueryExecutor } from '../../core/list-engine';
 import type { SqlDialect } from '../../core/list-engine/dialect';
-import { add, col, compare, isNull, now, or, type Query } from '../../core/query';
+import { add, col, compare, now, type Query, type Valued } from '../../core/query';
 import type {
   LoginFlowRepository,
-  SecondFactor,
+  SecondFactorCode,
   SecondFactorOutcome,
   SessionRepository,
 } from '../application';
 import { parseJsonArray } from './identity.repository';
-import { MAX_LOGIN_ATTEMPTS, redeemRecoveryCode, type LoginFlow, type Session } from '../domain';
+import { wrongCodesColumns, wrongCodesOf } from './wrong-codes';
+import {
+  afterRightCode,
+  afterWrongCode,
+  codesPausedUntil,
+  MAX_LOGIN_ATTEMPTS,
+  redeemRecoveryCode,
+  totpStepOf,
+  type LoginFlow,
+  type Session,
+} from '../domain';
 
 interface SessionRow extends Record<string, unknown> {
   id: string;
@@ -252,36 +262,74 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
    * millisecond, and that has to win.
    */
   private async moveOn(query: Query, from: LoginFlow, to: LoginFlow): Promise<boolean> {
-    const changed = await query
-      .table(this.table, { scope: 'none' })
-      .where('id', from.rid)
-      .where('step', from.step)
-      .where('expires_at', from.expiresAt)
+    // The password's attempt was taken before it was checked, perhaps the last
+    // one. A right password gives it back.
+    const paid = from.step === 'password';
+    const waiting = this.waiting(query, from);
+    const changed = await (paid ? waiting : waiting.where('attempts', '<', MAX_LOGIN_ATTEMPTS)).update({
+      step: to.step,
+      email: to.email,
+      user_id: to.userId,
+      // Never the number that was read: a failure counted meanwhile would be undone.
+      ...(paid ? { attempts: add(col('attempts'), -1) } : {}),
+    });
+    return changed > 0;
+  }
+
+  /** The flow, while it still is as it was read. */
+  private waiting(query: Query, flow: LoginFlow) {
+    return query
+      .table<FlowRow>(this.table, { scope: 'none' })
+      .where('id', flow.rid)
+      .where('step', flow.step)
+      .where('expires_at', flow.expiresAt);
+  }
+
+  async takeAttempt(flow: LoginFlow): Promise<boolean> {
+    return this.countAttempt(this.query, flow);
+  }
+
+  /** Counted and compared in one statement: of any number at once, no more than the limit succeed. */
+  private async countAttempt(query: Query, flow: LoginFlow): Promise<boolean> {
+    const changed = await this.waiting(query, flow)
       .where('attempts', '<', MAX_LOGIN_ATTEMPTS)
-      // `attempts` is not written: a failure counted meanwhile would be undone.
-      .update({ step: to.step, email: to.email, user_id: to.userId });
+      .update({ attempts: add(col('attempts'), 1) });
     return changed > 0;
   }
 
   /**
-   * The person's row first and the flow second, the order a password reset
-   * takes them in as well.
+   * One code at a time for one person: the person's row is held from before the
+   * counts are read until the new ones are written. The person first and the
+   * flow second, the order a password reset takes them in as well.
    */
-  async passSecondFactor(
+  async weighSecondFactor(
     from: LoginFlow,
     to: LoginFlow,
-    factor: SecondFactor,
+    given: SecondFactorCode,
+    at: Date,
   ): Promise<SecondFactorOutcome> {
     const userId = from.userId as string;
     try {
       return await this.query.transaction(async (tx) => {
-        const left =
-          factor.kind === 'authenticator'
-            ? await spendStep(tx, userId, factor)
-            : await spendRecoveryCode(tx, userId, factor.code);
-        if (left === false) return { outcome: 'spent' };
+        const person = () =>
+          tx.table<TwoStepRow>('users', { scope: 'none' }).where('id', userId).where('mfa_enabled', true);
+        // Written before it is read: whoever comes second waits here, and then
+        // reads what the first one left.
+        if ((await person().update({ updated_at: now() })) === 0) return { outcome: 'moved' };
+        const flow = await this.waiting(tx, from).where('attempts', '<', MAX_LOGIN_ATTEMPTS).first();
+        const row = await person().first();
+        if (!flow || row?.status !== 'active') return { outcome: 'moved' };
+
+        const change = given.kind === 'recovery' ? recoveryCode(row, given.code) : authenticatorCode(row, given.code, at);
+        if (change.outcome === 'paused') return change;
+        if (change.write) await person().update(change.write);
+        if (change.outcome !== 'passed') {
+          await this.countAttempt(tx, from);
+          return change;
+        }
+        // Undone, so that a code is not spent on a sign-in that went elsewhere.
         if (!(await this.moveOn(tx, from, to))) throw new FlowMovedError();
-        return { outcome: 'passed', recoveryCodesLeft: left };
+        return change;
       });
     } catch (error) {
       if (error instanceof FlowMovedError) return { outcome: 'moved' };
@@ -312,48 +360,45 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
       return true;
     });
   }
-
-  async recordAttempt(rid: string): Promise<void> {
-    // Incremented in the database rather than read-modify-written, so two
-    // simultaneous guesses both count. Counting attempts is the whole defence;
-    // losing one to a race is losing the defence.
-    await this.flows()
-      .where('id', rid)
-      .update({ attempts: add(col('attempts'), 1) });
-  }
 }
 
-/** Undoes the transaction: a code is not spent on a sign-in that went elsewhere. */
 class FlowMovedError extends Error {}
 
-const twoStepOf = (tx: Query, userId: string) =>
-  tx
-    .table<{ recovery_code_hashes: unknown }>('users', { scope: 'none' })
-    .where('id', userId)
-    .where('mfa_enabled', 1);
-
-/** Records the step of a correct code, if it is later than the last. False when it is not. */
-async function spendStep(
-  tx: Query,
-  userId: string,
-  code: { secret: string; step: number },
-): Promise<null | false> {
-  const changed = await twoStepOf(tx, userId)
-    // Two-step may have been set up afresh since the secret was read.
-    .where('mfa_secret', code.secret)
-    .whereCondition(or(isNull(col('mfa_last_step')), compare(col('mfa_last_step'), '<', code.step)))
-    .update({ mfa_last_step: code.step });
-  return changed > 0 ? null : false;
+interface TwoStepRow extends Record<string, unknown> {
+  status: string;
+  mfa_secret: string | null;
+  mfa_last_step: number | string | null;
+  recovery_code_hashes: unknown;
 }
 
-/** Takes one code out of the list and says how many are left. False when it is not in it. */
-async function spendRecoveryCode(tx: Query, userId: string, code: string): Promise<number | false> {
-  // Written before it is read: whoever comes second waits here for the row, and
-  // then reads the list the first one left.
-  if ((await twoStepOf(tx, userId).update({ updated_at: now() })) === 0) return false;
-  const row = await twoStepOf(tx, userId).select('recovery_code_hashes').first();
-  const { redeemed, remaining } = redeemRecoveryCode(code, parseJsonArray(row?.recovery_code_hashes));
-  if (!redeemed) return false;
-  await twoStepOf(tx, userId).update({ recovery_code_hashes: JSON.stringify(remaining) });
-  return remaining.length;
+/** What a code comes to, and what is written on the person's row for it. */
+type Weighed = SecondFactorOutcome & { readonly write?: Readonly<Record<string, Valued>> };
+
+function authenticatorCode(row: TwoStepRow, code: string, at: Date): Weighed {
+  const before = wrongCodesOf(row);
+  // Before the code is looked at, so a right one and a wrong one are answered alike.
+  const until = codesPausedUntil(before, at);
+  if (until) return { outcome: 'paused', until };
+
+  const step = row.mfa_secret ? totpStepOf(row.mfa_secret, code, at.getTime()) : null;
+  const used = step !== null && row.mfa_last_step !== null && step <= Number(row.mfa_last_step);
+  if (step === null || used) {
+    const wrong = afterWrongCode(before, at);
+    return { outcome: used ? 'used' : 'wrong', wrongCodes: wrong.count, write: wrongCodesColumns(wrong) };
+  }
+  return {
+    outcome: 'passed',
+    recoveryCodesLeft: null,
+    write: { mfa_last_step: step, ...wrongCodesColumns(afterRightCode(before, at)) },
+  };
+}
+
+function recoveryCode(row: TwoStepRow, code: string): Weighed {
+  const { redeemed, remaining } = redeemRecoveryCode(code, parseJsonArray(row.recovery_code_hashes));
+  if (!redeemed) return { outcome: 'wrong', wrongCodes: null };
+  return {
+    outcome: 'passed',
+    recoveryCodesLeft: remaining.length,
+    write: { recovery_code_hashes: JSON.stringify(remaining) },
+  };
 }

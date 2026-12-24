@@ -15,6 +15,7 @@ import type { UserId } from '@deservefirst/contracts';
 import { add, as, col, compare, type Query } from '../../core/query';
 import type { NewCredentials, ProvenAccount } from '../application/staff-ports';
 import {
+  afterNewPassword,
   holdsSomething,
   settlementOf,
   startsAfresh,
@@ -23,6 +24,7 @@ import {
   type HeldThings,
 } from '../domain';
 import { pauseOthers } from './access-review.repository';
+import { NO_WRONG_CODES_YET, wrongCodesColumns, wrongCodesOf } from './wrong-codes';
 
 type Row = Record<string, unknown>;
 
@@ -190,7 +192,14 @@ export async function settleAccount(
       : String(row.locale ?? 'en-US');
 
   if (settlement === 'confirmed') {
-    await theirs().update({ ...credentials, locale, updated_at: at, version: add(col('version'), 1) });
+    const wrong = afterNewPassword(wrongCodesOf(row), at);
+    await theirs().update({
+      ...credentials,
+      ...wrongCodesColumns(wrong),
+      locale,
+      updated_at: at,
+      version: add(col('version'), 1),
+    });
     return same;
   }
   if (settlement === 'keep') {
@@ -222,6 +231,7 @@ const NO_CREDENTIALS = {
   mfa_secret: null,
   recovery_code_hashes: JSON.stringify([]),
   mfa_last_step: null,
+  ...NO_WRONG_CODES_YET,
   provider_ref: null,
 };
 
