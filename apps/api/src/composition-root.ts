@@ -2747,7 +2747,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         return user ? { id: user.id, email: user.email, locale: user.locale } : null;
       },
       updatePasswordHash: (userId, hash) => identity.updatePasswordHash(userId, hash),
-      markEmailVerified: (userId, at) => identity.markEmailVerified(userId, at),
     },
     mailer,
     {
@@ -2786,8 +2785,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         return user ? { id: user.id, email: user.email, mfaEnabled: user.mfaEnabled } : null;
       },
       passwordHashFor: (userId) => identity.passwordHashFor(userId),
-      mfaSecretFor: (userId) => identity.mfaSecretFor(userId),
-      setMfa: (userId, input) => identity.setMfa(userId, input),
+      enableMfa: (userId, input) => identity.enableMfa(userId, input),
+      disableMfa: (userId) => identity.disableMfa(userId),
       replaceRecoveryCodes: (userId, hashes) => identity.replaceRecoveryCodes(userId, hashes),
     },
     {

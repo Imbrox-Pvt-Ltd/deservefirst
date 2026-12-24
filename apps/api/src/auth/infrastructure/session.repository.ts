@@ -18,9 +18,15 @@ import type { OrganizationId, StoreId, UserId } from '@deservefirst/contracts';
 
 import type { QueryExecutor } from '../../core/list-engine';
 import type { SqlDialect } from '../../core/list-engine/dialect';
-import { add, col, compare, type Query } from '../../core/query';
-import type { LoginFlowRepository, SessionRepository } from '../application';
-import type { LoginFlow, Session } from '../domain';
+import { add, col, compare, isNull, now, or, type Query } from '../../core/query';
+import type {
+  LoginFlowRepository,
+  SecondFactor,
+  SecondFactorOutcome,
+  SessionRepository,
+} from '../application';
+import { parseJsonArray } from './identity.repository';
+import { MAX_LOGIN_ATTEMPTS, redeemRecoveryCode, type LoginFlow, type Session } from '../domain';
 
 interface SessionRow extends Record<string, unknown> {
   id: string;
@@ -79,27 +85,6 @@ export class SqlSessionRepository implements SessionRepository {
     };
   }
 
-  async create(session: Session): Promise<Session> {
-    await this.sessions().insert([
-      {
-        id: session.id,
-        handle: session.id,
-        user_id: session.userId,
-        store_id: session.storeId,
-        organization_id: session.organizationId,
-        refresh_token_hash: session.refreshTokenHash,
-        device_label: session.deviceLabel,
-        ip_address: session.ipAddress,
-        user_agent: session.userAgent,
-        last_seen_at: session.lastSeenAt,
-        expires_at: session.expiresAt,
-        revoked_at: session.revokedAt,
-        version: 1,
-      },
-    ]);
-    return session;
-  }
-
   async findById(id: string): Promise<Session | null> {
     const row = await this.sessions<SessionRow>().where('id', id).first();
     return row ? this.toDomain(row) : null;
@@ -121,12 +106,13 @@ export class SqlSessionRepository implements SessionRepository {
     return rows.map((row) => this.toDomain(row));
   }
 
-  async rotate(sessionId: string, refreshTokenHash: string, expiresAt: Date): Promise<void> {
-    await this.sessions().where('id', sessionId).update({
-      refresh_token_hash: refreshTokenHash,
-      expires_at: expiresAt,
-      last_seen_at: new Date(),
-    });
+  async rotate(sessionId: string, from: string, to: string, expiresAt: Date): Promise<boolean> {
+    const changed = await this.sessions()
+      .where('id', sessionId)
+      .where('refresh_token_hash', from)
+      .whereNull('revoked_at')
+      .update({ refresh_token_hash: to, expires_at: expiresAt, last_seen_at: new Date() });
+    return changed > 0;
   }
 
   async rescope(sessionId: string, storeId: StoreId, organizationId: OrganizationId): Promise<void> {
@@ -255,12 +241,75 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
     };
   }
 
-  async update(flow: LoginFlow): Promise<void> {
-    await this.flows().where('id', flow.rid).update({
-      step: flow.step,
-      email: flow.email,
-      user_id: flow.userId,
-      attempts: flow.attempts,
+  async advance(from: LoginFlow, to: LoginFlow): Promise<boolean> {
+    return this.moveOn(this.query, from, to);
+  }
+
+  /**
+   * The whole move is in the condition, so of two requests that read the same
+   * flow one goes on. `expires_at` is compared with what was read rather than
+   * with the clock: ending somebody's sign-ins sets it, possibly to this very
+   * millisecond, and that has to win.
+   */
+  private async moveOn(query: Query, from: LoginFlow, to: LoginFlow): Promise<boolean> {
+    const changed = await query
+      .table(this.table, { scope: 'none' })
+      .where('id', from.rid)
+      .where('step', from.step)
+      .where('expires_at', from.expiresAt)
+      .where('attempts', '<', MAX_LOGIN_ATTEMPTS)
+      // `attempts` is not written: a failure counted meanwhile would be undone.
+      .update({ step: to.step, email: to.email, user_id: to.userId });
+    return changed > 0;
+  }
+
+  /**
+   * The person's row first and the flow second, the order a password reset
+   * takes them in as well.
+   */
+  async passSecondFactor(
+    from: LoginFlow,
+    to: LoginFlow,
+    factor: SecondFactor,
+  ): Promise<SecondFactorOutcome> {
+    const userId = from.userId as string;
+    try {
+      return await this.query.transaction(async (tx) => {
+        const left =
+          factor.kind === 'authenticator'
+            ? await spendStep(tx, userId, factor)
+            : await spendRecoveryCode(tx, userId, factor.code);
+        if (left === false) return { outcome: 'spent' };
+        if (!(await this.moveOn(tx, from, to))) throw new FlowMovedError();
+        return { outcome: 'passed', recoveryCodesLeft: left };
+      });
+    } catch (error) {
+      if (error instanceof FlowMovedError) return { outcome: 'moved' };
+      throw error;
+    }
+  }
+
+  async openSession(from: LoginFlow, session: Session): Promise<boolean> {
+    return this.query.transaction(async (tx) => {
+      if (!(await this.moveOn(tx, from, { ...from, step: 'complete' }))) return false;
+      await tx.table('sessions', { scope: 'none' }).insert([
+        {
+          id: session.id,
+          handle: session.id,
+          user_id: session.userId,
+          store_id: session.storeId,
+          organization_id: session.organizationId,
+          refresh_token_hash: session.refreshTokenHash,
+          device_label: session.deviceLabel,
+          ip_address: session.ipAddress,
+          user_agent: session.userAgent,
+          last_seen_at: session.lastSeenAt,
+          expires_at: session.expiresAt,
+          revoked_at: session.revokedAt,
+          version: 1,
+        },
+      ]);
+      return true;
     });
   }
 
@@ -272,4 +321,39 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
       .where('id', rid)
       .update({ attempts: add(col('attempts'), 1) });
   }
+}
+
+/** Undoes the transaction: a code is not spent on a sign-in that went elsewhere. */
+class FlowMovedError extends Error {}
+
+const twoStepOf = (tx: Query, userId: string) =>
+  tx
+    .table<{ recovery_code_hashes: unknown }>('users', { scope: 'none' })
+    .where('id', userId)
+    .where('mfa_enabled', 1);
+
+/** Records the step of a correct code, if it is later than the last. False when it is not. */
+async function spendStep(
+  tx: Query,
+  userId: string,
+  code: { secret: string; step: number },
+): Promise<null | false> {
+  const changed = await twoStepOf(tx, userId)
+    // Two-step may have been set up afresh since the secret was read.
+    .where('mfa_secret', code.secret)
+    .whereCondition(or(isNull(col('mfa_last_step')), compare(col('mfa_last_step'), '<', code.step)))
+    .update({ mfa_last_step: code.step });
+  return changed > 0 ? null : false;
+}
+
+/** Takes one code out of the list and says how many are left. False when it is not in it. */
+async function spendRecoveryCode(tx: Query, userId: string, code: string): Promise<number | false> {
+  // Written before it is read: whoever comes second waits here for the row, and
+  // then reads the list the first one left.
+  if ((await twoStepOf(tx, userId).update({ updated_at: now() })) === 0) return false;
+  const row = await twoStepOf(tx, userId).select('recovery_code_hashes').first();
+  const { redeemed, remaining } = redeemRecoveryCode(code, parseJsonArray(row?.recovery_code_hashes));
+  if (!redeemed) return false;
+  await twoStepOf(tx, userId).update({ recovery_code_hashes: JSON.stringify(remaining) });
+  return remaining.length;
 }

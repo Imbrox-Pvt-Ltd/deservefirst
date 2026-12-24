@@ -100,6 +100,27 @@ export class SqlVerificationTokenRepository {
   }
 
   /**
+   * Spends a confirmation link and records that the address is confirmed.
+   *
+   * A TIMESTAMP rather than a boolean, and the column already was one. When
+   * matters: it dates the evidence for a deliverability complaint, and it is
+   * what a re-verification after an address change compares against. A boolean
+   * answers "is it verified" and nothing else.
+   */
+  async confirmAddress(link: { id: string; userId: UserId; at: Date }): Promise<boolean> {
+    return this.query.transaction(async (tx) => {
+      const spent = await tx
+        .table(this.table, { scope: 'none' })
+        .where('id', link.id)
+        .where('status', 'pending')
+        .update({ status: 'used', used_at: link.at });
+      if (spent === 0) return false;
+      await tx.table('users', { scope: 'none' }).where('id', link.userId).update({ email_verified_at: link.at });
+      return true;
+    });
+  }
+
+  /**
    * Invalidates every outstanding token of one purpose for one person.
    *
    * Called before issuing a new one, so asking for a second reset email retires

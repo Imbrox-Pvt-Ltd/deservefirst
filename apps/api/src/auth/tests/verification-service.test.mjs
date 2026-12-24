@@ -28,6 +28,13 @@ function harness({ users = [{ id: 'u1', email: 'ada@example.test' }] } = {}) {
       const t = state.tokens.find((x) => x.id === id);
       if (t) { t.status = 'used'; t.usedAt = at; }
     },
+    async confirmAddress({ id, userId, at }) {
+      const t = state.tokens.find((x) => x.id === id);
+      if (t?.status !== 'pending') return false;
+      t.status = 'used';
+      state.verified[userId] = at;
+      return true;
+    },
     async revokeOutstanding(userId, purpose) {
       for (const t of state.tokens) {
         if (t.userId === userId && t.purpose === purpose && t.status === 'pending') t.status = 'revoked';
@@ -39,7 +46,6 @@ function harness({ users = [{ id: 'u1', email: 'ada@example.test' }] } = {}) {
     async findUserByEmail(email) { return users.find((u) => u.email === email) ?? null; },
     async findUserById(id) { return users.find((u) => u.id === id) ?? null; },
     async updatePasswordHash(userId, hash) { state.passwords[userId] = hash; },
-    async markEmailVerified(userId, at) { state.verified[userId] = at; },
   };
 
   const mailer = new Mailer(new MemoryTransport(), {
@@ -161,6 +167,14 @@ test('verifying marks the address confirmed and burns the token', async () => {
   assert.equal(result.userId, 'u1');
   assert.equal(h.state.verified.u1?.getTime(), NOW.getTime());
   await assert.rejects(() => h.service.verifyEmail(token), /already been used/);
+});
+
+test('of several who follow one confirmation link at once, one confirms', async () => {
+  const h = harness();
+  await h.service.sendVerification('u1');
+  const token = h.linkToken();
+  const answers = await Promise.allSettled([1, 2, 3].map(() => h.service.verifyEmail(token)));
+  assert.deepEqual(answers.map((a) => a.status).sort(), ['fulfilled', 'rejected', 'rejected']);
 });
 
 test('a reset refuses a password the policy rejects', async () => {

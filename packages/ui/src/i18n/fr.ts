@@ -2211,6 +2211,7 @@ export const FR: Catalogue = {
   'webhooks.error.notAUrl': 'Saisissez une adresse web complète, commençant par https://.',
   'webhooks.error.notHttps': 'Utilisez une adresse commençant par https://.',
   'webhooks.error.deliveryGone': 'Cette livraison n’est plus dans la liste. Rechargez la page.',
+  'webhooks.error.gone': 'Ce webhook n’est plus dans la liste. Rechargez la page.',
   'webhooks.error.internalAddress':
     'Cette adresse se trouve sur ce serveur ou sur un réseau privé. Utilisez une adresse accessible depuis Internet.',
   'auth.reset.sent': 'Si un compte existe pour cette adresse, un lien de réinitialisation est en route.',
@@ -3562,6 +3563,7 @@ export const FR: Catalogue = {
   'auth.error.credentials': 'Adresse e-mail ou mot de passe incorrect.',
   'auth.error.inactive': 'Ce compte n’est pas actif.',
   'auth.error.invitedOnly': 'Les nouveaux comptes se font sur invitation. Si vous avez été invité, ouvrez le lien reçu par e-mail.',
+  'auth.error.codeUsed': 'Ce code a déjà servi. Attendez le suivant dans votre application.',
   'auth.error.startAgain': 'Cette connexion n’est plus ouverte. Recommencez.',
   'auth.link.invalid': 'Ce lien n’est pas valide. Demandez-en un nouveau.',
   'auth.link.expired': 'Ce lien a expiré. Demandez-en un nouveau.',

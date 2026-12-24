@@ -30,6 +30,8 @@ const userResource: ResourceDefinition = {
     { name: 'passwordHash', type: 'text', visibility: 'internal' },
     { name: 'mfaSecret', type: 'text', visibility: 'internal' },
     { name: 'recoveryCodeHashes', type: 'json', visibility: 'internal' },
+    /** The time step of the last authenticator code used: a code works once. */
+    { name: 'mfaLastStep', type: 'integer', visibility: 'internal' },
     { name: 'createdAt', type: 'datetime', sortable: true },
   ],
   api: { graphql: true, rest: true, visibility: 'private' },

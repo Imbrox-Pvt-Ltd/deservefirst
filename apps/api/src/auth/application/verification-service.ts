@@ -49,6 +49,8 @@ export interface VerificationTokenRepository {
    */
   markUsed(id: string, at: Date): Promise<number>;
   revokeOutstanding(userId: UserId, purpose: TokenPurpose): Promise<number>;
+  /** Spends the link and confirms the address, both or neither. False when it was spent. */
+  confirmAddress(link: { id: string; userId: UserId; at: Date }): Promise<boolean>;
 }
 
 export interface Addressee {
@@ -62,7 +64,6 @@ export interface VerificationIdentity {
   findUserByEmail(email: string): Promise<Addressee | null>;
   findUserById(id: UserId): Promise<Addressee | null>;
   updatePasswordHash(userId: UserId, passwordHash: string): Promise<void>;
-  markEmailVerified(userId: UserId, at: Date): Promise<void>;
 }
 
 export interface VerificationPorts {
@@ -226,10 +227,9 @@ export class VerificationService {
     const found = await this.redeem(token, 'email-verification');
     const now = this.ports.now();
 
-    // Burned before the effect, so a torn write leaves an unusable token rather
-    // than a reusable one.
-    await this.tokens.markUsed(found.id, now);
-    await this.identity.markEmailVerified(found.userId, now);
+    if (!(await this.tokens.confirmAddress({ id: found.id, userId: found.userId, at: now }))) {
+      throw new VerificationError(redemptionMessage('used'), 'auth.link.used');
+    }
 
     await this.ports.audit({
       action: 'auth.email_verification.completed',
