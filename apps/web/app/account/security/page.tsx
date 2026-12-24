@@ -15,6 +15,7 @@
 
 import { redirect } from 'next/navigation';
 
+import { listDevices } from '../../actions/account-security';
 import { AccountSecurityScreen } from '../../../components/account/AccountSecurityScreen';
 import { apiFetch } from '../../../lib/api';
 import { signInUrl } from '../../../lib/auth-entry';
@@ -41,5 +42,5 @@ export default keepOpen(async function AccountSecurityPage() {
     // recover from, where a wrong "Turn off" would be a dead end.
   }
 
-  return <AccountSecurityScreen mfaEnabled={mfaEnabled} />;
+  return <AccountSecurityScreen mfaEnabled={mfaEnabled} devices={await listDevices()} />;
 });
