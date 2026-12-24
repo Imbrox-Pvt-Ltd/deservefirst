@@ -2027,8 +2027,10 @@ export const FR: Catalogue = {
     'Enregistrer l’accès',
   'staff.access.saved':
     'L’accès de {name} a été enregistré.',
+  'staff.access.savedLost':
+    'L’accès de {name} a été enregistré. Cette personne ne peut plus entrer dans : {stores}.',
   'staff.access.replaces':
-    'Le rôle remplace celui que cette personne a dans les boutiques choisies. Les autres boutiques gardent le leur.',
+    'Le rôle choisi s’applique dans toutes les boutiques cochées.',
   'staff.access.replacesOrganization':
     'Cette personne peut aujourd’hui travailler dans toute l’organisation. Votre choix remplace cet accès : elle perd toutes les boutiques non cochées.',
   'staff.access.chooseRole':
@@ -2045,6 +2047,18 @@ export const FR: Catalogue = {
     'Boutiques accessibles',
   'staff.access.stores.help':
     'Cette personne ne peut entrer que dans les boutiques cochées. Une boutique ouverte plus tard n’est pas incluse.',
+  'staff.access.stores.change':
+    'Cette personne perd toute boutique décochée, sauf si vous gardez son accès actuel. Une boutique ouverte plus tard n’est pas incluse.',
+  'staff.access.now':
+    'Actuellement : {roles}',
+  'staff.access.loses':
+    'Cette personne perd cette boutique à l’enregistrement.',
+  'staff.access.keep':
+    'Garder son accès actuel à {store} : {roles}',
+  'staff.access.none':
+    'Aucune boutique n’est cochée : il n’y a rien à enregistrer. Pour retirer toutes les boutiques, retirez cette personne.',
+  'staff.access.noneButKept':
+    'Aucune boutique n’est cochée pour le rôle choisi. Pour ne retirer que ces boutiques, retirez-les une par une.',
   'staff.access.allStores':
     'Tout sélectionner',
   'staff.role.blog-author':
@@ -2073,6 +2087,8 @@ export const FR: Catalogue = {
     'Choisissez au moins une boutique.',
   'staff.error.organizationNotYours':
     'Seule une personne qui gère toute l’organisation peut donner cet accès.',
+  'staff.error.changedMeanwhile':
+    'Quelqu’un d’autre a modifié l’accès de cette personne entre-temps. Rien n’a été enregistré. Fermez cette fenêtre et vérifiez de nouveau.',
   'staff.error.storeNotYours':
     'Vous ne pouvez modifier l’accès qu’aux boutiques dont vous gérez l’équipe.',
   'staff.error.roleAboveYou':
