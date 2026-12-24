@@ -86,7 +86,16 @@ export const FOLLOWED_REFERENCES = {
   perPage: 256,
   /** An entry, an entry it names, and so on. */
   depth: 4,
+  /** Items of their lists a page may print, the same one counted each time. Lists inside lists multiply. */
+  shown: 20_000,
+  /** Entries a loop over a type is given where the theme does not paginate. */
+  unpaged: 50,
+  /** Entries a theme may name by their handles on one page, and as many types. */
+  named: 20,
 } as const;
+
+/** The limit a page ran into, which the theme editor names. */
+export type ReferenceLimit = keyof typeof FOLLOWED_REFERENCES;
 
 export const DEFAULT_FIELD_NAMESPACE = 'custom';
 

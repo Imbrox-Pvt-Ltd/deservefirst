@@ -61,23 +61,35 @@ const text = (value: unknown): string | null => {
   return trimmed === '' ? null : trimmed;
 };
 
+const TEXTS = ['title', 'description', 'canonicalUrl', 'ogImageUrl'] as const;
+const TICKS = ['noIndex', 'noFollow'] as const;
+/** `preview` is ours: whoever sends back what they read has said nothing with it. */
+const KNOWN: ReadonlySet<string> = new Set([...TEXTS, ...TICKS, 'preview']);
+
 /**
- * What was sent, over what is stored. A field that is not sent stays as it is:
- * a screen that could not read one must not be able to empty it.
+ * What was stored, with the fields that were sent in their place.
+ *
+ * A field left out keeps its value. Taken as empty, a misspelt name answered 200
+ * and cleared the title and description. A name nobody knows is refused.
  */
-const fieldsFrom = (body: Readonly<Record<string, unknown>>, stored: SeoFields): SeoFields => {
-  const words = (name: 'title' | 'description' | 'canonicalUrl' | 'ogImageUrl') =>
-    body[name] === undefined ? stored[name] : text(body[name]);
-  const ticked = (name: 'noIndex' | 'noFollow') => (body[name] === undefined ? stored[name] : body[name] === true);
+function fieldsFrom(body: Readonly<Record<string, unknown>>, stored: SeoFields): SeoFields {
+  const unknown = Object.keys(body).find((name) => !KNOWN.has(name));
+  if (unknown !== undefined) {
+    throw Object.assign(new Error(`A search listing has no field "${unknown.slice(0, 60)}".`), {
+      status: 422,
+      code: 'validation_failed',
+      pointer: unknown.slice(0, 60),
+      reason: 'seo.error.unknownField',
+      params: { field: unknown.slice(0, 60) },
+    });
+  }
+  const sent = (name: string) => body[name] !== undefined;
   return {
-    title: words('title'),
-    description: words('description'),
-    canonicalUrl: words('canonicalUrl'),
-    ogImageUrl: words('ogImageUrl'),
-    noIndex: ticked('noIndex'),
-    noFollow: ticked('noFollow'),
+    ...stored,
+    ...Object.fromEntries(TEXTS.filter(sent).map((name) => [name, text(body[name])])),
+    ...Object.fromEntries(TICKS.filter(sent).map((name) => [name, body[name] === true])),
   };
-};
+}
 
 /**
  * The read and the write for one entity's search listing.

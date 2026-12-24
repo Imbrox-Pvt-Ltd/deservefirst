@@ -8,6 +8,7 @@ import { notFound } from 'next/navigation';
 
 import { settingsPaths, storePaths } from '@deservefirst/contracts';
 
+import { KeepScreen } from '../../../../../../components/KeepScreen';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { MenuEditor } from '../../../../../../components/MenuEditor';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
@@ -15,6 +16,7 @@ import { contentRightsFrom, rightsOver } from '../../../../../../lib/content-adm
 import { partReader } from '../../../../../../lib/part-read';
 import { currentSession } from '../../../../../../lib/stores';
 import type { MenuDetailDto, ProductTranslationsDto } from '../../../../../../lib/types';
+import { isNoAnswer } from '../../../../../../lib/unreachable';
 
 export default async function MenuDetail({
   params,
@@ -34,25 +36,34 @@ export default async function MenuDetail({
     const may = (permission: string) => session?.permissions.includes(permission) ?? false;
     const rights = rightsOver(contentRightsFrom(session?.permissions), 'always');
     return (
-      <MenuEditor
-        handle={handle}
-        menu={response.data}
-        canManage={rights.manage}
-        locked={rights.locked}
-        translations={translations}
-        unread={parts.unread}
-        languagesUrl={may('store.settings.read') ? settingsPaths.general(handle) : undefined}
+      <KeepScreen
+        screen={
+          <MenuEditor
+            handle={handle}
+            menu={response.data}
+            canManage={rights.manage}
+            locked={rights.locked}
+            translations={translations}
+            languagesUrl={may('store.settings.read') ? settingsPaths.general(handle) : undefined}
+            unread={parts.unread}
+          />
+        }
       />
     );
   } catch (error) {
     if (isNotFound(error)) notFound();
     return (
-      <ErrorState
-        pageTitle="nav.store.menus"
-        title="error.load"
-        resource="error.resource.menu"
-        {...refusal(error)}
-        backUrl={storePaths.menus(handle)}
+      <KeepScreen
+        refused={!isNoAnswer(error)}
+        instead={
+          <ErrorState
+            pageTitle="nav.store.menus"
+            title="error.load"
+            resource="error.resource.menu"
+            {...refusal(error)}
+            backUrl={storePaths.menus(handle)}
+          />
+        }
       />
     );
   }

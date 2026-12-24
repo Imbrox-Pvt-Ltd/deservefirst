@@ -31,14 +31,19 @@ import {
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 
-import { readPolicyTranslations } from '../app/actions/policies';
+import { readPolicyVersions, restorePolicyVersion } from '../app/actions/policy-versions';
+import { readPolicyTranslations, type PolicySaveResult } from '../app/actions/policies';
 import { ImageChooser } from './content/ImageChooser';
+import { useRefusalText } from './content/SaveFrame';
+import { VersionsCard } from './content/VersionsCard';
 import { chooseVideo } from './content/VideoChooser';
 import { TranslationsEditorPanel } from './TranslationsEditorPanel';
 import { UnreadPart } from './UnreadPart';
+import type { SavedRevision } from '../lib/content-admin';
 import { attempt } from '../lib/content-attempt';
 import { saveLongText } from '../lib/save-long-text';
 import type { ProductTranslationsDto } from '../lib/types';
+import { useStoreClock } from './StoreTime';
 import { useDeviceDraft, useKeptRecords } from './platform/DeviceDraft';
 import { useFormWork } from './platform/use-form-work';
 import { policyWords } from '../lib/declared-words';
@@ -63,23 +68,60 @@ export interface PolicySettingsProps {
 
 const ALL = ['all'] as const;
 
-export function PolicySettings({ handle, policies, canManage }: PolicySettingsProps) {
+/** What is typed, and the saved policy it was typed over. */
+interface Typed {
+  readonly text: string;
+  readonly over: { readonly body: string; readonly version: number };
+}
+
+/**
+ * The version travels with the text and not with the screen: saving one policy
+ * reads all of them again, and somebody's text in another must not end up
+ * beside a newer version its writer has never seen.
+ */
+const typedInto = (typed: Record<string, Typed>, policy: PolicyDto, text: string): Record<string, Typed> => {
+  const { [policy.policyType]: was, ...others } = typed;
+  const over = was?.over ?? { body: policy.body, version: policy.version };
+  return text === over.body ? others : { ...others, [policy.policyType]: { text, over } };
+};
+
+export function PolicySettings({ handle, policies: given, canManage }: PolicySettingsProps) {
   const router = useRouter();
   const [open, setOpen] = useState<string | null>(null);
   /** Opened once, kept since: closing a policy hides what was typed, not more. */
   const [opened, setOpened] = useState<readonly string[]>([]);
-  const [bodies, setBodies] = useState<Record<string, string>>({});
+  const [typed, setTyped] = useState<Record<string, Typed>>({});
+  /** What a save answered, until the screen has been read again. */
+  const [answered, setAnswered] = useState<Record<string, NonNullable<PolicySaveResult['data']>>>({});
+  const [refused, setRefused] = useState<{ readonly kind: string; readonly result: PolicySaveResult } | null>(null);
+  const [versions, setVersions] = useState<Record<string, readonly SavedRevision[]>>({});
   const [error, setError] = useState<string | null>(null);
   const t = useTranslate();
+  const clock = useStoreClock();
+  const refusalText = useRefusalText();
   const [pending, startTransition] = useFormWork(setError);
 
-  const bodyOf = (policy: PolicyDto) => bodies[policy.policyType] ?? policy.body;
-  const base = useMemo(
-    () => Object.fromEntries(policies.map((policy) => [policy.policyType, policy.body])),
-    [policies],
+  const policies = useMemo(
+    () => given.map((policy) => {
+      const now = answered[policy.policyType];
+      if (!now || now.version <= policy.version) return policy;
+      return { ...policy, title: now.title, body: now.body, version: now.version, published: now.body.trim() !== '' };
+    }),
+    [given, answered],
   );
-  const form = useMemo(() => ({ ...base, ...bodies }), [base, bodies]);
-  const { offer } = useDeviceDraft<Record<string, string>>({
+  const bodyOf = (policy: PolicyDto) => typed[policy.policyType]?.text ?? policy.body;
+  const base = useMemo(
+    () => Object.fromEntries(policies.map((policy) => [policy.policyType, typed[policy.policyType]?.over.body ?? policy.body])),
+    [policies, typed],
+  );
+  const form = useMemo(
+    () => ({ ...base, ...Object.fromEntries(Object.entries(typed).map(([kind, { text }]) => [kind, text])) }),
+    [base, typed],
+  );
+  // The same list on every render: the screen always has the same policies.
+  const kinds = given.map(({ policyType }) => policyType).join(' ');
+  const rich = useMemo(() => kinds.split(' '), [kinds]);
+  const { offer, reload } = useDeviceDraft<Record<string, string>>({
     kind: 'policies',
     record: 'all',
     base,
@@ -89,8 +131,12 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
       const policy = policies.find(({ policyType }) => policyType === name);
       return { label: policy ? policyWords(t, policy).title : name, text: wordsOf(value, t) };
     },
+    rich,
     onRestore: (fields) => {
-      setBodies((current) => ({ ...current, ...(fields as Record<string, string>) }));
+      setTyped((current) => policies.reduce(
+        (all, policy) => (policy.policyType in fields ? typedInto(all, policy, fields[policy.policyType]!) : all),
+        current,
+      ));
       const first = policies.find((policy) => policy.policyType in fields);
       if (first) open_(first);
     },
@@ -114,6 +160,7 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
       setOpened((current) =>
         current.includes(policy.policyType) ? current : [...current, policy.policyType],
       );
+      if (policy.version > 0) void readVersions(policy.policyType);
       if (translations[policy.policyType] || !policy.published) return;
 
       const result = await attempt(() => readPolicyTranslations(policy.policyType));
@@ -125,22 +172,47 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
       // refund policy should not be stopped by a satellite table.
     });
 
+  const readVersions = async (kind: string) => {
+    const read = await readPolicyVersions(kind).catch(() => null);
+    if (read) setVersions((current) => ({ ...current, [kind]: read }));
+  };
+
+  /** The policy is now what the server says, and nothing typed is left in it. */
+  const settle = (policy: PolicyDto, saved: PolicySaveResult['data']) => {
+    if (saved) setAnswered((current) => ({ ...current, [policy.policyType]: saved }));
+    // One short now. Read again when the policy is next opened, never offered as it was.
+    setVersions(({ [policy.policyType]: _old, ...others }) => others);
+    setTyped((current) => {
+      const next = { ...current };
+      delete next[policy.policyType];
+      return next;
+    });
+  };
+
+  const restore = (policy: PolicyDto, version: string) =>
+    startTransition(async () => {
+      setError(null);
+      setRefused(null);
+      const result = await restorePolicyVersion(handle, policy.policyType, version);
+      if (!result.ok) return setRefused({ kind: policy.policyType, result });
+      settle(policy, result.data);
+      router.refresh();
+      await readVersions(policy.policyType);
+    });
+
   const save = (policy: PolicyDto) =>
     startTransition(async () => {
       setError(null);
-      const result = await saveLongText(handle, 'policy', policy.policyType, { body: bodyOf(policy) });
-      if (!result.ok) {
-        setError(result.reason ? t(result.reason, result.params) : (result.error ?? t('settings.policies.saveFailed')));
-        return;
-      }
+      setRefused(null);
+      const result = await saveLongText(handle, 'policy', policy.policyType, {
+        version: typed[policy.policyType]?.over.version ?? policy.version,
+        body: bodyOf(policy),
+      });
+      if (!result.ok) return setRefused({ kind: policy.policyType, result });
       // The badge is the server's to say, and only an action's answer brings it along.
       router.refresh();
       setOpen(null);
-      setBodies((current) => {
-        const next = { ...current };
-        delete next[policy.policyType];
-        return next;
-      });
+      settle(policy, result.data);
     });
 
   return (
@@ -166,7 +238,8 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
           {policies.map((policy) => {
             const editing = open === policy.policyType;
             const words = policyWords(t, policy);
-            const changed = bodyOf(policy) !== policy.body;
+            const changed = typed[policy.policyType] !== undefined;
+            const refusal = refused?.kind === policy.policyType ? refused.result : null;
 
             return (
               <BlockStack key={policy.policyType} gap="200">
@@ -212,12 +285,33 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                       value={bodyOf(policy)}
                       disabled={!canManage || pending}
                       onChange={(value) =>
-                        setBodies((current) => ({ ...current, [policy.policyType]: value }))
+                        setTyped((current) => typedInto(current, policy, value))
                       }
                       helpText={t('settings.policies.body.help')}
                       renderImagePicker={({ onSelect, onClose }) => <ImageChooser onSelect={onSelect} onClose={onClose} />}
                       renderVideoPicker={chooseVideo}
                     />
+                    {/* Beside the button that was pressed, and what was typed is still above it. */}
+                    <div role="alert">
+                      {refusal ? (
+                        <Banner
+                          tone={refusal.conflict ? 'warning' : 'critical'}
+                          title={t(refusal.conflict ? 'cms.conflict.title' : 'settings.policies.saveFailed')}
+                        >
+                          <BlockStack gap="200">
+                            <Text as="p">{refusalText(refusal)}</Text>
+                            {refusal.conflict ? (
+                              <>
+                                <Text as="p">{t('cms.conflict.body')}</Text>
+                                <div>
+                                  <Button size="slim" onClick={reload}>{t('page.reload')}</Button>
+                                </div>
+                              </>
+                            ) : null}
+                          </BlockStack>
+                        </Banner>
+                      ) : null}
+                    </div>
                     {canManage ? (
                       <InlineStack gap="200">
                         <Button
@@ -262,6 +356,17 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
                         keep={`policy:${policy.policyType}`}
                         read={() => readPolicyTranslations(policy.policyType)}
                         onRead={(data) => setTranslations((current) => ({ ...current, [policy.policyType]: data }))}
+                      />
+                    ) : null}
+                    {versions[policy.policyType]?.length ? (
+                      <VersionsCard
+                        current={policy}
+                        versions={versions[policy.policyType]!}
+                        note={t('policy.versions.note')}
+                        clock={clock}
+                        pending={pending}
+                        // Not over something typed: that is saved or taken back first.
+                        onRestore={canManage && !changed ? (version) => restore(policy, version) : undefined}
                       />
                     ) : null}
                   </BlockStack>

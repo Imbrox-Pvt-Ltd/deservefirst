@@ -146,18 +146,6 @@ export class SqlIdentityRepository implements IdentityRepository {
   }
 
   /**
-   * Records that an address has been confirmed.
-   *
-   * A TIMESTAMP rather than a boolean, and the column already was one. When
-   * matters: it dates the evidence for a deliverability complaint, and it is
-   * what a re-verification after an address change compares against. A boolean
-   * answers "is it verified" and nothing else.
-   */
-  async markEmailVerified(userId: UserId, at: Date): Promise<void> {
-    await this.table('users').where('id', userId).update({ email_verified_at: at });
-  }
-
-  /**
    * Every store this user can reach. The join is the authorisation boundary at
    * login time — a store not returned here can never be switched into.
    */
@@ -287,32 +275,49 @@ export class SqlIdentityRepository implements IdentityRepository {
     return row?.mfa_secret ?? null;
   }
 
-  async recoveryCodeHashesFor(userId: UserId): Promise<readonly string[]> {
-    const row = await this.table<{ recovery_code_hashes: unknown }>('users')
-      .select('recovery_code_hashes')
-      .where('id', userId)
-      .first();
-    return parseJsonArray(row?.recovery_code_hashes);
-  }
-
   /**
-   * Turns two-factor on or off, secret and flag together.
+   * Turns two-factor on: secret, flag, recovery codes and the code just used.
    *
-   * ONE statement, because the two must never disagree. Enabled with no secret
+   * ONE statement, because they must never disagree. Enabled with no secret
    * locks somebody out of their own account permanently — every code fails and
    * there is nothing to check against — and a secret with the flag off is a
    * credential lying around doing nothing.
    */
-  async setMfa(userId: UserId, input: { enabled: boolean; secret: string | null }): Promise<void> {
-    await this.table('users')
+  async enableMfa(
+    userId: UserId,
+    input: { secret: string; recoveryCodeHashes: readonly string[]; usedStep: number },
+  ): Promise<boolean> {
+    const changed = await this.table('users')
       .where('id', userId)
-      .update({ mfa_enabled: input.enabled ? 1 : 0, mfa_secret: input.secret });
+      .whereCondition(or(isNull(col('mfa_enabled')), compare(col('mfa_enabled'), '=', 0)))
+      .update({
+        mfa_enabled: 1,
+        mfa_secret: input.secret,
+        recovery_code_hashes: JSON.stringify(input.recoveryCodeHashes),
+        mfa_last_step: input.usedStep,
+      });
+    return changed > 0;
   }
 
-  async replaceRecoveryCodes(userId: UserId, hashes: readonly string[]): Promise<void> {
-    await this.table('users')
+  async disableMfa(userId: UserId): Promise<boolean> {
+    const changed = await this.table('users')
       .where('id', userId)
+      .where('mfa_enabled', 1)
+      .update({
+        mfa_enabled: 0,
+        mfa_secret: null,
+        recovery_code_hashes: JSON.stringify([]),
+        mfa_last_step: null,
+      });
+    return changed > 0;
+  }
+
+  async replaceRecoveryCodes(userId: UserId, hashes: readonly string[]): Promise<boolean> {
+    const changed = await this.table('users')
+      .where('id', userId)
+      .where('mfa_enabled', 1)
       .update({ recovery_code_hashes: JSON.stringify(hashes) });
+    return changed > 0;
   }
 
   // --- provisioning ---------------------------------------------------------
@@ -471,7 +476,7 @@ function toStore(row: StoreRow): Store {
   };
 }
 
-function parseJsonArray(value: unknown): string[] {
+export function parseJsonArray(value: unknown): string[] {
   if (Array.isArray(value)) return value.map(String);
   if (typeof value === 'string') {
     try {

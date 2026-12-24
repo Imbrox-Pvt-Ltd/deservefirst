@@ -10,13 +10,16 @@
  */
 
 import {
+  entryTranslationKey,
   isEntryOrder,
+  isTranslatedKind,
   NEW_CONTENT_TYPE,
   publishesPages,
 } from '@deservefirst/contracts';
 
-import { and, as, col, compare, contains, escapeLikeTerm, exactly, isNull, or, type Condition, type Query } from '../../core/query';
-import type { ContentTypeRow, EntrySlice, PublicEntry } from '../domain';
+import { and, as, col, compare, contains, escapeLikeTerm, exactly, isNull, like, or, type Condition, type Query } from '../../core/query';
+import { fieldTypeOf } from '../../modules/content/contracts';
+import { mentions, type ContentTypeRow, type EntrySlice, type PublicEntry } from '../domain';
 import { ENTRY_COLUMNS, LIVE_ENTRY, onUnlessOff, PAGES_OF_TYPE, toEntry, TYPE_OF_ENTRY } from './sql-custom-data';
 
 interface Row extends Record<string, unknown> {}
@@ -96,6 +99,9 @@ export async function entryAt(query: Query, storeId: string, typeId: string, han
   return row ? toPublicEntry(row) : null;
 }
 
+/** Entries of type `d` may be shown in other languages. Null is from before the switch, when everything was on. */
+const TRANSLATED_TYPE = (): Condition => or(isNull(col('d.translatable')), compare(col('d.translatable'), '=', true));
+
 /** The entry somebody reading in one of these languages would call that. */
 export async function entryTranslatedAs(
   query: Query,
@@ -118,8 +124,7 @@ export async function entryTranslatedAs(
       't',
     )
     .whereIn('t.locale', [...locales])
-    // Null is from before the switch, when everything was on.
-    .whereCondition(or(isNull(col('d.translatable')), compare(col('d.translatable'), '=', true)))
+    .whereCondition(TRANSLATED_TYPE())
     .first();
   return row ? toPublicEntry(row) : null;
 }
@@ -130,30 +135,88 @@ export async function savedEntry(query: Query, storeId: string, id: string): Pro
   return row ? toPublicEntry(row) : null;
 }
 
-/** Entries with a page of their own that say this, by name first. */
+/** Entries a search may name: live, of a type whose pages visitors can open. */
+const findableEntries = (query: Query, storeId: string) =>
+  entriesWithType(query)
+    .where('e.store_id', storeId)
+    .whereCondition(LIVE_ENTRY())
+    .whereCondition(PAGES_OF_TYPE('d'))
+    .orderBy('e.display_name', 'ASC')
+    .orderBy('e.id', 'ASC');
+
+/**
+ * Entries that say this in a language the visitor is shown, and whether it is
+ * their name or address that does.
+ *
+ * A translation is stored for as long as the entry is. One of a field that was
+ * taken off the type since, or now holds a number, is not on any page, and so
+ * finds nothing.
+ */
+async function entriesSayingIn(
+  query: Query,
+  storeId: string,
+  terms: string,
+  limit: number,
+  locales: readonly string[],
+): Promise<readonly { readonly entry: PublicEntry; readonly names: boolean }[]> {
+  if (locales.length === 0) return [];
+  const rows = await findableEntries(query, storeId)
+    .select(as(col('t.field'), 'said_in'), as(col('t.value'), 'said'))
+    .join(
+      'metaobject_entries_translations',
+      and(
+        compare(col('t.store_id'), '=', col('e.store_id')),
+        compare(col('t.owner_id'), '=', col('e.id')),
+        compare(col('t.status'), '=', 'published'),
+        or(compare(col('t.field'), '=', 'handle'), like(col('t.field'), `${entryTranslationKey('')}%`)),
+        contains('t.value', escapeLikeTerm(terms)),
+      ),
+      't',
+    )
+    .whereIn('t.locale', [...locales])
+    .whereCondition(TRANSLATED_TYPE())
+    // One row a text, and some of them are left out below.
+    .limit(limit * 8)
+    .get();
+  return rows.flatMap((row) => {
+    const entry = toPublicEntry(row);
+    if (row.said_in === 'handle') return [{ entry, names: true }];
+    const [key, field] = Object.entries(entry.fields).find(([one]) => entryTranslationKey(one) === row.said_in) ?? [];
+    const type = field && fieldTypeOf(field.type);
+    if (!key || !type || !isTranslatedKind(type)) return [];
+    // The statement also finds "strong" in every bold word.
+    if (type === 'rich_text' && !mentions(String(row.said ?? ''), terms)) return [];
+    return [{ entry, names: key === entry.nameKey }];
+  });
+}
+
+/** Entries with a page of their own that say this, by name first, in their own language or in one of these. */
 export async function entriesSaying(
   query: Query,
   storeId: string,
   terms: string,
   limit: number,
+  locales: readonly string[] = [],
 ): Promise<readonly PublicEntry[]> {
-  const matching = (condition: Condition) =>
-    entriesWithType(query)
-      .where('e.store_id', storeId)
-      .whereCondition(LIVE_ENTRY())
-      .whereCondition(PAGES_OF_TYPE('d'))
-      .whereCondition(condition)
-      .orderBy('e.display_name', 'ASC')
-      .orderBy('e.id', 'ASC')
-      .limit(limit)
-      .get();
   const term = escapeLikeTerm(terms);
-  const named = await matching(or(contains('e.display_name', term), contains('e.handle', term)));
-  if (named.length >= limit) return named.map(toPublicEntry);
-  // The words kept beside an entry are plain text, so what matches there is read there.
-  const known = new Set(named.map(({ id }) => String(id)));
-  const said = (await matching(contains('e.search_text', term))).filter(({ id }) => !known.has(String(id)));
-  return [...named, ...said].slice(0, limit).map(toPublicEntry);
+  const matching = async (condition: Condition) =>
+    (await findableEntries(query, storeId).whereCondition(condition).limit(limit).get()).map(toPublicEntry);
+  const [named, translated] = await Promise.all([
+    matching(or(contains('e.display_name', term), contains('e.handle', term))),
+    entriesSayingIn(query, storeId, terms, limit, locales),
+  ]);
+  const found = new Map<string, PublicEntry>();
+  const add = (entries: readonly PublicEntry[]) => {
+    for (const entry of entries) if (!found.has(entry.id)) found.set(entry.id, entry);
+  };
+  add(named);
+  add(translated.filter(({ names }) => names).map(({ entry }) => entry));
+  if (found.size < limit) {
+    // The words kept beside an entry are plain text, so what matches there is read there.
+    add(await matching(contains('e.search_text', term)));
+    add(translated.map(({ entry }) => entry));
+  }
+  return [...found.values()].slice(0, limit);
 }
 
 export async function entriesOf(

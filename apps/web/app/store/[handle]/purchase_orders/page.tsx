@@ -11,7 +11,8 @@ import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
 import { withMerchantDates } from '../../../format-merchant-date';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
-import { currentSession, listQueryFrom } from '../../../../lib/stores';
+import { readerLocale } from '../../../../lib/reader-locale';
+import { listQueryFrom } from '../../../../lib/stores';
 
 const COLUMNS = [
   { field: 'reference', label: 'purchaseOrders.column.reference', defaultVisible: true },
@@ -65,7 +66,7 @@ export default async function PurchaseOrdersPage({
 }) {
   const { handle } = await params;
   const query = listQueryFrom(await searchParams, VIEWS);
-  const locale = (await currentSession())?.locale ?? 'en';
+  const locale = await readerLocale();
 
   try {
     const response = await apiFetch<Record<string, unknown>[]>(

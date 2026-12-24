@@ -19,13 +19,28 @@ import { cookies } from 'next/headers';
 
 import { SESSION_COOKIE } from './auth-entry';
 import { visitorHeaders } from './request-facts';
-import { sendUpload } from './send-upload';
-import { currentSession } from './stores';
+import { AnswerLostError, sendUpload, whenNotKnownWho } from './send-upload';
+import { readSession } from './stores';
+import { uploadOutcomes, type UploadOutcome } from './upload-outcomes';
 
 const API = `${process.env.API_URL ?? 'http://127.0.0.1:4000'}/2026-01`;
 
 function refuse(status: number, code: string, detail: string, reason?: string): Response {
   return Response.json({ data: null, meta: {}, errors: [{ code, detail, reason }] }, { status });
+}
+
+const passedOn = (text: string, status: number): Response =>
+  new Response(text, { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+const lost = (): Response =>
+  refuse(502, 'internal_error', 'It is not known whether the upload was stored.', 'files.upload.notKnown');
+
+const NOT_STORED: UploadOutcome = { state: 'notStored' };
+const person = async (): Promise<string> => (await cookies()).get(SESSION_COOKIE)?.value ?? '';
+
+/** How an upload of this person's ended, when its connection was cut. */
+export async function uploadOutcome(request: Request): Promise<Response> {
+  const id = new URL(request.url).searchParams.get('sent') ?? '';
+  return Response.json(uploadOutcomes.get(await person(), id), { headers: { 'cache-control': 'no-store' } });
 }
 
 /** `path` is the API's, after the version. */
@@ -39,14 +54,35 @@ export async function passUpload(
     return refuse(403, 'forbidden', 'Uploads are sent from the admin.');
   }
 
-  const session = await currentSession();
-  if (!session) return refuse(401, 'unauthenticated', 'Sign in again.', 'files.upload.signedOut');
+  const token = await person();
+  const id = request.headers.get('x-df-upload-id')?.slice(0, 64);
+  const note = (outcome: UploadOutcome) => {
+    if (id && token) uploadOutcomes.set(token, id, outcome);
+  };
+  /** Turned away here: the API was never given the file. */
+  const turnedAway = (answer: Response): Response => {
+    note(NOT_STORED);
+    return answer;
+  };
+  const before = id ? await uploadOutcomes.ended(token, id) : null;
+  if (before?.state === 'answered') return passedOn(before.answer, before.status);
+  if (before?.state === 'notKnown') return lost();
+  // Said first, or a browser that asks early is told to send it a second time.
+  note({ state: 'underWay' });
+  const read = await readSession();
+  if (read.kind === 'failed') {
+    const { status, error } = whenNotKnownWho(read.error);
+    return turnedAway(Response.json({ data: null, meta: {}, errors: [error] }, { status }));
+  }
+  if (read.kind === 'signedOut') {
+    return turnedAway(refuse(401, 'unauthenticated', 'Sign in again.', 'files.upload.signedOut'));
+  }
+  const { session } = read;
   const store = session.stores.find((candidate) => candidate.handle === handle);
   if (!store || store.id !== session.storeId) {
-    return refuse(409, 'conflict', 'Another store is open in this browser.', 'files.upload.otherStore');
+    return turnedAway(refuse(409, 'conflict', 'Another store is open in this browser.', 'files.upload.otherStore'));
   }
 
-  const token = (await cookies()).get(SESSION_COOKIE)?.value ?? '';
   try {
     const answer = await sendUpload(
       `${API}${path}`,
@@ -59,11 +95,13 @@ export async function passUpload(
       },
       request.body,
     );
-    return new Response(answer.text, {
-      status: answer.status,
-      headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-    });
-  } catch {
-    return refuse(502, 'internal_error', 'The upload did not reach the server.', 'files.upload.network');
+    note({ state: 'answered', answer: answer.text, status: answer.status });
+    return passedOn(answer.text, answer.status);
+  } catch (error) {
+    const mayBeStored = error instanceof AnswerLostError;
+    note(mayBeStored ? { state: 'notKnown' } : NOT_STORED);
+    return mayBeStored
+      ? lost()
+      : refuse(502, 'internal_error', 'The upload did not reach the server.', 'files.upload.network');
   }
 }

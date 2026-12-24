@@ -260,6 +260,34 @@ test('image_tag always emits an alt attribute', async () => {
   assert.ok(out.includes('alt='), out);
 });
 
+test('image_tag knows the picture image_url was given: its words, its size and smaller copies', async () => {
+  const image = { src: 'https://cdn.deservefirst.test/files/a.jpg?v=1', alt: 'A "cat"', width: 1000, height: 500 };
+  const tag = (filters) => render(`{{ image | ${filters} }}`, { image });
+  const at = (width) => `https://cdn.deservefirst.test/files/a.jpg?v=1&amp;width=${width}`;
+  assert.equal(
+    await tag('image_url: width: 400 | image_tag'),
+    `<img src="${at(400)}" srcset="${at(352)} 352w, ${at(400)} 400w" width="400" height="200" alt="A &quot;cat&quot;">`,
+  );
+  // Never larger than the file, so neither is what the browser is told.
+  assert.match(await tag('image_url: width: 5000 | image_tag'), /1000w" width="1000" height="500"/);
+  assert.match(await tag("image_url: width: 300, height: 300, crop: 'center' | image_tag"), / width="300" height="300"/);
+  assert.match(await tag('image_url: width: 300, height: 100 | image_tag'), / width="200" height="100"/);
+  // Every copy keeps the shape that was asked for.
+  assert.match(await tag("image_url: width: 400, height: 400, crop: 'center' | image_tag"), /width=352&amp;height=352/);
+  // What a theme says itself stands, and nil takes it away.
+  assert.match(await tag("image_url: width: 400 | image_tag: alt: '', width: 50, widths: '100, 200, 2000'"), /200w" width="50" alt="">$/);
+  assert.equal(await tag('image_url: width: 400 | image_tag: srcset: nil, width: nil, height: nil, alt: nil'), `<img src="${at(400)}" alt="">`);
+  assert.match(await tag("img_url: '400x' | image_tag"), / width="400" height="200" alt="A/);
+});
+
+test('a picture without a size gives no size, and one page does not know the pictures of another', async () => {
+  const image = { src: 'https://cdn.deservefirst.test/files/a.svg', alt: 'Logo', width: null, height: null };
+  const shown = '<img src="https://cdn.deservefirst.test/files/a.svg?width=40" alt="';
+  assert.equal(await render('{{ image | image_url: width: 40 | image_tag }}', { image }), `${shown}Logo">`);
+  const other = createThemeEngine(defaultContext());
+  assert.equal(await other.render("{{ 'https://cdn.deservefirst.test/files/a.svg?width=40' | image_tag }}", {}), `${shown}">`);
+});
+
 test('image_tag will not emit an event handler a theme asked for', async () => {
   const out = await render(`{{ 'https://x.test/a.jpg' | image_tag: onload: 'steal()' }}`);
   assert.ok(!out.includes('onload'), out);

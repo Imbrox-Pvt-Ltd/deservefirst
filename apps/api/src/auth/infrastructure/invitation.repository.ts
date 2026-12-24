@@ -30,6 +30,7 @@ import {
   scalar,
 } from '../../core/query';
 import type { RoleSummary } from '../application/role-service';
+import { presetOf } from '../domain/store-access';
 import type { VerificationToken } from '../domain/verification';
 
 export class SqlInvitationRepository {
@@ -98,19 +99,6 @@ export class SqlInvitationRepository {
     return name === '' ? String(row.email ?? '') : name;
   }
 
-  /**
-   * Whether this account can already sign in.
-   *
-   * An invited row has an address and nothing else, which is what makes
-   * set-password-on-accept necessary; a colleague joining a second organisation
-   * already has one and must not be asked to choose again.
-   */
-  async hasPassword(userId: string): Promise<boolean> {
-    const row = await this.table('users').select('password_hash').where('id', userId).first();
-    const hash = row?.password_hash;
-    return typeof hash === 'string' && hash.trim() !== '';
-  }
-
   async localeOf(userId: string): Promise<string | null> {
     const row = await this.table('users').select('locale').where('id', userId).first();
     return row?.locale ? String(row.locale) : null;
@@ -140,6 +128,7 @@ export class SqlInvitationRepository {
       .select(
         col('r.id'),
         col('r.name'),
+        col('r.handle'),
         col('r.description'),
         col('r.permissions'),
         col('r.system'),
@@ -173,6 +162,7 @@ export class SqlInvitationRepository {
         permissions: Array.isArray(parsed) ? parsed.map((entry) => String(entry)) : [],
         system: Number(row.system ?? 0) === 1,
         memberCount: Number(row.member_count ?? 0),
+        preset: presetOf(row.handle, name),
       });
     }
     return roles;

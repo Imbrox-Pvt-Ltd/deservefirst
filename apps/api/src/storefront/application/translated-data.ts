@@ -31,7 +31,7 @@
  */
 
 import { resolveLocaleChain, resolveTranslation } from '../../core/entity-toolkit/translations';
-import { entryPath, entryTranslationKey, isTranslatedKind, translatedValue, translationSource } from '@deservefirst/contracts';
+import { entryPath, entryTranslationKey, fieldNameTranslationKey, isTranslatedKind, translatedValue, translationSource } from '@deservefirst/contracts';
 import type { TranslationRecord } from '../../core/entity-toolkit/translations';
 import type {
   ArticleRow,
@@ -277,11 +277,17 @@ export function translatedData(
     entry && ((await translateEntries([entry]))[0] ?? entry);
 
   const translateType = async (type: ContentTypeRow | null): Promise<ContentTypeRow | null> => {
-    if (!type || type.settings.listTitle === null || !data.translationsOfEntity) return type;
+    if (!type?.settings.translatable || !data.translationsOfEntity) return type;
     const held = (await data.translationsOfEntity('metaobject_definitions_translations', [type.id], chain)).map(asRecord);
     if (held.length === 0) return type;
-    const listTitle = resolveTranslation(held, 'listTitle', chain, type.settings.listTitle).value;
-    return { ...type, settings: { ...type.settings, listTitle } };
+    const say = (field: string, source: string) => resolveTranslation(held, field, chain, source).value;
+    const { listTitle } = type.settings;
+    return {
+      ...type,
+      name: say('name', type.name),
+      fields: type.fields.map((field) => ({ ...field, name: say(fieldNameTranslationKey(field.key), field.name) })),
+      settings: { ...type.settings, listTitle: listTitle === null ? null : say('listTitle', listTitle) },
+    };
   };
 
   return {

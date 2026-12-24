@@ -47,6 +47,7 @@ import { ConfirmDelete } from './content/ConfirmDelete';
 import { ImageChooser } from './content/ImageChooser';
 import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
 import { SearchListingCard } from './content/SearchListingCard';
+import { StoredPicture } from './content/StoredPicture';
 import { TagsField } from './content/TagsField';
 import { TemplateCard } from './content/TemplateCard';
 import { VersionsCard } from './content/VersionsCard';
@@ -197,7 +198,7 @@ export function BlogPostEditor({
     image: ({ alt, url }: PostImage) => [alt, url].filter(Boolean).join(' '),
     visibility: (value) => visibilityWords(value, t),
   }));
-  const { offer, held } = useDeviceDraft<Record<string, unknown>>({
+  const { offer, reload, held } = useDeviceDraft<Record<string, unknown>>({
     kind: 'post',
     record: record?.id ?? null,
     ...kept,
@@ -259,7 +260,7 @@ export function BlogPostEditor({
         record ? { id: record.id, version: record.version } : null,
         patch,
         Object.keys(extra).length > 0 ? extra : null,
-      ));
+      ), !record);
       if (result.data) setRecord(result.data);
       if (!result.ok || !result.data) return setRefusal(result);
 
@@ -294,7 +295,7 @@ export function BlogPostEditor({
   const duplicate = () =>
     leave(() =>
       startTransition(async () => {
-        const result = await attempt(() => duplicatePost(record!.id));
+        const result = await attempt(() => duplicatePost(record!.id), true);
         if (!result.ok || !result.data) return setRefusal({ ...result, again: duplicate });
         contentWasEdited();
         router.push(storePaths.article(handle, result.data.id));
@@ -325,7 +326,7 @@ export function BlogPostEditor({
     startTransition(async () => {
       const title = (newBlog ?? '').trim();
       if (title === '') return setBlogProblem(t('cms.title.required'));
-      const result = await attempt(() => saveBlog(handle, null, { title }, null));
+      const result = await attempt(() => saveBlog(handle, null, { title }, null), true);
       if (!result.ok || !result.data) return setBlogProblem(refusalText(result));
       setBlogs([...blogs, result.data]);
       set({ blogId: result.data.id });
@@ -401,11 +402,7 @@ export function BlogPostEditor({
         locked={rights.locked}
         onSave={save}
         onDiscard={discard}
-        onReload={() => {
-          // Put back first: they were just told, and pressed Reload.
-          setForm(base);
-          setTimeout(() => window.location.reload());
-        }}
+        onReload={reload}
       >
         {offer}
         <DraftOffersPlace />
@@ -534,11 +531,9 @@ export function BlogPostEditor({
                   </Text>
                   {form.image ? (
                     <>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
+                      <StoredPicture
                         src={form.image.url}
                         alt={form.image.alt}
-                        data-featured-image
                         style={{ width: '100%', maxHeight: 220, objectFit: 'contain', borderRadius: 8 }}
                       />
                       <TextField

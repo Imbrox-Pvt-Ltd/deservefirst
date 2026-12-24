@@ -67,7 +67,7 @@
     "button_label": "Texte du bouton",
     "image": "Image",
     "image_alt": "Texte alternatif de l’image",
-    "image_alt_info": "Décrit l’image aux personnes qui ne peuvent pas la voir.",
+    "image_alt_info": "Décrit l’image aux personnes qui ne peuvent pas la voir. Vide, le texte alternatif du fichier est utilisé.",
     "image_position": "Position de l’image",
     "blog": "Blog",
     "lead_article": "Article principal",

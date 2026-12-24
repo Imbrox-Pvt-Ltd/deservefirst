@@ -11,26 +11,13 @@
  * Layer: web/lib (server).
  */
 
-import { cache } from 'react';
-
 import { usableTimeZone } from '@deservefirst/contracts';
 
 import type { StoreClock } from './content-admin';
-import { readSession, type SessionSummary } from './stores';
-
-/** Asked by the clock and by the rights: one read per screen. */
-const read = cache(() => readSession());
-
-/** Null when nobody is signed in, and when nobody could say. */
-export async function screenSession(): Promise<SessionSummary | null> {
-  const answer = await read();
-  return answer.kind === 'session' ? answer.session : null;
-}
+import { currentSession } from './stores';
 
 export async function storeClock(): Promise<StoreClock> {
-  const answer = await read();
-  if (answer.kind === 'failed') throw answer.error;
-  const session = answer.kind === 'session' ? answer.session : null;
+  const session = await currentSession();
   const store = session?.stores.find((entry) => entry.id === session.storeId);
   if (!store?.timeZone) throw new Error('The time zone of the open store is not known.');
   return { timeZone: usableTimeZone(store.timeZone), locale: session?.locale ?? 'en' };

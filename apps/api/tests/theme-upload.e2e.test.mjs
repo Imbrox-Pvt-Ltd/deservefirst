@@ -115,4 +115,16 @@ describe('a theme sent as a file', { skip: OWN_API_WANTED ? false : `set ${OWN_A
   test('something that is not an archive is refused', async () => {
     assert.equal((await send(Buffer.from('not a zip'))).status, 422);
   });
+
+  test('a theme with a syntax error is refused by file, line and reason, for a reader in any language', async () => {
+    const before = await count();
+    const sent = await send(await writeZip([...theme(), { path: 'sections/mine.liquid', contents: Buffer.from('<p>One</p>\n{% if x %}') }]));
+    assert.equal(sent.status, 422);
+    assert.equal(sent.errors[0].reason, 'themes.error.install.will-not-run');
+    const { pointer, reason, params, detail } = sent.errors[1];
+    assert.deepEqual({ pointer, reason, params, detail }, {
+      pointer: 'sections/mine.liquid:2', reason: 'themes.problem.notClosed', params: { tag: '{% if x %}' }, detail: '{% if x %} is never closed',
+    });
+    assert.equal(await count(), before);
+  });
 });

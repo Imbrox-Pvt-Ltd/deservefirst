@@ -68,6 +68,7 @@ export type ThemeCheckJob = {
       readonly kind: 'publish-check';
       readonly files: readonly { readonly path: string; readonly contents: string }[];
       readonly theme: { readonly id: string; readonly versionRef: string };
+      readonly whole: boolean;
     }
 );
 
@@ -88,7 +89,7 @@ export type RenderOutcome<T = StorefrontResponse> =
 
 /** The threads. Null from `render` means there are none, so render here. */
 export interface RenderThreads {
-  render(job: RenderJob): Promise<RenderOutcome> | null;
+  render(job: RenderJob, gone?: AbortSignal): Promise<RenderOutcome> | null;
 }
 
 /** Told what a render is doing, on the thread that does it. */
@@ -119,7 +120,14 @@ export class RenderIsolation {
     return this.guard.problemsOf(storeId);
   }
 
-  /** The store's content changed, so an older page may show what was withdrawn. */
+  /**
+   * The store's content changed, so an older page may show what was withdrawn.
+   *
+   * Every page, though a crowd that arrives now would be served faster by the
+   * old ones. Whether a page itself is still public can be asked; whether its
+   * lists and menus still name something hidden or deleted since cannot, unless
+   * each page records all it shows. What is withdrawn must disappear at once.
+   */
   forgetPages(storeId: string): Promise<void> {
     return this.lastGood.invalidateStore(storeId);
   }
@@ -138,7 +146,9 @@ export class RenderIsolation {
     // where nobody looks rather than under what came after it.
     const generation = this.generationOf(job);
     const since = Date.now();
-    const pending = this.threads.render(job);
+    // The signal stays here: a job is plain data, and only the queue asks for it.
+    const { gone, ...input } = job.input;
+    const pending = this.threads.render({ ...job, input }, gone);
     if (pending === null) return null;
     const outcome = await pending;
 
@@ -147,7 +157,10 @@ export class RenderIsolation {
       await this.keep(job, outcome.response, generation, since);
       return outcome.response;
     }
-    if (outcome.kind === 'busy') return this.refuse(job, context, null, 5);
+    if (outcome.kind === 'busy') {
+      if (gone?.aborted) return { status: 503, headers: { 'cache-control': 'no-store' }, body: '', cacheKey: null };
+      return this.refuse(job, context, null, 5);
+    }
 
     const problem = {
       storeId: job.storeId,

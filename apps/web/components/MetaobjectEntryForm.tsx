@@ -161,7 +161,7 @@ export function MetaobjectEntryForm({
     [definition.fields],
   );
   const tellPart = tellForm<EntryForm>(t, LABELS, { visibility: (value) => visibilityWords(value, t) });
-  const { offer, held } = useDeviceDraft<Record<string, unknown>>({
+  const { offer, reload, held } = useDeviceDraft<Record<string, unknown>>({
     kind: 'entry',
     // A new entry has no id, and its text is only right for its own type.
     record: record?.id ?? `new ${definition.id}`,
@@ -353,11 +353,7 @@ export function MetaobjectEntryForm({
         // What shows this entry loses it, so whoever hides it is told where that is.
         onSave={live && form.visibility.state === 'hidden' && usedIn?.length !== 0 ? () => setHiding(true) : save}
         onDiscard={discard}
-        onReload={() => {
-          // Put back first: they were just told, and pressed Reload.
-          setForm(base);
-          setTimeout(() => window.location.reload());
-        }}
+        onReload={reload}
       >
         {offer}
         <DraftOffersPlace />

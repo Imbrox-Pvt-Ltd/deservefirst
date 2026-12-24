@@ -28,6 +28,7 @@ import {
   formatFindings,
   hasBlockingFinding,
   lintTemplate,
+  placeOf,
   readThemePackage,
   schemaProblemsInTheme,
   themeNameFrom,
@@ -39,6 +40,8 @@ import {
 } from '../domain';
 import type { ThemeVersionStore } from './publish-service';
 import type { ThemeChecks } from './theme-checks';
+import { THEME_NAME_LIMIT } from './theme-library';
+import { isRead, themeProblems } from './theme-syntax';
 
 export interface InstalledTheme {
   readonly themeId: string;
@@ -71,12 +74,24 @@ export class ThemeInstallError extends Error {
 }
 
 export interface ThemeInstallRepository {
+  /** The store's themes, for the names that are taken. */
+  all(): Promise<readonly { readonly name: string }[]>;
   /** Records the installed theme. Always unpublished — see below. */
   create(input: {
     readonly id: string;
     readonly name: string;
     readonly versionRef: string;
   }): Promise<void>;
+}
+
+/** `Folio`, or `Folio 2` where there is one: a theme brings its own name, and two alike cannot be told apart. */
+function freeName(wanted: string, taken: readonly string[]): string {
+  const used = new Set(taken.map((name) => name.toLowerCase()));
+  let name = wanted;
+  for (let count = 2; used.has(name.toLowerCase()); count += 1) {
+    name = `${wanted.slice(0, THEME_NAME_LIMIT - ` ${count}`.length).trimEnd()} ${count}`;
+  }
+  return name;
 }
 
 export class ThemeInstallService {
@@ -105,7 +120,7 @@ export class ThemeInstallService {
      * publishing — a merchant installing a theme to look at it must not find
      * they have replaced the storefront their customers are on.
      */
-    const themeName = name?.trim() || read.name;
+    const themeName = freeName(name?.trim() || read.name, (await this.themes.all()).map((theme) => theme.name));
     await this.themes.create({ id: themeId, name: themeName, versionRef });
 
     return { themeId, name: themeName, versionRef, fileCount: files.length, warnings };
@@ -209,6 +224,11 @@ export class ThemeInstallService {
    * Schema errors refuse, like a lint error. **B82-044**: until this ran,
    * `assertSchemaValid` had no production caller and a theme with a nameless
    * section or a `<script>` wrapper installed as though it were fine.
+   *
+   * A file nobody can read refuses as well, as the reference product refuses to
+   * save one: its section would vanish from the page without a word. A filter or
+   * a tag this platform does not have, and a snippet that is not in the theme,
+   * are told and let through, since the rest of a theme from elsewhere still works.
    */
   check(
     files: readonly PackagedFile[],
@@ -246,10 +266,40 @@ export class ThemeInstallService {
       );
     }
 
-    const findings = liquid.flatMap((file) => {
-      entering(file.path);
-      return lintTemplate(file.path, file.contents);
-    });
+    const read = files.filter((file) => isRead(file.path));
+    const problems = themeProblems(read.map(({ path, contents }) => ({ path, contents: String(contents) })), entering);
+    const unreadable = problems.filter(({ kind }) => kind === 'syntax');
+    if (unreadable.length > 0) {
+      throw new ThemeInstallError(
+        'will-not-run',
+        `This theme has ${unreadable.length} file${unreadable.length === 1 ? '' : 's'} that cannot be read, ` +
+          'and what they show would be missing from its pages.',
+        unreadable.map((problem) => ({
+          path: placeOf(problem),
+          reason: problem.reason,
+          suggestion: '',
+          key: problem.key,
+          params: problem.params,
+        })),
+      );
+    }
+
+    const findings: TemplateFinding[] = [
+      ...problems.map((problem) => ({
+        file: problem.file,
+        line: problem.line ?? 1,
+        rule: 'unsupported-name',
+        severity: 'warning' as const,
+        message: `Shows nothing: ${problem.reason}.`,
+        suggestion: 'Remove it, or do without the part that uses it.',
+        key: problem.key,
+        params: problem.params,
+      })),
+      ...liquid.flatMap((file) => {
+        entering(file.path);
+        return lintTemplate(file.path, file.contents);
+      }),
+    ];
 
     const schemaProblems = schemaProblemsInTheme(files);
     if (schemaProblems.length > 0) {

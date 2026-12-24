@@ -278,3 +278,93 @@ test('with commerce off, neither theme names a cart, a product or a collection o
     }
   }
 });
+
+test('Folio closes its menu on a phone before anything is painted', async () => {
+  const { html } = await siteOn('blog-theme').get('/');
+  const [, script] = /<\/details>\s*<script[^>]*>([\s\S]*?)<\/script>\s*<ul class="site-header__tools"/.exec(html) ?? [];
+  assert.ok(script, 'nothing closes the menu until the theme’s own file has arrived');
+  for (const wide of [false, true]) {
+    const nav = { open: true, setAttribute(name) { this[name] = true; } };
+    new Function('document', 'matchMedia', script)({ currentScript: { previousElementSibling: nav } }, () => ({ matches: wide }));
+    assert.deepEqual([nav.open, nav['data-ready']], [wide, true]);
+  }
+  // Hidden only once closed: with no scripts the menu is there to use.
+  assert.doesNotMatch(readFileSync(join(THEMES, 'blog-theme/assets/theme.css'), 'utf8'), /scripting: enabled/);
+});
+
+test('the starter offers its languages and policies in the footer, where there are any', async () => {
+  const policies = async () => ({ privacy: { title: 'Privacy', body: '<p>None kept.</p>', url: '/policies/privacy-policy', handle: 'privacy-policy' } });
+  const { get, store } = siteOn('seed-theme', { data: { policies } });
+  const { html } = await get('/fr/blogs/news');
+  const footer = html.slice(html.indexOf('<footer'));
+  assert.match(footer, /<label for="language">Langue<\/label>[\s\S]*<option value="fr" lang="fr" selected>français<\/option>[\s\S]*Changer de langue<\/button>/);
+  assert.match(footer, /href="[^"]*\/policies\/privacy-policy"/);
+  store.closed = true;
+  assert.doesNotMatch((await get('/')).html, /id="language"|policies\//, 'a closed site offers neither');
+  const plain = (await siteOn('seed-theme', { shop: { enabledLocales: ['en'] } }).get('/')).html;
+  assert.doesNotMatch(plain, /id="language"|policies\//);
+});
+
+test('the starter leads to the answer of a form, and to the field that is wrong', async () => {
+  const { get, post } = siteOn('seed-theme');
+  const first = (await get('/pages/contact')).html;
+  assert.match(first, /Name <span class="optional">\(optional\)<\/span>/);
+  assert.doesNotMatch(first, /aria-invalid|contact-answer/);
+  const { html } = await post('/contact', { form_type: 'contact', email: 'nope', body: 'Hello', return_to: '/pages/contact' });
+  assert.match(html, /id="contact-answer" role="alert" tabindex="-1"/);
+  assert.match(html, /getElementById\('contact-answer'\)\.focus/);
+  assert.match(html, /<input[^>]*type="email"[^>]*aria-invalid="true" aria-describedby="contact-answer"/);
+  assert.equal(html.match(/aria-invalid/g).length, 1, 'only the wrong one');
+  const comment = (await post('/fr/blogs/news/december-15/comments', {
+    form_type: 'new_comment', 'comment[author]': 'Ana', 'comment[email]': 'ana@example.com', 'comment[body]': '',
+  })).html;
+  assert.match(comment, /id="comment-answer" role="alert"/);
+  assert.match(comment, /<textarea[^>]*aria-invalid="true" aria-describedby="comment-answer"/);
+});
+
+test('the starter answers a comment in its own words when a site keeps an older copy of the messages', async () => {
+  const older = readFileSync(join(THEMES, 'tests/fixtures/starter-shipped/snippets/form-messages.liquid'), 'utf8');
+  const own = Object.create(themeSource('seed-theme'), {});
+  // Not the engine kept for the theme as it is shipped.
+  own.reuseKey = undefined;
+  own.read = async (path) =>
+    path === 'snippets/form-messages.liquid' ? `${older}<p>Mine</p>` : themeSource('seed-theme').read(path);
+  const { get, post } = siteOn(own);
+  const said = (html, id) => new RegExp(`<div[^>]*id="${id}"[^>]*>([\\s\\S]*?)</div>`).exec(html)?.[1].replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  const send = (body) => post('/blogs/news/december-15/comments', {
+    form_type: 'new_comment', 'comment[author]': 'Ana', 'comment[email]': 'ana@example.com', 'comment[body]': body,
+  });
+  const words = JSON.parse(readFileSync(join(THEMES, 'seed-theme/locales/en.default.json'), 'utf8'));
+  const posted = (await get('/blogs/news/december-15', 'posted=commented')).html;
+  assert.equal(said(posted, 'comment-answer'), words.blogs.comments.success);
+  assert.ok(!posted.includes(words.contact.success));
+  const refused = (await send('')).html;
+  assert.match(refused, /aria-describedby="comment-answer"/);
+  assert.match(said(refused, 'comment-answer'), /Write a comment/);
+  assert.equal(refused.match(/id="comment-answer"/g).length, 1);
+
+  const contact = (await post('/contact', { form_type: 'contact', email: 'nope', body: 'Hello', return_to: '/pages/contact' })).html;
+  assert.match(contact, /aria-describedby="contact-answer"/);
+  assert.equal(said(contact, 'contact-answer'), `${words.contact.errors.email} Mine`, 'their own copy is shown, with the words it asks for');
+});
+
+test('Folio says which field of a form is wrong, and only that one', async () => {
+  const { get, post } = siteOn('blog-theme');
+  const marked = (html) => [...html.matchAll(/<(?:input|textarea)[^>]*\bname="([^"]+)"[^>]*aria-invalid="true" aria-describedby="([^"]+)"/g)].map(([, name, by]) => [name, new RegExp(`id="${by}" role="alert"`).test(html)]);
+  assert.doesNotMatch((await get('/pages/contact')).html, /aria-invalid/);
+  const contact = (form) => post('/contact', { form_type: 'contact', return_to: '/pages/contact', ...form });
+  assert.deepEqual(marked((await contact({ email: 'nope', body: 'Hello' })).html), [['email', true]]);
+  assert.deepEqual(marked((await contact({ email: 'a@b.test', body: ' ' })).html), [['body', true]]);
+  assert.doesNotMatch((await contact({ email: 'a@b.test', body: 'x', form_type: 'other' })).html, /aria-invalid/);
+  const own = Object.create(themeSource('blog-theme'), {});
+  own.read = async (path) =>
+    path === 'templates/index.json'
+      ? JSON.stringify({ sections: { list: { type: 'newsletter', settings: {} } }, order: ['list'] })
+      : themeSource('blog-theme').read(path);
+  const letter = await siteOn(own).post('/contact', { form_type: 'customer', email: 'nope', body: 'Please', return_to: '/' });
+  assert.deepEqual(marked(letter.html), [['email', true]]);
+  const comment = await post('/fr/blogs/news/december-15/comments', {
+    form_type: 'new_comment', 'comment[author]': '', 'comment[email]': 'nope', 'comment[body]': 'Bien',
+  });
+  assert.deepEqual(marked(comment.html), [['comment[author]', true], ['comment[email]', true]]);
+});

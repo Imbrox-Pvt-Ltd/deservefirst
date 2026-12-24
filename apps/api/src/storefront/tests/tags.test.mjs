@@ -91,13 +91,13 @@ test('paginate takes the page from the request, not the template', async () => {
   assert.equal(out, '3 first=P25');
 });
 
-test('a page number past the end renders the last page, not an empty one', async () => {
+test('a page number past the end shows nothing, and every link leads to a page that is there', async () => {
   const out = await render(
-    `{% paginate products by 12 %}{{ paginate.current_page }} shown={{ products | size }}{% endpaginate %}`,
+    `{% paginate products by 12 %}{{ paginate.current_page }} shown={{ products | size }} {{ paginate.previous.url }} [{{ paginate.next.url }}]{% for part in paginate.parts %} {{ part.url }}{% endfor %}{% endpaginate %}`,
     { products, request: { page: 9999, path: '/collections/all' } },
   );
-  // 47 items at 12 a page is 4 pages, the last holding 11.
-  assert.equal(out, '4 shown=11');
+  // 47 items at 12 a page is 4 pages.
+  assert.equal(out, '9999 shown=0 /collections/all?page=4 [] /collections/all  /collections/all?page=4');
 });
 
 test('the paginated variable leaves scope at the closing tag', async () => {

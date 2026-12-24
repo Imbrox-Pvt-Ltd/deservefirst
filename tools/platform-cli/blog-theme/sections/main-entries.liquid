@@ -11,7 +11,7 @@
     {%- if content_type.entries.size > 0 %}
       {% render 'entry-list', entries: content_type.entries, type: content_type, look: section.settings.look, heading: 'h2', image_field: section.settings.image_field, text_field: section.settings.text_field, detail_fields: section.settings.detail_fields %}
     {%- else %}
-      <p class="empty">{{ 'entries.empty' | t }}</p>
+      {% unless paginate.current_page > paginate.pages %}<p class="empty">{{ 'entries.empty' | t }}</p>{% endunless %}
     {%- endif %}
     {% render 'pagination', paginate: paginate %}
   {% endpaginate %}

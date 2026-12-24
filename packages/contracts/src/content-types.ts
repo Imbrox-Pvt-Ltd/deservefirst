@@ -101,6 +101,9 @@ export const entryFieldKey = (contentTypeId: string, key: string): string => `${
  */
 export const entryTranslationKey = (key: string): string => `values.${key}`;
 
+/** What the name of a content type's field is translated under, beside the type's own `name`. */
+export const fieldNameTranslationKey = (key: string): string => `fields.${key}`;
+
 /** The kinds of field that hold words. A number or a date is the same in every language. */
 const TRANSLATED_KINDS: readonly string[] = ['single_line_text', 'multi_line_text', 'rich_text', 'list.single_line_text'];
 export const isTranslatedKind = (type: string): boolean => TRANSLATED_KINDS.includes(type);

@@ -12,11 +12,8 @@
 import type { OrganizationId, PartnerId, StoreId, UserId } from '@deservefirst/contracts';
 
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
-import type {
-  Partner,
-  PartnerStaff,
-  PartnerStoreLink,
-} from '../domain/partner';
+import { asOwned, type Partner, type PartnerStaff, type PartnerStoreLink } from '../domain/partner';
+import { SYSTEM_ROLES } from '../domain/permissions';
 
 interface PartnerRow extends Record<string, unknown> {
   id: string;
@@ -47,6 +44,8 @@ interface LinkRow extends Record<string, unknown> {
   requested_at: Date;
   decided_at: Date | null;
   revoked_reason: string | null;
+  /** Only where links are listed. */
+  owned?: unknown;
 }
 
 function toPartner(row: PartnerRow): Partner {
@@ -85,7 +84,7 @@ function toList(value: unknown): readonly string[] {
 }
 
 function toLink(row: LinkRow): PartnerStoreLink {
-  return {
+  const link: PartnerStoreLink = {
     id: row.id,
     storeId: row.store_id as StoreId,
     status: row.status as PartnerStoreLink['status'],
@@ -96,9 +95,10 @@ function toLink(row: LinkRow): PartnerStoreLink {
     decidedAt: row.decided_at,
     revokedReason: row.revoked_reason,
   };
+  return Number(row.owned ?? 0) > 0 ? asOwned(link) : link;
 }
 
-import { add, as, col, compare, now, star, type Query } from '../../core/query';
+import { add, as, col, compare, count, now, scalar, star, type Query } from '../../core/query';
 
 async function organizationOn(query: Query, id: PartnerId): Promise<OrganizationId | null> {
   const row = await query
@@ -120,6 +120,25 @@ export class SqlPartnerRepository {
    * adapter's now: `update()` reports what it changed on either engine.
    */
   constructor(private readonly query: Query) {}
+
+  /** Whether the owner of partner `p` owns the organisation that store `s` is in. */
+  private owned() {
+    const owner = SYSTEM_ROLES.find((role) => role.key === 'owner')!;
+    return as(
+      scalar(
+        this.query
+          .table('role_assignments', { scope: 'none', alias: 'ra' })
+          .select(count())
+          .join('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
+          .whereCondition(compare(col('ra.organization_id'), '=', col('s.organization_id')))
+          .whereCondition(compare(col('ra.user_id'), '=', col('p.owner_user_id')))
+          .whereNull('ra.store_id')
+          .where('r.system', true)
+          .where('r.name', owner.name),
+      ),
+      'owned',
+    );
+  }
 
   async findById(id: PartnerId): Promise<Partner | null> {
     const row = await this.query
@@ -305,7 +324,8 @@ export class SqlPartnerRepository {
         'partner_store_links',
         { scope: 'none', alias: 'l' },
       )
-      .select(star('l'), as(col('s.name'), 'store_name'), as(col('s.handle'), 'store_handle'))
+      .select(star('l'), as(col('s.name'), 'store_name'), as(col('s.handle'), 'store_handle'), this.owned())
+      .join('partners', compare(col('p.id'), '=', col('l.partner_id')), 'p')
       .leftJoin('stores', compare(col('s.id'), '=', col('l.store_id')), 's')
       .where('l.partner_id', partnerId)
       .whereNull('l.deleted_at')
@@ -353,8 +373,9 @@ export class SqlPartnerRepository {
         scope: 'none',
         alias: 'l',
       })
-      .select(star('l'), as(col('p.name'), 'partner_name'))
+      .select(star('l'), as(col('p.name'), 'partner_name'), this.owned())
       .join('partners', compare(col('p.id'), '=', col('l.partner_id')), 'p')
+      .join('stores', compare(col('s.id'), '=', col('l.store_id')), 's')
       .where('l.store_id', storeId)
       .whereNull('l.deleted_at')
       .orderBy('l.requested_at', 'DESC')
@@ -403,10 +424,13 @@ export class SqlPartnerRepository {
     ]);
   }
 
-  async saveLink(link: PartnerStoreLink): Promise<void> {
-    await this.query
+  async saveLink(link: PartnerStoreLink, from: PartnerStoreLink['status']): Promise<boolean> {
+    const changed = await this.query
       .table('partner_store_links', { scope: 'none' })
       .where('id', link.id)
+      // What was decided was decided about this state. Without it a transfer
+      // that read an active link could undo the owner's refusal.
+      .where('status', from)
       .update({
         status: link.status,
         access_level: link.accessLevel,
@@ -416,5 +440,6 @@ export class SqlPartnerRepository {
         decided_at: link.decidedAt,
         revoked_reason: link.revokedReason,
       });
+    return changed > 0;
   }
 }

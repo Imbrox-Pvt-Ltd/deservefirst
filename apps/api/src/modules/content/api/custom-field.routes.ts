@@ -5,7 +5,8 @@
  * Reading them needs no more than reading content does, because the editors
  * show them to everybody who opens one. Changing them is the content-type
  * permission: a field is structure, and structure outlives the post it was
- * thought of for.
+ * thought of for. Changing what readers have of one takes the right to publish
+ * as well, which the service asks of the records that fill it.
  * Layer: api.
  */
 
@@ -18,6 +19,7 @@ import {
   type FieldOwner,
 } from '@deservefirst/contracts';
 
+import { publishRight } from '../../../core/entity-toolkit';
 import type { RouteDefinition, RouteRequest } from '../../../core/http/controller';
 import type { CustomFieldService, MetaobjectService, RecordFields, RecordKind, RecordLabel } from '../application';
 import { ContentInvariantError } from '../domain';
@@ -129,7 +131,7 @@ export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefi
           contentTypeId: words(body.contentTypeId) || null,
           onStorefront: yesNo(body, 'onStorefront') ?? true,
           ...switchesIn(body),
-        });
+        }, publishRight(request.context));
       },
     },
     {
@@ -140,12 +142,32 @@ export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefi
       handle: async (request) => fields.hidden(ownerFrom(request.params.owner)),
     },
     {
+      /** Which fields live or scheduled records fill, so that a screen can say who may change them. */
+      method: 'GET',
+      path: '/field-reach/:owner',
+      permission: 'content.definitions.manage',
+      handle: async (request) => fields.reaches(ownerFrom(request.params.owner)),
+    },
+    {
+      /** What was destroyed for good: the field, how many records, who and when. */
+      method: 'GET',
+      path: '/field-erasures/:owner',
+      permission: 'content.definitions.manage',
+      handle: async (request) => fields.erasures(ownerFrom(request.params.owner)),
+    },
+    {
+      method: 'GET',
+      path: '/metaobject-definitions/:id/field-erasures',
+      permission: 'content.types.manage',
+      handle: async (request) => metaobjects.fieldErasures(request.params.id!),
+    },
+    {
       /** `records` is how many the person was told would lose theirs. */
       method: 'DELETE',
       path: '/hidden-fields/:owner/:id',
       permission: 'content.definitions.manage',
       handle: async (request) => {
-        await fields.eraseHidden(ownerFrom(request.params.owner), request.params.id!, seenCount(request, 'records'));
+        await fields.eraseHidden(ownerFrom(request.params.owner), request.params.id!, seenCount(request, 'records'), publishRight(request.context));
         return { deleted: true };
       },
     },
@@ -188,7 +210,7 @@ export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefi
           description: body.description === undefined ? undefined : words(body.description) || null,
           onStorefront: yesNo(body, 'onStorefront'),
           ...switchesIn(body),
-        });
+        }, publishRight(request.context));
       },
     },
     {
@@ -196,7 +218,7 @@ export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefi
       path: '/field-definitions/:id',
       permission: 'content.definitions.manage',
       handle: async (request) => {
-        await fields.delete(request.params.id!);
+        await fields.delete(request.params.id!, publishRight(request.context));
         return { deleted: true };
       },
     },

@@ -337,6 +337,12 @@ export const FR: Catalogue = {
   'access.done.open': 'Votre boutique est ouverte.',
   'access.done.private': 'Votre boutique est privée.',
   'access.done.removePassword': 'Le mot de passe a été supprimé.',
+  'storeLanguage.title':
+    'Langue de votre site : {language}',
+  'storeLanguage.body':
+    'Ses dates et les mots de son thème sont dans cette langue. Vos textes restent tels que vous les écrivez.',
+  'storeLanguage.change':
+    'Changer la langue',
   'access.banner.title': 'Votre boutique est privée',
   'access.banner.password': 'Les visiteurs ont besoin du mot de passe pour la voir.',
   'access.banner.noPassword': 'Personne ne peut encore la visiter.',
@@ -431,6 +437,8 @@ export const FR: Catalogue = {
   'error.notFound.body':
     'Rien n’existe à cette adresse dans cette boutique. Cela appartient peut-être à une autre boutique de votre organisation.',
   'session.unreadable': 'Cette page n’a pas pu s’ouvrir',
+  'session.kept.title': 'Le serveur est occupé',
+  'session.kept.body': 'Cette page n’a pas pu être actualisée. Elle est restée telle quelle, avec tout ce que vous avez saisi. Réessayez dans un instant.',
   'error.resource.session': 'votre compte',
   'error.resource.partners': 'vos comptes partenaires',
   'error.tooLong': 'Ce texte dépasse {max} caractères. Raccourcissez-le et réessayez.',
@@ -438,6 +446,8 @@ export const FR: Catalogue = {
   'error.requestTooLarge': 'C’est plus que ce qui peut être envoyé en une fois. Raccourcissez le contenu et réessayez.',
   'error.tooLongToStore': 'L’un de ces textes est trop long pour être enregistré. Raccourcissez-le et réessayez.',
   'error.unreachable': 'Le serveur n’a pas répondu. Réessayez dans un instant.',
+  'error.notKnown':
+    'Le serveur n’a pas répondu : on ne sait pas si l’action a eu lieu. Rechargez la page pour le voir avant de recommencer.',
   'stores.none.title': 'Vous n’avez pas encore de boutique à ouvrir',
   'stores.none.body': 'Rédigez des articles, créez des pages et choisissez un design. Une nouvelle boutique est privée jusqu’à ce que vous l’ouvriez.',
   'stores.none.create': 'Créer une boutique',
@@ -523,7 +533,7 @@ export const FR: Catalogue = {
    * citer à la personne qui administre les rôles (**B58-005**).
    */
   'access.denied.permissionMissing':
-    'Votre rôle n’inclut pas {permission}. Demandez à la personne qui gère les rôles de cette boutique de l’ajouter.',
+    'Votre rôle n’inclut pas « {permission} ». Demandez à la personne qui gère les rôles de cette boutique de l’ajouter.',
   'access.denied.supportPermissionMissing':
     'Cette session d’assistance a été ouverte sans {permission} : elle ne peut pas faire cela.',
   'access.denied.supportSessionExpired':
@@ -593,6 +603,10 @@ export const FR: Catalogue = {
     'Seul un propriétaire ou un administrateur de ce partenaire peut créer une boutique.',
   'partner.error.notActive':
     'Ce compte partenaire n’est pas actif : il ne peut pas créer de boutique.',
+  'partner.error.accessNotOffered':
+    'L’accès des partenaires à la boutique d’un client n’est pas encore possible.',
+  'partner.error.handoverNotOffered':
+    'Transférer une boutique à un client n’est pas encore possible.',
   'state.agreement.required': 'Acceptez l’entente de partenariat pour continuer.',
   'state.extension.loadFailed': 'Cette extension n’a pas pu être chargée.',
   'state.extension.recalculated': 'L’extension a demandé un recalcul.',
@@ -691,6 +705,7 @@ export const FR: Catalogue = {
   'metaobject.field.add': 'Ajouter un champ',
   'metaobject.field.name': 'Nom',
   'metaobject.field.key': 'Clé',
+  'metaobject.field.key.shape': 'Lettres minuscules, chiffres et tirets bas',
   'metaobject.field.key.fixed': 'Fixe une fois enregistré',
   'metaobject.field.required': 'Obligatoire',
   'metaobject.entries': 'Entrées',
@@ -736,9 +751,9 @@ export const FR: Catalogue = {
   'appScope.write_products.label': 'Gérer les produits',
   'appScope.write_products.description': 'Créer et modifier des produits, des variantes et des collections.',
   'appScope.read_content.label': 'Voir le contenu',
-  'appScope.read_content.description': 'Lire les pages et les entrées de métaobjets.',
+  'appScope.read_content.description': 'Lire les pages et les entrées des types de contenu.',
   'appScope.write_content.label': 'Gérer le contenu',
-  'appScope.write_content.description': 'Créer et modifier des pages et des entrées de métaobjets.',
+  'appScope.write_content.description': 'Créer et modifier des pages et des entrées de types de contenu.',
   'appScope.read_metaobjects.label': 'Voir les entrées',
   'appScope.read_metaobjects.description': 'Lire les entrées, brouillons compris.',
   'appScope.write_metaobjects.label': 'Gérer les entrées',
@@ -810,11 +825,12 @@ export const FR: Catalogue = {
   'page.partnerCatalogs.sub':
     'Ensembles de produits que les agences avec qui vous travaillez ont publiés dans cette boutique',
   'page.developerStores.sub':
-    'Boutiques de développement, transferts, et boutiques sur lesquelles vous collaborez',
+    'Les boutiques que vous créez pour développer et tester',
   'page.developerMailbox.sub':
     'Messages que le transport local a capturés au lieu de les envoyer. Les plus récents d’abord.',
   'page.partnerLeads.sub': 'Marchands que vous avez recommandés, et ce qu’il en est advenu',
-  'page.partnerOverview.sub': 'Ce que cette organisation attend, et ce qu’elle peut atteindre',
+  'page.partnerOverview.sub':
+    'Vos boutiques, et ce que vous pouvez ouvrir d’ici',
   'page.storePicker.sub': 'Les boutiques que vous pouvez ouvrir',
   'auth.emailConfirmed.sub': 'Merci — nous savons comment vous joindre.',
   'auth.resetPassword.sub': 'Nous vous enverrons un lien par e-mail pour en choisir un nouveau.',
@@ -974,7 +990,7 @@ export const FR: Catalogue = {
   'nav.store.discounts': 'Réductions',
   'nav.store.content': 'Contenu',
   'nav.store.pages': 'Pages',
-  'nav.store.metaobjects': 'Métaobjets',
+  'nav.store.metaobjects': 'Types de contenu',
   'nav.store.allContentTypes': 'Tous les types de contenu',
   'nav.store.files': 'Fichiers',
   'nav.store.menus': 'Menus',
@@ -1038,7 +1054,7 @@ export const FR: Catalogue = {
   'segments.add': 'Créer un segment',
   'companies.add': 'Ajouter une entreprise',
   'purchaseOrders.add': 'Créer un bon de commande',
-  'metaobjects.add': 'Ajouter une définition de métaobjet',
+  'metaobjects.add': 'Ajouter un type de contenu',
   'pages.column.title': 'Titre',
   'pages.column.status': 'Visibilité',
   'pages.views.published': 'Publiées',
@@ -1071,7 +1087,8 @@ export const FR: Catalogue = {
   'organization.invitations.title': 'Invitations',
   'organization.invitations.send': 'Envoyer l’invitation',
   'organization.invitations.email': 'Adresse e-mail',
-  'organization.missing.title': 'Ce qui n’existe pas encore',
+  'organization.missing.title':
+    'Politique de sécurité',
   'organization.save': 'Enregistrer',
   'organization.counts.stores.many': '{count} boutiques',
   'organization.counts.people.one': '1 personne',
@@ -1345,8 +1362,11 @@ export const FR: Catalogue = {
   'files.upload.state.waiting': 'En attente',
   'files.upload.state.sending': 'Téléversement…',
   'files.upload.state.checking': 'Vérification…',
+  'files.upload.state.held': 'En attente du serveur. La suite est automatique.',
   'files.upload.state.done': 'Téléversé',
   'files.upload.network': 'Le serveur est injoignable. Vérifiez votre connexion, puis réessayez.',
+  'files.upload.notKnown':
+    'La connexion a été perdue à la toute fin : on ne sait pas si ce fichier a été enregistré. Rechargez la page et cherchez-le avant de le renvoyer.',
   'files.upload.cancelled': 'Le téléversement a été annulé.',
   'files.upload.tooMany': 'Seuls {count} fichiers peuvent être téléversés à la fois.',
   'files.upload.signedOut': 'Votre session est terminée. Reconnectez-vous.',
@@ -1386,7 +1406,7 @@ export const FR: Catalogue = {
   'files.used.collection': 'Collection',
   'files.used.theme': 'Thème',
   'files.used.blog': 'Blog',
-  'files.used.metaobject': 'Entrée de métaobjet',
+  'files.used.metaobject': 'Entrée',
   'files.used.preferences': 'Préférences de la boutique en ligne',
   'files.used.other': 'Autre contenu',
   'files.deleteFiles': 'Supprimer les fichiers',
@@ -1415,7 +1435,7 @@ export const FR: Catalogue = {
     'Cette image est trop étroite. Un côté peut mesurer au plus 100 fois l’autre.',
   'files.error.svg': 'Ce SVG n’a pas pu être lu.',
   'files.error.quota': 'Il n’y a plus de place pour ce fichier. Supprimez d’abord des fichiers.',
-  'files.error.serverFull': 'Le serveur n’a pas de place pour ce fichier pour le moment. Réessayez plus tard.',
+  'files.error.serverFull': 'Le serveur n’a plus de place pour de nouveaux fichiers. Le vôtre n’a aucun problème et vous n’avez rien à changer. Prévenez la personne qui gère cette plateforme, puis réessayez plus tard.',
   'files.error.sameType': 'Le nouveau fichier doit être au même format que celui qu’il remplace.',
   'files.error.focalPoint': 'Ce point focal n’est pas sur l’image.',
   'files.error.bulk': 'Choisissez entre 1 et {count} fichiers.',
@@ -1465,9 +1485,12 @@ export const FR: Catalogue = {
   'themes.upload.checking': 'Vérification et ajout du thème…',
   'themes.upload.done': '{name} a été ajouté à vos thèmes en brouillon ({count} fichiers).',
   'themes.upload.warnings': 'Remarques de la vérification : {count}. Le thème fonctionne.',
+  'themes.upload.otherNotes': 'Autres remarques de la vérification : {count}.',
   'themes.upload.refused': 'Ce thème n’a pas été ajouté',
   'themes.error.generic': 'L’opération a échoué. Réessayez.',
   'themes.error.unreachable': 'Le serveur n’a pas répondu. Vérifiez votre connexion et réessayez.',
+  'themes.upload.notKnown':
+    'La connexion a été perdue à la toute fin : on ne sait pas si ce thème a été ajouté. Rechargez la page et cherchez-le avant de le renvoyer.',
   'themes.error.notFound': 'Ce thème n’existe plus. Rechargez la page.',
   'themes.error.nameRequired': 'Donnez un nom au thème.',
   'themes.error.nameTooLong': 'Un nom de thème peut comporter au maximum 50 caractères.',
@@ -1547,11 +1570,39 @@ export const FR: Catalogue = {
   'themes.editor.needs.article': 'Créez un article de blog pour le voir ici.',
   'themes.editor.needs.entry': 'Publiez une entrée d’un type de contenu qui a des pages pour la voir ici.',
   'themes.editor.needs.create': 'Créer',
-  'themes.editor.referencesCut':
-    'Cette page demande plus d’entrées et de fichiers qu’elle ne peut en afficher. Elle en affiche {max} au plus, seulement le début d’une longue liste sans pagination, et les entrées contenues dans d’autres jusqu’à {depth} niveaux. Les visiteurs voient la même chose.',
+  'themes.editor.referencesCut': 'Cette page affiche moins que ce que son thème demande. Les visiteurs voient la même chose.',
+  'themes.editor.referencesCut.perPage': 'Elle affiche au plus {max} entrées et fichiers différents.',
+  'themes.editor.referencesCut.depth': 'Elle suit les entrées contenues dans d’autres jusqu’à {max} niveaux.',
+  'themes.editor.referencesCut.shown':
+    'Ses listes affichent au plus {max} éléments ensemble, et un élément compte chaque fois qu’il est affiché.',
+  'themes.editor.referencesCut.unpaged': 'Une liste sans pagination affiche ses {max} premières entrées.',
+  'themes.editor.referencesCut.named': 'Elle cherche au plus {max} entrées et {max} types de contenu par leur nom.',
   'themes.editor.hiddenSample': 'Vous seul voyez cet élément. Il n’est pas encore publié.',
-  'themes.editor.imageUrl': 'URL de l’image',
-  'themes.editor.videoUrl': 'URL de la vidéo',
+  'themes.publishAnyway': 'Publier quand même',
+  'themes.error.hasErrors': 'Certaines parties de ce thème ne peuvent pas s’afficher',
+  'themes.error.hasErrorsBody': 'Les visiteurs verraient la page sans elles et sans aucun message. Corrigez ces fichiers et téléversez de nouveau le thème, ou publiez-le tel quel.',
+  'themes.editor.partsBroken': 'Certaines parties de cette page ne peuvent pas s’afficher',
+  'themes.editor.partBroken': 'Cette partie ne peut pas s’afficher. Les visiteurs ne voient rien ici. {what}',
+  'themes.problem.at': '{file}, ligne {line} : {what}',
+  'themes.problem.notClosed': '{tag} n’est jamais fermé.',
+  'themes.problem.stray': '« {tag} » ne ferme rien.',
+  'themes.problem.unknownTag': 'La balise « {tag} » n’existe pas ici.',
+  'themes.problem.unknownFilter': 'Le filtre « {filter} » n’existe pas ici.',
+  'themes.problem.missingFile': 'Le fichier {file} est introuvable.',
+  'themes.problem.unreadable': 'Cette ligne est illisible ({detail}).',
+  'themes.problem.failed': 'L’affichage s’est arrêté sur une erreur ({detail}).',
+  'themes.problem.json': 'Ce n’est pas du JSON valide.',
+  'themes.file.image.choose': 'Choisir une image',
+  'themes.file.image.change': 'Changer l’image',
+  'themes.file.image.missing': 'Cette image n’est plus dans Fichiers. Choisissez-en une autre.',
+  'themes.file.video.choose': 'Choisir une vidéo',
+  'themes.file.video.change': 'Changer la vidéo',
+  'themes.file.video.missing': 'Cette vidéo n’est plus dans Fichiers. Choisissez-en une autre.',
+  'themes.file.alt': 'Texte alternatif : {alt}',
+  'themes.file.editPicture': 'Modifier le texte alternatif et le point focal',
+  'themes.file.edit': 'Modifier les détails',
+  'themes.file.remove': 'Retirer',
+  'themes.file.address': 'Utiliser une adresse web',
   'themes.editor.fontFamily': 'Famille de police',
   'themes.editor.colorOf': '{label} : choisir une couleur',
   'themes.picker.close': 'Fermer',
@@ -1748,32 +1799,28 @@ export const FR: Catalogue = {
   'product.seo.failed': 'Impossible d’enregistrer la fiche de recherche.',
   'partnerStores.title': 'Boutiques clientes',
   'partnerStores.empty.title': 'Aucune boutique cliente',
-  'partnerStores.empty.body':
-    'Demandez l’accès à un marchand ci-dessous, ou créez une boutique de développement pour travailler.',
+  'partnerStores.empty.body': 'Créez une boutique de développement ci-dessous pour travailler.',
   'partnerStores.builtByYou': 'Vous avez créé cette boutique',
   'partnerStores.open': 'Ouvrir',
-  'partnerStores.hand': 'Transférer au client',
-  'partnerStores.hand.title': 'Transférer cette boutique à votre client',
-  'partnerStores.hand.warning': 'Vous perdez votre accès permanent',
-  'partnerStores.hand.confirm': 'Transférer',
-  'partnerStores.cancel': 'Annuler',
-  'partnerStores.failed': 'Impossible d’envoyer',
-  'partnerStores.requestSent': 'Demande envoyée',
+  'partnerStores.failed': 'Impossible de terminer',
   'partnerStores.dev.title': 'Créer une boutique de développement',
   'partnerStores.dev.body':
-    'La vôtre, sans rien demander à personne. Transférez-la au client lorsqu’elle est prête.',
+    'La vôtre, sans rien demander à personne.',
   'partnerStores.dev.action': 'Créer la boutique de développement',
   'partnerStores.dev.name': 'Nom de la boutique',
   'partnerStores.dev.address': 'Adresse',
   'partnerStores.dev.address.help':
     'Lettres minuscules, chiffres et tirets. C’est l’URL de la boutique.',
-  'partnerStores.ask.title': 'Demander l’accès à un marchand',
-  'partnerStores.ask.action': 'Envoyer la demande',
-  'partnerStores.ask.address': 'Adresse de la boutique',
-  'partnerStores.ask.address.placeholder': 'acme-us',
-  'partnerStores.ask.address.help':
-    'L’identifiant sur lequel répond leur boutique — le marchand le connaît. Un identifiant de boutique fonctionne aussi.',
-  'partnerStores.ask.access': 'Accès demandé',
+  'partnerStores.ask.title':
+    'Travailler avec des clients',
+  'partnerStores.ask.notOffered':
+    'Travailler dans la boutique d’un client et transférer une boutique à un client ne sont pas encore possibles. Vos propres boutiques ne sont pas concernées.',
+  'partnerStores.status.notUsable':
+    'Pas encore utilisable',
+  'partnerStores.reach.notUsable':
+    'La boutique vous a accepté, mais les partenaires ne peuvent pas encore entrer dans la boutique d’un client.',
+  'partnerStores.reach.noSeat':
+    'Vous n’avez pas accès à cette boutique. Son propriétaire peut vous le donner.',
   'partnerApps.title': 'Applications',
   'partnerApps.empty.title': 'Aucune application',
   'partnerApps.empty.body':
@@ -2084,28 +2131,24 @@ export const FR: Catalogue = {
   'settings.saveFailed.title': 'Impossible d’enregistrer',
   'settings.saveFailed': 'Impossible d’enregistrer ce paramètre',
   'partnerAccess.title': 'Accès partenaire',
+  'partnerAccess.notOffered':
+    'Donner à un partenaire l’accès à cette boutique n’est pas encore possible.',
+  'partnerAccess.status.notUsable':
+    'Pas encore utilisable',
+  'partnerAccess.opensNothing':
+    'Accès accepté, mais il n’ouvre rien pour le moment. Retirez-le si vous n’en voulez plus.',
+  'partnerAccess.asked':
+    'A demandé un accès. Il ne peut pas encore être accordé.',
   'partnerAccess.failed.title': 'Impossible de terminer',
-  'partnerAccess.subtitle':
-    'Les agences et développeurs que vous avez laissés entrer dans cette boutique. L’accès est accordé par vous, au niveau que vous choisissez, et vous pouvez le retirer à tout moment — un partenaire ne peut pas modifier ce qui lui a été donné.',
   'partnerAccess.empty': 'Aucun partenaire n’a accès à cette boutique, et aucun ne l’a demandé.',
   'partnerAccess.status.requested': 'Demandé',
   'partnerAccess.builtThisStore': 'A créé cette boutique',
-  'partnerAccess.level.full': 'un accès complet',
-  'partnerAccess.level.limited': 'un accès limité',
-  'partnerAccess.asking': 'Demande {level}',
   'partnerAccess.removed': 'Accès retiré',
   'partnerAccess.hasFull': 'Accès complet à cette boutique',
   'partnerAccess.permissions.one': '1 permission',
   'partnerAccess.permissions.many': '{count} permissions',
-  'partnerAccess.choose': 'Choisir ce à quoi ils accèdent',
   'partnerAccess.remove': 'Retirer',
   'partnerAccess.removedByStore': 'Accès retiré par la boutique.',
-  'partnerAccess.theyAsked':
-    'Ils ont demandé {level}. C’est vous qui décidez ce qu’ils obtiennent réellement — accorder moins que demandé est normal.',
-  'partnerAccess.grantThese': 'Accorder ceci',
-  'partnerAccess.grantThese.counted': 'Accorder ceci ({count})',
-  'partnerAccess.grantFull': 'Accorder un accès complet',
-  'partnerAccess.cancel': 'Annuler',
   'partnerAccess.reason': 'Motif du retrait d’accès',
   'partnerAccess.reason.help':
     'Enregistré au dossier du partenaire, pour qu’une question ultérieure sur la perte d’accès ait une réponse.',
@@ -2147,8 +2190,10 @@ export const FR: Catalogue = {
     'Enregistrer l’accès',
   'staff.access.saved':
     'L’accès de {name} a été enregistré.',
+  'staff.access.savedLost':
+    'L’accès de {name} a été enregistré. Cette personne ne peut plus entrer dans : {stores}.',
   'staff.access.replaces':
-    'Le rôle remplace celui que cette personne a dans les boutiques choisies. Les autres boutiques gardent le leur.',
+    'Le rôle choisi s’applique dans toutes les boutiques cochées.',
   'staff.access.replacesOrganization':
     'Cette personne peut aujourd’hui travailler dans toute l’organisation. Votre choix remplace cet accès : elle perd toutes les boutiques non cochées.',
   'staff.access.chooseRole':
@@ -2165,6 +2210,18 @@ export const FR: Catalogue = {
     'Boutiques accessibles',
   'staff.access.stores.help':
     'Cette personne ne peut entrer que dans les boutiques cochées. Une boutique ouverte plus tard n’est pas incluse.',
+  'staff.access.stores.change':
+    'Cette personne perd toute boutique décochée, sauf si vous gardez son accès actuel. Une boutique ouverte plus tard n’est pas incluse.',
+  'staff.access.now':
+    'Actuellement : {roles}',
+  'staff.access.loses':
+    'Cette personne perd cette boutique à l’enregistrement.',
+  'staff.access.keep':
+    'Garder son accès actuel à {store} : {roles}',
+  'staff.access.none':
+    'Aucune boutique n’est cochée : il n’y a rien à enregistrer. Pour retirer toutes les boutiques, retirez cette personne.',
+  'staff.access.noneButKept':
+    'Aucune boutique n’est cochée pour le rôle choisi. Pour ne retirer que ces boutiques, retirez-les une par une.',
   'staff.access.allStores':
     'Tout sélectionner',
   'staff.role.blog-author':
@@ -2193,6 +2250,8 @@ export const FR: Catalogue = {
     'Choisissez au moins une boutique.',
   'staff.error.organizationNotYours':
     'Seule une personne qui gère toute l’organisation peut donner cet accès.',
+  'staff.error.changedMeanwhile':
+    'Quelqu’un d’autre a modifié l’accès de cette personne entre-temps. Rien n’a été enregistré. Fermez cette fenêtre et vérifiez de nouveau.',
   'staff.error.storeNotYours':
     'Vous ne pouvez modifier l’accès qu’aux boutiques dont vous gérez l’équipe.',
   'staff.error.roleAboveYou':
@@ -2332,11 +2391,14 @@ export const FR: Catalogue = {
   'webhooks.error.notAUrl': 'Saisissez une adresse web complète, commençant par https://.',
   'webhooks.error.notHttps': 'Utilisez une adresse commençant par https://.',
   'webhooks.error.deliveryGone': 'Cette livraison n’est plus dans la liste. Rechargez la page.',
+  'webhooks.error.gone': 'Ce webhook n’est plus dans la liste. Rechargez la page.',
   'webhooks.error.internalAddress':
     'Cette adresse se trouve sur ce serveur ou sur un réseau privé. Utilisez une adresse accessible depuis Internet.',
   'auth.reset.sent': 'Si un compte existe pour cette adresse, un lien de réinitialisation est en route.',
-  'banner.email.why': 'Confirmer {email} vous permettra de réinitialiser votre mot de passe plus tard.',
+  'banner.email.why': 'Confirmez {email} pour que nous sachions que ce compte est le vôtre si vous perdez un jour votre mot de passe.',
   'mail.error.disabled': 'L’envoi d’e-mails est désactivé sur cette plateforme : rien n’a été envoyé.',
+  'mail.error.tooMany':
+    'Plusieurs e-mails ont déjà été envoyés à cette adresse. Vérifiez sa boîte de réception et ses courriers indésirables, ou réessayez dans {minutes} min.',
   'webhooks.deliveries.title': 'Livraisons récentes',
   'webhooks.deliveries.empty': 'Rien n’a encore été envoyé.',
   'webhooks.deliveries.singular': 'livraison',
@@ -2503,7 +2565,6 @@ export const FR: Catalogue = {
     'Vider ce champ retire la politique de votre site.',
   'settings.policies.save': 'Enregistrer',
 
-  'organization.noEntity': 'Aucune entité',
 
   // Partenaire — Versements
   'payouts.title': 'Versements',
@@ -2528,7 +2589,7 @@ export const FR: Catalogue = {
   'team.role.admin': 'Administrateur',
   'team.role.member': 'Membre',
   'team.role.owner.means': 'Tout, y compris qui travaille ici',
-  'team.role.admin.means': 'Le travail client, et les demandes d’accès aux marchands',
+  'team.role.admin.means': 'Le travail client, et la création de boutiques',
   'team.role.member.means': 'Lecture seule dans chaque boutique cliente',
   'team.owner.transfer': 'Transférez la propriété pour changer',
   'team.remove': 'Retirer',
@@ -2764,9 +2825,9 @@ export const FR: Catalogue = {
 
   // Organisation — entités juridiques
   'organization.entities.description':
-    'Les entreprises juridiques sous lesquelles cette organisation opère. Une boutique appartient à l’une d’elles, ce qui détermine qui facture un client et où la taxe est due.',
+    'Les entreprises derrière cette organisation. Simple registre pour l’instant : une boutique ne peut pas encore y être rattachée.',
   'organization.entities.empty':
-    'Aucune entité enregistrée. Les boutiques d’ici ne sont pas encore rattachées à une entreprise juridique.',
+    'Aucune entreprise enregistrée.',
   'organization.entities.failed': 'Impossible d’ajouter cette entreprise.',
   'organization.entities.save': 'Ajouter l’entreprise',
   'organization.entities.cancel': 'Annuler',
@@ -2780,12 +2841,12 @@ export const FR: Catalogue = {
   'organization.entities.tax.help':
     'Facultatif. Une entreprise qui ne s’est pas encore immatriculée est un état valide.',
   'organization.entities.taxOnFile': 'Numéro fiscal enregistré',
-  'organization.entities.invoiceHelp': 'Ce qui apparaît sur les factures.',
+  'organization.entities.invoiceHelp':
+    'Le nom sous lequel elle est immatriculée.',
   /** Une entité est féminine, un produit est masculin — d’où « Archivée » ici. */
   'organization.entities.archived': 'Archivée',
   'organization.entities.archive': 'Archiver',
   'organization.entities.restore': 'Restaurer',
-  'organization.entities.none': 'Aucune entité',
 
   // Organisation — les personnes qui y ont un accès
   'organization.users.hidden': 'Votre accès ne permet pas de voir qui d’autre y a accès.',
@@ -2820,13 +2881,14 @@ export const FR: Catalogue = {
 
   // Organisation — ce qui n’existe pas encore
   'organization.missing.body':
-    'La politique de sécurité de l’organisation — durée des sessions, exigences de double authentification, règles d’adresses IP — ne fait pas partie de cette installation.',
+    'La durée des sessions, la double authentification obligatoire et les règles d’adresses IP ne peuvent pas encore être définies pour une organisation.',
 
   // Organisation — rôles
   'organization.roles.description':
     'Ce qu’un collègue peut faire. Les rôles intégrés ne peuvent pas être modifiés ; créez le vôtre pour quelque chose de plus restreint.',
   /** `{permissions}` et `{people}` sont des nombres, jamais des mots. */
-  'organization.roles.summary': '{permissions} permissions · {people} titulaires',
+  'organization.roles.summary':
+    'Permissions : {permissions} · Personnes : {people}',
   'organization.roles.name': 'Nom du rôle',
   'organization.roles.choose': 'Choisissez ce que ce rôle permet de faire.',
   'organization.roles.notYours': 'vous ne l’avez pas vous-même dans toutes les boutiques',
@@ -2867,8 +2929,9 @@ export const FR: Catalogue = {
   'companies.status.closed': 'Fermée',
 
   // « entrée » — féminin (voir `metaobject.entriesUsing.one`).
-  'metaobject.status.draft': 'Brouillon',
-  'metaobject.status.published': 'Publiée',
+  'metaobject.status.scheduled': 'Programmée',
+  'metaobject.status.draft': 'Masquée',
+  'metaobject.status.published': 'Visible',
 
   // « collection » — féminin.
   'collections.type.manual': 'Manuelle',
@@ -3145,10 +3208,6 @@ export const FR: Catalogue = {
   'catalogs.views.archived': 'Archivés',
   'developer.stores.tab.dev': 'Dév.',
   'developer.stores.tab.collaborations': 'Collaborations',
-  'partnerStores.access.limited': 'Limité — le marchand choisit ce que vous pouvez atteindre',
-  'partnerStores.access.full': 'Complet — tout dans la boutique',
-  'partner.overview.clientStores': 'Boutiques clientes',
-  'partner.overview.waiting': 'En attente d’un marchand',
   'partner.overview.built': 'Boutiques que vous avez créées',
   'partner.overview.apps': 'Applications',
   'app.overview.versions': 'Versions',
@@ -3194,11 +3253,10 @@ export const FR: Catalogue = {
   'app.overview.hint.logs': 'Chaque appel, filtrable par type et par résultat.',
   'app.overview.hint.webhooks':
     'Les sujets demandés par cette application, et si nous l’avons jointe.',
-  'partner.overview.hint.clientStores': 'Vous y avez accès aujourd’hui',
-  'partner.overview.hint.waiting': 'C’est à eux de décider, pas à vous',
-  'partner.overview.hint.built': 'À vous jusqu’à ce que vous les transfériez',
+  'partner.overview.hint.built':
+    'Vous pouvez y travailler sans rien demander',
   'partner.overview.hint.stores':
-    'Boutiques de développement, transferts clients et boutiques où vous collaborez.',
+    'Les boutiques que vous créez pour développer et tester.',
   'partner.overview.hint.sales': 'Les marchands que vous avez recommandés, et ce qu’il en est advenu.',
   'partner.overview.hint.apps': 'Les applications que cette organisation publie.',
   'partner.overview.hint.themes': 'Les thèmes que vous proposez aux marchands.',
@@ -3428,6 +3486,12 @@ export const FR: Catalogue = {
   'store.suspended.body': 'Son administration et sa boutique en ligne sont indisponibles, et rien n’y a été supprimé. Pour en connaître la raison ou demander sa réactivation, écrivez-nous.',
   'store.suspended.bodyNoAddress': 'Son administration et sa boutique en ligne sont indisponibles, et rien n’y a été supprimé. La personne qui gère cette plateforme peut vous en donner la raison et la réactiver.',
   'store.suspended.others': 'Ouvrir une autre boutique',
+  'store.notYours.title':
+    'Vous ne pouvez pas ouvrir cette boutique',
+  'store.notYours.body':
+    'Votre compte n’a pas accès à « {handle} ». Aucune autre boutique n’a été ouverte à la place.',
+  'store.notYours.others':
+    'Voir vos boutiques',
   'platform.stores.title': 'Boutiques',
   'platform.stores.singular': 'boutique',
   'platform.stores.plural': 'boutiques',
@@ -3459,7 +3523,8 @@ export const FR: Catalogue = {
   'platform.userStatus.invited': 'Invité',
   'platform.userStatus.suspended': 'Suspendu',
   'platform.userStatus.closed': 'Fermé',
-  'platform.membershipStatus.pending': 'Invité',
+  'platform.membershipStatus.pending':
+    'Invitation en attente',
   'platform.membershipStatus.undelivered': 'Invitation non remise',
   'platform.membershipStatus.revoked': 'Retiré',
   'platform.domainStatus.verified': 'Vérifié',
@@ -3559,6 +3624,7 @@ export const FR: Catalogue = {
   'auth.signup.partner.sub': 'Votre compte vous permettra de devenir partenaire de {brand}.',
   'auth.invitedOnly.title': 'Les comptes se font sur invitation',
   'auth.invitedOnly.body': 'Vous ne pouvez pas vous inscrire ici de vous-même. Si quelqu’un vous a invité, ouvrez le lien de l’e-mail reçu. Si vous avez déjà un compte, connectez-vous.',
+  'auth.invitedOnly.who': 'Pas encore d’invitation ? Demandez-en une à une personne qui gère les utilisateurs d’une boutique ou d’une organisation sur {brand}.',
   'auth.invitedOnly.note': 'Les nouveaux comptes se font sur invitation. Si vous avez été invité, ouvrez d’abord le lien reçu par e-mail.',
   'store.start.post': 'Écrire un article de blog',
   'store.start.page': 'Créer une page',
@@ -3684,6 +3750,7 @@ export const FR: Catalogue = {
   'auth.error.credentials': 'Adresse e-mail ou mot de passe incorrect.',
   'auth.error.inactive': 'Ce compte n’est pas actif.',
   'auth.error.invitedOnly': 'Les nouveaux comptes se font sur invitation. Si vous avez été invité, ouvrez le lien reçu par e-mail.',
+  'auth.error.codeUsed': 'Ce code a déjà servi. Attendez le suivant dans votre application.',
   'auth.error.startAgain': 'Cette connexion n’est plus ouverte. Recommencez.',
   'auth.link.invalid': 'Ce lien n’est pas valide. Demandez-en un nouveau.',
   'auth.link.expired': 'Ce lien a expiré. Demandez-en un nouveau.',
@@ -3725,6 +3792,10 @@ export const FR: Catalogue = {
   'unsaved.device.partly': 'Une partie a été enregistrée ou modifiée depuis. Elle n’est pas rétablie, mais vous pouvez la copier.',
   'unsaved.device.left': 'Non repris : {fields}',
   'unsaved.device.emptied': '(vide)',
+  'unsaved.device.reloaded.title': 'Votre version d’avant le rechargement, {when}',
+  'unsaved.device.reloaded.body': 'Elle est plus ancienne que la version enregistrée. Si vous la reprenez et enregistrez, elle remplacera ce qu’une autre personne a enregistré au même endroit. Vous pouvez aussi copier le texte et ajouter ce qui manque.',
+  'richtext.image.missing': 'Cette image ne peut pas être affichée.',
+  'richtext.image.missing.readers': 'Si elle a été supprimée de Fichiers, les visiteurs ne voient rien à sa place.',
   'unsaved.device.restore': 'Reprendre mon texte',
   'unsaved.device.copy': 'Copier le texte',
   'unsaved.device.delete': 'Supprimer',
@@ -3883,7 +3954,8 @@ export const FR: Catalogue = {
   'platform.picker.more': 'Afficher plus de boutiques',
   'platform.picker.results': 'Boutiques trouvées',
   'platform.picker.add': 'Trouver une boutique à ajouter',
-  'platform.picker.add.help': 'Recherchez par nom ou par identifiant.',
+  'platform.picker.add.help':
+    'Recherchez par nom de boutique, par identifiant ou par organisation.',
   'platform.picker.add.action': 'Ajouter',
   'platform.picker.add.name': 'Ajouter {name}',
   'platform.picker.listed': 'Sur la liste',
@@ -3981,6 +4053,9 @@ export const FR: Catalogue = {
   'cms.listing.longDescription': 'Les moteurs de recherche peuvent couper une description de plus de {max} caractères.',
   'cms.redirect.one': 'Rediriger {from} vers la nouvelle adresse',
   'cms.redirect.posts': 'Rediriger les articles sous {from} vers leurs nouvelles adresses',
+  'cms.redirect.blog': 'Tant que ces cases sont cochées, les anciens liens vers ce blog, son flux, ses pages de mots-clés et ses articles mènent aux nouvelles adresses, dans toutes les langues.',
+  'cms.redirect.blog.one': 'Tant que ces cases sont cochées, les anciens liens vers ce blog, son flux, ses pages de mots-clés et son {count} article mènent aux nouvelles adresses, dans toutes les langues.',
+  'cms.redirect.blog.many': 'Tant que ces cases sont cochées, les anciens liens vers ce blog, son flux, ses pages de mots-clés et ses {count} articles mènent aux nouvelles adresses, dans toutes les langues.',
   'cms.redirect.always': '{from} redirigera vers la nouvelle adresse : les liens existants continueront de fonctionner.',
   'cms.tags.label': 'Mots-clés',
   'cms.tags.one': 'Mot-clé',
@@ -4044,6 +4119,8 @@ export const FR: Catalogue = {
   'cms.bulk.apply': 'Appliquer',
   'cms.bulk.done': 'Modifications effectuées : {done}.',
   'cms.bulk.partial': 'Modifications effectuées : {done}. Sans changement : {failed}.',
+  'policy.versions.note':
+    'La restauration ne rétablit que le texte : l’adresse web ne change pas et les visiteurs voient aussitôt le texte rétabli. La version que vous quittez est conservée, vous pourrez donc y revenir.',
   'page.versions.note':
     'La restauration ne rétablit que le titre, le contenu et vos champs personnalisés : l’adresse web de la page ne change pas et sa visibilité reste « {visibility} ». La version que vous quittez est conservée, vous pourrez donc y revenir.',
 
@@ -4083,6 +4160,8 @@ export const FR: Catalogue = {
   'cms.outOfDate.title': 'Enregistré, mais le reste de cet écran n’est peut-être pas à jour',
   'cms.save.unreachable':
     'Le serveur est injoignable : l’enregistrement n’a peut-être pas eu lieu. Tout ce que vous avez saisi est encore là.',
+  'cms.create.notKnown':
+    'Le serveur n’a pas répondu : on ne sait pas si la création a eu lieu. Regardez la liste dans un autre onglet avant de réessayer, sinon il pourrait y en avoir deux. Tout ce que vous avez saisi est encore là.',
   'cms.save.unreadable':
     'La réponse du serveur est illisible. Vous avez peut-être été déconnecté. Tout ce que vous avez saisi est encore là.',
   'cms.save.signedOut': 'Votre session a expiré. Reconnectez-vous, puis revenez à cet onglet. Tout ce que vous avez saisi est encore là.',
@@ -4094,12 +4173,13 @@ export const FR: Catalogue = {
   'notFound.title': 'Cette page n’existe pas',
   'notFound.body': 'L’adresse est peut-être mal saisie, ou elle mène à quelque chose que vous ne pouvez pas ouvrir.',
   'notFound.home': 'Aller à vos boutiques',
+  'error.busy': 'Le serveur est occupé. Patientez {seconds} s, puis réessayez.',
   'error.rateLimited': 'Trop de requêtes en peu de temps. Patientez {seconds} s, puis réessayez.',
 
   // --- settings and content types: words that used to arrive in English ---
   'field.required': '{label} (obligatoire)',
   'createForm.cancel': 'Annuler',
-  'createForm.metaobject-definition.submit': 'Enregistrer la définition',
+  'createForm.metaobject-definition.submit': 'Enregistrer le type de contenu',
   'createForm.metaobject-definition.name': 'Nom',
   'createForm.metaobject-definition.name.example': 'Auteur',
   'createForm.metaobject-definition.type': 'Type',
@@ -4120,11 +4200,9 @@ export const FR: Catalogue = {
   'metaobject.type.delete.none': 'Il n’a aucune entrée. Cette action est définitive.',
   'metaobject.type.delete.one': 'Son unique entrée est supprimée avec lui. Cette action est définitive.',
   'metaobject.type.delete.many': 'Ses {count} entrées sont supprimées avec lui. Cette action est définitive.',
-  'metaobject.takeDown.title': 'Dépublier cette entrée ?',
-  'metaobject.takeDown.body':
-    'Les visiteurs ne la verront plus dans les contenus ci-dessous. La publier à nouveau la fera réapparaître.',
-  'metaobject.takeDown.unknown':
-    'Son utilisation n’a pas pu être lue. Les visiteurs ne la verront plus nulle part. La publier à nouveau la fera réapparaître.',
+  'metaobject.takeDown.title': 'Masquer cette entrée ?',
+  'metaobject.takeDown.body': 'Les visiteurs ne la verront plus dans les contenus ci-dessous. La rendre visible à nouveau la rétablit.',
+  'metaobject.takeDown.unknown': 'Son utilisation n’a pas pu être lue. Les visiteurs ne la verront plus nulle part. La rendre visible à nouveau la rétablit.',
   'page.seo.count': '{used} caractères sur {max} environ',
   'page.seo.noDescription': 'Aucune description. Les moteurs de recherche en choisiront une.',
   'settings.customData.lead': 'Les métaobjets sont des types de contenu que vous définissez vous-même : un auteur, une recette, un événement.',
@@ -4276,6 +4354,8 @@ export const FR: Catalogue = {
   'entryImport.error.nothingToUndo': 'Cet import ne peut plus être annulé. C’est possible pendant 30 jours.',
   'entryImport.error.changedSince': 'Entrées de cet import modifiées ou supprimées depuis : {count}. Rien n’a été annulé.',
   'entryImport.error.changedMeanwhile': 'Quelqu’un a modifié cette entrée pendant l’annulation ; elle a été laissée telle quelle.',
+  'entryImport.error.status': 'Écrivez « published » (publiée) ou « draft » (brouillon). « Publiée » et « brouillon » sont aussi compris.',
+  'entryImport.error.tooManyCells': 'Cette ligne a {cells} cellules pour {columns} colonnes. Si un texte contient une virgule ou un autre séparateur, mettez-le entre guillemets.',
   'entryImport.error.unknown': 'Une erreur est survenue sur le serveur. Cette ligne n’a pas été importée.',
   'fieldRule.value.patternTime': 'La vérification de « {field} » avec le motif {pattern} a pris trop de temps. Raccourcissez le texte, ou demandez un motif plus simple.',
   'fieldRule.value.precision': '« {field} » peut avoir jusqu’à {max} chiffres après la virgule.',
@@ -4371,6 +4451,15 @@ export const FR: Catalogue = {
   'fieldRule.anyHelp': 'N’en choisissez aucun pour tous les autoriser.',
   'fieldRule.hint.min.date': '{value} ou plus tard.',
   'fieldRule.hint.max.date': '{value} ou plus tôt.',
+  'newType.key': 'Clé',
+  'newType.key.help': 'Créée à partir du nom. Les thèmes et les imports l’utilisent, et elle ne pourra plus changer.',
+  'newType.fields.help': 'Ajoutez-en autant que nécessaire. Vous pourrez les modifier ensuite.',
+  'newType.why.name': 'Pour enregistrer, donnez un nom au type de contenu.',
+  'newType.why.field': 'Pour enregistrer, donnez un nom au champ {position}.',
+  'newType.readOnly': 'Votre rôle permet d’écrire des entrées, mais pas de créer des types de contenu.',
+  'contentType.translations.none': 'Ajoutez une autre langue à votre boutique pour traduire les noms de ce type de contenu.',
+  'contentType.translations.name': 'Nom du type de contenu',
+  'contentType.translations.field': 'Champ : {name}',
   'readyMade.types': 'Types de contenu prêts à l’emploi',
   'readyMade.types.lead': 'Ajoutés avec leurs champs en une étape. Vous pouvez ensuite les modifier comme les vôtres.',
   'readyMade.fields': 'Champs prêts à l’emploi',
@@ -4550,7 +4639,8 @@ export const FR: Catalogue = {
   'permission.stores.create': 'Créer des boutiques',
   'permission.organization.manage': 'Gérer l’organisation',
   'permission.organization.roles.manage': 'Gérer les rôles',
-  'permission.organization.security.manage': 'Gérer la politique de sécurité',
+  'permission.organization.security.manage':
+    'Gérer la politique de sécurité (pas encore disponible)',
   'permission.stores.close': 'Suspendre et fermer des boutiques',
   'permission.stores.transfer': 'Transférer des boutiques',
   'permission.store.staff.manage': 'Gérer l’équipe de cette boutique',
@@ -4600,7 +4690,8 @@ export const FR: Catalogue = {
   'permission.store.billing.approve': 'Approuver les frais d’applications',
   'permission.store.billing.read': 'Voir les frais d’applications',
   'role.system.organization-owner': 'Propriétaire de l’organisation',
-  'role.system.store-administrator': 'Administrateur de la boutique',
+  'role.system.store-administrator':
+    'Administrateur de la boutique (intégré)',
   'role.system.staff': 'Équipe',
   'organization.roles.hidden.one': 'Ce rôle a aussi 1 permission pour une fonction désactivée. Elle est conservée à l’enregistrement.',
   'organization.roles.hidden.many': 'Ce rôle a aussi {count} permissions pour des fonctions désactivées. Elles sont conservées à l’enregistrement.',
@@ -4696,6 +4787,7 @@ export const FR: Catalogue = {
   // --- refusals of the blog-only screens, and disconnecting a domain ---
   'seo.error.title': 'Ce titre pour les moteurs de recherche est trop long. Utilisez {max} caractères au maximum.',
   'seo.error.description': 'Cette description pour les moteurs de recherche est trop longue. Utilisez {max} caractères au maximum.',
+  'seo.error.unknownField': 'Une fiche de recherche n’a pas de champ « {field} ».',
   'seo.error.canonical': 'L’adresse canonique doit être complète et commencer par https:// ou http://.',
   'security.error.alreadyOn': 'La double authentification est déjà activée.',
   'security.error.notOn': 'La double authentification n’est pas activée.',
@@ -4821,15 +4913,7 @@ export const FR: Catalogue = {
   'partner.picker.role.admin': 'Vous êtes administrateur',
   'partner.picker.role.member': 'Vous êtes membre',
   'partner.overview.next': 'Et maintenant ?',
-  'partner.overview.asked.full': '{store} : vous avez demandé un accès complet',
-  'partner.overview.asked.limited': '{store} : vous avez demandé un accès limité',
   'partnerStores.gone': 'Cette boutique n’existe plus',
-  'partnerStores.requestSent.body':
-    'Le propriétaire de la boutique décide d’accepter ou non, et de ce qu’il vous accorde. Sa réponse apparaîtra ici.',
-  'partnerStores.hand.warning.body':
-    'La boutique cesse d’être à vous. Vous ne pourrez continuer à y travailler que si le nouveau propriétaire vous y donne accès.',
-  'partnerStores.ask.body':
-    'Le propriétaire décide d’accepter ou non, et de ce qu’il vous accorde. Ne demandez que ce dont vous avez besoin.',
   'partnerStores.status.pending': 'En attente du propriétaire',
   'partnerStores.status.active': 'Actif',
   'partnerStores.status.revoked': 'Retiré',
@@ -4841,10 +4925,7 @@ export const FR: Catalogue = {
   'developer.stores.empty': 'Rien pour l’instant',
   'developer.stores.empty.dev':
     'Les boutiques que vous créez pour développer et tester apparaissent ici. Créez-en une ci-dessous.',
-  'developer.stores.empty.transfer':
-    'Une boutique que vous avez créée apparaît ici lorsqu’elle est prête à être remise à son propriétaire.',
-  'developer.stores.empty.collaborations':
-    'Les boutiques auxquelles un marchand vous a donné accès, et celles pour lesquelles vous l’avez demandé. Demandez un accès ci-dessous.',
+  'developer.stores.empty.collaborations': 'Les boutiques de vos clients apparaissent ici. Travailler dans la boutique d’un client n’est pas encore possible.',
   'partner.search.help':
     'Saisissez au moins {min} caractères. La recherche porte sur les boutiques où vous travaillez, les applications que vous publiez et les catalogues que vous proposez.',
   'partner.search.none': 'Aucun résultat pour « {term} »',
@@ -4873,4 +4954,86 @@ export const FR: Catalogue = {
 
   // What a button in a list of people says to somebody who cannot see its row.
   'staff.actionFor': '{action} : {name}',
+
+  // A field that published content fills, for somebody who may not publish.
+  'customField.held.shown':
+    'Des contenus publiés ou programmés ont une valeur dans ce champ. Masquer le champ, modifier ses choix et le supprimer reviennent à une personne autorisée à publier. Vous pouvez toujours modifier le reste.',
+  'customField.held.private':
+    'Des contenus publiés ou programmés ont une valeur dans ce champ : seule une personne autorisée à publier peut donc l’afficher sur la boutique en ligne. Vous pouvez toujours modifier le reste.',
+  'customField.held.back':
+    'Un champ supprimé qui a cette clé contient encore des valeurs dans des contenus publiés ou programmés. L’ajouter de nouveau les afficherait aussitôt : seule une personne autorisée à publier peut le faire.',
+  'hiddenField.held': 'Certains de ces contenus sont publiés ou programmés : seule une personne autorisée à publier peut effacer les valeurs.',
+  'erasedField.title': 'Valeurs effacées définitivement',
+  'erasedField.one': '{name} : 1 contenu',
+  'erasedField.many': '{name} : {count} contenus',
+  'erasedField.by': '{when}, par {who}',
+  'erasedField.nobody': 'une personne qui n’est plus ici',
+
+  // A mailed link that is the first proof of an address (domain/address-proof).
+  'auth.startsAfresh.title': 'Pourquoi choisir un nouveau mot de passe',
+  'auth.startsAfresh.why':
+    'Quelqu’un s’est déjà inscrit avec cette adresse e-mail sans jamais la confirmer. Le compte est vide. Choisissez votre propre mot de passe : l’ancien ne fonctionnera plus.',
+  'auth.confirm.password': 'Saisissez le mot de passe choisi à l’inscription. Il montre que le compte est bien le vôtre.',
+  'auth.confirm.wrongPassword': 'Ce n’est pas le mot de passe de ce compte.',
+  'auth.confirm.notYou':
+    'Vous ne vous êtes pas inscrit ? Quelqu’un d’autre a donc utilisé votre adresse e-mail. Ne la confirmez pas. Pour utiliser cette adresse vous-même, choisissez votre propre mot de passe : le sien ne fonctionnera plus.',
+  'auth.confirm.takeBack': 'Choisir mon propre mot de passe',
+  'auth.choice.title': 'Ce compte contient déjà quelque chose',
+  'auth.choice.why':
+    'Quelqu’un s’est inscrit avec cette adresse e-mail sans jamais la confirmer. C’était peut-être vous, ou une personne qui a utilisé votre adresse. Voici ce qui s’y trouve :',
+  'auth.choice.made': 'Créée le {date}',
+  'auth.choice.people.none': 'Personne d’autre n’y a accès',
+  'auth.choice.people.one': '1 autre personne y a accès',
+  'auth.choice.people.many': '{count} autres personnes y ont accès',
+  'auth.choice.question': 'Est-ce vous qui avez créé cela ?',
+  'auth.choice.keep': 'C’est à moi, je le garde',
+  'auth.choice.keep.help':
+    'Vous continuez avec ce compte et votre nouveau mot de passe. Tous les appareils sont déconnectés et les codes en deux étapes sont désactivés : configurez-les à nouveau. L’accès des autres personnes, des partenaires et des applications est suspendu jusqu’à ce que vous l’ayez vérifié à la page suivante. Les invitations pas encore acceptées sont annulées.',
+  'auth.choice.fresh': 'Ce n’est pas moi, je repars de zéro',
+  'auth.choice.fresh.help':
+    'Vous obtenez un nouveau compte vide avec cette adresse e-mail. Tout ce qui est indiqué ci-dessus reste dans l’ancien compte, avec les articles, les pages et les images. Vous ne pourrez plus l’ouvrir ni le récupérer ensuite.',
+  'auth.choice.needed': 'Choisissez d’abord : garder le contenu de ce compte ou repartir de zéro.',
+  'auth.choice.answered':
+    'Vous avez déjà répondu à cette question, peut-être dans un autre onglet. Continuez avec ce que la page affiche maintenant.',
+
+  // What a kept account still has to look through (domain/address-proof).
+  'access.review.title': 'Qui d’autre a accès',
+  'access.review.intro':
+    'Vous avez gardé un compte dont l’adresse e-mail n’avait jamais été confirmée. Pour que personne d’autre n’entre, tous les accès ci-dessous sont suspendus. Rétablissez ceux que vous connaissez et supprimez les autres.',
+  'access.review.allowAll': 'Je les connais tous, rétablir les accès',
+  'access.review.allow': 'Rétablir l’accès',
+  'access.review.remove': 'Supprimer l’accès',
+  'access.review.kind.person': 'Personnes',
+  'access.review.kind.partner': 'Partenaires',
+  'access.review.kind.app': 'Applications',
+  'access.review.kind.address': 'Adresses auxquelles votre boutique envoie des événements',
+  'access.review.remove.title': 'Supprimer l’accès : {name}',
+  'access.review.remove.person':
+    'Cette personne ne pourra plus ouvrir vos boutiques. Vous pourrez l’inviter à nouveau plus tard.',
+  'access.review.partnerNotOffered':
+    'Dans cette version, les partenaires ne peuvent pas ouvrir la boutique d’un client. « Rétablir l’accès » garde seulement votre ancienne autorisation en mémoire, sans rien ouvrir.',
+  'access.review.remove.partner':
+    'Votre ancienne autorisation prend fin. De toute façon, les partenaires ne peuvent pas ouvrir la boutique d’un client dans cette version.',
+  'access.review.remove.app':
+    'L’application est désinstallée de votre boutique et son accès prend fin.',
+  'access.review.remove.address': 'Votre boutique n’y enverra plus rien.',
+  'access.review.done': 'Rien n’attend votre vérification.',
+  'access.review.also':
+    'Si une autre personne a pu travailler dans ce compte, vérifiez aussi l’e-mail de contact, les domaines et le thème de votre boutique.',
+  'access.review.gone': 'Cet accès a déjà été traité.',
+  'access.review.notice': 'Des accès à vos boutiques sont suspendus',
+  'access.review.notice.body':
+    'Des personnes et des applications ne peuvent pas entrer tant que vous ne les avez pas vérifiées.',
+  'access.review.open': 'Vérifier les accès',
+  'partnerAccess.status.paused': 'Suspendu',
+  'partnerStores.status.paused': 'Suspendu par le propriétaire',
+  'auth.kept.title': 'Vous avez gardé votre compte',
+  'auth.kept.body':
+    'D’autres accès sont en attente. Connectez-vous avec votre nouveau mot de passe pour voir de qui il s’agit et rétablir leur accès.',
+  'auth.kept.go': 'Se connecter et vérifier',
+  'access.paused.title': 'Votre accès est suspendu',
+  'access.paused.ask':
+    'Vous ne pouvez pas ouvrir {stores} pour le moment. {email} peut rétablir votre accès.',
+  'access.paused.owner':
+    'Vous ne pouvez pas ouvrir {stores} pour le moment. Son propriétaire peut rétablir votre accès.',
 };

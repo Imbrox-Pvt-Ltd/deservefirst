@@ -37,10 +37,11 @@ import {
   themePreviewLink,
   type ThemeResult,
 } from '../app/actions/theme-library';
-import { themeMessage, type ThemeRefusal } from '../lib/theme-messages';
+import { hasErrors, problemText, themeMessage, type ThemeRefusal } from '../lib/theme-messages';
 import { uploadThemeArchive } from '../lib/upload-file';
 import { ActionMenu } from './theme-editor/ActionMenu';
 import { Glyph } from './theme-editor/glyphs';
+import { BrokenFiles } from './theme-editor/BrokenFiles';
 import { ThemeRenderProblems, type ThemeRenderProblem } from './ThemeRenderProblems';
 import { useStoreTime } from './StoreTime';
 import { useFormWork } from './platform/use-form-work';
@@ -65,7 +66,12 @@ export interface ThemeLibraryProps {
 const UPLOAD_LIMIT_BYTES = 50 * 1024 * 1024;
 const NAME_LIMIT = 50;
 
-type Dialog = { readonly kind: 'publish' | 'delete' | 'rename'; readonly theme: ThemeDto };
+type Dialog = {
+  readonly kind: 'publish' | 'delete' | 'rename';
+  readonly theme: ThemeDto;
+  /** What is broken in the theme, once the server has said so. */
+  readonly broken?: readonly string[];
+};
 
 interface Notice {
   readonly tone: 'success' | 'critical';
@@ -85,6 +91,7 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
   /** 0 to 1 while it is on its way; at 1 the server is checking it. */
   const [sent, setSent] = useState<number | null>(null);
   const uploading = sent !== null;
+  const [held, setHeld] = useState(false);
   /** A refused name is said beside the name, which stays where it was typed. */
   const refuse = (said: Notice) => {
     if (dialog?.kind === 'rename') return setNameError(said.text);
@@ -101,9 +108,7 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
     tone: 'critical',
     title,
     text: themeMessage(t, result),
-    details: (result.problems ?? []).map((problem) =>
-      problem.pointer ? `${problem.pointer}: ${problem.detail}` : problem.detail,
-    ),
+    details: (result.problems ?? []).map((problem) => problemText(t, problem)),
   });
 
   const act = (work: () => Promise<ThemeResult>, done?: string) => {
@@ -116,6 +121,18 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
     });
   };
 
+  const publish = ({ theme, broken }: Dialog) => {
+    setNotice(null);
+    startTransition(async () => {
+      const result = await publishThemeLive(handle, theme.id, broken !== undefined);
+      // Asked again, now with what visitors would not see.
+      if (hasErrors(result)) return setDialog({ kind: 'publish', theme, broken: refused(result).details });
+      if (!result.ok) return refuse(refused(result));
+      setDialog(null);
+      setNotice({ tone: 'success', text: t('themes.library.published', { name: theme.name }) });
+    });
+  };
+
   const upload = (file: File) => {
     if (fileInput.current) fileInput.current.value = '';
     if (file.size >= UPLOAD_LIMIT_BYTES) {
@@ -125,17 +142,25 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
     setNotice(null);
     setSent(0);
     startTransition(async () => {
-      const result = await uploadThemeArchive({ handle, file, onProgress: setSent });
+      const result = await uploadThemeArchive({ handle, file, onProgress: setSent, onHeld: setHeld });
       setSent(null);
       if (!result.ok || !result.data) {
         setNotice(refused(result, t('themes.upload.refused')));
         return;
       }
       const { name: added, fileCount, warnings } = result.data;
+      const named = warnings.filter(({ key }) => key !== undefined);
+      const others = warnings.length - named.length;
       setNotice({
         tone: 'success',
         text: t('themes.upload.done', { name: added, count: fileCount }),
-        details: warnings.length > 0 ? [t('themes.upload.warnings', { count: warnings.length })] : [],
+        details: [
+          ...named.map(({ file: path, line, message, key, params }) =>
+            problemText(t, { detail: message, pointer: `${path}:${line}`, reason: key, params }),
+          ),
+          // "The theme works" is not said below something that does not.
+          ...(others > 0 ? [t(named.length > 0 ? 'themes.upload.otherNotes' : 'themes.upload.warnings', { count: others })] : []),
+        ],
       });
       router.refresh();
     });
@@ -315,6 +340,8 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
                 <Text as="p" tone="subdued" variant="bodySm">
                   {sent === null
                     ? t('themes.upload.body')
+                    : held
+                    ? t('files.upload.state.held')
                     : sent < 1
                       ? t('themes.upload.sending', { percent: Math.floor(sent * 100) })
                       : t('themes.upload.checking')}
@@ -349,19 +376,19 @@ export function ThemeLibrary({ handle, themes, problems = [], privacy }: ThemeLi
         onClose={() => setDialog(null)}
         secondaryAction={{ content: t('products.archive.cancel'), onAction: () => setDialog(null) }}
         primaryAction={{
-          content: t('themes.publish'),
+          content: t(dialog?.broken ? 'themes.publishAnyway' : 'themes.publish'),
           loading: pending,
-          onAction: () =>
-            dialog &&
-            act(
-              () => publishThemeLive(handle, dialog.theme.id),
-              t('themes.library.published', { name: about }),
-            ),
+          onAction: () => dialog && publish(dialog),
         }}
       >
-        {live
-          ? t('themes.library.publishBody', { name: about, live: live.name })
-          : t('themes.library.publishFirst', { name: about })}
+        <BlockStack gap="300">
+          {dialog?.broken ? <BrokenFiles details={dialog.broken} /> : null}
+          <Text as="p">
+            {live
+              ? t('themes.library.publishBody', { name: about, live: live.name })
+              : t('themes.library.publishFirst', { name: about })}
+          </Text>
+        </BlockStack>
       </Modal>
 
       <Modal

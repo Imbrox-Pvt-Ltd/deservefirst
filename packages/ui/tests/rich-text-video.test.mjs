@@ -53,8 +53,8 @@ for (const engine of engines) {
     test('opening a post that has one, and typing beside it, keeps it', async () => {
       const stored = await value();
       await openEditor(page, stored);
-      await page.locator('[role=textbox] p').first().click();
-      await page.keyboard.press('Home');
+      // Not the Home key: on a Mac only one of the engines moves the caret with it.
+      await page.locator('[role=textbox] p').first().click({ position: { x: 1, y: 8 } });
       await page.keyboard.type('x');
       assert.equal(await value(), stored.replace(/<p>/, '<p>x'));
     });

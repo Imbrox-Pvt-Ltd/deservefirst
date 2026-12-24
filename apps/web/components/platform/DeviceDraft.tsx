@@ -99,11 +99,14 @@ export interface DeviceDraftForm<T extends object> {
 /**
  * Declares a form unsaved, as `useUnsavedChanges` does, and keeps it as well.
  * `offer` is what to show above the form. `forget` is for a save that leaves the
- * screen with the form still filled in.
+ * screen with the form still filled in. `reload` is for a form that was refused
+ * because somebody else saved first: it opens the page again and keeps the text.
  */
 export function useDeviceDraft<T extends object>({
   kind, record, base, form, onRestore, tell, rich = NONE, locked = false, language, waiting = false,
-}: DeviceDraftForm<T>): { readonly offer: ReactNode; readonly forget: () => void; readonly held: boolean } {
+}: DeviceDraftForm<T>): {
+  readonly offer: ReactNode; readonly forget: () => void; readonly reload: () => void; readonly held: boolean;
+} {
   const t = useTranslate();
   const when = useStoreTime();
   const owner = useContext(Owner);
@@ -144,7 +147,24 @@ export function useDeviceDraft<T extends object>({
   }, []);
 
   const dirty = useMemo(() => Object.keys(changedFields(base, form)).length > 0, [base, form]);
-  useUnsavedChanges(dirty, { onLost: forget });
+  /** Asked for by the person, and the text is kept: there is nothing to ask. */
+  const [reloading, setReloading] = useState(false);
+  useUnsavedChanges(dirty && !reloading, { onLost: forget });
+
+  const reload = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    const draft = mine.current;
+    if (draft && !forgottenSince(draft.since)) {
+      writeDraft(draft.key, changedFields(now.current.base, now.current.form), true);
+    }
+    settled.current = now.current.form;
+    draft?.release();
+    mine.current = null;
+    setReloading(true);
+    // Not before the browser's own question has been taken away.
+    setTimeout(() => window.location.reload());
+  }, []);
 
   useEffect(() => {
     if (!place) return;
@@ -199,12 +219,15 @@ export function useDeviceDraft<T extends object>({
     [ready, base, form, locked],
   );
   const canRestore = Object.keys(safe).length > 0;
-  /** All that is not put back, whatever kind of value it is. */
-  const left = Object.entries(behind).map(([name, value]) => {
+  const said = (values: Readonly<Record<string, unknown>>) => Object.entries(values).map(([name, value]) => {
     const { label, text } = tell(name, value);
     const html = rich.includes(name) ? text : null;
     return { label: label || name, html, plain: typeof value === 'string', text: (html === null ? text : plainText(html, Infinity)) || (html ?? '') };
   });
+  /** All that is not put back, whatever kind of value it is. */
+  const left = said(behind);
+  /** After a reload what goes back covers something newer, so it can be copied as well. */
+  const toCopy = draft?.reloaded ? [...said(safe), ...left] : left;
 
   /** Saved after all, or put back a moment ago. */
   const spent = draft !== undefined && !canRestore && Object.keys(behind).length === 0;
@@ -219,10 +242,10 @@ export function useDeviceDraft<T extends object>({
   const copy = async () => {
     const none = t('unsaved.device.emptied');
     // One text is copied as it is, to go straight into its field. A tick, or more than one text, with its name.
-    const alone = left.length === 1 && left[0]!.plain && left[0]!.text !== '';
-    const plain = left.map(({ label, text }) => (alone ? text : `${label}\n${text || none}`)).join('\n\n');
-    const html = left.some((one) => one.html)
-      ? left.map((one) => (alone ? '' : `<p><strong>${asHtml(one.label)}</strong></p>`) + (one.html || `<p>${asHtml(one.text || none)}</p>`)).join('')
+    const alone = toCopy.length === 1 && toCopy[0]!.plain && toCopy[0]!.text !== '';
+    const plain = toCopy.map(({ label, text }) => (alone ? text : `${label}\n${text || none}`)).join('\n\n');
+    const html = toCopy.some((one) => one.html)
+      ? toCopy.map((one) => (alone ? '' : `<p><strong>${asHtml(one.label)}</strong></p>`) + (one.html || `<p>${asHtml(one.text || none)}</p>`)).join('')
       : '';
     try {
       await navigator.clipboard.write([
@@ -239,14 +262,14 @@ export function useDeviceDraft<T extends object>({
 
   const offer = draft && !spent ? (
     <Banner
-      tone={canRestore ? 'info' : 'warning'}
-      title={t(language ? 'unsaved.device.translation' : 'unsaved.device.title', {
+      tone={canRestore && !draft.reloaded ? 'info' : 'warning'}
+      title={t(draft.reloaded ? 'unsaved.device.reloaded.title' : language ? 'unsaved.device.translation' : 'unsaved.device.title', {
         when: when(draft.at, { withTime: true }),
         ...(language ? { language } : {}),
       })}
     >
       <BlockStack gap="200">
-        <Text as="p">{t(canRestore ? 'unsaved.device.body' : locked ? 'unsaved.device.locked' : 'unsaved.device.behind')}</Text>
+        <Text as="p">{t(canRestore ? (draft.reloaded ? 'unsaved.device.reloaded.body' : 'unsaved.device.body') : locked ? 'unsaved.device.locked' : 'unsaved.device.behind')}</Text>
         {canRestore && left.length > 0 ? <Text as="p">{t('unsaved.device.partly')}</Text> : null}
         {left.length > 0 ? (
           <Text as="p">
@@ -261,7 +284,7 @@ export function useDeviceDraft<T extends object>({
               {t('unsaved.device.restore')}
             </Button>
           ) : null}
-          {left.length > 0 ? (
+          {toCopy.length > 0 ? (
             <Button size="slim" onClick={() => void copy()}>
               {t(copied ? 'files.copy.copied' : 'unsaved.device.copy')}
             </Button>
@@ -274,7 +297,7 @@ export function useDeviceDraft<T extends object>({
     </Banner>
   ) : null;
 
-  return { offer, forget, held: waiting && first !== undefined };
+  return { offer, forget, reload, held: waiting && first !== undefined };
 }
 
 const PLACE = 'kept-text-offers';

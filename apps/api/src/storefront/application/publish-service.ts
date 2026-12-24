@@ -21,14 +21,17 @@
 
 import {
   decidePublish,
+  failureOf,
   planPublish,
   planRollback,
   PublishError,
   suffixOf,
   templateNameOf,
   type PreflightResult,
+  type PublishFailure,
   type RoleChange,
   type ThemeFile,
+  type ThemeProblem,
   type ThemeRecord,
   type ThemeSource,
 } from '../domain';
@@ -36,6 +39,7 @@ import { createThemeEngine, defaultContext } from '../engine';
 import { STOREFRONT_EVENTS } from '../events';
 import { PageRenderer, type PageWatch } from './page-renderer';
 import type { ThemeChecks } from './theme-checks';
+import { isRead, themeProblems } from './theme-syntax';
 import { versionRefInTurns } from './version-ref';
 import { withDrafts, type DraftStore, type EditorSession } from './editor-service';
 
@@ -99,6 +103,8 @@ export class PublishService {
     session: EditorSession,
     files: readonly { path: string; contents: string }[],
     watch?: PageWatch,
+    /** Reads every file as well, and not only what these templates use. */
+    whole = false,
   ): Promise<PreflightResult> {
     const source = withDrafts(
       session.source as ThemeSource & { manifest(): Promise<ReadonlySet<string>> },
@@ -111,7 +117,7 @@ export class PublishService {
     const results: {
       template: string;
       error: string | null;
-      sectionFailures: { section: string; reason: string }[];
+      sectionFailures: { section: string; reason: string; problem?: ThemeProblem }[];
     }[] = [];
 
     for (const file of files) {
@@ -133,6 +139,7 @@ export class PublishService {
           sectionFailures: page.failures.map((failure) => ({
             section: failure.sectionType,
             reason: failure.message,
+            problem: failure.problem,
           })),
         });
       } catch (error) {
@@ -144,10 +151,37 @@ export class PublishService {
       }
     }
 
-    return decidePublish(results);
+    const decision = decidePublish(results);
+    return whole ? { ...decision, broken: await this.brokenFiles(source, watch) } : decision;
   }
 
-  async publish(session: EditorSession): Promise<PublishResult> {
+  private async brokenFiles(
+    source: ThemeSource & { manifest(): Promise<ReadonlySet<string>> },
+    watch?: PageWatch,
+  ): Promise<readonly PublishFailure[]> {
+    const files: { path: string; contents: string }[] = [];
+    for (const path of await source.manifest()) {
+      const contents = isRead(path) ? await source.read(path) : null;
+      if (contents !== null) files.push({ path, contents });
+    }
+    return themeProblems(files, (path) => watch?.entering(path)).map(failureOf);
+  }
+
+  /**
+   * A theme visitors do not see yet goes live with a broken file only when
+   * whoever publishes it was told which, and said to go on.
+   */
+  private assertToldOf(preflight: PreflightResult, accepted: boolean): void {
+    if (accepted || !preflight.broken?.length) return;
+    throw new PublishError(
+      'has_errors',
+      `Parts of this theme cannot be shown: ${preflight.broken.length} file(s) have errors. Nothing was changed.`,
+      preflight.broken,
+    );
+  }
+
+  /** `accepted`: whoever asks was told what is broken. */
+  async publish(session: EditorSession, accepted = false): Promise<PublishResult> {
     const theme = await this.themes.byId(session.themeId);
     if (!theme) throw new PublishError('not_found', 'That theme no longer exists');
 
@@ -162,7 +196,7 @@ export class PublishService {
      * A publish that wrote first would already have broken the store by the
      * time it noticed.
      */
-    const preflight = await this.checked(theme, session, pending);
+    const preflight = await this.checked(theme, session, pending, theme.role !== 'main');
     if (!preflight.ok) {
       throw new PublishError(
         'would_break',
@@ -170,6 +204,8 @@ export class PublishService {
         preflight.failures,
       );
     }
+
+    this.assertToldOf(preflight, accepted);
 
     // The full file set, not only what changed: a version must be complete or
     // it cannot be served on its own.
@@ -220,7 +256,7 @@ export class PublishService {
    * render" is a question only a render answers. The check runs against the
    * theme being promoted, before the pointer moves.
    */
-  async makeLive(themeId: string, from?: ThemeSource): Promise<PublishResult> {
+  async makeLive(themeId: string, from?: ThemeSource, accepted = false): Promise<PublishResult> {
     const theme = await this.themes.byId(themeId);
     if (!theme) throw new PublishError('not_found', 'That theme no longer exists');
 
@@ -237,7 +273,7 @@ export class PublishService {
       source: from ?? this.versions.sourceFor(theme.id, theme.versionRef),
     };
 
-    const preflight = await this.checked(theme, session, await this.templatesOf(session));
+    const preflight = await this.checked(theme, session, await this.templatesOf(session), true);
     if (!preflight.ok) {
       throw new PublishError(
         'would_break',
@@ -245,6 +281,8 @@ export class PublishService {
         preflight.failures,
       );
     }
+
+    this.assertToldOf(preflight, accepted);
 
     await this.themes.applyRoleChange(
       planPublish(theme, live, theme.versionRef),
@@ -293,8 +331,9 @@ export class PublishService {
     theme: ThemeRecord,
     session: EditorSession,
     files: readonly { path: string; contents: string }[],
+    whole = false,
   ): Promise<PreflightResult> {
-    return this.checks?.publish(theme, files) ?? this.preflight(session, files);
+    return this.checks?.publish(theme, files, whole) ?? this.preflight(session, files, undefined, whole);
   }
 
   /** Every page template of a theme, so going live checks the whole of it. */

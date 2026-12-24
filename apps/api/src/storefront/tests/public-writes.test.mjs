@@ -214,3 +214,15 @@ test('a page kept while a site was open is never found once it is private', asyn
   await ask();
   assert.equal(asked.length, 1, 'a private site is answered before any kept page is looked for');
 });
+
+test('a domain somebody tried before it was connected answers from then on', async () => {
+  const resolver = new SqlStoreResolver({}, { storefrontHost: 'test' });
+  let connected = null;
+  resolver.lookup = async () => connected;
+  assert.equal(await resolver.resolve('journal.example'), null);
+  connected = { storeId: 's' };
+  // As the write that connects it does, and under one store of many.
+  assert.deepEqual(storesChangedBy({ table: 'store_domains', inserts: false, parameters: [] }, 's', () => false), ['s']);
+  resolver.forgetStore('s');
+  assert.equal((await resolver.resolve('journal.example')).storeId, 's');
+});

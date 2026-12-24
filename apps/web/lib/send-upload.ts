@@ -20,6 +20,26 @@ import { pipeline } from 'node:stream/promises';
 /** Longer than storing a gigabyte takes once it has all arrived. */
 const SILENCE_MS = 10 * 60 * 1000;
 
+/**
+ * What to say when nobody could tell us whose upload this is: never "signed out",
+ * which would not be true. Asked too often or busy is a pause, and the browser
+ * tries again by itself; anything else is a server that did not answer.
+ */
+export function whenNotKnownWho(error: unknown): { status: number; error: Record<string, unknown> } {
+  const { status, params } = (error ?? {}) as { status?: number; params?: { seconds?: number } };
+  if (status !== 429 && status !== 503) {
+    return {
+      status: 502,
+      error: { code: 'internal_error', detail: 'The upload did not reach the server.', reason: 'files.upload.network' },
+    };
+  }
+  const [code, reason] = status === 429 ? ['rate_limited', 'error.rateLimited'] : ['internal_error', 'error.busy'];
+  return { status, error: { code, detail: 'Try again in a moment.', reason, params: { seconds: params?.seconds ?? 3 } } };
+}
+
+/** Thrown when the API had been given the whole file: it may have stored it. */
+export class AnswerLostError extends Error {}
+
 export interface UploadAnswer {
   readonly status: number;
   readonly text: string;
@@ -33,7 +53,9 @@ export function sendUpload(
   silenceMs: number = SILENCE_MS,
 ): Promise<UploadAnswer> {
   const url = new URL(target);
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve, fail) => {
+    const reject = (cause: Error & { code?: string }) =>
+      fail(request.writableEnded && cause.code !== 'ECONNREFUSED' ? new AnswerLostError(cause.message, { cause }) : cause);
     const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
     const request = send(url, { method, headers }, (response) => {
       const parts: Buffer[] = [];

@@ -13,10 +13,10 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { Query, as, col, compare, contains, inList, isNull, like, never, not, now, or, sum } from '../../../core/query';
+import { Query, and, as, col, compare, contains, inList, isNull, like, never, not, now, or, sum } from '../../../core/query';
 import type { QueryExecutor } from '../../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
-import { fileIdOfKey, type FileFilter, type FileStatus, type FocalPoint, type StoredFile } from '../domain';
+import { CLEANED, GIVEN_UP, TYPES_TO_CLEAN, fileIdOfKey, type FileFilter, type FileStatus, type FocalPoint, type StoredFile } from '../domain';
 
 interface Row extends Record<string, unknown> {}
 
@@ -80,6 +80,7 @@ export class SqlFileRepository {
       createdAt: new Date(String(row.created_at ?? new Date().toISOString())).toISOString(),
       version: Number(row.version ?? 1),
       contentVersion: row.content_version ? String(row.content_version) : null,
+      clean: Number(row.cleaned ?? 0) === CLEANED,
       focalPoint:
         row.focal_x === null || row.focal_x === undefined || row.focal_y === null || row.focal_y === undefined
           ? null
@@ -115,6 +116,16 @@ export class SqlFileRepository {
     const query = this.matching(options).orderBy(order[0], order[1]).orderBy('id', order[1]);
     if (options.limit !== undefined) query.limit(options.limit).offset(options.offset ?? 0);
     return (await query.get()).map((row) => this.toFile(row));
+  }
+
+  /** The files a page names: those that are there, and the ids of those that were deleted. */
+  async onPage(ids: readonly string[]): Promise<{ readonly files: readonly StoredFile[]; readonly deleted: ReadonlySet<string> }> {
+    const rows = ids.length === 0 ? [] : await this.files().whereIn('id', [...ids]).get();
+    const gone = (row: Row) => row.deleted_at !== null && row.deleted_at !== undefined;
+    return {
+      files: rows.filter((row) => !gone(row)).map((row) => this.toFile(row)),
+      deleted: new Set(rows.filter(gone).map((row) => String(row.id))),
+    };
   }
 
   async count(options: FileQuery = {}): Promise<number> {
@@ -209,6 +220,7 @@ export class SqlFileRepository {
         width: file.width,
         height: file.height,
         content_version: file.contentVersion,
+        cleaned: CLEANED,
         status: 'ready',
       },
     ]);
@@ -242,6 +254,7 @@ export class SqlFileRepository {
               width: changes.contents.width,
               height: changes.contents.height,
               content_version: changes.contents.contentVersion,
+              cleaned: CLEANED,
             }),
         version: expectedVersion + 1,
         updated_at: new Date(),
@@ -286,8 +299,56 @@ export class SqlFileRepository {
       .whereNotNull('deleted_at').where('status', '<>', 'removed').first()) !== null;
   }
 
+  /** Files stored before uploads were cleaned, the oldest first. */
+  async toClean(limit: number): Promise<readonly (StoredFile & { readonly tries: number })[]> {
+    const rows = await this.files()
+      .whereNull('deleted_at')
+      .whereIn('mime_type', [...TYPES_TO_CLEAN])
+      .whereCondition(waitsForCleaning())
+      .orderBy('created_at', 'ASC').orderBy('id', 'ASC').limit(limit).get();
+    return rows.map((row) => this.toWaiting(row));
+  }
+
+  /** The file at this address, if it still waits to be cleaned. */
+  async waitingAt(key: string): Promise<(StoredFile & { readonly tries: number }) | null> {
+    const id = fileIdOfKey(key);
+    const row = await this.files().where(id ? 'id' : 'storage_key', id ?? key)
+      .whereNull('deleted_at').whereCondition(waitsForCleaning()).first();
+    return row ? this.toWaiting(row) : null;
+  }
+
+  private toWaiting(row: Row): StoredFile & { readonly tries: number } {
+    return { ...this.toFile(row), tries: Math.max(0, -Number(row.cleaned ?? 0)) };
+  }
+
+  /**
+   * Says what a file's bytes are about to be, if nobody changed it meanwhile.
+   *
+   * Counts as an edit, so a replacement under way loses and is asked for again
+   * instead of being written over by an older picture.
+   */
+  async claim(file: StoredFile, sizeBytes: number, contentVersion: string): Promise<boolean> {
+    return (await this.files().where('id', file.id).where('version', file.version).whereNull('deleted_at').update({
+      size_bytes: sizeBytes, content_version: contentVersion, version: file.version + 1,
+    })) > 0;
+  }
+
+  /** `CLEANED`, or how many tries failed as a number below zero. Only while the file is still at this version. */
+  async markCleaned(id: string, version: number, cleaned: number): Promise<void> {
+    await this.files().where('id', id).where('version', version).update({ cleaned: Math.max(cleaned, GIVEN_UP) });
+  }
+
+  /** Bytes put back after a failed replacement may be older than the cleaning. */
+  async markUnclean(id: string): Promise<void> {
+    await this.files().where('id', id).update({ cleaned: null });
+  }
+
   /** For the service, which needs an id before it writes bytes. */
   nextId(): string {
     return randomUUID();
   }
 }
+
+/** Not cleaned yet, and not given up. */
+export const waitsForCleaning = () =>
+  or(isNull(col('cleaned')), and(compare(col('cleaned'), '<', 0), compare(col('cleaned'), '>', GIVEN_UP)));

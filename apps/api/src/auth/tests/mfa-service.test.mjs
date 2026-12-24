@@ -20,9 +20,22 @@ async function harness({ mfaEnabled = false } = {}) {
   const identity = {
     async findUserById() { return { ...state.user, mfaEnabled: state.enabled }; },
     async passwordHashFor() { return passwordHash; },
-    async mfaSecretFor() { return state.secret; },
-    async setMfa(_id, input) { state.enabled = input.enabled; state.secret = input.secret; },
-    async replaceRecoveryCodes(_id, hashes) { state.codes = [...hashes]; },
+    async enableMfa(_id, input) {
+      if (state.enabled) return false;
+      Object.assign(state, {
+        enabled: true, secret: input.secret, codes: [...input.recoveryCodeHashes], usedStep: input.usedStep,
+      });
+      return true;
+    },
+    async disableMfa() {
+      if (!state.enabled) return false;
+      Object.assign(state, { enabled: false, secret: null, codes: [], usedStep: null });
+      return true;
+    },
+    async replaceRecoveryCodes(_id, hashes) {
+      if (state.enabled) state.codes = [...hashes];
+      return state.enabled;
+    },
   };
 
   const service = new MfaService(identity, {
@@ -118,6 +131,25 @@ test('regenerating replaces the old set and needs the password', async () => {
 test('enabling twice is refused', async () => {
   const h = await harness({ mfaEnabled: true });
   await assert.rejects(() => h.service.beginEnrolment('u1'), MfaError);
+});
+
+test('the code that turned it on is used, and off forgets it', async () => {
+  const h = await harness();
+  const { secret } = await h.service.beginEnrolment('u1');
+  await h.service.confirmEnrolment('u1', generateTotp(secret, NOW.getTime()));
+  assert.equal(h.state.usedStep, Math.floor(NOW.getTime() / 30_000));
+
+  await h.service.disable('u1', 'a-perfectly-fine-passphrase');
+  assert.equal(h.state.usedStep, null);
+});
+
+test('new recovery codes are refused where two-step is off', async () => {
+  const h = await harness();
+  await assert.rejects(
+    () => h.service.regenerateRecoveryCodes('u1', 'a-perfectly-fine-passphrase'),
+    (error) => error.reason === 'security.error.notOn',
+  );
+  assert.deepEqual(h.state.codes, []);
 });
 
 test('turning it on is audited as a security event', async () => {

@@ -18,6 +18,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransitio
 import {
   Badge,
   Banner,
+  BlockStack,
   Box,
   Button,
   Divider,
@@ -31,8 +32,10 @@ import {
 
 import { discardThemeDraft } from '../../app/actions/theme-editor';
 import { publishThemeLive } from '../../app/actions/theme-library';
-import { templateLabel, themeMessage } from '../../lib/theme-messages';
+import { hasErrors, problemText, templateLabel, themeMessage } from '../../lib/theme-messages';
+import { BrokenFiles } from './BrokenFiles';
 import { CreateTemplateDialog, alternateTypes } from './CreateTemplateDialog';
+import { PreviewRefresh } from './FileSetting';
 import { Glyph, type GlyphName } from './glyphs';
 import { PreviewPane, type PreviewTarget } from './PreviewPane';
 import { ResourcePicker } from './ResourcePicker';
@@ -143,6 +146,8 @@ export function ThemeEditor(props: ThemeEditorProps) {
   const [selection, setSelection] = useState<Selection | null>(null);
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
   const [dialog, setDialog] = useState<'create' | 'discard' | 'publish' | null>(null);
+  /** What is broken in the theme, once publishing it was refused for that. */
+  const [broken, setBroken] = useState<readonly string[] | null>(null);
   const [saved, setSaved] = useState(false);
   const [working, startWork] = useTransition();
 
@@ -233,9 +238,14 @@ export function ThemeEditor(props: ThemeEditorProps) {
   const publish = () =>
     startWork(async () => {
       if (!editor.dirty || (await editor.save())) {
-        const result = await publishThemeLive(props.storeHandle, props.themeId);
+        const result = await publishThemeLive(props.storeHandle, props.themeId, broken !== null);
         if (result.ok) {
           window.location.reload();
+          return;
+        }
+        // Asked again, now with what visitors would not see.
+        if (hasErrors(result)) {
+          setBroken((result.problems ?? []).map((problem) => problemText(t, problem)));
           return;
         }
         editor.report(result);
@@ -262,7 +272,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
   );
 
   return (
-    <div>
+    <PreviewRefresh.Provider value={editor.refresh}>
       <style dangerouslySetInnerHTML={{ __html: LAYOUT }} />
 
       <Box padding="200" borderBlockEndWidth="025" borderColor="border">
@@ -329,7 +339,13 @@ export function ThemeEditor(props: ThemeEditorProps) {
               </Button>
             ) : null}
             {props.live ? null : (
-              <Button size="slim" onClick={() => setDialog('publish')}>
+              <Button
+                size="slim"
+                onClick={() => {
+                  setBroken(null);
+                  setDialog('publish');
+                }}
+              >
                 {t('themes.publish')}
               </Button>
             )}
@@ -368,8 +384,8 @@ export function ThemeEditor(props: ThemeEditorProps) {
           >
             <Text as="p">{themeMessage(t, editor.failure)}</Text>
             {(editor.failure.problems ?? []).map((problem) => (
-              <Text as="p" variant="bodySm" key={`${problem.pointer}${problem.detail}`}>
-                {problem.pointer ? `${problem.pointer}: ${problem.detail}` : problem.detail}
+              <Text as="p" variant="bodySm" breakWord key={`${problem.pointer}${problem.detail}`}>
+                {problemText(t, problem)}
               </Text>
             ))}
           </Banner>
@@ -506,10 +522,13 @@ export function ThemeEditor(props: ThemeEditorProps) {
         title={t('themes.library.publishTitle', { name: props.themeName })}
         onClose={() => setDialog(null)}
         secondaryAction={{ content: t('products.archive.cancel'), onAction: () => setDialog(null) }}
-        primaryAction={{ content: t('themes.publish'), loading: working, onAction: publish }}
+        primaryAction={{ content: t(broken ? 'themes.publishAnyway' : 'themes.publish'), loading: working, onAction: publish }}
       >
-        {t('themes.library.publishFirst', { name: props.themeName })}
+        <BlockStack gap="300">
+          {broken ? <BrokenFiles details={broken} /> : null}
+          <Text as="p">{t('themes.library.publishFirst', { name: props.themeName })}</Text>
+        </BlockStack>
       </Modal>
-    </div>
+    </PreviewRefresh.Provider>
   );
 }

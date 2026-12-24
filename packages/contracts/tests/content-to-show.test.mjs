@@ -40,6 +40,13 @@ test('nothing empty is shown or promised; a featured image is enough', () => {
   assert.ok(!wouldShowNothing(at('hidden'), null));
 });
 
+test('a page with a template of its own shows that, until the template is taken away', () => {
+  const drawn = { ...at('visible'), hasTemplate: true };
+  assert.ok(!wouldShowNothing(drawn, null));
+  assert.ok(!wouldShowNothing({ ...drawn, visibility: 'scheduled' }, at('hidden')));
+  assert.ok(wouldShowNothing(at('visible'), drawn));
+});
+
 test('one already shown empty can be edited where it is', () => {
   assert.ok(!wouldShowNothing(at('visible', '<p></p>'), at('visible')));
   assert.ok(!wouldShowNothing(at('hidden'), at('visible')));

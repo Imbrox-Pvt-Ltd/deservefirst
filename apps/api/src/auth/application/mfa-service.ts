@@ -22,8 +22,8 @@ import {
   generateRecoveryCodes,
   generateTotpSecret,
   hashToken,
+  totpStepOf,
   verifyPassword,
-  verifyTotp,
 } from '../domain';
 
 export class MfaError extends Error {
@@ -38,12 +38,21 @@ export class MfaError extends Error {
   }
 }
 
+const alreadyOn = () => new MfaError('Two-step authentication is already on.', 'security.error.alreadyOn');
+const notOn = () => new MfaError('Two-step authentication is not on.', 'security.error.notOn');
+
 export interface MfaIdentity {
   findUserById(id: UserId): Promise<{ id: UserId; email: string; mfaEnabled: boolean } | null>;
   passwordHashFor(userId: UserId): Promise<string | null>;
-  mfaSecretFor(userId: UserId): Promise<string | null>;
-  setMfa(userId: UserId, input: { enabled: boolean; secret: string | null }): Promise<void>;
-  replaceRecoveryCodes(userId: UserId, hashes: readonly string[]): Promise<void>;
+  /** False when it was already on, so nobody is shown codes that do not work. */
+  enableMfa(
+    userId: UserId,
+    input: { secret: string; recoveryCodeHashes: readonly string[]; usedStep: number },
+  ): Promise<boolean>;
+  /** The secret, the codes and the last step go together. False when it was off. */
+  disableMfa(userId: UserId): Promise<boolean>;
+  /** False when two-step is off: codes for a factor that is off are a way in. */
+  replaceRecoveryCodes(userId: UserId, hashes: readonly string[]): Promise<boolean>;
 }
 
 export interface MfaPorts {
@@ -84,7 +93,7 @@ export class MfaService {
   async beginEnrolment(userId: UserId): Promise<{ secret: string; otpauthUrl: string }> {
     const user = await this.identity.findUserById(userId);
     if (!user) throw new MfaError('No such account.', 'error.code.unauthenticated');
-    if (user.mfaEnabled) throw new MfaError('Two-step authentication is already on.', 'security.error.alreadyOn');
+    if (user.mfaEnabled) throw alreadyOn();
 
     const secret = generateTotpSecret();
     this.pending.set(userId, {
@@ -115,16 +124,22 @@ export class MfaService {
       throw new MfaError('That setup expired. Start again.', 'security.error.setupExpired');
     }
 
-    if (!verifyTotp(enrolment.secret, code, this.ports.now().getTime())) {
+    const usedStep = totpStepOf(enrolment.secret, code, this.ports.now().getTime());
+    if (usedStep === null) {
       // The secret stays pending: a mistyped code should not restart setup and
       // make somebody rescan the QR.
       throw new MfaError('That code is not right. Check your authenticator and try again.', 'security.error.code');
     }
 
     const codes = generateRecoveryCodes();
-    await this.identity.setMfa(userId, { enabled: true, secret: enrolment.secret });
-    await this.identity.replaceRecoveryCodes(userId, codes.hashes);
+    // This code is used too: it does not open a session after this.
+    const enabled = await this.identity.enableMfa(userId, {
+      secret: enrolment.secret,
+      recoveryCodeHashes: codes.hashes,
+      usedStep,
+    });
     this.pending.delete(userId);
+    if (!enabled) throw alreadyOn();
 
     await this.ports.audit({
       action: 'auth.mfa.enabled',
@@ -147,16 +162,14 @@ export class MfaService {
   async disable(userId: UserId, password: string): Promise<void> {
     const user = await this.identity.findUserById(userId);
     if (!user) throw new MfaError('No such account.', 'error.code.unauthenticated');
-    if (!user.mfaEnabled) throw new MfaError('Two-step authentication is not on.', 'security.error.notOn');
+    if (!user.mfaEnabled) throw notOn();
 
     const hash = await this.identity.passwordHashFor(userId);
     if (!hash || !(await verifyPassword(password, hash))) {
       throw new MfaError('That password is not right.', 'security.error.password');
     }
 
-    await this.identity.setMfa(userId, { enabled: false, secret: null });
-    // Cleared with it: codes for a factor that is off are a standing bypass.
-    await this.identity.replaceRecoveryCodes(userId, []);
+    if (!(await this.identity.disableMfa(userId))) throw notOn();
 
     await this.ports.audit({
       action: 'auth.mfa.disabled',
@@ -177,7 +190,7 @@ export class MfaService {
     }
 
     const codes = generateRecoveryCodes();
-    await this.identity.replaceRecoveryCodes(userId, codes.hashes);
+    if (!(await this.identity.replaceRecoveryCodes(userId, codes.hashes))) throw notOn();
 
     await this.ports.audit({
       action: 'auth.mfa.recovery_codes_regenerated',

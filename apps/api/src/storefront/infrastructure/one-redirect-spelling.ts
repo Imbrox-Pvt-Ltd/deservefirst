@@ -20,6 +20,7 @@ import {
   MAX_REDIRECT_PATH,
   asSent,
   assertRedirectValid,
+  isReservedPath,
   normaliseRedirectPath,
   normaliseRedirectTarget,
 } from '../domain/redirects';
@@ -69,8 +70,11 @@ export async function writeOneRedirectSpelling(
       const rules = await live().where('id', '>', after).orderBy('id', 'ASC').limit(AT_ONCE).get();
       for (const rule of rules) {
         const from = normaliseRedirectPath(rule.path);
-        // Longer than the column once written out: left as it is.
-        if (from === rule.path || from.length > MAX_REDIRECT_PATH) continue;
+        // Longer than the column once written out: left as it is. So is one for
+        // an address the platform keeps, such as /cart: written out it would
+        // begin to answer, and nobody could make that rule today. It stays in
+        // the list, where the merchant can delete it.
+        if (from === rule.path || from.length > MAX_REDIRECT_PATH || isReservedPath(from)) continue;
         byAddress.set(from, [...(byAddress.get(from) ?? []), rule]);
       }
       if (rules.length < AT_ONCE) break;

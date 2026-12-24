@@ -62,6 +62,9 @@ export function metaDescriptionFrom(
   return '';
 }
 
+/** The same from a field that holds no markup: what looks like a tag in it is what somebody typed. */
+export const descriptionOfWords = (text: string): string => openingOf(text.replace(/\s+/g, ' ').trim(), MAX_LENGTH);
+
 /**
  * The entities that carry a SEO satellite table (**B40-007**).
  *

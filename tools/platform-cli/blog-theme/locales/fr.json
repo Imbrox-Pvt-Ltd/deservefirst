@@ -20,6 +20,8 @@
       "submit": "Changer de langue"
     },
     "pagination": {
+      "nothing": "Il n’y a rien sur cette page.",
+      "first": "Retour à la première page",
       "label": "Pages",
       "previous": "Page précédente",
       "next": "Page suivante",
@@ -109,6 +111,9 @@
     "optional": "(facultatif)",
     "error_heading": "Veuillez vérifier les points suivants :",
     "errors": {
+      "email": "Saisissez une adresse e-mail valide.",
+      "author": "Saisissez votre nom.",
+      "body": "Rédigez un message.",
       "in_field": "{{ field }} : {{ message }}"
     },
     "contact": {

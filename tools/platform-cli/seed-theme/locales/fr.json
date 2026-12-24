@@ -25,11 +25,17 @@
       "home": "Accueil"
     },
     "pagination": {
+      "nothing": "Il n’y a rien sur cette page.",
+      "first": "Retour à la première page",
       "label": "Pages",
       "previous": "Plus récents",
       "next": "Plus anciens",
       "page": "Page {{ page }} sur {{ pages }}",
       "page_number": "page {{ page }}"
+    },
+    "language": {
+      "label": "Langue",
+      "submit": "Changer de langue"
     }
   },
   "products": {
@@ -90,7 +96,12 @@
     "email": "E-mail",
     "message": "Message",
     "submit": "Envoyer le message",
-    "success": "Votre message a été envoyé. Merci."
+    "success": "Votre message a été envoyé. Merci.",
+    "optional": "(facultatif)",
+    "errors": {
+      "email": "Saisissez une adresse e-mail valide.",
+      "body": "Rédigez un message."
+    }
   },
   "not_found": {
     "title": "Cette page n’existe pas",
@@ -98,6 +109,7 @@
     "home": "Aller à la page d’accueil"
   },
   "password": {
+    "text": "Ce site n’est pas encore ouvert. Merci de revenir plus tard.",
     "notice": "Ce site n’est pas encore ouvert. Si vous avez le mot de passe, saisissez-le ici.",
     "closed": "Ce site n’est pas encore ouvert. Merci de revenir plus tard.",
     "label": "Mot de passe",

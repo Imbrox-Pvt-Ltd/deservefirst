@@ -20,7 +20,8 @@ trust everything under one domain a little more than they should.
 ## 1. What you need
 
 - **A server** with Linux (this guide uses Ubuntu or Debian), 4 GB of memory and
-  20 GB of free disk, more if people will upload videos. Building needs the memory; running needs about 1 GB.
+  20 GB of free disk, more if people will upload videos. Building needs the memory, and so do busy
+  moments: the API alone can take more than 1.2 GB while many people upload.
 - **Node.js 22**, version 22.17 or later. Not 23 or 24.
 - **MariaDB 11** or MySQL 8. The release is tested on MariaDB 11.7.
 - **nginx**, and a TLS certificate for the three names below.
@@ -105,6 +106,30 @@ GRANT ALL ON blog_restore.* TO 'blog'@'127.0.0.1';
 
 (On a server with MySQL the programs are called `mysql` and `mysqldump`; with
 MariaDB, `mariadb` and `mariadb-dump`. Use the pair you have, in step 10 too.)
+
+### A database on another machine
+
+Skip this when the database is on this server. Otherwise everything the blog
+stores crosses a network, so choose the first of these that you can have:
+
+1. **An encrypted connection, with the certificate checked.** Copy the
+   certificate of the authority that signed the database's certificate to
+   `/etc/blog/database-ca.pem` (a hosting company offers it for download), let
+   the user `blog` read it, and write the machine by the name in its certificate,
+   not by its number:
+
+   ```
+   DATABASE_URL=mysql://blog:<database password>@db.example.com:3306/blog?tls=/etc/blog/database-ca.pem
+   ```
+
+   `?tls=system` instead uses the authorities this server trusts already. If the
+   name or the authority is wrong, the API does not start and says which.
+2. **A private network** that only your own machines are on. MariaDB works
+   there as it is. MySQL 8 does not: choose the first way, or read the third.
+3. **MySQL 8 without encryption**, only on such a private network, with
+   `?allowPublicKeyRetrieval=true` at the end. **Warning:** anybody who gets
+   between the two machines can then pretend to be the database and learn its
+   password. Without this ending the API refuses to start and names the choice.
 
 The API keeps up to 27 connections to it: 11 of its own and 4 for each of the
 four threads that make pages. That fits the usual limit of 151. `platform doctor`
@@ -226,10 +251,11 @@ Wants=network-online.target
 [Service]
 User=blog
 WorkingDirectory=/srv/blog/current
-ExecStart=/usr/bin/env node --env-file=/etc/blog/platform.env apps/api/dist/main.js
+ExecStart=/usr/bin/env node --max-old-space-size=1024 --env-file=/etc/blog/platform.env apps/api/dist/main.js
 Restart=always
 RestartSec=3
 TimeoutStopSec=30
+MemoryMax=2000M
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/var/lib/blog
@@ -264,6 +290,22 @@ sudo systemctl enable --now blog-api blog-admin
 
 *See:* `curl http://127.0.0.1:4000/health` answers `{"status":"ok",...}`, and
 `curl -I http://127.0.0.1:5200/lookup` answers `200`.
+
+**Memory of the API.** It rests at 100 to 300 MB. Two heavy moments, measured on
+macOS and not on Linux: 944 MB while many pictures were uploaded, and 1,245 MB
+with five themes of 43 MB at once. Plan for the whole process, not for the
+JavaScript heap: with the five themes the heap stayed at 44 MB, because a file
+being uploaded is held outside it. So `--max-old-space-size` does not limit
+uploads; `MemoryMax` does. It ends and restarts the API before that can take
+the memory of the database. 2000M is a limit and not a reservation, and it is
+for a server with 4 GB: the other 2 GB are for the admin, the database, nginx
+and the system. This guide gives those no limit of their own; if you set a
+larger `innodb_buffer_pool_size` than the 128 MB it starts with, count that in.
+Linux may need more or less than macOS, so after the first large uploads look at
+the real figure: `systemctl show blog-api -p MemoryPeak`, or `-p MemoryCurrent`
+where the system is too old to know the peak. If
+`journalctl -u blog-api` names `oom-kill`, give the server more memory and raise
+`MemoryMax`.
 
 After changing a setting: `sudo systemctl restart blog-api blog-admin`. Visitors
 get an error for the few seconds that takes.
@@ -305,17 +347,24 @@ server {
     ssl_certificate     /etc/letsencrypt/live/admin.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/admin.example.com/privkey.pem;
 
+    # Browsers then use https only for this name, for a year, and cannot be talked
+    # out of it. Add it when the certificate has renewed by itself once.
+    add_header Strict-Transport-Security "max-age=31536000" always;
+
     # A picture may be 20 MB, a theme 50 MB and a video 1 GB. nginx allows 1 MB
     # unless told. Lower it, with STORAGE_MAX_VIDEO_BYTES, if you want no videos.
     client_max_body_size 1100m;
-    # How long a phone may go silent while sending, and how long storing a large
-    # file may take once it has arrived.
+    # The API is stricter with whoever sends: it hangs up after 20 seconds of
+    # silence, or when less than 16 KB a second arrives for a minute. The last
+    # one is how long storing a large file may take once it has arrived.
     client_body_timeout 120s;
     proxy_send_timeout  120s;
     proxy_read_timeout  600s;
 
     location / {
         proxy_pass http://127.0.0.1:5200;
+        # Uploads pass through as they arrive. Collected here first, a slow
+        # sender would fill this server's disk, and the API could not hang up.
         proxy_request_buffering off;
     }
 }
@@ -350,8 +399,19 @@ server {
 }
 ```
 
+**When many upload at once**, the API takes 4 files at a time from one account, 6
+for one blog and 16 in all. Beyond that it answers 429 or 503 and says when to
+try again, and the upload screen does so by itself for up to 15 minutes. Leave
+these two answers as they are: no `error_page` for them and no
+`proxy_intercept_errors`.
+
 If you add a `proxy_set_header` inside a `server` or `location`, nginx forgets
 the ones at the top for that place: repeat them there.
+
+The admin itself forbids every other site to show it in a frame. Do not take that
+header (`Content-Security-Policy: frame-ancestors 'none'`) away in nginx. The
+blogs have no `Strict-Transport-Security` here on purpose: a domain somebody
+connects in step 11 is theirs, and may have to work without https again.
 
 Until you close it in step 9, **anybody who can open the admin can make an
 account and a blog**. To let only your own addresses reach the admin at all, put
@@ -457,10 +517,10 @@ mysql --defaults-extra-file=/etc/blog/backup.cnf \
 gunzip -c "$B/database.sql.gz" | mysql --defaults-extra-file=/etc/blog/backup.cnf blog_restore
 tar -xzf "$B/files.tar.gz" -C "$R/data"
 # The copy's own settings: another database, other folders, another port, and no email.
-sed -e 's#^\(DATABASE_URL=.*\)/blog$#\1/blog_restore#' -e "s#=/var/lib/blog/#=$R/data/#" \
+sed -e 's#^\(DATABASE_URL=.*\)/blog\([?].*\)\{0,1\}$#\1/blog_restore\2#' -e "s#=/var/lib/blog/#=$R/data/#" \
   -e 's#^API_PORT=.*#API_PORT=4100#' -e '/^SMTP_/d' "$B/platform.env" > "$R/platform.env"
 echo 'MAIL_TRANSPORT=disabled' >> "$R/platform.env"
-grep -q '/blog_restore$' "$R/platform.env"
+grep -qE '^DATABASE_URL=.*/blog_restore([?]|$)' "$R/platform.env"
 chown -R blog:blog "$R" && chmod 600 "$R/platform.env"
 ```
 
@@ -547,9 +607,47 @@ this code" if you forget the database.
 | Does email work? | `P mail:test you@example.com` |
 | Is the disk filling? | `df -h`. Uploads, backups and old releases grow. |
 
-In the logs, `[error]` is a request that failed on our side. `Failed to start`
+In the logs, `[error]` is a request that failed on our side, with the number the
+API's answer carries as `requestId`. When the database refused something, the line
+names its code, the table and the statement, with `?` for every value: what
+people wrote, their addresses and password hashes are not in it. `Failed to start`
 names the setting that is wrong. `Refused a POST` in the admin's log means
 `WEB_PUBLIC_URL` is not the address people use.
+
+**Somebody chose "start fresh" and wants their blog back.** A person who never
+confirmed their email address is asked, when they follow a link from us, whether
+to keep what is in the account or start fresh. Starting fresh closes the earlier
+account with its blogs in it. There is no button to undo that, so do it by hand,
+and only when you are sure who is asking: whoever you give a blog to can read
+and change everything in it. Ask for something only its writer knows, by phone or
+in person, and make a backup first (step 9). Then, in `sudo mariadb blog`, with
+their address for `writer@example.com`:
+
+```sql
+SELECT u.id, u.status, u.created_at, s.name AS blog, s.handle
+FROM users u
+LEFT JOIN memberships m ON m.user_id = u.id AND m.status = 'active' AND m.deleted_at IS NULL
+LEFT JOIN stores s ON s.id = m.store_id
+WHERE u.email = 'writer@example.com'
+   OR (u.status = 'closed' AND u.secondary_email = 'writer@example.com');
+```
+
+The `closed` row is the earlier account, the `active` one is theirs now. Put both
+ids in below. If they already work in the same company with the new account, end
+that access under Settings, Users first.
+
+<!-- launch:hand-over -->
+```sql
+START TRANSACTION;
+UPDATE memberships SET user_id = '<their id now>', invited_by = NULL
+WHERE user_id = '<closed id>' AND status = 'active' AND deleted_at IS NULL;
+UPDATE role_assignments SET user_id = '<their id now>' WHERE user_id = '<closed id>';
+COMMIT;
+```
+
+*See:* after signing out and in again, they find the blog. Go through Settings,
+Users and Apps with them: whoever had access before still has it. A partner
+account is not moved by this.
 
 ## 15. Before you tell anybody
 

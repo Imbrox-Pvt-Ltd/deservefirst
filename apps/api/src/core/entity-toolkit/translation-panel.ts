@@ -144,7 +144,7 @@ const revisionOf = (value: string | undefined): string =>
 /** The originals are held to one line of the database, and what replaces them is too. */
 const ONE_LINE_MAX = 255;
 const isOneLine = (field: string): boolean =>
-  field === 'title' || field === 'handle' || field.startsWith('item:');
+  ['title', 'handle', 'name', 'listTitle'].includes(field) || field.startsWith('item:') || field.startsWith('fields.');
 
 /**
  * The languages a record can be translated into.

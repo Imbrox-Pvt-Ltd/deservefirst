@@ -119,7 +119,7 @@ export async function createOperator(root, { email: rawEmail, name, add = false,
     }
     // Signup is open, so anybody can hold an unconfirmed account in this name.
     if (existing && !already && !existing.emailVerifiedAt) {
-      throw new Error(`${email} has an account whose address was never confirmed. Confirm it, then run this again.`);
+      throw new Error(`${email} has an account whose address was never confirmed. Reset its password from the sign-in page, which confirms it for whoever reads that mailbox, then run this again.`);
     }
 
     const now = new Date();

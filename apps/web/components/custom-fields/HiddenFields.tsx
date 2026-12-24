@@ -22,9 +22,11 @@ import { ConfirmDelete } from '../content/ConfirmDelete';
 export interface HiddenFieldDto {
   /** A post's field has an id; one of a content type's is known by its key. */
   readonly id?: string;
+  readonly namespace?: string;
   readonly key: string;
   readonly name: string;
   readonly type: string;
+  readonly contentTypeId?: string | null;
   readonly records: number;
   /** Those of them readers have or will have, and would see it in again at once. */
   readonly published?: number;
@@ -36,8 +38,11 @@ export function HiddenFields({
   readonly from: { readonly owner: FieldOwner } | { readonly contentTypeId: string };
   readonly fields: readonly HiddenFieldDto[];
   readonly disabled?: boolean;
-  /** Changing what readers see takes a right this person does not have. */
-  readonly held?: boolean;
+  /**
+   * Changing what readers see takes a right this person does not have: of every
+   * field here, or only of those that published content `filled`.
+   */
+  readonly held?: boolean | 'filled';
   /** Puts the field back on the form it was taken from. Absent where adding it again does that. */
   onBringBack?(key: string): void;
 }) {
@@ -45,6 +50,7 @@ export function HiddenFields({
   const router = useRouter();
   const [asked, setAsked] = useState<HiddenFieldDto | null>(null);
   if (fields.length === 0) return null;
+  const filled = ({ published }: HiddenFieldDto) => held !== false && Boolean(published);
   const holds = ({ records }: HiddenFieldDto) =>
     t(records === 0 ? 'hiddenField.holds.none' : records === 1 ? 'hiddenField.holds.one' : 'hiddenField.holds.many', { count: records });
 
@@ -54,23 +60,26 @@ export function HiddenFields({
         <Text as="h2" variant="headingSm">{t('hiddenField.title')}</Text>
         <Text as="p" tone="subdued" variant="bodySm">{t(onBringBack ? 'hiddenField.lead.type' : 'hiddenField.lead')}</Text>
         {fields.map((field) => (
-          <InlineStack key={field.id ?? field.key} align="space-between" blockAlign="center" gap="200">
-            <InlineStack gap="200" blockAlign="center">
-              <Text as="span" breakWord>{field.name}</Text>
-              <Badge>{t(`metaobject.fieldType.${field.type}`)}</Badge>
-              <Text as="span" tone="subdued" variant="bodySm">{holds(field)}</Text>
-            </InlineStack>
-            <InlineStack gap="200">
-              {onBringBack ? (
-                <Button size="slim" disabled={disabled || (held && Boolean(field.published))} accessibilityLabel={t('hiddenField.back.named', { name: field.name })} onClick={() => onBringBack(field.key)}>
-                  {t('hiddenField.back')}
+          <BlockStack key={field.id ?? field.key} gap="100">
+            <InlineStack align="space-between" blockAlign="center" gap="200">
+              <InlineStack gap="200" blockAlign="center">
+                <Text as="span" breakWord>{field.name}</Text>
+                <Badge>{t(`metaobject.fieldType.${field.type}`)}</Badge>
+                <Text as="span" tone="subdued" variant="bodySm">{holds(field)}</Text>
+              </InlineStack>
+              <InlineStack gap="200">
+                {onBringBack ? (
+                  <Button size="slim" disabled={disabled || filled(field)} accessibilityLabel={t('hiddenField.back.named', { name: field.name })} onClick={() => onBringBack(field.key)}>
+                    {t('hiddenField.back')}
+                  </Button>
+                ) : null}
+                <Button size="slim" tone="critical" disabled={disabled || held === true || filled(field)} accessibilityLabel={`${t('hiddenField.erase')}: ${field.name}`} onClick={() => setAsked(field)}>
+                  {t('hiddenField.erase')}
                 </Button>
-              ) : null}
-              <Button size="slim" tone="critical" disabled={disabled || held} accessibilityLabel={`${t('hiddenField.erase')}: ${field.name}`} onClick={() => setAsked(field)}>
-                {t('hiddenField.erase')}
-              </Button>
+              </InlineStack>
             </InlineStack>
-          </InlineStack>
+            {held === 'filled' && filled(field) ? <Text as="p" tone="subdued" variant="bodySm">{t('hiddenField.held')}</Text> : null}
+          </BlockStack>
         ))}
       </BlockStack>
       <ConfirmDelete

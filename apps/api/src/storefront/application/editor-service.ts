@@ -35,6 +35,7 @@ import {
   type AlternateTemplateType,
   type EditRequest,
   type SchemaLookup,
+  readThemeJson,
   type SectionSchema,
   type TemplateDocument,
   type ThemeSource,
@@ -87,7 +88,7 @@ export class ThemeSchemas implements SchemaLookup {
       try {
         catalogue.schemas.set(
           type,
-          translateSchema(JSON.parse(block) as SectionSchema, words),
+          translateSchema(readThemeJson(block) as SectionSchema, words),
         );
       } catch (error) {
         catalogue.failures.set(type, (error as Error).message);
@@ -106,7 +107,7 @@ export class ThemeSchemas implements SchemaLookup {
     const file = schemaLocaleFile(await source.list('locales'), locale);
     try {
       const contents = file === null ? null : await source.read(`locales/${file}`);
-      if (contents !== null) this.words = flattenTranslations(JSON.parse(contents));
+      if (contents !== null) this.words = flattenTranslations(readThemeJson(contents));
     } catch (error) {
       // Labels fall back to their keys; the editor still opens.
       this.failures.set(`locales/${file}`, (error as Error).message);

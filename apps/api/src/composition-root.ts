@@ -11,7 +11,7 @@
  * Layer: composition root.
  */
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -98,6 +98,7 @@ import {
   PublishError,
   TEMPLATE_MODULES,
   documentKindOf,
+  readThemeJson,
   suffixOf,
   templatesInOrder,
 } from './storefront/domain';
@@ -191,6 +192,9 @@ import {
 } from './core';
 import { AccountService } from './auth/application/account-service';
 import { StaffAccessService } from './auth/application/staff-access-service';
+import { AccessReviewService } from './auth/application/access-review-service';
+import { SqlAccessReview } from './auth/infrastructure/access-review.repository';
+import { SqlAddressProof } from './auth/infrastructure/address-proof.repository';
 import { SqlStaffAccessRepository } from './auth/infrastructure/staff-access.repository';
 import { PartnerService } from './auth/application/partner-service';
 import { nameAuthor } from './modules/content/infrastructure/sql-author-names';
@@ -272,6 +276,7 @@ import {
   SqlBlogPostRevisions,
   SqlEntryRevisions,
   SqlHeldFieldValues,
+  SqlFieldErasures,
   SqlPageAddresses,
   SqlRecordLabels,
   type FilesByName,
@@ -342,14 +347,19 @@ import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
 import {
+  CleaningLine,
+  DrawingLine,
   FileDelivery,
   MAX_LEFT_BEHIND,
   FileService,
   createServingGate,
+  cleanStored,
   withCurrentVersions,
+  withPictureSizes,
+  withoutDeletedPictures,
   type UsageSource,
 } from './modules/files/application';
-import { DEFAULT_MAX_VIDEO_BYTES, MAX_FILE_BYTES } from './modules/files/domain';
+import { DEFAULT_MAX_VIDEO_BYTES, MAX_FILE_BYTES, TYPES_TO_CLEAN, type StoredFile } from './modules/files/domain';
 import { publicFileUrl, storageConfigFromEnv, type StorageConfig } from './modules/files/config';
 import {
   LocalStorageProvider,
@@ -362,6 +372,7 @@ import {
   createStorageProvider,
   registerStorageProvider,
   usageSpecsFrom,
+  waitsForCleaning,
 } from './modules/files/infrastructure';
 import { checkoutManifest } from './modules/checkout/checkout.manifest';
 import { RequestService } from './modules/orders/application';
@@ -403,6 +414,7 @@ const JOB_WORK: Readonly<
       entryImports: EntryImportService;
       fieldIndex: SqlFieldIndex;
       removeLeftBehind: () => Promise<unknown>;
+      cleanStoredFiles: () => Promise<unknown>;
     }) => StoreWork
   >
 > = {
@@ -477,6 +489,19 @@ const JOB_WORK: Readonly<
         .get(),
     run: removeLeftBehind,
   }),
+  /** Files uploaded before uploads were cleaned of positions and camera details. */
+  'files.clean-stored': ({ query, cleanStoredFiles }) => ({
+    due: () =>
+      query
+        .table<{ store_id: string }>('files', { scope: 'none' })
+        .distinct()
+        .select('store_id')
+        .whereNull('deleted_at')
+        .whereIn('mime_type', [...TYPES_TO_CLEAN])
+        .whereCondition(waitsForCleaning())
+        .get(),
+    run: cleanStoredFiles,
+  }),
   /** The same two steps for posts whose own date has arrived. */
   'content.announce-scheduled-posts': ({ query, blogPostService }) => ({
     due: () =>
@@ -522,6 +547,8 @@ export interface Platform {
   readonly invitations: InvitationService;
   /** Who works here, in which stores, as what. */
   readonly staffAccess: StaffAccessService;
+  /** What waits for its owner after an unconfirmed account was kept. */
+  readonly accessReview: AccessReviewService;
   readonly roles: RoleService;
   /** The scheduler. Registered at build, started by the transport. */
   readonly jobs: JobRunner;
@@ -784,6 +811,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     maxVideoBytes: storageConfig.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES,
   };
   const uploadSpool = new DiskSpool(storageConfig.spoolDir!);
+  const drawings = new DrawingLine();
   /** What the public file route remembers about a store. */
   const servedKey = (storeId: string) => cache.keyFor(storeId as StoreId, 'files-served');
   const makeFileService = (storeId: string): FileService =>
@@ -797,6 +825,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         quota: async () => storageConfig.quotaBytes ?? null,
         limits: uploadLimits,
         spool: uploadSpool,
+        drawings,
         leftBehind: {
           forgetServed: (id) => cache.forget([servedKey(id)]),
           // eslint-disable-next-line no-console
@@ -869,6 +898,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   registerCoreHooks(hooks);
 
   const rateLimiter = new RateLimiter(new MemoryTokenBucketStore());
+  /** One mail to an address, counted by a hash of it: 0 when it may go, else the seconds to wait. */
+  const mailWait = async (purpose: string, email: string): Promise<number> => {
+    const { allowed, retryAfterSeconds } = await rateLimiter.check(
+      `mail:${purpose}:${createHash('sha256').update(email).digest('hex')}`,
+      rateLimitBuckets.mailPerRecipient,
+    );
+    return allowed ? 0 : retryAfterSeconds;
+  };
 
   const entitlements = new EntitlementsService(
     {
@@ -957,6 +994,18 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
 
   const identity = new SqlIdentityRepository(executor, dialect);
 
+  /** What cleaning a store's stored files needs: for the job, and for a file somebody asks for. */
+  const cleaningFor = (storeId: string) => ({
+    storeId: storeId as StoreId,
+    files: new SqlFileRepository(executor, storeId, dialect),
+    storage: storageProvider,
+    spool: uploadSpool,
+    // eslint-disable-next-line no-console
+    warn: (message: string, error: unknown) => console.warn(message, error),
+    stopping: () => jobs.stopping,
+  });
+  const cleaningLine = new CleaningLine(cleaningFor);
+
   /** The public file route, and the one place that decides whether it answers. */
   const fileDelivery = new FileDelivery(
     storageProvider,
@@ -986,6 +1035,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           compute,
         ),
     }),
+    (storeId, key) => cleaningLine.ask(storeId, key),
   );
 
   /**
@@ -1358,6 +1408,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * service counts, so it needs the throw.
    */
   const recordRedirectStrict = async (from: string, to: string): Promise<void> => {
+    // The new address is in use, so a rule of ours that leads away from it is
+    // over. Without this, a second change back to it is refused as a circle.
+    const away = await urlRedirects.findByPath(to);
+    if (away?.bySystem) await urlRedirects.remove(away.id);
     await new RedirectService(urlRedirects, async (type, payload) => {
       await events.emit(type, payload);
     }).create({ from, to, bySystem: true });
@@ -1447,6 +1501,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     emit: metaobjectToolkit.emit,
     fieldsChanged: (owner) => fieldIndex.fieldsChanged(owner),
     values: (owner) => heldFieldValues[owner],
+    erasures: new SqlFieldErasures(executor, dialect, events, 'metafield_definitions', (id) => staffName(id)),
   });
   const heldFieldValues = {
     article: new SqlHeldFieldValues(executor, dialect, 'blog_posts_metafields', 'blog_post_revisions'),
@@ -1675,6 +1730,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const metaobjectService = new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere, {
     ...NO_EXTRAS,
     history: new SqlEntryRevisions(executor, dialect),
+    erasures: new SqlFieldErasures(executor, dialect, events, 'metaobject_definitions', staffName),
     nameOf: staffName,
     seo: entryParts.seo,
     index: fieldIndex,
@@ -2402,7 +2458,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           .filter((path) => documentKindOf(path) === 'group')
           .sort()
           .map(async (path) => {
-            const file = JSON.parse((await source.read(path)) ?? '{}') as { name?: string; type?: string };
+            const file = readThemeJson((await source.read(path)) ?? '{}') as { name?: string; type?: string };
             return {
               path,
               type: file.type ?? '',
@@ -2492,7 +2548,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         new SqlEditorResources(executor, dialect).resolve(type, handles),
       ),
 
-    publish: async (storeId: string, themeId: string) => {
+    publish: async (storeId: string, themeId: string, acceptErrors: boolean) => {
       await withRequestContext(storefrontContext(storeId), async () => {
         const repository = new SqlThemeRepository(executor, dialect, () => randomUUID());
         const theme = (await repository.all()).find((entry) => entry.id === themeId);
@@ -2515,10 +2571,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
          * promotes a theme instead of saving the work in front of them.
          */
         try {
-          await publisher.publish({ themeId: theme.id, source: themeSourceFor(theme) });
+          await publisher.publish({ themeId: theme.id, source: themeSourceFor(theme) }, acceptErrors);
         } catch (error) {
           if (error instanceof PublishError && error.code === 'nothing_to_publish') {
-            await publisher.makeLive(theme.id, themeSourceFor(theme));
+            await publisher.makeLive(theme.id, themeSourceFor(theme), acceptErrors);
             return;
           }
           throw error;
@@ -2645,7 +2701,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * read can answer, so the working-out is a class rather than a pure function.
    */
   const entryAddressMoves = new EntryAddressMoves(executor, dialect, async (storeId) => (await localesOf(storeId)).slice(1));
-  const blogAddressMoves = new BlogAddressMoves(executor, dialect, urlRedirects, async (storeId) =>
+  const blogAddressMoves = new BlogAddressMoves(executor, dialect, async (storeId) =>
     (await localesOf(storeId)).slice(1),
   );
   events.subscribe('storefront', CONTENT_EVENTS.blogPostUpdated, async (envelope) => {
@@ -2943,11 +2999,17 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       commentLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontComment),
 
       pageCache,
-      currentFiles: (storeId, text) =>
-        withCurrentVersions(text, storeId, async (ids) => {
-          const files = await new SqlFileRepository(executor, storeId, dialect).list({ ids: { in: ids } });
+      currentFiles: async (storeId, text, isPage) => {
+        let files: readonly StoredFile[] = [];
+        let deleted: ReadonlySet<string> = new Set();
+        const current = await withCurrentVersions(text, storeId, async (ids) => {
+          ({ files, deleted } = await new SqlFileRepository(executor, storeId, dialect).onPage(ids));
           return new Map(files.flatMap((file) => (file.contentVersion ? [[file.id, file.contentVersion]] : [])));
-        }),
+        });
+        if (!isPage) return current;
+        const page = withoutDeletedPictures(current, storeId, deleted);
+        return files.length === 0 ? page : withPictureSizes(page, storeId, new Map(files.map((file) => [file.id, file])), fileDelivery.resizes);
+      },
       pageCacheTtlSeconds: Number(process.env.DF_PAGE_CACHE_TTL ?? 60),
 
       /**
@@ -3031,6 +3093,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
    * not the API's — a person follows these links in a browser, and pointing
    * them at the API produces a JSON error instead of a screen.
    */
+  const addressProof = new SqlAddressProof(query);
   const verification = new VerificationService(
     verificationTokens,
     {
@@ -3042,8 +3105,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         const user = await identity.findUserById(id);
         return user ? { id: user.id, email: user.email, locale: user.locale } : null;
       },
-      updatePasswordHash: (userId, hash) => identity.updatePasswordHash(userId, hash),
-      markEmailVerified: (userId, at) => identity.markEmailVerified(userId, at),
+      passwordHashFor: (userId) => identity.passwordHashFor(userId),
+      standingOf: (userId) => addressProof.standingOf(userId),
+      heldBy: (userId) => addressProof.heldBy(userId),
+      resetPassword: (link) => addressProof.reset(link),
     },
     mailer,
     {
@@ -3051,7 +3116,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       now: () => new Date(),
       baseUrl: () => process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200',
       brandName: () => branding.platformName,
-      revokeAllSessions: (userId) => sessions.revokeAllForUser(userId, new Date()),
+      mailWait,
       /**
        * Onto the bus, exactly as the auth ports do — there is no audit store
        * yet, and a second private one inside this service is how a platform
@@ -3082,8 +3147,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         return user ? { id: user.id, email: user.email, mfaEnabled: user.mfaEnabled } : null;
       },
       passwordHashFor: (userId) => identity.passwordHashFor(userId),
-      mfaSecretFor: (userId) => identity.mfaSecretFor(userId),
-      setMfa: (userId, input) => identity.setMfa(userId, input),
+      enableMfa: (userId, input) => identity.enableMfa(userId, input),
+      disableMfa: (userId) => identity.disableMfa(userId),
       replaceRecoveryCodes: (userId, hashes) => identity.replaceRecoveryCodes(userId, hashes),
     },
     {
@@ -3127,6 +3192,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           executor, query, pageService, blogPostService, metaobjectService, entryAddressMoves, entryImports, fieldIndex,
           removeLeftBehind: () =>
             makeFileService(String(requireStoreContext('files.remove-left-behind').storeId)).removeLeftBehind(),
+          cleanStoredFiles: () => cleanStored(cleaningFor(String(requireStoreContext('files.clean-stored').storeId))),
         }), {
           isSuspended: isStoreSuspended,
           isAvailable: (storeId) => moduleState.isEnabledForStore(storeId as StoreId, moduleId),
@@ -3152,6 +3218,24 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     endSessions: (userId) => sessions.revokeAllForUser(userId as never, new Date()),
     endStoreSessions: (userId, storeIds) =>
       sessions.revokeForStores(userId as never, storeIds, new Date()),
+  });
+  const waitingAccess = new SqlAccessReview(query);
+  const accessReview = new AccessReviewService({
+    waitingFor: (userId) => waitingAccess.waitingFor(userId),
+    pausedSeatsOf: (userId) => waitingAccess.pausedSeatsOf(userId),
+    letBackIn: (reviewer, ids) => waitingAccess.letBackIn(reviewer, ids),
+    endPerson: (reviewer, entry) => waitingAccess.endPerson(reviewer, entry),
+    endAddress: (entry) => waitingAccess.endAddress(entry),
+    endAppAddresses: (entry) => waitingAccess.endAppAddresses(entry),
+    uninstall: (appId, storeId) => appService.uninstall(appId, storeId as never),
+    endPartner: async (storeId, linkId) => {
+      await partnerService.decideStoreAccess(storeId as never, linkId, { grant: false });
+    },
+    audit: async ({ action, userId, metadata }) => {
+      await events.emit('auth.audit', {
+        action, userId, storeId: null, severity: 'warning', at: new Date().toISOString(), ...metadata,
+      });
+    },
   });
 
   return {
@@ -3256,13 +3340,20 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           // follows this in a browser.
           baseUrl: () => process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200',
           brandName: () => branding.platformName,
+          mailWait: (email) => mailWait('invitation', email),
           organizationName: (id) => repository.organizationName(id),
           records: (id) => staffRecords.records(id),
           exclusively: (id, body) => staffRecords.exclusively(id, body),
           invitationOf: (link) => staffRecords.invitationOf(link),
           findToken: (hash) => repository.findToken(hash),
           displayName: (userId) => repository.displayName(userId),
-          hasPassword: (userId) => repository.hasPassword(userId),
+          standingOf: (userId) => addressProof.standingOf(userId),
+          heldBy: (userId) => addressProof.heldBy(userId),
+          audit: async ({ action, userId, metadata }) => {
+            await events.emit('auth.audit', {
+              action, userId, storeId: null, severity: 'warning', at: new Date().toISOString(), ...metadata,
+            });
+          },
           emailOf: (userId) => repository.emailOf(userId),
           localeOf: (userId) => repository.localeOf(userId),
           isOrganizationOnly,
@@ -3272,6 +3363,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       return invitationService;
     })(),
     staffAccess,
+    accessReview,
     partnerSearch: new PartnerSearchService({
       stores: async (partnerId) =>
         (await partnerRecords.linksFor(partnerId as never)).map((entry) => ({
@@ -3815,6 +3907,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
            */
           new SqlTranslationRepository(executor, 'policies_translations', dialect),
           localesHere,
+          new SqlPageRevisionRepository(executor, dialect),
+          staffName,
         ),
         menus: menuService,
         /**
@@ -4049,6 +4143,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
             { themeId: job.theme.id, source },
             job.files,
             watch,
+            job.whole,
           );
         }
         try {
@@ -4084,6 +4179,24 @@ export function newRequestId(): string {
   return randomUUID();
 }
 
+const PLACEHOLDER_WORDS =
+  /change|replace|this|with|your|session|secret|password|passphrase|random|string|example|production|development|staging|test|key|here|please|admin|qwerty|1234567890|123456789|12345678|1234567|123456/gi;
+
+/**
+ * Whether somebody could arrive at this secret by trying.
+ *
+ * Lenient on purpose. No earlier release said how long it had to be, and a
+ * server that runs must go on running after an upgrade: 16 characters is the
+ * shortest that common generators give (`openssl rand -hex 8`). What it refuses
+ * is short, one piece written several times, or made of placeholder words.
+ */
+export function isGuessable(secret: string): boolean {
+  // Found again inside itself written twice: the length of the piece it repeats.
+  const piece = secret.slice(0, `${secret}${secret}`.indexOf(secret, 1));
+  if (piece.length < 16 || new Set(piece).size < 5) return true;
+  return piece.replace(PLACEHOLDER_WORDS, '').replace(/[^a-z0-9]/gi, '').length < 8;
+}
+
 /**
  * The session secret, or a refusal to boot without one.
  *
@@ -4109,6 +4222,12 @@ export function resolveSessionSecret(env: string): string {
         'start without it. Set it to the output of `openssl rand -hex 32`. On your own machine, ' +
         'start with `pnpm --filter @deservefirst/api run dev` instead, or set NODE_ENV=development: ' +
         'unset means production.',
+    );
+  }
+  if (env === 'production' && configured && isGuessable(configured)) {
+    throw new Error(
+      'SESSION_SECRET is too easy to guess, and whoever guesses it can sign in as anybody. ' +
+        'Set it to the output of `openssl rand -hex 32`.',
     );
   }
 

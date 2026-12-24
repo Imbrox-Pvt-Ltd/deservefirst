@@ -331,10 +331,27 @@ export function contentController(services: ContentServices): ModuleController {
         }
         const { body } = request;
         return services.policies.save(kind, {
+          version: expectedVersion(request),
           title: body.title === undefined ? undefined : String(body.title),
           body: body.body === undefined ? undefined : String(body.body),
-        }, publishRight(request.context));
+        }, publishRight(request.context), request.context.userId);
       },
+    },
+    {
+      method: 'GET',
+      path: '/policies/:kind/revisions',
+      permission: 'content.read',
+      handle: async (request) => services.policies.revisionsFor(request.params.kind!),
+    },
+    {
+      /** An earlier version's words again, as a new save. */
+      method: 'POST',
+      path: '/policies/:kind/revisions/:revisionId/restore',
+      permission: 'content.manage',
+      handle: async (request) =>
+        services.policies.restoreRevision(
+          request.params.kind!, request.params.revisionId!, publishRight(request.context), request.context.userId,
+        ),
     },
 
     /**

@@ -233,7 +233,8 @@ export const contentManifest: ModuleManifest = {
       toolkit: { metafields: false, tags: false, savedViews: false, seo: true, importExport: false },
       // Two types cannot answer one address. A type without one has none here.
       indexes: [{ name: 'address', fields: ['address'], unique: true }],
-      translatableFields: ['listTitle'],
+      // And the names of its fields, one by one.
+      translatableFields: ['name', 'listTitle'],
     },
     {
       name: 'MetaobjectEntry',
@@ -525,12 +526,12 @@ export const contentManifest: ModuleManifest = {
   apiScopes: [
     {
       key: 'read_content', label: 'View content', family: 'Admin API', feature: 'Content',
-      access: 'read', description: 'Read pages and metaobject entries.',
+      access: 'read', description: 'Read pages and entries of content types.',
       grants: ['content.read'],
     },
     {
       key: 'write_content', label: 'Manage content', family: 'Admin API', feature: 'Content',
-      access: 'write', description: 'Create and change pages and metaobject entries.',
+      access: 'write', description: 'Create and change pages and entries of content types.',
       grants: ['content.read', 'content.manage', 'content.publish'],
     },
     {

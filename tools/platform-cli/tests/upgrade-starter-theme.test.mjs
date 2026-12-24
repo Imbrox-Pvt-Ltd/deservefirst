@@ -51,6 +51,15 @@ test('an edited translation keeps its words and gains only the missing ones', ()
   assert.deepEqual([plan.merged, plan.edited], [['locales/fr.json'], ['locales/en.default.json']]);
 });
 
+test('an edited translation with a comment in it gains the missing words too', () => {
+  const plan = planUpgrade(
+    new Map([['templates/x.liquid', edited], ['locales/fr.json', Buffer.from('/* top */ { "a": "à // moi", }')]]),
+    new Map([['locales/fr.json', Buffer.from('{ "a": "x", "b": "neuf" }')]]),
+  );
+  assert.deepEqual(plan.merged, ['locales/fr.json']);
+  assert.deepEqual(JSON.parse(plan.files.get('locales/fr.json')), { a: 'à // moi', b: 'neuf' });
+});
+
 test('a comment form that was not there before is reported, one that was is not', () => {
   const form = Buffer.from("{% form 'new_comment', article %}{% endform %}");
   const withForm = Buffer.from(`${HEADER}{% render 'comments' %}`);
@@ -82,6 +91,34 @@ test('an unedited copy of Folio is brought up to date, and an edited page of it 
   assert.deepEqual([plan.replaced, plan.edited], [[password], ['sections/header.liquid']]);
   assert.equal(planUpgrade(new Map([[password, own('old')]]), latest), null, 'it is not the starter theme');
   assert.ok(FOLIO_SHIPPED[password].length > 0 && FOLIO_SHIPPED['locales/en.default.json'].length > 0);
+});
+
+test('a store with the first comments and messages gets the new ones, and one that changed them keeps its own', () => {
+  const starter = new Map();
+  const first = new Map();
+  for (const path of ['snippets/comments.liquid', 'snippets/form-messages.liquid']) {
+    starter.set(path, readFileSync(join(import.meta.dirname, '../seed-theme', path)));
+    // As they were first shipped, two versions ago.
+    first.set(path, readFileSync(join(import.meta.dirname, 'fixtures/starter-shipped', path)));
+  }
+  const paths = [...starter.keys()];
+  const untouched = planUpgrade(first, starter);
+  assert.deepEqual([untouched.replaced, untouched.edited], [paths, []]);
+  assert.deepEqual(untouched.files, starter);
+
+  const own = new Map([...first].map(([path, bytes]) => [path, Buffer.concat([bytes, Buffer.from('<p>Mine</p>')])]));
+  const changed = planUpgrade(own, starter);
+  assert.deepEqual([changed.replaced, changed.edited], [[], paths]);
+  assert.deepEqual(changed.files, own);
+});
+
+test('no file stands twice in a list, where the later entry would hide the earlier', () => {
+  for (const file of ['upgrade-starter-theme.mjs', 'folio-shipped.mjs']) {
+    const source = readFileSync(join(import.meta.dirname, '../src', file), 'utf8');
+    const paths = [...source.matchAll(/^ {2}'([^']+)': \[/gm)].map(([, path]) => path);
+    assert.ok(paths.length > 10, file);
+    assert.deepEqual(paths.filter((path, at) => paths.indexOf(path) !== at), [], file);
+  }
 });
 
 test('another theme is not touched', () => {

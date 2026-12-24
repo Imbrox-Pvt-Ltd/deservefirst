@@ -15,6 +15,7 @@ import { after, before, describe, test } from 'node:test';
 
 import { createMysqlPool } from '../dist/core/database/mysql-executor.js';
 import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { people } from './people.mjs';
 import { skipNote } from './stack.mjs';
 
 const V = '2026-01';
@@ -160,6 +161,97 @@ describe('a colleague, from the invitation to the removal', { concurrency: 1 }, 
     await assertSignedOut(call);
     assert.deepEqual(await storesOf(elsewhere), [IN]);
     assert.equal((await elsewhere('GET', '/content/blog_posts')).status, 200);
+  });
+
+  test('a store unticked in Change access is gone at once, open session included', async (t) => {
+    if (!api) return t.skip();
+    const { email, call, userId } = await join('unticked', 'content-editor', [US, IN]);
+    const elsewhere = await signIn(email, IN);
+    assert.equal((await call('GET', '/content/blog_posts')).status, 200);
+    const author = await roleNamed('blog-author');
+    const save = (body) => owner('POST', `/auth/organization/members/${userId}/access`, { roleId: author.id, storeIds: [IN], ...body });
+
+    // A store of another organisation is refused, and nothing of the rest is done.
+    const stranger = people(api.url);
+    const outsider = await stranger.signUp('unticked-outsider');
+    const { data: theirs } = await outsider('POST', '/stores', { name: 'Theirs', handle: `theirs-${run}`, type: 'live' });
+    for (const id of [theirs.id, 'no-such-store']) {
+      const refused = await save({ leaveStoreIds: [US, id] });
+      assert.deepEqual([refused.status, refused.reason], [422, 'staff.error.storeNotYours']);
+    }
+    assert.equal((await call('GET', '/content/blog_posts')).status, 200);
+
+    assert.equal((await save({ leaveStoreIds: [US] })).status, 200);
+    await assertSignedOut(call);
+    assert.deepEqual(await storesOf(elsewhere), [IN]);
+    assert.equal((await elsewhere('GET', '/content/blog_posts')).status, 200);
+    assert.ok((await elsewhere('POST', '/auth/switch-store', { storeId: US })).status >= 400);
+    const [left] = await pool.query('SELECT store_id FROM role_assignments WHERE user_id = ?', [userId]);
+    assert.deepEqual(left.map((row) => row.store_id), [IN]);
+  });
+
+  test('two managers with the same dialog open: the second save does not undo the first', async (t) => {
+    if (!api) return t.skip();
+    const { call, userId } = await join('fought-over', 'content-editor', [US, IN]);
+    const author = await roleNamed('blog-author');
+    const seen = { storeIds: [US, IN], wholeOrganization: false };
+    const save = (body) => owner('POST', `/auth/organization/members/${userId}/access`, { roleId: author.id, seen, ...body });
+    const held = async () => (await pool.query('SELECT store_id FROM role_assignments WHERE user_id = ?', [userId]))[0].map((row) => row.store_id);
+
+    // At the same moment, each keeping the store the other takes away.
+    const both = await Promise.all([
+      save({ storeIds: [IN], leaveStoreIds: [US] }),
+      save({ storeIds: [US], leaveStoreIds: [IN] }),
+    ]);
+    assert.deepEqual(both.map(({ status }) => status).sort(), [200, 422], JSON.stringify(both));
+    assert.equal(both.find(({ status }) => status === 422).reason, 'staff.error.changedMeanwhile');
+    const first = await held();
+    assert.equal(first.length, 1);
+
+    // And later, from a dialog that still has both ticked.
+    assert.equal((await save({ storeIds: [US, IN] })).reason, 'staff.error.changedMeanwhile');
+    assert.deepEqual(await held(), first);
+    if (first[0] === IN) await assertSignedOut(call);
+  });
+
+  test('a store manager cannot learn from "seen" where else a colleague works', async (t) => {
+    if (!api) return t.skip();
+    const created = await owner('POST', '/auth/organization/roles', {
+      name: `Floor lead ${run}`,
+      permissions: ['store.read', 'store.staff.manage', 'content.read', 'content.manage', 'files.read', 'files.write'],
+    });
+    assert.equal(created.status, 201, JSON.stringify(created));
+    const lead = await join('floor', `Floor lead ${run}`, [US]);
+    const here = await join('only-here', 'blog-author', [US]);
+    const both = await join('both-stores', 'blog-author', [US, IN]);
+    const author = await roleNamed('blog-author');
+    const claim = (userId, storeIds, wholeOrganization = false) =>
+      lead.call('POST', `/auth/organization/members/${userId}/access`, {
+        roleId: author.id, storeIds: [US], leaveStoreIds: [], seen: { storeIds, wholeOrganization },
+      });
+
+    for (const { userId } of [here, both]) {
+      for (const storeIds of [[US, IN], [IN], ['no-such-store']]) {
+        const { status, reason } = await claim(userId, storeIds);
+        assert.deepEqual([status, reason], [422, 'staff.error.storeNotYours'], `${userId} ${storeIds}`);
+      }
+    }
+    // What this manager's own screen shows, and so all that the dialog sends.
+    const { data } = await lead.call('GET', '/auth/organization/users');
+    assert.deepEqual(data.stores.map(({ id }) => id), [US]);
+    const shown = data.people.find(({ userId }) => userId === both.userId);
+    assert.deepEqual([shown.stores.map(({ id }) => id), shown.organizationRoles], [[US], []]);
+    assert.equal((await claim(both.userId, [US], true)).reason, 'staff.error.changedMeanwhile');
+    assert.equal((await claim(both.userId, [US])).status, 200);
+    assert.deepEqual(await storesOf(await signIn(both.email)), [IN, US]);
+
+    // Not on that screen: whatever is claimed about the organisation, one answer.
+    const away = await join('only-there', 'blog-author', [IN]);
+    await pool.query('UPDATE role_assignments SET store_id = NULL WHERE user_id = ?', [away.userId]);
+    const listed = (await lead.call('GET', '/auth/organization/users')).data.people;
+    assert.equal(listed.some(({ userId }) => userId === away.userId), false);
+    const answers = [await claim(away.userId, [], true), await claim(away.userId, [], false)];
+    assert.deepEqual(answers.map(({ reason }) => reason), Array(2).fill('staff.error.notHere'));
   });
 
   test('somebody the old invitations let in nowhere is shown, and one act lets them in', async (t) => {

@@ -16,7 +16,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 
 import { device } from './device.mjs';
 import { definition, entry, props as entryProps } from './entry-form.mjs';
-import { act, all, api, element, mount, one, source } from './mount.mjs';
+import { act, all, api, element, mount, one, source, window } from './mount.mjs';
 
 const kept = source('components/platform/DeviceDraft.tsx');
 const { DraftsOf, useDeviceDraft } = kept;
@@ -224,6 +224,40 @@ for (const file of LISTED) {
     assert.equal(one('Checkbox', ({ label }) => label === 'page.seo.noIndex').checked, true);
     await press('unsaved.device.copy');
     assert.equal(copied.plain, 'Mine');
+  });
+}
+
+for (const file of LISTED) {
+  test(`${file}: after "reload and keep my text" it is offered once, over what is newer, and can be copied by name`, async () => {
+    const editor = EDITORS[file];
+    let form;
+    kept.useDeviceDraft = (options) => {
+      const answer = useDeviceDraft(options);
+      if (options.kind === editor.kind) form = answer;
+      return answer;
+    };
+    const { reload } = window.location;
+    window.location.reload = () => {};
+    try {
+      await open(editor.draw());
+      await press('cms.listing.edit');
+      await act(() => one('TextField', ({ label }) => label === 'page.seo.pageTitle').onChange('My title'));
+      await act(() => one('TextField', ({ label }) => label === 'page.seo.metaDescription').onChange('Mine'));
+      await act(() => form.reload());
+      await here.crash(leave);
+      leave = null;
+    } finally { window.location.reload = reload; }
+    assert.equal(here.drafts(), 1);
+
+    await open(editor.draw({ seo: { description: 'Theirs' } }));
+    assert.equal(all('Banner', ({ title }) => title?.startsWith('unsaved.device')).length, 1);
+    assert.equal(named(), '', 'all of it can go back');
+    await press('unsaved.device.copy');
+    assert.match(copied.plain, /page\.seo\.pageTitle\nMy title\n\npage\.seo\.metaDescription\nMine/);
+    await press('unsaved.device.restore');
+    await press('cms.listing.edit');
+    assert.equal(one('TextField', ({ label }) => label === 'page.seo.metaDescription').value, 'Mine');
+    assert.equal(all('Banner', ({ title }) => title?.startsWith('unsaved.device')).length, 0, 'and is not offered again');
   });
 }
 

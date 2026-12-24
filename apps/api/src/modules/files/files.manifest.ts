@@ -50,6 +50,13 @@ const fileResource: ResourceDefinition = {
       visibility: 'internal',
       description: 'Names the current bytes, so an address can be cached until they change.',
     },
+    {
+      name: 'cleaned',
+      type: 'integer',
+      visibility: 'internal',
+      description:
+        'Whether what a camera writes beside a picture was taken out: 1 when it was, empty or below zero (tries) when not yet.',
+    },
     { name: 'focalX', type: 'integer', description: 'What a crop keeps in view, in percent from the left.' },
     { name: 'focalY', type: 'integer', description: 'What a crop keeps in view, in percent from the top.' },
     {
@@ -159,6 +166,13 @@ export const filesManifest: ModuleManifest = {
       key: 'files.remove-left-behind',
       label: 'Remove deleted files that storage kept',
       schedule: '*/10 * * * *',
+      tenantScoped: true,
+      maxAttempts: 10,
+    },
+    {
+      key: 'files.clean-stored',
+      label: 'Take positions and camera details out of files uploaded earlier',
+      schedule: '* * * * *',
       tenantScoped: true,
       maxAttempts: 10,
     },

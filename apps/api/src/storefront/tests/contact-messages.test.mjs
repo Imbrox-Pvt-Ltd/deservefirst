@@ -17,7 +17,7 @@ import { ROOT, skipNote, worktreeDatabase } from '../../../tests/stack.mjs';
 import {
   DisabledTransport, MailQueue, MailSealer, Mailer, SmtpTransport, SqlMailMessageRepository,
 } from '../../../dist/core/mail/index.js';
-import { startFakeSmtp } from '../../core/mail/tests/fake-smtp.mjs';
+import { startFakeSmtp, within } from '../../core/mail/tests/fake-smtp.mjs';
 import { createMysqlPool, MysqlExecutor } from '../../../dist/core/database/mysql-executor.js';
 import { createToolkitPorts } from '../../../dist/core/entity-toolkit/index.js';
 import { mysqlDialect } from '../../../dist/core/list-engine/dialect.js';
@@ -72,7 +72,7 @@ describe('a contact message', { skip: database ? false : skipNote?.('DATABASE_UR
     new MailQueue(
       new SqlMailMessageRepository(query),
       new SmtpTransport({
-        host: 'localhost', port: server.port, tls: 'none', auth: null, fromName: 'Platform',
+        host: '127.0.0.1', port: server.port, tls: 'none', auth: null, fromName: 'Platform',
         fromEmail: 'no-reply@platform.test', connectTimeoutMs: 1000, sendTimeoutMs: 2000,
       }),
       new MailSealer('secret'),
@@ -249,7 +249,7 @@ describe('a contact message', { skip: database ? false : skipNote?.('DATABASE_UR
     server.on.rcpt = () => { asked(); return new Promise((resolve) => { release = () => resolve(undefined); }); };
     const { write, delivered, messages } = shop();
     await write();
-    await reached;
+    await within(10_000, 'no letter got as far as its recipient', reached);
     await inStore('store_1', async () => messages.remove((await stored())[0].id));
     release();
     await delivered();

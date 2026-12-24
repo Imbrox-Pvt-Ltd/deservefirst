@@ -324,11 +324,14 @@ export class SqlStoreResolver implements StoreResolver {
     return { source, versionRef: reference };
   }
 
-  /** Every hostname that found this store: its subdomain and each alias. */
+  /**
+   * Every hostname that found this store: its subdomain and each alias. And
+   * every one that found nothing, since a domain just connected is one of those.
+   */
   forgetStore(storeId: string): void {
     this.generation += 1;
-    for (const [host, entry] of this.cache) {
-      if (entry.store?.storeId === storeId) this.cache.delete(host);
+    for (const [host, { store }] of this.cache) {
+      if (store === null || store.storeId === storeId) this.cache.delete(host);
     }
   }
 

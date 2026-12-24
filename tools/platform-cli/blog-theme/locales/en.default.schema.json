@@ -67,7 +67,7 @@
     "button_label": "Button label",
     "image": "Image",
     "image_alt": "Image alt text",
-    "image_alt_info": "Describes the image to people who cannot see it.",
+    "image_alt_info": "Describes the image to people who cannot see it. Left empty, the alt text of the file is used.",
     "image_position": "Image position",
     "blog": "Blog",
     "lead_article": "Lead blog post",

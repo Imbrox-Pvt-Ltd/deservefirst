@@ -18,6 +18,7 @@
  * Layer: domain (pure).
  */
 
+import { readThemeJson } from './theme-json';
 import { confinePath } from './theme-source';
 
 /** The page kinds a storefront serves. */
@@ -185,7 +186,7 @@ export class TemplateParseError extends Error {
 export function parseJsonTemplate(path: string, source: string): ParsedJsonTemplate {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(source);
+    parsed = readThemeJson(source);
   } catch (error) {
     throw new TemplateParseError(path, `is not valid JSON (${(error as Error).message})`);
   }

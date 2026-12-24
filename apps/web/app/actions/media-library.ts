@@ -8,11 +8,11 @@
  * to another: with two stores open in two tabs, the picker in one would show,
  * and insert, the other's files. Bytes do not come through here — see
  * `app/uploads`.
+ *
+ * None of them revalidates a path, for the reason in `content-admin.ts`: the
+ * picker is open inside a post. The library itself asks for what changed.
  * Layer: web.
  */
-
-import { storePaths } from '@deservefirst/contracts';
-import { revalidatePath } from 'next/cache';
 
 import { ApiError, apiFetch } from '../../lib/api';
 import {
@@ -24,10 +24,10 @@ import {
   type LibraryView,
   type MediaResult,
 } from '../../lib/media';
-import { currentSession } from '../../lib/stores';
+import { currentSession, type SessionSummary } from '../../lib/stores';
 import type { FileDto } from '../../lib/types';
 
-async function inStore<T>(handle: string, work: () => Promise<T>): Promise<MediaResult<T>> {
+async function inStore<T>(handle: string, work: (session: SessionSummary) => Promise<T>): Promise<MediaResult<T>> {
   try {
     const session = await currentSession();
     if (!session) return { ok: false, error: 'Sign in again.', reason: 'files.upload.signedOut' };
@@ -38,7 +38,7 @@ async function inStore<T>(handle: string, work: () => Promise<T>): Promise<Media
         reason: 'files.upload.otherStore',
       };
     }
-    return { ok: true, data: await work() };
+    return { ok: true, data: await work(session) };
   } catch (error) {
     if (error instanceof ApiError) {
       return { ok: false, error: error.message, reason: error.reason, params: error.params };
@@ -47,7 +47,6 @@ async function inStore<T>(handle: string, work: () => Promise<T>): Promise<Media
   }
 }
 
-const refreshed = (handle: string) => revalidatePath(storePaths.files(handle));
 const send = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
 /** One page of the library plus what this seat may do, for the picker. */
@@ -56,16 +55,15 @@ export async function browseFiles(
   view: LibraryView,
   pageSize: number,
 ): Promise<MediaResult<{ page: FilePageDto; limits: FileLimitsDto; canUpload: boolean }>> {
-  return inStore(handle, async () => {
-    const [page, limits, session] = await Promise.all([
+  return inStore(handle, async ({ permissions }) => {
+    const [page, limits] = await Promise.all([
       apiFetch<FilePageDto>(`/files/library?${apiSearchOf(view, pageSize)}`),
       apiFetch<FileLimitsDto>('/files/limits'),
-      currentSession(),
     ]);
     return {
       page: page.data,
       limits: limits.data,
-      canUpload: (session?.permissions ?? []).includes('files.write'),
+      canUpload: permissions.includes('files.write'),
     };
   });
 }
@@ -75,6 +73,27 @@ export async function fileDetail(handle: string, id: string): Promise<MediaResul
     handle,
     async () => (await apiFetch<FileDetailDto>(`/files/files/${encodeURIComponent(id)}`)).data,
   );
+}
+
+/** One file with what this person may change of it. No file when this library has none by that id. */
+export async function fileToEdit(
+  handle: string,
+  id: string,
+): Promise<MediaResult<{ file: FileDetailDto | null; limits: FileLimitsDto; canManage: boolean }>> {
+  return inStore(handle, async () => {
+    const [file, limits, session] = await Promise.all([
+      apiFetch<FileDetailDto>(`/files/files/${encodeURIComponent(id)}`).then(
+        ({ data }) => data,
+        (error: unknown) => {
+          if (error instanceof ApiError && error.status === 404) return null;
+          throw error;
+        },
+      ),
+      apiFetch<FileLimitsDto>('/files/limits'),
+      currentSession(),
+    ]);
+    return { file, limits: limits.data, canManage: (session?.permissions ?? []).includes('files.write') };
+  });
 }
 
 export async function filesUsage(
@@ -105,7 +124,6 @@ export async function saveFileDetails(
 ): Promise<MediaResult<FileDto>> {
   return inStore(handle, async () => {
     const saved = await apiFetch<FileDto>(`/files/files/${encodeURIComponent(id)}`, send('PATCH', changes));
-    refreshed(handle);
     return saved.data;
   });
 }
@@ -119,7 +137,6 @@ export async function setFilesStatus(
     const outcomes = await Promise.allSettled(
       ids.map((id) => apiFetch(`/files/files/${encodeURIComponent(id)}`, send('PATCH', { status }))),
     );
-    refreshed(handle);
     return { failed: outcomes.filter((outcome) => outcome.status === 'rejected').length };
   });
 }
@@ -133,7 +150,6 @@ export async function deleteFiles(
       '/files/bulk-delete',
       send('POST', { ids }),
     );
-    refreshed(handle);
     return outcome.data;
   });
 }

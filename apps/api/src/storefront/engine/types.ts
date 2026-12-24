@@ -11,6 +11,8 @@
  * Layer: engine.
  */
 
+import type { ThemeProblem } from '../domain/theme-problem';
+
 import type { RenderContext } from './context';
 
 /**
@@ -131,6 +133,11 @@ export interface ThemeEngine {
    * mistake because it knows a string literal when it sees one.
    */
   analyse(file: string, source: string): TemplateUsage;
+  /**
+   * Why this file can never be rendered, or, when it can be read, each snippet
+   * it names that the theme does not have. `has` says which files there are.
+   */
+  problemsIn(file: string, source: string, has: (path: string) => boolean): readonly ThemeProblem[];
 }
 
 /** What a single template used, with somewhere to look for each. */

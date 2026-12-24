@@ -14,6 +14,7 @@
 
 import { contentTypePath, publishesPages, type EntryOrder } from '@deservefirst/contracts';
 
+import { FOLLOWED_REFERENCES, noteCut } from '../followed-references';
 import { handleNamed } from '../handles';
 import { asSent } from '../redirects';
 import { answersByName, LARGEST_PAGE, readByPage, type ReadPage } from '../paged-lists';
@@ -23,7 +24,7 @@ import { defineDrop, dropList, type DropContext } from './define';
 import { createLookupBudget, type LookupBudget } from './lookup';
 
 /** Entries a loop gives without `paginate`. */
-export const ENTRIES_WITHOUT_PAGING = 50;
+export const ENTRIES_WITHOUT_PAGING = FOLLOWED_REFERENCES.unpaged;
 
 type EntriesOfType = (typeId: string, order: EntryOrder, limit: number, offset: number) =>
   Promise<{ readonly entries: readonly PublicEntry[]; readonly total: number }>;
@@ -44,7 +45,7 @@ const countOf = (type: ContentTypeRow, context: DropContext) =>
 async function firstEntries(type: ContentTypeRow, context: DropContext): Promise<readonly unknown[]> {
   const { items, total } = await pageOf(type, context)({ limit: ENTRIES_WITHOUT_PAGING, offset: 0 });
   if (total <= items.length || items.length === 0) return items;
-  const ended = () => context.load.referencesCut?.();
+  const ended = () => noteCut(context.load, 'unpaged');
   return new Proxy([...items], {
     get(list, key) {
       if (key === Symbol.iterator || key === String(items.length - 1)) ended();
@@ -124,7 +125,7 @@ function entriesByHandle(type: ContentTypeRow, budget: LookupBudget, context: Dr
     const handle = handleNamed(name);
     if (handle === '') return null;
     if (!budget.spend(`entry:${type.type}/${handle}`)) {
-      context.load.referencesCut?.();
+      noteCut(context.load, 'named');
       return null;
     }
     return (named?.(type.id, handle, type.type) ?? Promise.resolve(null)).then((entry) => (entry ? entryPageDrop(entry, context) : null));
@@ -144,7 +145,7 @@ export function metaobjectsDrop(budget: LookupBudget, context: DropContext): Rea
   return lookup((name) => {
     if (!/^[a-z0-9_-]{1,64}$/i.test(name)) return null;
     if (!types.spend(name)) {
-      context.load.referencesCut?.();
+      noteCut(context.load, 'named');
       return null;
     }
     return (named?.(name) ?? Promise.resolve(null)).then((type) => (type ? entriesByHandle(type, budget, context) : null));

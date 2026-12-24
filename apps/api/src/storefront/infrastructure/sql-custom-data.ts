@@ -143,7 +143,7 @@ export async function libraryFiles(
   if (ids.length === 0) return [];
   const rows = await query
     .table<Row>('files', { scope: 'none' })
-    .select('id', 'name', 'alt', 'mime_type', 'width', 'height', 'storage_key', 'content_version')
+    .select('id', 'name', 'alt', 'mime_type', 'width', 'height', 'focal_x', 'focal_y', 'storage_key', 'content_version')
     .where('store_id', storeId)
     .whereNull('deleted_at')
     .whereIn('id', ids)
@@ -156,5 +156,9 @@ export async function libraryFiles(
     alt: String(row.alt ?? ''),
     width: (row.width as number | null) ?? null,
     height: (row.height as number | null) ?? null,
+    focalPoint:
+      row.focal_x === null || row.focal_x === undefined || row.focal_y === null || row.focal_y === undefined
+        ? null
+        : { x: Number(row.focal_x), y: Number(row.focal_y) },
   }));
 }

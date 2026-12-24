@@ -37,7 +37,10 @@ const waiting = () => readdir(join(root, 'spool'));
 const HEAD = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(12)]);
 /** A video by its first bytes, in pieces like a network's. */
 const video = (bytes, fill = 7) => {
-  const whole = Buffer.concat([HEAD, Buffer.alloc(bytes - HEAD.length, fill)]);
+  const data = Buffer.alloc(8);
+  data.writeUInt32BE(bytes - HEAD.length);
+  data.write('mdat', 4);
+  const whole = Buffer.concat([HEAD, data, Buffer.alloc(bytes - HEAD.length - 8, fill)]);
   return { whole, stream: () => Readable.from(pieces(whole)) };
 };
 function* pieces(whole) {
@@ -54,7 +57,7 @@ function library({ fails = () => false } = {}) {
     get: async (id) => rows.get(id) ?? null,
     insert: async (id, row) => {
       if (fails()) throw new Error('database down');
-      rows.set(id, { id, status: 'ready', version: 1, focalPoint: null, createdAt: '', ...row });
+      rows.set(id, { id, status: 'ready', version: 1, clean: true, focalPoint: null, createdAt: '', ...row });
       return rows.get(id);
     },
     change: async (id, version, { contents, ...changes }) => {
@@ -62,6 +65,7 @@ function library({ fails = () => false } = {}) {
       rows.set(id, { ...rows.get(id), ...changes, ...contents, version: version + 1 });
       return true;
     },
+    markUnclean: async () => {},
     totalBytes: async () => 0,
   };
   const service = new FileService('s1', files, storage,

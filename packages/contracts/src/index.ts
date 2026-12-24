@@ -40,3 +40,4 @@ export * from './content-types';
 export * from './entry-import';
 export * from './field-index';
 export * from './connected-settings';
+export * from './return-path';

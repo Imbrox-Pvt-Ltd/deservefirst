@@ -62,6 +62,7 @@ import {
   type TranslationPort,
   type TranslationSubject,
   type UrlRedirect,
+  StaleWriteError,
 } from '../../../core/entity-toolkit';
 import {
   assertPolicyValid,
@@ -107,21 +108,23 @@ import { CONTENT_EVENTS } from '../events';
 import { publishNotAllowed } from './blog-post-service';
 import {
   entryIdentity, NO_EXTRAS, NO_INDEX, typeIdentity,
-  type EntryExtras, type EntryRevision, type FieldIndex, type PageAddresses,
+  type EntryExtras, type EntryRevision, type FieldErasure, type FieldIndex, type PageAddresses,
 } from './content-type-ports';
 import { assertMayChangeEntry, type EntryActor, type entryReach } from './entry-live';
-import { changesWhatReadersSee, typeReach } from './type-live';
+import { assertMayReshape, changesWhatReadersSee } from './type-live';
 import { movedKeys, restoredValues, sameValue, valuesMoved, versionValues } from './entry-versions';
 import { cleanTranslatedBody, cleanTranslatedHandle } from './body';
 import { mergeListing } from './menu-blog-service';
 import { eachOf, type BulkResult } from './bulk';
 import { rememberHandle, type EarlierHandlesPort } from './earlier-handles';
+import { typeTexts } from './entry-page-service';
 
 export { type BulkResult } from './bulk';
 
 const shown = (page: Page): ContentToShow => ({
   body: page.body,
   hasImage: false,
+  hasTemplate: page.templateSuffix !== null,
   visibility: page.status === 'published' ? 'visible' : page.scheduledAt ? 'scheduled' : 'hidden',
 });
 
@@ -253,7 +256,7 @@ export interface PageRevisionPort {
 export class PageRevisionNotFoundError extends Error {
   readonly status = 404;
   readonly code = 'not_found';
-  constructor(revisionId: string, what: 'page' | 'post' | 'entry' = 'page') {
+  constructor(revisionId: string, what: 'page' | 'post' | 'entry' | 'policy' = 'page') {
     super(`No saved version "${revisionId}" for this ${what}.`);
     this.name = 'PageRevisionNotFoundError';
   }
@@ -1028,6 +1031,9 @@ export class PolicyService {
     /** This policy's other languages, and which ones the store publishes in. */
     private readonly translations?: TranslationPort,
     private readonly storeLocales?: StoreLocalesPort,
+    /** The store pages keep their saved versions in. A policy's are under its own id. */
+    private readonly revisions?: PageRevisionPort,
+    private readonly authorName?: AuthorNamePort,
   ) {}
 
   /**
@@ -1149,10 +1155,16 @@ export class PolicyService {
     });
   }
 
+  /**
+   * `input.version` is the one the writer read; 0 for a policy nobody has
+   * written. Another than the stored one is refused, and so is none at all:
+   * their text would replace words they have never seen.
+   */
   async save(
     kind: PolicyKind,
-    input: { title?: string; body?: string },
+    input: { version: number; title?: string; body?: string },
     right: PublishRight,
+    author: string | null = null,
   ): Promise<Policy> {
     // Visitors read a policy as it was last saved: it has no draft.
     assertMayChangeLive(right, 'always');
@@ -1161,9 +1173,11 @@ export class PolicyService {
     }
 
     const existing = await this.repository.findByKind(kind);
+    const seen = existing?.version ?? 0;
+    if (input.version !== seen) throw new StaleWriteError('Policy', existing?.id ?? kind, input.version, seen);
     const base = existing ?? { ...blankPolicy(kind), id: this.toolkit.newId(), version: 0 };
 
-    const next: Policy = {
+    return this.store(base, {
       ...base,
       title: input.title === undefined ? base.title : input.title.trim(),
       // A policy is rendered by the theme the same way a page is.
@@ -1171,18 +1185,45 @@ export class PolicyService {
         input.body === undefined
           ? base.body
           : withParagraphs(sanitiseRichText(input.body, 'staffContent').html),
-    };
+    }, author);
+  }
 
+  /** The saved versions of a policy, newest first. None for one nobody has written. */
+  async revisionsFor(kind: string, limit = 25): Promise<readonly PageRevision[]> {
+    const policy = isPolicyKind(kind) ? await this.repository.findByKind(kind) : null;
+    const versions = policy ? ((await this.revisions?.list(policy.id, limit)) ?? []) : [];
+    // As `list` reads the policy itself, so the two can be compared.
+    return versions.map((version) => ({ ...version, body: withParagraphs(version.body) }));
+  }
+
+  /** Puts an earlier version's words back, as a new save: what is left stays in the list. */
+  async restoreRevision(
+    kind: string,
+    revisionId: string,
+    right: PublishRight,
+    author: string | null = null,
+  ): Promise<Policy> {
+    assertMayChangeLive(right, 'always');
+    const policy = await this.written(kind);
+    const revision = await this.revisions?.find(policy.id, revisionId);
+    if (!revision) throw new PageRevisionNotFoundError(revisionId, 'policy');
+    return this.store(policy, {
+      ...policy,
+      title: revision.title,
+      // A version may be older than today's rules for what a body may hold.
+      body: withParagraphs(sanitiseRichText(revision.body, 'staffContent').html),
+    }, author, revision.pageVersion);
+  }
+
+  private async store(base: Policy, wanted: Policy, author: string | null, restoredFrom: number | null = null): Promise<Policy> {
+    const next = { ...wanted, version: base.version + 1 };
     assertPolicyValid(next);
+    // Written before versions were kept: these words are in no list yet.
+    const first = base.version > 0 && (await this.revisions?.list(base.id, 1))?.length === 0;
+    const saved = base.version > 0 ? await this.repository.update(next, base.version) : await this.first(next);
+    if (first) await this.snapshot(base, null, null);
+    await this.snapshot(saved, author, restoredFrom);
 
-    const saved = existing
-      ? await this.repository.update({ ...next, version: existing.version + 1 }, existing.version)
-      : await this.repository.insert({ ...next, version: 1 });
-
-    /**
-     * The timeline records the transition a merchant will ask about later:
-     * "when did our refund policy go live on the site".
-     */
     /**
      * A translation is only as current as its source (**B56-004**).
      *
@@ -1199,20 +1240,57 @@ export class PolicyService {
       ],
     );
 
+    /**
+     * The timeline records the transition a merchant will ask about later:
+     * "when did our refund policy go live on the site".
+     */
+    const { label } = POLICY_SHAPES[saved.policyType];
     const was = isPolicyPublished(base);
     const now = isPolicyPublished(saved);
     await this.toolkit.recordTimeline({
       ownerId: saved.id,
       message:
-        was === now
-          ? `${POLICY_SHAPES[kind].label} edited`
-          : now
-            ? `${POLICY_SHAPES[kind].label} published to the storefront`
-            : `${POLICY_SHAPES[kind].label} emptied — the storefront stops linking to it`,
+        was !== now
+          ? now
+            ? `${label} published to the storefront`
+            : `${label} emptied — the storefront stops linking to it`
+          : restoredFrom === null
+            ? `${label} edited`
+            : `${label} restored to version ${restoredFrom}`,
       changes: [],
     });
 
     return saved;
+  }
+
+  /** Two people may write the same policy for the first time. The second is told, as after any other save. */
+  private async first(policy: Policy): Promise<Policy> {
+    try {
+      return await this.repository.insert(policy);
+    } catch (error) {
+      const other = await this.repository.findByKind(policy.policyType);
+      if (other) throw new StaleWriteError('Policy', other.id, 0, other.version);
+      throw error;
+    }
+  }
+
+  /** A gap in the list is a smaller loss than a refused save, so this never refuses one. */
+  private async snapshot(policy: Policy, author: string | null, restoredFromVersion: number | null): Promise<void> {
+    if (!this.revisions) return;
+    try {
+      await this.revisions.append({
+        pageId: policy.id,
+        pageVersion: policy.version,
+        title: policy.title,
+        body: policy.body,
+        customFields: null,
+        authorName: author && this.authorName ? await this.authorName(author) : null,
+        reason: restoredFromVersion === null ? 'saved' : 'restored',
+        restoredFromVersion,
+      });
+    } catch (error) {
+      console.warn(`[content] could not save a version of policy ${policy.id}:`, error);
+    }
   }
 }
 
@@ -1348,7 +1426,9 @@ export class MetaobjectService {
     const saved = await this.extras.index.typeChanged(id, () =>
       retyped.length > 0 ? this.retype(next, expectedVersion, retyped) : this.definitions.update(next, expectedVersion),
     );
-    if (current.settings.listTitle !== saved.settings.listTitle) await this.extras.languages.outdated('type', id, ['listTitle']);
+    const said = typeTexts(saved);
+    const reworded = [...typeTexts(current)].filter(([key, words]) => said.get(key) !== words).map(([key]) => key);
+    if (reworded.length > 0) await this.extras.languages.outdated('type', id, reworded);
     await this.toolkit.emit(CONTENT_EVENTS.definitionUpdated, {
       ...typeIdentity(saved),
       previousAddress: current.settings.address,
@@ -1375,7 +1455,7 @@ export class MetaobjectService {
 
   /** Asked before anything readers would see of a type is changed or destroyed. */
   async assertMayChangeType(id: string, actor: PublishRight): Promise<void> {
-    if (!mayPublish(actor)) assertMayChangeLive(actor, typeReach(await this.reachOfType(id)));
+    await assertMayReshape(actor, () => this.reachOfType(id));
   }
 
   private async retype(
@@ -1413,13 +1493,22 @@ export class MetaobjectService {
    * Destroys what a removed field still holds. Asked with the number of entries
    * somebody was shown. No theme and no index sees a hidden field, so neither is told.
    */
+  /** Which removed fields had their values destroyed, by whom and when. */
+  async fieldErasures(id: string): Promise<readonly FieldErasure[]> {
+    await this.getDefinition(id);
+    return this.extras.erasures.of([id]);
+  }
+
   async eraseHiddenField(id: string, key: string, recordsSeen: number, actor: PublishRight): Promise<void> {
     const definition = await this.getDefinition(id);
-    if (!definition.hiddenFields.some((field) => field.key === key)) throw new ContentNotFoundError('removed field', key);
+    const field = definition.hiddenFields.find((one) => one.key === key);
+    if (!field) throw new ContentNotFoundError('removed field', key);
     await this.assertMayChangeType(id, actor);
     const count = await this.entries.countHolding(id, key);
     if (count !== recordsSeen) throw heldByOthers(count);
 
+    // Written down first: nothing may be destroyed without a trace of who did it.
+    await this.extras.erasures.record(id, field.name, count);
     // The values first: a field still listed can be erased again, one no longer listed cannot.
     await this.entries.eraseValues(id, key);
     await this.definitions.update(

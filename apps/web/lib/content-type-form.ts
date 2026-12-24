@@ -4,7 +4,9 @@
  * Layer: web/lib (pure).
  */
 
-import { typeAddressFrom, type ContentTypeSettings, type FieldRuleName } from '@deservefirst/contracts';
+import {
+  FIELD_IDENTIFIER, fieldKeyFrom, freeTypeName, holdsEntries, isListKind, pointsAt, typeAddressFrom, type ContentTypeSettings, type FieldRuleName,
+} from '@deservefirst/contracts';
 
 import type { MetaobjectFieldDto } from './types';
 
@@ -37,3 +39,45 @@ export const isSavedRow = ({ saved, field }: FieldRow, key: string): boolean => 
 /** Where the API says a refusal belongs. */
 export const settingPlace = (setting: keyof ContentTypeSettings): string => `settings.${setting}`;
 export const rulePlace = (key: string, rule: FieldRuleName): string => `fields.${key}.rules.${rule}`;
+
+/** A field of a type that is not saved yet. `ownKey` once somebody typed the key themselves. */
+export interface NewFieldRow extends FieldRow {
+  readonly ownKey: boolean;
+}
+
+/** A key made from a name, free of those in use. A name no key can be made from gets a plain one. */
+export const keyFor = (name: string, instead: string, taken: readonly string[]): string =>
+  name.trim() === '' ? '' : freeTypeName(fieldKeyFrom(name) || instead, taken);
+
+/** Every row with its key: its own, or one made from its name that no other row has. */
+export function withKeys(rows: readonly NewFieldRow[]): readonly NewFieldRow[] {
+  const taken = rows.filter(({ ownKey }) => ownKey).map(({ field }) => field.key);
+  return rows.map((row) => {
+    if (row.ownKey) return row;
+    const key = keyFor(row.field.name, 'field', taken);
+    taken.push(key);
+    return { ...row, field: { ...row.field, key } };
+  });
+}
+
+/** The first field that can name an entry. */
+export const namingKey = (rows: readonly FieldRow[]): string | null =>
+  rows.find(({ field: { type } }) => pointsAt(type) === null && !isListKind(type))?.field.key ?? null;
+
+/** Why a new type cannot be saved yet, as a key of the catalogue. The API asks all of it again. */
+export function whyNot(
+  { name, type, taken, rows }: { readonly name: string; readonly type: string; readonly taken: readonly string[]; readonly rows: readonly FieldRow[] },
+): { readonly reason: string; readonly params?: Readonly<Record<string, string | number>> } | null {
+  if (name.trim() === '') return { reason: 'newType.why.name' };
+  if (!FIELD_IDENTIFIER.test(type)) return { reason: 'content.error.typeKey' };
+  if (taken.includes(type)) return { reason: 'content.error.typeTaken', params: { type } };
+  const seen = new Set<string>();
+  for (const [at, { field }] of rows.entries()) {
+    if (field.name.trim() === '') return { reason: 'newType.why.field', params: { position: at + 1 } };
+    if (!FIELD_IDENTIFIER.test(field.key)) return { reason: 'content.error.fieldKey', params: { key: field.key } };
+    if (seen.has(field.key)) return { reason: 'content.error.fieldRepeated', params: { key: field.key } };
+    seen.add(field.key);
+    if (holdsEntries(field.type) && !field.contentTypeId) return { reason: 'content.error.fieldContentType', params: { field: field.name } };
+  }
+  return null;
+}

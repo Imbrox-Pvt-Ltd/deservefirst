@@ -7,7 +7,7 @@
  * Layer: domain (pure).
  */
 
-import type { EntryOrder } from '@deservefirst/contracts';
+import type { EntryOrder, ReferenceLimit } from '@deservefirst/contracts';
 
 import type { ContentTypeRow, EntrySlice, PublicEntry } from './content-types';
 import type { ArticleRow, BlogRow, PageRow } from './drops/content';
@@ -66,7 +66,8 @@ export function entryLoaders(
       Object.entries(FOLLOWED_LOADERS).map(([kind, name]) => [name, followed[kind as FollowedKind]]),
     ) as unknown as Record<string, (...args: never[]) => unknown>),
     readAhead: ((kind: FollowedKind, ids: readonly string[]) => followed[kind].ahead(ids)) as never,
-    referencesCut: (() => { budget.cut = true; }) as never,
+    referencesCut: ((limit: ReferenceLimit) => { budget.cut.add(limit); }) as never,
+    referenceBudget: (() => budget) as never,
     contentTypeNamed: (async (type: string) => (await data.contentTypeNamed?.(type)) ?? null) as never,
     entryNamed: (async (typeId: string, handle: string, type: string) => {
       const entry = await data.entryAt?.(typeId, handle);

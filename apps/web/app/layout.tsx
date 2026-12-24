@@ -7,7 +7,6 @@
  */
 
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 
 import { branding } from '@deservefirst/config';
@@ -17,7 +16,7 @@ import '@deservefirst/ui/styles.css';
 
 import { Providers } from './providers';
 import { readSession } from '../lib/stores';
-import { browserLocale } from '../lib/unreachable';
+import { readerLocale } from '../lib/reader-locale';
 
 export const metadata: Metadata = {
   title: branding.platformName,
@@ -33,10 +32,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
    * browser's language is the best there is.
    */
   const read = await readSession();
-  const locale =
-    read.kind === 'session'
-      ? (read.session.locale ?? 'en')
-      : browserLocale((await headers()).get('accept-language'));
+  const locale = await readerLocale(read);
 
   return (
     <html lang={locale} suppressHydrationWarning>
@@ -54,7 +50,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: colorSchemeBootScript() }} />
       </head>
       <body>
-        <Providers locale={locale}>{children}</Providers>
+        <Providers locale={locale} known={read.kind !== 'failed'}>{children}</Providers>
       </body>
     </html>
   );

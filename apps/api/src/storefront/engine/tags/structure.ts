@@ -64,18 +64,14 @@ const paginateTag: TagDefinition = {
     const offset = (currentPage - 1) * size;
 
     const basePath = String(context.get('request.path') ?? '/');
+    const paginate = buildPaginate({ currentPage, currentOffset: offset, items: total, pageSize: size, basePath });
+    context.render.listShown?.(currentPage <= Number(paginate.pages));
 
     return {
       scope: {
         // The body iterates the SAME name it was given, now holding one page.
         ...(await shadowed(steps, items, context)),
-        paginate: buildPaginate({
-          currentPage,
-          currentOffset: offset,
-          items: total,
-          pageSize: size,
-          basePath,
-        }),
+        paginate,
       },
     };
   },
@@ -121,8 +117,9 @@ interface PageShown extends ListPage {
 }
 
 /**
- * The page asked for, clamped rather than trusted: `?page=9999` shows the last
- * page, not an empty one that looks like the collection is broken.
+ * The page asked for. One past the end is empty, as on the reference: showing the
+ * last page there would be one page at any number of addresses. The theme says
+ * so with its own words for an empty list, and `paginate` leads back.
  *
  * A list that can be read a page at a time is. Any other is loaded and sliced.
  */
@@ -138,19 +135,15 @@ async function pageShown(
     const at = (page: number) => read({ limit: size, offset: (page - 1) * size });
     // An offset is a number a visitor typed, and a database has a largest one.
     const first = Math.min(asked, 1_000_000);
-    const found = await at(first);
-    const last = Math.max(1, Math.ceil(found.total / size));
-    return first <= last ? { ...found, currentPage: first, size } : { ...(await at(last)), currentPage: last, size };
+    return { ...(await at(first)), currentPage: first, size };
   }
 
   // Awaited: `article.comments` is a loader's promise, and an unawaited one
   // paginates to an empty list with no error.
   const source = await valueAt(steps, context);
   const items = Array.isArray(source) ? source : [];
-  const pages = Math.max(1, Math.ceil(items.length / Math.max(1, pageSize)));
-  const currentPage = Math.min(asked, pages);
-  const offset = (currentPage - 1) * pageSize;
-  return { items: items.slice(offset, offset + pageSize), total: items.length, currentPage, size: pageSize };
+  const offset = (asked - 1) * pageSize;
+  return { items: items.slice(offset, offset + pageSize), total: items.length, currentPage: asked, size: pageSize };
 }
 
 /**
@@ -252,7 +245,8 @@ function buildPaginate(input: PaginateInput): Record<string, unknown> {
     parts,
     previous:
       input.currentPage > 1
-        ? { title: '&laquo; Previous', url: url(input.currentPage - 1), is_link: true }
+        ? // Past the end, the page before is the last one there is.
+          { title: '&laquo; Previous', url: url(Math.min(input.currentPage - 1, pages)), is_link: true }
         : null,
     next:
       input.currentPage < pages

@@ -22,6 +22,13 @@
         {% render 'site-menu', menu: section.settings.menu, blog: section.settings.blog, id: 'header' %}
       </nav>
     </details>
+    {%- comment %} Closed on a phone before the page is first painted. Without scripts it stays open. {%- endcomment %}
+    <script nonce="{{ content_security_policy_nonce | escape }}">
+      (function (nav) {
+        nav.open = matchMedia('(min-width: 750px)').matches;
+        nav.setAttribute('data-ready', '');
+      })(document.currentScript.previousElementSibling);
+    </script>
     <ul class="site-header__tools">
       {%- if section.settings.show_search %}
       <li><a href="{{ routes.search_url }}"{% if request.page_type == 'search' %} aria-current="page"{% endif %}>{{ 'general.search.title' | t }}</a></li>

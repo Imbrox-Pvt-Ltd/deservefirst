@@ -12,7 +12,7 @@
     {%- for product in products %}
     <li><a href="{{ product.url | escape }}">{{ product.title | escape }}</a> <span>{{ product.price | money }}</span></li>
     {%- else %}
-    <li class="empty">{{ 'products.empty' | t }}</li>
+    {% unless paginate.current_page > paginate.pages %}<li class="empty">{{ 'products.empty' | t }}</li>{% endunless %}
     {%- endfor %}
   </ul>
   {% render 'pagination', paginate: paginate %}

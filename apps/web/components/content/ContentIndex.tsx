@@ -26,6 +26,7 @@ import { EntityList, type DeclaredColumn, type DeclaredFilter } from '../EntityL
 import { FieldTools } from './FieldTools';
 import { useRefusalText } from './SaveFrame';
 import { MenuItemsTo } from './MenuItemsTo';
+import { StoredPicture } from './StoredPicture';
 import { TagsField } from './TagsField';
 import { useBulkEdit, type EditableField } from './use-bulk-edit';
 import { useFreshList } from './use-fresh-list';
@@ -130,11 +131,10 @@ export function ContentIndex({
     image: (row: ContentRow) => {
       const image = row.image as { url: string; alt: string } | null | undefined;
       return image ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <StoredPicture
+          small
           src={image.url}
           alt={image.alt}
-          loading="lazy"
           style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 6, display: 'block' }}
         />
       ) : null;

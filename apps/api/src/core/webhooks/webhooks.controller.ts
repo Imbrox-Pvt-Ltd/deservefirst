@@ -19,7 +19,12 @@ import { randomUUID } from 'node:crypto';
 import { controller, type ModuleController } from '../http/controller';
 import type { ModuleRegistry } from '../module-registry/registry';
 import type { ModuleStateService } from '../platform-state/module-state.service';
-import { assertSubscriptionValid, DeliveryNotFoundError, type WebhookSubscription } from './webhook';
+import {
+  assertSubscriptionValid,
+  DeliveryNotFoundError,
+  SubscriptionNotFoundError,
+  type WebhookSubscription,
+} from './webhook';
 import type { WebhookDeliveryService } from './delivery.service';
 
 export interface WebhookControllerDeps {
@@ -31,7 +36,8 @@ export interface WebhookControllerDeps {
   readonly subscriptions: {
     listForStore(): Promise<readonly WebhookSubscription[]>;
     insert(subscription: WebhookSubscription): Promise<void>;
-    remove(id: string): Promise<void>;
+    /** False when this store has no such webhook. */
+    remove(id: string): Promise<boolean>;
   };
   readonly webhooks: WebhookDeliveryService;
   /** Development only: see `loopbackAllowed`. */
@@ -141,7 +147,7 @@ export function webhooksController(deps: WebhookControllerDeps): ModuleControlle
       path: '/webhooks/:id',
       permission: 'store.webhooks.manage',
       async handle({ params }) {
-        await deps.subscriptions.remove(params.id as string);
+        if (!(await deps.subscriptions.remove(params.id as string))) throw new SubscriptionNotFoundError();
         return { id: params.id, removed: true };
       },
     },

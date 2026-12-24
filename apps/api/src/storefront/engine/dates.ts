@@ -104,3 +104,24 @@ function dayOfYear(date: Date): number {
   const start = Date.UTC(date.getUTCFullYear(), 0, 0);
   return Math.floor((date.getTime() - start) / 86_400_000);
 }
+
+/**
+ * A field's day, or day and hour, as somebody reading in this language writes it.
+ *
+ * It is on the store's clock already, so it is read as it is written. What is
+ * not a date is given back as it is.
+ */
+export function shownDate(written: string, kind: 'date' | 'date_time', locale: string): string {
+  const day = kind === 'date';
+  const wall = new Date(`${written.slice(0, day ? 10 : 16)}${day ? 'T00:00' : ''}Z`);
+  if (Number.isNaN(wall.getTime())) return written;
+  const style = day ? ({ dateStyle: 'long' } as const) : ({ dateStyle: 'medium', timeStyle: 'short' } as const);
+  const words = (language: string) => new Intl.DateTimeFormat(language, { ...style, timeZone: 'UTC' }).format(wall);
+  try {
+    // English is written `1:00 pm`, as the reference documents it.
+    // Without a language it is English, never whatever the server speaks.
+    return words(locale || 'en').replace(/\s([AP]M)$/, (_, half: string) => ` ${half.toLowerCase()}`);
+  } catch {
+    return words('en');
+  }
+}

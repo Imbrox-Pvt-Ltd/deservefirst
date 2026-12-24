@@ -5,9 +5,13 @@
  * Layer: application.
  */
 
+export * from './clean-stored';
 export * from './current-addresses';
+export * from './drawing-line';
 export * from './file-delivery';
 export * from './file-service';
+export { withoutDeletedPictures } from './deleted-pictures';
+export * from './pictures-in-text';
 export * from './ports';
 export * from './receive-upload';
 export * from './serving-gate';

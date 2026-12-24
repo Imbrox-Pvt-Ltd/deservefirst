@@ -5,12 +5,17 @@
   Layer: theme (seed fixture).
 {% endcomment %}
 {%- form 'contact', class: 'contact-form' %}
-  {%- if form.type == 'contact' %}{% render 'form-messages', form: form %}{% endif %}
-  <p><label for="contact-name">{{ 'contact.name' | t }}</label>
+  {%- if form.type == 'contact' %}
+    {%- assign success = 'contact.success' | t %}
+    {%- capture answer %}{% render 'form-messages', form: form, success: success, id: 'contact' %}{% endcapture %}
+    {%- comment %} The fields point to the answer, and an own older copy of form-messages gives it no id. {% endcomment %}
+    {%- if answer contains 'id="contact-answer"' %}{{ answer }}{% else %}<div id="contact-answer">{{ answer }}</div>{% endif %}
+  {%- endif %}
+  <p><label for="contact-name">{{ 'contact.name' | t }} <span class="optional">{{ 'contact.optional' | t }}</span></label>
     <input id="contact-name" name="name" type="text" autocomplete="name" value="{{ form.name | escape_once }}"></p>
   <p><label for="contact-email">{{ 'contact.email' | t }}</label>
-    <input id="contact-email" name="email" type="email" autocomplete="email" required value="{{ form.email | escape_once }}"></p>
+    <input id="contact-email" name="email" type="email" autocomplete="email" required{% if form.errors.messages.email %} aria-invalid="true" aria-describedby="contact-answer"{% endif %} value="{{ form.email | escape_once }}"></p>
   <p><label for="contact-body">{{ 'contact.message' | t }}</label>
-    <textarea id="contact-body" name="body" rows="7" required>{{ form.body | escape_once }}</textarea></p>
+    <textarea id="contact-body" name="body" rows="7" required{% if form.errors.messages.body %} aria-invalid="true" aria-describedby="contact-answer"{% endif %}>{{ form.body | escape_once }}</textarea></p>
   <button type="submit">{{ 'contact.submit' | t }}</button>
 {%- endform %}

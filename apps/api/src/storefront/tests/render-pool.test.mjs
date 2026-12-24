@@ -107,6 +107,68 @@ test('a store with too many pages waiting is told so at once', async (t) => {
   assert.deepEqual((await Promise.all(pages)).map((page) => page.kind), ['done', 'done', 'done', 'busy']);
 });
 
+test('a crowd that can be answered in good time is answered, and a second store does not notice', async (t) => {
+  const pool = await poolOf(t);
+  await Promise.all([pool.render(job('a', '/wait80')), pool.render(job('b', '/wait80'))]);
+  const crowd = Array.from({ length: 200 }, () => pool.render(job('a', '/wait3')));
+  for (let index = 0; index < 5; index++) {
+    const started = performance.now();
+    assert.equal((await pool.render(job('b', '/'))).kind, 'done');
+    assert.ok(performance.now() - started < 100, `page ${index} waited`);
+  }
+  const kinds = (await Promise.all(crowd)).map((page) => page.kind);
+  assert.equal(kinds.filter((kind) => kind === 'done').length, 200);
+});
+
+test('stores take turns: with a crowd on every thread, another store is next and not last', async (t) => {
+  const pool = await poolOf(t);
+  await Promise.all([pool.render(job('a', '/wait80')), pool.render(job('b', '/wait80')), pool.render(job('known', '/'))]);
+  const crowds = ['a', 'b'].flatMap((store) => Array.from({ length: 60 }, () => pool.render(job(store, '/wait20'))));
+  for (const store of ['known', 'never seen', 'known']) {
+    const started = performance.now();
+    assert.equal((await pool.render(job(store, '/'))).kind, 'done');
+    assert.ok(performance.now() - started < 200, `${store} waited ${Math.round(performance.now() - started)} ms`);
+  }
+  await pool.stop();
+  await Promise.all(crowds);
+});
+
+test('when every place is taken, the longest crowd makes room', async (t) => {
+  const pool = await poolOf(t, { queued: 10 });
+  await Promise.all([pool.render(job('a', '/wait80')), pool.render(job('b', '/wait80'))]);
+  const crowd = Array.from({ length: 11 }, () => pool.render(job('a', '/wait40')));
+  const others = ['b', 'c', 'd'].map((store) => pool.render(job(store, '/wait40')));
+  assert.deepEqual((await Promise.all(others)).map((page) => page.kind), ['done', 'done', 'done']);
+  const kinds = (await Promise.all(crowd)).map((page) => page.kind);
+  // `b` found a free thread. The two after it cost the crowd its two newest.
+  assert.deepEqual(kinds, [...Array(9).fill('done'), 'busy', 'busy']);
+});
+
+test('whoever leaves frees the place at once', async (t) => {
+  const pool = await poolOf(t, { queuedPerStore: 1 });
+  await Promise.all([pool.render(job('a', '/wait80')), pool.render(job('b', '/wait80'))]);
+  const left = new AbortController();
+  const under = pool.render(job('a', '/wait150'));
+  const waiting = pool.render(job('a', '/hang'), left.signal);
+  assert.equal((await pool.render(job('a', '/'))).kind, 'busy');
+  left.abort();
+  assert.deepEqual(await waiting, { kind: 'busy' });
+  const next = pool.render(job('a', '/'));
+  assert.equal((await under).kind, 'done');
+  assert.equal((await next).kind, 'done');
+  assert.deepEqual(await pool.render(job('a', '/'), left.signal), { kind: 'busy' });
+});
+
+test('only a few whole themes wait for one store, since each is held in memory', async (t) => {
+  const pool = await poolOf(t, { checksPerStore: 2 });
+  await Promise.all([pool.render(job('a', '/wait80')), pool.render(job('b', '/wait80'))]);
+  const check = () => pool.ask({ ...job('a', '/wait40'), kind: 'install-check', limitMs: 400 });
+  const checks = Array.from({ length: 4 }, check);
+  const page = pool.render(job('a', '/'));
+  assert.deepEqual((await Promise.all(checks)).map((one) => one.kind), ['done', 'done', 'done', 'busy']);
+  assert.equal((await page).kind, 'done');
+});
+
 test('costly stores share what one of them would be given, and the cheap wait for none', async (t) => {
   const pool = await poolOf(t, { limitMs: 200, threads: 4 });
   for (let index = 0; index < 3; index++) await pool.render(job('good', '/'));

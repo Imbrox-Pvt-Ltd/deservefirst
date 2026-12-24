@@ -87,6 +87,17 @@ describe('migrate after an early db:sync', { skip: process.env.DATABASE_URL ? fa
     assert.ok((await rows("SHOW INDEX FROM `url_redirects` WHERE `Key_name` = 'idx_url_redirects_path'")).length > 0);
   });
 
+  test('0040 adopts the column db:sync made, and what it says about each file stays', async () => {
+    await pool.query("DELETE FROM `schema_migrations` WHERE `version` = '0040'");
+    await pool.query(
+      "INSERT INTO `files` (`id`, `store_id`, `handle`, `name`, `storage_key`, `mime_type`, `size_bytes`, `status`, `cleaned`) VALUES " +
+        "('f1', 's1', 'f1', 'a.jpg', 'files/f1-a.jpg', 'image/jpeg', 1, 'ready', 1), ('f2', 's1', 'f2', 'b.jpg', 'files/f2-b.jpg', 'image/jpeg', 1, 'ready', NULL)",
+    );
+    assert.deepEqual((await migrate(ROOT, { url })).applied, ['0040']);
+    const files = await rows("SELECT `id`, `cleaned` FROM `files` WHERE `id` IN ('f1', 'f2') ORDER BY `id`");
+    assert.deepEqual(files.map(({ id, cleaned }) => [id, cleaned]), [['f1', 1], ['f2', null]]);
+  });
+
   test('a later migration still stops on a column that is already there', async () => {
     assert.equal(await alreadyDone(pool, '0015', 'ALTER TABLE `files` ADD COLUMN `alt` TEXT', { errno: 1060 }), false);
   });

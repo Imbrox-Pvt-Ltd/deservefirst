@@ -78,11 +78,29 @@ export interface OtherLanguages {
   outdated(owner: 'entry' | 'type', id: string, fields: readonly string[]): Promise<void>;
 }
 
+/** Values of a removed field that were destroyed, as the history keeps it. */
+export interface FieldErasure {
+  readonly id: string;
+  /** What the field was called then. */
+  readonly name: string;
+  readonly records: number;
+  /** Null when nobody in the store has that account any more. */
+  readonly by: string | null;
+  readonly at: string;
+}
+
+export interface FieldErasures {
+  record(definitionId: string, name: string, records: number): Promise<void>;
+  /** The last ones of these definitions, the newest first. */
+  of(definitionIds: readonly string[]): Promise<readonly FieldErasure[]>;
+}
+
 export interface EntryExtras {
   readonly index: FieldIndex;
   readonly history: EntryHistory;
   readonly addresses: TypeAddresses;
   readonly languages: OtherLanguages;
+  readonly erasures: FieldErasures;
   readonly now: () => Date;
   /** An entry's own search listing. */
   readonly seo?: SeoPort;
@@ -97,6 +115,7 @@ export const NO_EXTRAS: EntryExtras = {
   history: { record: nothing, list: async () => [], find: async () => null },
   addresses: { takenBy: async () => null },
   languages: { outdated: nothing },
+  erasures: { record: nothing, of: async () => [] },
   now: () => new Date(),
 };
 

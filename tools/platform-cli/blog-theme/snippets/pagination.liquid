@@ -3,7 +3,12 @@
   Previous, numbered and next links. Parameters: paginate.
   Layer: theme (first-party blog theme).
 {% endcomment %}
-{%- if paginate.pages > 1 %}
+{%- if paginate.current_page > paginate.pages %}
+<p class="empty">{{ 'general.pagination.nothing' | t }}</p>
+<nav class="pagination" aria-label="{{ 'general.pagination.label' | t }}">
+  <a href="{{ paginate.parts.first.url | escape }}">{{ 'general.pagination.first' | t }}</a>
+</nav>
+{%- elsif paginate.pages > 1 %}
 <nav class="pagination" aria-label="{{ 'general.pagination.label' | t }}">
   {%- if paginate.previous %}<a rel="prev" href="{{ paginate.previous.url | escape }}">{{ 'general.pagination.previous' | t }}</a>{% endif %}
   <ol>

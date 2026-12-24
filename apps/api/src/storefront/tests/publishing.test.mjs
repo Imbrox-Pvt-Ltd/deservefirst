@@ -282,7 +282,7 @@ test('a template of one content type is checked as itself, not as its neighbour'
     { path: 'templates/metaobject/recipe.short.liquid', contents: good },
     { path: 'templates/metaobject-list/recipe.liquid', contents: '{{ 1 | no_such_filter }}' },
   ]);
-  assert.deepEqual(result.failures.map(({ template }) => template), ['templates/metaobject/recipe.liquid', 'templates/metaobject-list/recipe.liquid']);
+  assert.deepEqual(result.failures.map(({ template }) => template), ['templates/metaobject/recipe.liquid:1', 'templates/metaobject-list/recipe.liquid:1']);
 });
 
 test('preflight can be asked without publishing', async () => {

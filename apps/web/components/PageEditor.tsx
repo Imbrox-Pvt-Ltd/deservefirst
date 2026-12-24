@@ -154,7 +154,7 @@ export function PageEditor({
   const { withRestored, nameLater, ...kept } = useKeptForm(own, base, form, RICH, tellForm<PageForm>(t, LABELS, {
     visibility: (value) => visibilityWords(value, t),
   }));
-  const { offer, held } = useDeviceDraft<Record<string, unknown>>({
+  const { offer, reload, held } = useDeviceDraft<Record<string, unknown>>({
     kind: 'page',
     record: record?.id ?? null,
     ...kept,
@@ -208,7 +208,7 @@ export function PageEditor({
         patch,
         changedListing(form.listing, base.listing),
         visibilityChange(base.visibility, form.visibility, clock.timeZone),
-      ));
+      ), !record);
       if (result.data) setRecord(result.data);
       if (!result.ok || !result.data) return setRefusal(result);
 
@@ -227,7 +227,7 @@ export function PageEditor({
   const duplicate = () =>
     leave(() =>
       startTransition(async () => {
-        const result = await attempt(() => duplicatePage(record!.id));
+        const result = await attempt(() => duplicatePage(record!.id), true);
         if (!result.ok || !result.data) return setRefusal({ ...result, again: duplicate });
         contentWasEdited();
         router.push(storePaths.page(handle, result.data.id));
@@ -297,11 +297,7 @@ export function PageEditor({
           setRefusal(null);
           setRedirect(true);
         }}
-        onReload={() => {
-          // Put back first: they were just told, and pressed Reload.
-          setForm(base);
-          setTimeout(() => window.location.reload());
-        }}
+        onReload={reload}
       >
         {offer}
         <DraftOffersPlace />

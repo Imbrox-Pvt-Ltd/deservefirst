@@ -6,7 +6,10 @@
  * Layer: web.
  */
 
-import { passUpload } from '../../../lib/pass-upload';
+import { passUpload, uploadOutcome } from '../../../lib/pass-upload';
+
+/** How an upload ended, for a browser whose connection was cut before it heard. */
+export const GET = uploadOutcome;
 
 export async function POST(
   request: Request,

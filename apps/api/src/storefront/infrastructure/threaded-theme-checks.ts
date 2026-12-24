@@ -103,8 +103,8 @@ export function threadedThemeChecks(pool: RenderPool): ThemeChecks {
         return unpackTheme(outcome.response.theme);
       }) ?? null,
 
-    publish: (theme, files) =>
-      ask<PreflightResult>({ kind: 'publish-check', path: 'theme', theme, files })?.then((outcome) =>
+    publish: (theme, files, whole) =>
+      ask<PreflightResult>({ kind: 'publish-check', path: 'theme', theme, files, whole })?.then((outcome) =>
         outcome.kind === 'done'
           ? outcome.response
           : {

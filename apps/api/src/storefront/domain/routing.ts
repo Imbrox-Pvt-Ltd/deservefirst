@@ -130,7 +130,8 @@ export function matchRoute(path: string): RouteMatch {
         const entry = named(third);
         return {
           pageType: 'metaobject',
-          handle: entry.name,
+          // Entries stored by an older version may have a space in their handle, and lists link to it.
+          handle: entry.name.replace(/%20/g, ' '),
           parentHandle: handleInPath(second),
           ...(entry.format ? { format: entry.format } : {}),
         };

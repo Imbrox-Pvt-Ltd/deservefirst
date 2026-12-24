@@ -253,11 +253,12 @@ export function plainText(html: string, limit = 320): string {
 
 /** What a form holds, as the shared rule about showing it asks. */
 export const contentToShow = (
-  form: { readonly body: string; readonly visibility: VisibilityValue },
+  form: { readonly body: string; readonly visibility: VisibilityValue; readonly templateSuffix?: string | null },
   image: unknown = null,
 ): ContentToShow => ({
   body: form.body,
   hasImage: Boolean(image),
+  hasTemplate: Boolean(form.templateSuffix),
   visibility: form.visibility.state === 'visible' ? 'visible' : form.visibility.at ? 'scheduled' : 'hidden',
 });
 

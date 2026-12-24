@@ -21,7 +21,7 @@
 
 import { redirect } from 'next/navigation';
 
-import { safeReturnPath, signInUrl, storeHandleOf } from '../../../lib/auth-entry';
+import { safeReturnPath, signInUrl, storeHandleOf, storePickerUrl } from '../../../lib/auth-entry';
 
 import { readSession } from '../../../lib/stores';
 import { scopeSessionToStore } from '../../actions/auth';
@@ -49,7 +49,8 @@ export async function GET(
    * already allowed to open.
    */
   const store = session.stores.find((candidate) => candidate.handle === handle);
-  if (!store) redirect('/');
+  // Named on the way, or the store list would open their only store instead.
+  if (!store) redirect(storePickerUrl(`/store/${handle}`));
 
   await scopeSessionToStore(store.id);
 

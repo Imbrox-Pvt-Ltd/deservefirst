@@ -16,6 +16,7 @@
 
 import { publishRight } from '../../../core/entity-toolkit';
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
+import { inTurn } from '../../../core/http/in-turn';
 import {
   USAGE_KINDS,
   receiveUpload,
@@ -256,7 +257,7 @@ export function filesController(services: FilesServices): ModuleController {
 
         if (encoded === '') throw badRequest('Attach a file to upload.', 'files.error.none');
 
-        const body = Buffer.from(encoded, 'base64');
+        const body = await inTurn(() => Buffer.from(encoded, 'base64'));
         // `Buffer.from` never throws on bad base64, it truncates — so an empty
         // result from a non-empty string is corruption, not an empty file.
         if (body.byteLength === 0) throw badRequest('That file could not be read.', 'files.error.unreadable');

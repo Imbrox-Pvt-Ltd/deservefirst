@@ -1,15 +1,24 @@
 {% comment %}
   Starter theme · snippets/form-messages.liquid
-  What happened to a message sent from the contact page. Parameters: form.
+  What happened to a message or a comment, read out and reached first once the
+  page has loaded. Parameters: form, success (translated), id.
 
   Layer: theme (seed fixture).
 {% endcomment %}
-{%- if form.posted_successfully? %}
-<p class="form-success" role="status">{{ 'contact.success' | t }}</p>
-{%- elsif form.errors %}
-<ul class="form-errors" role="alert">
-  {%- for field in form.errors %}
-  <li>{{ form.errors.messages[field] | escape }}</li>
-  {%- endfor %}
-</ul>
+{%- if form.posted_successfully? or form.errors %}
+<div class="{% if form.errors %}form-errors{% else %}form-success{% endif %}" id="{{ id }}-answer" role="{% if form.errors %}alert{% else %}status{% endif %}" tabindex="-1">
+  {%- if form.errors %}
+  <ul>
+    {%- for field in form.errors %}
+    <li>{{ form.errors.messages[field] | escape_once }}</li>
+    {%- endfor %}
+  </ul>
+  {%- else %}
+  <p>{{ success }}</p>
+  {%- endif %}
+</div>
+<script nonce="{{ content_security_policy_nonce | escape }}">
+  // After loading: arriving at a #fragment takes the focus away from it.
+  addEventListener('load', function () { requestAnimationFrame(function () { document.getElementById('{{ id }}-answer').focus(); }); });
+</script>
 {%- endif %}

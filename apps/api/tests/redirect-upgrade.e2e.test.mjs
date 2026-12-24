@@ -49,6 +49,9 @@ const RULES = [
   // The first leads to itself and never answered.
   ['r31', US, '/%6coop', '/loop'],
   ['r32', US, '/l%6fop', '/to/fine'],
+  // Addresses the platform keeps. These never answered, and must not begin to.
+  ['r35', US, '/c%61rt/old', '/to/nowhere'],
+  ['r36', US, '/%63ollections', '/to/nowhere'],
   // Another store, the same address.
   ['r41', IN, '/%61bout-us', '/to/theirs'],
   ['r42', IN, '/%c3%a9t%c3%a9', '/to/their-summer'],
@@ -121,6 +124,8 @@ test('every old spelling sends a visitor where it did, or should have', { skip }
     '/%C3%BCbernacht': '/to/first',
     '/loop': '/to/fine',
     '/deleted': 404,
+    // The cart itself, and not where the sleeping rule leads.
+    '/cart/old': 200,
   };
   const got = {};
   for (const path of Object.keys(wanted)) got[path] = await goes('acme-us.localhost', path);
@@ -139,6 +144,8 @@ test('the rule that did not answer is deleted, not lost, and a second run change
   assert.equal(first.length, RULES.length + 1);
   assert.deepEqual(first.filter((row) => row.deleted_at).map(({ id }) => id), ['r11', 'r13', 'r15', 'r22', 'r31', 'r99']);
   assert.equal(first.find(({ id }) => id === 'r12').path, '/été');
+  assert.equal(first.find(({ id }) => id === 'r35').path, '/c%61rt/old');
+  assert.equal(first.find(({ id }) => id === 'r36').path, '/%63ollections');
 
   await pool.query("DELETE FROM schema_migrations WHERE version = '0037'");
   await migrate(ROOT, { url });

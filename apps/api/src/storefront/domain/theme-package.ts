@@ -25,6 +25,7 @@
  */
 
 import type { ThemeFile } from './publishing';
+import { readThemeJson } from './theme-json';
 import { isThemePath } from './theme-source';
 
 /**
@@ -41,6 +42,9 @@ export interface PackageProblem {
   readonly reason: string;
   /** What the person holding this archive should do about it. */
   readonly suggestion: string;
+  /** The reason as a catalogue key, when it has one. */
+  readonly key?: string;
+  readonly params?: Readonly<Record<string, string>>;
 }
 
 export interface PackageResult {
@@ -243,7 +247,7 @@ function declaredName(files: readonly ThemeFile[]): string | null {
   const schema = files.find((file) => file.path === 'config/settings_schema.json');
   if (!schema) return null;
   try {
-    const groups: unknown = JSON.parse(String(schema.contents));
+    const groups: unknown = readThemeJson(String(schema.contents));
     const info = Array.isArray(groups)
       ? groups.find((group) => (group as { name?: unknown } | null)?.name === 'theme_info')
       : undefined;

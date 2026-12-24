@@ -11,6 +11,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
+import { createMysqlPool } from '../dist/core/database/mysql-executor.js';
 import { askerOf, merchantOf } from './hostile-theme.mjs';
 import { forgetContentTypes, OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
 
@@ -96,6 +97,61 @@ test('an entry and the list of its type each have a page, in this store only', {
   assert.equal((await ask(there, `/pages/${address}/${pie.handle}`)).status, 404);
 });
 
+test('the names of a type and of its fields are read in the language of the page', { skip }, async () => {
+  const type = await typeOf(`names_${run}`, `Dish ${run}`, { name: 'single_line_text', summary: 'multi_line_text' });
+  const { address } = type.settings;
+  const one = await entryOf(type, { name: 'Soup', summary: 'Warm.' });
+  const path = `/content/metaobject-definitions/${type.id}`;
+  const read = async () => (await ok('GET', `${path}/translations?locale=fr-FR`)).entries;
+  assert.deepEqual((await read()).map(({ field, source }) => [field, source]), [
+    ['name', `Dish ${run}`], ['fields.name', 'name'], ['fields.summary', 'summary'],
+  ]);
+  const long = await owner.admin('PATCH', `${path}/translations`, { locale: 'fr-FR', values: { name: 'x'.repeat(256) } });
+  assert.deepEqual([long.status, long.errors[0].reason], [422, 'error.tooLong']);
+
+  const before = await visit(`/fr-fr/pages/${address}`);
+  assert.match(before.body, new RegExp(`Dish ${run}`));
+  await ok('PATCH', `${path}/translations`, { locale: 'fr-FR', values: { name: `Plat ${run}`, 'fields.summary': `Résumé ${run}` } });
+  const list = await visit(`/fr-fr/pages/${address}`);
+  assert.match(list.body, new RegExp(`<h1[^>]*>\\s*Plat ${run}`));
+  assert.doesNotMatch(list.body, new RegExp(`Dish ${run}`));
+  assert.match((await visit(`/fr-fr/pages/${address}/${one.handle}`)).body, new RegExp(`Résumé ${run}`));
+  assert.doesNotMatch((await visit(`/pages/${address}`)).body, new RegExp(`Plat ${run}`));
+
+  // The original changed, so what was made from it needs another look.
+  const { version, fields } = await ok('GET', `${path}/detail`);
+  await ok('PATCH', path, { version, fields: fields.map((field) => (field.key === 'summary' ? { ...field, name: 'In short' } : field)) });
+  assert.deepEqual((await read()).filter(({ outdated }) => outdated).map(({ field }) => field), ['fields.summary']);
+  const { version: next } = await ok('GET', `${path}/detail`);
+  await ok('PATCH', path, { version: next, settings: { translatable: false } });
+  assert.deepEqual(await read(), []);
+  assert.match((await visit(`/fr-fr/pages/${address}`)).body, new RegExp(`Dish ${run}`));
+});
+
+test('an entry whose address has a space opens under it, and its page keeps one address', { skip }, async () => {
+  const type = await typeOf(`spaced_${run}`, 'Spaced', RECIPE);
+  const one = await entryOf(type, { name: 'Old soup' });
+  // No screen makes such an address any more; stores have them from before.
+  const pool = await createMysqlPool(api.database);
+  await pool.query('UPDATE metaobject_entries SET handle = ? WHERE id = ?', ['old soup', one.id]).finally(() => pool.end());
+  // Saved once, so that nothing kept from before is asked.
+  await patchEntry(one.id, { values: { name: 'Older soup' } });
+  const path = `/pages/${type.settings.address}/old%20soup`;
+  assert.ok((await visit(`/pages/${type.settings.address}`)).body.includes(path));
+  const page = await visit(path);
+  assert.equal(page.status, 200);
+  assert.match(page.body, new RegExp(`<link rel="canonical" href="[^"]*${path}"`));
+});
+
+test('a page with a template of its own is shown without a text', { skip }, async () => {
+  const make = (templateSuffix) => ok('POST', '/content/pages', { title: `Drawn ${run}`, body: '', templateSuffix });
+  const show = (page) => owner.admin('POST', `/content/pages/${page.id}/status`, { status: 'published', version: page.version });
+  const drawn = await make('wide');
+  assert.equal((await show(drawn)).status, 200);
+  const plain = await show(await make(null));
+  assert.deepEqual([plain.status, plain.errors[0].reason], [422, 'cms.body.required']);
+});
+
 test('a scheduled entry is on kept pages the moment it is due', { skip }, async () => {
   const type = await typeOf(`due_${run}`, 'Due', RECIPE);
   const due = Date.now() + 6000;
@@ -141,7 +197,7 @@ test('a page is right on the very next visit after a change', { skip }, async ()
   assert.deepEqual((await texts()).slice(0, 3).map(({ status }) => status), [404, 404, 404]);
 });
 
-test('a long list is read a page at a time, and a page past the end is missing', { skip }, async () => {
+test('a long list is read a page at a time, and a page past the end says so', { skip }, async () => {
   const type = await typeOf(`many_${run}`, 'Many', { name: 'single_line_text' }, { order: 'name' });
   const { address } = type.settings;
   for (let n = 10; n < 24; n += 1) await entryOf(type, { name: `Number ${n}` });
@@ -151,7 +207,16 @@ test('a long list is read a page at a time, and a page past the end is missing',
   const second = await visit(`/pages/${address}?page=2`);
   assert.match(second.body, /Number 23/);
   assert.doesNotMatch(second.body, /Number 21/);
-  assert.equal((await visit(`/pages/${address}?page=3`)).status, 404);
+  const past = await visit(`/pages/${address}?page=3`);
+  assert.equal(past.status, 200);
+  assert.doesNotMatch(past.body, /Number \d/);
+  assert.match(past.body, /There is nothing on this page\./);
+  assert.doesNotMatch(past.body, /Nothing has been published/);
+  assert.ok(past.body.includes(`href="/pages/${address}">Back to the first page<`), past.body.slice(0, 3000));
+  assert.doesNotMatch(past.body, /\?page=/);
+  assert.equal(past.headers['x-robots-tag'], 'noindex, follow');
+  // A number above the count of entries is no different.
+  assert.equal((await visit(`/pages/${address}?page=15`)).status, 200);
 });
 
 test('search and the sitemap name live entries, and a type without pages is in neither', { skip }, async () => {
@@ -174,6 +239,46 @@ test('search and the sitemap name live entries, and a type without pages is in n
   assert.ok(all.includes(`/pages/${type.settings.address}/${live.handle}<`));
   assert.ok(all.includes(`/pages/${type.settings.address}<`));
   assert.doesNotMatch(all, new RegExp(`draft-${word}|bare-${word}`));
+});
+
+test('search in French finds what an entry says in French, and nothing a visitor may not see', { skip }, async () => {
+  const word = `zf${run}`;
+  const type = await typeOf(`trouve_${run}`, 'Trouve', { ...RECIPE, tips: 'list.single_line_text', extra: 'single_line_text' });
+  const quiet = await typeOf(`muet_${run}`, 'Muet', RECIPE);
+  const said = async (query, language = '/fr-fr') => (await visit(`${language}/search?q=${encodeURIComponent(query)}&type=page`)).body;
+  const make = async (name, values, more, of = type) => {
+    const one = await entryOf(of, { name }, more);
+    await ok('PATCH', `/content/metaobjects/${one.id}/translations`, { locale: 'fr-FR', values });
+  };
+  await make(`Titled ${run}`, { 'values.name': `Tarte ${word}a` });
+  await make(`Listed ${run}`, { 'values.name': `Liste ${run}`, 'values.tips': `Farine\nSel ${word}b` });
+  await make(`Written ${run}`, { 'values.name': `Texte ${run}`, 'values.steps': `<p>Pétrir <strong>${word}c</strong></p>` });
+  await make(`Gone ${run}`, { 'values.name': `Parti ${run}`, 'values.extra': `${word}d` });
+  await make(`Drafted ${run}`, { 'values.name': `Brouillon ${word}a` }, { status: 'draft' });
+  await make(`Later ${run}`, { 'values.name': `Demain ${word}a` }, { publishedAt: '2099-01-01T00:00:00Z' });
+  await make(`Mute ${run}`, { 'values.name': `Muet ${word}a` }, {}, quiet);
+
+  assert.match(await said(`${word}a`), new RegExp(`Tarte ${word}a`));
+  assert.match(await said(`${word}a`), new RegExp(`Muet ${word}a`));
+  assert.match(await said(`${word}b`), new RegExp(`Liste ${run}`));
+  assert.match(await said(`${word}c`), new RegExp(`Texte ${run}`));
+  assert.match(await said(`${word}d`), new RegExp(`Parti ${run}`));
+  assert.match(await said(`Titled ${run}`), new RegExp(`Tarte ${word}a`), 'the original words still find it');
+  assert.doesNotMatch(await said('strong'), new RegExp(`Texte ${run}`), 'markup is not what it says');
+  assert.doesNotMatch(await said(`${word}a`), /Brouillon|Demain|Drafted|Later/);
+  assert.doesNotMatch(await said(`${word}a`, ''), new RegExp(`Tarte|Titled ${run}`), 'French words find nothing in English');
+
+  // A type closed to other languages or to visitors, and a field taken off its type, say nothing.
+  const change = async (id, sent) => {
+    const { version } = await ok('GET', `/content/metaobject-definitions/${id}/detail`);
+    return ok('PATCH', `/content/metaobject-definitions/${id}`, { version, ...sent });
+  };
+  await change(quiet.id, { settings: { translatable: false } });
+  assert.doesNotMatch(await said(`${word}a`), new RegExp(`Mu[et]+ (${word}a|${run})`));
+  await change(type.id, { fields: type.fields.filter(({ key }) => key !== 'extra') });
+  assert.doesNotMatch(await said(`${word}d`), new RegExp(`(Parti|Gone) ${run}`));
+  await change(type.id, { settings: { onStorefront: false } });
+  assert.doesNotMatch(await said(`${word}a`), new RegExp(`Tarte ${word}a`));
 });
 
 test('a type says what it is to search engines only while its fields fit', { skip }, async () => {
@@ -243,11 +348,11 @@ test('every kind of value is drawn, and nothing hidden is named', { skip }, asyn
     const { status, body } = await visit(path);
     assert.equal(status, 200);
     const text = body.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&amp;', '&');
-    assert.match(text, /Jul 1, 2026/, path);
+    assert.match(text, /Jul(y)? 1, 2026/, path);
     assert.match(text, /7:00/);
-    assert.match(text, /href="[^"]*\/pages\/linked-page">More/);
+    assert.match(text, /href="[^"]*\/pages\/linked-page"[^>]*>More/);
     assert.match(text, /a &(amp;)? b/);
-    assert.match(text, /Dec 5, 2026[^]*Yes[^]*#aabbcc/);
+    assert.match(text, /Dec(ember)? 5, 2026[^]*Yes[^]*#aabbcc/);
     assert.match(text, /Seen neighbour/);
     assert.match(text, /Linked page/);
     assert.doesNotMatch(text, /Unseen neighbour|Hidden page|\[object/);

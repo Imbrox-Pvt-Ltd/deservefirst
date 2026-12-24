@@ -390,11 +390,15 @@ export function createDropContext(context: DropContext): DropContext {
  * Themes iterate collections of thousands; mapping eagerly would build every
  * drop to render the twenty on the page. The array is real — Liquid needs
  * `size` and indexing — but each element is only constructed when read.
+ *
+ * `may` is asked before items are handed on, for a list whose length somebody
+ * else's data decides: a loop ends at the first no, and a whole list is empty.
  */
 export function dropList<Source>(
   factory: (source: Source, context: DropContext) => Record<string, unknown>,
   sources: readonly Source[],
   context: DropContext,
+  may: (many: number) => boolean = () => true,
 ): readonly Record<string, unknown>[] {
   const built: (Record<string, unknown> | undefined)[] = new Array(sources.length);
 
@@ -439,7 +443,7 @@ export function dropList<Source>(
 
       if (key === Symbol.iterator) {
         return function* iterate(): Generator<Record<string, unknown> | undefined> {
-          for (let index = 0; index < sources.length; index++) yield at(index);
+          for (let index = 0; index < sources.length && may(1); index++) yield at(index);
         };
       }
 
@@ -448,7 +452,7 @@ export function dropList<Source>(
       // whole list anyway, so building it is not the waste laziness avoids.
       const value = Array.prototype[key as keyof typeof Array.prototype];
       if (typeof value === 'function') {
-        const materialised = sources.map((_source, index) => at(index));
+        const materialised = may(sources.length) ? sources.map((_source, index) => at(index)) : [];
         return (value as (...args: unknown[]) => unknown).bind(materialised);
       }
 

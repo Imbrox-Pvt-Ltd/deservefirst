@@ -21,6 +21,11 @@ const STEPS = {
       console.log(`  0037 redirects: ${rewritten} brought to one spelling, ${retired} second rules for the same address deleted`);
     }
   },
+  '0039': async (dist, query) => {
+    const { restoreEntryNames } = require(join(dist, 'modules/content/infrastructure/restore-entry-names.js'));
+    const restored = await restoreEntryNames(query);
+    if (restored > 0) console.log(`  0039 entries: ${restored} names have their emoji back`);
+  },
 };
 
 export async function runDataStep(root, connection, version) {

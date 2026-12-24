@@ -208,9 +208,13 @@ export class SqlWebhookSubscriptionRepository implements WebhookSubscriptionRepo
     ]);
   }
 
-  async remove(id: string): Promise<void> {
+  async remove(id: string): Promise<boolean> {
     requireStoreContext('core.webhooks');
-    await this.subscriptions().where('id', id).update({ deleted_at: now() });
+    const removed = await this.subscriptions()
+      .where('id', id)
+      .whereNull('deleted_at')
+      .update({ deleted_at: now() });
+    return removed > 0;
   }
 }
 

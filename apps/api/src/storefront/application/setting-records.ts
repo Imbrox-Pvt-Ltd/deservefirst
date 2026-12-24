@@ -10,9 +10,11 @@
  * Layer: application.
  */
 
+import { fileIdsLinkedIn } from '../../modules/files/contracts';
+import { imageDrop } from '../domain/drops/catalog';
 import type { DropContext } from '../domain/drops/define';
 import { articleDrop, blogDrop, pageDrop } from '../domain/drops/content';
-import { entryPageDrop, type EntryRow } from '../domain/drops/custom-fields';
+import { entryPageDrop, libraryVideoDrop, type EntryRow, type LibraryFileRow } from '../domain/drops/custom-fields';
 import { FOLLOWED_LOADERS, type EntryReader, type NamedKind } from '../domain/entry-loaders';
 
 /** Where a render keeps it: a symbol, so that no theme can name it. */
@@ -35,6 +37,12 @@ const DROPS: Readonly<Record<NamedKind, (row: never, context: DropContext) => un
   entry: ((row: EntryRow, context: DropContext) => entryPageDrop(row, context)) as never,
 };
 
+/** A file of the library, as the object a theme reads. */
+export interface FileSetting {
+  readonly src: string;
+  readonly drop: object;
+}
+
 interface Wanted {
   readonly names: Set<string>;
   readonly found: Promise<ReadonlyMap<string, unknown>>;
@@ -44,13 +52,42 @@ export class SettingRecords {
   private readonly waiting = new Map<NamedKind, Wanted>();
   private readonly known = new Map<string, Promise<unknown>>();
   private renamed = 0;
+  private files: { readonly ids: Set<string>; readonly found: Promise<ReadonlyMap<string, LibraryFileRow>> } | null = null;
 
   constructor(
     private readonly data: SettingReader,
     private readonly context: DropContext,
     /** How a date in a text setting is written. */
     readonly language: string,
+    private readonly storeId = '',
   ) {}
+
+  /** The library's file that a picture or video setting holds the address of, or null when it is none of ours. */
+  fileAt(address: string): string | null {
+    if (!this.data.libraryFiles || /\s/.test(address)) return null;
+    return fileIdsLinkedIn(address, this.storeId)[0] ?? null;
+  }
+
+  /** That file, when it is still there and is of this kind. All that are asked for at once are read in one query. */
+  async file(id: string, kind: 'image' | 'video'): Promise<FileSetting | null> {
+    const row = (await this.gatherFile(id)).get(id);
+    if (!row?.mimeType.startsWith(`${kind}/`)) return null;
+    return { src: row.src, drop: kind === 'image' ? imageDrop(row, this.context) : libraryVideoDrop(row, this.context) };
+  }
+
+  private gatherFile(id: string): Promise<ReadonlyMap<string, LibraryFileRow>> {
+    if (!this.files) {
+      const ids = new Set<string>();
+      const found = new Promise<void>((resolve) => setImmediate(resolve)).then(async () => {
+        this.files = null;
+        const rows = (await this.data.libraryFiles?.([...ids])) ?? [];
+        return new Map(rows.map((row) => [row.id, row]));
+      });
+      this.files = { ids, found };
+    }
+    this.files.ids.add(id);
+    return this.files.found;
+  }
 
   /** The record of this name, or null when a visitor may not see one. */
   named(kind: NamedKind, name: string): Promise<unknown> {

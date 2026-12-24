@@ -179,6 +179,8 @@ for (const name of ['blog-theme', 'seed-theme']) {
       /\| image_tag: /,
       // Captured from outputs that are held to this list in `entry-themes.test.mjs`; `value` is cleaned rich text.
       /^(title|facts|value)$/,
+      // The starter's `snippets/form-messages.liquid`, whose own outputs are held to this list.
+      /^answer$/,
       // The drop escapes the merchant's plain text itself: see `private-store.test.mjs`.
       /^shop\.password_message$/,
     ];

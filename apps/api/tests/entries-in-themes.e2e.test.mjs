@@ -18,7 +18,7 @@ const HERE = 'seed-store-us';
 const THERE = 'seed-store-in';
 const run = Date.now().toString(36);
 const skip = !(OWN_API_WANTED && /^(mysql|mariadb):/.test(process.env.DATABASE_URL)) && `needs ${OWN_API_NEEDS}, on MySQL`;
-const [HOLDER, TARGET, CLOSED, SECRET] = ['holder', 'target', 'closed', 'secret'].map((name) => `${name}_${run}`);
+const [HOLDER, TARGET, CLOSED, SECRET, DATED] = ['holder', 'target', 'closed', 'secret', 'dated'].map((name) => `${name}_${run}`);
 const MOST_QUERIES = 20;
 
 let api;
@@ -104,7 +104,11 @@ before(async () => {
   target = await typeOf(TARGET, []);
   const list = (key) => ({ key, name: key, type: 'list.metaobject_reference', contentTypeId: target.id });
   holder = await typeOf(HOLDER, ['a', 'b', 'c', 'd'].map(list));
-  await owner.wear({ [`templates/metaobject/${HOLDER}.liquid`]: LIMITS, [`templates/metaobject/${HOLDER}.reads.liquid`]: READS });
+  await owner.wear({
+    [`templates/metaobject/${HOLDER}.liquid`]: LIMITS,
+    [`templates/metaobject/${HOLDER}.reads.liquid`]: READS,
+    [`templates/metaobject/${DATED}.liquid`]: '[{{ metaobject.day | metafield_tag }}]',
+  });
 });
 after(async () => {
   await api?.stop();
@@ -172,4 +176,14 @@ test('the theme editor opens a template for entries and shows it on a page that 
 
   const recipe = await shownOn('templates/metaobject/recipe.json');
   assert.deepEqual([recipe.editable, recipe.sections > 0, recipe.path, recipe.needs], [true, true, null, 'entry']);
+});
+
+test('a filter that writes a date writes it in the language of the page', { skip }, async () => {
+  await ok('PATCH', '/auth/store-profile', { locales: ['en-US', 'fr-FR'] });
+  const dated = await typeOf(DATED, [{ key: 'day', name: 'Day', type: 'date' }]);
+  const { handle } = await entryOf(dated, { name: 'One', day: '2026-12-31' });
+  const day = async (language) =>
+    /\[(<time.*?)\]/.exec((await ask('acme-us.localhost', `${language}/pages/${DATED.replaceAll('_', '-')}/${handle}`)).body)?.[1];
+  assert.equal(await day(''), '<time datetime="2026-12-31" class="metafield-date">December 31, 2026</time>');
+  assert.equal(await day('/fr-fr'), '<time datetime="2026-12-31" class="metafield-date">31 décembre 2026</time>');
 });

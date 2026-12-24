@@ -43,6 +43,7 @@ const FITS: Readonly<Record<string, readonly string[]>> = {
   url: ['url'],
   color: ['color'],
   image_picker: ['file_reference'],
+  video: ['file_reference'],
   page: ['page_reference'],
   article: ['article_reference'],
   article_list: ['list.article_reference'],

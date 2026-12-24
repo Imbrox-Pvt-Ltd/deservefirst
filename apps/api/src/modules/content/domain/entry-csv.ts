@@ -207,14 +207,21 @@ export function readCsvRow({ columns, separator, repeats }: CsvPlan, line: { rea
     });
   });
 
+  // Text past the last column belongs to no field. Most often a comma parted a text that had no quotes.
+  const spare = cells.findLastIndex((cell) => cell.trim() !== '') + 1;
+  if (spare > columns.length) {
+    problems.push(problemOf(line.row, null, refused('entryImport.error.tooManyCells', `the row has ${spare} cells for ${columns.length} columns`, { cells: spare, columns: columns.length })));
+  }
+
   const earlier = repeats.get(line.row);
   if (earlier !== undefined) {
     problems.push(problemOf(line.row, 'handle', refused('entryImport.error.handleTwice', `row ${earlier} has the same handle`, { row: earlier })));
   }
-  const status = (own.status ?? '').toLowerCase();
+  const word = (own.status ?? '').toLowerCase();
+  const status = PUBLISHED.has(word) ? 'published' : DRAFT.has(word) ? 'draft' : null;
   attempt('status', () => {
-    if (!['', 'draft', 'published'].includes(status)) {
-      throw new ContentInvariantError('status', 'must be draft or published', 'content.pageStatus.invalid');
+    if (word !== '' && status === null) {
+      throw new ContentInvariantError('status', 'must be published or draft', 'entryImport.error.status');
     }
   });
   let publishAt: string | null = null;
@@ -229,7 +236,7 @@ export function readCsvRow({ columns, separator, repeats }: CsvPlan, line: { rea
   return {
     row: line.row,
     handle: own.handle ?? '',
-    status: status === 'draft' || status === 'published' ? status : null,
+    status,
     publishAt,
     template,
     values,
@@ -245,6 +252,10 @@ export function problemOf(row: number, column: string | null, error: unknown): I
   }
   return { row, column, reason, detail: message ?? '', params: params ?? {} };
 }
+
+/** Entries are published or drafts; pages and posts are called visible or hidden. Both are understood. */
+const PUBLISHED = new Set(['published', 'visible', 'publié', 'publiée']);
+const DRAFT = new Set(['draft', 'hidden', 'brouillon', 'masqué', 'masquée']);
 
 /** A spreadsheet writes these in capitals, and in its own language. */
 const YES = new Set(['true', 'yes', '1', 'vrai', 'oui']);

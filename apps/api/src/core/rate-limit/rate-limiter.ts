@@ -181,6 +181,11 @@ export class RateLimiter {
  *   sized the same way. Separate, so commenting never uses up a quote.
  * - `storefrontPassword` — a private store's password form, keyed per store and
  *   source address. Given back on the right password, so it counts guesses.
+ * - `largeBody` — `main.ts`, a file or another large body, keyed per account.
+ *   One drop in the file library may be 200 files; the screen waits by itself.
+ * - `mailPerRecipient` — reset, confirmation and invitation mails, each keyed
+ *   per address written to, whoever asks. Four in a burst, then one in half an
+ *   hour. A stranger can use it up, and the links already sent keep working.
  * - `graphqlCost` — `main.ts`, `POST /<version>/graphql`, charged by
  *   `queryCost` of the document rather than by the request. See
  *   `enforceQueryCost` above.
@@ -194,5 +199,7 @@ export const rateLimitBuckets = {
   storefrontSubmission: { refillPerSecond: 1 / 30, capacity: 6 } satisfies BucketSpec,
   storefrontComment: { refillPerSecond: 1 / 30, capacity: 6 } satisfies BucketSpec,
   storefrontPassword: { refillPerSecond: 1 / 30, capacity: 8 } satisfies BucketSpec,
+  largeBody: { refillPerSecond: 2, capacity: 120 } satisfies BucketSpec,
+  mailPerRecipient: { refillPerSecond: 1 / 1800, capacity: 4 } satisfies BucketSpec,
   graphqlCost: { refillPerSecond: 50, capacity: 1000 } satisfies BucketSpec,
 } as const;

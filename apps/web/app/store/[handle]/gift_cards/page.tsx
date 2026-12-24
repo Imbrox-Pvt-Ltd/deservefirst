@@ -16,9 +16,9 @@ import { currentSession } from '../../../../lib/stores';
 
 export default async function GiftCardsPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
-  const session = await currentSession();
 
   try {
+    const session = await currentSession();
     const response = await apiFetch<GiftCardDto[]>('/gift-cards');
 
     /**

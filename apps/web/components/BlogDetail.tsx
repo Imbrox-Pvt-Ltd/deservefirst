@@ -60,6 +60,8 @@ const LABELS: KeptLabels<BlogForm> = {
 
 /** None of a blog's own; the store's rich fields are added to it. */
 const RICH: readonly string[] = [];
+/** What a changed address starts from, as on a post, a page and an entry: old links keep working. */
+const BOTH_REDIRECTED = { blog: true, posts: true };
 
 const formOf = (blog: BlogRecord | null, listing: ListingForm): BlogForm => ({
   title: blog?.title ?? '',
@@ -78,6 +80,7 @@ export function BlogDetail({
   translations: givenTranslations,
   rights: given,
   others = [],
+  postCount = null,
   fields,
   unread = [],
 }: {
@@ -90,6 +93,8 @@ export function BlogDetail({
   rights: ContentRights;
   /** The store's other blogs, where this one's posts could go. */
   others?: readonly BlogRecord[];
+  /** How many posts are in it, published or not. Null when that could not be read. */
+  postCount?: number | null;
   /** The store's own fields for a blog. */
   fields?: FieldData;
   /** What could not be read, and is said to be missing instead of drawn empty. */
@@ -110,7 +115,7 @@ export function BlogDetail({
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [moveTo, setMoveTo] = useState('');
-  const [redirects, setRedirects] = useState({ blog: false, posts: false });
+  const [redirects, setRedirects] = useState(BOTH_REDIRECTED);
 
   const own = useFieldData('blog', fields, record?.id);
   const rights = rightsOver(given, 'always');
@@ -119,7 +124,7 @@ export function BlogDetail({
   const { withRestored, nameLater, ...kept } = useKeptForm(own, base, form, RICH, tellForm<BlogForm>(t, LABELS, {
     commentPolicy: (policy: string) => t(`cms.comments.${policy}`),
   }));
-  const { offer, held } = useDeviceDraft<Record<string, unknown>>({
+  const { offer, reload, held } = useDeviceDraft<Record<string, unknown>>({
     kind: 'blog',
     record: record?.id ?? null,
     ...kept,
@@ -160,13 +165,13 @@ export function BlogDetail({
         record ? { id: record.id, version: record.version } : null,
         patch,
         listed,
-      ));
+      ), !record);
       if (result.data) setRecord(result.data);
       if (!result.ok || !result.data) return setRefusal(result);
 
       const saved = formOf(result.data, form.listing);
       setRefusal(null);
-      setRedirects({ blog: false, posts: false });
+      setRedirects(BOTH_REDIRECTED);
       setBase(saved);
       setForm(saved);
       contentWasEdited();
@@ -196,11 +201,7 @@ export function BlogDetail({
           setForm(base);
           setRefusal(null);
         }}
-        onReload={() => {
-          // Put back first: they were just told, and pressed Reload.
-          setForm(base);
-          setTimeout(() => window.location.reload());
-        }}
+        onReload={reload}
       >
         {offer}
         <DraftOffersPlace />
@@ -230,6 +231,11 @@ export function BlogDetail({
                   fallbackTitle={form.title}
                   fallbackDescription=""
                   descriptionAdvice={160}
+                  redirectNote={
+                    postCount
+                      ? t(postCount === 1 ? 'cms.redirect.blog.one' : 'cms.redirect.blog.many', { count: postCount })
+                      : t('cms.redirect.blog')
+                  }
                   redirects={[
                     { labelKey: 'cms.redirect.one', checked: redirects.blog, onChange: (next) => setRedirects({ ...redirects, blog: next }) },
                     { labelKey: 'cms.redirect.posts', checked: redirects.posts, onChange: (next) => setRedirects({ ...redirects, posts: next }) },

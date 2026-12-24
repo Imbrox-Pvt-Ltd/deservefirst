@@ -14,6 +14,8 @@
  * Layer: domain (pure).
  */
 
+import { FULL_SURFACE, type StorefrontSurface } from './storefront-surface';
+
 export interface RobotsRule {
   readonly userAgent: string;
   readonly disallow?: readonly string[];
@@ -56,6 +58,16 @@ export const DEFAULT_DISALLOW: readonly string[] = [
   '/*.json$',
 ];
 
+/** Whose addresses these are: without that part of the platform the store has none. */
+const BELONGS_TO: Readonly<Record<string, (surface: StorefrontSurface) => boolean>> = {
+  '/cart': (surface) => surface.cart,
+  '/account': (surface) => surface.accounts,
+  '/checkouts': (surface) => surface.checkout,
+  '/orders': (surface) => surface.checkout || surface.accounts,
+  '/*?*filter.': (surface) => surface.catalog,
+  '/*?*sort_by=': (surface) => surface.catalog,
+};
+
 /** The entries above that also exist under each language's prefix. */
 const LOCALISED_DISALLOW: readonly string[] = ['/cart', '/account', '/search'];
 
@@ -87,6 +99,8 @@ export interface RobotsOptions {
    * results after launch.
    */
   readonly closed?: boolean;
+  /** What this store has, so a blog is not told to hide a cart. */
+  readonly surface?: StorefrontSurface;
   /** `/fr-ca` and friends: robots rules match from the start of the path. */
   readonly localePrefixes?: readonly string[];
 }
@@ -114,10 +128,11 @@ export function renderRobots(options: RobotsOptions = {}): string {
     }
   } else {
     lines.push('User-agent: *');
+    const here = (path: string) => BELONGS_TO[path]?.(options.surface ?? FULL_SURFACE) ?? true;
     const localised = (options.localePrefixes ?? []).flatMap((prefix) =>
-      LOCALISED_DISALLOW.map((path) => `${prefix}${path}`),
+      LOCALISED_DISALLOW.filter(here).map((path) => `${prefix}${path}`),
     );
-    for (const path of [...DEFAULT_DISALLOW, ...localised, ...(options.additionalDisallow ?? [])]) {
+    for (const path of [...DEFAULT_DISALLOW.filter(here), ...localised, ...(options.additionalDisallow ?? [])]) {
       const clean = sanitiseValue(path);
       if (clean) lines.push(`Disallow: ${clean}`);
     }

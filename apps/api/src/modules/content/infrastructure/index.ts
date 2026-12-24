@@ -791,3 +791,4 @@ export * from './entry-file-reader';
 export * from './sql-entry-import.repository';
 export * from './sql-entry-file-names';
 export * from './sql-held-field-values';
+export * from './sql-field-erasures';

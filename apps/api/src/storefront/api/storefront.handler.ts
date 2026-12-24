@@ -25,7 +25,7 @@
  * Layer: api.
  */
 
-import { withParagraphs } from '@deservefirst/contracts';
+import { withParagraphs, type ReferenceLimit } from '@deservefirst/contracts';
 
 import {
   admitSubmission,
@@ -182,7 +182,9 @@ import {
   shopperMessage,
   renderOrderConfirmationPage,
   renderStoreNotFoundPage,
+  SharedDrawings,
   withTitleFallback,
+  type Drawing,
 } from '../application';
 import {
   compatMap,
@@ -193,12 +195,13 @@ import {
   imageUrl,
 } from '../engine';
 import { SETTING_RECORDS, SettingRecords } from '../application/setting-records';
-import { contentTypeDrop, entryLoaders, metaobjectsDrop, referenceBudget, resolveLinkSettings } from '../domain';
+import { contentTypeDrop, entryLoaders, metaobjectsDrop, referenceBudget, readThemeJson, resolveLinkSettings, type ThemeProblem } from '../domain';
 import { randomUUID } from 'node:crypto';
 
 import { contentTypePath } from '@deservefirst/contracts';
 
 import { EMPTY_SEO } from '../../core/entity-toolkit';
+import { withoutPrivateParts } from '../../core/media';
 import { platformContext, storefrontContext, withRequestContext } from '../../core/tenant-context';
 import type {
   CachedPage,
@@ -235,8 +238,10 @@ export interface StorefrontResponse {
    * remembers it per path, the way HTTP's own `Vary` does.
    */
   readonly cacheVary?: readonly string[];
-  /** The theme asked for more entries and files than a page may show. Editor only. */
-  readonly referencesCut?: boolean;
+  /** The limits at which a page stopped showing entries and files. Editor only. */
+  readonly referencesCut?: readonly ReferenceLimit[];
+  /** What of the theme could not be shown. Editor only. */
+  readonly problems?: readonly ThemeProblem[];
   /**
    * The nonce in this response, for the cache to swap out before storing.
    *
@@ -299,6 +304,8 @@ export interface StorefrontRequestInput {
   readonly path: string;
   readonly query: string;
   readonly method: string;
+  /** Fires when whoever asked has left. Their page then gives up its place in the queue. */
+  readonly gone?: AbortSignal;
   /** True when the theme editor is previewing. */
   readonly designMode?: boolean;
   /** Parsed form body, for a POST. First value wins. */
@@ -445,8 +452,11 @@ export interface StorefrontOptions {
    * the result, not a page from thirty seconds ago.
    */
   readonly pageCache?: PageCache;
-  /** The same text, with each file address naming the bytes the file has now. */
-  readonly currentFiles?: (storeId: string, text: string) => Promise<string>;
+  /**
+   * The same text, with each file address naming the bytes the file has now.
+   * On a page, pictures in the merchant's text are given sizes as well.
+   */
+  readonly currentFiles?: (storeId: string, text: string, isPage: boolean) => Promise<string>;
   /** Seconds a cached page stays usable. */
   readonly pageCacheTtlSeconds?: number;
   /**
@@ -697,6 +707,47 @@ function surfaceOf(store: ResolvedStore): StorefrontSurface {
   return store.surface ?? FULL_SURFACE;
 }
 
+/** Whether a list the platform draws itself has the page asked for. */
+const LIST_REACHED = Symbol('list reached');
+
+/** A record with an address of its own in each language. */
+interface AddressedRecord {
+  /**
+   * What comes before the handle in this record's address, per language.
+   *
+   * A function rather than a string because an article's address is
+   * `/blogs/{blog}/{post}`: the segment in front of the post handle contains
+   * a second record's handle, and since Batch 63 that one translates too
+   * (**B62-004**). Every other entity answers the same path in every
+   * language, so its function ignores the argument.
+   */
+  basePathIn(locale: string): string;
+  readonly sourceHandle: string;
+  readonly handles: Readonly<Record<string, string>>;
+}
+
+/** The one address of a record in a language, or null when it is the one asked for. */
+function movedPathIn(addressed: AddressedRecord, match: RouteMatch, locale: string): string | null {
+  /**
+   * The base path can move even when the record's own handle has not —
+   * a post under a blog whose handle was translated (**B62-004**) — so
+   * both halves are compared against what was asked for.
+   */
+  const base = addressed.basePathIn(locale);
+  // A blog narrowed to a tag moves with its blog and stays narrowed.
+  const tagged =
+    match.pageType === 'blog' && match.tags?.length ? `/tagged/${match.tags.join('+')}` : '';
+  /**
+   * Only an ARTICLE spells a parent in its own address. A product reached
+   * through a collection also carries `parentHandle`, and its canonical
+   * path deliberately drops it (`/products/{handle}`) — reading that as a
+   * base here would 301 every `/collections/x/products/y` in the shop.
+   */
+  const askedBase = match.pageType === 'article' ? `/blogs/${match.parentHandle}` : base;
+  const canonical = `${base}/${addressed.handles[locale] ?? addressed.sourceHandle}`;
+  return canonical === `${askedBase}/${match.handle}` ? null : `${canonical}${tagged}`;
+}
+
 /** The same, as the areas a link must not lead into. */
 function missingFrom(surface: StorefrontSurface): {
   catalog: boolean;
@@ -742,6 +793,9 @@ function storeWithSaved(store: ResolvedStore, saved: SavedContent): ResolvedStor
 /** Writing one of these is changing the theme, and nothing a store says. */
 const THEME_TABLES: ReadonlySet<string> = new Set(['themes', 'theme_versions', 'theme_drafts']);
 
+/** How often a reader waits for somebody else's drawing before asking for one alone. */
+const SHARED_TURNS = 3;
+
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
@@ -762,6 +816,8 @@ export class StorefrontHandler {
   private readonly settings = new Map<string, Record<string, unknown>>();
   /** Every store this process has answered for, so a write can be matched to one. */
   private readonly served = new Set<string>();
+  /** The pages being drawn now for more than one reader. */
+  readonly drawings = new SharedDrawings();
 
   constructor(
     private readonly resolver: StoreResolver,
@@ -1279,7 +1335,8 @@ export class StorefrontHandler {
             previewScript({
               preview,
               nonce: response.nonce ?? null,
-              referencesCut: response.referencesCut ?? false,
+              referencesCut: response.referencesCut ?? [],
+              problems: response.problems,
               sectionIdPrefix: (await this.foreignNames(store)).wrapper
                 ? (this.options.sectionIdPrefix ?? '')
                 : 'section-',
@@ -1444,38 +1501,74 @@ export class StorefrontHandler {
      * it can only have been learned from an earlier render of this same path.
      * A path nobody has rendered under this epoch is simply a miss.
      */
-    if (!hasCart && !input.hasSession) {
+    const kept = async (): Promise<StorefrontResponse | null> => {
       const vary = await cache.get(varyKey(store.storeId, epoch, path));
-      if (vary) {
-        const keys = parseVary(vary.body);
-        const hit = await cache.get(
-          fullCacheKey(store.storeId, epoch, cacheKeyFor(path, input.query, keys)),
-        );
-        if (hit) return fromCache(hit);
+      if (!vary) return null;
+      const hit = await cache.get(
+        fullCacheKey(store.storeId, epoch, cacheKeyFor(path, input.query, parseVary(vary.body))),
+      );
+      return hit && fromCache(hit);
+    };
+
+    const draw = async (asked: StorefrontRequestInput): Promise<Drawing<StorefrontResponse>> => {
+      // Asked before the page is made: what shows itself in between must end it too.
+      const until = await this.keptUntil(cache, store, epoch);
+      const response = await this.serve(store, asked);
+
+      const decision = decideCacheable({
+        method: asked.method,
+        status: response.status,
+        cacheKey: response.cacheKey,
+        hasSession: asked.hasSession ?? false,
+        hasCart,
+        contentType: response.headers['content-type'] ?? '',
+      });
+
+      if (!decision.cacheable) {
+        // The reason travels in the header. "Why is this page not cached" is
+        // otherwise a question that costs somebody an afternoon.
+        return {
+          result: withHeader(response, 'x-cache', `bypass: ${decision.reason}`),
+          end: response.status >= 500 ? 'failed' : 'own',
+        };
       }
+
+      const squeezed = await this.keep(cache, store.storeId, epoch, path, response, until);
+      return {
+        result: { ...sharedUntil(withHeader(response, 'x-cache', 'miss'), until), squeezed },
+        end: 'kept',
+      };
+    };
+
+    // A page that belongs to one visitor is neither looked up nor shared.
+    if (hasCart || input.hasSession) return (await draw(input)).result;
+    // Nor is one behind the password, or what is never kept: a file, a feed, a form.
+    const shares =
+      !store.closed && !store.visited && ['GET', 'HEAD'].includes(input.method) &&
+      !path.slice(path.lastIndexOf('/')).includes('.');
+
+    /**
+     * Everybody here asked before any save that comes now: `epoch` is part of
+     * the key, so whoever asks after it waits for a drawing of their own.
+     */
+    for (let turn = 0; turn < SHARED_TURNS; turn += 1) {
+      const ready = await kept();
+      if (ready) return ready;
+      if (!shares) return (await draw(input)).result;
+
+      const answer = await this.drawings.share(
+        `${normaliseHost(input.host)} ${fullCacheKey(store.storeId, epoch, `${input.path}?${input.query}`)}`,
+        input.gone,
+        // For a reader of the headers alone too: the server leaves the page out.
+        (gone) => draw({ ...input, method: 'GET', gone }),
+      );
+      if ('mine' in answer) return answer.mine;
+      if (input.gone?.aborted) {
+        return { status: 503, headers: { 'cache-control': 'no-store' }, body: '', cacheKey: null };
+      }
+      if (answer.end === 'own') break;
     }
-
-    // Asked before the page is made: what shows itself in between must end it too.
-    const until = await this.keptUntil(cache, store, epoch);
-    const response = await this.serve(store, input);
-
-    const decision = decideCacheable({
-      method: input.method,
-      status: response.status,
-      cacheKey: response.cacheKey,
-      hasSession: input.hasSession ?? false,
-      hasCart,
-      contentType: response.headers['content-type'] ?? '',
-    });
-
-    if (!decision.cacheable) {
-      // The reason travels in the header. "Why is this page not cached" is
-      // otherwise a question that costs somebody an afternoon.
-      return withHeader(response, 'x-cache', `bypass: ${decision.reason}`);
-    }
-
-    const squeezed = await this.keep(cache, store.storeId, epoch, path, response, until);
-    return { ...sharedUntil(withHeader(response, 'x-cache', 'miss'), until), squeezed };
+    return (await draw(input)).result;
   }
 
   /**
@@ -1571,7 +1664,8 @@ export class StorefrontHandler {
   private async serve(store: ResolvedStore, input: StorefrontRequestInput): Promise<StorefrontResponse> {
     const response = await this.answer(store, input);
     if (typeof response.body !== 'string' || !this.options.currentFiles) return response;
-    return { ...response, body: await this.options.currentFiles(store.storeId, response.body) };
+    const isPage = (response.headers['content-type'] ?? '').startsWith('text/html');
+    return { ...response, body: await this.options.currentFiles(store.storeId, response.body, isPage) };
   }
 
   private async answer(
@@ -1727,11 +1821,37 @@ export class StorefrontHandler {
      * batches has been about.
      */
     const { translated, own } = await this.livePages(store, route);
-    const localised =
-      route.prefix === ''
-        ? null
-        : await redirectFor(table, `${route.prefix}${path}`, input.query, translated);
-    const destination = localised ?? (await redirectFor(table, path, input.query, own));
+    const movedTo = async (address: string) => {
+      const inLanguage =
+        route.prefix === ''
+          ? null
+          : await redirectFor(table, `${route.prefix}${address}`, input.query, translated);
+      return { inLanguage, to: inLanguage ?? (await redirectFor(table, address, input.query, own)) };
+    };
+    let { inLanguage: localised, to: destination } = await movedTo(path);
+    /**
+     * A blog narrowed to a tag moves with its blog and stays narrowed. Only onto
+     * another blog, and only from one that is gone: a tag nobody used on a blog
+     * that is here is simply not a page.
+     */
+    // slow-pattern: one address, and each part ends at a slash.
+    const [, blog, tagged] = /^(\/blogs\/[^/]+)(\/tagged\/.+)$/.exec(path) ?? [];
+    if (destination === null && blog && tagged && !(await own(blog))) {
+      const moved = await movedTo(blog);
+      const [address = '', query] = (moved.to ?? '').split('?');
+      if (/^(?:\/[^/]+)?\/blogs\/[^/#]+$/.test(address)) {
+        localised = moved.inLanguage;
+        destination = `${address}${asSent(tagged)}${query === undefined ? '' : `?${query}`}`;
+      }
+    }
+
+    /** Leads to another site, or names its language itself. */
+    const complete =
+      destination === null || localised !== null || externalTargetOf(destination) !== null ||
+      namesLanguage(destination, await this.languagesOf(store));
+    if (destination !== null && !complete && route.prefix !== '') {
+      destination = await this.spelledIn(store, destination, route);
+    }
 
     if (destination !== null) {
       return {
@@ -1745,13 +1865,10 @@ export class StorefrontHandler {
            * language they chose, on every renamed handle.
            *
            * A rule that named the language itself is already complete — it was
-           * written for `/fr-ca/…` and points at `/fr-ca/…` (**B57-004**), so
+           * written for `/fr-ca/…` or points at `/fr-ca/…` (**B57-004**), so
            * prefixing it again would produce `/fr-ca/fr-ca/…`.
            */
-          location:
-            localised !== null || externalTargetOf(destination) !== null
-              ? destination
-              : `${route.prefix}${destination}`,
+          location: complete ? destination : `${route.prefix}${destination}`,
           /**
            * Asked about again each time. A 301 with no lifetime is one a
            * browser may keep for good, so a rule the merchant deleted would go
@@ -2291,8 +2408,12 @@ export class StorefrontHandler {
      */
     const publicOrigin = originOf(input, shop.domain);
 
+    // Replaced once it is known what the page says about itself.
+    let listShown = (_within: boolean): void => undefined;
     const engineContext: RenderContext = defaultContext({
+      listShown: (within) => listShown(within),
       currency: shop.currency as never,
+      locale,
       timeZone: shop.timeZone,
       ...assetBases(publicOrigin),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
@@ -2357,27 +2478,9 @@ export class StorefrontHandler {
      * quietly acquiring two indexable copies of everything in it.
      */
     if (prefix !== '' && addressed) {
-      const here = addressed.handles[locale];
-      /**
-       * The base path can move even when the record's own handle has not —
-       * a post under a blog whose handle was translated (**B62-004**) — so
-       * both halves are compared against what was asked for.
-       */
-      const base = addressed.basePathIn(locale);
-      // A blog narrowed to a tag moves with its blog and stays narrowed.
-      const tagged =
-        match.pageType === 'blog' && match.tags?.length ? `/tagged/${match.tags.join('+')}` : '';
-      /**
-       * Only an ARTICLE spells a parent in its own address. A product reached
-       * through a collection also carries `parentHandle`, and its canonical
-       * path deliberately drops it (`/products/{handle}`) — reading that as a
-       * base here would 301 every `/collections/x/products/y` in the shop.
-       */
-      const askedBase = match.pageType === 'article' ? `/blogs/${match.parentHandle}` : base;
-      const asked = `${askedBase}/${match.handle}`;
-      const canonical = `${base}/${here ?? addressed.sourceHandle}`;
-      if (canonical !== asked) {
-        const moved = asSent(`${prefix}${canonical}${tagged}`);
+      const canonical = movedPathIn(addressed, match, locale);
+      if (canonical !== null) {
+        const moved = asSent(`${prefix}${canonical}`);
         return {
           status: 301,
           headers: {
@@ -2526,7 +2629,9 @@ export class StorefrontHandler {
     const listPage = Number(scope.current_page ?? 1);
     const pageSuffix = pageSuffixFor(match, listPage);
     /** A merchant's own canonical wins: it is why the field exists. */
-    const canonicalUrl = String(scope.canonical_url);
+    const ownCanonical = String(scope.canonical_url);
+    let canonicalUrl = ownCanonical;
+    const hidden = scope.page_noindex === true;
     /**
      * The alternates name each language's OWN address (**B57-004**).
      *
@@ -2555,40 +2660,62 @@ export class StorefrontHandler {
     );
     const record = scope.product as { title?: string; description?: string } | undefined;
 
+    const foreignGlobal = (await this.foreignNames(store)).global;
+    const head = (names: typeof alternates) =>
+      renderContentForHeader({
+        title: String(scope.page_title ?? shop.name),
+        description: record?.description ?? null,
+        canonical: canonicalUrl,
+        // Every language this page exists in, so the French page is read as
+        // the French version rather than as a thin copy (**B52-005**).
+        alternates: names,
+        shopName: shop.name,
+        openGraphType: match.pageType === 'product' ? 'product' : 'website',
+        structuredData: buildStructuredData(match.pageType, scope, canonicalUrl, shop.currency),
+        themeGlobal: {
+          declared: foreignGlobal ? (this.options.themeGlobal ?? null) : null,
+          facts: {
+            designMode: input.designMode ?? false,
+            // The path this storefront is served from. One value, shared with
+            // `routes.root_url`, so a theme reading either gets the same answer.
+            root: prefix === '' ? '/' : prefix,
+            currency: shop.currency,
+            locale,
+          },
+          // Carries the render's own nonce, so the tag survives a CSP that
+          // forbids inline script.
+          nonce,
+        },
+      });
+    const pageScope: Record<string, unknown> = { ...scope, content_for_header: head(alternates) };
+    /**
+     * A page past the end of its list is no address of its own, or every number
+     * would be one: not for an index, and named as the list itself. Heard from
+     * the list while it is drawn, which is before the layout writes the head.
+     * A page with two lists is there while one of them reaches it.
+     */
+    let reached = false;
+    listShown = (within) => {
+      reached ||= within;
+      if (pageSuffixFor({ ...match, tags: undefined }, listPage) === '') return;
+      const past = !reached;
+      canonicalUrl = past && pageSuffix !== '' && ownCanonical.endsWith(pageSuffix) ? ownCanonical.slice(0, -pageSuffix.length) : ownCanonical;
+      for (const each of [scope, pageScope]) {
+        each.canonical_url = canonicalUrl;
+        each.page_noindex = past || hidden;
+      }
+      pageScope.content_for_header = head(past ? [] : alternates);
+    };
+    const drawnList = (scope as Record<symbol, unknown>)[LIST_REACHED] as boolean | undefined;
+    if (drawnList !== undefined) listShown(drawnList);
+
     const page = await renderer.render({
       pageType,
       // A preview names its own; otherwise the one a merchant chose for this
       // record. A 404 has no record.
       suffix: store.preview?.suffix ?? (found ? suffix : null),
       type: contentType,
-      scope: {
-        ...scope,
-        content_for_header: renderContentForHeader({
-          title: String(scope.page_title ?? shop.name),
-          description: record?.description ?? null,
-          canonical: canonicalUrl,
-          // Every language this page exists in, so the French page is read as
-          // the French version rather than as a thin copy (**B52-005**).
-          alternates,
-          shopName: shop.name,
-          openGraphType: match.pageType === 'product' ? 'product' : 'website',
-          structuredData: buildStructuredData(match.pageType, scope, canonicalUrl, shop.currency),
-          themeGlobal: {
-            declared: (await this.foreignNames(store)).global ? (this.options.themeGlobal ?? null) : null,
-            facts: {
-              designMode: input.designMode ?? false,
-              // The path this storefront is served from. One value, shared with
-              // `routes.root_url`, so a theme reading either gets the same answer.
-              root: prefix === '' ? '/' : prefix,
-              currency: shop.currency,
-              locale,
-            },
-            // Carries the render's own nonce, so the tag survives a CSP that
-            // forbids inline script.
-            nonce,
-          },
-        }),
-      },
+      scope: pageScope,
     });
 
     if (!page.templatePath) {
@@ -2761,7 +2888,8 @@ export class StorefrontHandler {
           : null,
       cacheVary: varyKeys,
       nonce,
-      ...(input.designMode && references.cut ? { referencesCut: true } : {}),
+      ...(input.designMode && references.cut.size > 0 ? { referencesCut: [...references.cut] } : {}),
+      ...(page.notices ? { problems: page.notices } : {}),
     };
   }
 
@@ -2809,6 +2937,21 @@ export class StorefrontHandler {
   }
 
   /**
+   * Where a merchant's rule leads, as the reader's language spells it, so an
+   * old address takes one step and not a second one onto the translated handle.
+   */
+  private async spelledIn(store: ResolvedStore, address: string, route: LocaleRoute): Promise<string> {
+    const target = URL.canParse(address, 'http://store.invalid') ? new URL(address, 'http://store.invalid') : null;
+    if (target?.origin !== 'http://store.invalid') return address;
+    const match = matchRoute(target.pathname);
+    // What the page itself would leave out of the address stays its own business.
+    if (match.format || (match.tags && match.pageType !== 'blog')) return address;
+    const addressed = await this.addressedRecord(store, match, route.locale, await this.languagesOf(store));
+    const moved = addressed && movedPathIn(addressed, match, route.locale);
+    return moved === null ? address : `${asSent(moved)}${target.search}${target.hash}`;
+  }
+
+  /**
    * The record this URL addresses and what it is called in every language.
    *
    * Five page types have a translated address — a product since Batch 58, a
@@ -2831,20 +2974,7 @@ export class StorefrontHandler {
     match: RouteMatch,
     locale: string,
     languages: StoreLanguages,
-  ): Promise<{
-    /**
-     * What comes before the handle in this record's address, per language.
-     *
-     * A function rather than a string because an article's address is
-     * `/blogs/{blog}/{post}`: the segment in front of the post handle contains
-     * a second record's handle, and since Batch 63 that one translates too
-     * (**B62-004**). Every other entity answers the same path in every
-     * language, so its function ignores the argument.
-     */
-    basePathIn(locale: string): string;
-    readonly sourceHandle: string;
-    readonly handles: Readonly<Record<string, string>>;
-  } | null> {
+  ): Promise<AddressedRecord | null> {
     if (!match.handle || languages.locales.length <= 1) return null;
 
     if (match.pageType === 'product') {
@@ -3013,7 +3143,7 @@ export class StorefrontHandler {
       const file = localeFileFor(await store.theme.list('locales'), locale);
       if (file) {
         const contents = await store.theme.read(`locales/${file}`);
-        if (contents) loaded = flattenTranslations(JSON.parse(contents));
+        if (contents) loaded = flattenTranslations(readThemeJson(contents));
       }
     } catch {
       // Malformed JSON in one locale file must not take the storefront down.
@@ -3042,7 +3172,7 @@ export class StorefrontHandler {
       const contents = await store.theme.read('config/settings_data.json');
       if (contents) {
         loaded = resolveLinkSettings(
-          resolveColorSettings(resolveThemeSettings(JSON.parse(contents))),
+          resolveColorSettings(resolveThemeSettings(readThemeJson(contents))),
           this.options.linkSchemes ?? [],
         );
       }
@@ -3366,7 +3496,7 @@ export class StorefrontHandler {
         drops,
       ),
       metaobjects: metaobjectsDrop(budget, drops),
-      [SETTING_RECORDS]: new SettingRecords(data, drops, activeLocale),
+      [SETTING_RECORDS]: new SettingRecords(data, drops, activeLocale, store.storeId),
       linklists: linklistsScope(
         // A menu names the posts and pages it leads to.
         (store.closed
@@ -3672,12 +3802,9 @@ export class StorefrontHandler {
 
         const suffix = type.settings.listTemplateSuffix;
         const asPage = await this.drawnAsPage(store, match, type.type, suffix);
-        const wanted = { order: type.settings.order, limit: ENTRIES_PER_PAGE, offset: (page - 1) * ENTRIES_PER_PAGE };
-        // Every page of a list answers, and the one after the last does not: an
-        // endless row of empty pages is what a crawler follows for ever.
-        const { entries, total } =
-          asPage || page > 1 ? await data.entriesOf(type.id, wanted) : { entries: [], total: 0 };
-        if (page > 1 && page > (asPage ? Math.ceil(total / ENTRIES_PER_PAGE) : total)) return { scope: base, found: false };
+        const wanted = { order: type.settings.order, limit: ENTRIES_PER_PAGE, offset: (Math.min(page, 1_000_000) - 1) * ENTRIES_PER_PAGE };
+        // A theme's own list template reads the page itself.
+        const { entries, total } = asPage ? await data.entriesOf(type.id, wanted) : { entries: [], total: 0 };
 
         const seo = await withSeo('metaobject_definitions', type.id, { title: listTitleOf(type), description: '' });
         return {
@@ -3692,6 +3819,9 @@ export class StorefrontHandler {
                     listPage(type, { entries, page, pages: Math.ceil(total / ENTRIES_PER_PAGE) }, localeState.prefix, {
                       previous: shopperMessage(activeLocale, 'storefront.list.previous'),
                       next: shopperMessage(activeLocale, 'storefront.list.next'),
+                      first: shopperMessage(activeLocale, 'storefront.list.first'),
+                      empty: shopperMessage(activeLocale, 'storefront.list.empty'),
+                      nothing: shopperMessage(activeLocale, 'storefront.list.nothing'),
                     }),
                     drops,
                   ),
@@ -3699,6 +3829,7 @@ export class StorefrontHandler {
               : {}),
             ...seo,
             [SEO_FACTS]: { ...(seo[SEO_FACTS] as SeoFacts), list: listCrumb(type) },
+            ...(asPage ? { [LIST_REACHED]: page <= Math.max(1, Math.ceil(total / ENTRIES_PER_PAGE)) } : {}),
           },
           found: true,
         };
@@ -3802,6 +3933,10 @@ export class StorefrontHandler {
     if (bytes === null) return text(404, 'Not found');
 
     const decided = assetResponseFor(themePath, versioned);
+    // A photograph packed with a theme says where it was taken like any other.
+    const type = decided.contentType;
+    const body = type.startsWith('image/') ? withoutPrivateParts(type, bytes) : bytes;
+    if (!body) return text(404, 'Not found');
 
     return {
       status: 200,
@@ -3813,7 +3948,7 @@ export class StorefrontHandler {
           ? {}
           : { 'content-disposition': 'attachment' }),
       },
-      body: bytes,
+      body,
       // Cached by the URL alone: an asset does not vary on anything, and its
       // path is the whole of its identity.
       cacheKey: themePath,
@@ -3885,6 +4020,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      locale,
       timeZone: shop.timeZone,
       ...assetBases(recommendationOrigin),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
@@ -3975,6 +4111,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      locale,
       timeZone: shop.timeZone,
       ...assetBases(originOf(input, shop.domain)),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
@@ -4082,6 +4219,7 @@ export class StorefrontHandler {
 
     const engineContext: RenderContext = defaultContext({
       currency: shop.currency as never,
+      locale,
       timeZone: shop.timeZone,
       ...assetBases(originOf(input, shop.domain)),
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
@@ -4819,7 +4957,7 @@ export class StorefrontHandler {
       status: 301,
       headers: {
         ...SECURITY_HEADERS,
-        location: `${localised !== null ? '' : route.prefix}${moved}.atom`,
+        location: `${localised !== null || (moved !== null && namesLanguage(moved, await this.languagesOf(store))) ? '' : route.prefix}${moved}.atom`,
       },
       body: '',
       cacheKey: null,
@@ -4854,6 +4992,7 @@ export class StorefrontHandler {
     const languages = languagesOf(shop);
     const body = renderRobots({
       closed: store.closed ?? false,
+      surface: surfaceOf(store),
       sitemaps: store.closed ? [] : [`https://${store.primaryHost ?? shop.domain}/sitemap.xml`],
       localePrefixes: languages.locales
         .filter((locale) => locale !== languages.defaultLocale)
@@ -5082,6 +5221,12 @@ function languagesOf(shop: {
  * with a region — the same shape `resolveLocalePath` compares against the
  * store's list, kept deliberately loose because the list is the authority.
  */
+/** Whether an address inside the store says which of its languages it is in. */
+function namesLanguage(address: string, languages: StoreLanguages): boolean {
+  const { prefix, redirectTo } = resolveLocalePath(address.split(/[?#]/)[0] ?? '', languages);
+  return prefix !== '' || redirectTo !== null;
+}
+
 function looksLocalised(path: string): boolean {
   const segment = /^\/([^/?#]+)/.exec(path)?.[1];
   return segment !== undefined && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(segment);

@@ -61,8 +61,8 @@ const forms = {
     field: 'metaobjects.column.name', save: 'kit.save', actions: 'custom-fields',
   },
   'new metaobject definition': {
-    file: 'CreateForm', props: { kind: 'metaobject-definition' },
-    field: (props) => props === all('TextField')[0], save: 'form', actions: 'create',
+    file: 'content-types/NewTypeForm', props: { contentTypes: [] },
+    field: (props) => props === all('TextField')[0], also: (props) => props === all('TextField')[2], save: 'form', actions: 'custom-fields',
   },
   locations: {
     file: 'LocationSettings', props: { locations: [place('l1')], countries: [], canManage: true },
@@ -118,7 +118,7 @@ afterEach(async () => {
 
 const open = async (form) => {
   api(({ path }) => (path.includes('translations') ? null : profile));
-  const Screen = source(`components/${form.file}.tsx`)[form.file];
+  const Screen = source(`components/${form.file}.tsx`)[form.file.split('/').at(-1)];
   unmount = await mount(element(UnsavedGuardProvider, null, element(Screen, { handle: 'shop', ...form.props })));
   await form.before?.();
 };

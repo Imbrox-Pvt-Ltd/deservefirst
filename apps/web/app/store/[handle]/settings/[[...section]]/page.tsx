@@ -36,6 +36,7 @@ import type {
 } from '../../../../../components/CommerceSettings';
 import type { StoreProfileDto } from '../../../../../lib/types';
 import type { CustomData } from '../../../../../components/CustomDataSettings';
+import type { ErasedFieldDto } from '../../../../../components/custom-fields/ErasedFields';
 import type { HiddenFieldDto } from '../../../../../components/custom-fields/HiddenFields';
 import type { ContentTypeChoice } from '../../../../../components/custom-fields/FieldDefinitionForm';
 import type { DomainDto } from '../../../../../components/DomainSettings';
@@ -150,7 +151,6 @@ export default async function SettingsPage({
   // Same reasoning as the webhook reads: fetched only for the section that
   // shows them, so eighteen other sections do not pay for it.
   let partnerAccess: PartnerAccessDto[] = [];
-  let grantable: { key: string; label: string }[] = [];
   let staff: StaffMemberDto[] = [];
   let staffOverview: StaffOverviewDto | null = null;
   if (active === 'organization-account') {
@@ -171,18 +171,10 @@ export default async function SettingsPage({
   }
 
   if (active === 'organization-account') {
-    // Read separately rather than together: one Promise.all around both means
-    // a failure fetching the checkbox list also erases the list of partners
-    // holding keys to the store, which is the more important of the two.
     try {
       partnerAccess = (await apiFetch<PartnerAccessDto[]>('/auth/partner-access')).data;
     } catch {
       partnerAccess = [];
-    }
-    try {
-      grantable = (await apiFetch<{ key: string; label: string }[]>('/auth/grantable-permissions')).data;
-    } catch {
-      grantable = [];
     }
   }
 
@@ -228,16 +220,21 @@ export default async function SettingsPage({
     const view = customDataView(section?.slice(1) ?? []);
     if (view === undefined) redirect(settingsPaths.customData(handle));
     const read = <T,>(path: string) => apiFetch<readonly T[]>(path).then(({ data }) => data, () => null);
-    const [fields, contentTypes, hidden] = await Promise.all([
+    const [fields, contentTypes, hidden, erased, reaches] = await Promise.all([
       read<CustomFieldDefinition>('/content/field-definitions'),
       read<ContentTypeChoice>('/content/metaobject-definitions?limit=250'),
-      view && view.field === null ? read<HiddenFieldDto>(`/content/hidden-fields/${view.owner}`) : null,
+      view ? read<HiddenFieldDto>(`/content/hidden-fields/${view.owner}`) : null,
+      view && view.field === null ? read<ErasedFieldDto>(`/content/field-erasures/${view.owner}`) : null,
+      view?.field ? read<CustomData['reaches'][number]>(`/content/field-reach/${view.owner}`) : null,
     ]);
     // Deleted, or never there: the list is where to look for what is.
     if (view?.field && view.field !== 'create' && fields && !fields.some(({ id }) => id === view.field)) {
       redirect(settingsPaths.entityMetafields(handle, view.owner));
     }
-    customData = { view, fields, contentTypes, hidden: hidden ?? [] };
+    customData = {
+      view, fields, contentTypes, hidden: hidden ?? [], erased: erased ?? [], reaches: reaches ?? [],
+      canPublish: session.permissions.includes('content.publish'),
+    };
   }
 
   let installedApps: InstalledAppDto[] = [];
@@ -299,7 +296,6 @@ export default async function SettingsPage({
       eventTypes={eventTypes}
       canManage={session.permissions.includes('store.webhooks.manage')}
       partnerAccess={partnerAccess}
-      grantable={grantable}
       canManagePartners={session.permissions.includes('store.partners.manage')}
       installedApps={installedApps}
       canManageApps={session.permissions.includes('store.apps.manage')}

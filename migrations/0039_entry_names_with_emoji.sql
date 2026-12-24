@@ -1,0 +1,14 @@
+-- 0039 · entry names with emoji
+--
+-- Applied once, in order, and never edited afterwards: the runner stores this
+-- file's checksum and refuses to continue if it changes.
+--
+-- 0023 copied the name of each entry out of its values. On MariaDB the function
+-- it used answers in three-byte letters, so an emoji, or a rare Chinese
+-- character, was kept as a question mark: search and sorting by name missed it
+-- until somebody saved the entry.
+--
+-- No expression reads such a name on MySQL and on MariaDB alike, so there is no
+-- statement here: `platform migrate` runs `restoreEntryNames` for this number
+-- (tools/platform-cli/src/data-steps.mjs). Only names that differ from what the
+-- entry's own value says are written.

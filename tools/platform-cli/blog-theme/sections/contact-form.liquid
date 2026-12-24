@@ -10,9 +10,9 @@
     <p class="field"><label for="{{ section.id }}-name">{{ 'forms.name' | t }} <span class="field__hint">{{ 'forms.optional' | t }}</span></label>
       <input id="{{ section.id }}-name" type="text" name="name" autocomplete="name" value="{% if form.type == 'contact' and form.errors %}{{ form.name | escape_once }}{% endif %}"></p>
     <p class="field"><label for="{{ section.id }}-email">{{ 'forms.email' | t }}</label>
-      <input id="{{ section.id }}-email" type="email" name="email" autocomplete="email" required value="{% if form.type == 'contact' and form.errors %}{{ form.email | escape_once }}{% endif %}"></p>
+      <input id="{{ section.id }}-email" type="email" name="email" autocomplete="email" required{% if form.type == 'contact' and form.errors.messages.email %} aria-invalid="true" aria-describedby="{{ section.id }}-status"{% endif %} value="{% if form.type == 'contact' and form.errors %}{{ form.email | escape_once }}{% endif %}"></p>
     <p class="field"><label for="{{ section.id }}-body">{{ 'forms.message' | t }}</label>
-      <textarea id="{{ section.id }}-body" name="body" rows="7" required>{% if form.type == 'contact' and form.errors %}{{ form.body | escape_once }}{% endif %}</textarea></p>
+      <textarea id="{{ section.id }}-body" name="body" rows="7" required{% if form.type == 'contact' and form.errors.messages.body %} aria-invalid="true" aria-describedby="{{ section.id }}-status"{% endif %}>{% if form.type == 'contact' and form.errors %}{{ form.body | escape_once }}{% endif %}</textarea></p>
     <p><button type="submit">{{ 'forms.contact.submit' | t }}</button></p>
   {%- endform %}
 </div>

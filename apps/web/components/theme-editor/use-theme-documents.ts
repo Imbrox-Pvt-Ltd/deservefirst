@@ -297,6 +297,9 @@ export function useThemeDocuments(
   /** For Discard, which was already asked about. */
   const forget = useCallback(() => keep([]), [keep]);
 
+  /** Draws the page again, for a change that is not in the theme's files. */
+  const refresh = useCallback(() => setRevision((value) => value + 1), []);
+
   return {
     documents,
     held,
@@ -317,5 +320,6 @@ export function useThemeDocuments(
     save,
     settle,
     report: setFailure,
+    refresh,
   };
 }

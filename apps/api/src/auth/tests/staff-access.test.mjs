@@ -35,6 +35,8 @@ const build = (over) => {
       actorId,
       userId,
       choice: { storeIds: [], wholeOrganization: false, ...choice },
+      leaveStoreIds: choice.leaveStoreIds,
+      seen: choice.seen,
     });
   return { ...memory, service, set };
 };
@@ -61,6 +63,79 @@ test('a new role replaces the old one there, and other stores keep theirs', asyn
   await set('ada', 'gil', { roleId: 'editor', storeIds: ['us'] });
   assert.deepEqual(seatsOf('gil'), ['in', 'us']);
   assert.deepEqual(rolesOf('gil'), ['author@in', 'editor@us']);
+});
+
+test('a store that is named to be left is taken away: role, seat and session', async () => {
+  const { state, set, seatsOf, rolesOf } = build();
+  await set('ada', 'gil', { roleId: 'author', storeIds: ['in'] });
+  await set('ada', 'gil', { roleId: 'editor', storeIds: ['in'], leaveStoreIds: ['us'] });
+  assert.deepEqual([seatsOf('gil'), rolesOf('gil')], [['in'], ['editor@in']]);
+  assert.deepEqual(state.ended, [['gil', 'us']]);
+  // Ticked and left at once is ticked; one they no longer have is nothing to do.
+  await set('ada', 'gil', { roleId: 'author', storeIds: ['in'], leaveStoreIds: ['in', 'us'] });
+  assert.deepEqual([seatsOf('gil'), rolesOf('gil')], [['in'], ['author@in']]);
+  assert.equal(state.ended.length, 1);
+});
+
+test('a store is taken away by the rules of taking one away, or nothing is changed', async () => {
+  const { state, set, seatsOf, rolesOf } = build();
+  await set('ada', 'gil', { roleId: 'author', storeIds: ['in'] });
+  for (const [actor, choice, reason] of [
+    ['ada', { storeIds: ['us'], leaveStoreIds: ['another-company'] }, 'staff.error.storeNotYours'],
+    ['sam', { storeIds: ['us'], leaveStoreIds: ['in'] }, 'staff.error.storeNotYours'],
+  ]) await assert.rejects(set(actor, 'gil', { roleId: 'author', ...choice }), refusedWith(reason));
+  // In India Gil may do more than Sam, who runs people there and writes nothing.
+  state.roles.push({ id: 'people', name: 'People', preset: null, system: false, permissions: ['store.staff.manage'] });
+  state.memberships.push({ id: 'm9', userId: 'sam', storeId: 'in', status: 'active', link: null });
+  state.assignments.push({ userId: 'sam', roleId: 'people', storeId: 'in' });
+  await assert.rejects(
+    set('sam', 'gil', { roleId: 'author', storeIds: ['us'], leaveStoreIds: ['in'] }),
+    refusedWith('staff.error.personAboveYou'),
+  );
+  assert.deepEqual([seatsOf('gil'), rolesOf('gil')], [['in', 'us'], ['author@in', 'author@us']]);
+  assert.deepEqual(state.ended, []);
+});
+
+test('what another manager changed meanwhile is not undone unnoticed', async () => {
+  const { set, seatsOf, rolesOf } = build();
+  const seen = { storeIds: ['us'], wholeOrganization: false };
+  // Given meanwhile: not on the screen, so not touched.
+  await set('ada', 'gil', { roleId: 'author', storeIds: ['in'], seen });
+  await set('ada', 'gil', { roleId: 'editor', storeIds: ['us'], seen });
+  assert.deepEqual(rolesOf('gil'), ['author@in', 'editor@us']);
+  // Taken away meanwhile: still ticked on the other screen, and not given back.
+  await set('ada', 'gil', { roleId: 'author', storeIds: ['in'], leaveStoreIds: ['us'], seen });
+  for (const stale of [seen, { storeIds: ['in'], wholeOrganization: true }]) {
+    await assert.rejects(
+      set('ada', 'gil', { roleId: 'editor', storeIds: ['us', 'in'], seen: stale }),
+      refusedWith('staff.error.changedMeanwhile'),
+    );
+  }
+  assert.deepEqual([seatsOf('gil'), rolesOf('gil')], [['in'], ['author@in']]);
+});
+
+test('what was seen tells a store manager nothing about other stores', async () => {
+  const { set, state, seatsOf } = build();
+  const ask = (more, userId = 'gil') =>
+    set('sam', userId, { roleId: 'author', storeIds: ['us'], seen: { storeIds: ['us'], wholeOrganization: false, ...more } });
+  // The same words where Gil does not work, where he does, and for no store at all.
+  const refused = () =>
+    Promise.all([['us', 'in'], ['in'], ['nowhere']].map((storeIds) =>
+      assert.rejects(ask({ storeIds }), refusedWith('staff.error.storeNotYours'))));
+  await refused();
+  await set('ada', 'gil', { roleId: 'author', storeIds: ['in'] });
+  await refused();
+  assert.deepEqual(seatsOf('gil').sort(), ['in', 'us']);
+
+  // Sam's screen lists Gil, so it showed whether he has a role in the organisation.
+  await assert.rejects(ask({ wholeOrganization: true }), refusedWith('staff.error.changedMeanwhile'));
+  // It does not list Lea, who works in India only: whatever is claimed, one answer.
+  state.users.push({ id: 'lea', email: 'lea@acme.test', name: 'Lea', password: 'hashed' });
+  state.memberships.push({ id: 'm8', userId: 'lea', storeId: 'in', status: 'active', link: null });
+  state.assignments.push({ userId: 'lea', roleId: 'owner', storeId: null });
+  for (const wholeOrganization of [true, false]) {
+    await assert.rejects(ask({ storeIds: [], wholeOrganization }, 'lea'), refusedWith('staff.error.notHere'));
+  }
 });
 
 test('a role that reaches the organisation is given only by saying so', async () => {
@@ -162,13 +237,25 @@ test('removing somebody leaves no seat, no role and no session', async () => {
 });
 
 test('a store manager sees the people of that store, and offers only what they may give', async () => {
-  const { service, set } = build();
+  const { service, set, state } = build();
+  state.users.push({ id: 'ann', email: 'ann@acme.test', name: 'Ann' }, { id: 'ben', email: 'ben@acme.test', name: 'Ben' });
   await set('ada', 'gil', { roleId: 'author', storeIds: ['in'] });
   const seen = await service.overview('org', 'sam');
   assert.deepEqual(seen.stores.map((store) => store.id), ['us']);
   assert.deepEqual(seen.roles.map((role) => role.id), ['manager', 'editor', 'author']);
   // Gil works in India too, and that is not Sam's to know.
   assert.deepEqual(seen.people.find((person) => person.userId === 'gil').stores.map((s) => s.id), ['us']);
+
+  // Nor the ids of the stores somebody is invited to elsewhere: Ann and Ben are waiting.
+  state.memberships.push(
+    { id: 'w1', userId: 'ann', storeId: 'us', status: 'pending', link: 'l1' },
+    { id: 'w2', userId: 'ann', storeId: 'in', status: 'pending', link: 'l1' },
+    { id: 'w3', userId: 'ben', storeId: 'in', status: 'pending', link: 'l2' },
+  );
+  const waiting = async (reader) =>
+    (await service.overview('org', reader)).invitations.map((entry) => [entry.userId, entry.storeIds, entry.storeNames.length]);
+  assert.deepEqual(await waiting('sam'), [['ann', ['us'], 1]]);
+  assert.deepEqual(await waiting('ada'), [['ann', ['us', 'in'], 2], ['ben', ['in'], 1]]);
 
   const all = await service.overview('org', 'ada');
   assert.equal(all.roles.find((role) => role.id === 'owner').wholeOrganization, true);

@@ -21,6 +21,8 @@
  * Layer: domain (pure).
  */
 
+import { placeOf, type ThemeProblem } from './theme-problem';
+
 export type ThemeRole = 'main' | 'unpublished' | 'development';
 
 export interface ThemeRecord {
@@ -32,11 +34,28 @@ export interface ThemeRecord {
   readonly updatedAt?: string;
 }
 
+/** Why one file or template cannot be shown. */
+export interface PublishFailure {
+  /** A template, or the file and line at fault. */
+  readonly template: string;
+  readonly reason: string;
+  /** The reason as a catalogue key, when it has one. */
+  readonly key?: string;
+  readonly params?: Readonly<Record<string, string>>;
+}
+
+export const failureOf = (problem: ThemeProblem): PublishFailure => ({
+  template: placeOf(problem),
+  reason: problem.reason,
+  key: problem.key,
+  params: problem.params,
+});
+
 export class PublishError extends Error {
   constructor(
-    readonly code: 'would_break' | 'nothing_to_publish' | 'not_found' | 'no_rollback',
+    readonly code: 'would_break' | 'has_errors' | 'nothing_to_publish' | 'not_found' | 'no_rollback',
     message: string,
-    readonly failures: readonly { template: string; reason: string }[] = [],
+    readonly failures: readonly PublishFailure[] = [],
   ) {
     super(message);
     this.name = 'PublishError';
@@ -105,7 +124,9 @@ export function planRollback(
 
 export interface PreflightResult {
   readonly ok: boolean;
-  readonly failures: readonly { template: string; reason: string }[];
+  readonly failures: readonly PublishFailure[];
+  /** Files no page of the check needed, and which cannot be shown. Asked for with the whole theme. */
+  readonly broken?: readonly PublishFailure[];
   /** Real, and not worth blocking a publish over. See `isThemeBug`. */
   readonly warnings: readonly { template: string; reason: string }[];
   /** Templates that rendered, for the confirmation the merchant sees. */
@@ -154,10 +175,12 @@ export function decidePublish(
   results: readonly {
     template: string;
     error: string | null;
-    sectionFailures?: readonly { section: string; reason: string }[];
+    sectionFailures?: readonly { section: string; reason: string; problem?: ThemeProblem }[];
   }[],
 ): PreflightResult {
-  const failures: { template: string; reason: string }[] = [];
+  const failures: PublishFailure[] = [];
+  // A header is on every page, and is wrong once.
+  const told = new Set<string>();
   const warnings: { template: string; reason: string }[] = [];
 
   for (const result of results) {
@@ -167,6 +190,13 @@ export function decidePublish(
     }
 
     for (const failure of result.sectionFailures ?? []) {
+      if (failure.problem && failure.problem.kind !== 'other') {
+        const named = failureOf(failure.problem);
+        const once = `${named.template} ${named.reason}`;
+        if (!told.has(once)) failures.push(named);
+        told.add(once);
+        continue;
+      }
       const entry = {
         template: result.template,
         reason: `${failure.section}: ${failure.reason}`,

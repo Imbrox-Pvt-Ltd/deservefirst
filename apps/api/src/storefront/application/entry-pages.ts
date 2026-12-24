@@ -16,6 +16,7 @@ import {
   asSent,
   entryAsPage,
   listTitleOf,
+  descriptionOfWords,
   metaDescriptionFrom,
   safeUrl,
   type ContentTypeRow,
@@ -41,12 +42,14 @@ const textIn = (field: MetafieldRow | undefined): string =>
 /** What a search listing says of an entry nobody wrote one for. */
 export function entryListing(type: ContentTypeRow, entry: PublicEntry): { title: string; description: string } {
   const { seoTitleKey, seoDescriptionKey } = type.settings;
-  const chosen = (key: string | null) => (key === null ? '' : metaDescriptionFrom(textIn(entry.fields[key])));
+  const words = (field: MetafieldRow | undefined) =>
+    field?.type === 'rich_text_field' ? metaDescriptionFrom(textIn(field)) : descriptionOfWords(textIn(field));
+  const chosen = (key: string | null) => (key === null ? '' : words(entry.fields[key]));
   // Failing the field that was chosen, the first one long enough to be prose.
   const prose = type.fields.find(({ key, type: kind }) => (kind === 'rich_text' || kind === 'multi_line_text') && textIn(entry.fields[key]) !== '');
   return {
     title: chosen(seoTitleKey) || entry.name,
-    description: chosen(seoDescriptionKey) || (prose ? metaDescriptionFrom(textIn(entry.fields[prose.key])) : ''),
+    description: chosen(seoDescriptionKey) || (prose ? words(entry.fields[prose.key]) : ''),
   };
 }
 
@@ -188,12 +191,14 @@ export function listPage(
   type: ContentTypeRow,
   list: { readonly entries: readonly PublicEntry[]; readonly page: number; readonly pages: number },
   prefix: string,
-  words: { readonly previous: string; readonly next: string },
+  words: { readonly previous: string; readonly next: string; readonly first: string; readonly empty: string; readonly nothing: string },
 ): PageRow {
   const url = `/pages/${type.settings.address ?? ''}`;
   const at = (page: number) => `${prefix}${url}${page > 1 ? `?page=${page}` : ''}`;
+  const past = list.page > Math.max(1, list.pages);
   const turn = [
-    list.page > 1 ? link(at(list.page - 1), words.previous) : '',
+    // Past the end the way back is to the start, and to no page that is not there.
+    past ? link(at(1), words.first) : list.page > 1 ? link(at(list.page - 1), words.previous) : '',
     list.page < list.pages ? link(at(list.page + 1), words.next) : '',
   ].filter((part) => part !== '');
   const items = list.entries.map((entry) => `<li>${entry.url === null ? escapeHtml(entry.name) : link(`${prefix}${entry.url}`, entry.name)}</li>`).join('');
@@ -203,6 +208,6 @@ export function listPage(
     title: listTitleOf(type),
     url,
     updatedAt: type.updatedAt,
-    body: `${items === '' ? '' : `<ul>${items}</ul>`}${turn.length > 0 ? `<p>${turn.join(' ')}</p>` : ''}`,
+    body: `${items === '' ? `<p>${escapeHtml(past ? words.nothing : words.empty)}</p>` : `<ul>${items}</ul>`}${turn.length > 0 ? `<p>${turn.join(' ')}</p>` : ''}`,
   };
 }
