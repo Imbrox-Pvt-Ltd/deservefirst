@@ -50,6 +50,20 @@ test('each file is named with its line and its reason, whether a page uses it or
   ]);
 });
 
+test('a snippet that is not in the theme is named where it is asked for, when its name is written out', () => {
+  assert.deepEqual(problems({
+    ...GOOD,
+    'snippets/card.liquid': 'card',
+    'snippets/there.liquid': "{% render 'card' %}{% render 'snippets/card' %}{% include 'card.liquid' %}{% render name %}{% include 'card-{{ kind }}' %}",
+    'snippets/quiet.liquid': "{% comment %}{% render 'gone' %}{% endcomment %}{% raw %}{% render 'gone' %}{% endraw %}{{ \"{% render 'gone' %}\" }}",
+    'sections/deep.liquid': "{% if a %}\n{% else %}\n{% for b in c %}{% render 'one' %}{% else %}{% render 'one' %}{% endfor %}{% endif %}\n{% case a %}{% when 1 %}{% form 'contact' %}{% include 'two' %}{% endform %}{% endcase %}\n{% liquid\n  assign x = 1\n  render 'three'\n%}",
+  }), [
+    ['sections/deep.liquid', 3, 'other', 'themes.problem.missingFile'],
+    ['sections/deep.liquid', 4, 'other', 'themes.problem.missingFile'],
+    ['sections/deep.liquid', 7, 'other', 'themes.problem.missingFile'],
+  ]);
+});
+
 test('a mistake in a snippet is told as the snippet, not as the section that asked for it', () => {
   const told = readThemeProblem('tag {% if a %} not closed, file:/snippets/card.liquid, line:4, col:1', 'sections/hero.liquid', true);
   assert.deepEqual([told.file, told.line, told.params], ['snippets/card.liquid', 4, { tag: '{% if a %}' }]);
@@ -71,6 +85,13 @@ test('a filter this platform does not have is told and does not stop the upload'
   const warnings = installer().check(inTheme({ ...GOOD, 'snippets/b.liquid': '\n{{ x | sparkle }}' }));
   assert.deepEqual(warnings.map(({ file, line, key, params }) => [file, line, key, params]), [
     ['snippets/b.liquid', 2, 'themes.problem.unknownFilter', { filter: 'sparkle' }],
+  ]);
+});
+
+test('a missing snippet is told at the upload and does not stop it', () => {
+  const warnings = installer().check(inTheme({ ...GOOD, 'sections/hero.liquid': "<h1>Hi</h1>\n{% render 'not-there' %}" }));
+  assert.deepEqual(warnings.map(({ file, line, key, params }) => [file, line, key, params]), [
+    ['sections/hero.liquid', 2, 'themes.problem.missingFile', { file: 'snippets/not-there.liquid' }],
   ]);
 });
 
@@ -104,6 +125,21 @@ test('a theme with a broken file no page uses goes live only once that was accep
     assert.equal(moved.length, 0, 'nothing went live');
     await go(true);
     assert.equal(moved.length, 1);
+  }
+});
+
+test('a theme whose page asks for a snippet that is not there goes live only once that was accepted', async () => {
+  const asks = "{% render 'not-there' %}";
+  for (const path of ['sections/hero.liquid', 'templates/page.liquid', 'layout/theme.liquid']) {
+    const { moved, service } = publisher({ ...GOOD, [path]: `${GOOD[path] ?? ''}${asks}` });
+    await assert.rejects(() => service.makeLive('new'), (error) => {
+      assert.equal(error.code, 'has_errors', `${path}: ${error.message}`);
+      assert.deepEqual(error.failures.map(({ template, key }) => [template, key]), [[`${path}:1`, 'themes.problem.missingFile']]);
+      return true;
+    });
+    assert.equal(moved.length, 0, 'nothing went live');
+    await service.makeLive('new', undefined, true);
+    assert.equal(moved.length, 1, path);
   }
 });
 

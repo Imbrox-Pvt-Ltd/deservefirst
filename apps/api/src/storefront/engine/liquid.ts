@@ -15,7 +15,7 @@
  * Layer: engine (infrastructure).
  */
 
-import { readThemeProblem, type ThemeProblem } from '../domain/theme-problem';
+import { missingFile, readThemeProblem, type ThemeProblem } from '../domain/theme-problem';
 import { Liquid } from 'liquidjs';
 
 import { writtenMoment } from '../domain/store-moment';
@@ -545,11 +545,7 @@ class ThemeEngineCore {
                * rather than `{% render 'snippets/card' %}`, and that is the
                * convention their authors already have.
                */
-              resolve: (_dir: string, file: string, ext: string) => {
-                const cleaned = file.replace(/^\.?\/+/, '');
-                const path = cleaned.includes('/') ? cleaned : `snippets/${cleaned}`;
-                return path.endsWith(ext) ? path : `${path}${ext}`;
-              },
+              resolve: (_dir: string, file: string, ext: string) => themeFileOf(file, ext),
               /**
                * Declared async because the engine's type says so — and that is
                * worth a second look rather than a shrug. If liquidjs merely
@@ -795,13 +791,29 @@ class ThemeEngineCore {
     return Boolean((this.liquid.tags as Record<string, unknown>)[name]);
   }
 
-  problemIn(file: string, source: string): ThemeProblem | null {
+  problemsIn(file: string, source: string, has: (path: string) => boolean): readonly ThemeProblem[] {
+    let templates: unknown[];
     try {
-      this.liquid.parse(source);
-      return null;
+      templates = this.liquid.parse(source);
     } catch (error) {
-      return problemOf(error, file);
+      return [problemOf(error, file)];
     }
+    const missing = new Map<string, ThemeProblem>();
+    const walk = (nodes: readonly unknown[]): void => {
+      for (const node of nodes) {
+        const { token, file: asked } = node as { token?: { name?: string; begin?: number }; file?: unknown };
+        // A string only when the name was written out. One from a variable is known when it renders.
+        if ((token?.name === 'render' || token?.name === 'include') && typeof asked === 'string') {
+          const path = themeFileOf(asked, '.liquid');
+          if (!has(path) && !missing.has(path)) {
+            missing.set(path, missingFile(path, file, source.slice(0, token.begin ?? 0).split('\n').length));
+          }
+        }
+        bodiesOf(node).forEach(walk);
+      }
+    };
+    walk(templates);
+    return [...missing.values()];
   }
 
   /**
@@ -938,27 +950,7 @@ class ThemeEngineCore {
           }
         }
 
-        /**
-         * Into a block tag's body, because that is where most of a theme is.
-         *
-         * Everything inside `{% if %}`, `{% for %}` and `{% case %}` is
-         * otherwise invisible — the large majority of every file in a real
-         * theme. `branches` is the shape that catches people out: its elements
-         * are `{ value, templates }` pairs rather than templates, so walking it
-         * directly finds nothing and silently reports a clean file.
-         */
-        for (const key of ['templates', 'elseTemplates', 'defaultTemplates']) {
-          const children = (node as Record<string, unknown>)[key];
-          if (Array.isArray(children)) walk(children);
-        }
-
-        const branches = (node as Record<string, unknown>).branches;
-        if (Array.isArray(branches)) {
-          for (const branch of branches) {
-            const inner = (branch as { templates?: unknown }).templates;
-            if (Array.isArray(inner)) walk(inner);
-          }
-        }
+        bodiesOf(node).forEach(walk);
       }
     };
 
@@ -1194,8 +1186,8 @@ class LiquidThemeEngine implements ThemeEngine {
     return this.sync().analyse(file, source);
   }
 
-  problemIn(file: string, source: string): ThemeProblem | null {
-    return this.sync().problemIn(file, source);
+  problemsIn(file: string, source: string, has: (path: string) => boolean): readonly ThemeProblem[] {
+    return this.sync().problemsIn(file, source, has);
   }
 
   /**
@@ -1272,6 +1264,29 @@ class LiquidThemeEngine implements ThemeEngine {
       }),
     );
   }
+}
+
+/** The file a theme means by the name in `{% render %}`. A bare name is a snippet. */
+function themeFileOf(name: string, ext: string): string {
+  const cleaned = name.replace(/^\.?\/+/, '');
+  const path = cleaned.includes('/') ? cleaned : `snippets/${cleaned}`;
+  return path.endsWith(ext) ? path : `${path}${ext}`;
+}
+
+/**
+ * What stands inside a block tag, because that is where most of a theme is.
+ *
+ * Everything inside `{% if %}`, `{% for %}` and `{% case %}` is otherwise
+ * invisible. `branches` is the shape that catches people out: its elements are
+ * `{ value, templates }` pairs rather than templates, so walking it directly
+ * finds nothing and silently reports a clean file.
+ */
+function bodiesOf(node: unknown): unknown[][] {
+  const held = node as Record<string, unknown>;
+  const branches = Array.isArray(held.branches) ? (held.branches as { templates?: unknown }[]) : [];
+  return [held.templates, ...branches.map(({ templates }) => templates), held.elseTemplates, held.defaultTemplates].filter(
+    (body): body is unknown[] => Array.isArray(body),
+  );
 }
 
 /** What an error of the parser or of a render says about the theme. */

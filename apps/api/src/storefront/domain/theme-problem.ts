@@ -33,6 +33,20 @@ const CLOSES = /^(end\w+|else|elsif|when)$/;
 
 type Said = Pick<ThemeProblem, 'kind' | 'reason' | 'key' | 'params'>;
 
+const sayingMissing = (file: string): Said => ({
+  kind: 'other',
+  reason: `${file} is missing`,
+  key: 'themes.problem.missingFile',
+  params: { file },
+});
+
+/** A file that another one asks for, and that the theme does not have. */
+export const missingFile = (missing: string, file: string, line: number): ThemeProblem => ({
+  file,
+  line,
+  ...sayingMissing(quoted(missing)),
+});
+
 function sayingOf(message: string, unreadable: boolean): Said {
   const unknownTag = /^tag "([^"]*)" not found/.exec(message)?.[1];
   if (unknownTag !== undefined) {
@@ -53,9 +67,7 @@ function sayingOf(message: string, unreadable: boolean): Said {
     return { kind: 'syntax', reason: `${tag} is never closed`, key: 'themes.problem.notClosed', params: { tag } };
   }
   const missing = /^ENOENT: Failed to lookup "([^"]+)"/.exec(message)?.[1];
-  if (missing !== undefined) {
-    return { kind: 'other', reason: `${missing} is missing`, key: 'themes.problem.missingFile', params: { file: missing } };
-  }
+  if (missing !== undefined) return sayingMissing(missing);
   const detail = quoted(message);
   return {
     kind: unreadable ? 'syntax' : 'other',
