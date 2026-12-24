@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 // Ours (ADR 0006). Imported from the kit directly rather than through
 // primitives.ts, because this file IS inside the design system — going
 // through the boundary from within it would be a cycle.
-import { BlockStack, Card, ContextualSaveBar, InlineGrid, Layout, Page, Text } from '../primitives';
+import { BlockStack, Card, ContextualSaveBar, InlineGrid, Layout, Page } from '../primitives';
 
 export interface DetailSection {
   readonly id: string;
@@ -116,15 +116,8 @@ export function DetailScreen({
             <BlockStack gap="400">
               {slotContent.header}
               {main.map((section) => (
-                <Card key={section.id}>
-                  <BlockStack gap="300">
-                    {section.title && (
-                      <Text as="h2" variant="headingMd">
-                        {section.title}
-                      </Text>
-                    )}
-                    {section.content}
-                  </BlockStack>
+                <Card key={section.id} title={section.title}>
+                  <BlockStack gap="300">{section.content}</BlockStack>
                 </Card>
               ))}
               {slotContent.tabs}
@@ -135,15 +128,8 @@ export function DetailScreen({
           <Layout.Section variant="oneThird">
             <BlockStack gap="400">
               {aside.map((section) => (
-                <Card key={section.id}>
-                  <BlockStack gap="300">
-                    {section.title && (
-                      <Text as="h2" variant="headingMd">
-                        {section.title}
-                      </Text>
-                    )}
-                    {section.content}
-                  </BlockStack>
+                <Card key={section.id} title={section.title}>
+                  <BlockStack gap="300">{section.content}</BlockStack>
                 </Card>
               ))}
               {slotContent.sidebar}
