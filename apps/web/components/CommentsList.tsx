@@ -54,7 +54,7 @@ export function CommentsList({
     pathname,
     navigate: (url, options) =>
       options.replace ? router.replace(url, { scroll: false }) : router.push(url),
-  });
+  }, views);
 
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<readonly string[] | null>(null);

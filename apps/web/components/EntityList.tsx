@@ -24,7 +24,9 @@ import {
   useTranslate,
   type BulkAction,
   type ListColumn,
+  type PageAction,
   type Translator,
+  type ViewActions,
 } from '@deservefirst/ui';
 
 import { formatMoney, type MoneyDto } from '../lib/types';
@@ -152,6 +154,10 @@ export interface EntityListProps<T extends { id: string }> {
   /** See `ListScreen`. */
   readonly tools?: ReactNode;
   readonly filterLabel?: (filter: FilterToken) => string | null;
+  /** Lets a person keep views of their own. See `ListScreen`. */
+  readonly viewActions?: ViewActions;
+  /** Behind "More actions" in the header. Its words are already translated. */
+  readonly moreActions?: readonly PageAction[];
 }
 
 /**
@@ -267,6 +273,8 @@ export function EntityList<T extends { id: string }>({
   rowsLink = false,
   tools,
   filterLabel,
+  viewActions,
+  moreActions,
 }: EntityListProps<T>) {
   const t = useTranslate();
   const router = useRouter();
@@ -278,7 +286,7 @@ export function EntityList<T extends { id: string }>({
     pathname,
     navigate: (url, options) =>
       options.replace ? router.replace(url, { scroll: false }) : router.push(url),
-  });
+  }, views);
 
   const listColumns = useMemo<ListColumn<T>[]>(
     () =>
@@ -355,7 +363,7 @@ export function EntityList<T extends { id: string }>({
   );
 
   /** Whether the merchant narrowed the list themselves — a search counts. */
-  const typed = state.query.filters.length > 0 || state.query.text.trim() !== '';
+  const typed = state.narrowed;
   /** A tab narrows it too: an empty "Hidden" tab is not an empty store. */
   const filtered = listIsNarrowed(state.query, views);
 
@@ -382,6 +390,8 @@ export function EntityList<T extends { id: string }>({
       state={state}
       filterChoices={filterChoices}
       tools={tools}
+      viewActions={viewActions}
+      moreActions={moreActions}
       filterLabel={filterLabel}
       backAction={backAction ? { content: t(backAction.label), url: backAction.url } : undefined}
       primaryAction={
@@ -437,7 +447,7 @@ export function EntityList<T extends { id: string }>({
               {t('list.empty.filtered', { plural: named.plural })}
             </Text>
             <div>
-              <Button size="slim" onClick={() => (typed ? state.clearFilters() : state.selectView(null))}>
+              <Button size="slim" onClick={() => state.selectView(typed ? state.query.savedViewId : null)}>
                 {t('list.filters.clear')}
               </Button>
             </div>

@@ -12,7 +12,7 @@
 import type { ReactNode } from 'react';
 
 import { color } from '../system/colors';
-import { RADIUS, SPACE, TYPE } from '../system/scales';
+import { Icon, type IconName } from '../components/icons';
 
 export type BadgeTone =
   | 'neutral'
@@ -42,27 +42,19 @@ const TONES: Record<BadgeTone, { bg: string; fg: string }> = {
 
 export interface BadgeProps {
   readonly tone?: BadgeTone;
+  readonly icon?: IconName;
   readonly children: ReactNode;
 }
 
-export function Badge({ tone = 'neutral', children }: BadgeProps) {
+export function Badge({ tone = 'neutral', icon, children }: BadgeProps) {
   const { bg, fg } = TONES[tone];
 
   return (
     <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        background: bg,
-        color: fg,
-        borderRadius: RADIUS[200],
-        padding: `${SPACE[50]} ${SPACE[200]}`,
-        fontSize: TYPE.bodySm.fontSize,
-        lineHeight: TYPE.bodySm.lineHeight,
-        fontWeight: 500,
-        whiteSpace: 'nowrap',
-      }}
+      className="df-status"
+      style={{ background: bg, color: fg }}
     >
+      {icon ? <Icon name={icon} size={14} outline /> : null}
       {children}
     </span>
   );

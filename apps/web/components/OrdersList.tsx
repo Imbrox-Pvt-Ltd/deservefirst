@@ -95,7 +95,7 @@ export function OrdersList({
     pathname,
     navigate: (url, options) =>
       options.replace ? router.replace(url, { scroll: false }) : router.push(url),
-  });
+  }, views);
 
   const columns = useMemo<ListColumn<OrderDto>[]>(
     () => [
