@@ -1465,6 +1465,22 @@ html.df-scheme-light .dfp-shell {
   font-size: 12px;
 }
 
+/* A long name ends in dots here, not beyond the edge of the phone. */
+@media (max-width: 600px) {
+  .dfp-topbar__account {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .dfp-accountmenu {
+    min-width: 0;
+  }
+
+  .dfp-account {
+    max-width: 100%;
+  }
+}
+
 .dfp-accountmenu__scrim {
   position: fixed;
   inset: 0;
