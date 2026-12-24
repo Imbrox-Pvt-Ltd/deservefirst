@@ -8,6 +8,10 @@
  *
  *   // slow-pattern: cut to 40 characters above.
  *
+ * That a render thread is stopped, or a page has a largest size, is no short
+ * text. A pattern kept for such a reason is tried too, and fails when twice the
+ * text takes about eight times as long.
+ *
  * A pattern put together at run time cannot be tried, so a comment beside it
  * says whose words it is made of:
  *
@@ -25,7 +29,7 @@ import { test } from 'node:test';
 
 import { validateMetafieldValue } from '../../../apps/api/dist/core/entity-toolkit/index.js';
 import { patternsIn } from '../src/find.mjs';
-import { slownessOf } from '../src/measure.mjs';
+import { slownessOf, steepnessOf } from '../src/measure.mjs';
 
 const root = join(import.meta.dirname, '../../..');
 const FOLDERS = ['apps/api/src', 'apps/web', 'packages'];
@@ -65,6 +69,15 @@ test('no pattern takes longer and longer over a longer text', () => {
     if (found) slow.push(`${where(pattern)}  /${pattern.source}/${pattern.flags}  ${JSON.stringify(found.attack).slice(0, 120)}`);
   }
   assert.deepEqual(slow, [], 'Rewrite it, or cut its text and say so beside it: `// slow-pattern: <what keeps it short>`');
+});
+
+test('a pattern kept because its thread is stopped is not of the worst kind', () => {
+  assert.ok(steepnessOf('<script\\b[^>]*application\\/ld\\+json[^>]*>[\\s\\S]*?<\\/script>', 'gi'), 'the measure knows one');
+  assert.equal(steepnessOf('<[^>]*>', 'g'), null, 'and one that is only slow');
+  const kept = patterns.filter(({ built, note }) => !built && note?.kind === 'slow-pattern' && /LARGEST_PAGE|render thread/.test(JSON.stringify(note)));
+  assert.ok(kept.length > 0);
+  const steep = kept.filter(({ source, flags }) => steepnessOf(source, flags) !== null);
+  assert.deepEqual(steep.map((pattern) => `${where(pattern)}  /${pattern.source}/${pattern.flags}`), []);
 });
 
 test('a pattern put together at run time says whose words it is made of', () => {

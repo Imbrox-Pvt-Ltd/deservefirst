@@ -14,6 +14,7 @@
  * Layer: domain (pure).
  */
 
+import { partsOf, withoutComments } from './page-parts';
 import { jsonLdScript } from './structured-data';
 
 export interface HeadFacts {
@@ -55,14 +56,11 @@ function attribute(tag: string, name: string): string | null {
 
 function described(html: string): ReadonlySet<string> {
   const types = new Set<string>();
-  for (const script of html.matchAll(
-    // slow-pattern: a page we rendered, at most LARGEST_PAGE, on a render thread that is stopped when it takes too long.
-    /<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi,
-  )) {
+  for (const { kind, inside } of partsOf(html)) {
+    if (kind !== 'script') continue;
     // Read as text, not parsed: a theme's block with a trailing comma is still
     // the theme describing this page, and adding ours would still be a second.
-    // slow-pattern: a page we rendered, at most LARGEST_PAGE, on a render thread that is stopped when it takes too long.
-    for (const type of (script[1] ?? '').matchAll(/"@type"\s*:\s*\[?\s*"([^"]+)"/g)) {
+    for (const type of inside.matchAll(/"@type"\s*:\s*(?:\[\s*)?"([^"]+)"/g)) {
       types.add(type[1] as string);
     }
   }
@@ -77,15 +75,14 @@ export function withHeadFallbacks(html: string, facts: HeadFacts): string {
   // No head to add to. Inventing one would be repairing the theme's markup.
   if (!close) return html;
 
-  // slow-pattern: a page we rendered, at most LARGEST_PAGE, on a render thread that is stopped when it takes too long.
-  const visible = html.replace(/<!--[\s\S]*?-->/g, '');
+  const visible = withoutComments(html);
   const head = visible.slice(0, visible.search(/<\/head\s*>/i));
 
   const metas = new Set<string>();
   const links = new Set<string>();
-  // slow-pattern: a page we rendered, at most LARGEST_PAGE, on a render thread that is stopped when it takes too long.
-  for (const [tag] of head.matchAll(/<(?:meta|link)\b[^>]*>/gi)) {
-    if (/^<meta/i.test(tag)) {
+  for (const { kind, tag } of partsOf(head)) {
+    if (kind === 'script') continue;
+    if (kind === 'meta') {
       const name = attribute(tag, 'property') ?? attribute(tag, 'name');
       // `content=""` says nothing, so it does not count as having said it.
       if (name && (attribute(tag, 'content') ?? '').trim() !== '') metas.add(name.toLowerCase());

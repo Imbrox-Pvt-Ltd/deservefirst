@@ -43,9 +43,10 @@ const paginateTag: TagDefinition = {
      * to nothing: the body iterated an empty list and the page rendered no
      * products, with no error anywhere.
      */
-    // slow-pattern: on a render thread, which is stopped when a page takes too long.
-    const match = /^(.+?)\s+by\s+(\S+)\s*$/.exec(args.trim());
-    const expression = (match?.[1] ?? args).trim();
+    const text = args.trim();
+    const words = text.split(/\s+/);
+    const by = words.length > 2 && words.at(-2) === 'by' ? words.at(-1)! : null;
+    const expression = by === null ? text : text.slice(0, text.lastIndexOf('by', text.length - by.length - 1)).trim();
 
     /**
      * Defaulted rather than refused when the size resolves to nothing.
@@ -53,7 +54,7 @@ const paginateTag: TagDefinition = {
      * A theme whose setting is unset should show a page of products, not zero
      * of them — and zero would be indistinguishable from an empty collection.
      */
-    const declaredSize = match ? resolveSize(match[2] as string, context) : null;
+    const declaredSize = by !== null ? resolveSize(by, context) : null;
     const pageSize = declaredSize && declaredSize > 0 ? declaredSize : 20;
 
     const requested = Number(context.get('request.page') ?? 1);

@@ -24,6 +24,7 @@ export * from './sitemap';
 export * from './robots';
 export * from './feed';
 export * from './head-fallback';
+export * from './page-parts';
 export * from './blog-moves';
 export * from './preferences';
 export * from './storefront-access';
