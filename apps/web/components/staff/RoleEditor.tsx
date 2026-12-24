@@ -60,10 +60,8 @@ export function RoleEditor({ handle, overview, view, canManage }: {
       const result = role ? await saveRole(role.id, form) : await addRole(form);
       if (!result.ok) return setRefused(result);
       setSaved(form);
-      if (role) {
-        toast(t('state.saved'));
-        return router.refresh();
-      }
+      toast(t('state.saved'));
+      if (role) return router.refresh();
       setLeaving(true);
       router.replace(result.id ? settingsPaths.role(handle, result.id) : people);
     });

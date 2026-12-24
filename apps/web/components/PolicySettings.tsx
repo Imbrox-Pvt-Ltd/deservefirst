@@ -27,6 +27,7 @@ import {
   SettingsCard,
   SettingsRows,
   Text,
+  toast,
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
@@ -210,6 +211,7 @@ export function PolicySettings({ handle, policies: given, canManage }: PolicySet
         body: bodyOf(policy),
       });
       if (!result.ok) return setRefused({ kind: policy.policyType, result });
+      toast(t('state.saved'));
       // The badge is the server's to say, and only an action's answer brings it along.
       router.refresh();
       setOpen(null);
