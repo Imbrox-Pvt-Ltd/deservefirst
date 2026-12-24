@@ -35,6 +35,17 @@ export interface ColorScale {
   readonly border: string;
   readonly borderStrong: string;
 
+  /**
+   * The one filled button of a screen. Ink rather than the brand's own colour,
+   * as the reference draws it; the brand keeps the links, the focus and the mark.
+   */
+  readonly primary: string;
+  readonly primaryHover: string;
+  readonly textOnPrimary: string;
+  /** A quiet button: a grey fill and no outline. */
+  readonly fill: string;
+  readonly fillHover: string;
+
   readonly brand: string;
   readonly brandHover: string;
   readonly brandActive: string;
@@ -97,6 +108,12 @@ const LIGHT: ColorScale = {
   // the previous value looked tidier and was 1.65:1.
   borderStrong: '#8a939c',
 
+  primary: '#1b1e22',
+  primaryHover: '#33383e',
+  textOnPrimary: '#ffffff',
+  fill: '#eff0f2',
+  fillHover: '#e3e5e8',
+
   brand: '#1f6feb',
   brandHover: '#1a5fd0',
   brandActive: '#154fb0',
@@ -148,6 +165,12 @@ const DARK: ColorScale = {
   border: '#343a41',
   // 3.21:1 on the dark surface, for the same reason as light.
   borderStrong: '#6b747e',
+
+  primary: '#e7e9ec',
+  primaryHover: '#ffffff',
+  textOnPrimary: '#16191d',
+  fill: '#30363c',
+  fillHover: '#3c434b',
 
   /**
    * Identical to light, which is not an oversight.

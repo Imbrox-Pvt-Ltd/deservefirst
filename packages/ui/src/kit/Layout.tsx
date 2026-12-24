@@ -6,10 +6,9 @@
  * screen already writes it and the pairing reads correctly — a section only
  * means anything inside a layout.
  *
- * One column on narrow screens is the DEFAULT rather than a breakpoint: the kit
- * ships no stylesheet, so there is nothing to hang a media query on. A screen
- * needing true two-column behaviour asks for it with `variant="oneThird"` and
- * accepts that it stays two columns.
+ * The columns wrap when there is no room for both, so a phone gets one without a
+ * breakpoint. `variant="oneThird"` is the side column: in the store's admin its
+ * cards become headings and thin lines, which the stylesheet does.
  * Layer: ui.
  */
 
@@ -30,10 +29,11 @@ export interface LayoutSectionProps {
 function Section({ variant, children }: LayoutSectionProps) {
   return (
     <div
+      className={variant === 'oneThird' ? 'df-layout__aside' : undefined}
       style={{
         // Beside a main column the sidebar's share of the spare width is next to
         // nothing. On a line of its own it is the only one asking, and fills it.
-        flex: variant === 'oneThird' ? '1 1 300px' : variant === 'oneHalf' ? '1 1 45%' : '999 1 480px',
+        flex: variant === 'oneThird' ? '1 1 276px' : variant === 'oneHalf' ? '1 1 45%' : '999 1 480px',
         minWidth: 0,
       }}
     >
@@ -44,7 +44,7 @@ function Section({ variant, children }: LayoutSectionProps) {
 
 export function Layout({ children }: LayoutProps) {
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: SPACE['500'], alignItems: 'flex-start' }}>
+    <div className="df-layout" style={{ display: 'flex', flexWrap: 'wrap', gap: SPACE['500'], alignItems: 'flex-start' }}>
       {children}
     </div>
   );

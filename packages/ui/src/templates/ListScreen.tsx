@@ -7,7 +7,7 @@
  * Layer: ui.
  */
 
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 
 // Ours (ADR 0006). Imported from the kit directly rather than through
 // primitives.ts, because this file IS inside the design system — going
@@ -15,8 +15,9 @@ import type { ReactNode } from 'react';
 import { appLink } from '../components/app-link';
 import { BlockStack, Button, ButtonGroup, Card, EmptySearchResult, IndexFilters, IndexTable, Page, Pagination, Text, useIndexResourceState } from '../primitives';
 
-import type { Connection, FilterToken, SavedView } from '@deservefirst/contracts';
+import { serializeListQuery, type Connection, type FilterToken, type SavedView } from '@deservefirst/contracts';
 
+import type { PageAction } from '../primitives';
 import type { ListState } from './use-list-state';
 import { nameOfRow } from './row-name';
 import { columnIsVisible, toggleColumn, visibleColumns as columnsForToken } from './column-visibility';
@@ -24,6 +25,7 @@ import { nextSort, sortDirectionFor } from './list-sort';
 import { appliedFilterLabel } from './applied-filter-label';
 import { listCount } from './list-count';
 import { listIsNarrowed } from './list-empty';
+import { useOwnViews, type ViewActions } from './own-views';
 import { useTranslate } from '../i18n/provider';
 
 export {
@@ -39,6 +41,7 @@ export { ariaSortFor, nextSort, sortDirectionFor } from './list-sort';
 export type { ListSort, ListSortDirection } from './list-sort';
 export { appliedFilterLabel } from './applied-filter-label';
 export type { AppliedFilterChoice, AppliedFilterToken } from './applied-filter-label';
+export type { ViewActions, ViewResult } from './own-views';
 export { listIsNarrowed } from './list-empty';
 export type { ListEmptyQuery, ListEmptyView } from './list-empty';
 
@@ -53,7 +56,8 @@ export interface BulkAction {
   readonly id: string;
   readonly label: string;
   readonly destructive?: boolean;
-  onAction(selectedIds: readonly string[], allSelected: boolean): void;
+  /** `clear` unticks the rows, for when it has worked. */
+  onAction(selectedIds: readonly string[], allSelected: boolean, clear: () => void): void;
 }
 
 export interface ListScreenProps<T extends { id: string }> {
@@ -62,12 +66,16 @@ export interface ListScreenProps<T extends { id: string }> {
   readonly connection: Connection<T>;
   readonly columns: readonly ListColumn<T>[];
   readonly views: readonly SavedView[];
+  /** Lets a person keep views of their own. Without it no control for them is drawn. */
+  readonly viewActions?: ViewActions;
   readonly state: ListState;
   readonly loading?: boolean;
   readonly bulkActions?: readonly BulkAction[];
   /** For a list that is reached from another screen rather than from the rail. */
   readonly backAction?: { readonly content: string; readonly url: string };
   readonly primaryAction?: { label: string; onAction(): void };
+  /** Behind "More actions" in the header. */
+  readonly moreActions?: readonly PageAction[];
   readonly secondaryActions?: readonly { label: string; onAction(): void }[];
   readonly onRowClick?: (row: T) => void;
   /**
@@ -95,12 +103,14 @@ export function ListScreen<T extends { id: string }>({
   connection,
   columns,
   views,
+  viewActions,
   state,
   loading = false,
   bulkActions = [],
   backAction,
   primaryAction,
   secondaryActions = [],
+  moreActions,
   onRowClick,
   rowHref,
   emptyState,
@@ -111,8 +121,14 @@ export function ListScreen<T extends { id: string }>({
   const t = useTranslate();
   const rows = connection.nodes;
 
-  const { selectedResources, allResourcesSelected, handleSelectionChange } =
+  const { selectedResources, allResourcesSelected, handleSelectionChange, clearSelection } =
     useIndexResourceState([...rows]);
+
+  const ownViews = useOwnViews(views, state, viewActions);
+
+  /** Another search, filter, tab or page is another list: nothing in it is picked yet. */
+  const asked = serializeListQuery(state.query).toString();
+  useEffect(() => clearSelection(), [asked, clearSelection]);
 
   const activeView = state.query.savedViewId;
   const selectedTab = Math.max(
@@ -139,6 +155,8 @@ export function ListScreen<T extends { id: string }>({
   const appliedFilters = state.query.filters.map((filter) => ({
     key: `${filter.field}${filter.operator}`,
     label: filterLabel?.(filter) ?? appliedFilterLabel(filter, filterChoices),
+    choiceKey: filter.field,
+    value: filter.value,
     onRemove: () => state.removeFilter(filter.field, filter.operator),
   }));
 
@@ -164,7 +182,10 @@ export function ListScreen<T extends { id: string }>({
   return (
     <Page
       title={title}
+      // A table uses whatever width there is.
+      fullWidth
       backAction={backAction}
+      moreActions={moreActions}
       primaryAction={primaryAction ? { content: primaryAction.label, onAction: primaryAction.onAction } : undefined}
       secondaryActions={secondaryActions.map((action) => ({
         content: action.label,
@@ -172,6 +193,7 @@ export function ListScreen<T extends { id: string }>({
       }))}
     >
       <BlockStack gap="400">
+        {ownViews.dialog}
         <Card padding="0">
           <IndexFilters
             queryValue={state.query.text}
@@ -188,14 +210,26 @@ export function ListScreen<T extends { id: string }>({
                * unchanged, so one call serves both without the template having
                * to know which kind it is holding.
                */
-              content: t(view.name),
-              onAction: () => state.selectView(view.id),
+              content: view.shared ? t(view.name) : view.name,
+              actions: ownViews.actionsFor(view),
             }))}
+            onCreateView={ownViews.onCreateView}
+            onSaveView={ownViews.onSaveView}
+            narrowed={state.narrowed}
+            onCancel={() => state.selectView(activeView)}
+            sort={{
+              options: columns
+                .filter((column) => column.sortable === true)
+                .map((column) => ({ id: column.id, label: column.title })),
+              selected: state.query.sort?.field ?? null,
+              direction: state.query.sort?.direction ?? 'asc',
+              onChange: (field, direction) => state.setSort({ field, direction }),
+            }}
+            tools={tools}
             selected={selectedTab}
             onSelect={(index) => state.selectView(views[index]?.id ?? null)}
             loading={loading}
           />
-          {tools}
 
           <IndexTable
             resourceName={resourceName}
@@ -233,14 +267,14 @@ export function ListScreen<T extends { id: string }>({
               .filter((action) => !action.destructive)
               .map((action) => ({
                 content: action.label,
-                onAction: () => action.onAction(selectedResources, allResourcesSelected === true),
+                onAction: () => action.onAction(selectedResources, allResourcesSelected === true, clearSelection),
               }))}
             bulkActions={bulkActions
               .filter((action) => action.destructive)
               .map((action) => ({
                 content: action.label,
                 destructive: true,
-                onAction: () => action.onAction(selectedResources, allResourcesSelected === true),
+                onAction: () => action.onAction(selectedResources, allResourcesSelected === true, clearSelection),
               }))}
             emptyState={emptyState ?? defaultEmptyState}
           >
@@ -268,7 +302,7 @@ export function ListScreen<T extends { id: string }>({
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
               >
                 {visibleColumns.map((column, at) => (
-                  <IndexTable.Cell key={column.id}>
+                  <IndexTable.Cell key={column.id} asHeader={at === 0}>
                     {at === 0 && rowHref ? (
                       <a className="df-rowlink" {...appLink(rowHref(row), () => onRowClick?.(row))}>
                         {column.render(row) || nameOfRow(row)}
@@ -281,17 +315,20 @@ export function ListScreen<T extends { id: string }>({
               </IndexTable.Row>
             ))}
           </IndexTable>
+          {rows.length > 0 ? (
+            <div className="df-list__foot">
+              {/* Cursor pagination — never page numbers, which cannot be stable. */}
+              <Pagination
+                hasPrevious={connection.pageInfo.hasPreviousPage}
+                hasNext={connection.pageInfo.hasNextPage}
+                onPrevious={() =>
+                  connection.pageInfo.startCursor && state.previousPage(connection.pageInfo.startCursor)
+                }
+                onNext={() => connection.pageInfo.endCursor && state.nextPage(connection.pageInfo.endCursor)}
+              />
+            </div>
+          ) : null}
         </Card>
-
-        {/* Cursor pagination — never page numbers, which cannot be stable. */}
-        <Pagination
-          hasPrevious={connection.pageInfo.hasPreviousPage}
-          hasNext={connection.pageInfo.hasNextPage}
-          onPrevious={() =>
-            connection.pageInfo.startCursor && state.previousPage(connection.pageInfo.startCursor)
-          }
-          onNext={() => connection.pageInfo.endCursor && state.nextPage(connection.pageInfo.endCursor)}
-        />
       </BlockStack>
     </Page>
   );

@@ -79,23 +79,12 @@ export function Checkbox({
             height: 16,
             marginTop: 2,
             flexShrink: 0,
-            accentColor: color('brand'),
+            accentColor: color('primary'),
             cursor: disabled ? 'default' : 'pointer',
           }}
         />
         <span
-          style={
-            labelHidden
-              ? {
-                  position: 'absolute',
-                  width: 1,
-                  height: 1,
-                  overflow: 'hidden',
-                  clip: 'rect(0 0 0 0)',
-                  whiteSpace: 'nowrap',
-                }
-              : undefined
-          }
+          className={labelHidden ? 'df-visually-hidden' : undefined}
         >
           {label}
         </span>
