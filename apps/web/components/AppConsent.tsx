@@ -20,8 +20,9 @@ import { useState, useTransition } from 'react';
 import { Badge, Banner, BlockStack, Box, Button, Card, InlineStack, Page, Text, useTranslate } from '@deservefirst/ui';
 
 import { approveInstall } from '../app/actions/consent';
-import { permissionLabel } from '../lib/declared-words';
+import { permissionLabel, scopeWords } from '../lib/declared-words';
 import type { AppConsentDto } from '../lib/types';
+import { useRefusalFocus } from './use-refusal-focus';
 
 export interface AppConsentProps {
   readonly handle: string;
@@ -33,6 +34,7 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
   const t = useTranslate();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const reason = useRefusalFocus(error, pending);
 
   // Asked again when they answer: nobody gives an app more than they hold.
   const notHeld = consent.rightsMissing;
@@ -63,9 +65,11 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
     >
       <BlockStack gap="400">
         {error ? (
-          <Banner tone="critical" title={t('state.actionFailed')}>
-            <Text as="p">{error}</Text>
-          </Banner>
+          <div ref={reason} tabIndex={-1} style={{ outline: 'none' }}>
+            <Banner tone="critical" title={t('state.actionFailed')}>
+              <Text as="p">{error}</Text>
+            </Banner>
+          </div>
         ) : null}
 
         <Card>
@@ -76,8 +80,8 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
               </Text>
               <Text as="p" tone="subdued">
                 {consent.alreadyInstalled
-                  ? 'This app is already installed. It is asking to change what it can reach.'
-                  : 'This app was written by someone else. It will be able to reach the following in your store until you remove it.'}
+                  ? t('consent.intro.installed')
+                  : t('consent.intro.new')}
               </Text>
             </BlockStack>
 
@@ -86,7 +90,7 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
                 <BlockStack gap="100">
                   {sensitive.map((scope) => (
                     <Text as="p" key={scope.key}>
-                      {scope.description}
+                      {scopeWords(t, scope).description}
                     </Text>
                   ))}
                 </BlockStack>
@@ -95,11 +99,11 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
 
             <BlockStack gap="200">
               <Text as="h3" variant="headingSm">
-                What it can reach
+                {t('consent.reach')}
               </Text>
               {ordinary.length === 0 && sensitive.length === 0 ? (
                 <Text as="p" tone="subdued">
-                  Nothing. This app is not asking for any access.
+                  {t('consent.reach.nothing')}
                 </Text>
               ) : (
                 <Box background="surfaceSecondary" padding="300" borderRadius="200">
@@ -107,14 +111,14 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
                     {consent.scopes.map((scope) => (
                       <InlineStack key={scope.key} gap="200" blockAlign="start" wrap={false}>
                         <Badge tone={scope.access === 'write' ? 'attention' : undefined}>
-                          {scope.access === 'write' ? 'Change' : 'Read'}
+                          {t(scope.access === 'write' ? 'consent.access.write' : 'consent.access.read')}
                         </Badge>
                         <BlockStack gap="50">
                           <Text as="span" fontWeight="medium">
-                            {scope.label}
+                            {scopeWords(t, scope).label}
                           </Text>
                           <Text as="span" tone="subdued" variant="bodySm">
-                            {scope.description}
+                            {scopeWords(t, scope).description}
                           </Text>
                         </BlockStack>
                       </InlineStack>
@@ -125,8 +129,7 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
             </BlockStack>
 
             <Text as="p" tone="subdued" variant="bodySm">
-              You can remove this app at any time in Settings → Apps. Removing it stops its access
-              immediately.
+              {t('consent.removable')}
             </Text>
 
             {canInstall && notHeld.length > 0 ? (
@@ -146,20 +149,18 @@ export function AppConsent({ handle, consent, canInstall }: AppConsentProps) {
               <InlineStack gap="200">
                 {notHeld.length === 0 ? (
                   <Button variant="primary" disabled={pending} onClick={() => decide(true)}>
-                    {consent.alreadyInstalled ? 'Update access' : 'Install app'}
+                    {consent.alreadyInstalled ? t('page.app.updateAccess') : t('page.app.install')}
                   </Button>
                 ) : null}
                 <Button disabled={pending} onClick={() => decide(false)}>
-                  Cancel
+                  {t('consent.cancel')}
                 </Button>
               </InlineStack>
             ) : (
               // Not a disabled button: the person needs to know WHY, and that
               // the answer is somebody else rather than a broken page.
               <Banner tone="info" title={t('banner.consent.blocked')}>
-                <Text as="p">
-                  Ask someone with permission to manage apps to complete this install.
-                </Text>
+                <Text as="p">{t('consent.blocked.body')}</Text>
               </Banner>
             )}
           </BlockStack>
