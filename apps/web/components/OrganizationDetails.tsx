@@ -269,15 +269,8 @@ export function OrganizationDetails({
           </BlockStack>
         </Card>
 
-        <Card>
+        <Card title={t('organization.entities.title')} description={t('organization.entities.description')}>
           <BlockStack gap="300">
-            <BlockStack gap="100">
-              <Text as="h2" variant="headingSm">{t('organization.entities.title')}</Text>
-              <Text as="p" tone="subdued" variant="bodySm">
-                {t('organization.entities.description')}
-              </Text>
-            </BlockStack>
-
             {profile.entities.length === 0 ? (
               <Text as="p" tone="subdued">
                 {t('organization.entities.empty')}
@@ -408,9 +401,8 @@ export function OrganizationDetails({
           </BlockStack>
         </Card>
 
-        <Card>
+        <Card title={t('organization.stores.title')}>
           <BlockStack gap="300">
-            <Text as="h2" variant="headingSm">{t('organization.stores.title')}</Text>
             <BlockStack gap="200">
               {profile.stores.map((store) => {
                 const entity = profile.entities.find((item) => item.id === store.businessEntityId);
@@ -453,9 +445,8 @@ export function OrganizationDetails({
             <StaffAccess overview={staff} viewerId={currentUserId} />
           </StoreTime>
         ) : (
-          <Card>
+          <Card title={t('organization.users.title')}>
             <BlockStack gap="100">
-              <Text as="h2" variant="headingSm">{t('organization.users.title')}</Text>
               <Text as="p" tone="subdued">
                 {t('organization.users.hidden')}
               </Text>
@@ -463,15 +454,8 @@ export function OrganizationDetails({
           </Card>
         )}
 
-        <Card>
+        <Card title={t('organization.roles.title')} description={t('organization.roles.description')}>
           <BlockStack gap="300">
-            <BlockStack gap="100">
-              <Text as="h2" variant="headingSm">{t('organization.roles.title')}</Text>
-              <Text as="p" tone="subdued" variant="bodySm">
-                {t('organization.roles.description')}
-              </Text>
-            </BlockStack>
-
             <BlockStack gap="200">
               {orgRoles.map((role) => (
                 <InlineStack key={role.id} gap="200" blockAlign="center">
@@ -571,11 +555,8 @@ export function OrganizationDetails({
           </BlockStack>
         </Card>
 
-        <Card>
+        <Card title={t('organization.missing.title')}>
           <BlockStack gap="200">
-            <Text as="h2" variant="headingSm">
-              {t('organization.missing.title')}
-            </Text>
             <Text as="p" tone="subdued">
               {t('organization.missing.body')}
             </Text>

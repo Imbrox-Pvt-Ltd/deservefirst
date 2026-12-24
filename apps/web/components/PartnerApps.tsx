@@ -22,6 +22,7 @@ import {
   Button,
   Card,
   Checkbox,
+  EmptyState,
   InlineStack,
   Page,
   Text,
@@ -113,14 +114,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
 
         <Card>
           {apps.length === 0 ? (
-            <BlockStack gap="200">
-              <Text as="h2" variant="headingMd">
-                {t('partnerApps.empty.title')}
-              </Text>
-              <Text as="p" tone="subdued">
-                {t('partnerApps.empty.body')}
-              </Text>
-            </BlockStack>
+            <EmptyState heading={t('partnerApps.empty.title')} description={t('partnerApps.empty.body')} />
           ) : (
             <BlockStack gap="400">
               {apps.map((entry) => (
@@ -191,11 +185,8 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
           )}
         </Card>
 
-        <Card>
+        <Card title={t('partnerApps.register.title')}>
           <BlockStack form gap="300">
-            <Text as="h2" variant="headingMd">
-              {t('partnerApps.register.title')}
-            </Text>
             <TextField label={t('partnerApps.field.name')} value={name} onChange={setName} autoComplete="off" />
             <TextField
               label={t('partnerApps.field.handle')}

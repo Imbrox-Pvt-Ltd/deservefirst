@@ -147,7 +147,7 @@ export function ModuleStorePicker({
   const removedIds = new Set(removed.map((store) => store.storeId));
   const addedIds = new Set(added.map((store) => store.storeId));
   const savedIds = new Set(saved.stores.map((store) => store.storeId));
-  const heading = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLSpanElement>(null);
 
   const act = (key: string, store: PlatformStoreRef, run: (store: PlatformStoreRef) => void) => {
     run(store);
@@ -155,13 +155,14 @@ export function ModuleStorePicker({
   };
 
   return (
-    <Card>
+    <Card
+      title={
+        <span ref={heading} tabIndex={-1} style={{ outline: 'none' }}>
+          {t('platform.picker.title')}
+        </span>
+      }
+    >
       <BlockStack gap="400">
-        <div ref={heading} tabIndex={-1} style={{ outline: 'none' }}>
-          <Text as="h2" variant="headingMd">
-            {t('platform.picker.title')}
-          </Text>
-        </div>
         <div role="status" className="df-opsaid">
           {/* What will be saved is said while there is something to save. */}
           {said && (said.key === 'platform.picker.said.undone' || added.length + removed.length > 0)

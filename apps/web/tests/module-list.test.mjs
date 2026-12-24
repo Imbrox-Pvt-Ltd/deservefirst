@@ -39,7 +39,7 @@ const rows = () => all('Row').map(({ id }) => id);
 
 test('every state is counted on its tab, whatever is being searched for', async () => {
   leave = await mount(element(PlatformModules, { modules: MODULES, initialQuery: '', initialState: null }));
-  const tabs = () => one('IndexFilters').tabs.map(({ id, content }) => [id, JSON.parse(content.slice(content.indexOf('{'))).count]);
+  const tabs = () => one('IndexFilters').tabs.map(({ id, count }) => [id, count]);
   assert.deepEqual(tabs(), [['all', 5], ['public', 2], ['selected', 1], ['off', 2]]);
   assert.deepEqual(rows(), ['ads', 'auth', 'content', 'orders', 'zebra'], 'in the order of their names');
 

@@ -3937,7 +3937,6 @@ export const FR: Catalogue = {
     'Choisissez quelles boutiques peuvent utiliser chaque module. Une boutique ne peut pas activer un module qui ne lui a pas été ouvert.',
   'platform.modules.singular': 'module',
   'platform.modules.plural': 'modules',
-  'platform.modules.tab': '{state} ({count})',
   'platform.modules.tab.all': 'Tous',
   'platform.modules.column.module': 'Module',
   'platform.modules.column.reach': 'Disponible pour',

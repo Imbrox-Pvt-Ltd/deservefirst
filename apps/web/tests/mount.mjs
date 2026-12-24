@@ -128,11 +128,14 @@ function recorder(name) {
 
 // A name with what it is about reads as in English: labels are found by it.
 const say = (key, params) => key === 'kit.about' ? `${params.name}: ${params.value}` : (params && Object.keys(params).length > 0 ? `${key} ${JSON.stringify(params)}` : key);
+/** What was said at the top for a moment, oldest first. */
+export const toasts = [];
 const kit = {
   useTranslate: () => say,
   useLocale: () => 'fr-CA',
   useListState: () => ({ query: { filters: [], sort: null, text: '', columns: [] } }),
   createTranslator: () => say,
+  toast: (words) => void toasts.push(words),
   useAction: (run) => ({ pending: false, run }),
   themeMeta: { platformName: 'Platform' },
   color: (token) => token,

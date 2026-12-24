@@ -149,11 +149,8 @@ export function PartnerTeam({ partnerId, staff, canManage }: PartnerTeamProps) {
         </IndexTable>
       </Card>
 
-      <Card>
+      <Card title={t('team.add.title')}>
         <BlockStack gap="300">
-          <Text as="h2" variant="headingMd">
-            {t('team.add.title')}
-          </Text>
           <Text as="p" tone="subdued">
             {t('team.add.help')}
           </Text>

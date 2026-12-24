@@ -80,10 +80,8 @@ export function PlatformModules({
           <IndexFilters
             tabs={VIEWS.map((view) => ({
               id: view ?? 'all',
-              content: t('platform.modules.tab', {
-                state: t(view === null ? 'platform.modules.tab.all' : `platform.modules.state.${view}`),
-                count: filterModules(modules, '', view).length,
-              }),
+              content: t(view === null ? 'platform.modules.tab.all' : `platform.modules.state.${view}`),
+              count: filterModules(modules, '', view).length,
             }))}
             selected={VIEWS.indexOf(state)}
             onSelect={(index) => show(query, VIEWS[index] ?? null)}

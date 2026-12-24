@@ -34,11 +34,8 @@ export function PlatformHome({
       <BlockStack gap="400">
         {error ? <LoadErrorBanner resourceKey="platform.resource.modules" error={error} /> : null}
         {modules ? (
-          <Card>
+          <Card title={t('platform.home.releases')}>
             <BlockStack gap="300">
-              <Text as="h2" variant="headingMd">
-                {t('platform.home.releases')}
-              </Text>
               <InlineGrid columns={{ xs: 1, sm: 3 }} gap="300">
                 {SHOWN.map((state) => (
                   <BlockStack key={state} gap="100">

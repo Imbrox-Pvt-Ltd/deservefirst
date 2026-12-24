@@ -4148,7 +4148,6 @@ export const EN: Catalogue = {
     'Choose which stores can use each module. A store cannot turn on a module it has not been given.',
   'platform.modules.singular': 'module',
   'platform.modules.plural': 'modules',
-  'platform.modules.tab': '{state} ({count})',
   'platform.modules.tab.all': 'All',
   'platform.modules.column.module': 'Module',
   'platform.modules.column.reach': 'Available to',

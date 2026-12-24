@@ -75,11 +75,8 @@ export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryD
             </ResourceList>
           </Card>
         ) : (
-          <Card>
+          <Card title={t('partner.picker.none')}>
             <BlockStack gap="200">
-              <Text as="h2" variant="headingMd">
-                {t('partner.picker.none')}
-              </Text>
               <Text as="p" tone="subdued">
                 {t('partner.picker.none.body')}
               </Text>
@@ -87,11 +84,8 @@ export function PartnerPicker({ partners }: { partners: readonly PartnerSummaryD
           </Card>
         )}
 
-        <Card>
+        <Card title={t('partner.picker.create')}>
           <BlockStack form gap="300">
-            <Text as="h2" variant="headingMd">
-              {t('partner.picker.create')}
-            </Text>
             <TextField
               label={t('partner.agencyName')}
               value={name}

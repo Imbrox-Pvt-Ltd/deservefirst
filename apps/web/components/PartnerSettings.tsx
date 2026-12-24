@@ -22,6 +22,7 @@ import {
   Page,
   Text,
   TextField,
+  toast,
   useLocale,
   useTranslate,
 } from '@deservefirst/ui';
@@ -35,6 +36,7 @@ import {
 } from '@deservefirst/contracts';
 
 import { savePartnerSettings } from '../app/actions/partner-profile';
+import { formatMerchantDate } from '../app/format-merchant-date';
 import { attempt } from '../lib/content-attempt';
 import type { PartnerDto } from '../lib/partner-profile';
 import { ContactFields, FocusSelect, LocationFields } from './partners/PartnerProfileFields';
@@ -113,6 +115,7 @@ export function PartnerSettings({ partner, countries, role, permissions }: Partn
         return;
       }
       show({ ...base, ...next, version: result.data.version });
+      toast(t('state.saved'));
       router.refresh();
     });
   };
@@ -136,11 +139,8 @@ export function PartnerSettings({ partner, countries, role, permissions }: Partn
           </div>
         ) : null}
 
-        <Card>
+        <Card title={t('partner.settings.organization')}>
           <BlockStack gap="400">
-            <Text as="h2" variant="headingMd">
-              {t('partner.settings.organization')}
-            </Text>
             {editable ? (
               <>
                 <InlineGrid columns={{ xs: 1, sm: 2 }} gap="400">
@@ -182,16 +182,8 @@ export function PartnerSettings({ partner, countries, role, permissions }: Partn
         </Card>
 
         {editable ? (
-          <Card>
+          <Card title={t('partner.settings.contact')} description={t('partner.settings.contact.help')}>
             <BlockStack gap="400">
-              <BlockStack gap="100">
-                <Text as="h2" variant="headingMd">
-                  {t('partner.settings.contact')}
-                </Text>
-                <Text as="p" tone="subdued">
-                  {t('partner.settings.contact.help')}
-                </Text>
-              </BlockStack>
               <InlineGrid columns={{ xs: 1, sm: 2 }} gap="400">
                 <LocationFields {...fields} countries={countries} />
               </InlineGrid>
@@ -199,9 +191,7 @@ export function PartnerSettings({ partner, countries, role, permissions }: Partn
               {base.agreedAt ? (
                 <Text as="p" tone="subdued" variant="bodySm">
                   {t('partner.settings.agreedAt', {
-                    date: new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(
-                      new Date(base.agreedAt),
-                    ),
+                    date: formatMerchantDate(base.agreedAt, locale, { timeZone: 'UTC' }) ?? '',
                   })}
                 </Text>
               ) : null}
@@ -209,11 +199,8 @@ export function PartnerSettings({ partner, countries, role, permissions }: Partn
           </Card>
         ) : null}
 
-        <Card>
+        <Card title={t('partner.settings.people')}>
           <BlockStack gap="200" inlineAlign="start">
-            <Text as="h2" variant="headingMd">
-              {t('partner.settings.people')}
-            </Text>
             {permissions.includes('partner.staff.manage') ? (
               <Link url={partnerPaths.team(partner.id)}>{t('partner.settings.team')}</Link>
             ) : (
@@ -224,11 +211,8 @@ export function PartnerSettings({ partner, countries, role, permissions }: Partn
           </BlockStack>
         </Card>
 
-        <Card>
+        <Card title={t('partner.settings.api')}>
           <BlockStack gap="200">
-            <Text as="h2" variant="headingMd">
-              {t('partner.settings.api')}
-            </Text>
             <Text as="p" tone="subdued">
               {t('partner.settings.api.body')}
             </Text>

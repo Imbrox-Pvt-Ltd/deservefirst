@@ -10,7 +10,7 @@ import { afterEach, test } from 'node:test';
 
 import { EMPTY_PARTNER_PROFILE, partnerProfileProblem, regionsOf } from '@deservefirst/contracts';
 
-import { act, all, element, mount, navigations, one, source, text } from './mount.mjs';
+import { act, all, element, mount, navigations, one, source, text, toasts } from './mount.mjs';
 
 const actions = source('app/actions/partner-profile.ts');
 const fields = source('components/partners/PartnerProfileFields.tsx');
@@ -80,6 +80,7 @@ test('settings are saved whole, and stay as typed when the save is refused', asy
   actions.savePartnerSettings = async (...args) => (sent.push(args), answer);
   await act(() => one('ContextualSaveBar').saveAction.onAction());
   assert.equal(all('ContextualSaveBar').length, 0, 'nothing is left to save');
+  assert.deepEqual(toasts, ['state.saved']);
 });
 
 test('another country forgets the region of the last one', async () => {

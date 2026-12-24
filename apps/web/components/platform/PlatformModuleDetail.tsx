@@ -37,6 +37,7 @@ import {
   TextField,
   useAction,
   useTranslate,
+  toast,
 } from '@deservefirst/ui';
 
 import {
@@ -57,7 +58,6 @@ import { ReleaseStateChooser } from './ReleaseStateChooser';
 import { useUnsavedChanges } from './UnsavedGuard';
 
 type Notice =
-  | { readonly tone: 'success' }
   | { readonly tone: 'critical'; readonly error: ReleaseFailure; readonly storesSaved: boolean }
   | { readonly tone: 'conflict'; readonly storesSaved: boolean };
 
@@ -238,7 +238,8 @@ export function PlatformModuleDetail({
         decided: held.decided || stateEdited,
       }));
       setReason(nextReason);
-      setNotice({ tone: 'success' });
+      setNotice(null);
+      toast(t('state.saved'));
     } else if (result.conflict) {
       // Not refreshed: the edits stay as they are until the operator chooses.
       setNotice({ tone: 'conflict', storesSaved: result.storesSaved });
@@ -315,11 +316,7 @@ export function PlatformModuleDetail({
         <BlockStack gap="400">
           {notice ? (
             <div ref={outcome} tabIndex={-1} style={{ outline: 'none' }}>
-              {notice.tone === 'success' ? (
-                <Banner tone="success">
-                  <Text as="p">{t('state.saved')}</Text>
-                </Banner>
-              ) : notice.tone === 'conflict' ? (
+              {notice.tone === 'conflict' ? (
                 <Banner
                   tone="critical"
                   title={t('platform.module.conflict.title')}
@@ -409,11 +406,8 @@ export function PlatformModuleDetail({
                     </BlockStack>
                   </Card>
                 ) : (
-                  <Card>
+                  <Card title={t('platform.module.release')}>
                     <BlockStack gap="200">
-                      <Text as="h2" variant="headingMd">
-                        {t('platform.module.release')}
-                      </Text>
                       <Text as="p">{t('platform.modules.fixed')}</Text>
                       <Text as="p" tone="subdued">
                         {module.reason ?? module.disabledReason ?? t('platform.modules.fixed.noReason')}
@@ -449,11 +443,8 @@ export function PlatformModuleDetail({
               </BlockStack>
             </Layout.Section>
             <Layout.Section variant="oneThird">
-              <Card>
+              <Card title={t('platform.module.about')}>
                 <BlockStack gap="300">
-                  <Text as="h2" variant="headingMd">
-                    {t('platform.module.about')}
-                  </Text>
                   <Text as="p">{reachText(t, module)}</Text>
                   <Related
                     titleKey="platform.module.dependsOn"

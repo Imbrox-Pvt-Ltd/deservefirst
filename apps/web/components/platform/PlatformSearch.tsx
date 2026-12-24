@@ -61,11 +61,8 @@ export function PlatformSearch({
   return (
     <Page title={t('platform.search.title')} subtitle={t('platform.search.for', { query })}>
       <BlockStack gap="400">
-        <Card>
+        <Card title={t('page.modules')}>
           <BlockStack gap="300">
-            <Text as="h2" variant="headingMd">
-              {t('page.modules')}
-            </Text>
             {!modules.ok ? (
               <LoadErrorBanner resourceKey="platform.resource.modules" error={modules.error} />
             ) : modules.modules.length === 0 ? (
@@ -87,11 +84,8 @@ export function PlatformSearch({
           </BlockStack>
         </Card>
 
-        <Card>
+        <Card title={t('platform.nav.stores')}>
           <BlockStack gap="300">
-            <Text as="h2" variant="headingMd">
-              {t('platform.nav.stores')}
-            </Text>
             {!stores.ok ? (
               <LoadErrorBanner resourceKey="platform.resource.stores" error={stores.error} />
             ) : stores.stores.length === 0 ? (
@@ -121,11 +115,8 @@ export function PlatformSearch({
         </Card>
 
         {people ? (
-          <Card>
+          <Card title={t('platform.nav.users')}>
             <BlockStack gap="300">
-              <Text as="h2" variant="headingMd">
-                {t('platform.nav.users')}
-              </Text>
               {!people.ok ? (
                 <LoadErrorBanner resourceKey="platform.users.plural" error={people.error} />
               ) : people.people.length === 0 ? (
