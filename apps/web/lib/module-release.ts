@@ -87,6 +87,52 @@ export function releaseImpact(change: ReleaseChange): ReleaseImpact {
   };
 }
 
+/** Other modules that have to change before this change can be saved. */
+export interface ReleaseBlocker {
+  /** The API's own refusal, so the page and the server say one thing. */
+  readonly message: 'module.release.requires' | 'module.release.requiredBy';
+  readonly moduleIds: readonly string[];
+}
+
+const RANK: Record<ModuleReleaseState, number> = { off: 0, selected: 1, public: 2 };
+
+/**
+ * What the server is certain to refuse, known before anything is sent.
+ *
+ * Only from the states. When two modules are both released to selected stores,
+ * whether one list covers the other is the server's to say, and nothing is said
+ * here.
+ */
+export function releaseBlocker(
+  module: PlatformModuleStateDto,
+  to: ModuleReleaseState,
+  modules: ReadonlyMap<string, PlatformModuleStateDto>,
+): ReleaseBlocker | null {
+  const from = module.releaseState;
+  const all = (ids: readonly string[], blocks: (other: PlatformModuleStateDto) => boolean) =>
+    ids.filter((id) => {
+      const other = modules.get(id);
+      return other !== undefined && blocks(other);
+    });
+
+  if (RANK[to] > RANK[from]) {
+    const moduleIds = all(
+      module.dependsOn,
+      (other) => other.releaseState === 'off' || (other.releaseState === 'selected' && to === 'public'),
+    );
+    return moduleIds.length > 0 ? { message: 'module.release.requires', moduleIds } : null;
+  }
+  if (RANK[to] < RANK[from]) {
+    const moduleIds = all(module.requiredBy, (other) =>
+      to === 'selected'
+        ? other.releaseState === 'public'
+        : other.releaseState === 'public' || (other.releaseState === 'selected' && other.storeCount > 0),
+    );
+    return moduleIds.length > 0 ? { message: 'module.release.requiredBy', moduleIds } : null;
+  }
+  return null;
+}
+
 /** The parts of a refusal that name modules, by id, one or several. */
 const MODULE_PARAMS = ['module', 'dependents', 'dependencies'];
 

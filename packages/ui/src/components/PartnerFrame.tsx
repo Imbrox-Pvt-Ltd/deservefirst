@@ -25,11 +25,14 @@
  * Layer: ui.
  */
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { CONTENT_ID, SkipLink } from './SkipLink';
 import { Icon, isIconName } from './icons';
 import { navSectionTitleId } from './rail-sections';
 import { StreamedContent } from './StreamedContent';
+import { WindowPlaceContext } from './window-title';
+import { ToastHost } from '../kit/Toast';
 import { useTranslate } from '../i18n/provider';
 import type { NavSection } from '../navigation';
 import {
@@ -120,6 +123,7 @@ export function PartnerFrame({
   const t = useTranslate();
   const [term, setTerm] = useState(searchTerm);
   const { preference, setPreference } = useColorScheme();
+  const place = useMemo(() => ({ brand: brandName, place: organisation.name }), [brandName, organisation.name]);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => setTerm(searchTerm), [searchTerm]);
@@ -139,6 +143,8 @@ export function PartnerFrame({
 
   return (
     <div className="dfp-shell">
+      <SkipLink />
+      <ToastHost />
       <header className="dfp-topbar">
         {/* Sized to the rail so the wordmark and the rail share an edge, which
             is what makes the bar read as one frame rather than two strips. */}
@@ -344,8 +350,10 @@ export function PartnerFrame({
           ))}
         </nav>
 
-        <main className="dfp-main">
-          <StreamedContent>{children}</StreamedContent>
+        <main className="dfp-main" id={CONTENT_ID} tabIndex={-1}>
+          <WindowPlaceContext.Provider value={place}>
+            <StreamedContent>{children}</StreamedContent>
+          </WindowPlaceContext.Provider>
         </main>
       </div>
     </div>

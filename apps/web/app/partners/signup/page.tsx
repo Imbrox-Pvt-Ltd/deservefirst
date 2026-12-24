@@ -15,6 +15,7 @@ import { signInUrl } from '../../../lib/auth-entry';
 
 import { PartnerStart } from '../../../components/partners/PartnerStart';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
+import { apiFetch } from '../../../lib/api';
 import { readSession } from '../../../lib/stores';
 
 export default async function PartnerSignupPage() {
@@ -24,10 +25,12 @@ export default async function PartnerSignupPage() {
   // Back here afterwards, so the round trip through sign-in is invisible.
   if (read.kind === 'signedOut') redirect(signInUrl('/partners/signup', 'partner'));
 
-  /**
-   * The session summary carries no email today. Rather than widen it for one
-   * line of copy, the screen says who is signed in without naming them — the
-   * "Log out" escape is what actually matters if it is the wrong account.
-   */
-  return <PartnerStart />;
+  /** Named, because "Log out" matters most to somebody in the wrong account. */
+  let email: string | null = null;
+  try {
+    email = (await apiFetch<{ email: string }>('/auth/me')).data.email;
+  } catch {
+    // Without it the line says that somebody is signed in, and nothing more.
+  }
+  return <PartnerStart email={email} />;
 }

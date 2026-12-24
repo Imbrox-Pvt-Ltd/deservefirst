@@ -19,7 +19,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
 
 import { branding } from '@deservefirst/config';
-import { AdminFrame, Button, useTranslate, type NavSection } from '@deservefirst/ui';
+import { AdminFrame, type NavSection } from '@deservefirst/ui';
 
 import { leaveAccount } from '../lib/leave-account';
 import { OPERATOR_DESTINATIONS } from '../lib/operator-nav';
@@ -72,13 +72,11 @@ function OperatorFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const leave = useLeave();
-  const t = useTranslate();
   const go = (path: string) => leave(() => router.push(path));
 
   return (
     <AdminFrame
       brandName={branding.platformName}
-      release={branding.release}
       sections={SECTIONS}
       pathname={pathname}
       homePath="/platform"
@@ -97,19 +95,6 @@ function OperatorFrame({ children }: { children: ReactNode }) {
       onSwitchStore={() => {}}
       onSignOut={() => leave(() => void leaveAccount())}
     >
-      <nav className="df-opnav" aria-label={t('platform.nav.label')}>
-        {OPERATOR_DESTINATIONS.map(({ id, labelKey, path }) => (
-          <Button
-            key={id}
-            size="slim"
-            variant="tertiary"
-            pressed={pathname === path || pathname.startsWith(`${path}/`)}
-            onClick={() => go(path)}
-          >
-            {t(labelKey)}
-          </Button>
-        ))}
-      </nav>
       {children}
     </AdminFrame>
   );

@@ -30,7 +30,7 @@ const change = () => all('Button', (props) => props.children === 'storeLanguage.
 test('it is said while the store is private, with the way to change it', async () => {
   await home({ state: 'private', permissions: ['store.settings.read', 'store.settings.manage'] });
   assert.equal(all('Banner', (props) => /^storeLanguage\.title .*fr-FR/.test(props.title)).length, 1);
-  assert.equal(change()[0].url, '/store/shop/settings/general');
+  assert.equal(change()[0].url, '/store/shop/settings/languages');
   await unmount();
 
   // Whoever may read the settings and not change them is told, and offered nothing.

@@ -19,10 +19,11 @@
 
 import type { ReactNode } from 'react';
 
-import { color } from '../system/colors';
-import { CONTROL_HEIGHT, RADIUS, SPACE, TYPE, type ControlSize } from '../system/scales';
+import { Icon, type IconName } from '../components/icons';
+import type { ControlSize } from '../system/scales';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'critical';
+/** `plain` is words alone, in the colour of a link. */
+export type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'critical' | 'plain';
 
 export interface ButtonProps {
   readonly variant?: ButtonVariant;
@@ -67,7 +68,11 @@ export interface ButtonProps {
    * `window.opener`.
    */
   readonly external?: boolean;
-  /** Shorthand for the critical variant, kept because screens already say it. */
+  /**
+   * Something that removes. Only the primary button is filled red with it; a
+   * quieter one keeps its shape and turns its words red, so a list with a
+   * Remove in every row is not a column of red blocks.
+   */
   readonly tone?: 'critical';
   /**
    * Marks a toggle as on — a saved-view tab, a filter that is applied.
@@ -79,44 +84,14 @@ export interface ButtonProps {
   readonly pressed?: boolean;
   /** Announced instead of the label, when the label is only an icon. */
   readonly accessibilityLabel?: string;
-  readonly children: ReactNode;
+  /** Before the words. Alone, it needs an `accessibilityLabel`. */
+  readonly icon?: IconName;
+  /** A chevron after the words: this opens something. */
+  readonly disclosure?: boolean;
+  /** The menu this opens, for whoever hears the button. */
+  readonly menu?: { readonly open: boolean; readonly controls: string };
+  readonly children?: ReactNode;
 }
-
-interface Skin {
-  readonly background: string;
-  readonly text: string;
-  readonly border: string;
-  readonly hover: string;
-}
-
-const SKINS: Record<ButtonVariant, Skin> = {
-  primary: {
-    background: color('brand'),
-    text: color('textOnBrand'),
-    border: 'transparent',
-    hover: color('brandHover'),
-  },
-  secondary: {
-    background: color('surface'),
-    text: color('text'),
-    border: color('borderStrong'),
-    hover: color('surfaceHover'),
-  },
-  // No background and no border until hovered — for actions that must not
-  // compete with the real one beside them.
-  tertiary: {
-    background: 'transparent',
-    text: color('text'),
-    border: 'transparent',
-    hover: color('surfaceHover'),
-  },
-  critical: {
-    background: color('critical'),
-    text: color('textOnBrand'),
-    border: 'transparent',
-    hover: color('criticalText'),
-  },
-};
 
 export function Button({
   variant = 'secondary',
@@ -133,52 +108,39 @@ export function Button({
   tone,
   pressed,
   accessibilityLabel,
+  icon,
+  disclosure,
+  menu,
   children,
 }: ButtonProps) {
   // Loading is inert for the same reasons as disabled: the action is already
   // running, and a second press either duplicates it or races it.
   const inert = Boolean(disabled || loading);
-  const skin = SKINS[tone === 'critical' ? 'critical' : variant];
-
-  const skinStyle = {
-    boxSizing: 'border-box' as const,
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: textAlign === 'left' ? 'flex-start' : 'center',
-    gap: SPACE['200'],
-    minHeight: CONTROL_HEIGHT[size],
-    width: fullWidth ? '100%' : undefined,
-    paddingInline: SPACE['400'],
-    borderRadius: RADIUS['200'],
-    border: `1px solid ${skin.border}`,
-    background: pressed ? color('surfaceSelected') : skin.background,
-    color: skin.text,
-    fontSize: TYPE.control.fontSize,
-    lineHeight: TYPE.control.lineHeight,
-    fontWeight: TYPE.control.fontWeight,
-    // `pointer` even when inert: a `not-allowed` cursor on a "coming soon"
-    // control reads as an error rather than as a plan.
-    cursor: inert ? 'default' : 'pointer',
-    opacity: inert ? 0.5 : 1,
-    transition: 'background 120ms ease-out',
-    // Set explicitly so a control inside a styled ancestor cannot inherit a
-    // font it was not designed for.
-    fontFamily: 'inherit',
-    textAlign: (textAlign === 'left' ? 'start' : 'center') as 'start' | 'center',
-    textDecoration: 'none',
+  const skin = tone === 'critical' && variant === 'primary' ? 'critical' : variant;
+  const iconOnly = icon !== undefined && (children === undefined || children === null);
+  const look = {
+    /**
+     * The skin is in the stylesheet, where it can answer to a pointer, a focused
+     * keyboard, a phone and the frame around it. An inline style answers to none.
+     */
+    className: [
+      'df-button',
+      `df-button--${skin}`,
+      `df-button--${size}`,
+      tone === 'critical' && skin !== 'critical' ? 'df-button--warns' : '',
+      fullWidth ? 'df-button--full' : '',
+      textAlign === 'left' ? 'df-button--start' : '',
+      iconOnly ? 'df-button--icon' : '',
+    ].filter(Boolean).join(' '),
+    title: iconOnly ? accessibilityLabel : undefined,
   };
-
-  // Hover is applied in JS rather than CSS because this file ships no
-  // stylesheet; a `:hover` rule would need one, and the kit is styled entirely
-  // from tokens so an extension cannot reach the CSS.
-  const hover = {
-    onMouseEnter: (event: { currentTarget: HTMLElement }) => {
-      if (!inert) event.currentTarget.style.background = skin.hover;
-    },
-    onMouseLeave: (event: { currentTarget: HTMLElement }) => {
-      event.currentTarget.style.background = pressed ? color('surfaceSelected') : skin.background;
-    },
-  };
+  const content = (
+    <>
+      {loading ? <Spinner /> : icon ? <Icon name={icon} size={16} outline /> : null}
+      {children}
+      {disclosure ? <Icon name="chevron-down" size={14} /> : null}
+    </>
+  );
 
   /**
    * A destination makes this a LINK, not a button that navigates.
@@ -196,12 +158,9 @@ export function Button({
         rel={external ? 'noopener noreferrer' : undefined}
         aria-disabled={inert || undefined}
         aria-label={accessibilityLabel}
-        role="button"
-        style={skinStyle}
-        {...hover}
+        {...look}
       >
-        {loading ? <Spinner /> : null}
-        {children}
+        {content}
       </a>
     );
   }
@@ -213,6 +172,7 @@ export function Button({
       aria-disabled={inert || undefined}
       aria-busy={loading || undefined}
       aria-pressed={pressed}
+      {...(menu ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': menu.open, 'aria-controls': menu.open ? menu.controls : undefined } : {})}
       aria-label={accessibilityLabel}
       onClick={(event) => {
         if (inert) {
@@ -224,11 +184,9 @@ export function Button({
         }
         onClick?.();
       }}
-      style={skinStyle}
-      {...hover}
+      {...look}
     >
-      {loading ? <Spinner /> : null}
-      {children}
+      {content}
     </button>
   );
 }

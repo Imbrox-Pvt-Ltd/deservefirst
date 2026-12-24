@@ -13,22 +13,24 @@
  * hand — its own radii, its own greys, its own type sizes — and no amount of
  * adjusting those numbers made it match, because they were never the reference's
  * numbers. Every value here now comes from a design-system component or token:
- * the card is `Card`, the heading is a `Text` variant, the backdrop is the
- * system's own inverse surface. Matching is then not something we maintain.
+ * the card is the system's surface, the backdrop is its
+ * own inverse surface. Matching is then not something we maintain.
  *
  * Deliberately not Polaris `Page`. `Page` renders admin page chrome — a title
  * row, action slots, breadcrumbs — which is the furniture of a screen you have
  * already signed in to. Using it here put an admin header above a login form.
  *
- * The only hand-written CSS left is the full-viewport centring, which is layout
- * mechanics with no component equivalent.
+ * What is measured rather than taken from a component, the frame itself, is in
+ * the `df-auth` block of the stylesheet: the mark near the top, the card under
+ * it, and help at the foot of the window rather than under the card.
  * Layer: ui.
  */
 
 import type { ReactNode } from 'react';
 
 import { StreamedContent } from './StreamedContent';
-import { BlockStack, Box, Card, Text } from '../primitives';
+import { Box } from '../primitives';
+import { useWindowTitle } from './window-title';
 import { useTranslate } from '../i18n/provider';
 
 export interface AuthShellProps {
@@ -58,11 +60,10 @@ export interface AuthShellProps {
   readonly below?: ReactNode;
   /** Help and legal, under the card, quiet. Present on every auth screen. */
   readonly pageNote?: ReactNode;
+  /** The heading stands on the backdrop, over a card that holds only the form. */
+  readonly headingOutside?: boolean;
   readonly children: ReactNode;
 }
-
-/** Matches the reference's card. Not a token: the system has no width scale. */
-const CARD_WIDTH = 480;
 
 export function AuthShell({
   brandName,
@@ -72,6 +73,7 @@ export function AuthShell({
   footer,
   below,
   pageNote,
+  headingOutside = false,
   children,
 }: AuthShellProps) {
   /**
@@ -86,25 +88,19 @@ export function AuthShell({
    * a caller still passing a sentence keeps working (**B38-002**).
    */
   const t = useTranslate();
+  useWindowTitle(t(title), { brand: brandName });
+
+  const words = (
+    <div className={headingOutside ? 'df-auth__head df-auth__head--page' : 'df-auth__head'}>
+      <h1 className="df-auth__title">{t(title)}</h1>
+      {subtitle ? (
+        <p className="df-auth__sub">{typeof subtitle === 'string' ? t(subtitle) : subtitle}</p>
+      ) : null}
+    </div>
+  );
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        boxSizing: 'border-box',
-        /**
-         * The system's own inverse surface, not a colour picked to look like
-         * it. This is the same value the reference uses because it is the same
-         * token, which is the whole point of going through the design system.
-         */
-        background: 'var(--df-inverse-bg)',
-        padding: '48px 16px',
-      }}
-    >
+    <main className="df-auth">
       {/**
        * The mark, drawn rather than loaded.
        *
@@ -114,25 +110,7 @@ export function AuthShell({
        * to <brand>" a few lines down, and saying it twice crowds the one thing
        * above the fold that is meant to be calm.
        */}
-      <span
-        aria-label={brandName}
-        role="img"
-        style={{
-          width: 64,
-          height: 64,
-          flexShrink: 0,
-          marginBottom: showName ? '12px' : '40px',
-          borderRadius: '16px',
-          background: 'var(--df-brand)',
-          color: 'var(--df-text-on-brand)',
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          fontSize: '30px',
-          fontWeight: '700',
-          lineHeight: 1,
-        }}
-      >
+      <span aria-label={brandName} role="img" className="df-auth__mark">
         {brandName.trim().charAt(0).toUpperCase()}
       </span>
       {showName ? (
@@ -141,56 +119,15 @@ export function AuthShell({
         </span>
       ) : null}
 
-      <div style={{ width: '100%', maxWidth: CARD_WIDTH }}>
-        {/**
-         * `Card` rather than a styled div, so its surface, radius, border and
-         * shadow are the system's and cannot drift from the rest of the admin.
-         */}
-        <Card padding="1000">
-          <BlockStack gap="600">
-            <BlockStack gap="100">
-              <Text as="h1" variant="headingXl">
-                {t(title)}
-              </Text>
-              {subtitle ? (
-                <Text as="p" variant="bodyMd" tone="subdued">
-                  {typeof subtitle === 'string' ? t(subtitle) : subtitle}
-                </Text>
-              ) : null}
-            </BlockStack>
-
-            <StreamedContent>{children}</StreamedContent>
-
-            {footer ? <Box>{footer}</Box> : null}
-          </BlockStack>
-        </Card>
+      {headingOutside ? words : null}
+      <div className="df-auth__card">
+        {headingOutside ? null : words}
+        <StreamedContent>{children}</StreamedContent>
+        {footer ? <Box>{footer}</Box> : null}
       </div>
 
-      {below ? (
-        <div style={{ marginTop: '20px', display: 'flex', justifyContent: 'center' }}>
-          {below}
-        </div>
-      ) : null}
-
-      {pageNote ? (
-        <div
-          style={{
-            marginTop: '32px',
-            maxWidth: CARD_WIDTH,
-            textAlign: 'center',
-            /**
-             * The system's text colour FOR an inverse surface. `tone="subdued"`
-             * would be correct on a white card and invisible here.
-             */
-            color: 'var(--df-inverse-text-secondary)',
-            fontFamily: 'var(--df-font-sans)',
-            fontSize: '13px',
-            lineHeight: '20px',
-          }}
-        >
-          {pageNote}
-        </div>
-      ) : null}
-    </div>
+      {below ? <div className="df-auth__below">{below}</div> : null}
+      {pageNote ? <div className="df-auth__foot">{pageNote}</div> : null}
+    </main>
   );
 }

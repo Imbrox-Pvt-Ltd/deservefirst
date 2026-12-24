@@ -25,6 +25,7 @@ import {
   InlineStack,
   RichTextEditor,
   SettingsCard,
+  SettingsRows,
   Text,
   useTranslate,
 } from '@deservefirst/ui';
@@ -229,11 +230,8 @@ export function PolicySettings({ handle, policies: given, canManage }: PolicySet
         </Banner>
       )}
 
-      <SettingsCard title={t('settings.policies.title')}>
-        <BlockStack gap="400">
-          <Text as="p" tone="subdued" variant="bodySm">
-            {t('settings.policies.help')}
-          </Text>
+      <SettingsCard title={t('settings.policies.title')} description={t('settings.policies.help')}>
+        <SettingsRows>
 
           {policies.map((policy) => {
             const editing = open === policy.policyType;
@@ -242,7 +240,9 @@ export function PolicySettings({ handle, policies: given, canManage }: PolicySet
             const refusal = refused?.kind === policy.policyType ? refused.result : null;
 
             return (
-              <BlockStack key={policy.policyType} gap="200">
+              <li key={policy.policyType} className="df-setrow">
+              <div className="df-setrow__main">
+              <BlockStack gap="300">
                 <InlineStack align="space-between" blockAlign="center" gap="300">
                   <BlockStack gap="50">
                     <InlineStack gap="200" blockAlign="center">
@@ -373,9 +373,11 @@ export function PolicySettings({ handle, policies: given, canManage }: PolicySet
                   </div>
                 ) : null}
               </BlockStack>
+              </div>
+              </li>
             );
           })}
-        </BlockStack>
+        </SettingsRows>
       </SettingsCard>
     </>
   );

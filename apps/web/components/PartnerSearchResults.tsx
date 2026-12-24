@@ -50,11 +50,8 @@ export function PartnerSearchResults({ term, tooShort, hits, minLength }: Partne
     >
       <BlockStack gap="400">
         {tooShort ? (
-          <Card>
+          <Card title={t(term === '' ? 'partner.search.start' : 'partner.search.more')}>
             <BlockStack gap="200">
-              <Text as="h2" variant="headingMd">
-                {t(term === '' ? 'partner.search.start' : 'partner.search.more')}
-              </Text>
               <Text as="p" tone="subdued">
                 {/* One character matches most of everything, which is the whole
                     list with extra steps rather than a result. */}
@@ -63,11 +60,8 @@ export function PartnerSearchResults({ term, tooShort, hits, minLength }: Partne
             </BlockStack>
           </Card>
         ) : hits.length === 0 ? (
-          <Card>
+          <Card title={t('partner.search.none', { term })}>
             <BlockStack gap="200">
-              <Text as="h2" variant="headingMd">
-                {t('partner.search.none', { term })}
-              </Text>
               <Text as="p" tone="subdued">
                 {t('partner.search.none.body')}
               </Text>

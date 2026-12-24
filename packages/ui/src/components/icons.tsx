@@ -12,8 +12,11 @@
 
 import type { ReactElement } from 'react';
 
+import { ACTIONS, type ActionIconName } from './action-icons';
+
 export type IconName =
-  | 'home' | 'orders' | 'products' | 'customers' | 'growth' | 'discounts'
+  | ActionIconName
+  | 'home' | 'orders' | 'requests' | 'products' | 'customers' | 'growth' | 'discounts'
   | 'content' | 'markets' | 'finance' | 'analytics' | 'online-store' | 'agentic'
   | 'settings' | 'add' | 'search' | 'bell' | 'assistant' | 'view'
   | 'chevron-right' | 'inventory' | 'transfers' | 'purchase-orders'
@@ -36,12 +39,15 @@ export type IconName =
   | 'shipping' | 'taxes' | 'locations' | 'domains' | 'customer-events'
   | 'metafields' | 'languages' | 'privacy' | 'policies' | 'organization';
 
-const PATHS: Record<IconName, ReactElement> = {
+const PATHS: Record<Exclude<IconName, ActionIconName>, ReactElement> = {
   home: (
     <path d="M10 2.3 2.6 8.1a1 1 0 0 0-.35.78V16.5A1.5 1.5 0 0 0 3.75 18h3.5a.75.75 0 0 0 .75-.75V13.5a2 2 0 0 1 4 0v3.75c0 .41.34.75.75.75h3.5a1.5 1.5 0 0 0 1.5-1.5V8.88a1 1 0 0 0-.35-.78L10 2.3Z" />
   ),
   orders: (
     <path d="M4 3.5A1.5 1.5 0 0 0 2.5 5v10A1.5 1.5 0 0 0 4 16.5h12a1.5 1.5 0 0 0 1.5-1.5V5A1.5 1.5 0 0 0 16 3.5H4Zm0 1.5h12v6h-2.6a.75.75 0 0 0-.71.5 2.85 2.85 0 0 1-5.38 0 .75.75 0 0 0-.71-.5H4V5Z" />
+  ),
+  requests: (
+    <path d="M5 2.5A1.5 1.5 0 0 0 3.5 4v12A1.5 1.5 0 0 0 5 17.5h10a1.5 1.5 0 0 0 1.5-1.5V4A1.5 1.5 0 0 0 15 2.5H5ZM7 6h6v1.5H7V6Zm0 3.3h6v1.5H7V9.3Zm0 3.2h3.5V14H7v-1.5Z" />
   ),
   products: (
     <path d="M10.6 2.5H16A1.5 1.5 0 0 1 17.5 4v5.4a2 2 0 0 1-.59 1.42l-6.09 6.09a2 2 0 0 1-2.83 0l-4.9-4.9a2 2 0 0 1 0-2.83l6.09-6.09a2 2 0 0 1 1.42-.59Zm3.15 2.75a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5Z" />
@@ -190,17 +196,27 @@ const PATHS: Record<IconName, ReactElement> = {
 };
 
 /**
- * The partner rail's glyphs, drawn as strokes rather than solids.
- *
- * The reference's admin rail is filled and its PARTNER rail is outline, and
- * the two do not read the same: eight solid shapes at 20px carry far more
- * weight than the reference's hairlines, which is what made our rail look
- * heavier and blockier beside it even once every row finally had an icon.
- *
- * Only the names the partner rail uses are here. Anything else falls back to
- * the filled set, so this cannot quietly change the store admin.
+ * The rails' glyphs, drawn as strokes rather than solids: both the store's side
+ * navigation and the partner's are hairlines, and a solid shape among them
+ * reads as the selected one. A name without a stroke falls back to the solid.
  */
 const OUTLINE: Partial<Record<IconName, ReactElement>> = {
+  ...ACTIONS,
+  orders: <path d="M3.4 11.2h3.2a1 1 0 0 1 .9.6 2.8 2.8 0 0 0 5 0 1 1 0 0 1 .9-.6h3.2M5.3 3.6h9.4a1 1 0 0 1 .9.7l1.4 6.5v3.7a1.9 1.9 0 0 1-1.9 1.9H4.9A1.9 1.9 0 0 1 3 14.5v-3.7l1.4-6.5a1 1 0 0 1 .9-.7Z" />,
+  requests: <path d="M5.3 3.2h9.4a1.3 1.3 0 0 1 1.3 1.3v11a1.3 1.3 0 0 1-1.3 1.3H5.3A1.3 1.3 0 0 1 4 15.5v-11a1.3 1.3 0 0 1 1.3-1.3ZM7 7h6M7 10h6M7 13h3.2" />,
+  products: <path d="M11 3.3h4a1.7 1.7 0 0 1 1.7 1.7v4a1.7 1.7 0 0 1-.5 1.2l-5.7 5.7a1.7 1.7 0 0 1-2.4 0l-4-4a1.7 1.7 0 0 1 0-2.4l5.7-5.7a1.7 1.7 0 0 1 1.2-.5Zm2.7 3v.01" />,
+  customers: <path d="M12.9 6.4a2.9 2.9 0 1 1-5.8 0 2.9 2.9 0 0 1 5.8 0ZM4.3 16.5c0-2.8 2.5-4.5 5.7-4.5s5.7 1.7 5.7 4.5" />,
+  growth: <path d="M4.7 15.3a7.2 7.2 0 1 1 10.6 0M10 11.5l3.2-4.3m-2.2 4.3a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" />,
+  discounts: <path d="m10 2.7 2 1.5 2.5-.1.6 2.4 2 1.5-.9 2.3.9 2.3-2 1.5-.6 2.4-2.5-.1-2 1.5-2-1.5-2.5.1-.6-2.4-2-1.5.9-2.3-.9-2.3 2-1.5.6-2.4 2.5.1 2-1.5Zm2.3 5.1-4.6 4.6M8 8v.01m4 4v.01" />,
+  content: <path d="M5 3.3h10a1.7 1.7 0 0 1 1.7 1.7v7a1.7 1.7 0 0 1-1.7 1.7H5A1.7 1.7 0 0 1 3.3 12V5A1.7 1.7 0 0 1 5 3.3Zm-1.5 8 2.7-2.6a1 1 0 0 1 1.4 0l1.7 1.6 2.4-2.3a1 1 0 0 1 1.4 0l3.4 3.2M4.5 16.7h11M7.4 6.3v.01" />,
+  markets: <path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM3.2 10h13.6M10 3c1.9 1.9 2.8 4.3 2.8 7s-.9 5.1-2.8 7c-1.9-1.9-2.8-4.3-2.8-7S8.1 4.9 10 3Z" />,
+  analytics: <path d="M4.3 10.7h1.7v5.5H4.3v-5.5ZM9.2 3.8h1.7v12.4H9.2V3.8Zm4.9 3.7h1.7v8.7h-1.7V7.5Z" />,
+  'online-store': <path d="M4.4 3.3h11.2l1.3 3.5a2.3 2.3 0 0 1-4.6.2 2.3 2.3 0 0 1-4.6 0 2.3 2.3 0 0 1-4.6-.2l1.3-3.5ZM4.3 9.2v6a1.5 1.5 0 0 0 1.5 1.5h8.4a1.5 1.5 0 0 0 1.5-1.5v-6M8 16.7v-3.5h4v3.5" />,
+  add: <path d="M10 4.5v11M4.5 10h11" />,
+  search: <path d="M14 8.8a5.2 5.2 0 1 1-10.4 0 5.2 5.2 0 0 1 10.4 0Zm-1.5 3.7 4 4" />,
+  bell: <path d="M10 3a4.5 4.5 0 0 0-4.5 4.5v2.8l-1.3 2.2a.7.7 0 0 0 .6 1h10.4a.7.7 0 0 0 .6-1l-1.3-2.2V7.5A4.5 4.5 0 0 0 10 3ZM8 13.7a2 2 0 0 0 4 0" />,
+  view: <path d="M10 5c-3.2 0-5.9 1.9-7.2 5 1.3 3.1 4 5 7.2 5s5.9-1.9 7.2-5c-1.3-3.1-4-5-7.2-5Zm2.3 5a2.3 2.3 0 1 1-4.6 0 2.3 2.3 0 0 1 4.6 0Z" />,
+  general: <path d="M3.7 3.5h12.6l1.4 3.9H2.3l1.4-3.9ZM3.6 7.4v8.2a1.5 1.5 0 0 0 1.5 1.5h9.8a1.5 1.5 0 0 0 1.5-1.5V7.4M8 17.1v-4.2h4v4.2" />,
   home: <path d="M3.5 8.2 10 3.1l6.5 5.1v7.4a1.5 1.5 0 0 1-1.5 1.5h-3v-4.6h-4v4.6H5a1.5 1.5 0 0 1-1.5-1.5V8.2Z" />,
   store: <path d="M3.7 3.5h12.6l1.4 3.9H2.3l1.4-3.9ZM3.6 7.4v8.2a1.5 1.5 0 0 0 1.5 1.5h9.8a1.5 1.5 0 0 0 1.5-1.5V7.4M8 17.1v-4.2h4v4.2" />,
   sales: <path d="M17 10a7 7 0 1 1-3.6-6.1M11.6 7.3 15 7.6l.3-3.4" />,
@@ -221,7 +237,7 @@ export function Icon({
   /** Draws the stroked variant, which the partner rail uses. */
   outline?: boolean;
 }): ReactElement {
-  const stroked = outline ? OUTLINE[name] : undefined;
+  const stroked = outline || name in ACTIONS ? OUTLINE[name] : undefined;
 
   if (stroked) {
     return (
@@ -243,10 +259,10 @@ export function Icon({
     );
   }
 
-  return _FilledIcon({ name, size });
+  return _FilledIcon({ name: name as keyof typeof PATHS, size });
 }
 
-function _FilledIcon({ name, size }: { name: IconName; size: number }): ReactElement {
+function _FilledIcon({ name, size }: { name: keyof typeof PATHS; size: number }): ReactElement {
   return (
     <svg
       className="df-icon"
@@ -269,5 +285,5 @@ function _FilledIcon({ name, size }: { name: IconName; size: number }): ReactEle
 
 /** Whether a manifest-supplied icon name is one this set can draw. */
 export function isIconName(value: string | undefined): value is IconName {
-  return value !== undefined && value in PATHS;
+  return value !== undefined && (value in PATHS || value in ACTIONS);
 }

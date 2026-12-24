@@ -14,69 +14,47 @@
  * Layer: web.
  */
 
-import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
 import {
   Badge,
-  Banner,
   BlockStack,
   Button,
-  Card,
+  EmptyState,
   IndexTable,
   InlineStack,
-  Page,
   Text,
-  TextField,
   useTranslate,
 } from '@deservefirst/ui';
 
-import { createDevStore } from '../app/actions/partners';
 import type { PartnerStoreDto } from '../lib/types';
 
 const TONE = { active: 'success', pending: 'attention', paused: 'attention', revoked: 'critical' } as const;
 
 export interface PartnerStoresProps {
-  readonly partnerId: string;
   /** The partner's own stores, or those of their clients. */
   readonly own: boolean;
   readonly stores: readonly PartnerStoreDto[];
   /** Handles of the stores this person can enter. */
   readonly open: readonly string[];
-  /** Members may look; creating a store is an admin's call. */
-  readonly canRequest: boolean;
 }
 
-export function PartnerStores({ partnerId, own, stores, open, canRequest }: PartnerStoresProps) {
+export function PartnerStores({ own, stores, open }: PartnerStoresProps) {
   const t = useTranslate();
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [devName, setDevName] = useState('');
-  const [devHandle, setDevHandle] = useState('');
   const opens = (entry: PartnerStoreDto) => entry.storeHandle !== null && open.includes(entry.storeHandle);
   const approvedOnly = (entry: PartnerStoreDto) => entry.status === 'active' && !entry.createdByPartner && !opens(entry);
 
-  return (
-    <Page title={t(own ? 'partnerStores.title.own' : 'partnerStores.title')}>
-    <BlockStack gap="400">
-      {error ? (
-        <Banner tone="critical" title={t('partnerStores.failed')}>
-          <Text as="p">{error}</Text>
-        </Banner>
-      ) : null}
+  if (stores.length === 0) {
+    return (
+      <EmptyState
+        heading={t(own ? 'partnerStores.empty.title.own' : 'partnerStores.empty.title')}
+        description={t(own ? 'developer.stores.empty.dev' : 'developer.stores.empty.collaborations')}
+      />
+    );
+  }
 
-      <Card>
-        {stores.length === 0 ? (
-          <BlockStack gap="200">
-            <Text as="h2" variant="headingMd">
-              {t(own ? 'partnerStores.empty.title.own' : 'partnerStores.empty.title')}
-            </Text>
-            <Text as="p" tone="subdued">
-              {t('partnerStores.empty.body')}
-            </Text>
-          </BlockStack>
-        ) : (
+  return (
           <IndexTable
             resourceName={{ singular: t('partner.list.store'), plural: t('partner.list.store.plural') }}
             itemCount={stores.length}
@@ -90,7 +68,7 @@ export function PartnerStores({ partnerId, own, stores, open, canRequest }: Part
           >
             {stores.map((entry, index) => (
               <IndexTable.Row id={entry.id} key={entry.id} position={index}>
-                <IndexTable.Cell>
+                <IndexTable.Cell asHeader>
                   <BlockStack gap="100">
                     <Text as="span" fontWeight="medium">
                       {entry.storeName ?? t('partnerStores.gone')}
@@ -137,65 +115,5 @@ export function PartnerStores({ partnerId, own, stores, open, canRequest }: Part
               </IndexTable.Row>
             ))}
           </IndexTable>
-        )}
-      </Card>
-
-      {canRequest ? (
-        <Card>
-          <BlockStack form gap="300">
-            <Text as="h2" variant="headingMd">
-              {t('partnerStores.dev.title')}
-            </Text>
-            <Text as="p" tone="subdued">
-              {t('partnerStores.dev.body')}
-            </Text>
-            <TextField label={t('partnerStores.dev.name')} value={devName} onChange={setDevName} autoComplete="off" />
-            <TextField
-              label={t('partnerStores.dev.address')}
-              value={devHandle}
-              onChange={setDevHandle}
-              autoComplete="off"
-              helpText={t('partnerStores.dev.address.help')}
-            />
-            <InlineStack>
-              <Button
-                submit
-                disabled={pending || !devName.trim() || !devHandle.trim()}
-                onClick={() =>
-                  startTransition(async () => {
-                    setError(null);
-                    const result = await createDevStore(partnerId, {
-                      name: devName.trim(),
-                      handle: devHandle.trim().toLowerCase(),
-                    });
-                    if (!result.ok) {
-                      setError(result.error ?? t('state.actionFailed'));
-                      return;
-                    }
-                    setDevName('');
-                    setDevHandle('');
-                    router.refresh();
-                  })
-                }
-              >
-                {t('partnerStores.dev.action')}
-              </Button>
-            </InlineStack>
-          </BlockStack>
-        </Card>
-      ) : null}
-
-      <Card>
-        <BlockStack gap="300">
-          <Text as="h2" variant="headingMd">
-            {t('partnerStores.ask.title')}
-          </Text>
-          <Text as="p" tone="subdued">
-            {t('partnerStores.ask.notOffered')}
-          </Text>
-        </BlockStack>
-      </Card>
-    </BlockStack>
-    </Page>
   );
 }

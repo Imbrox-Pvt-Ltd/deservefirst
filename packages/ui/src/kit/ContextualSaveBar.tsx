@@ -4,8 +4,8 @@
  * UI · kit/ContextualSaveBar.tsx
  * "You have unsaved changes" — the bar that appears when a form is dirty.
  *
- * Pinned to the top and above everything, because its job is to be findable
- * from anywhere on a long form. Somebody who has scrolled to the bottom of a
+ * A dark pill that floats at the top of the page, above everything, because its
+ * job is to be findable from anywhere on a long form. Somebody who has scrolled to the bottom of a
  * product page should not have to hunt for the save button.
  *
  * `role="region"` with a name, so it is reachable by landmark navigation rather
@@ -18,13 +18,11 @@
 
 import { useState } from 'react';
 
-import { color } from '../system/colors';
 import { useTranslate } from '../i18n/provider';
 import { SPACE } from '../system/scales';
 import { Button } from './Button';
 import { Modal } from './Modal';
 import { InlineStack } from './Stack';
-import { Text } from './Text';
 
 export interface ContextualSaveBarProps {
   readonly message?: string;
@@ -62,49 +60,40 @@ export function ContextualSaveBar({
   const [asking, setAsking] = useState(false);
 
   return (
-    <div
-      role="region"
-      aria-label={label}
-      style={{
-        position: 'sticky',
-        insetBlockStart: 0,
-        // Above the page content, below a modal. The admin chrome sits at 20.
-        zIndex: 30,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
+    <>
+      <div
+        role="region"
+        aria-label={label}
+        className="df-savebar"
         // French needs two lines on a phone; without this the page scrolled sideways.
-        flexWrap: 'wrap',
-        gap: SPACE['400'],
-        padding: `${SPACE['200']} ${SPACE['400']}`,
-        background: color('inverseBg'),
-        color: color('inverseText'),
-      }}
-    >
-      <Text as="span" variant="bodyMd" tone="onBrand">
-        {label}
-      </Text>
+        style={{ flexWrap: 'wrap', gap: `${SPACE['100']} ${SPACE['600']}` }}
+      >
+        <span className="df-savebar__long">{label}</span>
+        {/* The region already carries the whole of it. */}
+        <span className="df-savebar__short" aria-hidden="true">{t('kit.saveBar.short')}</span>
 
-      <InlineStack gap="200">
-        {discardAction ? (
-          <Button size="slim" onClick={() => setAsking(true)}>
-            {t('kit.discard')}
-          </Button>
-        ) : null}
-        {saveAction ? (
-          <Button
-            variant="primary"
-            size="slim"
-            loading={saveAction.loading}
-            disabled={saveAction.disabled}
-            formId={saveAction.formId}
-            onClick={saveAction.onAction}
-          >
-            {t('kit.save')}
-          </Button>
-        ) : null}
-      </InlineStack>
+        <InlineStack gap="100">
+          {discardAction ? (
+            <Button size="slim" onClick={() => setAsking(true)}>
+              {t('kit.discard')}
+            </Button>
+          ) : null}
+          {saveAction ? (
+            <Button
+              variant="primary"
+              size="slim"
+              loading={saveAction.loading}
+              disabled={saveAction.disabled}
+              formId={saveAction.formId}
+              onClick={saveAction.onAction}
+            >
+              {t('kit.save')}
+            </Button>
+          ) : null}
+        </InlineStack>
+      </div>
 
+      {/* Beside the bar, not in it: the bar has colours of its own. */}
       {discardAction ? (
         <Modal
           open={asking}
@@ -123,6 +112,6 @@ export function ContextualSaveBar({
           {t('kit.discard.body')}
         </Modal>
       ) : null}
-    </div>
+    </>
   );
 }

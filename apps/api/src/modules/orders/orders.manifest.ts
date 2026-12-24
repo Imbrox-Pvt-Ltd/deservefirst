@@ -202,6 +202,8 @@ export const ordersManifest: ModuleManifest = {
       section: 'primary',
       position: 10,
       permission: 'orders.read',
+      // Of its own: orders stand right above it.
+      icon: 'requests',
     },
   ],
 

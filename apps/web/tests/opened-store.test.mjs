@@ -19,8 +19,8 @@ import { api, asked, refuse, source } from './mount.mjs';
 
 const ACTIONS = new URL('../app/actions/', import.meta.url);
 const PAGE = '/store/shop/products?query=x';
-/** These go another way: nobody has a store yet, or the store is what they change. */
-const SIGNING_IN = new Set(['confirm-address.ts', 'auth.ts', 'email-requests.ts']);
+/** These go another way: nobody has a store yet, the store is what they change, or the session is renewed. */
+const SIGNING_IN = new Set(['confirm-address.ts', 'auth.ts', 'email-requests.ts', 'account-password.ts']);
 const OTHER = { code: 'precondition_failed', detail: 'English', reason: 'error.otherStore', params: { store: 'shop' } };
 
 const request = (entries) => {

@@ -121,6 +121,7 @@ export function ResetPassword({
 
           <BlockStack gap="200">
             <TextField
+              size="large"
               label={t('auth.field.password.new')}
               type="password"
               value={password}

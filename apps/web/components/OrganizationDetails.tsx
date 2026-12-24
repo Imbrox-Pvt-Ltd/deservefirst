@@ -25,6 +25,7 @@ import {
   enumLabel,
   InlineStack,
   Link,
+  Modal,
   Page,
   Select,
   Text,
@@ -142,6 +143,8 @@ export function OrganizationDetails({
 
   /** Which role the one form is currently editing, or null when creating. */
   const [editing, setEditing] = useState<string | null>(null);
+  /** The role somebody asked to delete and has not confirmed. */
+  const [deleting, setDeleting] = useState<RoleDto | null>(null);
 
   const edited = orgRoles.find((role) => role.id === editing);
   useUnsavedChanges(
@@ -191,6 +194,8 @@ export function OrganizationDetails({
   const discardRole = (roleId: string) =>
     startTransition(async () => {
       setError(null);
+      // A refusal is said on the page, which has the reason's place.
+      setDeleting(null);
       const result = await deleteRole(profile.id, roleId);
       if (!result.ok) {
         setError(result.error ?? t('organization.roles.failed'));
@@ -218,7 +223,7 @@ export function OrganizationDetails({
     >
       <BlockStack gap="400">
         {error ? (
-          <div ref={reason} tabIndex={-1} style={{ outline: 'none' }}>
+          <div ref={reason} tabIndex={-1}>
             <Banner tone="critical" title={t('organization.error.title')} onDismiss={() => setError(null)}>
               <Text as="p">{error}</Text>
             </Banner>
@@ -264,15 +269,8 @@ export function OrganizationDetails({
           </BlockStack>
         </Card>
 
-        <Card>
+        <Card title={t('organization.entities.title')} description={t('organization.entities.description')}>
           <BlockStack gap="300">
-            <BlockStack gap="100">
-              <Text as="h2" variant="headingSm">{t('organization.entities.title')}</Text>
-              <Text as="p" tone="subdued" variant="bodySm">
-                {t('organization.entities.description')}
-              </Text>
-            </BlockStack>
-
             {profile.entities.length === 0 ? (
               <Text as="p" tone="subdued">
                 {t('organization.entities.empty')}
@@ -403,9 +401,8 @@ export function OrganizationDetails({
           </BlockStack>
         </Card>
 
-        <Card>
+        <Card title={t('organization.stores.title')}>
           <BlockStack gap="300">
-            <Text as="h2" variant="headingSm">{t('organization.stores.title')}</Text>
             <BlockStack gap="200">
               {profile.stores.map((store) => {
                 const entity = profile.entities.find((item) => item.id === store.businessEntityId);
@@ -448,9 +445,8 @@ export function OrganizationDetails({
             <StaffAccess overview={staff} viewerId={currentUserId} />
           </StoreTime>
         ) : (
-          <Card>
+          <Card title={t('organization.users.title')}>
             <BlockStack gap="100">
-              <Text as="h2" variant="headingSm">{t('organization.users.title')}</Text>
               <Text as="p" tone="subdued">
                 {t('organization.users.hidden')}
               </Text>
@@ -458,15 +454,8 @@ export function OrganizationDetails({
           </Card>
         )}
 
-        <Card>
+        <Card title={t('organization.roles.title')} description={t('organization.roles.description')}>
           <BlockStack gap="300">
-            <BlockStack gap="100">
-              <Text as="h2" variant="headingSm">{t('organization.roles.title')}</Text>
-              <Text as="p" tone="subdued" variant="bodySm">
-                {t('organization.roles.description')}
-              </Text>
-            </BlockStack>
-
             <BlockStack gap="200">
               {orgRoles.map((role) => (
                 <InlineStack key={role.id} gap="200" blockAlign="center">
@@ -489,7 +478,7 @@ export function OrganizationDetails({
                           ? t('organization.roles.cancelEdit')
                           : t('organization.roles.edit')}
                       </Button>
-                      <Button size="slim" loading={pending} onClick={() => discardRole(role.id)}>
+                      <Button size="slim" loading={pending} onClick={() => setDeleting(role)}>
                         {t('organization.roles.delete')}
                       </Button>
                     </>
@@ -566,17 +555,30 @@ export function OrganizationDetails({
           </BlockStack>
         </Card>
 
-        <Card>
+        <Card title={t('organization.missing.title')}>
           <BlockStack gap="200">
-            <Text as="h2" variant="headingSm">
-              {t('organization.missing.title')}
-            </Text>
             <Text as="p" tone="subdued">
               {t('organization.missing.body')}
             </Text>
           </BlockStack>
         </Card>
       </BlockStack>
+
+      <Modal
+        open={deleting !== null}
+        destructive
+        title={t('organization.roles.delete.title', { name: deleting?.name ?? '' })}
+        onClose={() => setDeleting(null)}
+        secondaryAction={{ content: t('organization.roles.cancelEdit'), onAction: () => setDeleting(null) }}
+        primaryAction={{
+          content: t('organization.roles.delete'),
+          onAction: () => {
+            if (deleting) discardRole(deleting.id);
+          },
+        }}
+      >
+        <Text as="p">{t('organization.roles.delete.body')}</Text>
+      </Modal>
     </Page>
   );
 }

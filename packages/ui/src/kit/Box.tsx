@@ -114,11 +114,13 @@ export function Box({
    * whenever a colour appears is what stops `borderColor` silently doing
    * nothing — the commonest way a border prop gets reported as broken.
    */
+  // Not where an edge is named: the colour is then for that edge alone.
+  const oneEdge = borderBlockStartWidth ?? borderBlockEndWidth ?? borderInlineStartWidth ?? borderInlineEndWidth;
   // Same token scale as the per-edge widths above, for the same reason.
   const resolvedWidth =
     typeof borderWidth === 'string'
       ? (EDGE_PX[borderWidth] ?? 1)
-      : (borderWidth ?? (borderColor ? 1 : 0));
+      : (borderWidth ?? (borderColor && oneEdge === undefined ? 1 : 0));
 
   return (
     <Element

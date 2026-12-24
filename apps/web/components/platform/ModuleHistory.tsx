@@ -91,17 +91,8 @@ export function ModuleHistory({
   });
 
   return (
-    <Card>
+    <Card title={t('platform.history.title')} description={t('platform.history.utc')}>
       <BlockStack gap="300">
-        <BlockStack gap="100">
-          <Text as="h2" variant="headingMd">
-            {t('platform.history.title')}
-          </Text>
-          <Text as="p" tone="subdued" variant="bodySm">
-            {t('platform.history.utc')}
-          </Text>
-        </BlockStack>
-
         {entries.length > 0 ? (
           <ul className="df-oprows" aria-label={t('platform.history.title')}>
             {entries.map((entry) => (

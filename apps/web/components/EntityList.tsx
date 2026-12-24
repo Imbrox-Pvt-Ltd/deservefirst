@@ -11,20 +11,21 @@
  * Layer: web.
  */
 
-import { Badge, BlockStack, Button, Text } from '@deservefirst/ui';
+import { Badge } from '@deservefirst/ui';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, type ReactNode } from 'react';
 
 import type { Connection, FilterToken, SavedView } from '@deservefirst/contracts';
 import {
   enumLabel,
-  listIsNarrowed,
   ListScreen,
   useListState,
   useTranslate,
   type BulkAction,
   type ListColumn,
+  type PageAction,
   type Translator,
+  type ViewActions,
 } from '@deservefirst/ui';
 
 import { formatMoney, type MoneyDto } from '../lib/types';
@@ -146,6 +147,10 @@ export interface EntityListProps<T extends { id: string }> {
   /** See `ListScreen`. */
   readonly tools?: ReactNode;
   readonly filterLabel?: (filter: FilterToken) => string | null;
+  /** Lets a person keep views of their own. See `ListScreen`. */
+  readonly viewActions?: ViewActions;
+  /** Behind "More actions" in the header. Its words are already translated. */
+  readonly moreActions?: readonly PageAction[];
 }
 
 /**
@@ -259,6 +264,8 @@ export function EntityList<T extends { id: string }>({
   rowsLink = false,
   tools,
   filterLabel,
+  viewActions,
+  moreActions,
 }: EntityListProps<T>) {
   const t = useTranslate();
   const router = useRouter();
@@ -270,13 +277,15 @@ export function EntityList<T extends { id: string }>({
     pathname,
     navigate: (url, options) =>
       options.replace ? router.replace(url, { scroll: false }) : router.push(url),
-  });
+  }, views);
 
   const listColumns = useMemo<ListColumn<T>[]>(
     () =>
       columns.map((column) => ({
         id: column.field,
         sortable: column.sortable,
+        // A picture before the title does not name anything.
+        names: column.field !== 'image',
         /**
          * Run through the translator, like the view tabs in `ListScreen`.
          *
@@ -346,11 +355,6 @@ export function EntityList<T extends { id: string }>({
     [facets, filters, state, t],
   );
 
-  /** Whether the merchant narrowed the list themselves — a search counts. */
-  const typed = state.query.filters.length > 0 || state.query.text.trim() !== '';
-  /** A tab narrows it too: an empty "Hidden" tab is not an empty store. */
-  const filtered = listIsNarrowed(state.query, views);
-
   const base = `/store/${handle}/${urlSegment}`;
 
   /**
@@ -373,6 +377,8 @@ export function EntityList<T extends { id: string }>({
       state={state}
       filterChoices={filterChoices}
       tools={tools}
+      viewActions={viewActions}
+      moreActions={moreActions}
       filterLabel={filterLabel}
       primaryAction={
         createLabel ? { label: t(createLabel), onAction: () => router.push(`${base}/new`) } : undefined
@@ -410,33 +416,6 @@ export function EntityList<T extends { id: string }>({
             onRowClick: (row: T) => router.push(`${base}/${row.id}`),
           }
         : {})}
-      emptyState={
-        /**
-         * "None yet" and "none match" are different answers (§3.3.1).
-         *
-         * This said "No customers match this view yet" to a shop with no
-         * customers at all, which reads as a filter problem and sends somebody
-         * looking for the filter they did not set. With a filter applied the
-         * opposite mistake is worse: "you have no customers" to a merchant with
-         * four of them, none of whom are declined.
-         */
-        filtered ? (
-          <BlockStack gap="200">
-            <Text as="p" tone="subdued">
-              {t('list.empty.filtered', { plural: named.plural })}
-            </Text>
-            <div>
-              <Button size="slim" onClick={() => (typed ? state.clearFilters() : state.selectView(null))}>
-                {t('list.filters.clear')}
-              </Button>
-            </div>
-          </BlockStack>
-        ) : (
-          <Text as="p" tone="subdued">
-            {t('list.empty', { plural: named.plural })}
-          </Text>
-        )
-      }
     />
   );
 }

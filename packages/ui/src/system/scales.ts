@@ -46,6 +46,7 @@ export const RADIUS = {
   '200': '8px',
   '300': '12px',
   '400': '16px',
+  '500': '20px',
   full: '9999px',
 } as const;
 
@@ -54,7 +55,7 @@ export type RadiusToken = keyof typeof RADIUS;
 /**
  * Type, as size/line-height/weight together.
  *
- * Bundled because they are never chosen independently — a 24px heading with a
+ * Bundled because they are never chosen independently — a 26px heading with a
  * 20px line height is a mistake, not a variant, and splitting them into three
  * scales is what lets that mistake be expressed.
  *
@@ -63,32 +64,28 @@ export type RadiusToken = keyof typeof RADIUS;
  * text the moment control heights are tuned, which is exactly what is coming.
  */
 export const TYPE = {
-  heading2xl: { fontSize: '30px', lineHeight: '34px', fontWeight: 700, letterSpacing: '-0.02em' },
-  headingXl: { fontSize: '24px', lineHeight: '28px', fontWeight: 700, letterSpacing: '-0.02em' },
-  headingLg: { fontSize: '20px', lineHeight: '24px', fontWeight: 650, letterSpacing: '-0.01em' },
-  headingMd: { fontSize: '16px', lineHeight: '20px', fontWeight: 650, letterSpacing: '0' },
-  headingSm: { fontSize: '14px', lineHeight: '20px', fontWeight: 650, letterSpacing: '0' },
-  bodyLg: { fontSize: '16px', lineHeight: '24px', fontWeight: 450, letterSpacing: '0' },
-  bodyMd: { fontSize: '14px', lineHeight: '20px', fontWeight: 450, letterSpacing: '0' },
-  bodySm: { fontSize: '13px', lineHeight: '18px', fontWeight: 450, letterSpacing: '0' },
-  bodyXs: { fontSize: '12px', lineHeight: '16px', fontWeight: 450, letterSpacing: '0' },
-  control: { fontSize: '14px', lineHeight: '20px', fontWeight: 500, letterSpacing: '0' },
+  heading2xl: { fontSize: '30px', lineHeight: '36px', fontWeight: 500, letterSpacing: '-0.02em' },
+  headingXl: { fontSize: '26px', lineHeight: '32px', fontWeight: 500, letterSpacing: '-0.02em' },
+  headingLg: { fontSize: '20px', lineHeight: '26px', fontWeight: 500, letterSpacing: '-0.01em' },
+  headingMd: { fontSize: '15px', lineHeight: '22px', fontWeight: 500, letterSpacing: '0' },
+  headingSm: { fontSize: '13px', lineHeight: '20px', fontWeight: 500, letterSpacing: '0' },
+  bodyLg: { fontSize: '16px', lineHeight: '24px', fontWeight: 400, letterSpacing: '0' },
+  bodyMd: { fontSize: '13px', lineHeight: '20px', fontWeight: 400, letterSpacing: '0' },
+  bodySm: { fontSize: '12px', lineHeight: '18px', fontWeight: 400, letterSpacing: '0' },
+  bodyXs: { fontSize: '12px', lineHeight: '16px', fontWeight: 400, letterSpacing: '0' },
+  control: { fontSize: '13px', lineHeight: '20px', fontWeight: 500, letterSpacing: '0' },
 } as const;
 
 export type TypeToken = keyof typeof TYPE;
 
 /**
- * Control heights, as a scale rather than a constant.
- *
- * This scale is the reason the library is being replaced at all: the reference
- * uses 34/38px on its sign-in and 46/48px on its sign-up, and the previous
- * library fixed everything at 32px with no way through. Sizes are named for
- * their role so a screen asks for `large` and gets whatever the design says
- * large is that month.
+ * Control heights, as a scale rather than a constant. `large` is for the screens
+ * before a store. Buttons and fields read theirs from `styles.css`, where a
+ * phone can be given more room for a thumb: a button is 28px and a field 30px.
  */
 export const CONTROL_HEIGHT = {
   slim: '28px',
-  medium: '36px',
+  medium: '32px',
   large: '44px',
 } as const;
 

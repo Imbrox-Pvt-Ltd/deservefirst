@@ -18,7 +18,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { Badge, Banner, BlockStack, Button, Card, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, Card, EmptyState, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { decideScope, type OperatorResult } from '../app/actions/platform';
 import { unansweredKey } from '../lib/content-attempt';
@@ -59,15 +59,8 @@ export function ScopeReviewQueue({ queue }: { queue: readonly ScopeReviewDto[] }
         ) : null}
 
         {queue.length === 0 ? (
-          <Card>
-            <BlockStack gap="200">
-              <Text as="h2" variant="headingMd">
-                {t('scopeReview.empty.title')}
-              </Text>
-              <Text as="p" tone="subdued">
-                {t('scopeReview.empty.body')}
-              </Text>
-            </BlockStack>
+          <Card padding="0">
+            <EmptyState heading={t('scopeReview.empty.title')} description={t('scopeReview.empty.body')} />
           </Card>
         ) : (
           queue.map((item) => {

@@ -29,41 +29,85 @@ const button = (words) => all('Button', (props) => props.children === words);
 
 test('a partner opens the stores they can enter, by name, and no other', async () => {
   const stores = [link('mine', { createdByPartner: true }), link('client'), link('waiting', { status: 'pending' })];
-  unmount = await mount(element(PartnerStores, { partnerId: 'p', own: false, stores, open: ['mine'], canRequest: true }));
+  const { DeveloperStores } = source('components/DeveloperStores.tsx');
+  unmount = await mount(element(PartnerStores, { own: false, stores, open: ['mine'] }));
   assert.equal(button('partnerStores.open').length, 1);
   await act(() => button('partnerStores.open')[0].onClick());
   assert.equal(navigations.at(-1), 'push /enter/mine');
 
   assert.match(text(), /partnerStores\.status\.notUsable/);
   assert.match(text(), /partnerStores\.reach\.notUsable/);
-  assert.match(text(), /partnerStores\.ask\.notOffered/);
+  assert.deepEqual([...new Set(all('Button').map((props) => props.children))], ['partnerStores.open']);
+  await unmount();
+
   // Creating a store stays; asking for one and handing one over are gone.
-  assert.deepEqual([...new Set(all('Button').map((props) => props.children))].sort(), ['partnerStores.dev.action', 'partnerStores.open']);
-  assert.equal(button('partnerStores.dev.action').length, 1);
-  assert.equal(all('Select').length, 0);
+  unmount = await mount(element(DeveloperStores, { orgId: 'p', tab: 'collaborations', stores, open: ['mine'], canRequest: true }));
+  assert.match(text(), /partnerStores\.ask\.notOffered/);
+  assert.equal(all('TextField').length + all('Select').length, 0);
+  await act(() => all('Page')[0].primaryAction.onAction());
+  assert.equal(all('Modal', (props) => props.open)[0].title, 'partnerStores.dev.title');
   assert.equal(all('TextField').length, 2);
 });
 
 test('a store of their own is theirs, whether or not this person can enter it', async () => {
   const stores = [link('ours', { createdByPartner: true })];
-  unmount = await mount(element(PartnerStores, { partnerId: 'p', own: true, stores, open: [], canRequest: false }));
+  unmount = await mount(element(PartnerStores, { own: true, stores, open: [] }));
   assert.match(text(), /partnerStores\.status\.active/);
   assert.match(text(), /partnerStores\.reach\.noSeat/);
   assert.equal(all('Button').length, 0);
 });
 
-test('their own stores and those of clients stand under different headings', async () => {
+test('their own stores and those of clients stand under different tabs, and a member creates none', async () => {
   const { DeveloperStores } = source('components/DeveloperStores.tsx');
   const stores = [link('mine', { createdByPartner: true }), link('client')];
-  for (const [tab, title, shown, hidden] of [
-    ['dev', 'partnerStores.title.own', 'mine', 'client'], ['collaborations', 'partnerStores.title', 'client', 'mine'],
-  ]) {
+  for (const [tab, shown, hidden] of [['dev', 'mine', 'client'], ['collaborations', 'client', 'mine']]) {
     const leave = await mount(element(DeveloperStores, { orgId: 'p', tab, stores, open: [], canRequest: false }));
-    assert.deepEqual(all('Page').map((props) => props.title).sort(), ['nav.developer.stores', title]);
+    assert.deepEqual(all('Page').map((props) => [props.title, props.primaryAction]), [['nav.developer.stores', undefined]]);
     const names = all('Text').map((props) => props.children);
     assert.ok(names.includes(shown) && !names.includes(hidden), tab);
     await leave();
   }
+});
+
+test('somebody is removed from the team only after a question, and only by an owner', async () => {
+  const { PartnerTeam } = source('components/PartnerTeam.tsx');
+  const removed = [];
+  source('app/actions/partners.ts').removeStaff = async (...ids) => (removed.push(ids), { ok: true });
+  const staff = [
+    { id: 'o', userId: 'u1', role: 'owner', status: 'active', name: 'Ada', email: null },
+    { id: 'm', userId: 'u2', role: 'member', status: 'active', name: 'Ben', email: null },
+  ];
+  const leave = await mount(element(PartnerTeam, { partnerId: 'p', staff, canManage: false }));
+  assert.equal(all('Button').length, 0);
+  await leave();
+
+  unmount = await mount(element(PartnerTeam, { partnerId: 'p', staff, canManage: true }));
+  await act(() => button('team.remove')[0].onClick());
+  assert.deepEqual(removed, []);
+  const [asks] = all('Modal', (props) => props.open);
+  assert.match(asks.title, /Ben/);
+  await act(() => asks.primaryAction.onAction());
+  assert.deepEqual(removed, [['p', 'm']]);
+});
+
+test('a store that could not be created keeps its words, and says why beside the field', async () => {
+  const { CreateStoreDialog } = source('components/partners/CreateStoreDialog.tsx');
+  const closed = [];
+  const actions = source('app/actions/partner-stores.ts');
+  actions.createDevelopmentStore = async () => ({ ok: false, reason: 'identity.error.handleTaken', field: 'handle' });
+  unmount = await mount(element(CreateStoreDialog, { partnerId: 'p', open: true, onClose: () => closed.push(1) }));
+  const field = (label) => all('TextField').find((props) => props.label === label);
+  await act(() => field('partnerStores.dev.name').onChange('Shop'));
+  await act(() => field('partnerStores.dev.address').onChange('taken'));
+  await act(() => all('Modal')[0].primaryAction.onAction());
+  assert.equal(field('partnerStores.dev.address').error, 'identity.error.handleTaken');
+  assert.equal(field('partnerStores.dev.name').value, 'Shop');
+
+  actions.createDevelopmentStore = async () => { throw new TypeError('fetch failed'); };
+  await act(() => all('Modal')[0].primaryAction.onAction());
+  assert.match(text(), /cms\.create\.notKnown/);
+  assert.equal(field('partnerStores.dev.address').value, 'taken');
+  assert.deepEqual(closed, []);
 });
 
 test('the overview counts what the partner owns, and waits for nobody', async () => {

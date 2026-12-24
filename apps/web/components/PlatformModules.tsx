@@ -4,6 +4,9 @@
  * Web · components/PlatformModules.tsx
  * Every module on the platform, and who each one is released to.
  *
+ * One row each, under the shared index-list pattern: the tabs count every state,
+ * so what is off, limited or public is read before a row is.
+ *
  * A list that decides nothing. Changing a release happens on the module's own
  * page, where the stores and the other modules it affects can be read first; a
  * switch in a row is one stray press away from every store.
@@ -14,25 +17,28 @@
  */
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import {
-  Banner,
+  Badge,
   BlockStack,
   Card,
   EmptySearchResult,
-  InlineGrid,
-  InlineStack,
+  IndexFilters,
+  IndexTable,
   Link,
   Page,
-  Select,
   Text,
-  TextField,
+  useLocale,
   useTranslate,
 } from '@deservefirst/ui';
 
-import { filterModules, isReleaseState, RELEASE_STATES } from '../lib/module-release';
+import { filterModules, isReleaseState } from '../lib/module-release';
 import type { ModuleReleaseState, PlatformModuleStateDto } from '../lib/types';
 import { ReleaseStateBadge } from './platform/ReleaseStateBadge';
+
+/** Every state, then each of the three: the views of this list. */
+const VIEWS: readonly (ModuleReleaseState | null)[] = [null, 'public', 'selected', 'off'];
 
 export function PlatformModules({
   modules,
@@ -44,6 +50,8 @@ export function PlatformModules({
   readonly initialState: ModuleReleaseState | null;
 }) {
   const t = useTranslate();
+  const locale = useLocale();
+  const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
   const [state, setState] = useState(initialState);
 
@@ -58,118 +66,101 @@ export function PlatformModules({
   };
 
   const labels = new Map(modules.map((module) => [module.moduleId, module.label]));
-  const shown = filterModules(modules, query, state);
+  // They arrive in the order they load, which means nothing to a reader.
+  const shown = [...filterModules(modules, query, state)].sort((a, b) =>
+    a.label.localeCompare(b.label, locale),
+  );
+  const pageOf = (module: PlatformModuleStateDto) =>
+    `/platform/modules/${encodeURIComponent(module.moduleId)}`;
 
   return (
     <Page title={t('page.modules')} subtitle={t('platform.modules.subtitle')}>
-      <BlockStack gap="400">
-        <Banner tone="warning" title={t('banner.platform.everyStore')}>
-          <Text as="p">{t('platform.modules.warning')}</Text>
-        </Banner>
-
-        <Card>
-          <BlockStack gap="400">
-            <InlineGrid columns={{ xs: 1, md: 2 }} gap="300">
-              <TextField
-                label={t('platform.modules.search')}
-                type="search"
-                autoComplete="off"
-                value={query}
-                onChange={(value) => show(value, state)}
-              />
-              <Select
-                label={t('platform.modules.filter')}
-                value={state ?? ''}
-                options={[
-                  { value: '', label: t('platform.modules.filter.all') },
-                  ...RELEASE_STATES.map((value) => ({
-                    value,
-                    label: t(`platform.modules.state.${value}`),
-                  })),
-                ]}
-                onChange={(value) => show(query, isReleaseState(value) ? value : null)}
-              />
-            </InlineGrid>
-
-            <div role="status">
-              <Text as="p" tone="subdued" variant="bodySm">
-                {t('platform.modules.count', { shown: shown.length, total: modules.length })}
-              </Text>
-            </div>
-
-            {shown.length === 0 ? (
+      <BlockStack gap="300">
+        <Card padding="0">
+          <IndexFilters
+            tabs={VIEWS.map((view) => ({
+              id: view ?? 'all',
+              content: t(view === null ? 'platform.modules.tab.all' : `platform.modules.state.${view}`),
+              count: filterModules(modules, '', view).length,
+            }))}
+            selected={VIEWS.indexOf(state)}
+            onSelect={(index) => show(query, VIEWS[index] ?? null)}
+            queryValue={query}
+            queryPlaceholder={t('platform.modules.search')}
+            onQueryChange={(value) => show(value, state)}
+          />
+          <IndexTable
+            resourceName={{ singular: t('platform.modules.singular'), plural: t('platform.modules.plural') }}
+            itemCount={shown.length}
+            selectable={false}
+            headings={[
+              { title: t('platform.modules.column.module') },
+              { title: t('platform.module.release') },
+              { title: t('platform.modules.column.reach') },
+              { title: t('platform.module.dependsOn') },
+            ]}
+            emptyState={
               <EmptySearchResult
                 title={t('platform.modules.none')}
                 description={modules.length > 0 ? t('platform.modules.none.help') : undefined}
               />
-            ) : (
-              <ul className="df-oprows" aria-label={t('page.modules')}>
-                {shown.map((module) => (
-                  <li key={module.moduleId}>
-                    <ModuleRow module={module} labels={labels} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </BlockStack>
+            }
+          >
+            {shown.map((module, index) => (
+              <IndexTable.Row
+                key={module.moduleId}
+                id={module.moduleId}
+                position={index}
+                onClick={() => router.push(pageOf(module))}
+              >
+                <IndexTable.Cell asHeader>
+                  <Text as="p" fontWeight="medium">
+                    <Link url={pageOf(module)}>{module.label}</Link>
+                  </Text>
+                  {module.description ? (
+                    <Text as="p" tone="subdued" variant="bodySm">
+                      {module.description}
+                    </Text>
+                  ) : null}
+                </IndexTable.Cell>
+                <IndexTable.Cell>
+                  {module.switchable ? (
+                    <ReleaseStateBadge state={module.releaseState} decided={module.decided} />
+                  ) : (
+                    <Badge>{t('platform.modules.alwaysOn')}</Badge>
+                  )}
+                </IndexTable.Cell>
+                <IndexTable.Cell>
+                  <Text as="p">{reachText(t, module)}</Text>
+                  <OffReason module={module} />
+                </IndexTable.Cell>
+                <IndexTable.Cell>
+                  <Text as="span" tone="subdued">
+                    {module.dependsOn.map((id) => labels.get(id) ?? id).join(', ') || '—'}
+                  </Text>
+                </IndexTable.Cell>
+              </IndexTable.Row>
+            ))}
+          </IndexTable>
         </Card>
+        <div role="status">
+          <Text as="p" tone="subdued" variant="bodySm">
+            {t('platform.modules.count', { shown: shown.length, total: modules.length })}
+          </Text>
+        </div>
       </BlockStack>
     </Page>
   );
 }
 
-function ModuleRow({
-  module,
-  labels,
-}: {
-  readonly module: PlatformModuleStateDto;
-  readonly labels: ReadonlyMap<string, string>;
-}) {
-  const t = useTranslate();
-  const names = (ids: readonly string[]) => ids.map((id) => labels.get(id) ?? id).join(', ');
+/** Why somebody turned it off, under the words that say nobody has it. */
+function OffReason({ module }: { readonly module: PlatformModuleStateDto }) {
   const reason = module.reason ?? module.disabledReason;
-
+  if (module.releaseState !== 'off' || !module.decided || !reason) return null;
   return (
-    <div className="df-oprow">
-      <BlockStack gap="100">
-        <Text as="h2" variant="headingSm">
-          <Link url={`/platform/modules/${encodeURIComponent(module.moduleId)}`}>
-            {module.label}
-          </Link>
-        </Text>
-        {module.description ? (
-          <Text as="p" tone="subdued" variant="bodySm">
-            {module.description}
-          </Text>
-        ) : null}
-        {module.dependsOn.length > 0 ? (
-          <Text as="p" tone="subdued" variant="bodySm">
-            {t('platform.modules.needs', { names: names(module.dependsOn) })}
-          </Text>
-        ) : null}
-        {module.requiredBy.length > 0 ? (
-          <Text as="p" tone="subdued" variant="bodySm">
-            {t('platform.modules.neededBy', { names: names(module.requiredBy) })}
-          </Text>
-        ) : null}
-        {module.releaseState === 'off' && module.decided && reason ? (
-          <Text as="p" tone="critical" variant="bodySm">
-            {t('platform.modules.offBecause', { reason })}
-          </Text>
-        ) : null}
-        {module.switchable ? null : (
-          <Text as="p" tone="subdued" variant="bodySm">
-            {t('platform.modules.fixed')} {reason ?? t('platform.modules.fixed.noReason')}
-          </Text>
-        )}
-      </BlockStack>
-      <InlineStack gap="200">
-        <Text as="span" tone="subdued" variant="bodySm">
-          {reachText(t, module)}
-        </Text>
-        <ReleaseStateBadge state={module.releaseState} decided={module.decided} />
-      </InlineStack>
-    </div>
+    <Text as="p" tone="subdued" variant="bodySm" breakWord>
+      {reason}
+    </Text>
   );
 }
 

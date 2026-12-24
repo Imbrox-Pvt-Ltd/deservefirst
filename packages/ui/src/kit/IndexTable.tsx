@@ -20,14 +20,13 @@
  * Layer: ui.
  */
 
-import { createContext, useContext, type ReactNode } from 'react';
+import { Children, createContext, useContext, type ReactNode } from 'react';
 
-import { color } from '../system/colors';
+import { Icon } from '../components/icons';
 import { useTranslate } from '../i18n/provider';
-import { SPACE, TYPE } from '../system/scales';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
-import { InlineStack } from './Stack';
+import { Menu } from './Menu';
 import { Text } from './Text';
 
 export interface IndexTableHeading {
@@ -96,22 +95,17 @@ interface SelectionContext {
 }
 
 const Selection = createContext<SelectionContext>({ selectable: false });
-
-const cellStyle = {
-  padding: `${SPACE['300']} ${SPACE['400']}`,
-  fontSize: TYPE.bodyMd.fontSize,
-  lineHeight: TYPE.bodyMd.lineHeight,
-  color: color('text'),
-  borderBlockEnd: `1px solid ${color('border')}`,
-  textAlign: 'start' as const,
-  verticalAlign: 'middle' as const,
-};
+/** The names of the columns, and the one a cell stands in. */
+const Titles = createContext<readonly string[]>([]);
+const Title = createContext('');
 
 /**
  * The widest one value may be, so a long title or an address with no spaces
  * wraps instead of pushing the columns after it off the card.
  */
 const VALUE_WIDTH = 240;
+/** The name of the thing has more room than what is said about it. */
+const NAME_WIDTH = 460;
 
 export function IndexTable({
   resourceName,
@@ -134,42 +128,25 @@ export function IndexTable({
   const selectable = selectableProp ?? Boolean(onSelectionChange);
 
   if (itemCount === 0 && emptyState) {
-    return <div style={{ padding: SPACE['1000'] }}>{emptyState}</div>;
+    return <div className="df-list__empty">{emptyState}</div>;
   }
 
   return (
-    <div>
-      {/**
-       * The bulk bar replaces the header row rather than appearing above it, so
-       * the table does not jump down the page the moment somebody ticks a box.
-       */}
+    <div className="df-list">
+      {/* Over the column heads rather than above them, so the rows do not jump
+          down the page the moment somebody ticks a box. */}
       {hasSelection ? (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: SPACE['300'],
-            padding: `${SPACE['200']} ${SPACE['400']}`,
-            background: color('surfaceSelected'),
-            borderBlockEnd: `1px solid ${color('border')}`,
-          }}
-        >
-          <Text as="span" variant="bodyMd" fontWeight="medium">
-            {/**
-              * One and many are different KEYS, not one string with a count in
-              * it. English gets away with "1 selected"; French does not —
-              * `1 sélectionnés` is what a single interpolated template produced
-              * here, and it is wrong in the language, not just unidiomatic.
-              * The same shape `FilesLibrary` already uses for its own count.
-              */}
+        <div className="df-list__bulk">
+          <Text as="span" variant="bodySm" fontWeight="medium">
+            {/* One and many are different KEYS: French has two forms here. */}
             {allSelectedProp
               ? t('list.selected.all', { count: itemCount, plural: resourceName.plural })
               : t(selectedCount === 1 ? 'list.selected.one' : 'list.selected.some', {
                   count: selectedCount,
                 })}
           </Text>
-          <InlineStack gap="200">
-            {[...promotedBulkActions, ...bulkActions].map((action) => (
+          <span className="df-list__bulkwide">
+            {promotedBulkActions.map((action) => (
               <Button
                 key={action.content}
                 size="slim"
@@ -179,30 +156,35 @@ export function IndexTable({
                 {action.content}
               </Button>
             ))}
-          </InlineStack>
+            {bulkActions.length > 0 ? (
+              <Menu label={t('kit.moreActions')} icon="more" iconOnly size="slim" items={bulkActions} />
+            ) : null}
+          </span>
+          {/* On a phone there is room for one button, so all of them are in it. */}
+          {promotedBulkActions.length + bulkActions.length > 0 ? (
+            <span className="df-list__bulknarrow">
+              <Menu label={t('kit.moreActions')} size="slim" align="end" items={[...promotedBulkActions, ...bulkActions]} />
+            </span>
+          ) : null}
         </div>
       ) : null}
 
       <div style={{ overflowX: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <table
+          // Named, because a phone draws the rows as blocks and a table that is not
+          // drawn as one loses its meaning in some browsers.
+          role="table"
+          className={`df-table${selectable ? ' df-table--picks' : ''}`}>
           {/* Announced on arrival, so a screen reader says what the table is
               and how big it is before reading any of it. */}
-          <caption
-            style={{
-              position: 'absolute',
-              width: 1,
-              height: 1,
-              overflow: 'hidden',
-              clip: 'rect(0 0 0 0)',
-            }}
-          >
+          <caption className="df-visually-hidden">
             {total ?? itemCount} {(total ?? String(itemCount)) === '1' ? resourceName.singular : resourceName.plural}
           </caption>
 
-          <thead>
-            <tr>
+          <thead role="rowgroup">
+            <tr role="row">
               {selectable ? (
-                <th scope="col" style={{ ...cellStyle, width: 44 }}>
+                <th scope="col" role="columnheader" className="df-table__pick">
                   <Checkbox
                     /**
                      * A key with the resource name as a VALUE, never a
@@ -245,36 +227,19 @@ export function IndexTable({
                     // By place: a merchant may name two columns alike.
                     key={at}
                     scope="col"
+                    role="columnheader"
                     aria-sort={ariaSort}
-                    style={{
-                      ...cellStyle,
-                      textAlign: heading.alignment === 'end' ? 'end' : 'start',
-                      fontSize: TYPE.bodySm.fontSize,
-                      fontWeight: 600,
-                      color: color('textSecondary'),
-                      whiteSpace: 'nowrap',
-                    }}
+                    style={{ textAlign: heading.alignment === 'end' ? 'end' : 'start' }}
                   >
                     {sortable ? (
                       <button
                         type="button"
                         onClick={heading.onSort}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: SPACE['100'],
-                          border: 0,
-                          padding: 0,
-                          background: 'transparent',
-                          color: 'inherit',
-                          font: 'inherit',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
+                        className="df-table__sort"
                       >
                         {heading.title}
                         {sorted ? (
-                          <span aria-hidden="true">{sorted === 'desc' ? '↓' : '↑'}</span>
+                          <Icon name={sorted === 'desc' ? 'arrow-down' : 'arrow-up'} size={12} />
                         ) : null}
                       </button>
                     ) : (
@@ -286,9 +251,9 @@ export function IndexTable({
             </tr>
           </thead>
 
-          <tbody>
+          <tbody role="rowgroup">
             <Selection.Provider value={{ selectable, onSelectionChange }}>
-              {children}
+              <Titles.Provider value={headings.map((heading) => heading.title)}>{children}</Titles.Provider>
             </Selection.Provider>
           </tbody>
         </table>
@@ -317,21 +282,21 @@ function Row({
   // From the table, so a row can never disagree with the header about how many
   // columns there are.
   const { selectable, onSelectionChange } = useContext(Selection);
+  const titles = useContext(Titles);
   const t = useTranslate();
 
   return (
     <tr
+      role="row"
       // `aria-selected` rather than colour alone, so the state is audible.
       aria-selected={selected || undefined}
       onClick={onClick}
-      style={{
-        background: selected ? color('surfaceSelected') : 'transparent',
-        cursor: onClick ? 'pointer' : 'default',
-      }}
+      className={onClick ? 'df-table__opens' : undefined}
     >
       {selectable ? (
         <td
-          style={{ ...cellStyle, width: 44 }}
+          role="cell"
+          className="df-table__pick"
           // The checkbox is its own control; clicking it must not also trigger
           // the row's navigation.
           onClick={(event) => event.stopPropagation()}
@@ -352,7 +317,7 @@ function Row({
           />
         </td>
       ) : null}
-      {children}
+      {Children.map(Children.toArray(children), (cell, at) => <Title.Provider value={titles[at] ?? ''}>{cell}</Title.Provider>)}
     </tr>
   );
 }
@@ -365,11 +330,12 @@ export interface IndexTableCellProps {
 }
 
 function Cell({ alignment, asHeader, children }: IndexTableCellProps) {
+  const title = useContext(Title);
   const atEnd = alignment === 'end';
-  const style = { ...cellStyle, textAlign: atEnd ? ('end' as const) : ('start' as const) };
+  const style = { textAlign: atEnd ? ('end' as const) : ('start' as const) };
   // On an element inside the cell: a table cell does not have to obey max-width.
   const value = (
-    <div style={{ maxWidth: VALUE_WIDTH, overflowWrap: 'break-word', marginInlineStart: atEnd ? 'auto' : undefined }}>
+    <div className="df-table__value" style={{ maxWidth: asHeader ? NAME_WIDTH : VALUE_WIDTH, overflowWrap: 'break-word', marginInlineStart: atEnd ? 'auto' : undefined }}>
       {children}
     </div>
   );
@@ -377,11 +343,15 @@ function Cell({ alignment, asHeader, children }: IndexTableCellProps) {
   // `scope="row"` makes a screen reader repeat the product's name as you move
   // across its row, instead of reading bare values with no subject.
   return asHeader ? (
-    <th scope="row" style={{ ...style, fontWeight: 500 }}>
+    <th scope="row" role="rowheader" style={style}>
       {value}
     </th>
   ) : (
-    <td style={style}>{value}</td>
+    <td role="cell" style={style}>
+      {/* The column's heading already names it for a screen reader. */}
+      {title ? <span className="df-table__name" aria-hidden="true">{title}</span> : null}
+      {value}
+    </td>
   );
 }
 

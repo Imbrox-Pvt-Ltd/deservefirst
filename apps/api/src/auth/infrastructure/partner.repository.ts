@@ -9,9 +9,17 @@
  * Layer: infrastructure.
  */
 
-import type { OrganizationId, PartnerId, StoreId, UserId } from '@deservefirst/contracts';
+import {
+  PARTNER_PROFILE_FIELDS,
+  type OrganizationId,
+  type PartnerId,
+  type PartnerProfile,
+  type StoreId,
+  type UserId,
+} from '@deservefirst/contracts';
 
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
+import { snakeCase } from '../../core/entity-toolkit/column-mapping';
 import type { Allowed } from '../../core/lasting-access';
 import { asOwned, type Partner, type PartnerStaff, type PartnerStoreLink } from '../domain/partner';
 
@@ -59,6 +67,16 @@ function toPartner(row: PartnerRow): Partner {
     version: Number(row.version),
   };
 }
+
+const PROFILE_COLUMNS = PARTNER_PROFILE_FIELDS.map((field) => [field, snakeCase(field)] as const);
+
+const profileValues = (profile: Partial<PartnerProfile>): Record<string, string | null> =>
+  Object.fromEntries(
+    PROFILE_COLUMNS.filter(([field]) => profile[field] !== undefined).map(([field, column]) => [
+      column,
+      profile[field] ?? null,
+    ]),
+  );
 
 function toStaff(row: StaffRow): PartnerStaff {
   return {
@@ -155,7 +173,7 @@ export class SqlPartnerRepository {
     return row ? toPartner(row) : null;
   }
 
-  async insert(partner: Partner): Promise<void> {
+  async insert(partner: Partner, profile: Partial<PartnerProfile> = {}, agreedAt: Date | null = null): Promise<void> {
     await this.query.table('partners', { scope: 'none' }).insert([
       {
         id: partner.id,
@@ -165,8 +183,28 @@ export class SqlPartnerRepository {
         payout_currency: partner.payoutCurrency,
         website_url: partner.websiteUrl,
         version: partner.version,
+        ...profileValues(profile),
+        agreed_at: agreedAt,
       },
     ]);
+  }
+
+  /**
+   * What the organization says about itself, read by itself. It holds a person's
+   * contact, so no other read of a partner carries it along by accident.
+   */
+  async profileOf(id: PartnerId): Promise<{ profile: PartnerProfile; agreedAt: Date | null } | null> {
+    const row = await this.query
+      .table<Record<string, unknown> & { agreed_at: Date | null }>('partners', { scope: 'none' })
+      .select(...PROFILE_COLUMNS.map(([, column]) => column), 'agreed_at')
+      .where('id', id)
+      .whereNull('deleted_at')
+      .first();
+    if (!row) return null;
+    const profile = Object.fromEntries(
+      PROFILE_COLUMNS.map(([field, column]) => [field, (row[column] as string | null) ?? null]),
+    ) as unknown as PartnerProfile;
+    return { profile, agreedAt: row.agreed_at ?? null };
   }
 
   /**
@@ -176,7 +214,7 @@ export class SqlPartnerRepository {
    * count rather than re-reading the version is the only way that is honest
    * under concurrency: a re-read can see the winner's value and conclude it won.
    */
-  async update(partner: Partner): Promise<boolean> {
+  async update(partner: Partner, profile: Partial<PartnerProfile> = {}): Promise<boolean> {
     const affected = await this.query
       .table('partners', { scope: 'none' })
       .where('id', partner.id)
@@ -189,6 +227,7 @@ export class SqlPartnerRepository {
         payout_currency: partner.payoutCurrency,
         website_url: partner.websiteUrl,
         owner_user_id: partner.ownerUserId,
+        ...profileValues(profile),
         version: add(col('version'), 1),
       });
     return affected > 0;

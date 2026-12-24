@@ -12,9 +12,19 @@
 
 import { randomUUID } from 'node:crypto';
 
-import type { OrganizationId, PartnerId, StoreId, UserId } from '@deservefirst/contracts';
+import {
+  cleanPartnerProfile,
+  EMPTY_PARTNER_PROFILE,
+  partnerProfileProblem,
+  type OrganizationId,
+  type PartnerId,
+  type PartnerProfile,
+  type StoreId,
+  type UserId,
+} from '@deservefirst/contracts';
 
 import { IdentityRuleError } from '../domain/identity';
+import { AuthRuleError } from '../domain/refusal';
 import {
   afterTransfer,
   assertCanRemoveStaff,
@@ -57,6 +67,11 @@ export class PartnerAccessError extends Error {
     super(detail);
     this.name = 'PartnerAccessError';
   }
+}
+
+function assertProfileValid(profile: PartnerProfile): void {
+  const problem = partnerProfileProblem(profile);
+  if (problem) throw new AuthRuleError(problem.field, problem.detail, problem.reason, problem.params);
 }
 
 export interface PartnerServicePorts {
@@ -152,6 +167,10 @@ export class PartnerService {
     name: string;
     payoutCurrency?: string | null;
     websiteUrl?: string | null;
+    /** As it was sent; checked here. */
+    profile?: Readonly<Record<string, unknown>>;
+    /** Whether this person ticked the agreement. When is ours to say. */
+    agreed?: boolean;
   }): Promise<Partner> {
     const partner: Partner = {
       id: randomUUID() as PartnerId,
@@ -163,8 +182,10 @@ export class PartnerService {
       version: 1,
     };
     assertPartnerValid(partner);
+    const profile = { ...EMPTY_PARTNER_PROFILE, ...cleanPartnerProfile(input.profile ?? {}) };
+    assertProfileValid(profile);
 
-    await this.ports.partners.insert(partner);
+    await this.ports.partners.insert(partner, profile, input.agreed === true ? this.now() : null);
     // The owner's seat is created in the same call, never left to a later step:
     // a partner whose owner is not staff is a partner nobody can administer.
     await this.ports.partners.insertStaff(partner.id, {
@@ -186,6 +207,19 @@ export class PartnerService {
     const partner = await this.ports.partners.findById(partnerId);
     if (!partner) throw new PartnerAccessError('You do not have access to this partner.');
     return partner;
+  }
+
+  /**
+   * What the organization says about itself, for a seat that may change its
+   * settings. Any other seat gets null: it is somebody's address and telephone.
+   */
+  async profile(
+    partnerId: PartnerId,
+    actingUserId: UserId,
+  ): Promise<{ profile: PartnerProfile; agreedAt: Date | null } | null> {
+    const member = await this.seat(partnerId, actingUserId);
+    if (!ROLE_GRANTS[member.role].includes('partner.manage')) return null;
+    return this.ports.partners.profileOf(partnerId);
   }
 
   /**
@@ -227,7 +261,13 @@ export class PartnerService {
   async update(
     partnerId: PartnerId,
     actingUserId: UserId,
-    changes: { name?: string; payoutCurrency?: string | null; websiteUrl?: string | null; version: number },
+    changes: {
+      name?: string;
+      payoutCurrency?: string | null;
+      websiteUrl?: string | null;
+      profile?: Readonly<Record<string, unknown>>;
+      version: number;
+    },
   ): Promise<Partner> {
     const member = await this.seat(partnerId, actingUserId);
     this.assertCan(member, 'partner.manage');
@@ -245,7 +285,14 @@ export class PartnerService {
     };
     assertPartnerValid(next);
 
-    if (!(await this.ports.partners.update(next))) {
+    const profile = cleanPartnerProfile(changes.profile ?? {});
+    if (Object.keys(profile).length > 0) {
+      const kept = await this.ports.partners.profileOf(partnerId);
+      // Together with what is kept: a region is right or wrong by its country.
+      assertProfileValid({ ...(kept?.profile ?? EMPTY_PARTNER_PROFILE), ...profile });
+    }
+
+    if (!(await this.ports.partners.update(next, profile))) {
       throw new PartnerConflictError('This partner changed since you loaded it. Reload and retry.');
     }
     return { ...next, version: next.version + 1 };
