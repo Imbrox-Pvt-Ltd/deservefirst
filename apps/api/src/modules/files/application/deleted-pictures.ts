@@ -16,6 +16,8 @@ const FRAMES_DEEP = 3;
 const TAG_MAX = 2000;
 const NAMING = /<(?:img|meta)\s[^<>]*>/g;
 const SHARING = /\b(?:property|name)="(?:og|twitter):image(?::[a-z_]+)?"/;
+/** What a search engine is told the picture of a post is. */
+const DESCRIBED = /,"image":"([^"<>]*)"/g;
 const FILE = /\/files\/([A-Za-z0-9_-]+)\/files\/([0-9a-f-]{36})-/;
 
 /** The opening tag that ends at `end`, if it only frames what follows it. */
@@ -41,13 +43,16 @@ const spaceAfter = (html: string, at: number): number => {
 
 export function withoutDeletedPictures(html: string, storeId: string, deleted: ReadonlySet<string>): string {
   if (deleted.size === 0) return html;
+  const isGone = (address = ''): boolean => {
+    const named = FILE.exec(address);
+    return named !== null && named[1] === storeId && deleted.has(named[2]!);
+  };
   let out = '';
   let done = 0;
   for (const match of html.matchAll(NAMING)) {
     const [tag] = match;
     const picture = tag.startsWith('<img');
-    const named = FILE.exec((picture ? /\ssrc="([^"]*)"/ : /\scontent="([^"]*)"/).exec(tag)?.[1] ?? '');
-    if (!named || named[1] !== storeId || !deleted.has(named[2]!)) continue;
+    if (!isGone((picture ? /\ssrc="([^"]*)"/ : /\scontent="([^"]*)"/).exec(tag)?.[1])) continue;
     if (!picture && !SHARING.test(tag)) continue;
 
     let from = match.index;
@@ -62,5 +67,5 @@ export function withoutDeletedPictures(html: string, storeId: string, deleted: R
     out += html.slice(done, from);
     done = to;
   }
-  return out + html.slice(done);
+  return (out + html.slice(done)).replace(DESCRIBED, (told, address: string) => (isGone(address) ? '' : told));
 }

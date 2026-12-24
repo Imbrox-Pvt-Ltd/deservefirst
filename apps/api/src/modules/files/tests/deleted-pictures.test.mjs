@@ -26,6 +26,12 @@ test('a cover goes with the link around it, and is not offered for sharing', () 
   assert.equal(seen(`<meta property="og:image" content="${at(GONE)}"><meta name="description" content="${at(GONE)}">`), `<meta name="description" content="${at(GONE)}">`);
 });
 
+test('nor is a search engine told of it', () => {
+  const told = (id) => `<script type="application/ld+json">{"headline":"T","image":"${at(id)}","datePublished":"x"}</script>`;
+  assert.equal(seen(told(GONE)), '<script type="application/ld+json">{"headline":"T","datePublished":"x"}</script>');
+  assert.equal(seen(told(HERE)), told(HERE));
+});
+
 test('nothing else is touched', () => {
   for (const html of [
     `<p><img src="${at(HERE)}"></p>`, `<p><img src="${at(GONE, 's2')}"></p>`,

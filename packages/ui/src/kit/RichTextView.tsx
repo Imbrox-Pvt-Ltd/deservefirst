@@ -8,9 +8,10 @@
  * Layer: ui/kit.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import { useTranslate } from '../i18n/provider';
+import { useMissingPictures } from './rich-text/missing-pictures';
 import { toEditable } from './rich-text/serialise';
 
 export interface RichTextViewProps {
@@ -21,7 +22,11 @@ export interface RichTextViewProps {
 
 export function RichTextView({ label, html }: RichTextViewProps) {
   const t = useTranslate();
+  const id = useId();
   const surface = useRef<HTMLDivElement>(null);
+  const { styles: missing } = useMissingPictures(surface, id, [
+    t('richtext.image.missing'), t('richtext.image.missing.readers'),
+  ]);
 
   useEffect(() => {
     const root = surface.current;
@@ -33,13 +38,17 @@ export function RichTextView({ label, html }: RichTextViewProps) {
   }, [html, t]);
 
   return (
-    <div
-      ref={surface}
-      role="region"
-      aria-label={label}
-      tabIndex={0}
-      dir="auto"
-      className="df-rte__surface df-rte__surface--read"
-    />
+    <>
+      {missing ? <style>{missing}</style> : null}
+      <div
+        ref={surface}
+        id={id}
+        role="region"
+        aria-label={label}
+        tabIndex={0}
+        dir="auto"
+        className="df-rte__surface df-rte__surface--read"
+      />
+    </>
   );
 }
