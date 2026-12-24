@@ -299,6 +299,8 @@ export interface StorefrontRequestInput {
   readonly path: string;
   readonly query: string;
   readonly method: string;
+  /** Fires when whoever asked has left. Their page then gives up its place in the queue. */
+  readonly gone?: AbortSignal;
   /** True when the theme editor is previewing. */
   readonly designMode?: boolean;
   /** Parsed form body, for a POST. First value wins. */
