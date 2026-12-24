@@ -27,6 +27,7 @@ import { SectionIcon } from './section-icon';
 import { StoreMenu, type FrameStore } from './StoreMenu';
 import { StreamedContent } from './StreamedContent';
 import { WindowPlaceContext } from './window-title';
+import { CONTENT_ID, SkipLink } from './SkipLink';
 import { useMenu } from './use-menu';
 import { ToastHost } from '../kit/Toast';
 import { useTranslate } from '../i18n/provider';
@@ -253,6 +254,7 @@ export function AdminFrame({
 
   return (
     <div className={folded ? 'df-shell df-shell--folded' : 'df-shell'}>
+      <SkipLink />
       <ToastHost />
       {searching ? (
         <SearchDialog
@@ -492,7 +494,7 @@ export function AdminFrame({
           {tip ? <span className="df-nav__tip" aria-hidden="true" style={{ insetBlockStart: tip.top }}>{tip.words}</span> : null}
         </nav>
 
-        <main className="df-main">
+        <main className="df-main" id={CONTENT_ID} tabIndex={-1}>
           {pathname === storeRoot ? (
             <div className="df-phonehead">
               {storeMenu(true)}

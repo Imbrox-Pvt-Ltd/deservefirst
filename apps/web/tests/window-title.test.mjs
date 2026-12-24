@@ -15,8 +15,8 @@ const { useWindowTitle, WindowPlaceContext } = source('../../packages/ui/src/com
 test('store, screen and brand, also when the title is changed behind it', async () => {
   let changed;
   globalThis.MutationObserver = class {
-    constructor(run) { changed = run; }
-    observe() {}
+    constructor(run) { this.run = run; }
+    observe() { changed = this.run; }
     disconnect() { changed = null; }
   };
   const Screen = ({ title }) => {
