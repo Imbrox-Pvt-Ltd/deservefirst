@@ -83,7 +83,7 @@ about ..." line. VERIFIED [index].
 |---|---|---|
 | L1 | Views as tabs above the rows, "+" to add one, search and filter together behind one button pair, sort in its own button | VERIFIED [list-views]; VERIFIED-CAPTURE |
 | L2 | A newer layout exists on some lists: one search bar with filters as tags, a view menu instead of tabs, and Save > Update view / Save as new view. The help page describes both and does not say which lists have which | VERIFIED [list-views]. **Decision: tabs for all our lists**; do not mix |
-| L3 | A click on the selected own view opens Rename view, Duplicate view, Delete view; built-in views cannot be changed | VERIFIED [list-views]. We have no own views: no "+" and no menu until it works |
+| L3 | A click on the selected own view opens Rename view, Duplicate view, Delete view; built-in views cannot be changed | VERIFIED [list-views]. Dialogs: "Create new view" (name, "Create view"), "Rename view" ("Save"), "Duplicate view" ("Create view", keeps search and filters), "Delete view?" ("Delete view"). The order of rows is not kept in a view. Being built (D2); no "+" and no menu until it works |
 | L4 | 50 rows a page; a click on a column name sorts and turns the order round | VERIFIED [list-views] |
 | L5 | The whole row opens the record, the checkbox only selects. With a selection, the bulk actions take the place of the column heads, lowest ones move to "..." ; none of them is a primary button | VERIFIED [table]; place VERIFIED-CAPTURE (older look) |
 | L6 | Selection is cleared after an action, a new search or filter | VERIFIED [table] [index] |
@@ -108,7 +108,7 @@ VERIFIED [empty-state]. SC's own product list shows a full-page welcome instead 
 
 **5.6 Save bar.** Floating near-black pill, **top centre**, about 36 px high, over the header row: "Unsaved changes",
 Discard (dark grey pill), Save (white pill). Shown only while something is unsaved. VERIFIED-PICTURE [save-bar] [blog-new-look].
-Leaving with unsaved text asks first: VERIFIED [save-bar] in purpose, wording UNVERIFIED. An error keeps the bar, and the text.
+Leaving with unsaved text: D6. An error keeps the bar, and the text.
 
 **5.7 Toast.** At the **top** on the web, short, by itself for 5 to 11 seconds, waits while pointed at or focused; may carry
 one action. VERIFIED [toast]. Success only; an error the person must act on is a banner or stands at the field.
@@ -160,10 +160,13 @@ Words. Where our word and SC's differ and both are in this table, use SC's label
 | # | Question | Decision |
 |---|---|---|
 | D1 | Menu items that lead to a deleted page or post | Kept and marked, not deleted. Known difference, put to the owner |
-| D2 | Own saved views, folders in Files, code editor, app embeds | Not in this round. No control is shown for them |
+| D2 | Own saved views on all lists; folders in Files | Being built on `ui/api-lists` (migrations 0043, 0044), folders only as far as they can be verified. Shell (tabs) and pages (files) leave room and show the controls only when they work |
+| D2b | Theme code editor, app embeds | Not in this round. No control is shown for them |
 | D3 | Preferences sections without an effect behind them | Not shown |
 | D4 | Card headings | Through the kit (`title` of Card, sections of DetailScreen), never by hand |
 | D5 | Partner frame | Stays as captured |
+| D6 | Leaving with unsaved text | SC keeps the person on the page and shakes the save bar (VERIFIED [save-bar]). Ours asks and lets them leave without saving. Ours stays: tested, and it offers more |
+| D7 | Marks of recognition | Colours, icons, logo, art and texts are ours. A detail that serves only as the reference's recognisable mark is not imitated |
 
 [cl-new-look]: https://changelog.shopify.com/posts/see-the-shopify-admin-s-new-look
 [blog-new-look]: https://www.shopify.com/blog/admin-new-look
