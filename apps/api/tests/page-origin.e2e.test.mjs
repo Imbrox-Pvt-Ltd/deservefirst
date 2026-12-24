@@ -1,0 +1,88 @@
+/**
+ * apps/api · tests/page-origin.e2e.test.mjs
+ * What a visitor sends as Host or scheme is in no page that others read.
+ *
+ * A kept page is one for every port and scheme of the store. Its stylesheet used
+ * to be named by whoever asked first, so one odd request took the styling from
+ * everybody after it for a minute.
+ * Layer: tests.
+ */
+
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { after, before, test } from 'node:test';
+
+import { askerOf, merchantOf } from './hostile-theme.mjs';
+import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { dropWorktreeDatabase } from './stack.mjs';
+
+const SUFFIX = '_origin';
+const SHOP = 'acme-us.localhost';
+const ODD = /4444|evil\.example/;
+const skip = !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`;
+
+let api;
+let owner;
+
+before(async () => {
+  if (skip) return;
+  api = await startOwnApi(SUFFIX, { TRUSTED_PROXIES: '10.0.0.1' });
+  owner = await merchantOf(askerOf(api), { storeId: 'seed-store-us' });
+  const ok = async (method, path, body) => {
+    const answer = await owner.admin(method, path, body);
+    assert.ok(answer.status < 300, `${method} ${path}: ${answer.text.slice(0, 400)}`);
+    return answer.data;
+  };
+  await owner.wear({
+    'layout/theme.liquid': (source) => source.replace('</head>', `
+      <meta property="og:image" content="{{ 'theme.css' | asset_url }}">
+      <script type="application/ld+json">{"@type":"Thing","image":"{{ 'theme.css' | asset_url }}"}</script>
+      <meta name="host" content="{{ request.host }}"></head>`),
+  });
+  await ok('PATCH', '/auth/store-profile', { locales: ['en-US', 'fr-FR'] });
+  const blog = await ok('POST', '/content/blogs', { title: 'Origin', handle: 'origin' });
+  await ok('POST', '/content/blog_posts', { title: 'Post', handle: 'post', blogId: blog.id, body: '<p>Text</p>', status: 'published' });
+  await ok('POST', '/storefront/url-redirects', { from: '/moved', to: '/blogs/origin' });
+});
+after(async () => {
+  await api?.stop();
+  if (!skip) await dropWorktreeDatabase(SUFFIX);
+});
+
+const get = (path, headers = {}) =>
+  new Promise((done, failed) => {
+    http.get({ host: '127.0.0.1', port: api.port, path, headers: { host: `${SHOP}:${api.port}`, ...headers } }, (answer) => {
+      const parts = [];
+      answer.on('data', (part) => parts.push(part));
+      answer.on('end', () => done({ status: answer.statusCode, headers: answer.headers, body: Buffer.concat(parts).toString() }));
+    }).on('error', failed);
+  });
+/** Everything a caller can say about where they are, none of it from a proxy we trust. */
+const odd = { host: `${SHOP}:4444`, 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'https', forwarded: 'host=evil.example;proto=https' };
+
+test('the first caller’s port and scheme are nowhere in the page the next one is given', { skip }, async () => {
+  for (const path of ['/', '/blogs/origin', '/fr-fr/blogs/origin/post', '/blogs/origin?page=9']) {
+    const first = await get(path, odd);
+    const next = await get(path);
+    assert.equal(next.headers['x-cache'], 'hit', path);
+    for (const { status, headers, body } of [first, next]) {
+      assert.equal(status, 200);
+      assert.doesNotMatch(JSON.stringify(headers) + body, ODD, path);
+      const sheet = /<link[^>]*rel="stylesheet"[^>]*href="([^"]*)"/.exec(body)[1];
+      assert.match(sheet, /^\/assets\/theme\.css/);
+      assert.equal((await get(sheet.replaceAll('&amp;', '&'))).status, 200);
+      // Read outside the page, so named in full, and by the store's own address.
+      const own = new URL(/<link rel="canonical" href="([^"]*)"/.exec(body)[1]).origin;
+      assert.ok(body.includes(`property="og:image" content="${own}/assets/theme.css`));
+      assert.ok(body.includes(`"image":"${own}/assets/theme.css`));
+      assert.equal(/name="host" content="([^"]*)"/.exec(body)[1], new URL(own).host);
+    }
+  }
+});
+
+test('nor in a feed, the sitemap, robots.txt, a redirect or a page that is not there', { skip }, async () => {
+  for (const path of ['/blogs/origin.atom', '/sitemap.xml', '/sitemap_article_1.xml', '/robots.txt', '/moved', '/fr-fr/moved', '/favicon.ico', '/nowhere', '/search?q=post']) {
+    const { headers, body } = await get(path, odd);
+    assert.doesNotMatch(JSON.stringify(headers) + body, ODD, path);
+  }
+});

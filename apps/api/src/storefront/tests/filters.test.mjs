@@ -192,6 +192,13 @@ test('image_url encodes the transformation as query parameters', async () => {
   );
 });
 
+test('an address made by one filter is not given a second base by the next', async () => {
+  const here = createThemeEngine(defaultContext({ assetBaseUrl: '/assets', cdnBaseUrl: '/files' }));
+  assert.equal((await here.render(`{{ 'a.jpg' | asset_url | image_url: width: 40 }}`)).trim(), '/assets/a.jpg?width=40');
+  assert.equal((await here.render(`{{ 'a.jpg' | file_url | image_url }}`)).trim(), '/files/a.jpg');
+  assert.equal((await here.render(`{{ 'shop/a.jpg' | image_url }}`)).trim(), '/files/shop/a.jpg');
+});
+
 test('image_url refuses a parameter it does not know', async () => {
   // `quality` is not on the allow-list, so it does not reach the image service.
   const out = await render(`{{ 'a.jpg' | image_url: width: 200, quality: 5 }}`);

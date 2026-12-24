@@ -184,6 +184,7 @@ import {
   renderStoreNotFoundPage,
   SharedDrawings,
   withTitleFallback,
+  withWholeAddresses,
   type Drawing,
 } from '../application';
 import {
@@ -329,17 +330,6 @@ export interface StorefrontRequestInput {
    * answers — a header is a preference, and a shop's URL is a decision.
    */
   readonly acceptLanguage?: string | null;
-  /**
-   * The scheme this request arrived on.
-   *
-   * Assets and images used to be built as `https://` plus the shop's domain
-   * regardless — which is correct in production and unreachable anywhere else.
-   * Locally every stylesheet, script and font resolved to a host that was not
-   * listening, so the storefront rendered as unstyled text and the theme
-   * editor's preview looked broken rather than plain. Defaulted to `https`, so
-   * a caller that does not know still gets the production answer.
-   */
-  readonly scheme?: 'http' | 'https';
   /** Whoever is asking, for the rate limit. */
   readonly clientIp?: string;
   /** What they are asking with. Kept with a comment, for moderation. */
@@ -2397,17 +2387,6 @@ export class StorefrontHandler {
      */
     const nonce = this.options.csp?.enabled ? issuedNonce() : null;
 
-    /**
-     * Where this page's own files live: the host the visitor is actually on.
-     *
-     * NOT the shop's canonical domain. A store reachable on more than one host
-     * — a platform subdomain and a connected domain, or localhost in
-     * development — must serve its stylesheets from whichever one the browser
-     * used, or every asset is a cross-origin request to a host that may not
-     * answer. The canonical URL below is a different thing and stays canonical.
-     */
-    const publicOrigin = originOf(input, shop.domain);
-
     // Replaced once it is known what the page says about itself.
     let listShown = (_within: boolean): void => undefined;
     const engineContext: RenderContext = defaultContext({
@@ -2415,7 +2394,7 @@ export class StorefrontHandler {
       currency: shop.currency as never,
       locale,
       timeZone: shop.timeZone,
-      ...assetBases(publicOrigin),
+      ...OWN_FILES,
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       // The THEME's own wording, in the same language as the shop's
       // (**B52-005**) — `t` filters resolved from `locales/fr.json` when there
@@ -2513,7 +2492,7 @@ export class StorefrontHandler {
       currency: shop.currency,
       timeZone: shop.timeZone,
       locale,
-      baseUrl: publicOrigin,
+      baseUrl: `https://${shop.domain}`,
       /**
        * Every URL a drop builds keeps the language (**B52-005**).
        *
@@ -2805,14 +2784,8 @@ export class StorefrontHandler {
           ? {
               [cspHeaderName(!this.options.csp?.enforce)]: buildCsp({
                 nonce,
-                /**
-                 * The origin the page's own assets were WRITTEN with, above.
-                 * Naming the canonical domain here instead allowed a policy
-                 * that forbade the very stylesheets the same render emitted —
-                 * report-only, so it complained on every load and blocked
-                 * nothing, which is the worst of both.
-                 */
-                assetHosts: [publicOrigin],
+                // The page's own files are on its own host, which the policy always allows.
+                assetHosts: [],
                 fileHosts: this.options.csp?.fileHosts,
                 frameAncestors: this.options.frameAncestors,
                 // Whether this is measured or enforced is said ONCE, in
@@ -2831,7 +2804,7 @@ export class StorefrontHandler {
        */
       body: explainRefusedLookups(
         this.withHead(
-          withTitleFallback(page.html, String(scope.page_title ?? shop.name), shop.name),
+          withTitleFallback(withWholeAddresses(page.html, `https://${shop.domain}`), String(scope.page_title ?? shop.name), shop.name),
           { found, match, scope, canonicalUrl, shop, prefix, locale },
         ),
         budget.refused(),
@@ -3321,7 +3294,8 @@ export class StorefrontHandler {
       request: requestDrop(
         {
           path: input.path,
-          host: input.host,
+          // One of the store's own, for every reader of a kept page.
+          host: shop.domain,
           origin: `https://${shop.domain}`,
           pageType: match.pageType,
           // The language this page is being read in (**B52-005**), which is
@@ -4008,9 +3982,6 @@ export class StorefrontHandler {
     const data = translatedData(store.data, locale, languages.defaultLocale);
 
     const products = await data.recommendedProducts(productId, limit);
-    // The same rule as a full render: this section is injected into a page the
-    // visitor is already on, so its images must come from that same host.
-    const recommendationOrigin = originOf(input, shop.domain);
 
     const drops = createDropContext({
       onMissingProperty: DROP_AUDIT,
@@ -4019,7 +3990,7 @@ export class StorefrontHandler {
       currency: shop.currency,
       timeZone: shop.timeZone,
       locale,
-      baseUrl: recommendationOrigin,
+      baseUrl: `https://${shop.domain}`,
       // The cards link somewhere: without the prefix every recommendation on a
       // French page walks the shopper back into English.
       rootPath: route?.prefix ?? '',
@@ -4030,7 +4001,7 @@ export class StorefrontHandler {
       currency: shop.currency as never,
       locale,
       timeZone: shop.timeZone,
-      ...assetBases(recommendationOrigin),
+      ...OWN_FILES,
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       rootPath: route?.prefix ?? '',
       translations: await this.translationsFor(store, locale),
@@ -4112,7 +4083,7 @@ export class StorefrontHandler {
       currency: shop.currency,
       timeZone: shop.timeZone,
       locale,
-      baseUrl: originOf(input, shop.domain),
+      baseUrl: `https://${shop.domain}`,
       rootPath: route?.prefix ?? '',
       load: loadersFor(data),
     });
@@ -4121,7 +4092,7 @@ export class StorefrontHandler {
       currency: shop.currency as never,
       locale,
       timeZone: shop.timeZone,
-      ...assetBases(originOf(input, shop.domain)),
+      ...OWN_FILES,
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       rootPath: route?.prefix ?? '',
       translations: await this.translationsFor(store, locale),
@@ -4220,7 +4191,7 @@ export class StorefrontHandler {
       currency: shop.currency,
       timeZone: shop.timeZone,
       locale,
-      baseUrl: originOf(input, shop.domain),
+      baseUrl: `https://${shop.domain}`,
       rootPath: route?.prefix ?? '',
       load: loadersFor(data),
     });
@@ -4229,7 +4200,7 @@ export class StorefrontHandler {
       currency: shop.currency as never,
       locale,
       timeZone: shop.timeZone,
-      ...assetBases(originOf(input, shop.domain)),
+      ...OWN_FILES,
       assetVersion: store.preview?.assetVersion ?? store.themeVersion ?? undefined,
       rootPath: route?.prefix ?? '',
       translations: await this.translationsFor(store, locale),
@@ -4980,8 +4951,7 @@ export class StorefrontHandler {
    */
   private async favicon(store: ResolvedStore, input: StorefrontRequestInput): Promise<StorefrontResponse> {
     const { favicon } = await this.settingsFor(store);
-    const origin = originOf(input, (await store.data.shop()).domain);
-    const location = asSent(imageUrl(assetBases(origin).cdnBaseUrl, favicon, { width: 96 }));
+    const location = asSent(imageUrl(OWN_FILES.cdnBaseUrl, favicon, { width: 96 }));
     return {
       status: location === '' ? 204 : 302,
       headers: {
@@ -5168,42 +5138,17 @@ function withHeader(
  * `shop.test` resolve to one store rather than to none.
  */
 /**
- * The three base URLs every render needs, from one origin.
+ * Where a page's own files are: on whatever host, port and scheme the page is.
  *
- * A helper rather than three lines repeated at each entry point, because they
- * WERE three repeated lines and only one of the four got fixed: a full page
- * render served its assets from the right host while the section, variant and
- * predictive-search renders — which return fragments injected into that same
- * page — still pointed at a host that did not answer.
+ * Written without them, because a kept page is read by everybody. They used to
+ * come from the request, so one visitor with another port in `Host`, or one over
+ * plain http, left every reader after them without a stylesheet.
  */
-function assetBases(origin: string): {
-  assetBaseUrl: string;
-  cdnBaseUrl: string;
-  platformAssetBaseUrl: string;
-} {
-  return {
-    assetBaseUrl: `${origin}/assets`,
-    cdnBaseUrl: `${origin}/files`,
-    platformAssetBaseUrl: `${origin}/platform`,
-  };
-}
-
-/**
- * The origin a page's own files should be requested from.
- *
- * The request's host, with its port kept — dropping it produced
- * `https://demo.localhost/assets/theme.css` in development, which is a
- * different port from the one serving the page and refuses every connection.
- * Falls back to the shop's canonical domain when there is no host to read.
- */
-function originOf(
-  input: { readonly host?: string; readonly scheme?: 'http' | 'https' },
-  canonicalDomain: string,
-): string {
-  const scheme = input.scheme ?? 'https';
-  const host = String(input.host ?? '').split(',')[0]!.trim().toLowerCase();
-  return host === '' ? `https://${canonicalDomain}` : `${scheme}://${host}`;
-}
+const OWN_FILES = {
+  assetBaseUrl: '/assets',
+  cdnBaseUrl: '/files',
+  platformAssetBaseUrl: '/platform',
+} as const;
 
 /**
  * The languages a store publishes in, from the shop row (**B52-005**).

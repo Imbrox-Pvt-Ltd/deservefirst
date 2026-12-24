@@ -816,14 +816,6 @@ async function start(): Promise<void> {
        */
       acceptLanguage: (request.headers['accept-language'] as string | undefined) ?? null,
       /**
-       * The scheme the page's own assets are requested on.
-       *
-       * `protocol` honours `x-forwarded-proto` from a trusted proxy — without
-       * it a TLS-terminated request would be told its own stylesheets live on
-       * `http`.
-       */
-      scheme: request.protocol === 'https' ? 'https' : 'http',
-      /**
        * The theme editor's preview says so in its own URL.
        *
        * The editor has been sending `design_mode=1` since the preview started

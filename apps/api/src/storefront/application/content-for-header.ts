@@ -145,6 +145,20 @@ export function withTitleFallback(html: string, title: string, shopName: string)
 }
 
 /**
+ * Our own files named in full where they are read outside the page.
+ *
+ * A browser finds `/files/x.jpg` by itself. Whoever makes a card for a shared
+ * link, or reads the structured data, has only the text.
+ */
+export function withWholeAddresses(html: string, origin: string): string {
+  // slow-pattern: a page we rendered, at most LARGEST_PAGE, on a render thread that is stopped when it takes too long.
+  return html.replace(/<meta\b[^>]*>|<script\b[^>]*application\/ld\+json[^>]*>[\s\S]*?<\/script>/gi, (part) =>
+    // slow-pattern: one tag of that page.
+    part.replace(/(["'])(\\?\/(?:assets|files|platform)\\?\/)/g, (_all, quote: string, path: string) =>
+      `${quote}${origin}${path}`));
+}
+
+/**
  * Trims a description to what a search result will actually show.
  *
  * Unused while the platform emits no description of its own, and kept because

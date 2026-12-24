@@ -58,7 +58,7 @@ after(async () => {
 
 const get = (platform, path) => {
   const [pathname, query = ''] = path.split('?');
-  return platform.storefront.handle({ host: HOST, path: pathname, query, method: 'GET', scheme: 'http' });
+  return platform.storefront.handle({ host: HOST, path: pathname, query, method: 'GET' });
 };
 
 describe('a platform with no commerce modules', () => {
