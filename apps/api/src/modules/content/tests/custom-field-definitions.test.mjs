@@ -9,6 +9,9 @@ import { test } from 'node:test';
 import { FieldNameTakenError } from '../../../../dist/core/entity-toolkit/index.js';
 import { CustomFieldService } from '../../../../dist/modules/content/application/index.js';
 
+const PUBLISHER = { canPublish: true };
+const SHAPER = { canPublish: false };
+
 /** One store's definitions, with the promises the real table keeps. */
 function store() {
   const rows = [];
@@ -31,12 +34,26 @@ function store() {
       return true;
     },
     remove: async (id) => { rows.find((row) => row.id === id).deleted = true; },
+    deleted: async (owner) => rows.filter((row) => row.deleted && row.ownerEntity === owner),
   };
-  const service = new CustomFieldService(definitions, {
+  /** What records hold, by definition id. */
+  const held = new Map();
+  const erased = [];
+  const fields = new CustomFieldService(definitions, {
     contentTypeHere: async (id) => id === 'authors',
     emit: async (type, payload) => { emitted.push({ type, ...payload }); },
+    values: () => ({ held: async () => held, erase: async (id) => void held.delete(id) }),
+    erasures: { record: async (...one) => void erased.push(one), of: async () => [] },
   });
-  return { service, rows, emitted, definitions };
+  /** As somebody who may publish, unless a test says otherwise. */
+  const service = {
+    list: (...asked) => fields.list(...asked),
+    get: (id) => fields.get(id),
+    create: (input, actor = PUBLISHER) => fields.create(input, actor),
+    update: (id, version, patch, actor = PUBLISHER) => fields.update(id, version, patch, actor),
+    delete: (id, actor = PUBLISHER) => fields.delete(id, actor),
+  };
+  return { service, fields, rows, emitted, definitions, held, erased };
 }
 
 const field = (more = {}) => ({
@@ -110,4 +127,50 @@ test('a kind of record holds a limited number of fields', async () => {
   const { service } = store();
   for (let at = 0; at < 256; at += 1) await service.create(field({ key: `f${at}` }));
   await assert.rejects(service.create(field()), refused('customField.error.tooMany'));
+});
+
+const filled = (reach) => ({ records: 3, published: reach === 'draft' ? 0 : 1, reach });
+
+test('what readers have of a field is for somebody who may publish, while published records fill it', async () => {
+  const text = (more = {}) => field({ key: 'mood', type: 'single_line_text', rules: { choices: ['Calm', 'Loud'], maxLength: 9 }, ...more });
+  for (const [reach, reason] of [['live', 'content.live.always'], ['scheduled', 'content.live.scheduled'], ['draft', null], [null, null]]) {
+    const may = async (work) => {
+      if (reason) await assert.rejects(work(SHAPER), { status: 403, reason });
+      // A right nobody stated is no right.
+      if (reason) await assert.rejects(work(undefined), { status: 403, reason });
+      return work(reason ? PUBLISHER : SHAPER);
+    };
+    const { fields, held, erased } = store();
+    const { id } = await fields.create(text(), SHAPER);
+    if (reach) held.set(id, filled(reach));
+    let version = 1;
+    const change = (patch, actor) => fields.update(id, version, patch, actor);
+    const done = async (work) => { ({ version } = await work); };
+
+    // Nothing readers get: free for whoever manages fields.
+    for (const patch of [{ name: 'Mood' }, { description: 'Ours' }, { pinned: false }, { filterable: true }, { rules: { choices: ['Loud', 'Calm'], maxLength: 20 } }]) {
+      await done(change(patch, SHAPER));
+    }
+    await done(may((actor) => change({ rules: { choices: ['Calm'] } }, actor)));
+    await done(may((actor) => change({ onStorefront: false }, actor)));
+    // While it is private, readers have nothing of it.
+    await done(change({ rules: {} }, SHAPER));
+    await done(may((actor) => change({ onStorefront: true }, actor)));
+    await may((actor) => fields.delete(id, actor));
+
+    await fields.create(text({ type: 'integer', rules: {} }), SHAPER).then((other) => fields.delete(other.id, SHAPER));
+    await may((actor) => fields.create(text(), actor));
+    await fields.delete(id, PUBLISHER);
+    // Put back for staff alone, it shows nobody anything, and may go again.
+    assert.equal((await fields.create(text({ onStorefront: false }), SHAPER)).id, id);
+    await fields.delete(id, SHAPER);
+    if (!reach) continue;
+
+    assert.deepEqual((await fields.hidden('article')).map(({ published }) => published), [reason ? 1 : 0]);
+    if (reason) await assert.rejects(fields.eraseHidden('article', id, 3, SHAPER), { status: 403, reason });
+    await assert.rejects(fields.eraseHidden('article', id, 2, PUBLISHER), { reason: 'customField.error.held' });
+    assert.deepEqual(erased, []);
+    await fields.eraseHidden('article', id, 3, reason ? PUBLISHER : SHAPER);
+    assert.deepEqual(erased, [[id, 'Reading time', 3]]);
+  }
 });

@@ -91,6 +91,18 @@ appears only inside source URLs. The reference was read on its public pages on t
   on every action, and keeping what somebody typed before the page was ready.
 - **Publishing needs `content.publish`**, whichever way it is asked for: create, save, schedule, bulk,
   import or app. An author may write drafts.
+- **What visitors have of a field or a type needs `content.publish` too**, beside the right to define
+  it, while live or scheduled content is behind it. For a field of posts, pages or blogs that means
+  content which holds a value in it: showing or hiding the field, changing its choices, deleting it,
+  adding a deleted one again with its values, and erasing them for good. For a type: its name, address,
+  settings and template, and removing, renaming, erasing or changing the kind of a field, or putting
+  back one that such entries still fill. Free for whoever defines fields: a field that no such content
+  fills, adding a field, its order, its label on a post, page or blog, its description, and rules for
+  later saves. A field's key never changes, nor does the kind of one on a post, page or blog. Each
+  route that writes a definition is in the table of `field-definition-rights.e2e` or
+  `entry-live-rights.e2e`; one that is in neither fails the test.
+- **Erasing values for good** says how many records lose theirs, is refused when that number has
+  moved, and is written to the history with the field, the number, the person and the time.
 - **A stored value is never deleted silently.** Removing a field hides its values. Erasing them is a
   separate action somebody confirms. The screen first says how many entries hold a value. A field
   may become required while entries exist; each is checked at its next save. A field changes type only

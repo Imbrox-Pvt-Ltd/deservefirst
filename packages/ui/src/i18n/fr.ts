@@ -4865,4 +4865,18 @@ export const FR: Catalogue = {
 
   // What a button in a list of people says to somebody who cannot see its row.
   'staff.actionFor': '{action} : {name}',
+
+  // A field that published content fills, for somebody who may not publish.
+  'customField.held.shown':
+    'Des contenus publiés ou programmés ont une valeur dans ce champ. Masquer le champ, modifier ses choix et le supprimer reviennent à une personne autorisée à publier. Vous pouvez toujours modifier le reste.',
+  'customField.held.private':
+    'Des contenus publiés ou programmés ont une valeur dans ce champ : seule une personne autorisée à publier peut donc l’afficher sur la boutique en ligne. Vous pouvez toujours modifier le reste.',
+  'customField.held.back':
+    'Un champ supprimé qui a cette clé contient encore des valeurs dans des contenus publiés ou programmés. L’ajouter de nouveau les afficherait aussitôt : seule une personne autorisée à publier peut le faire.',
+  'hiddenField.held': 'Certains de ces contenus sont publiés ou programmés : seule une personne autorisée à publier peut effacer les valeurs.',
+  'erasedField.title': 'Valeurs effacées définitivement',
+  'erasedField.one': '{name} : 1 contenu',
+  'erasedField.many': '{name} : {count} contenus',
+  'erasedField.by': '{when}, par {who}',
+  'erasedField.nobody': 'une personne qui n’est plus ici',
 };

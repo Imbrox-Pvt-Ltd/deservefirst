@@ -101,7 +101,7 @@ test('an entry’s hidden value is counted and erased, versions included, in one
 test('a page’s hidden value goes the same way', { skip }, async () => {
   const values = new SqlHeldFieldValues(executor, postgresDialect, 'pages_metafields', 'page_revisions');
   await withRequestContext(jobContext('s1'), async () => {
-    assert.deepEqual([...(await values.held())], [[odd, 1]]);
+    assert.deepEqual([...(await values.held())], [[odd, { records: 1, published: 0, reach: 'draft' }]]);
     await values.erase(odd);
     assert.deepEqual([...(await values.held())], []);
   });

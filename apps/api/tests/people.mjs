@@ -52,10 +52,10 @@ export function people(url, run = Date.now().toString(36)) {
     return as(made.cookie);
   };
 
-  /** A colleague of `owner`, in the given stores, through the invitation they would get. */
+  /** A colleague of `owner`, in the given stores or `everywhere`, through the invitation they would get. */
   const hire = async (owner, name, roleId, storeIds) => {
     const email = address(name);
-    const invited = await owner('POST', '/auth/organization/invitations', { email, roleId, storeIds });
+    const invited = await owner('POST', '/auth/organization/invitations', { email, roleId, ...(storeIds === 'everywhere' ? { wholeOrganization: true } : { storeIds }) });
     assert.equal(invited.status, 201, JSON.stringify(invited));
     const { data } = await owner('GET', '/dev/mail?limit=100');
     const letter = data.messages.find((message) => JSON.stringify(message.to).includes(email));

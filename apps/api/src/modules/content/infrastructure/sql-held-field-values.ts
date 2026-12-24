@@ -11,9 +11,22 @@
 import { SqlFieldValueRepository } from '../../../core/entity-toolkit';
 import type { QueryExecutor } from '../../../core/list-engine';
 import type { SqlDialect } from '../../../core/list-engine/dialect';
-import { Query, jsonHas, jsonWithout } from '../../../core/query';
+import { Query, and, col, compare, isNull, jsonHas, jsonWithout, not, type Condition } from '../../../core/query';
 import { requireStoreContext } from '../../../core/tenant-context';
-import type { HeldFieldValues } from '../application';
+import type { HeldField, HeldFieldValues } from '../application';
+
+/** Which records readers have, and which they will without anybody deciding again. A blog has no draft. */
+const SHOWN: Readonly<Record<string, { readonly live?: (at: Date) => Condition; readonly scheduled?: (at: Date) => Condition }>> = {
+  pages_metafields: {
+    live: () => compare(col('o.status'), '=', 'published'),
+    scheduled: () => and(compare(col('o.status'), '<>', 'published'), not(isNull(col('o.scheduled_at')))),
+  },
+  blog_posts_metafields: {
+    live: (at) => and(compare(col('o.status'), '=', 'published'), compare(col('o.published_at'), '<=', at)),
+    scheduled: (at) => and(compare(col('o.status'), '=', 'published'), compare(col('o.published_at'), '>', at)),
+  },
+  blogs_metafields: {},
+};
 
 export class SqlHeldFieldValues implements HeldFieldValues {
   private readonly values: SqlFieldValueRepository;
@@ -23,7 +36,7 @@ export class SqlHeldFieldValues implements HeldFieldValues {
     executor: QueryExecutor,
     dialect: SqlDialect,
     /** Where the values lie, e.g. `pages_metafields`. */
-    table: string,
+    private readonly table: string,
     /** Where its versions lie. A blog has none. */
     private readonly versionTable: string | null,
   ) {
@@ -31,8 +44,20 @@ export class SqlHeldFieldValues implements HeldFieldValues {
     this.versions = versionTable ? new Query(executor, dialect, { storeScopedTables: [versionTable] }) : null;
   }
 
-  held(): Promise<ReadonlyMap<string, number>> {
-    return this.values.held();
+  async held(at = new Date()): Promise<ReadonlyMap<string, HeldField>> {
+    const { live: isLive, scheduled: isScheduled } = SHOWN[this.table]!;
+    const all = await this.values.held();
+    if (all.size === 0) return new Map();
+    const [live, scheduled] = await Promise.all([
+      isLive ? this.values.held(isLive(at)) : all,
+      isScheduled ? this.values.held(isScheduled(at)) : new Map<string, number>(),
+    ]);
+    return new Map(
+      [...all].map(([id, records]) => {
+        const [now, later] = [live.get(id) ?? 0, scheduled.get(id) ?? 0];
+        return [id, { records, published: now + later, reach: now > 0 ? 'live' : later > 0 ? 'scheduled' : 'draft' }];
+      }),
+    );
   }
 
   async erase(definitionId: string): Promise<void> {

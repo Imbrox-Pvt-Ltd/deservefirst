@@ -20,7 +20,7 @@ import {
   storePaths, type CustomFieldDefinition, type CustomFieldType, type FieldOwner,
 } from '@deservefirst/contracts';
 import {
-  BlockStack, Button, Checkbox, InlineStack, Link, Select, SettingsCard, Text, TextField, useTranslate,
+  Banner, BlockStack, Button, Checkbox, InlineStack, Link, Select, SettingsCard, Text, TextField, useTranslate,
 } from '@deservefirst/ui';
 
 import { deleteFieldDefinition, saveFieldDefinition } from '../../app/actions/custom-fields';
@@ -29,6 +29,8 @@ import { fieldPath } from '../../lib/custom-data-paths';
 import { ConfirmDelete } from '../content/ConfirmDelete';
 import { SaveFrame, useRefusalText, type Refusal } from '../content/SaveFrame';
 import { useUnsavedChanges } from '../platform/UnsavedGuard';
+import type { HiddenFieldDto } from './HiddenFields';
+import { bringsBack, type FieldReach } from './held-fields';
 import { RuleInputs, ruleForm, type RuleForm } from './RuleInputs';
 
 export interface ContentTypeChoice {
@@ -76,12 +78,20 @@ export function FieldDefinitionForm({
   owner,
   field,
   contentTypes,
+  hidden,
+  reach,
+  canPublish,
 }: {
   readonly handle: string;
   readonly owner: FieldOwner;
   /** Null for a field nobody has saved yet. */
   readonly field: CustomFieldDefinition | null;
   readonly contentTypes: readonly ContentTypeChoice[];
+  /** Deleted fields that still hold values: adding one of them again brings those back. */
+  readonly hidden: readonly HiddenFieldDto[];
+  /** How far the records reach that hold a value in this field. */
+  readonly reach: FieldReach;
+  readonly canPublish: boolean;
 }) {
   const t = useTranslate();
   const router = useRouter();
@@ -101,10 +111,17 @@ export function FieldDefinitionForm({
   const made = fieldKeyFrom(form.name);
   const address = form.address || (made ? `${DEFAULT_FIELD_NAMESPACE}.${made}` : '');
 
+  // What readers have of a field is for somebody who may publish, said before anything is touched.
+  const held = record !== null && !canPublish && reach !== 'draft' ? (reach === 'live' ? 'always' : reach) : null;
+  const shown = held !== null && base.onStorefront;
+  const back = record === null && !canPublish && form.onStorefront &&
+    bringsBack(hidden, { ...split(address), type: form.type, contentTypeId: entries ? form.contentTypeId : null });
+
   const errorFor = (...names: readonly string[]) =>
     refusal?.field && !refusal.conflict && names.includes(refusal.field) ? refusalText(refusal) : undefined;
 
   const save = () => {
+    if (back) return setRefusal({ field: 'key', reason: 'customField.held.back' });
     if (form.name.trim() === '') return setRefusal({ field: 'name', reason: 'content.error.nameRequired' });
     if (!record && entries && form.contentTypeId === '') {
       return setRefusal({ field: 'contentTypeId', reason: 'customField.error.contentType' });
@@ -153,6 +170,15 @@ export function FieldDefinitionForm({
       <SettingsCard title={record ? base.name : t('customField.add')}>
         <BlockStack gap="400">
           <Link url={list}>{t(`customField.back.${owner}`)}</Link>
+          {held ? (
+            <Banner tone="info" title={t('contentType.held.title')}>
+              <Text as="p">{t(`content.live.${held}`)}</Text>
+              <Text as="p">{t(shown ? 'customField.held.shown' : 'customField.held.private')}</Text>
+            </Banner>
+          ) : null}
+          <div role="status">
+            {back ? <Banner tone="info" title={t('contentType.held.title')}><Text as="p">{t('customField.held.back')}</Text></Banner> : null}
+          </div>
           <TextField
             label={t('customField.name')}
             value={form.name}
@@ -215,7 +241,7 @@ export function FieldDefinitionForm({
             label={t('customField.onStorefront')}
             helpText={t('customField.onStorefront.help')}
             checked={form.onStorefront}
-            disabled={pending}
+            disabled={pending || held !== null}
             onChange={(onStorefront) => set({ onStorefront })}
           />
           <Checkbox
@@ -234,6 +260,7 @@ export function FieldDefinitionForm({
             value={form.rules}
             contentTypes={contentTypes}
             disabled={pending}
+            choicesFixed={shown}
             onChange={(rules) => set({ rules })}
             errorFor={(rule) => errorFor(`rules.${rule}`)}
           />
@@ -257,11 +284,11 @@ export function FieldDefinitionForm({
           ) : null}
           <InlineStack gap="200">
             {record ? (
-              <Button tone="critical" disabled={pending} onClick={() => setDeleting(true)}>
+              <Button tone="critical" disabled={pending || shown} onClick={() => setDeleting(true)}>
                 {t('customField.delete')}
               </Button>
             ) : (
-              <Button variant="primary" loading={pending} disabled={pending} onClick={save}>
+              <Button variant="primary" loading={pending} disabled={pending || back} onClick={save}>
                 {t('kit.save')}
               </Button>
             )}

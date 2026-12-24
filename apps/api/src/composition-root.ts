@@ -272,6 +272,7 @@ import {
   SqlBlogPostRevisions,
   SqlEntryRevisions,
   SqlHeldFieldValues,
+  SqlFieldErasures,
   SqlPageAddresses,
   SqlRecordLabels,
   type FilesByName,
@@ -1447,6 +1448,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     emit: metaobjectToolkit.emit,
     fieldsChanged: (owner) => fieldIndex.fieldsChanged(owner),
     values: (owner) => heldFieldValues[owner],
+    erasures: new SqlFieldErasures(executor, dialect, events, 'metafield_definitions', (id) => staffName(id)),
   });
   const heldFieldValues = {
     article: new SqlHeldFieldValues(executor, dialect, 'blog_posts_metafields', 'blog_post_revisions'),
@@ -1675,6 +1677,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const metaobjectService = new MetaobjectService(definitions, entries, metaobjectToolkit, fileHere, {
     ...NO_EXTRAS,
     history: new SqlEntryRevisions(executor, dialect),
+    erasures: new SqlFieldErasures(executor, dialect, events, 'metaobject_definitions', staffName),
     nameOf: staffName,
     seo: entryParts.seo,
     index: fieldIndex,
