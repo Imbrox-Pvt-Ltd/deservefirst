@@ -169,6 +169,7 @@ export class VerificationService {
     const template = codeGuessesTemplate({
       language: mailLanguage(user.locale),
       brand: this.ports.brandName(),
+      // slow-pattern: our own configuration, never a request.
       url: `${this.ports.baseUrl().replace(/\/+$/, '')}/forgot-password`,
     });
     await this.mailer.send({ to: user.email, ...template, metadata: { kind: 'code-guesses', userId } });
