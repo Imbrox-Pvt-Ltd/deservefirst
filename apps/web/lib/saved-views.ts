@@ -16,7 +16,7 @@ import { viewsPath, type ViewedList } from './view-lists';
 /** Tabs are an extra: a list without them is still the list. */
 export async function ownViews(list: ViewedList): Promise<readonly OwnListView[]> {
   try {
-    return (await apiFetch<{ views: readonly OwnListView[] }>(viewsPath(list)!)).data.views;
+    return (await apiFetch<{ views?: readonly OwnListView[] }>(viewsPath(list)!)).data.views ?? [];
   } catch (error) {
     console.error(`The saved views of ${list} were not read.`, error);
     return [];

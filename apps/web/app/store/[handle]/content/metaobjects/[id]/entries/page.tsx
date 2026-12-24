@@ -32,7 +32,8 @@ export default keepOpen(async function EntriesPage({ params, searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle, id } = await params;
-  const views = [...VIEWS, ...(await ownViews(`entries:${id}`))];
+  const viewed = `entries:${id}` as const;
+  const views = [...VIEWS, ...(await ownViews(viewed))];
   const query = listQueryFrom(await searchParams, views);
 
   try {
@@ -56,7 +57,7 @@ export default keepOpen(async function EntriesPage({ params, searchParams }: {
         search={query.toString()}
         list={list}
         views={views}
-        viewActions={viewActions(`entries:${id}`)}
+        viewActions={viewActions(viewed)}
         clock={clock}
         now={Date.now()}
         rights={rights}
