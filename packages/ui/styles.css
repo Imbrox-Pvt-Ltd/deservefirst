@@ -1770,7 +1770,10 @@ html.df-scheme-light .dfp-shell {
   gap: 4px 12px;
 }
 
+/* A long description takes more lines beside its button; only where fewer than
+   200 px are left does the button go under it. */
 .df-section__words {
+  flex: 1 1 200px;
   display: flex;
   flex-direction: column;
   gap: 2px;
