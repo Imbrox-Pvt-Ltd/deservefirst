@@ -19,6 +19,8 @@
  * Layer: application.
  */
 
+import { setImmediate } from 'node:timers/promises';
+
 import { LiveContentError, mayPublish, type PublishRight } from '../../../core/entity-toolkit';
 import type { StoreId } from '@deservefirst/contracts';
 
@@ -240,6 +242,8 @@ export class FileService {
     let body = received;
     let size: { width: number; height: number } | null;
     if (type === 'image/svg+xml') {
+      // It was read as text once already, to find out what it is.
+      await setImmediate();
       const clean = await cleanSvgInTurns(asText(received) ?? '');
       if (!clean) throw new FileRuleError('That SVG could not be read.', 'files.error.svg');
       body = clean.body;

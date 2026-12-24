@@ -18,6 +18,22 @@ import { setImmediate } from 'node:timers/promises';
 /** Work done before others are let in. */
 const TURN_MS = 8;
 
+/**
+ * What a drawing may hold, so that no one part of it keeps everybody waiting.
+ * Of 9,700 on one computer, the most had 27 attributes in a tag, 6 KB of
+ * stylesheet and 76 characters in a view box.
+ */
+const ATTRIBUTES_MAX = 1000;
+const STYLE_MAX = 1024 * 1024;
+const SIZE_MAX = 200;
+/** Past this a value may only be a shape or a picture: see `plainLongValue`. */
+const VALUE_MAX = 64 * 1024;
+/** What any file may weigh: a quote is one character, and six once written down. */
+const CLEAN_MAX = 20 * 1024 * 1024;
+/** Written down as it goes: millions of pieces at the end are one long wait. */
+const KEPT_PIECES = 10_000;
+const KEPT_LENGTH = 1024 * 1024;
+
 const ELEMENTS = new Set(
   ('svg g defs symbol use title desc path rect circle ellipse line polyline polygon text tspan textPath ' +
     'image clipPath mask pattern marker linearGradient radialGradient stop style switch filter feBlend ' +
@@ -44,14 +60,16 @@ const encode = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const PIECE = 64 * 1024;
+const REFERENCE_MAX = 32;
 
 /** A long run of text in pieces, none ending inside a character reference. */
 function* piecesOf(text: string): Generator<string> {
   for (let from = 0; from < text.length; ) {
     let to = from + PIECE;
     if (to < text.length) {
-      const reference = text.lastIndexOf('&', to);
-      if (reference > from && to - reference < 32) to = reference;
+      // Only as far back as a reference is long: a text may hold none at all.
+      const reference = text.slice(to - REFERENCE_MAX, to).lastIndexOf('&');
+      if (reference !== -1) to += reference - REFERENCE_MAX;
     }
     yield text.slice(from, to);
     from = to;
@@ -79,6 +97,33 @@ function safeAttribute(element: string, name: string, value: string): boolean {
   return safeCss(value);
 }
 
+const SHAPE_MARK = /[^MmZzLlHhVvCcSsQqTtAaEe0-9.,+\-\s]/;
+const PICTURE_START = /^data:image\/(?:png|jpeg|gif|webp);base64,/i;
+const PICTURE_MARK = /[^A-Za-z0-9+/=\s]/;
+
+/**
+ * A value too long to be decoded and searched whole: one look through it for
+ * anything but the few characters that shapes and pictures are written with.
+ * None of those can open a tag, a reference or a `url(`. One character is
+ * judged at a time, so nothing can hide by lying across two turns.
+ */
+function* plainLongValue(element: string, name: string, value: string): Generator<void, boolean> {
+  let from = 0;
+  let mark = SHAPE_MARK;
+  if (name !== 'd' && name !== 'points') {
+    if (element !== 'image' || (name !== 'href' && name !== 'xlink:href')) return false;
+    const start = PICTURE_START.exec(value.slice(0, 32));
+    if (start === null) return false;
+    from = start[0].length;
+    mark = PICTURE_MARK;
+  }
+  for (; from < value.length; from += PIECE) {
+    yield;
+    if (mark.test(value.slice(from, from + PIECE))) return false;
+  }
+  return true;
+}
+
 export interface CleanSvg {
   readonly body: Buffer;
   readonly width: number | null;
@@ -99,6 +144,8 @@ export function cleanSvg(source: string): CleanSvg | null {
 /** The same, letting everybody else go in between: a drawing may be 20 MB. */
 export async function cleanSvgInTurns(source: string): Promise<CleanSvg | null> {
   const work = cleaning(source);
+  // Reading the file as text took a turn of its own.
+  await setImmediate();
   for (let since = performance.now(); ; ) {
     const step = work.next();
     if (step.done) return step.value;
@@ -111,7 +158,22 @@ export async function cleanSvgInTurns(source: string): Promise<CleanSvg | null> 
 
 /** Yields after every piece of work small enough not to be noticed. */
 function* cleaning(source: string): Generator<void, CleanSvg | null> {
-  const out: string[] = [];
+  const done: Buffer[] = [];
+  let doneBytes = 0;
+  let out: string[] = [];
+  let outLength = 0;
+  const write = (piece: string): void => {
+    out.push(piece);
+    outLength += piece.length;
+    if (out.length > KEPT_PIECES || outLength > KEPT_LENGTH) writeDown();
+  };
+  const writeDown = (): void => {
+    const bytes = Buffer.from(out.join(''), 'utf8');
+    out = [];
+    outLength = 0;
+    doneBytes += bytes.length;
+    if (doneBytes <= CLEAN_MAX) done.push(bytes);
+  };
   /** Open elements; `kept` is false for one being dropped with its children. */
   const stack: { readonly name: string; readonly kept: boolean }[] = [];
   let size: Pick<CleanSvg, 'width' | 'height'> | null = null;
@@ -123,6 +185,7 @@ function* cleaning(source: string): Generator<void, CleanSvg | null> {
   const text = source.replace(/^\uFEFF/, '').trim();
   while (token.lastIndex < text.length) {
     yield;
+    if (doneBytes > CLEAN_MAX) return null;
     const match = tokenAt(token, text);
     if (!match) return null;
     const [whole, cdata, closing, opening, rawAttributes = '', selfClosing, characters] = match;
@@ -135,9 +198,19 @@ function* cleaning(source: string): Generator<void, CleanSvg | null> {
       const kept = live && ELEMENTS.has(name);
       if (kept) {
         const attributes: Record<string, string> = {};
+        let count = 0;
         // slow-pattern: what TOKEN let through, where every name has its `="value"`.
         for (const [, key, double, single] of rawAttributes.matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
-          const value = decode(double ?? single ?? '');
+          yield;
+          const raw = double ?? single ?? '';
+          count += 1;
+          if (count > ATTRIBUTES_MAX) return null;
+          if (raw.length > VALUE_MAX) {
+            if (!(yield* plainLongValue(name, key!, raw))) return null;
+            attributes[key!] = raw;
+            continue;
+          }
+          const value = decode(raw);
           if (safeAttribute(name, key!, value)) attributes[key!] = value;
         }
         if (stack.length === 0) {
@@ -147,8 +220,13 @@ function* cleaning(source: string): Generator<void, CleanSvg | null> {
             attributes['xmlns:xlink'] = NAMESPACES['xmlns:xlink']!;
           }
         }
-        const written = Object.entries(attributes).map(([key, value]) => ` ${key}="${encode(value)}"`);
-        out.push(`<${name}${written.join('')}${selfClosing ? '/' : ''}>`);
+        write(`<${name}`);
+        for (const [key, value] of Object.entries(attributes)) {
+          yield;
+          // `plainLongValue` let a long one through: there is nothing to encode.
+          write(value.length > VALUE_MAX ? ` ${key}="${value}"` : ` ${key}="${encode(value)}"`);
+        }
+        write(selfClosing ? '/>' : '>');
         if (name === 'style' && !selfClosing) style = '';
       }
       if (!selfClosing) stack.push({ name, kept });
@@ -160,10 +238,10 @@ function* cleaning(source: string): Generator<void, CleanSvg | null> {
       if (!open || open.name !== closing.replace(/^svg:/, '')) return null;
       if (!open.kept) continue;
       if (open.name === 'style') {
-        if (style !== null && safeCss(style)) out.push(encode(style));
+        if (style !== null && safeCss(style)) write(encode(style));
         style = null;
       }
-      out.push(`</${open.name}>`);
+      write(`</${open.name}>`);
       continue;
     }
 
@@ -176,13 +254,16 @@ function* cleaning(source: string): Generator<void, CleanSvg | null> {
     for (const piece of piecesOf(said)) {
       yield;
       const content = cdata === undefined ? decode(piece) : piece;
-      if (style !== null) style += content;
-      else out.push(encode(content));
+      if (style === null) write(encode(content));
+      else if (style.length + content.length > STYLE_MAX) return null;
+      else style += content;
     }
   }
 
   if (size === null || stack.length > 0) return null;
-  return { body: Buffer.from(out.join(''), 'utf8'), ...size };
+  writeDown();
+  if (doneBytes > CLEAN_MAX) return null;
+  return { body: Buffer.concat(done), ...size };
 }
 
 /** An attribute list long enough to exhaust the engine is not a drawing. */
@@ -195,11 +276,12 @@ function tokenAt(token: RegExp, text: string): RegExpExecArray | null {
 }
 
 function sizeOf(attributes: Readonly<Record<string, string>>): Pick<CleanSvg, 'width' | 'height'> {
+  const short = (value = ''): string => (value.length > SIZE_MAX ? '' : value);
   const pixels = (value: string | undefined): number | null => {
-    const match = /^\s*(\d+(?:\.\d+)?)(?:px)?\s*$/.exec(value ?? '');
+    const match = /^\s*(\d+(?:\.\d+)?)(?:px)?\s*$/.exec(short(value));
     return match ? Math.round(Number(match[1])) || null : null;
   };
-  const box = (attributes.viewBox ?? '').trim().split(/[\s,]+/);
+  const box = short(attributes.viewBox).trim().split(/[\s,]+/);
   return {
     width: pixels(attributes.width) ?? pixels(box[2]),
     height: pixels(attributes.height) ?? pixels(box[3]),
