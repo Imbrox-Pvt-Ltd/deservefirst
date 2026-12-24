@@ -13,34 +13,38 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react';
+import { useCallback, useContext, useState, useTransition } from 'react';
 
 import {
-  Badge,
   Banner,
   BlockStack,
   Box,
-  Button,
   Divider,
-  InlineStack,
   Modal,
-  Select,
   Text,
-  color,
   useTranslate,
+  useWindowTitle,
 } from '@deservefirst/ui';
 
 import { discardThemeDraft } from '../../app/actions/theme-editor';
 import { publishThemeLive } from '../../app/actions/theme-library';
-import { hasErrors, problemText, templateLabel, themeMessage } from '../../lib/theme-messages';
+import { openThemePreview } from '../../lib/open-theme-preview';
+import { AUDIENCE, hasErrors, problemText, themeMessage, type Audience } from '../../lib/theme-messages';
 import { BrokenFiles } from './BrokenFiles';
-import { CreateTemplateDialog, alternateTypes } from './CreateTemplateDialog';
+import { CreateTemplateDialog } from './CreateTemplateDialog';
+import { EditorBar, type Bar } from './EditorBar';
 import { PreviewRefresh } from './FileSetting';
-import { Glyph, type GlyphName } from './glyphs';
+import { EditorPlace } from './EditorFrame';
+import { Glyph } from './glyphs';
+import { LAYOUT, useTopOffset } from './layout';
 import { PreviewPane, type PreviewTarget } from './PreviewPane';
 import { ResourcePicker } from './ResourcePicker';
 import { SectionTree } from './SectionTree';
 import { SettingsPanel } from './SettingsPanel';
+import { useShortcuts } from './shortcuts';
+import { ShortcutsDialog } from './ShortcutsDialog';
+import { Splitter } from './Splitter';
+import { Tool } from './Tool';
 import type { PickFrom } from '../../app/actions/theme-resources';
 import { useLeave, useUnsavedChanges } from '../platform/UnsavedGuard';
 import type { OpenDocument, Selection, ThemeAbout } from './types';
@@ -68,57 +72,8 @@ export interface ThemeEditorProps {
   /** Sections whose schema could not be read, so the merchant is told which. */
   readonly unusable: readonly { readonly type: string }[];
   readonly unsaved: readonly string[];
-}
-
-/**
- * As tall as what is left under the bars above it, which `useTopOffset` measures:
- * a notice over the page pushed the settings below the window. Three columns when
- * there is room for them. Below that the settings slide up
- * over the preview; on a phone the preview sits under the list.
- */
-const LAYOUT = `
-.theme-editor { display: grid; grid-template-columns: 300px minmax(0, 1fr) 340px; height: calc(100vh - var(--theme-editor-top, 124px)); min-height: 320px; }
-.theme-editor > * { box-sizing: border-box; min-width: 0; overflow-y: auto; }
-.theme-editor__list { border-inline-end: 1px solid ${color('border')}; padding: 12px; }
-.theme-editor__preview { background: ${color('surfaceSecondary')}; padding: 8px; }
-.theme-editor__settings { border-inline-start: 1px solid ${color('border')}; padding: 16px; background: ${color('surface')}; }
-.theme-editor__close { display: none; }
-@media (max-width: 1599px) {
-  .theme-editor { position: relative; grid-template-columns: 300px minmax(0, 1fr); }
-  .theme-editor__settings { position: absolute; inset-inline: 300px 0; bottom: 0; max-height: 50%; border: 0; border-block-start: 1px solid ${color('borderStrong')}; box-shadow: 0 -8px 24px rgba(0,0,0,.12); }
-  .theme-editor__settings[data-open='false'] { display: none; }
-  .theme-editor__close { display: flex; justify-content: flex-end; }
-}
-@media (max-width: 799px) {
-  .theme-editor { display: block; height: auto; }
-  .theme-editor__list { border: 0; }
-  .theme-editor__preview { height: 70vh; }
-  .theme-editor__settings { position: fixed; inset-inline: 0; max-height: 55vh; z-index: 20; }
-}`;
-
-/** Keeps `--theme-editor-top` at the space above the columns, whatever is there. */
-function useTopOffset() {
-  const columns = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const element = columns.current;
-    if (!element) return;
-    const measure = () => {
-      // Where it sits before any scrolling, whichever parent does the scrolling.
-      let top = element.getBoundingClientRect().top;
-      for (let at = element.parentElement; at; at = at.parentElement) top += at.scrollTop;
-      element.style.setProperty('--theme-editor-top', `${Math.round(top)}px`);
-    };
-    measure();
-    // Anything above that opens, closes or wraps changes the size of a parent.
-    const observer = new ResizeObserver(measure);
-    for (let at = element.parentElement; at; at = at.parentElement) observer.observe(at);
-    window.addEventListener('resize', measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, []);
-  return columns;
+  /** Who sees a theme once it is live, when that is not everybody. */
+  readonly audience?: Audience | null;
 }
 
 const NEW_RECORD: Readonly<Record<string, string>> = {
@@ -142,10 +97,16 @@ export function ThemeEditor(props: ThemeEditorProps) {
   const leave = useLeave();
   useUnsavedChanges(editor.held.length > 0 || editor.unsent, { settle: editor.settle });
 
-  const [tab, setTab] = useState<'sections' | 'settings'>('sections');
-  const [selection, setSelection] = useState<Selection | null>(null);
+  useWindowTitle(t('themes.editor.window', { name: props.themeName }), useContext(EditorPlace));
+  const [tab, setTab] = useState<Bar>('sections');
+  /** The side bar can be put away, to see the page at its full width. */
+  const [barOpen, setBarOpen] = useState(true);
+  const [inspecting, setInspecting] = useState(true);
+  /** Sections somebody opened or closed. The rest are as their file starts. */
+  const [unfolded, setUnfolded] = useState<Readonly<Record<string, boolean>>>({});
+  const [picked, setSelection] = useState<Selection | null>(null);
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
-  const [dialog, setDialog] = useState<'create' | 'discard' | 'publish' | null>(null);
+  const [dialog, setDialog] = useState<'create' | 'discard' | 'publish' | 'keys' | null>(null);
   /** What is broken in the theme, once publishing it was refused for that. */
   const [broken, setBroken] = useState<readonly string[] | null>(null);
   const [saved, setSaved] = useState(false);
@@ -156,18 +117,29 @@ export function ThemeEditor(props: ThemeEditorProps) {
   const settings = settingsPath ? documents[settingsPath] : undefined;
   const themeSection = settings?.sections[0];
 
-  // The keys people already know. A field keeps its own undo while it is typed in.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return;
-      if ((event.target as HTMLElement).closest('input, textarea, [contenteditable="true"]')) return;
-      event.preventDefault();
-      if (event.shiftKey) redo();
-      else undo();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [undo, redo]);
+  // What was removed, or undone, is chosen no longer.
+  const chosenIn = picked ? documents[picked.path]?.sections.find((section) => section.id === picked.sectionId) : undefined;
+  const chosen = picked?.blockId ? chosenIn?.blocks.find((block) => block.id === picked.blockId) : chosenIn;
+  const selection = chosen ? picked : null;
+
+  const partKey = (path: string, sectionId: string) => `${path}/${sectionId}`;
+  const isOpen = (path: string, kind: OpenDocument['kind'], sectionId: string) =>
+    unfolded[partKey(path, sectionId)] ?? kind === 'template';
+  const unfold = (path: string, sectionId: string, open: boolean) =>
+    setUnfolded((all) => ({ ...all, [partKey(path, sectionId)]: open }));
+  const unfoldAll = (open: boolean) =>
+    setUnfolded(
+      Object.fromEntries(
+        parts.flatMap(({ path }) => (documents[path]?.sections ?? []).map(({ id }) => [partKey(path, id), open])),
+      ),
+    );
+  const choose = useCallback((next: Selection) => {
+    setTab('sections');
+    setBarOpen(true);
+    setSelection(next);
+    // Its own section opens, or the block that was chosen would not be seen.
+    if (next.blockId) setUnfolded((all) => ({ ...all, [`${next.path}/${next.sectionId}`]: true }));
+  }, []);
 
   const address = (query: { readonly template?: string; readonly resource?: string }) =>
     `/store/${props.storeHandle}/themes/editor?${new URLSearchParams({ theme: props.themeId, ...query }).toString()}`;
@@ -188,12 +160,12 @@ export function ThemeEditor(props: ThemeEditorProps) {
     const sections = await editor.edit(path, action);
     // What was just added is what the merchant wants to fill in next.
     for (const section of sections ?? []) {
-      const parts = [null, ...section.blocks.map((block) => block.id)];
-      const added = parts.find((blockId) => !before.has(key(section.id, blockId)));
+      const added = [null, ...section.blocks.map((block) => block.id)].find((blockId) => !before.has(key(section.id, blockId)));
       if (added === undefined) continue;
-      setSelection({ path, sectionId: section.id, blockId: added });
-      return;
+      choose({ path, sectionId: section.id, blockId: added });
+      break;
     }
+    return sections !== null;
   };
 
   const onPick = useCallback(
@@ -202,15 +174,15 @@ export function ThemeEditor(props: ThemeEditorProps) {
         document.sections.some((section) => section.id === sectionId),
       );
       if (!owner) return;
-      setTab('sections');
-      setSelection({ path: owner.path, sectionId, blockId });
+      choose({ path: owner.path, sectionId, blockId });
     },
-    [documents],
+    [choose, documents],
   );
 
   const show = ({ path, sectionId, blockId }: Selection) => {
-    setTab(path === settingsPath ? 'settings' : 'sections');
-    if (path !== settingsPath) setSelection({ path, sectionId, blockId });
+    if (path !== settingsPath) return choose({ path, sectionId, blockId });
+    setTab('settings');
+    setBarOpen(true);
   };
 
   const discard = () =>
@@ -253,113 +225,102 @@ export function ThemeEditor(props: ThemeEditorProps) {
       setDialog(null);
     });
 
-  const tool = (
-    label: string,
-    glyph: GlyphName,
-    onClick: () => void,
-    state: { readonly disabled?: boolean; readonly pressed?: boolean } = {},
-  ) => (
-    <Button
-      size="slim"
-      variant="tertiary"
-      accessibilityLabel={label}
-      onClick={onClick}
-      disabled={state.disabled}
-      pressed={state.pressed}
-    >
-      <Glyph name={glyph} />
-    </Button>
+  const save = async () => {
+    if (editor.dirty && !editor.conflict) setSaved(await editor.save());
+  };
+  const preview = async () => {
+    const refused = await openThemePreview(props.themeId);
+    if (refused) editor.report(refused);
+  };
+  /** Pressed again, the button puts the side bar away. */
+  const showBar = (next: Bar) => {
+    setBarOpen(!barOpen || tab !== next);
+    setTab(next);
+  };
+
+  /** Every row of the list that can be seen, from top to bottom. */
+  const visible = parts.flatMap(({ path, kind }) =>
+    (documents[path]?.sections ?? []).flatMap((section): Selection[] => [
+      { path, sectionId: section.id, blockId: null },
+      ...(isOpen(path, kind, section.id)
+        ? section.blocks.map((block) => ({ path, sectionId: section.id, blockId: block.id }))
+        : []),
+    ]),
   );
+  const beside = (by: -1 | 1) => {
+    if (visible.length === 0) return;
+    const at = visible.findIndex(
+      (row) => row.path === selection?.path && row.sectionId === selection.sectionId && row.blockId === selection.blockId,
+    );
+    choose(visible[at === -1 ? (by === 1 ? 0 : visible.length - 1) : Math.max(0, Math.min(at + by, visible.length - 1))]!);
+    setTimeout(() => columns.current?.querySelector('.te-row[data-selected="true"]')?.scrollIntoView({ block: 'nearest' }));
+  };
+  const canEdit = !editor.busy && !editor.conflict;
+  const onChosen = (section: Readonly<Record<string, unknown>>, block: Readonly<Record<string, unknown>>) => {
+    if (!selection || !canEdit) return;
+    const { path, sectionId, blockId } = selection;
+    void edit(path, blockId ? { ...block, sectionId, blockId } : { ...section, sectionId });
+  };
+  const removeChosen = () => onChosen({ kind: 'remove_section' }, { kind: 'remove_block' });
+
+  const canUndo = editor.canUndo && !editor.busy;
+  const canRedo = editor.canRedo && !editor.busy;
+  useShortcuts({
+    undo: () => canUndo && undo(),
+    redo: () => canRedo && redo(),
+    save: () => void save(),
+    help: () => setDialog('keys'),
+    inspector: () => setInspecting((on) => !on),
+    device: () => setDevice((now) => (now === 'mobile' ? 'desktop' : 'mobile')),
+    sections: () => showBar('sections'),
+    settings: () => showBar('settings'),
+    toggle: () => {
+      const disabled = chosen?.disabled !== true;
+      onChosen({ kind: 'toggle_section', disabled }, { kind: 'toggle_block', disabled });
+    },
+    remove: removeChosen,
+    previous: () => beside(-1),
+    next: () => beside(1),
+    open: () =>
+      columns.current
+        ?.querySelector<HTMLElement>('.theme-editor__settings :is(input, select, textarea, [contenteditable="true"], [role="group"] button)')
+        ?.focus(),
+    expand: () => unfoldAll(true),
+    collapse: () => unfoldAll(false),
+  });
 
   return (
     <PreviewRefresh.Provider value={editor.refresh}>
       <style dangerouslySetInnerHTML={{ __html: LAYOUT }} />
 
-      <Box padding="200" borderBlockEndWidth="025" borderColor="border">
-        <InlineStack align="space-between" blockAlign="center" gap="200">
-          <InlineStack gap="100" blockAlign="center">
-            <Button size="slim" url={`/store/${props.storeHandle}/themes`}>
-              {t('themes.editor.exit')}
-            </Button>
-            {(['sections', 'settings'] as const).map((name) => (
-              <Button
-                key={name}
-                size="slim"
-                variant="tertiary"
-                pressed={tab === name}
-                onClick={() => setTab(name)}
-              >
-                {t(`themes.editor.tab.${name}`)}
-              </Button>
-            ))}
-          </InlineStack>
-
-          <InlineStack gap="200" blockAlign="center">
-            <Text as="h1" variant="headingSm">
-              {props.themeName}
-            </Text>
-            <Badge tone={props.live ? 'success' : undefined}>
-              {t(props.live ? 'themes.live' : 'themes.library.draft')}
-            </Badge>
-            <Select
-              size="slim"
-              label={t('themes.editor.template')}
-              labelHidden
-              options={props.templates.map((path) => ({
-                value: path,
-                label: templateLabel(t, path, props.templates),
-              }))}
-              value={props.templatePath}
-              onChange={(template) => void go({ template })}
-            />
-            {alternateTypes(props.templates).length > 0 ? (
-              <Button size="slim" onClick={() => setDialog('create')}>
-                {t('themes.editor.createTemplate')}
-              </Button>
-            ) : null}
-          </InlineStack>
-
-          <InlineStack gap="100" blockAlign="center">
-            <span role="status">
-              <Text as="span" tone="subdued" variant="bodySm">
-                {editor.dirty ? t('themes.editor.unsaved') : saved ? t('themes.editor.saved') : ''}
-              </Text>
-            </span>
-            {tool(t('themes.editor.desktop'), 'desktop', () => setDevice('desktop'), {
-              pressed: device === 'desktop',
-            })}
-            {tool(t('themes.editor.mobile'), 'mobile', () => setDevice('mobile'), {
-              pressed: device === 'mobile',
-            })}
-            {tool(t('themes.editor.undo'), 'undo', undo, { disabled: !editor.canUndo || editor.busy })}
-            {tool(t('themes.editor.redo'), 'redo', redo, { disabled: !editor.canRedo || editor.busy })}
-            {editor.dirty ? (
-              <Button size="slim" onClick={() => setDialog('discard')}>
-                {t('themes.editor.discard')}
-              </Button>
-            ) : null}
-            {props.live ? null : (
-              <Button
-                size="slim"
-                onClick={() => {
-                  setBroken(null);
-                  setDialog('publish');
-                }}
-              >
-                {t('themes.publish')}
-              </Button>
-            )}
-            <Button
-              size="slim"
-              variant="primary"
-              disabled={!editor.dirty || editor.conflict}
-              onClick={async () => setSaved(await editor.save())}
-            >
-              {t('themes.editor.save')}
-            </Button>
-          </InlineStack>
-        </InlineStack>
-      </Box>
+      <EditorBar
+        exitUrl={`/store/${props.storeHandle}/themes`}
+        themeName={props.themeName}
+        live={props.live}
+        templates={props.templates}
+        templatePath={props.templatePath}
+        bar={barOpen ? tab : null}
+        inspecting={inspecting}
+        device={device}
+        status={editor.dirty ? t('themes.editor.unsaved') : saved ? t('themes.editor.saved') : ''}
+        undo={canUndo ? undo : null}
+        redo={canRedo ? redo : null}
+        dirty={editor.dirty}
+        canSave={editor.dirty && !editor.conflict}
+        onBar={showBar}
+        onTemplate={(template) => void go({ template })}
+        onCreateTemplate={() => setDialog('create')}
+        onPreview={() => void preview()}
+        onShortcuts={() => setDialog('keys')}
+        onInspect={() => setInspecting((on) => !on)}
+        onDevice={() => setDevice(device === 'mobile' ? 'desktop' : 'mobile')}
+        onDiscard={() => setDialog('discard')}
+        onPublish={() => {
+          setBroken(null);
+          setDialog('publish');
+        }}
+        onSave={() => void save()}
+      />
 
       {editor.conflict ? (
         <Box padding="300">
@@ -404,7 +365,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
         </Box>
       ) : null}
 
-      <div className="theme-editor" ref={columns}>
+      <div className="theme-editor" ref={columns} data-bar={barOpen} data-chosen={tab === 'sections' && selection !== null}>
         <div className="theme-editor__list">
           {tab === 'settings' ? (
             <SettingsPanel
@@ -450,9 +411,11 @@ export function ThemeEditor(props: ThemeEditorProps) {
                     document={document}
                     title={kind === 'template' ? t('themes.editor.templateArea') : name}
                     selection={selection}
-                    busy={editor.busy || editor.conflict}
-                    onSelect={setSelection}
-                    onEdit={(action) => void edit(path, action)}
+                    busy={!canEdit}
+                    isOpen={(sectionId) => isOpen(path, kind, sectionId)}
+                    onOpen={(sectionId, open) => unfold(path, sectionId, open)}
+                    onSelect={choose}
+                    onEdit={(action) => edit(path, action)}
                   />
                 ) : null;
               })}
@@ -468,16 +431,18 @@ export function ThemeEditor(props: ThemeEditorProps) {
             device={device}
             busy={editor.busy}
             selection={tab === 'sections' ? selection : null}
+            inspecting={inspecting}
             onPick={onPick}
           />
         </div>
 
-        <div
-          className="theme-editor__settings"
-          data-open={tab === 'sections' && selection !== null ? 'true' : 'false'}
-        >
+        <Splitter columns={columns} />
+
+        <div className="theme-editor__settings">
           <div className="theme-editor__close">
-            {tool(t('themes.picker.close'), 'close', () => setSelection(null))}
+            <Tool small label={t('themes.picker.close')} onClick={() => setSelection(null)}>
+              <Glyph name="close" />
+            </Tool>
           </div>
           <SettingsPanel
             document={selection ? documents[selection.path] : undefined}
@@ -485,6 +450,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
             about={props.about}
             // Still open after a conflict: what was typed last is only here, and may be copied.
             held={editor.held}
+            onRemove={canEdit ? removeChosen : undefined}
             onChange={(settingId, value) =>
               selection &&
               editor.setSetting(selection.path, selection.sectionId, selection.blockId, settingId, value)
@@ -492,6 +458,8 @@ export function ThemeEditor(props: ThemeEditorProps) {
           />
         </div>
       </div>
+
+      {dialog === 'keys' ? <ShortcutsDialog onClose={() => setDialog(null)} /> : null}
 
       {dialog === 'create' ? (
         <CreateTemplateDialog
@@ -527,6 +495,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
         <BlockStack gap="300">
           {broken ? <BrokenFiles details={broken} /> : null}
           <Text as="p">{t('themes.library.publishFirst', { name: props.themeName })}</Text>
+          {props.audience ? <Text as="p">{t(AUDIENCE[props.audience])}</Text> : null}
         </BlockStack>
       </Modal>
     </PreviewRefresh.Provider>

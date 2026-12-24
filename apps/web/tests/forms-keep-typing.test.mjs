@@ -14,7 +14,7 @@ import { afterEach, test } from 'node:test';
 
 import { NEW_CONTENT_TYPE } from '@deservefirst/contracts';
 
-import { act, all, api, element, mount, navigations, one, source } from './mount.mjs';
+import { act, all, api, asked, element, mount, navigations, one, refuse, source, toasts } from './mount.mjs';
 
 const { UnsavedGuardProvider } = source('components/platform/UnsavedGuard.tsx');
 
@@ -33,19 +33,24 @@ const place = (id) => ({
   id, name: 'Before', address: 'Before', countryCode: 'US', fulfilsOrders: true, archivedAt: null, version: 1,
 });
 
+const preferences = { homeTitle: 'Before', homeDescription: '', socialImage: null, version: 1 };
+/** The card stands on this page, whose bar saves it. */
+const preferencesPage = (access) =>
+  element(source('components/OnlineStorePreferences.tsx').OnlineStorePreferences, { handle: 'shop', preferences, images: [], access });
+
 /** Each form: how to open it, the field typed in, its Save, and the actions it saves with. */
 const forms = {
   preferences: {
-    file: 'OnlineStorePreferences', props: { preferences: { homeTitle: 'Before', homeDescription: '', socialImage: null, version: 1 }, images: [] },
-    field: 'preferences.home.title', save: 'preferences.save', actions: 'online-store-preferences',
+    file: 'OnlineStorePreferences', props: { preferences, images: [] },
+    field: 'preferences.home.title', save: 'bar', actions: 'online-store-preferences',
   },
   'store access message': {
     file: 'StoreAccess', props: { access: { state: 'open', hasPassword: false, message: null, version: 1 } },
-    field: 'access.message.label', save: 'submit', actions: 'store-access',
+    field: 'access.message.label', save: 'bar', actions: 'store-access', on: preferencesPage,
   },
   'store access password': {
     file: 'StoreAccess', props: { access: { state: 'private', hasPassword: true, message: 'Soon', version: 1 } },
-    field: 'access.password.change', save: 'submit', actions: 'store-access',
+    field: 'access.password.change', save: 'bar', actions: 'store-access', on: preferencesPage,
   },
   'general settings': {
     file: 'StoreProfileSettings', props: { profile, canManage: true },
@@ -120,7 +125,8 @@ afterEach(async () => {
 const open = async (form) => {
   api(({ path }) => (path.includes('translations') ? null : profile));
   const Screen = source(`components/${form.file}.tsx`)[form.file.split('/').at(-1)];
-  unmount = await mount(element(UnsavedGuardProvider, null, element(Screen, { handle: 'shop', ...form.props })));
+  const screen = element(Screen, { handle: 'shop', ...form.props });
+  unmount = await mount(element(UnsavedGuardProvider, null, form.on ? form.on(screen) : screen));
   await form.before?.();
 };
 
@@ -156,6 +162,37 @@ for (const [name, form] of Object.entries(forms)) {
     assert.equal(warned(), true);
   });
 }
+
+test('preferences: one bar saves and discards both cards, and says Saved only when both were taken', async () => {
+  const bar = () => all('ContextualSaveBar')[0];
+  const type = async () => {
+    await act(() => field('access.message.label').onChange('Soon'));
+    await act(() => field('preferences.home.title').onChange('Typed'));
+  };
+  await open(forms['store access message']);
+  await type();
+  await act(() => bar().discardAction.onAction());
+  assert.equal(field('access.message.label').value, '');
+  assert.equal(field('preferences.home.title').value, 'Before');
+  assert.equal(bar(), undefined);
+
+  await type();
+  toasts.length = 0;
+  asked.length = 0;
+  api(({ path }) => {
+    if (path.includes('access')) throw refuse(422, { code: 'validation_failed', reason: 'access.refused' });
+    return {};
+  });
+  await act(() => bar().saveAction.onAction());
+  assert.equal(asked.filter(({ method }) => method && method !== 'GET').length, 2, 'both are sent');
+  assert.ok(said().includes('access.refused'), said());
+  assert.deepEqual(toasts, []);
+  assert.equal(field('access.message.label').value, 'Soon');
+  api(() => ({}));
+  // Enter in the card's own field saves the page too.
+  await submit();
+  assert.deepEqual(toasts, ['state.saved']);
+});
 
 test('store access: a failed opening closes its question, says why and stays private', async () => {
   await open(forms['store access password']);

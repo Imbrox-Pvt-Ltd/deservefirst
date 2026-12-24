@@ -23,7 +23,7 @@ export default keepOpen(async function ThemesPage({ params }: { params: Promise<
 
   try {
     const [response, session, stopped, access] = await Promise.all([
-      apiFetch<{ themes: ThemeDto[] }>('/storefront/editor/themes'),
+      apiFetch<{ themes: ThemeDto[]; storeUrl: string | null }>('/storefront/editor/themes'),
       currentSession(),
       // A notice, so the screen opens without it.
       apiFetch<{ problems: ThemeRenderProblem[] }>('/storefront/editor/render-problems').catch(
@@ -35,6 +35,8 @@ export default keepOpen(async function ThemesPage({ params }: { params: Promise<
       <ThemeLibrary
         handle={handle}
         themes={response.data.themes}
+        storeUrl={response.data.storeUrl}
+        audience={access?.state === 'private' ? (access.hasPassword ? 'invited' : 'nobody') : null}
         problems={stopped?.data.problems ?? []}
         privacy={
           <PrivateStoreBanner

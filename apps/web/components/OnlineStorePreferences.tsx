@@ -11,11 +11,13 @@ import {
   BlockStack,
   Button,
   Card,
+  ContextualSaveBar,
   InlineStack,
   Modal,
   Page,
   Text,
   TextField,
+  toast,
   useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
@@ -24,6 +26,7 @@ import { useState, type ReactNode } from 'react';
 import { saveOnlineStorePreferences } from '../app/actions/online-store-preferences';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
+import { SharedSave, usePartToSave } from './shared-save';
 
 const TITLE_MAX = 70;
 const DESCRIPTION_MAX = 320;
@@ -43,7 +46,7 @@ export interface OnlineStorePreferencesProps {
   };
   /** Pictures from the store's own library that sharing services can draw. */
   readonly images: readonly { readonly id: string; readonly name: string; readonly url: string }[];
-  /** Who can see the store, drawn first. It saves by itself. */
+  /** Who can see the store, drawn first. Its fields are saved with the page's. */
   readonly access?: ReactNode;
 }
 
@@ -51,7 +54,7 @@ export function OnlineStorePreferences({
   handle,
   preferences,
   images,
-  access,
+  access: accessCard,
 }: OnlineStorePreferencesProps) {
   const t = useTranslate();
   const router = useRouter();
@@ -60,8 +63,9 @@ export function OnlineStorePreferences({
   const [description, setDescription] = useState(preferences.homeDescription ?? '');
   const [image, setImage] = useState<PreferenceImage | null>(preferences.socialImage);
   const [choosing, setChoosing] = useState(false);
-  const [notice, setNotice] = useState<{ tone: 'success' | 'critical'; text: string } | null>(null);
-  const [pending, startTransition] = useFormWork((text) => setNotice({ tone: 'critical', text }));
+  /** Why it was not saved. */
+  const [notice, setNotice] = useState<string | null>(null);
+  const [pending, startTransition] = useFormWork(setNotice);
 
   const dirty =
     title !== (preferences.homeTitle ?? '') ||
@@ -71,54 +75,57 @@ export function OnlineStorePreferences({
 
   const save = () =>
     startTransition(async () => {
+      setNotice(null);
+      const taken = access.dirty ? await access.part.current?.save() : true;
+      if (!dirty) {
+        if (taken) toast(t('state.saved'));
+        return;
+      }
       const result = await saveOnlineStorePreferences(handle, {
         homeTitle: title,
         homeDescription: description,
         socialImageFileId: image?.fileId ?? null,
         expectedVersion: preferences.version,
       });
-      setNotice(
-        result.ok
-          ? { tone: 'success', text: t('state.saved') }
-          : {
-              tone: 'critical',
-              text: result.reason
-                ? t(result.reason, result.params ?? {})
-                : (result.error ?? t('state.saveFailed')),
-            },
-      );
-      if (result.ok) router.refresh();
+      if (!result.ok) {
+        setNotice(
+          result.reason ? t(result.reason, result.params ?? {}) : (result.error ?? t('state.saveFailed')),
+        );
+        return;
+      }
+      // Said only of the whole: what was refused above stands there with its reason.
+      if (taken) toast(t('state.saved'));
+      router.refresh();
     });
+  const access = usePartToSave(save);
+
+  const discard = () => {
+    setTitle(preferences.homeTitle ?? '');
+    setDescription(preferences.homeDescription ?? '');
+    setImage(preferences.socialImage);
+    setNotice(null);
+    access.part.current?.discard();
+  };
 
   return (
-    <Page
-      title={t('preferences.page.title')}
-      narrowWidth
-      primaryAction={{
-        content: t('preferences.save'),
-        onAction: save,
-        formId: 'home-listing',
-        loading: pending,
-        disabled: !dirty || pending,
-      }}
-    >
+    <Page title={t('preferences.page.title')} narrowWidth>
+      {dirty || access.dirty ? (
+        <ContextualSaveBar
+          saveAction={{ onAction: save, formId: 'home-listing', loading: pending, disabled: pending }}
+          discardAction={{ onAction: discard }}
+        />
+      ) : null}
       <BlockStack gap="400">
         {notice ? (
-          <Banner tone={notice.tone} onDismiss={() => setNotice(null)}>
-            <Text as="p">{notice.text}</Text>
+          <Banner tone="critical" onDismiss={() => setNotice(null)}>
+            <Text as="p">{notice}</Text>
           </Banner>
         ) : null}
 
-        {access}
+        <SharedSave value={access.bar}>{accessCard}</SharedSave>
 
-        <Card>
+        <Card title={t('preferences.sharing.heading')} description={t('preferences.home.help')}>
           <BlockStack form="home-listing" gap="300">
-            <Text as="h2" variant="headingMd">
-              {t('preferences.home.heading')}
-            </Text>
-            <Text as="p" tone="subdued" variant="bodySm">
-              {t('preferences.home.help')}
-            </Text>
             <TextField
               label={t('preferences.home.title')}
               autoComplete="off"
@@ -136,12 +143,7 @@ export function OnlineStorePreferences({
               onChange={setDescription}
               helpText={t('preferences.count', { used: description.length, max: DESCRIPTION_MAX })}
             />
-          </BlockStack>
-        </Card>
-
-        <Card>
-          <BlockStack gap="300">
-            <Text as="h2" variant="headingMd">
+            <Text as="h3" variant="headingSm">
               {t('preferences.image.heading')}
             </Text>
             <Text as="p" tone="subdued" variant="bodySm">

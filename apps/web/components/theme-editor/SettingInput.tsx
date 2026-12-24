@@ -27,7 +27,7 @@
  * Layer: web.
  */
 
-import { LIST_SETTING_LIMIT } from '@deservefirst/contracts';
+import { LIST_SETTING_LIMIT, isConnected } from '@deservefirst/contracts';
 import {
   BlockStack,
   Box,
@@ -37,14 +37,18 @@ import {
   Select,
   Text,
   TextField,
+  color,
   useTranslate,
 } from '@deservefirst/ui';
+import { useId } from 'react';
 
 import type { PickFrom } from '../../app/actions/theme-resources';
 import type { ThemeAbout } from './types';
+import { Choices } from '../Choices';
 import { FileSetting } from './FileSetting';
 import { isPickableListType, ResourceListPicker } from './ResourceListPicker';
 import { isPickableType, ResourcePicker } from './ResourcePicker';
+import { RichSetting } from './RichSetting';
 import { useChosen } from './use-chosen';
 
 export interface SettingOption {
@@ -135,6 +139,8 @@ function placeOf(
 
 export function SettingInput({ setting, value, values = {}, about = null, onChange, disabled }: SettingInputProps) {
   const t = useTranslate();
+  /** Radio buttons of one question share a name, and no two questions do. */
+  const group = useId();
   const label = setting.label ?? setting.id ?? '';
   const help = setting.info;
 
@@ -210,7 +216,21 @@ export function SettingInput({ setting, value, values = {}, about = null, onChan
     );
   }
 
-  if (setting.type === 'select' || setting.type === 'radio') {
+  if (setting.type === 'radio') {
+    return (
+      <Choices
+        legend={label}
+        name={group}
+        help={help}
+        options={setting.options ?? []}
+        value={value === undefined || value === null ? null : String(value)}
+        onChange={onChange}
+        disabled={disabled}
+      />
+    );
+  }
+
+  if (setting.type === 'select') {
     return (
       <Select
         label={label}
@@ -228,18 +248,21 @@ export function SettingInput({ setting, value, values = {}, about = null, onChan
 
   if (setting.type === 'text_alignment') {
     return (
-      <Select
-        label={label}
-        helpText={help}
-        options={[
-          { value: 'left', label: t('theme.align.left') },
-          { value: 'center', label: t('theme.align.center') },
-          { value: 'right', label: t('theme.align.right') },
-        ]}
-        value={String(value ?? 'left')}
-        onChange={onChange}
-        disabled={disabled}
-      />
+      <div className="te-inline">
+        <Choices
+          legend={label}
+          name={group}
+          help={help}
+          options={[
+            { value: 'left', label: t('theme.align.left') },
+            { value: 'center', label: t('theme.align.center') },
+            { value: 'right', label: t('theme.align.right') },
+          ]}
+          value={String(value ?? 'left')}
+          onChange={onChange}
+          disabled={disabled}
+        />
+      </div>
     );
   }
 
@@ -264,7 +287,7 @@ export function SettingInput({ setting, value, values = {}, about = null, onChan
             onChange={(event) => onChange(event.target.value)}
             disabled={disabled}
             aria-label={t('themes.editor.colorOf', { label })}
-            style={{ width: 40, height: 34, padding: 0, border: '1px solid #c9cccf', borderRadius: 6 }}
+            style={{ width: 40, height: 34, padding: 0, border: `1px solid ${color('borderStrong')}`, borderRadius: 6 }}
           />
           <Box width="100%">
             <TextField
@@ -284,6 +307,20 @@ export function SettingInput({ setting, value, values = {}, about = null, onChan
           </Text>
         ) : null}
       </BlockStack>
+    );
+  }
+
+  // Words around a connected value stay in a plain box, where its braces are safe.
+  if ((setting.type === 'richtext' || setting.type === 'inline_richtext') && !isConnected(setting.type, value)) {
+    return (
+      <RichSetting
+        label={label}
+        help={help}
+        inline={setting.type === 'inline_richtext'}
+        value={String(value ?? '')}
+        disabled={disabled}
+        onChange={onChange}
+      />
     );
   }
 

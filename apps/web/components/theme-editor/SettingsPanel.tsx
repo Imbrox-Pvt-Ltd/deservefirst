@@ -6,18 +6,19 @@
  * Layer: web.
  */
 
-import { Banner, BlockStack, Text, useTranslate } from '@deservefirst/ui';
+import { Banner, BlockStack, Button, Text, useTranslate } from '@deservefirst/ui';
 
 import { themeMessage } from '../../lib/theme-messages';
 import { samePlace, type Held } from './held-settings';
 import { SettingRow } from './SettingRow';
-import type { OpenDocument, Selection, ThemeAbout } from './types';
+import { partLabel, type OpenDocument, type Selection, type ThemeAbout } from './types';
 
 export function SettingsPanel({
   document,
   selection,
   about = null,
   held = [],
+  onRemove,
   onChange,
 }: {
   readonly document: OpenDocument | undefined;
@@ -26,6 +27,8 @@ export function SettingsPanel({
   readonly about?: ThemeAbout | null;
   /** What was typed here and not taken. */
   readonly held?: Held;
+  /** Takes the section or block away. Absent while that cannot be done. */
+  readonly onRemove?: () => void;
   readonly onChange: (settingId: string, value: unknown) => void;
 }) {
   const t = useTranslate();
@@ -51,7 +54,7 @@ export function SettingsPanel({
     <BlockStack gap="300">
       {forTheme ? null : (
         <Text as="h2" variant="headingMd">
-          {part?.name ?? block?.type ?? section.type}
+          {partLabel(block ?? section, part?.name)}
         </Text>
       )}
       {!schema ? (
@@ -91,6 +94,13 @@ export function SettingsPanel({
             </BlockStack>
           );
         })
+      )}
+      {forTheme || !onRemove ? null : (
+        <div>
+          <Button size="slim" variant="tertiary" onClick={onRemove}>
+            {t(block ? 'themes.editor.removeBlockLong' : 'themes.editor.removeSection')}
+          </Button>
+        </div>
       )}
     </BlockStack>
   );

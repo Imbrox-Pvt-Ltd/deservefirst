@@ -2549,6 +2549,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         return [...themes].sort((a, b) => (a.role === 'main' ? -1 : b.role === 'main' ? 1 : 0));
       }),
 
+    storefrontUrl: (storeId: string) => storefrontUrlFor(storeId, '/'),
+
     installTheme: async (storeId: string, archive: Buffer, name?: string) =>
       withRequestContext(storefrontContext(storeId), () => {
         const repository = new SqlThemeRepository(executor, dialect, () => randomUUID());

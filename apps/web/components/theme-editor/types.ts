@@ -9,6 +9,8 @@ import type { SettingDefinition } from './SettingInput';
 export interface EditorBlock {
   readonly id: string;
   readonly type: string;
+  /** What the merchant calls it here. */
+  readonly name?: string;
   readonly settings: Readonly<Record<string, unknown>>;
   readonly disabled?: boolean;
 }
@@ -16,6 +18,8 @@ export interface EditorBlock {
 export interface EditorSection {
   readonly id: string;
   readonly type: string;
+  /** What the merchant calls it here. */
+  readonly name?: string;
   readonly settings: Readonly<Record<string, unknown>>;
   readonly blocks: readonly EditorBlock[];
   readonly disabled: boolean;
@@ -27,6 +31,8 @@ export interface SectionSchemaSummary {
   readonly blocks?: readonly {
     readonly type: string;
     readonly name?: string;
+    /** How many of these one section takes. */
+    readonly limit?: number;
     readonly settings?: readonly SettingDefinition[];
   }[];
   readonly max_blocks?: number;
@@ -39,6 +45,10 @@ export interface AddableSection {
 }
 
 export type Schemas = Readonly<Record<string, SectionSchemaSummary | undefined>>;
+
+/** What a section or a block is called: by the merchant, by the theme, or by its type. */
+export const partLabel = (part: { readonly name?: string; readonly type: string }, schemaName?: string): string =>
+  part.name && !part.name.startsWith('t:') ? part.name : (schemaName ?? part.type);
 
 /** One file of the theme that is open: the template, a group, or the settings. */
 export interface OpenDocument {

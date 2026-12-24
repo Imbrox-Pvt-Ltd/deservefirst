@@ -35,7 +35,7 @@ export async function AccountNotices({ inCard = false }: { readonly inCard?: boo
   const paused = me?.accessPaused ?? [];
   if (!me || (me.emailVerified && !waiting && paused.length === 0)) return null;
   return (
-    <div style={{ padding: inCard ? 0 : '16px 20px 0', display: 'grid', gap: 12 }}>
+    <div className="df-notices" style={{ padding: inCard ? 0 : '16px 20px 0', display: 'grid', gap: 12 }}>
       {me.emailVerified ? null : <VerifyEmailNotice email={me.email} />}
       {waiting ? <AccessReviewNotice /> : null}
       {paused.length > 0 ? <AccessPausedNotice paused={paused} /> : null}

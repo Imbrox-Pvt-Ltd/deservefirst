@@ -5,13 +5,16 @@
  * A button that opens a short list of actions.
  *
  * Follows the menu pattern: arrow keys move, Escape closes and returns focus to
- * the button, and leaving the menu closes it.
+ * the button, and leaving the menu closes it. It is placed on the window: the
+ * list its button stands in would cut it off.
  * Layer: web.
  */
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
-import { Button, RADIUS, SPACE, TYPE, color } from '@deservefirst/ui';
+import { RADIUS, SPACE, TYPE, color } from '@deservefirst/ui';
+
+import { Tool } from './Tool';
 
 export interface MenuItem {
   readonly content: string;
@@ -20,13 +23,15 @@ export interface MenuItem {
   readonly disabled?: boolean;
 }
 
+const WIDTH = 220;
+
 export function ActionMenu({
   label,
   children,
   items,
   disabled,
   align = 'end',
-  size,
+  plain,
 }: {
   /** Says whose menu it is, for a reader who hears only the button. */
   readonly label: string;
@@ -34,9 +39,11 @@ export function ActionMenu({
   readonly items: readonly MenuItem[];
   readonly disabled?: boolean;
   readonly align?: 'start' | 'end';
-  readonly size?: 'slim';
+  /** Drawn as one of a row's small icons, or as plain words. */
+  readonly plain: 'icon' | 'words';
 }) {
-  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState<{ readonly left: number; readonly top: number } | null>(null);
+  const open = place !== null;
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
 
@@ -49,14 +56,32 @@ export function ActionMenu({
     if (!open) return undefined;
     entries()[0]?.focus();
     const outside = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
+      if (!root.current?.contains(event.target as Node)) setPlace(null);
+    };
+    // What it belongs to moves away under it.
+    const scrolled = (event: Event) => {
+      if (!list.current?.contains(event.target as Node)) setPlace(null);
     };
     document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
+    document.addEventListener('scroll', scrolled, true);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('scroll', scrolled, true);
+    };
   }, [open]);
 
+  const show = () => {
+    const box = root.current?.getBoundingClientRect();
+    if (!box) return;
+    const height = Math.min(360, items.length * 34 + 10);
+    setPlace({
+      left: Math.max(8, Math.min(align === 'end' ? box.right - WIDTH : box.left, window.innerWidth - WIDTH - 8)),
+      top: Math.max(8, Math.min(box.bottom + 4, window.innerHeight - height - 8)),
+    });
+  };
+
   const close = () => {
-    setOpen(false);
+    setPlace(null);
     root.current?.querySelector('button')?.focus();
   };
 
@@ -78,31 +103,32 @@ export function ActionMenu({
   return (
     <div
       ref={root}
-      style={{ position: 'relative' }}
       onKeyDown={onKeyDown}
       onBlur={(event) => {
-        if (event.relatedTarget && !root.current?.contains(event.relatedTarget)) setOpen(false);
+        if (event.relatedTarget && !root.current?.contains(event.relatedTarget)) setPlace(null);
       }}
     >
-      <Button
-        size={size}
+      <Tool
+        label={label}
+        small={plain === 'icon'}
         disabled={disabled}
-        accessibilityLabel={label}
-        onClick={() => setOpen((current) => !current)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => (open ? close() : show())}
       >
         {children}
-      </Button>
-      {open ? (
+      </Tool>
+      {place ? (
         <div
           ref={list}
           role="menu"
           aria-label={label}
           style={{
-            position: 'absolute',
-            top: 'calc(100% + 4px)',
-            [align === 'end' ? 'right' : 'left']: 0,
+            position: 'fixed',
+            ...place,
             zIndex: 30,
-            minWidth: 220,
+            boxSizing: 'border-box',
+            width: WIDTH,
             maxHeight: 360,
             overflowY: 'auto',
             padding: SPACE['100'],

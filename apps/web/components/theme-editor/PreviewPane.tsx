@@ -45,6 +45,7 @@ export function PreviewPane({
   device,
   busy,
   selection,
+  inspecting = true,
   onPick,
 }: {
   readonly preview: PreviewTarget;
@@ -55,6 +56,8 @@ export function PreviewPane({
   readonly device: 'desktop' | 'mobile';
   readonly busy: boolean;
   readonly selection: Selection | null;
+  /** Off, the page is only looked at: a click chooses nothing and nothing is outlined. */
+  readonly inspecting?: boolean;
   readonly onPick: (sectionId: string, blockId: string | null) => void;
 }) {
   const t = useTranslate();
@@ -63,18 +66,22 @@ export function PreviewPane({
   const [cut, setCut] = useState<readonly ReferenceLimit[]>([]);
   const [problems, setProblems] = useState<readonly string[]>([]);
   const chosen = useRef(selection);
-  chosen.current = selection;
+  chosen.current = inspecting ? selection : null;
 
+  /** Whether the page outlines something now. */
+  const outlined = useRef(false);
   const point = useCallback(() => {
-    if (!preview.url || !chosen.current) return;
-    const { sectionId, blockId } = chosen.current;
+    if (!preview.url || (!chosen.current && !outlined.current)) return;
+    outlined.current = chosen.current !== null;
+    // Naming no section takes the outline away.
+    const { sectionId, blockId } = chosen.current ?? { sectionId: '', blockId: null };
     frame.current?.contentWindow?.postMessage(
       { source: 'theme-editor', sectionId, blockId },
       new URL(preview.url).origin,
     );
   }, [preview.url]);
 
-  useEffect(point, [point, selection?.sectionId, selection?.blockId]);
+  useEffect(point, [point, inspecting, selection?.sectionId, selection?.blockId]);
 
   useEffect(() => {
     const listen = (event: MessageEvent) => {
@@ -105,11 +112,11 @@ export function PreviewPane({
           );
         }
       }
-      if (data.type === 'select' && data.sectionId) onPick(data.sectionId, data.blockId ?? null);
+      if (data.type === 'select' && data.sectionId && inspecting) onPick(data.sectionId, data.blockId ?? null);
     };
     window.addEventListener('message', listen);
     return () => window.removeEventListener('message', listen);
-  }, [onPick, point, preview.url, t]);
+  }, [inspecting, onPick, point, preview.url, t]);
 
   // The first page is drawn with the editor and may have reported before anything here listened.
   useEffect(() => {

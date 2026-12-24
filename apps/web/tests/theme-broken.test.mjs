@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-import { act, all, api, asked, element, mount, one, refuse, source, text, window } from './mount.mjs';
+import { act, all, api, asked, element, mount, one, refuse, source, text, window, toasts } from './mount.mjs';
 
 const { ThemeLibrary } = source('components/ThemeLibrary.tsx');
 const { PreviewPane } = source('components/theme-editor/PreviewPane.tsx');
@@ -46,7 +46,7 @@ test('publishing a theme with a broken file names it and asks again', async () =
   assert.equal(asked.filter(({ path }) => path.includes('/publish')).length, 1, 'nothing is published by the question');
   await act(() => dialog().primaryAction.onAction());
   assert.deepEqual(asked.filter(({ path }) => path.includes('/publish')).at(-1).body, { themeId: 'n', acceptErrors: true });
-  assert.match(text(), /themes\.library\.published/);
+  assert.match(toasts.at(-1), /themes\.library\.published/);
 });
 
 test('the note after an upload says that the theme works only when nothing in it is missing', async () => {
