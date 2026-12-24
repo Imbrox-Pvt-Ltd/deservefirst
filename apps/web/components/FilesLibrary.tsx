@@ -43,6 +43,7 @@ import {
   SORTS,
   USED_IN,
   failureText,
+  formatOf,
   searchOf,
   pluralOf,
   sizePlural,
@@ -234,7 +235,12 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
             </Box>
 
             {files.items.length === 0 ? (
-              <EmptyState heading={empty.heading} description={empty.description} />
+              <BlockStack inlineAlign="center">
+                <EmptyState heading={empty.heading} description={empty.description} />
+                {canManage && !narrowed && view.status !== 'archived' ? (
+                  <UploadButton variant="primary" label={t('files.upload')} onFiles={queue.add} />
+                ) : null}
+              </BlockStack>
             ) : view.layout === 'list' ? (
               <IndexTable
                 resourceName={{ singular: t('files.one'), plural: t('files.many') }}
@@ -260,18 +266,28 @@ export function FilesLibrary({ handle, locale, view, files, limits, usedInChoice
                     position={position}
                     selected={selected.includes(file.id)}
                     accessibilityLabel={file.name}
+                    onClick={() => setOpen(file.id)}
                   >
                     <IndexTable.Cell>
                       <InlineStack gap="300" blockAlign="center" wrap={false}>
                         <FileThumb file={file} size={40} />
-                        {nameButton(file.id, file.name)}
+                        <div style={{ minWidth: 0 }}>
+                          {nameButton(file.id, file.name)}
+                          <div style={{ paddingInlineStart: 16 }}>
+                            <Text as="span" variant="bodySm" tone="subdued">
+                              {formatOf(file.mimeType)}
+                            </Text>
+                          </div>
+                        </div>
                       </InlineStack>
                     </IndexTable.Cell>
                     <IndexTable.Cell>{file.alt || '—'}</IndexTable.Cell>
                     <IndexTable.Cell>{when(file.createdAt)}</IndexTable.Cell>
                     <IndexTable.Cell>{sizeText(file.sizeBytes, locale)}</IndexTable.Cell>
                     <IndexTable.Cell>
-                      <CopyLink url={file.url} name={file.name} />
+                      <span onClick={(event) => event.stopPropagation()}>
+                        <CopyLink url={file.url} name={file.name} />
+                      </span>
                     </IndexTable.Cell>
                   </IndexTable.Row>
                 ))}

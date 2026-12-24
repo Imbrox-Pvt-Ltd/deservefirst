@@ -90,7 +90,7 @@ export function redirectsController(services: RedirectServices): ModuleControlle
           asHttp(new RedirectRefused('invalid', 'redirect.import.emptyFile', {}, 'csv'));
         }
         try {
-          return await services.redirects().importCsv(csv);
+          return await services.redirects().importCsv(csv, { check: request.body.check === true });
         } catch (error) {
           asHttp(error);
         }
@@ -120,6 +120,16 @@ export function redirectsController(services: RedirectServices): ModuleControlle
       path: '/url-redirects/export',
       permission: 'store.redirects.manage',
       handle: async () => ({ csv: await services.redirects().exportCsv() }),
+    },
+    {
+      /** The rules named, as the same file. A body, because a page of ids does not fit an address. */
+      method: 'POST',
+      path: '/url-redirects/export',
+      permission: 'store.redirects.manage',
+      handle: async (request: RouteRequest) => {
+        const ids = Array.isArray(request.body.ids) ? request.body.ids : [];
+        return { csv: await services.redirects().exportCsv(ids.map(String)) };
+      },
     },
     {
       method: 'POST',

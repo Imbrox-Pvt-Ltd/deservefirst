@@ -17,6 +17,7 @@
 import { ApiError, apiFetch } from '../../lib/api';
 import {
   apiSearchOf,
+  usedInChoices,
   type FileDetailDto,
   type FileLimitsDto,
   type FilePageDto,
@@ -24,6 +25,7 @@ import {
   type LibraryView,
   type MediaResult,
 } from '../../lib/media';
+import { moduleAccess } from '../../lib/module-access';
 import { currentSession, type SessionSummary } from '../../lib/stores';
 import type { FileDto } from '../../lib/types';
 
@@ -54,16 +56,25 @@ export async function browseFiles(
   handle: string,
   view: LibraryView,
   pageSize: number,
-): Promise<MediaResult<{ page: FilePageDto; limits: FileLimitsDto; canUpload: boolean }>> {
+): Promise<
+  MediaResult<{
+    page: FilePageDto;
+    limits: FileLimitsDto;
+    canUpload: boolean;
+    usedIn: readonly LibraryView['usedIn'][];
+  }>
+> {
   return inStore(handle, async ({ permissions }) => {
-    const [page, limits] = await Promise.all([
+    const [page, limits, access] = await Promise.all([
       apiFetch<FilePageDto>(`/files/library?${apiSearchOf(view, pageSize)}`),
       apiFetch<FileLimitsDto>('/files/limits'),
+      moduleAccess(),
     ]);
     return {
       page: page.data,
       limits: limits.data,
       canUpload: permissions.includes('files.write'),
+      usedIn: usedInChoices(access),
     };
   });
 }

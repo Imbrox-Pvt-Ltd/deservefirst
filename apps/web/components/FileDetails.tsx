@@ -27,6 +27,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fileDetail, saveFileDetails, setFilesStatus } from '../app/actions/media-library';
 import {
   answered,
+  downloadOf,
   failureText,
   isPicture,
   isRaster,
@@ -225,6 +226,9 @@ export function FileDetails({
                   <CopyLink url={file.url} name={file.name} />
                   <Button url={file.url} external size="slim">
                     {t('files.open')}
+                  </Button>
+                  <Button url={downloadOf(file)} size="slim">
+                    {t('files.download')}
                   </Button>
                   {canManage ? (
                     <UploadButton

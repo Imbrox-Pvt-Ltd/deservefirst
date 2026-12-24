@@ -22,7 +22,7 @@ let here;
 let leave;
 beforeEach(() => {
   here = device();
-  api(({ body }) => ({ ...MENU, ...body, version: 2 }));
+  api(({ path, body }) => (path.startsWith('/content/menu_link_') ? [] : { ...MENU, ...body, version: 2 }));
 });
 afterEach(async () => { await leave?.(); leave = null; });
 

@@ -208,6 +208,10 @@ export function sizeText(bytes: number, locale: string): string {
 /** The form of a word that agrees with a size as it is written. */
 export const sizePlural = (bytes: number, locale: string) => pluralOf(measured(bytes).value, locale);
 
+/** A type as people say it: `image/svg+xml` is SVG. */
+export const formatOf = (mimeType: string): string =>
+  mimeType.replace(/^.*\//, '').replace(/\+.*$/, '').replace('quicktime', 'mov').replace('mpeg', 'mp3').replace('plain', 'txt').toUpperCase();
+
 /** Formats a browser draws that the server can also make a smaller copy of. */
 export const isRaster = (mimeType: string) => /^image\/(png|jpeg|gif|webp)$/.test(mimeType);
 export const isPicture = (mimeType: string) => mimeType.startsWith('image/');
@@ -222,6 +226,10 @@ export function thumbnailOf(file: { url: string; mimeType: string }, width: numb
   if (!isRaster(file.mimeType)) return file.url;
   return `${file.url}${file.url.includes('?') ? '&' : '?'}width=${width}`;
 }
+
+/** The file itself, to keep: the server names it an attachment, so the page stays. */
+export const downloadOf = ({ url }: { url: string }): string =>
+  `${url}${url.includes('?') ? '&' : '?'}download=1`;
 
 /** Whether a type matches an `accept` list such as `image/*` or `image/png,application/pdf`. */
 export function isAccepted(mimeType: string, accept: string | undefined): boolean {

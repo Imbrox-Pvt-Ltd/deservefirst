@@ -143,11 +143,16 @@ export class MenuService {
   }
 
   /** Everything this store can link to whose name matches, kind by kind. */
-  async searchTargets(term: string): Promise<readonly MenuLinkTarget[]> {
+  async searchTargets(term: string, only?: string): Promise<readonly MenuLinkTarget[]> {
     if (!this.ports) return [];
     const { targets } = this.ports;
-    const offered = await targets.offered();
+    const offered = (await targets.offered()).filter((type) => !only || type === only);
     return (await Promise.all(offered.map((type) => targets.search(type, term)))).flat();
+  }
+
+  /** The kinds of record this store can link to, in the order a picker shows them. */
+  async linkKinds(): Promise<readonly MenuSubjectTarget[]> {
+    return (await this.ports?.targets.offered()) ?? [];
   }
 
   /**
