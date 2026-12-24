@@ -35,11 +35,16 @@ test('all patterns of one save share one allowance, over the longest text', () =
   const texts = [`${'a'.repeat(LONGEST - 1)}!`, 'lorem ipsum '.repeat(6000).slice(0, LONGEST), 'é日'.repeat(LONGEST / 2)];
   const time = patternTime();
   const started = performance.now();
-  const answers = SLOW.flatMap((pattern) => texts.map((text) => tryPattern(pattern, text, time)));
+  // As many tries as this machine needs to spend it, and a cap so that it cannot go on for ever.
+  let spent = false;
+  for (let at = 0; at < 5_000 && !spent; at += 1) {
+    const [pattern, text] = [SLOW[at % SLOW.length], texts[Math.floor(at / SLOW.length) % texts.length]];
+    spent = tryPattern(pattern, text, time) === 'tooSlow';
+  }
   const took = performance.now() - started;
+  assert.ok(spent, 'the allowance is never spent');
   assert.ok(took < PATTERN_LIMITS.time + 100, `one save held the API for ${Math.round(took)} ms`);
   // What nobody finished checking is never called a mismatch.
-  assert.equal(answers.at(-1), 'tooSlow');
   assert.equal(tryPattern('a', 'a', time), 'tooSlow');
   assert.equal(tryPattern('a', 'a'), 'matches');
 });
