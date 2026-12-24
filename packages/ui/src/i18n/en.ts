@@ -1931,6 +1931,8 @@ export const EN: Catalogue = {
   'twoStep.codes.issue': 'Issue new codes',
   'twoStep.turnOn': 'Turn on',
   'twoStep.turnOff': 'Turn off',
+  'twoStep.turnOff.help': 'Enter your password to turn two-step off.',
+  'twoStep.codes.new.help': 'Enter your password to issue new recovery codes. The old ones stop working.',
   'twoStep.cancel': 'Cancel',
   'twoStep.field.code': 'Six-digit code',
   'twoStep.field.password': 'Current password',

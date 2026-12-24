@@ -162,8 +162,8 @@ export function TwoStepSettings({ enabled: initiallyEnabled }: { enabled: boolea
           <BlockStack form gap="400">
             <Text as="p" variant="bodyMd">
               {phase === 'disabling'
-                ? 'Enter your password to turn two-step off.'
-                : 'Enter your password to issue new recovery codes. The old ones stop working.'}
+                ? t('twoStep.turnOff.help')
+                : t('twoStep.codes.new.help')}
             </Text>
             <TextField
               label={t('twoStep.field.password')}

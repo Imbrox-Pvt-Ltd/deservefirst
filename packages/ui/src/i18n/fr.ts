@@ -1729,6 +1729,8 @@ export const FR: Catalogue = {
   'twoStep.codes.issue': 'Générer de nouveaux codes',
   'twoStep.turnOn': 'Activer',
   'twoStep.turnOff': 'Désactiver',
+  'twoStep.turnOff.help': 'Saisissez votre mot de passe pour désactiver l’authentification en deux étapes.',
+  'twoStep.codes.new.help': 'Saisissez votre mot de passe pour obtenir de nouveaux codes de récupération. Les anciens ne fonctionneront plus.',
   'twoStep.cancel': 'Annuler',
   'twoStep.field.code': 'Code à six chiffres',
   'twoStep.field.password': 'Mot de passe actuel',
