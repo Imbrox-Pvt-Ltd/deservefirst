@@ -16,6 +16,7 @@ import { onceId, openedStoreHeaders, visitorHeaders } from './request-facts';
 import { withReadRetry } from './read-retry';
 import { inReadersWords } from './refusal-words';
 import { translatorFor } from './server-translate';
+import { noteStoreTaken, OTHER_STORE } from './store-taken';
 import { readSession } from './stores';
 import type { ApiResponse } from './types';
 import { isNoAnswer, UnreachableError, answerOf, browserLocale } from './unreachable';
@@ -130,11 +131,12 @@ export async function apiFetch<T>(
     if (!first) throw await unexplained(path, method, response.status);
     const locale = await readersLocale();
     const error = inReadersWords(translatorFor(locale), locale, first);
+    if (first.reason === OTHER_STORE) await noteStoreTaken();
     throw new ApiError(
       response.status,
       error.code,
       // Most actions pass on the message alone, so this one is already in words.
-      error.reason === 'error.otherStore' ? await inTheirLanguage(error.reason, error.params) : error.detail,
+      error.reason === OTHER_STORE ? await inTheirLanguage(error.reason, error.params) : error.detail,
       // The first error is the summary and is already the message; the rest are
       // the individual problems.
       errors.slice(1).map(({ detail, pointer, reason, params }) => ({ detail, pointer, reason, params })),

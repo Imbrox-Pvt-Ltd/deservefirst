@@ -16,8 +16,10 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 
 import { EnterAgain } from '../components/EnterAgain';
 import { KeepScreen } from '../components/KeepScreen';
+import { SectionNotAvailable } from '../components/SectionNotAvailable';
 import { SessionUnreadable } from '../components/SessionUnreadable';
-import { OTHER_STORE, storeElsewhere, storeTakenAway, type StoreElsewhere } from './store-elsewhere';
+import { storeElsewhere, storeTakenAway, type StoreElsewhere } from './store-elsewhere';
+import { isOtherStore, OTHER_STORE, wasStoreTaken } from './store-taken';
 import { isNoAnswer, UnreachableError } from './unreachable';
 
 type Failure = { readonly unanswered?: boolean; readonly error?: unknown };
@@ -29,6 +31,21 @@ function isUnanswered(drawn: ReactNode): boolean {
   if (drawn.type === SessionUnreadable) return isNoAnswer(error);
   return Boolean(unanswered ?? (error as Failure | null | undefined)?.unanswered);
 }
+
+/**
+ * A refusal, a closed module, a suspended store: it takes the place of the form
+ * even if another part of the page was told that another store is open.
+ */
+function isAnswer(drawn: ReactNode): boolean {
+  if (!isValidElement<Failure & { message?: unknown; instead?: ReactNode; screen?: ReactNode }>(drawn)) return false;
+  const { instead, screen, message, error } = drawn.props;
+  if (drawn.type === KeepScreen) return isAnswer(screen ?? instead);
+  if (drawn.type === SectionNotAvailable) return true;
+  const said = message ?? (error as { reason?: unknown } | null | undefined)?.reason;
+  return typeof said === 'string' && said !== OTHER_STORE && !isUnanswered(drawn);
+}
+
+const takenAway = async () => ((await wasStoreTaken()) ? storeTakenAway() : null);
 
 /** Next's own signals (sent elsewhere, not found) and our mistakes are not the API being busy. */
 function isApiSilent(error: unknown): boolean {
@@ -60,15 +77,14 @@ export function keepOpen<Props>(
     try {
       drawn = await page(props);
     } catch (error) {
-      const taken = (error as { reason?: unknown } | null)?.reason === OTHER_STORE ? await storeTakenAway() : null;
+      // Sent elsewhere and not found are answers, and so is any other refusal.
+      const taken = isOtherStore(error) || isApiSilent(error) ? await takenAway() : null;
       if (taken) return left(taken, key);
       if (!isApiSilent(error)) throw error;
       return <KeepScreen key={key} instead={<SessionUnreadable error={error} />} />;
     }
-    if (isValidElement<{ message?: unknown }>(drawn) && drawn.props.message === OTHER_STORE) {
-      const taken = await storeTakenAway();
-      if (taken) return left(taken, key);
-    }
+    const taken = isAnswer(drawn) ? null : await takenAway();
+    if (taken) return left(taken, key);
     // A page that says it by itself is already right.
     if (isValidElement(drawn) && drawn.type === KeepScreen) return drawn;
     return isUnanswered(drawn) ? <KeepScreen key={key} instead={drawn} /> : <KeepScreen key={key} screen={drawn} />;

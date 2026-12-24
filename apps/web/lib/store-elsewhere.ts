@@ -46,9 +46,6 @@ export const storeElsewhere = cache(() => askedOf());
 /** The same for a page the API refused half way: the store was changed after the session was read. */
 export const storeTakenAway = () => askedOf((read) => ({ ...read, storeId: null }));
 
-/** The API's refusal to a page of a store that is no longer the open one. */
-export const OTHER_STORE = 'error.otherStore';
-
 /**
  * A page being opened, and not one that is drawn again in place.
  *

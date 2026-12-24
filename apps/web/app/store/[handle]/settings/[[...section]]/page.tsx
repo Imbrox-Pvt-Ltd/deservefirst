@@ -31,6 +31,7 @@ import { partReader } from '../../../../../lib/part-read';
 import { readModuleAccess } from '../../../../../lib/module-access';
 import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
 import { readSession } from '../../../../../lib/stores';
+import { isOtherStore } from '../../../../../lib/store-taken';
 import { isNoAnswer } from '../../../../../lib/unreachable';
 import { KeepScreen } from '../../../../../components/KeepScreen';
 import { StoreSettings } from '../../../../../components/StoreSettings';
@@ -88,7 +89,8 @@ export default keepOpen(async function SettingsPage({
   /** Set when something this screen is drawn from got no answer. */
   let unanswered: unknown = null;
   const orNone = <T,>(none: T) => (error: unknown): T => {
-    if (isNoAnswer(error)) unanswered ??= error;
+    // Of a store that is no longer the open one nothing was said either.
+    if (isNoAnswer(error) || isOtherStore(error)) unanswered ??= error;
     return none;
   };
   /** The same for what a section is made of: drawn empty, it would say there is none. */
