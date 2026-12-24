@@ -22,6 +22,7 @@ import { useOperatorList } from './use-operator-list';
 
 const TONE: Record<PlatformUserStatus, 'success' | 'critical' | undefined> = {
   active: 'success',
+  invited: undefined,
   suspended: 'critical',
   closed: undefined,
 };
@@ -36,14 +37,15 @@ export function PlatformUsers({
   signupPolicy: SignupPolicy;
 }) {
   const { t, state, filterChoices } = useOperatorList('platform.userStatus', [
-    'active', 'suspended', 'closed',
+    'active', 'invited', 'suspended', 'closed',
   ]);
   const [target, setTarget] = useState<SuspensionTarget | null>(null);
   const [choosing, setChoosing] = useState(false);
 
   const actionFor = (row: PlatformUserDto) => {
     if (row.isYou) return <Link url="/account">{t('platform.users.you')}</Link>;
-    if (!canManage || row.status === 'closed') return null;
+    // Somebody only invited has no sign-in yet to stop or to give back.
+    if (!canManage || row.status === 'closed' || row.status === 'invited') return null;
     const suspend = row.status === 'active';
     return (
       <Button

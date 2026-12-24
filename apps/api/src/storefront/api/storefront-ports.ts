@@ -222,6 +222,12 @@ export interface StorefrontData {
   articleByHandle(blogHandle: string, handle: string): Promise<ArticleRow | null>;
 
   /**
+   * When the next thing nobody can see yet shows itself without anybody saving
+   * it. No page is kept past that moment.
+   */
+  nextVisibleAt?(): Promise<Date | null>;
+
+  /**
    * One page or post as it was last saved, published or not, with the path it
    * would answer on. Only for a request that carried a valid signed link: every
    * other reader here is published-only, and this is the single exception.
@@ -427,6 +433,8 @@ export interface StorefrontData {
     limit: number,
     /** Only these kinds are looked for. Absent means all of them. */
     kinds?: readonly SearchKind[],
+    /** Languages besides the store's own whose published words are searched too. */
+    locales?: readonly string[],
   ): Promise<SearchResults>;
 
   /** The live rules written for any of these paths, in the spellings given. */

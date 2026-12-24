@@ -14,11 +14,13 @@
  * Layer: api.
  */
 
+import { publishRight } from '../../../core/entity-toolkit';
 import { controller, type ModuleController, type RouteRequest } from '../../../core/http/controller';
 import {
   USAGE_KINDS,
   receiveUpload,
   type FilePageQuery,
+  type FileRight,
   type FileService,
   type SpooledFile,
   type UploadSpool,
@@ -47,8 +49,29 @@ export interface FilesServices {
   /** Whether this install can make sized copies, so a screen offers only what works. */
   readonly resizesImages?: boolean;
   readonly limits: UploadLimits;
+  /**
+   * The one thing about the store the library says: a private store does not
+   * hide its files. Reading the store's access takes another permission.
+   */
+  readonly storeIsPrivate?: (storeId: string) => Promise<boolean>;
   readonly spool: UploadSpool;
 }
+
+/** The places with a permission of their own, whose holder may change what they show. */
+const RUN_BY: Partial<Record<UsageKind, string>> = {
+  product: 'catalog.write',
+  collection: 'catalog.write',
+  theme: 'store.themes.manage',
+  preferences: 'store.preferences.manage',
+};
+
+const rightOf = ({ context }: RouteRequest): FileRight => ({
+  ...publishRight(context),
+  runs: (kind) => {
+    const permission = RUN_BY[kind];
+    return permission !== undefined && context.permissions.includes(permission);
+  },
+});
 
 /** With the catalogue key, for the refusals a person can cause from a screen. */
 function badRequest(message: string, reason?: string): Error {
@@ -153,6 +176,7 @@ export function filesController(services: FilesServices): ModuleController {
         types: ALLOWED_MIME_TYPES,
         resizesImages: services.resizesImages === true,
         ...(await services.fileServiceFor(request.storeId).storageUsed()),
+        storeIsPrivate: (await services.storeIsPrivate?.(request.storeId)) ?? false,
       }),
     },
 
@@ -161,7 +185,7 @@ export function filesController(services: FilesServices): ModuleController {
       path: '/files/:id',
       permission: 'files.read',
       handle: async (request: RouteRequest) =>
-        services.fileServiceFor(request.storeId).detail(String(request.params.id)),
+        services.fileServiceFor(request.storeId).detail(String(request.params.id), rightOf(request)),
     },
 
     {
@@ -192,7 +216,7 @@ export function filesController(services: FilesServices): ModuleController {
         withUpload(request, (body) =>
           services
             .fileServiceFor(request.storeId)
-            .replace(String(request.params.id), body, whole(request.query, 'version')),
+            .replace(String(request.params.id), body, whole(request.query, 'version'), rightOf(request)),
         ),
     },
 
@@ -202,7 +226,7 @@ export function filesController(services: FilesServices): ModuleController {
       path: '/usage',
       permission: 'files.read',
       handle: async (request: RouteRequest) =>
-        services.fileServiceFor(request.storeId).usage(idsFrom(request.body.ids)),
+        services.fileServiceFor(request.storeId).usage(idsFrom(request.body.ids), rightOf(request)),
     },
 
     {
@@ -210,7 +234,7 @@ export function filesController(services: FilesServices): ModuleController {
       path: '/bulk-delete',
       permission: 'files.write',
       handle: async (request: RouteRequest) =>
-        services.fileServiceFor(request.storeId).removeMany(idsFrom(request.body.ids)),
+        services.fileServiceFor(request.storeId).removeMany(idsFrom(request.body.ids), rightOf(request)),
     },
 
     {
@@ -273,6 +297,7 @@ export function filesController(services: FilesServices): ModuleController {
               ...(focalPoint === undefined ? {} : { focalPoint: focalPointFrom(focalPoint) }),
             },
             version === undefined ? undefined : Number(version),
+            rightOf(request),
           );
         }
 
@@ -285,7 +310,7 @@ export function filesController(services: FilesServices): ModuleController {
       path: '/files/:id',
       permission: 'files.write',
       handle: async (request: RouteRequest) => {
-        await services.fileServiceFor(request.storeId).remove(String(request.params.id));
+        await services.fileServiceFor(request.storeId).remove(String(request.params.id), rightOf(request));
         return { deleted: true };
       },
     },

@@ -14,10 +14,10 @@
  */
 
 const BLOCK_TAGS = new Set([
-  'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'DIV', 'LI', 'TD', 'TH', 'BLOCKQUOTE',
+  'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'DIV', 'LI', 'TD', 'TH', 'BLOCKQUOTE', 'FIGCAPTION',
 ]);
 /** Elements that sit where a block sits but hold no caret of their own. */
-const STRUCTURE_TAGS = new Set(['UL', 'OL', 'TABLE', 'THEAD', 'TBODY', 'TR', 'HR']);
+const STRUCTURE_TAGS = new Set(['UL', 'OL', 'TABLE', 'THEAD', 'TBODY', 'TR', 'HR', 'FIGURE']);
 /** Blocks whose tag can be swapped without breaking what surrounds them. */
 const PLAIN_BLOCKS = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'PRE', 'DIV']);
 const MERGEABLE = new Set(['STRONG', 'B', 'EM', 'I', 'U', 'S', 'SUP', 'SUB', 'CODE', 'SPAN', 'A']);

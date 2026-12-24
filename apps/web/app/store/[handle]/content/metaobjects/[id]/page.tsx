@@ -39,6 +39,7 @@ export default async function DefinitionDetail({
         entries: MetaobjectEntryDto[];
         pageInfo: Connection<unknown>['pageInfo'];
         total: number;
+        reach: 'live' | 'scheduled' | 'draft';
       }>(withSearch(`/content/metaobject-definitions/${id}/entries`, place)),
       apiFetch<readonly MetaobjectDefinitionDto[]>('/content/metaobject-definitions?limit=250'),
       // Not being able to read what was taken away must not keep anybody from the type.
@@ -57,6 +58,8 @@ export default async function DefinitionDetail({
         contentTypes={types.data}
         hidden={hidden}
         canDefine={canDefine}
+        reach={response.data.reach}
+        canPublish={session?.permissions.includes('content.publish') ?? false}
         canAdd={session?.permissions.includes('content.manage') ?? false}
       />
     );

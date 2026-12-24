@@ -14,6 +14,7 @@ import { cookies, headers } from 'next/headers';
 
 import { askAuth, type AuthRefusal } from '../../lib/auth-call';
 import { FORMER_SESSION_COOKIE, SESSION_COOKIE } from '../../lib/auth-entry';
+import { isOpenStep, urlForStep } from '../../lib/auth-steps';
 import { browserLocale } from '../../lib/unreachable';
 
 const COOKIE = {
@@ -82,19 +83,11 @@ export async function lookupEmail(
   const result = await postLogin({ email, returnPath, intent });
   if (!result.ok || !result.rid) return result;
 
-  /**
-   * The URL is built HERE, from the step the server chose, so the address bar
-   * and the flow cannot disagree. `signup_strategy` names the sign-in method
-   * and matches its id in the registry.
-   */
-  const params = new URLSearchParams({ rid: result.rid });
-  if (returnPath && returnPath !== '/') params.set('returnPath', returnPath);
-
-  if (result.step === 'signup') {
-    params.set('signup_strategy', 'password');
-    return { ...result, nextUrl: `/signup?${params.toString()}` };
-  }
-  return { ...result, nextUrl: `/lookup?${params.toString()}` };
+  // Built HERE, from the step the server chose, so the address bar and the
+  // flow cannot disagree.
+  return isOpenStep(result.step)
+    ? { ...result, nextUrl: urlForStep({ rid: result.rid, step: result.step }, returnPath) }
+    : result;
 }
 
 /** Creates the account for the address the lookup already cleared. */

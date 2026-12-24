@@ -34,6 +34,9 @@ import test from 'node:test';
 
 import { BlogService } from '../../../../dist/modules/content/application/index.js';
 
+/** Everybody who writes says whether they may publish. */
+const PUBLISHER = { userId: null, canPublish: true };
+
 const BLOG = { id: 'blg_1', title: 'News', handle: 'news', commentPolicy: 'moderated', version: 1 };
 
 const store = (rows) => ({
@@ -104,6 +107,7 @@ test('a rename moves the index AND every live post underneath it', async () => {
     'blg_1',
     'fr-CA',
     { handle: 'nouveau' },
+    PUBLISHER,
   );
 
   assert.deepEqual(rules.seen, [
@@ -127,7 +131,7 @@ test('the post segment is each post’s address IN THIS LANGUAGE', async () => {
   await blogWith({
     addresses: ['prendre-soin-du-lin', 'cotton-basics'],
     recordRedirect: rules.record,
-  }).saveTranslations('blg_1', 'fr-CA', { handle: 'nouveau' });
+  }).saveTranslations('blg_1', 'fr-CA', { handle: 'nouveau' }, PUBLISHER);
 
   assert.deepEqual(
     rules.seen.slice(1).map((rule) => rule.from),
@@ -148,6 +152,7 @@ test('a refused rule does not stop the fan-out, and is reported', async () => {
     'blg_1',
     'fr-CA',
     { handle: 'nouveau' },
+    PUBLISHER,
   );
 
   assert.equal(rules.seen.length, 2, 'the other two rules were still written');
@@ -163,6 +168,7 @@ test('a refusal on the INDEX still moves the posts', async () => {
     'blg_1',
     'fr-CA',
     { handle: 'nouveau' },
+    PUBLISHER,
   );
 
   assert.deepEqual(
@@ -185,6 +191,7 @@ test('the translation is saved whatever the fan-out did', async () => {
     'blg_1',
     'fr-CA',
     { handle: 'nouveau' },
+    PUBLISHER,
   );
 
   assert.equal(port.rows['fr-CA'].handle.value, 'nouveau');
@@ -202,7 +209,7 @@ test('a FIRST translation fans out nothing', async () => {
   const answer = await blogWith({
     port: translationPort(),
     recordRedirect: rules.record,
-  }).saveTranslations('blg_1', 'fr-CA', { handle: 'nouveau' });
+  }).saveTranslations('blg_1', 'fr-CA', { handle: 'nouveau' }, PUBLISHER);
 
   assert.deepEqual(rules.seen, []);
   assert.equal(answer.addressFanOut, undefined, 'and nothing is reported, because nothing moved');
@@ -214,6 +221,7 @@ test('clearing a translated handle fans out nothing either', async () => {
     'blg_1',
     'fr-CA',
     { handle: '   ' },
+    PUBLISHER,
   );
 
   assert.deepEqual(rules.seen, []);
@@ -231,6 +239,7 @@ test('translating only the TITLE fans out nothing', async () => {
     'blg_1',
     'fr-CA',
     { title: 'Le Journal' },
+    PUBLISHER,
   );
 
   assert.deepEqual(rules.seen, []);
@@ -243,6 +252,7 @@ test('a blog with no live posts moves only its index', async () => {
     'blg_1',
     'fr-CA',
     { handle: 'nouveau' },
+    PUBLISHER,
   );
 
   assert.deepEqual(rules.seen, [{ from: '/fr-ca/blogs/ancien', to: '/fr-ca/blogs/nouveau' }]);
@@ -261,6 +271,7 @@ test('a service with no post reader still moves the index', async () => {
     'blg_1',
     'fr-CA',
     { handle: 'nouveau' },
+    PUBLISHER,
   );
 
   assert.deepEqual(rules.seen, [{ from: '/fr-ca/blogs/ancien', to: '/fr-ca/blogs/nouveau' }]);
@@ -271,7 +282,7 @@ test('the prefix is the one lowercase spelling the storefront serves', async () 
   const rules = recorder();
   await blogWith({ recordRedirect: rules.record }).saveTranslations('blg_1', 'fr-CA', {
     handle: 'nouveau',
-  });
+  }, PUBLISHER);
 
   assert.ok(
     rules.seen.every((rule) => rule.from.startsWith('/fr-ca/') && rule.to.startsWith('/fr-ca/')),
@@ -285,6 +296,7 @@ test('a store with no redirect writer still saves the rename', async () => {
     'blg_1',
     'fr-CA',
     { handle: 'nouveau' },
+    PUBLISHER,
   );
 
   assert.equal(port.rows['fr-CA'].handle.value, 'nouveau');

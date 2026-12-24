@@ -37,6 +37,9 @@ import { POLICY_KINDS, POLICY_SHAPES } from '../../../../dist/modules/content/do
 import { contentManifest } from '../../../../dist/modules/content/content.manifest.js';
 import { policyResource } from '../../../../dist/modules/content/contracts/index.js';
 
+/** Everybody who writes says whether they may publish. */
+const PUBLISHER = { userId: null, canPublish: true };
+
 const POLICY = {
   id: 'pol_1',
   policyType: 'refund',
@@ -120,7 +123,7 @@ test('asking to translate the handle is refused, by core rather than by a filter
   const port = translationPort();
 
   await assert.rejects(
-    () => policyWith(port).saveTranslations('refund', 'fr-CA', { handle: 'politique-de-remboursement' }),
+    () => policyWith(port).saveTranslations('refund', 'fr-CA', { handle: 'politique-de-remboursement' }, PUBLISHER),
     (error) =>
       error.status === 422 &&
       error.reason === 'translation.field.notTranslatable' &&
@@ -134,7 +137,7 @@ test('the title and the body still translate, which is the half that matters', a
   const saved = await policyWith(port).saveTranslations('refund', 'fr-CA', {
     title: 'Politique de remboursement',
     body: '<p>Trente jours.</p>',
-  });
+  }, PUBLISHER);
 
   assert.equal(
     saved.entries.find((entry) => entry.field === 'title').value,

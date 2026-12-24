@@ -262,7 +262,28 @@ export class SqlFileRepository {
    * explain it. The row is what lets the admin say "this was deleted" later.
    */
   async softDelete(id: string): Promise<void> {
-    await this.files().where('id', id).update({ deleted_at: new Date() });
+    await this.files().where('id', id).update({ deleted_at: new Date(), status: 'removing', updated_at: new Date() });
+  }
+
+  /** What became of a deleted file's bytes, in the status a live file no longer needs. */
+  async markBytes(id: string, status: 'removing' | 'removed'): Promise<void> {
+    await this.files().where('id', id).whereNotNull('deleted_at').update({ status, updated_at: new Date() });
+  }
+
+  /**
+   * Deleted files whose bytes are not known to be gone, longest waiting first.
+   * Anything but `removed` counts, so files deleted before this was recorded do.
+   */
+  async leftBehind(limit: number): Promise<readonly StoredFile[]> {
+    const rows = await this.files()
+      .whereNotNull('deleted_at').where('status', '<>', 'removed')
+      .orderBy('updated_at', 'ASC').limit(limit).get();
+    return rows.map((row) => this.toFile(row));
+  }
+
+  async isLeftBehind(key: string): Promise<boolean> {
+    return (await this.files().where('storage_key', key)
+      .whereNotNull('deleted_at').where('status', '<>', 'removed').first()) !== null;
   }
 
   /** For the service, which needs an id before it writes bytes. */

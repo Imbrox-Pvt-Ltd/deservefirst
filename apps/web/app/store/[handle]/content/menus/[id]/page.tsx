@@ -11,6 +11,7 @@ import { settingsPaths, storePaths } from '@deservefirst/contracts';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { MenuEditor } from '../../../../../../components/MenuEditor';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
+import { contentRightsFrom, rightsOver } from '../../../../../../lib/content-admin';
 import { currentSession } from '../../../../../../lib/stores';
 import type { MenuDetailDto, ProductTranslationsDto } from '../../../../../../lib/types';
 
@@ -31,11 +32,13 @@ export default async function MenuDetail({
         .catch(() => null),
     ]);
     const may = (permission: string) => session?.permissions.includes(permission) ?? false;
+    const rights = rightsOver(contentRightsFrom(session?.permissions), 'always');
     return (
       <MenuEditor
         handle={handle}
         menu={response.data}
-        canManage={may('content.manage')}
+        canManage={rights.manage}
+        locked={rights.locked}
         translations={translations}
         languagesUrl={may('store.settings.read') ? settingsPaths.general(handle) : undefined}
       />

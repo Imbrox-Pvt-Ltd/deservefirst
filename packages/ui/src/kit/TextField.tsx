@@ -190,7 +190,7 @@ export function TextField({
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: SPACE['100'] }}>
+    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: SPACE['100'] }}>
       <label
         htmlFor={id}
         style={

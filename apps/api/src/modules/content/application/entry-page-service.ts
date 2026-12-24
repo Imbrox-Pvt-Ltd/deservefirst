@@ -101,8 +101,9 @@ export class EntryPageService {
     return readSeo(this.parts.types.seo, id);
   }
 
-  async saveTypeSeo(id: string, fields: SeoFields): Promise<SeoFields> {
+  async saveTypeSeo(id: string, fields: SeoFields, actor: PublishRight): Promise<SeoFields> {
     await this.metaobjects.getDefinition(id);
+    await this.metaobjects.assertMayChangeType(id, actor);
     return writeSeo(this.parts.types.seo, id, fields, 'content types');
   }
 
@@ -154,8 +155,14 @@ export class EntryPageService {
     return readTranslations(this.typeSubject(await this.metaobjects.getDefinition(id)), id, locale);
   }
 
-  async saveTypeTranslations(id: string, locale: string, values: Readonly<Record<string, string>>): Promise<EntityTranslations> {
+  async saveTypeTranslations(
+    id: string,
+    locale: string,
+    values: Readonly<Record<string, string>>,
+    actor: PublishRight,
+  ): Promise<EntityTranslations> {
     const definition = await this.metaobjects.getDefinition(id);
+    await this.metaobjects.assertMayChangeType(id, actor);
     const saved = await writeTranslations(this.typeSubject(definition), id, locale, values);
     await this.emit(CONTENT_EVENTS.definitionUpdated, typeIdentity(definition));
     return saved;

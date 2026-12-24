@@ -8,3 +8,4 @@
 export * from './branding';
 export * from './platform-config';
 export * from './admin-origins';
+export * from './public-contact';

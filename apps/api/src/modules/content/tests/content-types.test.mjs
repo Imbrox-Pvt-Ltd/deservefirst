@@ -11,6 +11,8 @@ import { test } from 'node:test';
 import { NEW_CONTENT_TYPE } from '@deservefirst/contracts';
 
 import { MetaobjectService, NO_EXTRAS } from '../../../../dist/modules/content/application/index.js';
+import { entryReach } from '../../../../dist/modules/content/application/entry-live.js';
+import { changesWhatReadersSee } from '../../../../dist/modules/content/application/type-live.js';
 import { refittedValues, settingsFrom } from '../../../../dist/modules/content/domain/index.js';
 
 const NOW = new Date('2027-03-01T12:00:00Z');
@@ -44,6 +46,12 @@ function shop({ taken = null, index = NO_EXTRAS.index } = {}) {
       withIds: async () => [],
       takenHandlesFor: async () => new Set(),
       countFor: async (id) => live(rows).filter((one) => one.definitionId === id).length,
+      reachOf: async (id, now) => {
+        const reaches = live(rows).filter((one) => one.definitionId === id).map((one) => entryReach(one, now));
+        return ['live', 'scheduled'].find((reach) => reaches.includes(reach)) ?? 'draft';
+      },
+      countHolding: async (id, key) => live(rows).filter((one) => one.definitionId === id && one.values[key] !== undefined).length,
+      eraseValues: async () => {},
       changeFieldTypes: async (next, _version, changes) => {
         const count = live(rows).filter((one) => refittedValues(changes, one.values).misfits.length > 0).length;
         if (count > 0) return { key: changes[0].to.key, count };
@@ -107,7 +115,7 @@ test('a field taken off a type keeps what entries hold, through later saves, unt
   const { service, type, rows } = shop();
   const made = await type({ settings: { seoTitleKey: 'note' } });
   const entry = await service.createEntry({ definitionId: made.id, values: { name: 'Pie', note: 'Secret' } }, EDITOR);
-  const without = await service.updateDefinition(made.id, 1, { fields: [text('name')] });
+  const without = await service.updateDefinition(made.id, 1, { fields: [text('name')] }, EDITOR);
   assert.deepEqual(without.hiddenFields.map(({ key }) => key), ['note']);
   assert.equal(without.settings.seoTitleKey, null);
 
@@ -117,10 +125,10 @@ test('a field taken off a type keeps what entries hold, through later saves, unt
   await assert.rejects(service.updateEntry(entry.id, 2, { values: { name: 'P', note: 'x' } }, EDITOR), { reason: 'content.field.unknown' });
 
   await assert.rejects(
-    service.updateDefinition(made.id, 2, { fields: [text('name'), text('note', { type: 'integer' })] }),
+    service.updateDefinition(made.id, 2, { fields: [text('name'), text('note', { type: 'integer' })] }, EDITOR),
     { reason: 'content.error.fieldValuesDoNotFit', params: { field: 'note', count: 1 } },
   );
-  const back = await service.updateDefinition(made.id, 2, { fields: [text('name'), text('note')] });
+  const back = await service.updateDefinition(made.id, 2, { fields: [text('name'), text('note')] }, EDITOR);
   assert.deepEqual(back.hiddenFields, []);
   assert.equal(rows.get(entry.id).values.note, 'Secret');
 });
@@ -130,10 +138,52 @@ test('a type is deleted only by somebody who was told how many entries go with i
   const { id } = await type();
   await service.createEntry({ definitionId: id, values: { name: 'Pie' } }, EDITOR);
   for (const seen of [-1, 0, 2]) {
-    await assert.rejects(service.deleteDefinition(id, seen), (error) => error.reason === 'content.error.typeInUse' && error.params.count === 1);
+    await assert.rejects(service.deleteDefinition(id, seen, EDITOR), (error) => error.reason === 'content.error.typeInUse' && error.params.count === 1);
   }
-  await service.deleteDefinition(id, 1);
+  await service.deleteDefinition(id, 1, EDITOR);
   assert.deepEqual([types.size, rows.size, events.at(-1)], [0, 0, 'content.definition.deleted']);
+});
+
+test('what readers see of a type takes the right to publish while entries are live or planned, and nothing else does', async () => {
+  const fields = [text('name'), text('note'), text('old')];
+  const refused = { always: { status: 403, reason: 'content.live.always' }, scheduled: { status: 403, reason: 'content.live.scheduled' } };
+  for (const [when, reach] of [[{ status: 'published' }, 'always'], [{ status: 'published', publishedAt: LATER }, 'scheduled'], [{}, null]]) {
+    const { service, type } = shop();
+    const { id } = await type({ fields, settings: { hasPages: true, address: 'recipes', onStorefront: true } });
+    await service.createEntry({ definitionId: id, values: { name: 'Pie', old: 'x' }, ...when }, EDITOR);
+    const kept = [text('name'), text('note')];
+    const { version } = await service.updateDefinition(id, 1, { fields: kept }, EDITOR);
+    const change = (patch, who = AUTHOR) => service.updateDefinition(id, version, patch, who);
+
+    // Allowed whatever is live: none of it changes what is published.
+    await change({ fields: [text('note', { description: 'Hint' }), text('name', { rules: { maxLength: 90 } }), text('extra')], description: 'For cooks' });
+    await change({ fields: kept }, EDITOR);
+
+    const seen = [
+      { settings: { hasPages: false } }, { settings: { onStorefront: false } }, { settings: { address: 'dishes' } },
+      { settings: { listTemplateSuffix: 'wide' } }, { settings: { listTitle: 'Dishes' } }, { settings: { order: 'name' } },
+      { name: 'Dish' }, { fields: [text('name')] }, { fields: [text('name'), text('note', { name: 'Hint' })] }, { displayNameKey: 'note' },
+    ];
+    if (reach === null) {
+      for (const patch of seen) await change(patch);
+      continue;
+    }
+    for (const patch of seen) await assert.rejects(change(patch), refused[reach], JSON.stringify(patch));
+    // A right nobody stated is no right.
+    await assert.rejects(change({ name: 'Dish' }, { userId: null }), refused[reach]);
+    await assert.rejects(service.eraseHiddenField(id, 'old', 1, AUTHOR), refused[reach]);
+    await assert.rejects(service.deleteDefinition(id, 1, AUTHOR), refused[reach]);
+    await service.eraseHiddenField(id, 'old', 1, EDITOR);
+    await service.deleteDefinition(id, 1, EDITOR);
+  }
+});
+
+test('another kind of field is a change readers see, also when the field is put back', () => {
+  const type = { name: 'R', displayNameKey: 'name', fields: [text('name')], hiddenFields: [text('old')], settings: NEW_CONTENT_TYPE };
+  const seen = (fields) => changesWhatReadersSee(type, { ...type, fields });
+  assert.equal(seen([text('name', { type: 'rich_text' })]), true);
+  assert.equal(seen([text('name'), text('old', { type: 'integer' })]), true);
+  assert.equal(seen([text('old'), text('name')]), false);
 });
 
 test('an address is spelled as addresses are, needed for pages, and nobody else’s', async () => {

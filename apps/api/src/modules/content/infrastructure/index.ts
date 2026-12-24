@@ -96,6 +96,15 @@ export class SqlPageRepository
     };
   }
 
+  /** Gives the address back: the unique index covers deleted rows too. */
+  override async softDelete(id: string): Promise<void> {
+    await this.adapter
+      .table('pages')
+      .where('id', id)
+      .whereNull('deleted_at')
+      .update({ handle: `deleted--${id}`, deleted_at: now() });
+  }
+
   /**
    * Drafts whose moment has arrived.
    *
@@ -619,6 +628,13 @@ export class SqlEntryRepository
       .where('definition_id', definitionId)
       .whereNull('deleted_at')
       .count();
+  }
+
+  async reachOf(definitionId: string, at: Date): Promise<'live' | 'scheduled' | 'draft'> {
+    const published = () =>
+      this.adapter.table(this.tableName).where('definition_id', definitionId).where('status', 'published').whereNull('deleted_at');
+    const [all, toCome] = await Promise.all([published().count(), published().where('published_at', '>', at).count()]);
+    return all > toCome ? 'live' : toCome > 0 ? 'scheduled' : 'draft';
   }
 
   /** This store's entries among these ids. A deleted one is not among them. */

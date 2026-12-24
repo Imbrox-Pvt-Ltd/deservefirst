@@ -89,6 +89,14 @@ test('the address of a live entry is moved with a choice about the redirect', as
   assert.deepEqual(writes()[0].body, { version: 3, handle: 'anna', createRedirect: false });
 });
 
+test('an old address too long for a redirect is said to stop working, and no choice is offered', async () => {
+  await open({ entry: { ...entry, handle: 'a'.repeat(250), status: 'published', publishedAt: '2020-01-01T00:00:00.000Z' } });
+  await press('cms.listing.edit');
+  await act(() => one('TextField', ({ label }) => label === 'page.field.handle').onChange('ann'));
+  assert.equal(all('Checkbox', ({ label }) => /cms.redirect.one/.test(label)).length, 0);
+  assert.ok(all('Text').some(({ children }) => children === 'cms.redirect.tooLong {"max":255}'));
+});
+
 test('the search preview reads from the fields the type names', async () => {
   await open();
   const said = all('Text').map(({ children }) => children);

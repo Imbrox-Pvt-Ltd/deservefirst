@@ -19,6 +19,7 @@
  * Layer: application.
  */
 
+import { LiveContentError, mayPublish, type PublishRight } from '../../../core/entity-toolkit';
 import type { StoreId } from '@deservefirst/contracts';
 
 import type { StorageProvider } from '../../../core/adapters';
@@ -45,7 +46,7 @@ import {
   type UploadLimits,
 } from '../domain';
 import type { FileChanges, FileQuery, SqlFileRepository } from '../infrastructure/sql-file.repository';
-import type { FileUsage, SpooledFile, StorageQuota, UploadSpool, UsageKind, UsageSource } from './ports';
+import type { FileUsage, LeftBehind, SpooledFile, StorageQuota, UploadSpool, UsageKind, UsageSource } from './ports';
 
 /** A file as the admin needs it: the row, plus where the bytes answer. */
 export interface FileView extends StoredFile {
@@ -54,6 +55,8 @@ export interface FileView extends StoredFile {
 
 export interface FileDetail extends FileView {
   readonly usedIn: readonly FileUsage[];
+  /** Readers see it somewhere this person may not change. */
+  readonly locked: boolean;
 }
 
 export interface UploadCommand {
@@ -84,6 +87,7 @@ export interface FileServicePorts {
   readonly limits?: UploadLimits;
   /** Holds a video while it is replaced. */
   readonly spool?: UploadSpool;
+  readonly leftBehind?: LeftBehind;
   readonly emit?: (
     type: 'files.file.uploaded' | 'files.file.replaced' | 'files.file.deleted',
     payload: Readonly<Record<string, unknown>>,
@@ -103,6 +107,16 @@ interface Contents {
   readonly height: number | null;
   readonly version: string;
 }
+
+/** What somebody may do to the places that show a file. */
+export interface FileRight extends PublishRight {
+  /** Whether they run this kind of place: a product manager may change a product's picture. */
+  readonly runs?: (kind: UsageKind) => boolean;
+}
+
+const isLocked = (usedIn: readonly FileUsage[], right: FileRight): boolean =>
+  !mayPublish(right) &&
+  usedIn.some((usage) => usage.reach !== 'draft' && !right.runs?.(usage.kind));
 
 export class FileService {
   constructor(
@@ -154,15 +168,30 @@ export class FileService {
     return file ? this.view(file) : null;
   }
 
-  async detail(id: string): Promise<FileDetail> {
+  async detail(id: string, right: FileRight): Promise<FileDetail> {
     const file = await this.existing(id);
     const [usage] = await this.usageOf([file]);
-    return { ...this.view(file), usedIn: usage!.usedIn };
+    return { ...this.view(file), usedIn: usage!.usedIn, locked: isLocked(usage!.usedIn, right) };
   }
 
   /** What would lose its picture if these files went. */
-  async usage(ids: readonly string[]): Promise<readonly { id: string; name: string; usedIn: readonly FileUsage[] }[]> {
-    return this.usageOf(await this.files.list({ ids: { in: bounded(ids) } }));
+  async usage(
+    ids: readonly string[],
+    right: FileRight,
+  ): Promise<readonly { id: string; name: string; usedIn: readonly FileUsage[]; locked: boolean }[]> {
+    const used = await this.usageOf(await this.files.list({ ids: { in: bounded(ids) } }));
+    return used.map((file) => ({ ...file, locked: isLocked(file.usedIn, right) }));
+  }
+
+  /** Changing a picture changes every page that shows it. */
+  private async assertMayChange(file: StoredFile, right: FileRight): Promise<void> {
+    if (mayPublish(right)) return;
+    const [usage] = await this.usageOf([file]);
+    if (!isLocked(usage!.usedIn, right)) return;
+    throw new LiveContentError(
+      'This file is shown on your site, so only somebody who may publish can change or delete it.',
+      'content.live.file',
+    );
   }
 
   private async usageOf(files: readonly StoredFile[]) {
@@ -274,11 +303,11 @@ export class FileService {
       /**
        * The row failed, so the bytes must go.
        *
-       * Best-effort on purpose: if the cleanup ALSO fails there is nothing
-       * useful left to do, and throwing the cleanup's error would replace the
-       * real reason the upload failed with a second, less relevant one.
+       * If the cleanup ALSO fails it is only logged: there is no row to try
+       * again from, nobody was ever given the address, and throwing it would
+       * replace the real reason the upload failed.
        */
-      await this.storage.delete(this.storeId, key).catch(() => undefined);
+      await this.storage.delete(this.storeId, key).catch((failure) => this.stillStored(id, failure));
       throw error;
     }
     await this.ports.emit?.('files.file.uploaded', { fileId: id, mimeType: created.mimeType });
@@ -290,8 +319,14 @@ export class FileService {
    * new one. The same kind only: the address ends in the type's extension, and
    * the type is served from it.
    */
-  async replace(id: string, received: Buffer | SpooledFile, expectedVersion?: number): Promise<FileView> {
+  async replace(
+    id: string,
+    received: Buffer | SpooledFile,
+    expectedVersion: number | undefined,
+    right: FileRight,
+  ): Promise<FileView> {
     const file = await this.existing(id);
+    await this.assertMayChange(file, right);
     assertCurrent(file, expectedVersion);
     // Before anything else is asked of it: a text file is storable, only not
     // here, and "cannot be stored" would be the wrong refusal.
@@ -314,7 +349,9 @@ export class FileService {
     try {
       await this.write(file.storageKey, contents.body, contents.mimeType);
       await this.commit(file, { contents: facts }, async () => {
-        if (previous) await this.write(file.storageKey, previous, file.mimeType);
+        // Deleted meanwhile: neither the new bytes nor the old may come back.
+        if ((await this.files.get(id).catch(() => file)) === null) await this.erase(file, true);
+        else if (previous) await this.write(file.storageKey, previous, file.mimeType);
       });
     } finally {
       if (previous && !Buffer.isBuffer(previous)) await previous.discard();
@@ -331,9 +368,11 @@ export class FileService {
   async describe(
     id: string,
     fields: { readonly name?: string; readonly alt?: string; readonly focalPoint?: FocalPoint | null },
-    expectedVersion?: number,
+    expectedVersion: number | undefined,
+    right: FileRight,
   ): Promise<FileView> {
     const file = await this.existing(id);
+    await this.assertMayChange(file, right);
     assertCurrent(file, expectedVersion);
     if (fields.name !== undefined && fields.name.trim() === '') {
       throw new FileRuleError('A file needs a name.', 'files.error.name');
@@ -386,27 +425,67 @@ export class FileService {
    * image" rather than forgetting it existed. The bytes do not, because the
    * merchant asked for them to be gone and leaving them in the bucket while
    * telling somebody they were deleted is the lie §4.7 is about.
+   *
+   * The row goes first and is what stops the address, so storage refusing is
+   * not a reason to tell the merchant this failed. The bytes are tried again.
    */
-  async remove(id: string): Promise<void> {
+  async remove(id: string, right: FileRight): Promise<void> {
     const file = await this.existing(id);
+    await this.assertMayChange(file, right);
 
     await this.files.softDelete(id);
-    try {
-      await this.storage.delete(this.storeId, file.storageKey);
-    } catch {
-      // The row is already gone from every view. An orphaned object is a
-      // cleanup job's problem, not a reason to tell the merchant this failed.
-    }
+    await this.ports.leftBehind?.forgetServed(this.storeId);
+    await this.erase(file);
     await this.ports.emit?.('files.file.deleted', { fileId: id });
   }
 
+  /** The bytes of a file whose row is deleted. True when they are gone. */
+  private async erase(file: StoredFile, cameBack = false): Promise<boolean> {
+    try {
+      if (cameBack) {
+        await this.files.markBytes(file.id, 'removing');
+        await this.ports.leftBehind?.forgetServed(this.storeId);
+      }
+      await this.storage.delete(this.storeId, file.storageKey);
+      await this.files.markBytes(file.id, 'removed');
+      return true;
+    } catch (error) {
+      this.stillStored(file.id, error);
+      return false;
+    }
+  }
+
+  private stillStored(id: string, error: unknown): void {
+    this.ports.leftBehind?.warn(`[files] storage did not remove deleted file ${id} of store ${this.storeId}`, error);
+  }
+
+  /**
+   * Tries again to remove what storage kept. One that fails goes to the back of
+   * the line, so a few that never succeed do not hold up the rest.
+   */
+  async removeLeftBehind(limit = 1000): Promise<{ removed: number; failed: number }> {
+    let removed = 0;
+    let failed = 0;
+    for (const file of await this.files.leftBehind(limit)) {
+      if (await this.erase(file)) removed += 1;
+      else {
+        failed += 1;
+        await this.files.markBytes(file.id, 'removing');
+      }
+    }
+    return { removed, failed };
+  }
+
   /** Each on its own, so one that is already gone does not keep the rest. */
-  async removeMany(ids: readonly string[]): Promise<{ deleted: readonly string[]; failed: readonly string[] }> {
+  async removeMany(
+    ids: readonly string[],
+    right: FileRight,
+  ): Promise<{ deleted: readonly string[]; failed: readonly string[] }> {
     const deleted: string[] = [];
     const failed: string[] = [];
     for (const id of new Set(bounded(ids))) {
       try {
-        await this.remove(id);
+        await this.remove(id, right);
         deleted.push(id);
       } catch {
         failed.push(id);

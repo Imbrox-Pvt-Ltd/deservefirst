@@ -12,7 +12,7 @@ import { RICH_TEXT_REQUEST_BYTES } from '@deservefirst/contracts';
 import type { RouteDefinition, RouteRequest } from '../../../core/http/controller';
 import type { MetaobjectDefinition, MetaobjectEntry } from '../domain';
 import { fieldValuesFrom } from './accept';
-import { actorOf, listingFrom } from './blog.routes';
+import { entryActorOf, listingFrom } from './blog.routes';
 import type { ContentServices } from './content.controller';
 
 export function entryHistoryRoutes(
@@ -37,7 +37,7 @@ export function entryHistoryRoutes(
         const { definition, entry, fieldsKept } = await metaobjects.restoreRevision(
           request.params.id!,
           request.params.revisionId!,
-          actorOf(request),
+          entryActorOf(request),
         );
         return { ...toDto(definition, entry), fieldsKept };
       },
@@ -52,7 +52,7 @@ export function entryHistoryRoutes(
         const { name, values, seo } = request.body;
         const copy = await metaobjects.duplicateEntry(
           request.params.id!,
-          actorOf(request),
+          entryActorOf(request),
           typeof name === 'string' ? name : undefined,
           { values: fieldValuesFrom(values, 'values'), seo: listingFrom(seo), templateSuffix: await templateIn(request) },
         );

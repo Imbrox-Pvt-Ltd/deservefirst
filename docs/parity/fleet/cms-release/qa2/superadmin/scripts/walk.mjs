@@ -1,0 +1,13 @@
+// QA2: opens every screen a person can reach by links, in both languages and at both widths.
+import {chrome,as,sleep,WEB} from './lib.mjs';import {readFileSync,writeFileSync} from 'node:fs';const ids=JSON.parse(readFileSync('ids.json'));
+const [,,who,storeKey='A',langs='en,fr']=process.argv;const S=ids[storeKey];const b=await chrome();const rep={};
+try{const {t,http}=await as(b,who+'@example.com',{store:S.id});const mine=(await http.get('/auth/me')).d.locale;
+const norm=u=>u.replace(WEB,'').split('#')[0].replace(/[?].*$/,'');const seen=new Set(),q=['/','/store/'+S.handle,'/account','/account/security','/create-store','/partners','/dashboard','/store/'+S.handle+'/settings'];const list=[];const kind=u=>u.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g,':id').replace(/thm_\w+/,':theme');const kinds=new Map();
+await http.patch('/auth/me',{locale:'en-US'});
+while(q.length&&list.length<60){const u=q.shift();if(seen.has(u))continue;seen.add(u);const k=kind(u);if((kinds.get(k)??0)>=1)continue;kinds.set(k,(kinds.get(k)??0)+1);await t.go(u);list.push(u);const ls=await t.js(`return [...document.querySelectorAll('a[href]')].map(a=>a.href)`);for(const l of ls)if(l.startsWith(WEB)&&!/logout|\/enter\//.test(l)){const n=norm(l);if(!seen.has(n))q.push(n)}}
+console.log(who,list.length,'screens');
+for(const lang of langs.split(',')){await http.patch('/auth/me',{locale:lang==='fr'?'fr-FR':'en-US'});for(const [i,u] of list.entries()){for(const w of [1280,390]){await t.size(w,w===390?844:900);await t.go(u);const over=await t.over();const at=norm(await t.url());const name=`w-${who}-${lang}-${w}-${String(i).padStart(2,'0')}`;await t.shot(name);const txt=(await t.js(`const c=document.body.cloneNode(true);c.querySelectorAll('select,script,style').forEach(e=>e.remove());return c.innerText||document.body.innerText`)).replace(/\n+/g,'\n');const errs=t.errors();if(w===1280){rep[lang+' '+u]={at,status:t.status(),txt};}
+ const clip=await t.js(`return [...document.querySelectorAll('button,a,label,h1,h2,td,th')].filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.right>innerWidth+2&&!e.closest('[style*="overflow"],table,nav')}).slice(0,3).map(e=>e.innerText.slice(0,30))`);
+ if(over>0||errs.length||t.status()>=400||clip.length)console.log(`!! ${name} ${u} st=${t.status()} over=${over} clip=${JSON.stringify(clip)} ${errs.join(' ; ').slice(0,250)}`)}}}
+await http.patch('/auth/me',{locale:mine});list.forEach((u,i)=>console.log(String(i).padStart(2,'0'),u,'->',rep['en '+u]?.at===u?'':rep['en '+u]?.at,rep['en '+u]?.status));writeFileSync('walk-'+who+'.json',JSON.stringify(rep,null,1));
+}finally{await b.close()}

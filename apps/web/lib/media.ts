@@ -31,6 +31,8 @@ export interface FileUsageDto {
 
 export interface FileDetailDto extends FileDto {
   readonly usedIn: readonly FileUsageDto[];
+  /** Shown on the site, and this person may not publish. */
+  readonly locked: boolean;
 }
 
 export interface FilePageDto {
@@ -47,6 +49,8 @@ export interface FileLimitsDto {
   readonly resizesImages: boolean;
   readonly usedBytes: number;
   readonly quotaBytes: number | null;
+  /** A private store hides its pages, not its files, and the library says so. */
+  readonly storeIsPrivate: boolean;
 }
 
 export interface MediaFailure {

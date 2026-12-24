@@ -17,6 +17,14 @@ import { deleteFiles, filesUsage } from '../app/actions/media-library';
 import { failureText, type FileUsageDto } from '../lib/media';
 import { UsageList } from './FileParts';
 
+interface UsedFile {
+  readonly id: string;
+  readonly name: string;
+  readonly usedIn: readonly FileUsageDto[];
+  /** Shown on the site, and this person may not publish: the server keeps it. */
+  readonly locked?: boolean;
+}
+
 export function DeleteFiles({
   handle,
   ids,
@@ -29,9 +37,7 @@ export function DeleteFiles({
   readonly onDeleted: () => void;
 }) {
   const t = useTranslate();
-  const [used, setUsed] = useState<
-    readonly { id: string; name: string; usedIn: readonly FileUsageDto[] }[] | null
-  >(null);
+  const [used, setUsed] = useState<readonly UsedFile[] | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,6 +52,8 @@ export function DeleteFiles({
       current = false;
     };
   }, [handle, ids, t]);
+
+  const kept = used?.filter((file) => file.locked).length ?? 0;
 
   const confirm = async () => {
     setDeleting(true);
@@ -70,12 +78,17 @@ export function DeleteFiles({
         content: t('files.delete'),
         onAction: () => void confirm(),
         loading: deleting,
-        disabled: used === null,
+        disabled: used === null || kept === ids.length,
       }}
     >
       <BlockStack gap="300">
         {error ? <Banner tone="critical">{error}</Banner> : null}
         {used === null && !error ? <Spinner size="small" accessibilityLabel={t('files.used.checking')} /> : null}
+        {kept > 0 ? (
+          <Banner tone="info" title={t('files.delete.kept', { count: kept })}>
+            {t('content.live.file')}
+          </Banner>
+        ) : null}
         {used && used.length > 0 ? (
           <Banner tone="warning" title={t('files.delete.usedTitle')}>
             <BlockStack gap="200">

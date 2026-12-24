@@ -417,7 +417,9 @@ export const EN: Catalogue = {
     'Nobody can visit your store. Set a password to let people you choose look around.',
   'access.also.open': 'Drafts and hidden pages stay hidden.',
   'access.also.private':
-    'Your feeds, sitemap and search are hidden too. Files open for anyone who has their direct link, and preview links you share work until they expire.',
+    'Your feeds, sitemap and search are hidden too. Preview links you share work until they expire.',
+  'access.files':
+    'A private store is closed to visitors, but anyone who has a file’s own address can open that file. Do not upload anything that must stay secret.',
   'access.open': 'Open store',
   'access.close': 'Make private',
   'access.save': 'Save password and message',
@@ -1314,6 +1316,12 @@ export const EN: Catalogue = {
   'richtext.video.invalid': 'That is not a YouTube or Vimeo video.',
   'richtext.video.title': 'Title',
   'richtext.video.title.help': 'Read aloud to people who cannot see the video.',
+  'richtext.video.file.choose': 'Choose from Files',
+  'richtext.video.file.remove': 'Use another video',
+  'richtext.video.file.unplayable': 'This browser cannot play the video, so some readers will not see it. An MP4 file plays almost everywhere.',
+  'richtext.video.cover.add': 'Add cover picture',
+  'richtext.video.cover.change': 'Change cover picture',
+  'richtext.video.cover.remove': 'Remove cover picture',
   'richtext.image.hint': 'Alt text, size and alignment. You can also double-click the image.',
   'richtext.image.edit': 'Image details',
   'richtext.image.remove': 'Remove image',
@@ -1480,10 +1488,14 @@ export const EN: Catalogue = {
   'organization.invitations.role': 'Can act as',
   'organization.invitations.send': 'Send invitation',
   'organization.invitations.sent.body':
-    'An email is on its way to {email}. They become a colleague once they accept. If the address refuses it, the invitation is withdrawn.',
+    'An email is on its way to {email}. They become a colleague once they accept. If the address refuses it, the list below says so and you can correct it.',
   'organization.invitations.cannot': 'Your seat cannot invite people.',
   'organization.invitations.invited': 'Invited',
   'organization.invitations.withdrawn': 'Withdrawn',
+  'organization.invitations.undelivered': 'Not delivered',
+  'organization.invitations.undelivered.body':
+    'The email came back from {email}, so nobody was invited. Check the address and send it again.',
+  'organization.invitations.correct': 'Correct and send again',
   'organization.invitations.withdraw': 'Withdraw',
   'organization.invitations.invitedBy': 'invited by {name}',
 
@@ -2453,11 +2465,15 @@ export const EN: Catalogue = {
   'staff.role.blog-author':
     'Blog author',
   'staff.role.blog-author.help':
-    'Writes and edits pages and posts, and adds images. Cannot publish, or decide on comments.',
+    'Writes and edits drafts of pages and posts, and adds images. Cannot publish, change anything already on the site, or decide on comments.',
   'staff.role.content-editor':
     'Content editor',
   'staff.role.content-editor.help':
-    'Everything a blog author can do, and publishes and moderates comments.',
+    'Everything a blog author can do, and publishes, edits what is on the site, including menus, blogs and policies, and decides on comments.',
+  'staff.role.store-administrator':
+    'Store administrator',
+  'staff.role.store-administrator.help':
+    'Runs the chosen stores: content, design, settings, apps and their people. Has no say over the organization, its other stores or its billing.',
   'staff.error.lastOwner':
     'That person is the only owner of the organization. Make somebody else an owner first.',
   'staff.error.lastAdministrator':
@@ -2759,7 +2775,6 @@ export const EN: Catalogue = {
   'settings.policies.body.help':
     'Plain text or simple HTML. Emptying this removes the link from your storefront.',
   'settings.policies.save': 'Save',
-  'settings.policies.readOnly': 'Your seat can read policies but not change them.',
 
   // The two residuals the analyst named.
   'organization.noEntity': 'No entity',
@@ -2793,12 +2808,8 @@ export const EN: Catalogue = {
   'team.owner.transfer': 'Transfer ownership to change',
   'team.remove': 'Remove',
   'team.add.title': 'Add someone',
-  'team.add.help':
-    'Their role here applies in every client store, up to whatever each merchant granted the agency — never beyond it.',
-  'team.add.action': 'Add',
-  'team.field.userId': 'User ID',
-  'team.field.userId.help': 'They need an account already.',
   'team.field.role': 'Role',
+  'team.add.help': 'Adding people to a partner account is not available yet.',
   // `EntityList` rendered a boolean column as `Yes` / `No` in every locale.
   'common.yes': 'Yes',
   'common.no': 'No',
@@ -3453,6 +3464,7 @@ export const EN: Catalogue = {
   'access.denied.storeSuspended': 'This store is suspended. Contact support to find out more.',
   'store.suspended.title': '{name} is suspended',
   'store.suspended.body': 'Its admin and its online store are unavailable, and nothing in it has been deleted. To find out why, or to have it reactivated, write to us.',
+  'store.suspended.bodyNoAddress': 'Its admin and its online store are unavailable, and nothing in it has been deleted. Whoever runs this platform can tell you why, and reactivate it.',
   'store.suspended.others': 'Open another store',
   'platform.stores.title': 'Stores',
   'platform.stores.singular': 'store',
@@ -3484,9 +3496,11 @@ export const EN: Catalogue = {
   'platform.storeStatus.paused': 'Suspended',
   'platform.storeStatus.closed': 'Closed',
   'platform.userStatus.active': 'Active',
+  'platform.userStatus.invited': 'Invited',
   'platform.userStatus.suspended': 'Suspended',
   'platform.userStatus.closed': 'Closed',
   'platform.membershipStatus.pending': 'Invited',
+  'platform.membershipStatus.undelivered': 'Invitation not delivered',
   'platform.membershipStatus.revoked': 'Removed',
   'platform.domainStatus.verified': 'Verified',
   'platform.domainStatus.pending': 'Pending',
@@ -3734,6 +3748,14 @@ export const EN: Catalogue = {
   'platform.leave.body': 'Your changes to this page have not been saved.',
   'platform.leave.stay': 'Keep editing',
   'platform.leave.confirm': 'Leave without saving',
+  'unsaved.device.title': 'Unsaved text from {when}',
+  'unsaved.device.body': 'It was kept on this device when this form was closed without saving. Put it back to go on from there. Nothing is saved until you save.',
+  'unsaved.device.behind': 'This has been saved or changed since, so the text is not put back over it. Copy it if you still need it.',
+  'unsaved.device.locked': 'You may not change this any more, so the text is not put back. Copy it if you still need it.',
+  'unsaved.device.partly': 'Part of it has been saved or changed since. That part is not put back, but you can copy it.',
+  'unsaved.device.restore': 'Put it back',
+  'unsaved.device.copy': 'Copy the text',
+  'unsaved.device.delete': 'Delete it',
   // What an operator calls each module. English repeats the manifest; a test holds them equal.
   'platform.moduleName.platform': 'Platform',
   'platform.moduleAbout.platform':
@@ -4056,6 +4078,8 @@ export const EN: Catalogue = {
     'This is on your site as soon as it is saved, so only somebody who may publish can change it.',
   'content.live.file':
     'This file is shown on your site, so only somebody who may publish can change or delete it.',
+  'files.delete.kept':
+    'Files that will be kept: {count}',
   'cms.readOnly.title': 'You can view this, but not change it',
   'cms.readOnly.body': 'Ask whoever manages roles in this store for permission to edit content.',
   'article.versions.note':
@@ -4119,6 +4143,9 @@ export const EN: Catalogue = {
   'metaobject.fieldType.file_reference': 'File',
   'metaobject.fieldType.metaobject_reference': 'Entry',
   'metaobject.fieldType.list.metaobject_reference': 'List of entries',
+  'contentType.held.title': 'Some changes here need the right to publish',
+  'contentType.held.still':
+    'You can still add fields, reorder them, and change their descriptions and rules. The rest, and deleting the type or a field, is for somebody who may publish.',
   'contentType.settings': 'Settings',
   'contentType.onStorefront': 'Show on the online store',
   'contentType.onStorefront.help': 'Themes can read published entries, so visitors can see them. Off keeps every entry private.',
@@ -4445,6 +4472,7 @@ export const EN: Catalogue = {
   'customField.file.unknown': 'A file that was deleted, or that you cannot see.',
   'customField.entry.noType':
     'Choose this field’s content type first, on the content type’s own page.',
+  'customField.entry.nameToCome': 'Chosen earlier. Its name appears once you save.',
   'customField.entry.gone': 'Something that was deleted',
   'customField.entry.up': 'Move {name} up',
   'customField.entry.down': 'Move {name} down',

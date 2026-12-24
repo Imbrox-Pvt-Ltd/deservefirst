@@ -22,7 +22,7 @@ import type { RouteDefinition, RouteRequest } from '../../../core/http/controlle
 import type { CustomFieldService, MetaobjectService, RecordFields, RecordKind, RecordLabel } from '../application';
 import { ContentInvariantError } from '../domain';
 import { acceptOnly, assertAppMay, fieldReader, listOf } from './accept';
-import { yesNo } from './blog.routes';
+import { entryActorOf, yesNo } from './blog.routes';
 
 function ownerFrom(value: unknown): FieldOwner {
   if (isFieldOwner(value)) return value;
@@ -162,7 +162,7 @@ export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefi
       permission: 'content.types.manage',
       handle: async (request) => {
         assertAppMay(request, 'content.entries.manage');
-        await metaobjects.eraseHiddenField(request.params.id!, request.params.key!, seenCount(request, 'records'));
+        await metaobjects.eraseHiddenField(request.params.id!, request.params.key!, seenCount(request, 'records'), entryActorOf(request));
         return { deleted: true };
       },
     },

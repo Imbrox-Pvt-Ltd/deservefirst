@@ -60,7 +60,7 @@ export interface DomainSettingsProps {
   readonly handle: string;
   readonly domains: readonly DomainDto[];
   /** The hostname this store always answers on, whatever else is connected. */
-  readonly platformHost: string;
+  readonly platformHost: string | null;
 }
 
 export function DomainSettings({ handle, domains, platformHost }: DomainSettingsProps) {
@@ -139,22 +139,24 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
         </BlockStack>
       </Card>
 
-      <Card>
-        <BlockStack gap="300">
-          <BlockStack gap="100">
-            <Text as="h2" variant="headingMd">
-              {platformHost}
-            </Text>
-            <Text as="p" tone="subdued" variant="bodySm">
-              {/**
-               * Said plainly, because it is the reassurance that makes somebody
-               * willing to try the rest of this screen.
-               */}
-              {primary ? t('domains.own.redirects', { host: primary.host }) : t('domains.own')}
-            </Text>
+      {platformHost ? (
+        <Card>
+          <BlockStack gap="300">
+            <BlockStack gap="100">
+              <Text as="h2" variant="headingMd">
+                {platformHost}
+              </Text>
+              <Text as="p" tone="subdued" variant="bodySm">
+                {/**
+                 * Said plainly, because it is the reassurance that makes somebody
+                 * willing to try the rest of this screen.
+                 */}
+                {primary ? t('domains.own.redirects', { host: primary.host }) : t('domains.own')}
+              </Text>
+            </BlockStack>
           </BlockStack>
-        </BlockStack>
-      </Card>
+        </Card>
+      ) : null}
 
       {domains.map((domain) => (
         <DomainCard
@@ -190,7 +192,7 @@ export function DomainSettings({ handle, domains, platformHost }: DomainSettings
         secondaryAction={{ content: t('cms.cancel'), onAction: () => setLeaving(null) }}
       >
         <BlockStack gap="200">
-          <Text as="p">{t(effectOf(leaving), { address: platformHost })}</Text>
+          <Text as="p">{t(effectOf(leaving), { address: platformHost ?? handle })}</Text>
           <Text as="p">{t('domains.disconnect.again')}</Text>
         </BlockStack>
       </Modal>

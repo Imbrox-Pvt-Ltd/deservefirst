@@ -122,8 +122,16 @@ test('every read of posts in this file also applies the rule', () => {
    * posts table — adapter chain or template literal — and drops the three
    * satellites named after it.
    */
+  /**
+   * The question the other way round: when is the next one due? It asks for
+   * hidden posts by design, so it may take their date and nothing else.
+   */
+  const onlyWhenNext = (method) =>
+    /\.select\('published_at'\)/.test(method) && /compare\(col\('published_at'\), '>', sqlNow\(\)\)/.test(method);
+  assert.equal(methods.filter(onlyWhenNext).length, 1);
+
   const reads = methods.filter(
-    (method) => /blog_posts(?!_)/.test(method) && /'published'/.test(method),
+    (method) => /blog_posts(?!_)/.test(method) && /'published'/.test(method) && !onlyWhenNext(method),
   );
 
   assert.ok(reads.length >= 3, `found ${reads.length} statements reading published posts`);

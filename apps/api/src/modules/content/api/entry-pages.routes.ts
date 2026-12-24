@@ -43,13 +43,13 @@ export function entryPageRoutes(services: ContentServices): readonly RouteDefini
       ...typePermissions,
       load: (_request, id) => entryPages.typeListing(id),
       read: (_request, id) => entryPages.typeSeo(id),
-      write: (_request, id, fields) => entryPages.saveTypeSeo(id, fields),
+      write: (request, id, fields) => entryPages.saveTypeSeo(id, fields, entryActorOf(request)),
     }),
     ...translationRoutes({
       path: '/metaobject-definitions/:id/translations',
       ...typePermissions,
       read: (_request, id, locale) => entryPages.typeTranslations(id, locale),
-      write: (_request, id, locale, values) => entryPages.saveTypeTranslations(id, locale, values),
+      write: (request, id, locale, values) => entryPages.saveTypeTranslations(id, locale, values, entryActorOf(request)),
     }),
   ];
 }
