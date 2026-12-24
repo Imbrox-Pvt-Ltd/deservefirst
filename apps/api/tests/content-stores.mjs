@@ -43,8 +43,13 @@ export async function postgresStores(database, schema, { fresh = true } = {}) {
   const stores = {
     name: 'Postgres', dialect: postgresDialect, executor: pool, raw: pool.raw,
     end: async () => {
-      await pool.raw(`DROP SCHEMA IF EXISTS ${schema} CASCADE;`);
-      pool.end();
+      // With a limit: psql left waiting keeps this process, and the run it is part of, for good.
+      const late = new Promise((_, reject) => { setTimeout(() => reject(new Error('Postgres did not answer in 20 seconds')), 20_000).unref(); });
+      try {
+        await Promise.race([pool.raw(`DROP SCHEMA IF EXISTS ${schema} CASCADE;`), late]);
+      } finally {
+        pool.end();
+      }
     },
   };
   if (!fresh) return stores;

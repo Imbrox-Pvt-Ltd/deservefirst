@@ -632,6 +632,7 @@ export class BlogPostService {
         if (fields) await this.extras.fields!.write(id, fields);
         return updated;
       });
+    // Tried again from outside: a refused insert ends the transaction it was in.
     const saved = await (wanted ? writeNamed(wanted, write) : write(next.handle));
     await this.afterSave(current, saved, 'saved', null, actor, {
       createRedirect: patch.createRedirect !== false,

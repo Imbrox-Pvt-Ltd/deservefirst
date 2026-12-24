@@ -75,6 +75,7 @@ class Session {
 
   end() {
     this.process.stdin.end();
+    this.process.kill();
   }
 }
 

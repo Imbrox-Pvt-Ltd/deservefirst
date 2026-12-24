@@ -9,7 +9,7 @@
 
 import { StaleWriteError } from '../../../core/entity-toolkit';
 import { ContentInvariantError, shownValues } from '../domain';
-import { publishNotAllowed, type Actor, type BlogPostService } from './blog-post-service';
+import type { Actor, BlogPostService } from './blog-post-service';
 import { eachOf, type BulkResult } from './bulk';
 import type { MetaobjectService, PageService } from './index';
 
@@ -69,7 +69,7 @@ const actions: Record<BulkEdit['kind'], (services: BulkEditServices, edit: BulkE
   article: ({ blogPosts, now }, { action, value }, field, actor) => async (id, version) => {
     const post = await blogPosts.get(id);
     assertSeen('BlogPost', id, version, post.version);
-    if (action === 'delete') return blogPosts.delete(id);
+    if (action === 'delete') return blogPosts.delete(id, actor);
     if (action === 'publish' && blogPosts.isLive(post)) return;
     if (action === 'hide' && post.status === 'draft') return;
     await blogPosts.save(id, version, action === 'set' ? { fields: { [field]: value ?? null } } : visibility(action, now), actor);
@@ -78,17 +78,15 @@ const actions: Record<BulkEdit['kind'], (services: BulkEditServices, edit: BulkE
   page: ({ pages }, { action, value }, field, actor) => async (id, version) => {
     const page = await pages.get(id);
     assertSeen('Page', id, version, page.version);
-    if (action === 'delete') return pages.delete(id);
+    if (action === 'delete') return pages.delete(id, actor);
     if (action === 'set') {
       await pages.update(id, version, { fields: { [field]: value ?? null } }, actor.userId, actor);
       return;
     }
-    // A page's status has a route of its own, which asks for this before the service is reached.
-    if (actor.canPublish === false) throw publishNotAllowed();
     const status = action === 'publish' ? 'published' : 'draft';
-    if (page.status !== status) await pages.setStatus(id, version, status);
+    if (page.status !== status) await pages.setStatus(id, version, status, actor);
     // A scheduled page is a draft already. Hiding it means it stays hidden.
-    else if (status === 'draft' && page.scheduledAt) await pages.schedule(id, version, null);
+    else if (status === 'draft' && page.scheduledAt) await pages.schedule(id, version, null, actor);
   },
 };
 

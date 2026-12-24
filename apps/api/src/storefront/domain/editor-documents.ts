@@ -21,7 +21,7 @@ export type DocumentKind = 'template' | 'group' | 'settings';
 /** What kind of file a path names, or null for one the editor does not edit. */
 export function documentKindOf(path: string): DocumentKind | null {
   if (path === THEME_SETTINGS_PATH) return 'settings';
-  if (/^templates\/[a-z0-9][\w-]*(\.[a-z0-9][\w-]*)?\.json$/i.test(path)) return 'template';
+  if (/^templates\/(?:metaobject(?:-list)?\/)?[a-z0-9][\w-]*(\.[a-z0-9][\w-]*)?\.json$/i.test(path)) return 'template';
   if (/^sections\/[a-z0-9][\w-]*\.json$/i.test(path)) return 'group';
   return null;
 }
@@ -127,6 +127,8 @@ export const TEMPLATE_MODULES: Readonly<Record<string, string>> = {
   'list-collections': 'catalog',
   cart: 'checkout',
   gift_card: 'gift-cards',
+  metaobject: 'content',
+  'metaobject-list': 'content',
 };
 
 /** A theme's page templates in that order, alternates after their default. */

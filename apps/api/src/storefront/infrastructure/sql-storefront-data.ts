@@ -984,7 +984,7 @@ export class SqlStorefrontData implements StorefrontData {
       .distinct()
       .select(as(col('t.tag'), 'tag'))
       .join('blog_posts', compare(col('a.id'), '=', col('t.owner_id')), 'a')
-      // The posts carry the tenant; the tag rows hang off them.
+      .where('t.store_id', this.storeId())
       .where('a.store_id', this.storeId())
       .where('a.blog_id', blogId)
       .where('a.status', 'published')

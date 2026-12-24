@@ -51,7 +51,7 @@ const HANDLE_PREFIXES: Readonly<Record<string, string>> = {
   blog: '/blogs',
 };
 
-export type ResourceKind = 'product' | 'collection' | 'page' | 'blog' | 'article';
+export type ResourceKind = 'product' | 'collection' | 'page' | 'blog' | 'article' | 'entry';
 
 export interface PreviewTarget {
   /** The storefront path to render, or null when one cannot be chosen. */
@@ -105,6 +105,13 @@ export function previewTargetFor(
     return sampleHandle?.includes('/')
       ? { path: `/blogs/${sampleHandle}`, needs: null, previewable: true }
       : { path: null, needs: 'article', previewable: true };
+  }
+
+  // The sample is the whole path: a type chooses the address its pages are at.
+  if (name === 'metaobject' || name === 'metaobject-list') {
+    return sampleHandle?.startsWith('/')
+      ? { path: sampleHandle, needs: null, previewable: true }
+      : { path: null, needs: 'entry', previewable: true };
   }
 
   // An unrecognised template is not guessed at. The home page would render a

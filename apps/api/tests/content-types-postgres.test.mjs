@@ -16,12 +16,13 @@ import { Query } from '../dist/core/query/index.js';
 import { entriesOf, entryAt, typeAt, typeNamed } from '../dist/storefront/infrastructure/sql-content-types.js';
 import { SqlEntryRepository, SqlPageAddresses } from '../dist/modules/content/infrastructure/index.js';
 import { EntryAddressMoves } from '../dist/storefront/infrastructure/entry-address-moves.js';
+import { SqlStorefrontData } from '../dist/storefront/infrastructure/index.js';
 import { SqlMenuTargets } from '../dist/storefront/infrastructure/sql-menu-targets.js';
 import { jobContext, withRequestContext } from '../dist/core/tenant-context/index.js';
 import { publishedEntries } from '../dist/storefront/infrastructure/sql-custom-data.js';
 import { postgresSchema } from './own-postgres.mjs';
 
-const TABLES = ['content_address_moves', 'metaobject_definitions', 'metaobject_entries', 'pages', 'url_redirects'];
+const TABLES = ['blog_posts', 'blogs', 'content_address_moves', 'metaobject_definitions', 'metaobject_entries', 'pages', 'url_redirects'];
 const { skip, psql, insert, executor, create, drop } = postgresSchema('content_types_check', TABLES, ['metaobject_entries_translations', 'pages_translations']);
 const query = new Query(executor, postgresDialect, { storeScopedTables: [] });
 
@@ -108,4 +109,29 @@ test('Postgres knows who has an address, whose day has come, and what a menu may
     assert.deepEqual((await targets.search('entry', '')).map(({ url, visible }) => [url, visible]).slice(0, 2), [['/pages/recipes/a', true], ['/pages/recipes/b', true]]);
     assert.deepEqual((await targets.search('content_type', '')).map(({ url }) => url), ['/pages/recipes']);
   });
+});
+
+test('Postgres gives a field the pages, posts and blogs of its own store that anybody may read', { skip }, async () => {
+  const ago = '2026-01-01';
+  const blog = (id, more = {}) => insert('blogs', { id, store_id: 's1', handle: id, title: id, ...more });
+  const post = (id, more = {}) =>
+    insert('blog_posts', { id, store_id: 's1', blog_id: 'news', handle: id, title: id, status: 'published', published_at: ago, ...more });
+  const page = (id, more = {}) => insert('pages', { id, store_id: 's1', handle: id, title: id, status: 'published', published_at: ago, ...more });
+  blog('news');
+  blog('news-gone', { deleted_at: ago });
+  blog('news-there', { store_id: 's2' });
+  for (const [make, name] of [[post, 'post'], [page, 'page']]) {
+    make(name);
+    make(`${name}-draft`, { status: 'draft' });
+    make(`${name}-gone`, { deleted_at: ago });
+    make(`${name}-there`, { store_id: 's2' });
+  }
+  post('post-planned', { published_at: '2099-01-01' });
+
+  const data = new SqlStorefrontData(executor, 'shop.test', postgresDialect);
+  const of = async (read, name) =>
+    (await inStore(() => data[read](['', '-draft', '-gone', '-there', '-planned'].map((end) => name + end)))).map(({ id }) => id);
+  assert.deepEqual(await of('referencedArticles', 'post'), ['post']);
+  assert.deepEqual(await of('referencedPages', 'page'), ['page']);
+  assert.deepEqual(await of('referencedBlogs', 'news'), ['news']);
 });

@@ -38,6 +38,7 @@ export const NO_INDEX: FieldIndex = {
   removing: (_scope, _ownerId, write) => write(),
   typeChanged: (_definitionId, write) => write(),
 };
+
 /** An entry as it stood at one save, by field key. Empty fields are null. */
 export interface EntryRevision {
   readonly id: string;

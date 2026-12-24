@@ -273,6 +273,18 @@ test('a theme that would break the store cannot be published', async () => {
   assert.deepEqual(await f.drafts.pending('thm_1'), ['templates/index.json'], 'the draft was lost');
 });
 
+test('a template of one content type is checked as itself, not as its neighbour', async () => {
+  const f = fixture();
+  const good = '{{ content_type.title }}';
+  const result = await f.publisher.preflight(f.session, [
+    { path: 'templates/metaobject.liquid', contents: good },
+    { path: 'templates/metaobject/recipe.liquid', contents: '{{ 1 | no_such_filter }}' },
+    { path: 'templates/metaobject/recipe.short.liquid', contents: good },
+    { path: 'templates/metaobject-list/recipe.liquid', contents: '{{ 1 | no_such_filter }}' },
+  ]);
+  assert.deepEqual(result.failures.map(({ template }) => template), ['templates/metaobject/recipe.liquid', 'templates/metaobject-list/recipe.liquid']);
+});
+
 test('preflight can be asked without publishing', async () => {
   // The check is the valuable part; making a merchant press publish to find out
   // would waste it.

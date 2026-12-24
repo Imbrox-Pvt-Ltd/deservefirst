@@ -1458,6 +1458,8 @@ export const FR: Catalogue = {
   'themes.editor.type.cart': 'Panier',
   'themes.editor.type.blog': 'Blogs',
   'themes.editor.type.article': 'Articles de blog',
+  'themes.editor.type.entry': 'Entrées',
+  'themes.editor.type.entryList': 'Listes d’entrées',
   'themes.editor.type.search': 'Recherche',
   'themes.editor.type.password': 'Mot de passe',
   'themes.editor.type.notFound': 'Page 404',
@@ -1501,9 +1503,10 @@ export const FR: Catalogue = {
   'themes.editor.needs.page': 'Créez une page pour la voir ici.',
   'themes.editor.needs.blog': 'Créez un blog pour le voir ici.',
   'themes.editor.needs.article': 'Créez un article de blog pour le voir ici.',
+  'themes.editor.needs.entry': 'Publiez une entrée d’un type de contenu qui a des pages pour la voir ici.',
   'themes.editor.needs.create': 'Créer',
   'themes.editor.referencesCut':
-    'Cette page demande plus d’entrées et de fichiers qu’elle ne peut en afficher. Elle affiche les {max} premiers, et les entrées contenues dans d’autres jusqu’à {depth} niveaux. Les visiteurs voient la même chose.',
+    'Cette page demande plus d’entrées et de fichiers qu’elle ne peut en afficher. Elle en affiche {max} au plus, seulement le début d’une longue liste sans pagination, et les entrées contenues dans d’autres jusqu’à {depth} niveaux. Les visiteurs voient la même chose.',
   'themes.editor.hiddenSample': 'Vous seul voyez cet élément. Il n’est pas encore publié.',
   'themes.editor.imageUrl': 'URL de l’image',
   'themes.editor.videoUrl': 'URL de la vidéo',
@@ -2164,6 +2167,7 @@ export const FR: Catalogue = {
   'webhooks.field.url.help': 'Doit être en https et accessible depuis Internet.',
   'webhooks.error.notAUrl': 'Saisissez une adresse web complète, commençant par https://.',
   'webhooks.error.notHttps': 'Utilisez une adresse commençant par https://.',
+  'webhooks.error.deliveryGone': 'Cette livraison n’est plus dans la liste. Rechargez la page.',
   'webhooks.error.internalAddress':
     'Cette adresse se trouve sur ce serveur ou sur un réseau privé. Utilisez une adresse accessible depuis Internet.',
   'auth.reset.sent': 'Si un compte existe pour cette adresse, un lien de réinitialisation est en route.',
@@ -4592,6 +4596,7 @@ export const FR: Catalogue = {
   'bulkEdit.set.title': 'Modifier un champ des éléments sélectionnés ({count})',
   'bulkEdit.set.clear': 'Vider ce champ',
   'bulkEdit.set.help': 'Tous les éléments sélectionnés reçoivent cette valeur. Sans valeur, le champ est vidé.',
+
   // Entrées des types de contenu : leur éditeur.
   'entryEditor.handle.help': 'Les thèmes retrouvent cette entrée grâce à son identifiant.',
   'entryEditor.copy': 'Copie de {name}',

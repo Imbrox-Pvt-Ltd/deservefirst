@@ -19,8 +19,8 @@ import {
   type RouteDefinition,
   type RouteRequest,
 } from '../../../core/http/controller';
-import { publishRight } from '../../../core/entity-toolkit';
 import type { ListRefinement } from '../../../core/list-engine';
+import { publishRight } from '../../../core/entity-toolkit';
 import { seoRoutes } from '../../../core/http/seo-routes';
 import { translationRoutes } from '../../../core/http/translation-routes';
 import {

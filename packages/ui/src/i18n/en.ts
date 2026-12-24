@@ -2188,6 +2188,8 @@ export const EN: Catalogue = {
   'themes.editor.type.cart': 'Cart',
   'themes.editor.type.blog': 'Blogs',
   'themes.editor.type.article': 'Blog posts',
+  'themes.editor.type.entry': 'Entries',
+  'themes.editor.type.entryList': 'Entry lists',
   'themes.editor.type.search': 'Search',
   'themes.editor.type.password': 'Password',
   'themes.editor.type.notFound': '404 page',
@@ -2231,9 +2233,10 @@ export const EN: Catalogue = {
   'themes.editor.needs.page': 'Create a page to see it here.',
   'themes.editor.needs.blog': 'Create a blog to see it here.',
   'themes.editor.needs.article': 'Create a blog post to see it here.',
+  'themes.editor.needs.entry': 'Publish an entry of a content type that has pages to see it here.',
   'themes.editor.needs.create': 'Create',
   'themes.editor.referencesCut':
-    'This page asks for more entries and files than it can show. It shows the first {max}, and entries inside entries up to {depth} levels. Visitors see the same.',
+    'This page asks for more entries and files than it can show. It shows up to {max} in all, only the start of a long list without pages, and entries inside entries up to {depth} levels. Visitors see the same.',
   'themes.editor.hiddenSample': 'Only you can see this record. It is not published yet.',
   'themes.editor.imageUrl': 'Image URL',
   'themes.editor.videoUrl': 'Video URL',
@@ -2583,6 +2586,7 @@ export const EN: Catalogue = {
   'webhooks.field.url.help': 'Must be https and reachable from the internet.',
   'webhooks.error.notAUrl': 'Enter a full web address, starting with https://.',
   'webhooks.error.notHttps': 'Use an address that starts with https://.',
+  'webhooks.error.deliveryGone': 'This delivery is no longer in the list. Reload the page.',
   'webhooks.error.internalAddress':
     'This address is on this server or a private network. Use one that can be reached from the internet.',
   'auth.reset.sent': 'If that address has an account, a reset link is on its way.',
@@ -4783,6 +4787,7 @@ export const EN: Catalogue = {
   'bulkEdit.set.title': 'Change a field on the selected items ({count})',
   'bulkEdit.set.clear': 'Empty this field',
   'bulkEdit.set.help': 'Every selected item gets this value. With no value, the field is emptied.',
+
   // Entries of content types: their editor.
   'entryEditor.handle.help': 'Themes find this entry by its handle.',
   'entryEditor.copy': 'Copy of {name}',

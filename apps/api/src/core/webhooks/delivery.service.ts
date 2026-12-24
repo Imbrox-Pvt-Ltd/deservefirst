@@ -20,6 +20,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { StoreId } from '@deservefirst/contracts';
 
+import { platformContext, withRequestContext } from '../tenant-context';
 import { BlockedTargetError, guardedRequest, type GuardedRequest, type TargetPolicy } from '../net';
 import {
   applyAttempt,
@@ -41,7 +42,7 @@ export interface WebhookSubscriptionRepository {
 export interface WebhookDeliveryRepository {
   create(storeId: StoreId, delivery: WebhookDelivery): Promise<void>;
   save(delivery: WebhookDelivery): Promise<void>;
-  findById(id: string): Promise<{ storeId: StoreId; delivery: WebhookDelivery } | null>;
+  findInStore(storeId: StoreId, id: string): Promise<WebhookDelivery | null>;
   /** Deliveries whose next attempt is due, across all stores. */
   due(now: Date, limit: number): Promise<readonly { storeId: StoreId; delivery: WebhookDelivery }[]>;
   /** The ids of one store's overdue deliveries, longest waiting first. */
@@ -268,12 +269,12 @@ export class WebhookDeliveryService {
    * and what came back is the thing an operator is looking at when they decide
    * to replay, and overwriting it destroys the evidence mid-investigation.
    */
-  async replay(deliveryId: string): Promise<WebhookDelivery | null> {
-    const found = await this.options.deliveries.findById(deliveryId);
+  async replay(storeId: StoreId, deliveryId: string): Promise<WebhookDelivery | null> {
+    const found = await this.options.deliveries.findInStore(storeId, deliveryId);
     if (!found) return null;
 
     const copy: WebhookDelivery = {
-      ...found.delivery,
+      ...found,
       id: randomUUID(),
       status: 'pending',
       attempts: 0,
@@ -283,8 +284,9 @@ export class WebhookDeliveryService {
       deliveredAt: null,
     };
 
-    await this.options.deliveries.create(found.storeId, copy);
-    return this.attempt(copy, found.storeId);
+    await this.options.deliveries.create(storeId, copy);
+    // Sent the way the timer sends, which has no store. This one is known to be the caller's.
+    return withRequestContext(platformContext(), () => this.attempt(copy, storeId));
   }
 }
 
