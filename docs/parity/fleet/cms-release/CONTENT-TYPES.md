@@ -182,8 +182,11 @@ the type answered in 0.14 s. The index of the 100,000 entries takes 790 MB on My
 the entries. Only one list misses the target: drafts with one condition on Postgres, 764 ms at the 95th percentile
 without the total. It is the worst case on purpose. In this data every draft begins with one of two
 words late in the alphabet, so a walk by name passes 62,653 values before the first 50 drafts. Each
-value costs one or two lookups. An index on status alone would not end the walk; a status beside each
-indexed value would, at the price of rewriting an entry's index rows when it is published.
+value costs one or two lookups. Drafts spread evenly were not measured.
+
+Released as it is: this release runs on MySQL, where every list measured meets the target. A status beside
+each indexed value should shorten the walk, but publishing an entry would then rewrite its index rows. To
+be looked at again when Postgres is used for real.
 
 ## 5. Migrations
 
