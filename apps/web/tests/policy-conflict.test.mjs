@@ -154,3 +154,29 @@ test('a saved version can be put back, but not over something typed', async () =
   assert.ok(asked.some((line) => line.endsWith('/content/policies/refund/revisions/v1/restore')), asked.join('\n'));
   assert.equal(editor('refund').value, '<p>Old</p>');
 });
+
+test('after a save the list from before it offers nothing to restore', async () => {
+  const revision = (id, body) => ({ id, pageVersion: 1, title: 'refund', body, authorName: 'Ann', reason: 'saved', restoredFromVersion: null, createdAt: '2026-01-01T00:00:00Z' });
+  const restores = () => all('Button', (props) => props.children === 'page.versions.restore').length;
+  let list = [revision('v1', '<p>Old</p>')];
+  const saved = { title: 'refund', body: '<p>Mine</p>', version: 3 };
+  api(({ path, method }) => (path.endsWith('/revisions') ? list : method === 'PATCH' ? saved : null));
+  await open(policy('refund', '<p>Now</p>', 2));
+  await press('settings.policies.write');
+  await settled();
+  assert.equal(restores(), 1);
+  await act(() => editor('refund').onChange('<p>Mine</p>'));
+  await press('settings.policies.save');
+  await settled();
+
+  // The new list has not come yet when the policy is opened again.
+  const before = list;
+  let come;
+  list = new Promise((done) => { come = done; });
+  await press('settings.policies.edit');
+  await settled();
+  assert.equal(restores(), 0);
+  await act(() => come([revision('v2', '<p>Now</p>'), ...before]));
+  await settled();
+  assert.equal(restores(), 2);
+});
