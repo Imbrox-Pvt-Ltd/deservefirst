@@ -526,12 +526,12 @@ export const contentManifest: ModuleManifest = {
   apiScopes: [
     {
       key: 'read_content', label: 'View content', family: 'Admin API', feature: 'Content',
-      access: 'read', description: 'Read pages and metaobject entries.',
+      access: 'read', description: 'Read pages and entries of content types.',
       grants: ['content.read'],
     },
     {
       key: 'write_content', label: 'Manage content', family: 'Admin API', feature: 'Content',
-      access: 'write', description: 'Create and change pages and metaobject entries.',
+      access: 'write', description: 'Create and change pages and entries of content types.',
       grants: ['content.read', 'content.manage', 'content.publish'],
     },
     {
