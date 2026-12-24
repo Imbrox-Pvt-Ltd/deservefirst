@@ -7,9 +7,10 @@
 import { ErrorState } from '../../../../components/ErrorState';
 import { PartnerAds, type AdCampaignDto } from '../../../../components/PartnerAds';
 import { apiFetch, refusal } from '../../../../lib/api';
+import { keepOpen } from '../../../../lib/keep-open';
 import { currentSession } from '../../../../lib/stores';
 
-export default async function PartnerAdsPage({
+export default keepOpen(async function PartnerAdsPage({
   params,
 }: {
   params: Promise<{ partnerId: string }>;
@@ -43,4 +44,4 @@ export default async function PartnerAdsPage({
       />
     );
   }
-}
+});

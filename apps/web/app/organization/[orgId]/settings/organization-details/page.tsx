@@ -15,11 +15,12 @@ import {
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal } from '../../../../../lib/api';
 import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
+import { keepOpen } from '../../../../../lib/keep-open';
 import type { StaffOverviewDto } from '../../../../../lib/staff-access';
 import { countryChoices } from '../../../../../lib/local-choices';
 import { readSession } from '../../../../../lib/stores';
 
-export default async function OrganizationDetailsPage({
+export default keepOpen(async function OrganizationDetailsPage({
   params,
 }: {
   params: Promise<{ orgId: string }>;
@@ -129,4 +130,4 @@ export default async function OrganizationDetailsPage({
       countries={countries}
     />
   );
-}
+});

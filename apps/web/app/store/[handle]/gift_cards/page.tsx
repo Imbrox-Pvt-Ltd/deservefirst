@@ -12,9 +12,10 @@
 import { ErrorState } from '../../../../components/ErrorState';
 import { GiftCardsList, type GiftCardDto } from '../../../../components/GiftCardsList';
 import { apiFetch, refusal } from '../../../../lib/api';
+import { keepOpen } from '../../../../lib/keep-open';
 import { currentSession } from '../../../../lib/stores';
 
-export default async function GiftCardsPage({ params }: { params: Promise<{ handle: string }> }) {
+export default keepOpen(async function GiftCardsPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
 
   try {
@@ -50,4 +51,4 @@ export default async function GiftCardsPage({ params }: { params: Promise<{ hand
       />
     );
   }
-}
+});

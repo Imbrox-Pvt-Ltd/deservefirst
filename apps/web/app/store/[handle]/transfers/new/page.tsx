@@ -9,9 +9,10 @@
 import { CreateForm } from '../../../../../components/CreateForm';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { apiFetch, refusal } from '../../../../../lib/api';
+import { keepOpen } from '../../../../../lib/keep-open';
 import type { LocationDto } from '../../../../../lib/types';
 
-export default async function NewTransferPage({ params }: { params: Promise<{ handle: string }> }) {
+export default keepOpen(async function NewTransferPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
 
   try {
@@ -40,4 +41,4 @@ export default async function NewTransferPage({ params }: { params: Promise<{ ha
       />
     );
   }
-}
+});

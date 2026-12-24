@@ -7,9 +7,10 @@
 import { PlatformLoadError } from '../../../components/platform/PlatformLoadError';
 import { apiFetch, refusal } from '../../../lib/api';
 import { PlatformApps } from '../../../components/PlatformApps';
+import { keepOpen } from '../../../lib/keep-open';
 import type { PlatformAppDto } from '../../../lib/types';
 
-export default async function PlatformPlatformAppsPage() {
+export default keepOpen(async function PlatformPlatformAppsPage() {
   let data: PlatformAppDto[];
   try {
     data = (await apiFetch<PlatformAppDto[]>('/platform/apps')).data;
@@ -20,4 +21,4 @@ export default async function PlatformPlatformAppsPage() {
   }
 
   return <PlatformApps apps={data} />;
-}
+});

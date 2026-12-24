@@ -12,6 +12,7 @@ import { ErrorState } from '../../../../../../../components/ErrorState';
 import { apiFetch, isNotFound, refusal, withSearch, withTotal } from '../../../../../../../lib/api';
 import { contentRights } from '../../../../../../../lib/content-admin-read';
 import { fieldListOf } from '../../../../../../../lib/field-lists-read';
+import { keepOpen } from '../../../../../../../lib/keep-open';
 import { storeClock } from '../../../../../../../lib/store-clock';
 import { listQueryFrom } from '../../../../../../../lib/stores';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../../../../../../lib/types';
@@ -25,7 +26,7 @@ const VIEWS: SavedView[] = [
   view('draft', 'page.visibility.hidden', 'status:draft', 2),
 ];
 
-export default async function EntriesPage({ params, searchParams }: {
+export default keepOpen(async function EntriesPage({ params, searchParams }: {
   params: Promise<{ handle: string; id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
@@ -70,4 +71,4 @@ export default async function EntriesPage({ params, searchParams }: {
       />
     );
   }
-}
+});

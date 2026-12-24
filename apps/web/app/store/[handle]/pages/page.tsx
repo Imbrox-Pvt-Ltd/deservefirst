@@ -11,6 +11,7 @@ import { ErrorState } from '../../../../components/ErrorState';
 import { apiFetch, refusal, withSearch, withTotal } from '../../../../lib/api';
 import { contentRights } from '../../../../lib/content-admin-read';
 import { editableFields, fieldListOf } from '../../../../lib/field-lists-read';
+import { keepOpen } from '../../../../lib/keep-open';
 import { storeClock } from '../../../../lib/store-clock';
 import { listQueryFrom } from '../../../../lib/stores';
 
@@ -39,7 +40,7 @@ const VIEWS: SavedView[] = [
   { id: 'draft', entity: 'Page', name: 'page.visibility.hidden', query: 'status:draft', sort: null, columns: [], shared: true, position: 2 },
 ];
 
-export default async function PagesPage({
+export default keepOpen(async function PagesPage({
   params,
   searchParams,
 }: {
@@ -90,4 +91,4 @@ export default async function PagesPage({
       />
     );
   }
-}
+});

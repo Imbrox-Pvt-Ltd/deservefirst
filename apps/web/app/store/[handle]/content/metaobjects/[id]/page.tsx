@@ -12,11 +12,12 @@ import { MetaobjectDefinitionDetail } from '../../../../../../components/Metaobj
 import type { ErasedFieldDto } from '../../../../../../components/custom-fields/ErasedFields';
 import type { HiddenFieldDto } from '../../../../../../components/custom-fields/HiddenFields';
 import { apiFetch, isNotFound, refusal, withSearch } from '../../../../../../lib/api';
+import { keepOpen } from '../../../../../../lib/keep-open';
 import { currentSession } from '../../../../../../lib/stores';
 import { entryListTemplates } from '../../../../../../lib/content-admin-read';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto, ProductTranslationsDto } from '../../../../../../lib/types';
 
-export default async function DefinitionDetail({
+export default keepOpen(async function DefinitionDetail({
   params,
   searchParams,
 }: {
@@ -84,4 +85,4 @@ export default async function DefinitionDetail({
       />
     );
   }
-}
+});

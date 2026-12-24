@@ -7,9 +7,10 @@
 import { DiscountsList, type DiscountDto } from '../../../../components/DiscountsList';
 import { ErrorState } from '../../../../components/ErrorState';
 import { apiFetch, refusal } from '../../../../lib/api';
+import { keepOpen } from '../../../../lib/keep-open';
 import { currentSession } from '../../../../lib/stores';
 
-export default async function DiscountsPage({ params }: { params: Promise<{ handle: string }> }) {
+export default keepOpen(async function DiscountsPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
 
   try {
@@ -46,4 +47,4 @@ export default async function DiscountsPage({ params }: { params: Promise<{ hand
       />
     );
   }
-}
+});

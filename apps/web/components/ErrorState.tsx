@@ -7,6 +7,9 @@
  * Layer: web.
  */
 
+import { useRouter } from 'next/navigation';
+import { useTransition, type ComponentProps } from 'react';
+
 import {
   Banner,
   Page,
@@ -19,6 +22,22 @@ import { SectionNotAvailable } from './SectionNotAvailable';
 /** The two refusals that mean a module is switched off, for everybody or here. */
 const MODULE_OFF = new Set(['access.denied.moduleDisabledPlatform', 'access.denied.moduleDisabledStore']);
 
+/** With "Try again", for when nobody answered. By itself, because only then is there a page to ask for again. */
+function AskAgain(banner: ComponentProps<typeof Banner>) {
+  const router = useRouter();
+  const t = useTranslate();
+  const [pending, startTransition] = useTransition();
+  return (
+    <Banner
+      {...banner}
+      action={{
+        content: t(pending ? 'platform.retrying' : 'platform.retry'),
+        onAction: () => startTransition(() => router.refresh()),
+      }}
+    />
+  );
+}
+
 export function ErrorState({
   title,
   pageTitle,
@@ -28,6 +47,7 @@ export function ErrorState({
   resource,
   tone = 'critical',
   backUrl,
+  unanswered,
 }: {
   title: string;
   pageTitle: string;
@@ -61,6 +81,8 @@ export function ErrorState({
   readonly resource?: string;
   tone?: 'critical' | 'warning';
   backUrl?: string;
+  /** From `refusal(error)`: the API said nothing, so asking again may help. */
+  readonly unanswered?: boolean;
 }) {
   const t = useTranslate();
 
@@ -85,6 +107,8 @@ export function ErrorState({
   // Waiting does not give anybody a right they do not have.
   const refused = message.startsWith('access.denied.');
 
+  const Said = unanswered ? AskAgain : Banner;
+
   // Nothing failed and nothing is wrong with the link, so it is not drawn as an error.
   if (MODULE_OFF.has(message)) return <SectionNotAvailable titleKey={pageTitle} />;
 
@@ -93,7 +117,7 @@ export function ErrorState({
       title={text(pageTitle)}
       backAction={backUrl ? { content: t('common.back'), url: backUrl } : undefined}
     >
-      <Banner tone={tone} title={text(title)}>
+      <Said tone={tone} title={text(title)}>
         {/**
          * The runtime's own words, deliberately NOT translated.
          *
@@ -112,7 +136,7 @@ export function ErrorState({
          */}
         <p>{t(message, namedValues(t, messageValues))}</p>
         {hint && !(refused && hint === 'error.hint.temporary') && <p>{text(hint)}</p>}
-      </Banner>
+      </Said>
     </Page>
   );
 }

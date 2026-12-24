@@ -9,12 +9,13 @@ import { notFound } from 'next/navigation';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { ReceivingDetail } from '../../../../../components/ReceivingDetail';
 import { formatMerchantDate } from '../../../../format-merchant-date';
+import { keepOpen } from '../../../../../lib/keep-open';
 import { purchaseOrderLines } from '../../../../../lib/receiving';
 import { apiFetch, isNotFound, refusal, withSearch } from '../../../../../lib/api';
 import { readerLocale } from '../../../../../lib/reader-locale';
 import type { LocationDto, PurchaseOrderDto } from '../../../../../lib/types';
 
-export default async function PurchaseOrderPage({
+export default keepOpen(async function PurchaseOrderPage({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -87,4 +88,4 @@ export default async function PurchaseOrderPage({
       />
     );
   }
-}
+});

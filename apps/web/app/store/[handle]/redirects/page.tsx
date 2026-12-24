@@ -12,9 +12,10 @@ import {
   type StaleRedirectDto,
 } from '../../../../components/RedirectList';
 import { apiFetch, refusal, withSearch, withTotal } from '../../../../lib/api';
+import { keepOpen } from '../../../../lib/keep-open';
 import { listQueryFrom } from '../../../../lib/stores';
 
-export default async function RedirectsPage({
+export default keepOpen(async function RedirectsPage({
   params,
   searchParams,
 }: {
@@ -72,4 +73,4 @@ export default async function RedirectsPage({
       />
     );
   }
-}
+});

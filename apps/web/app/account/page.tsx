@@ -15,9 +15,10 @@ import { ErrorState } from '../../components/ErrorState';
 import { SessionUnreadable } from '../../components/SessionUnreadable';
 import { apiFetch, refusal } from '../../lib/api';
 import { signInUrl } from '../../lib/auth-entry';
+import { keepOpen } from '../../lib/keep-open';
 import { readSession } from '../../lib/stores';
 
-export default async function AccountPage() {
+export default keepOpen(async function AccountPage() {
   const read = await readSession();
   if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
   if (read.kind === 'signedOut') redirect(signInUrl('/account'));
@@ -36,4 +37,4 @@ export default async function AccountPage() {
       back={store ? { name: store.name, url: storePaths.root(store.handle) } : null}
     />
   );
-}
+});

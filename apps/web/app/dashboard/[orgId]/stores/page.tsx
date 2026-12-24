@@ -19,6 +19,7 @@
 import { DEV_STORE_TABS, type DevStoreTab } from '@deservefirst/contracts';
 
 import { apiFetch, refusal } from '../../../../lib/api';
+import { keepOpen } from '../../../../lib/keep-open';
 import { currentSession } from '../../../../lib/stores';
 import { DeveloperStores } from '../../../../components/DeveloperStores';
 import { ErrorState } from '../../../../components/ErrorState';
@@ -27,7 +28,7 @@ import type { PartnerStoreDto, PartnerSummaryDto } from '../../../../lib/types';
 const isTab = (value: unknown): value is DevStoreTab =>
   typeof value === 'string' && (DEV_STORE_TABS as readonly string[]).includes(value);
 
-export default async function DeveloperStoresPage({
+export default keepOpen(async function DeveloperStoresPage({
   params,
   searchParams,
 }: {
@@ -66,4 +67,4 @@ export default async function DeveloperStoresPage({
   return (
     <DeveloperStores orgId={orgId} tab={tab} stores={stores} open={open} canRequest={canRequest} />
   );
-}
+});

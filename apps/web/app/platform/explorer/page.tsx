@@ -8,6 +8,7 @@
 import { ApiExplorer, type ApiOperation } from '../../../components/ApiExplorer';
 import { PlatformLoadError } from '../../../components/platform/PlatformLoadError';
 import { apiFetch, refusal } from '../../../lib/api';
+import { keepOpen } from '../../../lib/keep-open';
 
 interface OpenApiDocument {
   readonly paths: Record<string, Record<string, {
@@ -17,7 +18,7 @@ interface OpenApiDocument {
   }>>;
 }
 
-export default async function ApiExplorerPage() {
+export default keepOpen(async function ApiExplorerPage() {
   let operations: ApiOperation[];
 
   try {
@@ -46,4 +47,4 @@ export default async function ApiExplorerPage() {
   }
 
   return <ApiExplorer operations={operations} />;
-}
+});

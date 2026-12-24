@@ -7,9 +7,10 @@
 import { SessionUnreadable } from '../../components/SessionUnreadable';
 import { apiFetch, isUnauthenticated } from '../../lib/api';
 import { PartnerPicker } from '../../components/PartnerPicker';
+import { keepOpen } from '../../lib/keep-open';
 import type { PartnerSummaryDto } from '../../lib/types';
 
-export default async function PartnersPage() {
+export default keepOpen(async function PartnersPage() {
   let partners: PartnerSummaryDto[] = [];
   try {
     partners = (await apiFetch<PartnerSummaryDto[]>('/partners')).data;
@@ -22,4 +23,4 @@ export default async function PartnersPage() {
   }
 
   return <PartnerPicker partners={partners} />;
-}
+});

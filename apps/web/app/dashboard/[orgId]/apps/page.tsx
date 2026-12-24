@@ -13,9 +13,10 @@
 import { ErrorState } from '../../../../components/ErrorState';
 import { apiFetch, refusal } from '../../../../lib/api';
 import { PartnerApps } from '../../../../components/PartnerApps';
+import { keepOpen } from '../../../../lib/keep-open';
 import type { AppScopeDto, PartnerAppDto } from '../../../../lib/types';
 
-export default async function DeveloperAppsPage({
+export default keepOpen(async function DeveloperAppsPage({
   params,
 }: {
   params: Promise<{ orgId: string }>;
@@ -47,4 +48,4 @@ export default async function DeveloperAppsPage({
   }
 
   return <PartnerApps partnerId={orgId} apps={apps} scopes={scopes} />;
-}
+});

@@ -87,8 +87,9 @@ for (const [name, make, reason] of [
     const lists = ['content/files', 'content/menus', 'content/metaobjects', 'content/comments', 'discounts', 'gift_cards'];
     await Promise.all(lists.map(async (route) => {
       const drawn = await source(`app/store/[handle]/${route}/page.tsx`).default({ params, searchParams });
-      assert.equal(drawn.type, ErrorState, route);
-      assert.notEqual(drawn.props.message, 'access.denied.permissionMissing');
+      const failure = drawn.props.instead ?? drawn;
+      assert.equal(failure.type, ErrorState, route);
+      assert.notEqual(failure.props.message, 'access.denied.permissionMissing');
     }));
   });
 }

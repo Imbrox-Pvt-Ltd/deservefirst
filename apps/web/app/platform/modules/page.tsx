@@ -11,11 +11,12 @@
 import { PlatformModules } from '../../../components/PlatformModules';
 import { PlatformLoadError } from '../../../components/platform/PlatformLoadError';
 import { refusal } from '../../../lib/api';
+import { keepOpen } from '../../../lib/keep-open';
 import { isReleaseState } from '../../../lib/module-release';
 import { moduleStates } from '../../../lib/module-states';
 import type { PlatformModuleStateDto } from '../../../lib/types';
 
-export default async function PlatformModulesPage({
+export default keepOpen(async function PlatformModulesPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -41,4 +42,4 @@ export default async function PlatformModulesPage({
       initialState={isReleaseState(state) ? state : null}
     />
   );
-}
+});

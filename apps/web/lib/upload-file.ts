@@ -131,6 +131,7 @@ async function howItEnded<T>(address: string, id: string, upload: Sending): Prom
         cache: 'no-store',
         ...(upload.signal ? { signal: upload.signal } : {}),
       });
+      if (response.status === 401) return read<T>(await response.text());
       const outcome = (await response.json()) as UploadOutcome;
       if (outcome.state === 'answered') return read<T>(outcome.answer);
       if (outcome.state === 'notStored') return { failed: CUT };

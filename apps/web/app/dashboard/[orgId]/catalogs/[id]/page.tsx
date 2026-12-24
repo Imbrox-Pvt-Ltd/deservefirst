@@ -13,9 +13,10 @@ import {
   type CatalogItemDto,
 } from '../../../../../components/CatalogDetail';
 import { ErrorState } from '../../../../../components/ErrorState';
+import { keepOpen } from '../../../../../lib/keep-open';
 import type { CatalogDto, PartnerSummaryDto } from '../../../../../lib/types';
 
-export default async function CatalogDetailPage({
+export default keepOpen(async function CatalogDetailPage({
   params,
 }: {
   params: Promise<{ orgId: string; id: string }>;
@@ -73,4 +74,4 @@ export default async function CatalogDetailPage({
       />
     );
   }
-}
+});

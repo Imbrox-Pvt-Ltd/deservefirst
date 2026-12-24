@@ -8,13 +8,14 @@ import { ErrorState } from '../../../../components/ErrorState';
 import { PlatformStoreDetail } from '../../../../components/platform/PlatformStoreDetail';
 import { StoreNotFound } from '../../../../components/platform/StoreNotFound';
 import { apiFetch, isNotFound, refusal } from '../../../../lib/api';
+import { keepOpen } from '../../../../lib/keep-open';
 import { inOperatorsWords } from '../../../../lib/module-names';
 import { formatMoment, type PlatformStoreDetailDto } from '../../../../lib/platform-tenancy';
 import { translatorFor } from '../../../../lib/server-translate';
 import { currentSession } from '../../../../lib/stores';
 import { formatMerchantDate } from '../../../format-merchant-date';
 
-export default async function PlatformStorePage({ params }: { params: Promise<{ id: string }> }) {
+export default keepOpen(async function PlatformStorePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   try {
     const [{ data }, session] = await Promise.all([
@@ -47,4 +48,4 @@ export default async function PlatformStorePage({ params }: { params: Promise<{ 
       />
     );
   }
-}
+});
