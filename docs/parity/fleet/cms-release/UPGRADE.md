@@ -139,6 +139,36 @@ about since is public again, and one an operator switched off stays off.
   ```
   It widens what those people can do, so no migration runs it for you. Where it
   is not certain who created an organization, it names the reason and leaves it.
+  That includes organizations whose store a partner may enter or has asked to.
+  A partner who was removed or refused does not count.
+
+  An organization that was left alone keeps working, but nobody in it can open a
+  second store or define a content type. Ask the customer who the owner is, then
+  name that person. The id is in the list, in brackets:
+  ```
+  P owners:grant --organization=<id> --owner=<email>
+  P owners:grant --organization=<id> --owner=<email> --write
+  ```
+  Both print the organization, its stores and the person. The command refuses if
+  there is an owner already, or if the person cannot enter any of its stores. It
+  also refuses somebody who works for a partner linked to the store, because the
+  store may be a client's and an owner can remove everybody else from it. Add
+  `--although-partner` only when you know that the store is the partner's own.
+  Each role given is in the audit log, the table `operator_actions`.
+
+  **"Never confirmed".** The command also refuses an address that was never
+  confirmed, as most are after this upgrade. The owner confirms it, not you:
+  1. The owner signs in as always and opens their store. Above its pages stands
+     "Confirm your email". They press "Resend confirmation" and open the link in
+     the email. Nobody is interrupted. Then run the command again.
+  2. Only if they forgot their password: they choose "Forgot password?" on the
+     sign-in page and open the link themselves. The page asks "Did you make
+     this?". They must choose "This is mine, keep it". Tell them so beforehand:
+     "I did not make this, start fresh" gives them an empty account and takes
+     the store away from them for good.
+     Keeping it signs out every device, turns two-step codes off and withdraws
+     open invitations. Colleagues, partners and apps cannot get in until the
+     owner has pressed "Let back in" for each of them.
 - **Stores in somebody else's organization.** Before this release a new account
   could place a store in another organization. This query lists stores, seats and
   permissions that may have crossed. It only reads. The answer holds names and
@@ -228,7 +258,7 @@ the API. A machine used for development now has to say so: `run dev` does.
 
 | Setting | Without it, in production |
 |---|---|
-| `SESSION_SECRET` | The API does not start. It signs sessions, previews and file links. **Changed.** It does not start either with one that is easy to guess: under 16 characters, one short piece repeated, or placeholder words such as `change-me`. Make one with `openssl rand -hex 32`. A new value signs everybody out and loses emails still waiting, so check yours before you upgrade. |
+| `SESSION_SECRET` | The API does not start. It signs sessions, previews and file links. **Changed.** It does not start either with one that is easy to guess: under 16 characters, one piece repeated, a sequence such as the alphabet or a keyboard row, or placeholder words such as `change-me`. Make one with `openssl rand -hex 32`. A new value signs everybody out and loses emails still waiting, so check yours before you upgrade. |
 | `SMTP_HOST`, or `MAIL_TRANSPORT=disabled` | The API does not start. |
 | `DATABASE_URL` | **Changed for MySQL 8 on another machine.** Without an ending that says how the connection is protected, the API does not start, because the password could be read on the way. Add `?tls=<certificate file>`, or on a private network `?allowPublicKeyRetrieval=true`: see [LAUNCH.md](../../../LAUNCH.md), "A database on another machine". Nothing changes for MariaDB, or for a database on the same machine. |
 | `HOST` | **Changed.** Both listen on `127.0.0.1` only. They used to accept connections from any machine. |

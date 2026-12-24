@@ -188,6 +188,7 @@ import { SqlAddressProof } from './auth/infrastructure/address-proof.repository'
 import { SqlStaffAccessRepository } from './auth/infrastructure/staff-access.repository';
 import { PartnerService } from './auth/application/partner-service';
 import { nameAuthor } from './modules/content/infrastructure/sql-author-names';
+import { LastingAccess } from './core/lasting-access';
 import { StoreProvisioningService, makeOwner } from './auth/application/store-provisioning';
 import { AUTH_EVENTS } from './auth/contracts';
 import { SqlPartnerRepository } from './auth/infrastructure/partner.repository';
@@ -950,6 +951,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     );
 
   const appRecords = new SqlAppRepository(executor, dialect);
+  const lastingAccess = new LastingAccess(query);
 
   const billingService = new BillingService({
     charges: new SqlChargeRepository(executor, dialect),
@@ -973,6 +975,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const appService = new AppService({
     assertWebhookUrl,
     apps: appRecords,
+    access: lastingAccess,
     scopeCatalog,
     publish: async (event) => {
       await events.emit(event.type, event.payload);
@@ -983,12 +986,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     approvedScopesFor: (appId) => appRecords.approvedScopesFor(appId),
     cancelBillingFor: (appId, storeId) => billingService.cancelAllFor(appId, storeId),
     currentVersion: async (appId) => currentVersion(await appRecords.versionsFor(appId)),
-    ensureAppSubscription: async ({ appId, storeId, url, secret, eventTypes }) => {
-      const existing = await webhookSubscriptions.forApp(storeId, appId);
+    ensureAppSubscription: async (allowed, { appId, storeId, url, secret, eventTypes }) => {
+      const existing = await webhookSubscriptions.forApp(storeId, appId, allowed.tx);
       for (const eventType of eventTypes) {
         const already = existing.find((entry) => entry.eventType === eventType);
         if (already) continue;
-        await webhookSubscriptions.insert({
+        await webhookSubscriptions.insert(allowed, storeId, {
           id: randomUUID(),
           appId,
           eventType,
@@ -1054,6 +1057,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const partnerRecords = new SqlPartnerRepository(query);
   const partnerService = new PartnerService({
     partners: partnerRecords,
+    access: lastingAccess,
     publish: async (event) => {
       await events.emit(event.type, event.payload);
     },
@@ -1067,11 +1071,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         .permissions()
         .filter((entry) => isStoreGrantable(entry.item))
         .map((entry) => entry.item.key),
-    foundOrganization: async (tx, { name, ownerUserId }) => {
+    foundOrganization: async (allowed, { name, ownerUserId }) => {
       const id = randomUUID() as OrganizationId;
-      const records = new SqlIdentityRepository(executor, dialect, tx);
+      const records = new SqlIdentityRepository(executor, dialect, allowed.tx);
       await records.createOrganization({ id, name, requireSecureSignIn: false, createdAt: new Date() });
-      await makeOwner({ identity: records, ownerPermissions }, id, ownerUserId);
+      await makeOwner(allowed, { records, ownerPermissions }, id, ownerUserId);
       return id;
     },
     leaveOrganization: async (input) => {
@@ -1208,11 +1212,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     translations: new SqlTranslationRepository(executor, 'menus_translations', dialect),
     storeLocales: localesHere,
   });
-  // A new store starts with a blog and the two menus every theme names.
+  // A new store starts with a blog and the two menus every theme names, in its language.
   events.subscribe('content', 'auth.tenant.created', async (envelope) => {
     const { storeId } = envelope.payload as { storeId: string };
     await withRequestContext(jobContext(storeId), async () =>
-      menuService.ensureDefaults(await blogPostService.defaultBlog()),
+      menuService.ensureDefaults(
+        await blogPostService.defaultBlog(),
+        (await storeRow<{ default_locale: string }>(storeId, 'default_locale'))?.default_locale,
+      ),
     );
   });
   const blogPostRecords = new SqlBlogPostRepository(executor, dialect);
@@ -2813,9 +2820,15 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         return user ? { id: user.id, email: user.email, mfaEnabled: user.mfaEnabled } : null;
       },
       passwordHashFor: (userId) => identity.passwordHashFor(userId),
-      enableMfa: (userId, input) => identity.enableMfa(userId, input),
-      disableMfa: (userId) => identity.disableMfa(userId),
-      replaceRecoveryCodes: (userId, hashes) => identity.replaceRecoveryCodes(userId, hashes),
+      // Way in to the account itself: only for a session that still stands.
+      enableMfa: (userId, input) =>
+        lastingAccess.give({ account: userId }, (allowed) => identity.enableMfa(allowed, userId, input)),
+      disableMfa: (userId) =>
+        lastingAccess.give({ account: userId }, (allowed) => identity.disableMfa(allowed, userId)),
+      replaceRecoveryCodes: (userId, hashes) =>
+        lastingAccess.give({ account: userId }, (allowed) =>
+          identity.replaceRecoveryCodes(allowed, userId, hashes),
+        ),
     },
     {
       now: () => new Date(),
@@ -2868,7 +2881,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     });
   }
 
-  const staffRecords = new SqlStaffAccessRepository(query, storePermissions);
+  const staffRecords = new SqlStaffAccessRepository(query, storePermissions, lastingAccess);
   /** Permissions that reach past any one store, into the organisation's own settings. */
   const isOrganizationOnly = (key: string): boolean => {
     const declared = registry.permissions().filter((entry) => entry.item.key === key);
@@ -2877,6 +2890,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const staffAccess = new StaffAccessService({
     records: (id) => staffRecords.records(id),
     exclusively: (id, body) => staffRecords.exclusively(id, body),
+          byLink: (link, body) => staffRecords.byLink(link, body),
+          takingBack: (id, body) => staffRecords.takingBack(id, body),
     invitationOf: (link) => staffRecords.invitationOf(link),
     isOrganizationOnly,
     // The same revocation a password reset uses: one way to end a session.
@@ -2884,7 +2899,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     endStoreSessions: (userId, storeIds) =>
       sessions.revokeForStores(userId as never, storeIds, new Date()),
   });
-  const waitingAccess = new SqlAccessReview(query);
+  const waitingAccess = new SqlAccessReview(query, lastingAccess);
   const accessReview = new AccessReviewService({
     waitingFor: (userId) => waitingAccess.waitingFor(userId),
     pausedSeatsOf: (userId) => waitingAccess.pausedSeatsOf(userId),
@@ -2894,7 +2909,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     endAppAddresses: (entry) => waitingAccess.endAppAddresses(entry),
     uninstall: (appId, storeId) => appService.uninstall(appId, storeId as never),
     endPartner: async (storeId, linkId) => {
-      await partnerService.decideStoreAccess(storeId as never, linkId, { grant: false });
+      await partnerService.decideStoreAccess(storeId as never, linkId, { grant: false }, { anySeat: true });
     },
     audit: async ({ action, userId, metadata }) => {
       await events.emit('auth.audit', {
@@ -2998,6 +3013,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           organizationName: (id) => repository.organizationName(id),
           records: (id) => staffRecords.records(id),
           exclusively: (id, body) => staffRecords.exclusively(id, body),
+          byLink: (link, body) => staffRecords.byLink(link, body),
+          takingBack: (id, body) => staffRecords.takingBack(id, body),
           invitationOf: (link) => staffRecords.invitationOf(link),
           findToken: (hash) => repository.findToken(hash),
           displayName: (userId) => repository.displayName(userId),
@@ -3150,7 +3167,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     webhookDeliveries,
     identity,
     storeProvisioning: new StoreProvisioningService({
-      identity,
+      takenStoreHandles: (handle) => identity.takenStoreHandles(handle),
+      access: lastingAccess,
+      records: ({ tx }) => new SqlIdentityRepository(executor, dialect, tx),
       /**
        * Every store-scoped permission the platform currently declares.
        *
@@ -3164,8 +3183,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
        */
       storePermissions,
       ownerPermissions,
-      recordPartnerStore: async (partnerId, storeId) => {
-        await partnerService.recordCreatedStore(partnerId as never, storeId);
+      recordPartnerStore: async (allowed, partnerId, storeId) => {
+        await partnerService.recordCreatedStore(allowed, partnerId as never, storeId);
       },
       publish: async (event) => {
         await events.emit(event.type, event.payload);
@@ -3193,10 +3212,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     appRegistry: appRecords,
     appRequestLogger,
     appVersions: new AppVersionService(appRecords),
-    automation: new AutomationService(appRecords),
+    automation: new AutomationService(appRecords, lastingAccess),
     billing: billingService,
     functions: functionRegistry,
     appReview: new AppReviewService({
+      access: lastingAccess,
       assertWebhookUrl,
       apps: appRecords,
       scopeCatalog,
@@ -3211,6 +3231,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       },
     }),
     appSuspension: new AppSuspensionService({
+      access: lastingAccess,
       assertWebhookUrl,
       apps: appRecords,
       scopeCatalog,
@@ -3758,6 +3779,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         moduleState,
         deliveries: webhookDeliveries,
         subscriptions: webhookSubscriptions,
+        access: lastingAccess,
         allowLoopback: webhookLoopback,
         webhooks,
         drainWebhooks,
@@ -3811,7 +3833,28 @@ export function newRequestId(): string {
 }
 
 const PLACEHOLDER_WORDS =
-  /change|replace|this|with|your|session|secret|password|passphrase|random|string|example|production|development|staging|test|key|here|please|admin|qwerty|1234567890|123456789|12345678|1234567|123456/gi;
+  /change|replace|this|with|your|session|secret|password|passphrase|random|string|example|production|development|staging|test|key|here|please|admin/g;
+
+/** What a hand follows along the alphabet or a keyboard, in either direction. */
+const SEQUENCES = [
+  'abcdefghijklmnopqrstuvwxyz', '01234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik9ol0p',
+].flatMap((row) => [row, [...row].reverse().join('')]);
+
+/** Without every piece of four or more that follows a sequence or was there before. */
+function unforeseen(text: string): string {
+  let left = '';
+  for (let at = 0; at < text.length; ) {
+    let length = 0;
+    for (let next = 4; at + next <= text.length; next += 1) {
+      const piece = text.slice(at, at + next);
+      if (!SEQUENCES.some((row) => row.includes(piece)) && !text.slice(0, at).includes(piece)) break;
+      length = next;
+    }
+    if (length === 0) left += text[at];
+    at += length || 1;
+  }
+  return left;
+}
 
 /**
  * Whether somebody could arrive at this secret by trying.
@@ -3819,13 +3862,15 @@ const PLACEHOLDER_WORDS =
  * Lenient on purpose. No earlier release said how long it had to be, and a
  * server that runs must go on running after an upgrade: 16 characters is the
  * shortest that common generators give (`openssl rand -hex 8`). What it refuses
- * is short, one piece written several times, or made of placeholder words.
+ * is short, or leaves too little once repetition, sequences, placeholder words
+ * and our own name are taken away.
  */
 export function isGuessable(secret: string): boolean {
   // Found again inside itself written twice: the length of the piece it repeats.
   const piece = secret.slice(0, `${secret}${secret}`.indexOf(secret, 1));
   if (piece.length < 16 || new Set(piece).size < 5) return true;
-  return piece.replace(PLACEHOLDER_WORDS, '').replace(/[^a-z0-9]/gi, '').length < 8;
+  const plain = piece.toLowerCase().replace(PLACEHOLDER_WORDS, '').replaceAll(branding.slug, '').replace(/[^a-z0-9]/g, '');
+  return unforeseen(plain).length < 8;
 }
 
 /**

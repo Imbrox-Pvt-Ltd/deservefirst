@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto';
 
 import type { StoreId } from '@deservefirst/contracts';
 
+import type { Allowed } from '../../core/lasting-access';
 import type { QueryExecutor } from '../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
 import { Query, add, as, col, compare, count, scalar, star } from '../../core/query';
@@ -281,8 +282,13 @@ export class SqlAppRepository {
 
   // --- installations ---------------------------------------------------------
 
-  async findInstallation(appId: string, storeId: StoreId): Promise<AppInstallation | null> {
-    const row = await this.table<InstallationRow>('app_installations')
+  async findInstallation(
+    appId: string,
+    storeId: StoreId,
+    allowed?: Allowed,
+  ): Promise<AppInstallation | null> {
+    const row = await (allowed?.tx ?? this.query)
+      .table<InstallationRow>('app_installations', { scope: 'none' })
       .where('app_id', appId)
       // Named explicitly, because this table is NOT store-scoped — the install
       // row is what decides store access, so it cannot sit behind that access.
@@ -351,8 +357,8 @@ export class SqlAppRepository {
     }));
   }
 
-  async insertInstallation(installation: AppInstallation): Promise<void> {
-    await this.table('app_installations').insert([
+  async insertInstallation({ tx }: Allowed, installation: AppInstallation): Promise<void> {
+    await tx.table('app_installations', { scope: 'none' }).insert([
       {
         id: installation.id,
         app_id: installation.appId,
@@ -366,20 +372,38 @@ export class SqlAppRepository {
     ]);
   }
 
-  async saveInstallation(installation: AppInstallation): Promise<void> {
-    await this.table('app_installations').where('id', installation.id).update({
-      status: installation.status,
-      granted_scopes: JSON.stringify(installation.grantedScopes),
-      version_id: installation.versionId,
-      installed_at: installation.installedAt,
-      uninstalled_at: installation.uninstalledAt,
-    });
+  /** Installed again, or with other scopes. False when it is not in the state `from` any more. */
+  async reinstall(
+    { tx }: Allowed,
+    installation: AppInstallation,
+    from: AppInstallation['status'],
+  ): Promise<boolean> {
+    const changed = await tx.table('app_installations', { scope: 'none' })
+      .where('id', installation.id)
+      .where('status', from)
+      .update({
+        status: 'installed',
+        granted_scopes: JSON.stringify(installation.grantedScopes),
+        version_id: installation.versionId,
+        installed_at: installation.installedAt,
+        uninstalled_at: null,
+      });
+    return changed > 0;
+  }
+
+  /** Ends it, whether it was installed or paused. False when somebody already did. */
+  async endInstallation(id: string, at: Date): Promise<boolean> {
+    const changed = await this.table('app_installations')
+      .where('id', id)
+      .where('status', '<>', 'uninstalled')
+      .update({ status: 'uninstalled', uninstalled_at: at });
+    return changed > 0;
   }
 
   // --- authorization codes ---------------------------------------------------
 
-  async insertCode(code: AuthorizationCode): Promise<void> {
-    await this.table('app_authorization_codes').insert([
+  async insertCode({ tx }: Allowed, code: AuthorizationCode): Promise<void> {
+    await tx.table('app_authorization_codes', { scope: 'none' }).insert([
       {
         // The code doubles as the row id: it is unique, unguessable, and this
         // removes a second identifier that would have to be kept in step.
@@ -412,8 +436,8 @@ export class SqlAppRepository {
    * in the domain: two exchanges arriving together would both pass a read-then-
    * write check, and exactly one can win this UPDATE.
    */
-  async claimCode(code: string, at: Date): Promise<boolean> {
-    const affected = await this.table('app_authorization_codes')
+  async claimCode({ tx }: Allowed, code: string, at: Date): Promise<boolean> {
+    const affected = await tx.table('app_authorization_codes', { scope: 'none' })
       .where('code', code)
       // The single-use guarantee, in the WHERE. Two exchanges arriving together
       // would both pass a read-then-write check; exactly one wins this UPDATE.
@@ -424,8 +448,8 @@ export class SqlAppRepository {
 
   // --- tokens ----------------------------------------------------------------
 
-  async insertToken(token: AppToken): Promise<void> {
-    await this.table('app_tokens').insert([
+  async insertToken({ tx }: Allowed, token: AppToken): Promise<void> {
+    await tx.table('app_tokens', { scope: 'none' }).insert([
       {
         id: token.id,
         app_id: token.appId,
@@ -447,8 +471,8 @@ export class SqlAppRepository {
 
   // --- automation tokens -----------------------------------------------------
 
-  async insertAutomationToken(token: AutomationToken): Promise<void> {
-    await this.table('app_automation_tokens').insert([
+  async insertAutomationToken({ tx }: Allowed, token: AutomationToken): Promise<void> {
+    await tx.table('app_automation_tokens', { scope: 'none' }).insert([
       {
         id: token.id,
         handle: token.id,
@@ -542,8 +566,13 @@ export class SqlAppRepository {
     ]);
   }
 
-  async saveVersion(version: AppVersion): Promise<void> {
-    await this.table('app_versions').where('id', version.id).update(versionColumns(version));
+  /** Not a released one: a version released meanwhile is what merchants consented to, and stays. */
+  async saveUnreleased(version: AppVersion): Promise<boolean> {
+    const changed = await this.table('app_versions')
+      .where('id', version.id)
+      .where('status', '<>', 'released')
+      .update(versionColumns(version));
+    return changed > 0;
   }
 
   // --- request logs ----------------------------------------------------------

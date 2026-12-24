@@ -48,7 +48,6 @@ export interface IdentityRepository {
   findUserByEmail(email: string): Promise<(User & { passwordHash: string | null }) | null>;
   findUserById(id: UserId): Promise<User | null>;
   createUser(user: User, passwordHash: string): Promise<User>;
-  updatePasswordHash(userId: UserId, passwordHash: string): Promise<void>;
   membershipsFor(userId: UserId): Promise<readonly (Membership & { store: Store })[]>;
   permissionsFor(userId: UserId, storeId: StoreId): Promise<readonly string[]>;
   roleKeysFor(userId: UserId, storeId: StoreId): Promise<readonly string[]>;
@@ -74,6 +73,16 @@ export interface LoginFlowRepository {
    * state any more: another request answered the step, or it was ended.
    */
   advance(from: LoginFlow, to: LoginFlow): Promise<boolean>;
+  /**
+   * Moves the flow on for a password that was right. `changed` when the account
+   * no longer has the password that was checked: that takes a moment, in which
+   * its owner may have set another.
+   */
+  passPassword(
+    from: LoginFlow,
+    to: LoginFlow,
+    checked: { readonly hash: string; readonly rehashed: string | null },
+  ): Promise<'passed' | 'changed' | 'moved'>;
   /** Takes one of the attempts a flow has, before anything is checked. False when none is left. */
   takeAttempt(flow: LoginFlow): Promise<boolean>;
   /**
@@ -342,7 +351,7 @@ export class AuthService {
     const matches = await verifyPassword(input.password, user?.passwordHash ?? (await AuthService.nobodysHash));
     const passwordOk = user?.passwordHash != null && matches;
 
-    if (!user || !passwordOk) {
+    const refuse = async (): Promise<never> => {
       await this.ports.audit({
         action: 'auth.login.failed',
         userId: user?.id ?? null,
@@ -351,21 +360,23 @@ export class AuthService {
         metadata: { rid: flow.rid, email },
       });
       throw new AuthenticationError('Incorrect email or password.', 'auth.error.credentials');
-    }
+    };
+    if (!user || !passwordOk) return refuse();
 
     if (user.status !== 'active') {
       throw new AuthenticationError('This account is not active.', 'auth.error.inactive');
     }
 
-    // Transparently upgrade a hash made with older cost parameters.
-    if (needsRehash(user.passwordHash!)) {
-      await this.identity.updatePasswordHash(user.id, await hashPassword(input.password));
-    }
-
     const next: LoginStep = user.mfaEnabled ? 'mfa' : 'store-select';
     assertAdvance('password', next, flow.rid);
     const updated: LoginFlow = { ...flow, step: next, email, userId: user.id };
-    await this.moveOn(flow, updated);
+    const outcome = await this.flows.passPassword(flow, updated, {
+      hash: user.passwordHash!,
+      // Transparently upgrade a hash made with older cost parameters.
+      rehashed: needsRehash(user.passwordHash!) ? await hashPassword(input.password) : null,
+    });
+    if (outcome === 'changed') return refuse();
+    if (outcome === 'moved') throw alreadyAnswered(flow.rid);
     return { next, flow: updated };
   }
 

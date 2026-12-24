@@ -356,12 +356,12 @@ test('an account that another link settles meanwhile is read again, not lost', a
   state.users.push({ id: 'stranger', email: 'new@acme.test', name: null, password: 'theirs' });
   await invite();
   const token = emailedToken(state);
-  const { exclusively } = storage;
+  const { byLink } = storage;
   let between = () => storage.records().settleAccount('stranger', { passwordHash: 'by the other link' });
-  service.ports.exclusively = async (id, body) => {
+  service.ports.byLink = async (link, body) => {
     await between?.();
     between = null;
-    return exclusively(id, body);
+    return byLink(link, body);
   };
   await service.accept({ token, password: PASSWORD });
   const now = state.users.find((user) => user.email === 'new@acme.test');

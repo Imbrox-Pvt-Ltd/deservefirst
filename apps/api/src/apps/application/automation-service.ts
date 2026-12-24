@@ -7,6 +7,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 
 import { AppRuleError } from '../domain/app';
+import type { GivesAccess } from '../../core/lasting-access';
 import {
   assertTokenValid,
   isUsable,
@@ -18,7 +19,10 @@ import { digestOf, type SqlAppRepository } from '../infrastructure/app.repositor
 export const AUTOMATION_PREFIX = 'dfa_';
 
 export class AutomationService {
-  constructor(private readonly apps: SqlAppRepository) {}
+  constructor(
+    private readonly apps: SqlAppRepository,
+    private readonly access: GivesAccess,
+  ) {}
 
   /**
    * Issues one. The secret is returned here and never again.
@@ -29,6 +33,8 @@ export class AutomationService {
   async issue(input: {
     appId: string;
     partnerId: string;
+    /** Who asks for it, from a seat at that partner. */
+    issuedBy: string;
     name: string;
     capabilities: readonly AutomationCapability[];
     expiresAt?: Date | null;
@@ -52,7 +58,9 @@ export class AutomationService {
     };
     assertTokenValid(token);
 
-    await this.apps.insertAutomationToken(token);
+    await this.access.give({ account: input.issuedBy, partnerId: input.partnerId }, (allowed) =>
+      this.apps.insertAutomationToken(allowed, token),
+    );
     return { token, secret };
   }
 

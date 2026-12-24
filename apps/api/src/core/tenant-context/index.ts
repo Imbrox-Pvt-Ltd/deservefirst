@@ -14,3 +14,4 @@ export * from './query-guard';
 export * from './isolation-log';
 export * from './table-references';
 export * from './shard-directory';
+export * from './credential';

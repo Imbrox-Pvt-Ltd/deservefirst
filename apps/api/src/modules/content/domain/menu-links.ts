@@ -49,10 +49,21 @@ export interface MenuLinkReport {
  * The two menus every theme expects. Their handles are fixed and they cannot be
  * deleted: a theme names them, and a store without them has no navigation.
  */
-export const DEFAULT_MENUS: readonly { readonly handle: string; readonly title: string }[] = [
-  { handle: 'main-menu', title: 'Main menu' },
-  { handle: 'footer', title: 'Footer menu' },
+export const DEFAULT_MENUS: readonly { readonly handle: string; readonly name: 'mainMenu' | 'footer' }[] = [
+  { handle: 'main-menu', name: 'mainMenu' },
+  { handle: 'footer', name: 'footer' },
 ];
+
+/** What a new store's first menus say, in the languages the platform speaks. */
+const FIRST_MENU_WORDS = {
+  en: { mainMenu: 'Main menu', footer: 'Footer menu', home: 'Home', blog: 'Blog', search: 'Search' },
+  fr: { mainMenu: 'Menu principal', footer: 'Menu du pied de page', home: 'Accueil', blog: 'Blog', search: 'Recherche' },
+};
+
+/** The words for a store's locale; English where there are none. */
+export function firstMenuWords(locale?: string | null): (typeof FIRST_MENU_WORDS)['en'] {
+  return locale?.toLowerCase().split('-')[0] === 'fr' ? FIRST_MENU_WORDS.fr : FIRST_MENU_WORDS.en;
+}
 
 export function isDefaultMenu(handle: string): boolean {
   return DEFAULT_MENUS.some((menu) => menu.handle === handle);

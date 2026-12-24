@@ -12,8 +12,8 @@
 import type { OrganizationId, PartnerId, StoreId, UserId } from '@deservefirst/contracts';
 
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
+import type { Allowed } from '../../core/lasting-access';
 import { asOwned, type Partner, type PartnerStaff, type PartnerStoreLink } from '../domain/partner';
-import { SYSTEM_ROLES } from '../domain/permissions';
 
 interface PartnerRow extends Record<string, unknown> {
   id: string;
@@ -98,7 +98,7 @@ function toLink(row: LinkRow): PartnerStoreLink {
   return Number(row.owned ?? 0) > 0 ? asOwned(link) : link;
 }
 
-import { add, as, col, compare, count, now, scalar, star, type Query } from '../../core/query';
+import { add, as, col, compare, count, isNull, now, scalar, star, type Query } from '../../core/query';
 
 async function organizationOn(query: Query, id: PartnerId): Promise<OrganizationId | null> {
   const row = await query
@@ -121,20 +121,26 @@ export class SqlPartnerRepository {
    */
   constructor(private readonly query: Query) {}
 
-  /** Whether the owner of partner `p` owns the organisation that store `s` is in. */
+  /**
+   * Whether store `s` is the own store of the owner of partner `p`.
+   *
+   * The seat that opens the store, and one nobody invited them to, which only
+   * opening the store writes. Not the owner role: accounts from before it
+   * existed do not have it, and their stores open all the same. A colleague's
+   * seat in a client's store opens it too, and does not make it theirs.
+   */
   private owned() {
-    const owner = SYSTEM_ROLES.find((role) => role.key === 'owner')!;
     return as(
       scalar(
         this.query
-          .table('role_assignments', { scope: 'none', alias: 'ra' })
+          .table('memberships', { scope: 'none', alias: 'm' })
           .select(count())
-          .join('roles', compare(col('r.id'), '=', col('ra.role_id')), 'r')
-          .whereCondition(compare(col('ra.organization_id'), '=', col('s.organization_id')))
-          .whereCondition(compare(col('ra.user_id'), '=', col('p.owner_user_id')))
-          .whereNull('ra.store_id')
-          .where('r.system', true)
-          .where('r.name', owner.name),
+          .whereCondition(compare(col('m.store_id'), '=', col('s.id')))
+          .whereCondition(compare(col('m.user_id'), '=', col('p.owner_user_id')))
+          .where('m.status', 'active')
+          .whereNull('m.invited_by')
+          .whereNull('m.deleted_at')
+          .whereCondition(isNull(col('s.deleted_at'))),
       ),
       'owned',
     );
@@ -201,18 +207,17 @@ export class SqlPartnerRepository {
    * first one made.
    */
   async ensureOrganization(
+    { tx }: Allowed,
     id: PartnerId,
-    found: (tx: Query) => Promise<OrganizationId>,
+    found: () => Promise<OrganizationId>,
   ): Promise<OrganizationId> {
-    return this.query.transaction(async (tx) => {
-      const partner = () => tx.table('partners', { scope: 'none' }).where('id', id);
-      await partner().update({ updated_at: now() });
-      const existing = await organizationOn(tx, id);
-      if (existing) return existing;
-      const organizationId = await found(tx);
-      await partner().update({ organization_id: organizationId });
-      return organizationId;
-    });
+    const partner = () => tx.table('partners', { scope: 'none' }).where('id', id);
+    await partner().update({ updated_at: now() });
+    const existing = await organizationOn(tx, id);
+    if (existing) return existing;
+    const organizationId = await found();
+    await partner().update({ organization_id: organizationId });
+    return organizationId;
   }
 
   // --- staff -----------------------------------------------------------------
@@ -407,8 +412,18 @@ export class SqlPartnerRepository {
     return row ? { partnerId: row.partner_id as PartnerId, link: toLink(row) } : null;
   }
 
-  async insertLink(partnerId: PartnerId, link: PartnerStoreLink): Promise<void> {
-    await this.query.table('partner_store_links', { scope: 'none' }).insert([
+  /** A question to the store's owner. It opens nothing. */
+  async insertRequest(partnerId: PartnerId, link: PartnerStoreLink): Promise<void> {
+    await this.writeLink(this.query, partnerId, { ...link, status: 'pending' });
+  }
+
+  /** The store a partner built, open to them from the start. */
+  async insertGranted({ tx }: Allowed, partnerId: PartnerId, link: PartnerStoreLink): Promise<void> {
+    await this.writeLink(tx, partnerId, link);
+  }
+
+  private async writeLink(query: Query, partnerId: PartnerId, link: PartnerStoreLink): Promise<void> {
+    await query.table('partner_store_links', { scope: 'none' }).insert([
       {
         id: link.id,
         partner_id: partnerId,
@@ -424,8 +439,22 @@ export class SqlPartnerRepository {
     ]);
   }
 
-  async saveLink(link: PartnerStoreLink, from: PartnerStoreLink['status']): Promise<boolean> {
-    const changed = await this.query
+  /** The store's answer. */
+  answerLink({ tx }: Allowed, link: PartnerStoreLink, from: PartnerStoreLink['status']): Promise<boolean> {
+    return this.moveLink(tx, link, from);
+  }
+
+  /** Handed over: the partner asks again from here, whatever the link said. */
+  handOverLink(link: PartnerStoreLink, from: PartnerStoreLink['status']): Promise<boolean> {
+    return this.moveLink(this.query, { ...link, status: 'pending' }, from);
+  }
+
+  private async moveLink(
+    query: Query,
+    link: PartnerStoreLink,
+    from: PartnerStoreLink['status'],
+  ): Promise<boolean> {
+    const changed = await query
       .table('partner_store_links', { scope: 'none' })
       .where('id', link.id)
       // What was decided was decided about this state. Without it a transfer

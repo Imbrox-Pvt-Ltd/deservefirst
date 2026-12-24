@@ -89,6 +89,8 @@ export class SqlVerificationTokenRepository {
    */
   async confirmAddress(link: { id: string; userId: UserId; at: Date }): Promise<boolean> {
     return this.query.transaction(async (tx) => {
+      // The person first and their link second, as a reset takes them.
+      await tx.table('users', { scope: 'none' }).where('id', link.userId).update({ updated_at: link.at });
       const spent = await tx
         .table(this.table, { scope: 'none' })
         .where('id', link.id)

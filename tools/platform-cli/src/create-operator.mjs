@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 
+import { PERSON_CONFIRMS } from './confirm-address.mjs';
 import { manifestsOf } from './manifests.mjs';
 
 const require = createRequire(import.meta.url);
@@ -55,6 +56,7 @@ export async function createOperator(root, { email: rawEmail, name, add = false,
   const { createMysqlPool, MysqlExecutor } = require(join(dist, 'core/database/mysql-executor.js'));
   const { mysqlDialect } = require(join(dist, 'core/list-engine/dialect.js'));
   const { Query, as, col, compare } = require(join(dist, 'core/query/index.js'));
+  const { atTheTerminal } = require(join(dist, 'core/lasting-access/index.js'));
   const { isPlatformPermission } = require(join(root, 'packages/contracts/dist/roles.js'));
 
   const email = domain.normalizeEmail(String(rawEmail ?? ''));
@@ -119,7 +121,7 @@ export async function createOperator(root, { email: rawEmail, name, add = false,
     }
     // Signup is open, so anybody can hold an unconfirmed account in this name.
     if (existing && !already && !existing.emailVerifiedAt) {
-      throw new Error(`${email} has an account whose address was never confirmed. Reset its password from the sign-in page, which confirms it for whoever reads that mailbox, then run this again.`);
+      throw new Error(`${email} has an account whose address was never confirmed. ${PERSON_CONFIRMS}. Then run this again.`);
     }
 
     const now = new Date();
@@ -134,7 +136,9 @@ export async function createOperator(root, { email: rawEmail, name, add = false,
         passwordHash,
       );
     } else if (passwordHash) {
-      await identity.updatePasswordHash(userId, passwordHash);
+      if (!(await identity.setFirstPassword(atTheTerminal(query), userId, passwordHash))) {
+        throw new Error(`${email} was given a password a moment ago. Run this again.`);
+      }
     }
 
     if (existing && named?.firstName) {
@@ -154,7 +158,7 @@ export async function createOperator(root, { email: rawEmail, name, add = false,
           system: true, grantsApproval: false,
         });
       }
-      await identity.assignRole({
+      await identity.assignRole(atTheTerminal(query), {
         id: randomUUID(), organizationId: ORGANIZATION, userId, roleId: ROLE, storeId: null,
       });
     }
