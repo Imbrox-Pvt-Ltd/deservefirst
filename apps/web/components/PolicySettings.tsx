@@ -42,6 +42,7 @@ import type { ProductTranslationsDto } from '../lib/types';
 import { useDeviceDraft, useKeptRecords } from './platform/DeviceDraft';
 import { useFormWork } from './platform/use-form-work';
 import { policyWords } from '../lib/declared-words';
+import { wordsOf } from '../lib/kept-words';
 
 export interface PolicyDto {
   readonly id: string;
@@ -84,6 +85,10 @@ export function PolicySettings({ handle, policies, canManage }: PolicySettingsPr
     base,
     form,
     locked: !canManage,
+    tell: (name, value) => {
+      const policy = policies.find(({ policyType }) => policyType === name);
+      return { label: policy ? policyWords(t, policy).title : name, text: wordsOf(value, t) };
+    },
     onRestore: (fields) => {
       setBodies((current) => ({ ...current, ...(fields as Record<string, string>) }));
       const first = policies.find((policy) => policy.policyType in fields);

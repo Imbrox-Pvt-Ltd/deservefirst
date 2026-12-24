@@ -40,6 +40,7 @@ import type { Part } from '../lib/part-read';
 import { saveLongText } from '../lib/save-long-text';
 import type { BlogPostSeoDto, MetaobjectDefinitionDto, MetaobjectEntryDto, ProductTranslationsDto } from '../lib/types';
 import { useListing } from '../lib/use-listing';
+import { tellField, tellForm, visibilityWords, type KeptLabels } from '../lib/kept-words';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
 import { SearchListingCard } from './content/SearchListingCard';
@@ -91,6 +92,12 @@ interface EntryForm {
   readonly visibility: VisibilityValue;
   readonly listing: ListingForm;
 }
+
+const LABELS: KeptLabels<EntryForm> = {
+  handle: 'article.field.handle',
+  templateSuffix: 'cms.template.label',
+  visibility: 'page.visibility.title',
+};
 
 const formOf = (entry: MetaobjectEntryDto | undefined, listing: ListingForm, timeZone: string): EntryForm => ({
   values: fieldForm(entry?.values),
@@ -153,6 +160,7 @@ export function MetaobjectEntryForm({
     () => definition.fields.filter(({ type }) => type === 'rich_text').map(({ key }) => valuePart(key)),
     [definition.fields],
   );
+  const tellPart = tellForm<EntryForm>(t, LABELS, { visibility: (value) => visibilityWords(value, t) });
   const { offer, held } = useDeviceDraft<Record<string, unknown>>({
     kind: 'entry',
     // A new entry has no id, and its text is only right for its own type.
@@ -161,6 +169,11 @@ export function MetaobjectEntryForm({
     rich,
     locked: !may.manage,
     waiting: !listing.known,
+    tell: (name, value) => {
+      if (!name.startsWith(valuePart(''))) return tellPart(name, value);
+      const key = name.slice(valuePart('').length);
+      return tellField(t, definition.fields.find((field) => field.key === key), key, value, names, (iso) => moment(iso, { withTime: true }));
+    },
     onRestore: (typed) => {
       setForm((current) => withEntryParts(current, typed));
       const toCome = namesToCome(definition.fields, typed, (id) => entryNames.has(id) || fileNames.has(id), t('customField.entry.nameToCome'));

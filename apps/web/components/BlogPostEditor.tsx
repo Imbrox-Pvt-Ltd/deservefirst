@@ -42,6 +42,7 @@ import type { Part } from '../lib/part-read';
 import { saveLongText } from '../lib/save-long-text';
 import type { BlogPostSeoDto, ProductTranslationsDto } from '../lib/types';
 import { useListing } from '../lib/use-listing';
+import { tellForm, visibilityWords, type KeptLabels } from '../lib/kept-words';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { ImageChooser } from './content/ImageChooser';
 import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
@@ -103,6 +104,19 @@ function formOf(
     fields: fieldForm(post?.fields),
   };
 }
+
+const LABELS: KeptLabels<PostForm> = {
+  title: 'article.field.title',
+  body: 'article.field.content',
+  excerpt: 'article.field.excerpt',
+  handle: 'article.field.handle',
+  blogId: 'cms.blog.label',
+  authorUserId: 'cms.author.label',
+  tags: 'cms.tags.label',
+  image: 'cms.image.title',
+  templateSuffix: 'cms.template.label',
+  visibility: 'page.visibility.title',
+};
 
 const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
 
@@ -177,7 +191,12 @@ export function BlogPostEditor({
   const dirty = useMemo(() => differs(form, base), [form, base]);
   const leave = useLeave();
   const set = (patch: Partial<PostForm>) => setForm((current) => ({ ...current, ...patch }));
-  const { withRestored, nameLater, ...kept } = useKeptForm(own, base, form, RICH);
+  const { withRestored, nameLater, ...kept } = useKeptForm(own, base, form, RICH, tellForm<PostForm>(t, LABELS, {
+    blogId: (id: string) => blogs.find((blog) => blog.id === id)?.title ?? id,
+    authorUserId: (id: string) => authors.find((author) => author.authorUserId === id)?.authorName || id,
+    image: ({ alt, url }: PostImage) => [alt, url].filter(Boolean).join(' '),
+    visibility: (value) => visibilityWords(value, t),
+  }));
   const { offer, held } = useDeviceDraft<Record<string, unknown>>({
     kind: 'post',
     record: record?.id ?? null,

@@ -3933,6 +3933,8 @@ export const EN: Catalogue = {
   'unsaved.device.behind': 'This has been saved or changed since, so the text is not put back over it. Copy it if you still need it.',
   'unsaved.device.locked': 'You may not change this any more, so the text is not put back. Copy it if you still need it.',
   'unsaved.device.partly': 'Part of it has been saved or changed since. That part is not put back, but you can copy it.',
+  'unsaved.device.left': 'Not put back: {fields}',
+  'unsaved.device.emptied': '(empty)',
   'unsaved.device.restore': 'Put it back',
   'unsaved.device.copy': 'Copy the text',
   'unsaved.device.delete': 'Delete it',

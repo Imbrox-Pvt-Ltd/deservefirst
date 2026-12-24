@@ -35,6 +35,7 @@ import type { Part } from '../lib/part-read';
 import { saveLongText } from '../lib/save-long-text';
 import type { PageDto, PageSeoDto, ProductTranslationsDto } from '../lib/types';
 import { useListing } from '../lib/use-listing';
+import { tellForm, visibilityWords, type KeptLabels } from '../lib/kept-words';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { ImageChooser } from './content/ImageChooser';
 import { PageHistory } from './content/PageHistory';
@@ -61,6 +62,14 @@ interface PageForm {
   readonly listing: ListingForm;
   readonly fields: FieldValues;
 }
+
+const LABELS: KeptLabels<PageForm> = {
+  title: 'page.field.title',
+  body: 'page.field.content',
+  handle: 'page.field.handle',
+  templateSuffix: 'cms.template.label',
+  visibility: 'page.visibility.title',
+};
 
 const formOf = (page: PageDto | null, listing: ListingForm, timeZone: string): PageForm => ({
   title: page?.title ?? '',
@@ -142,7 +151,9 @@ export function PageEditor({
   const dirty = differs(form, base);
   const leave = useLeave();
   const set = (patch: Partial<PageForm>) => setForm((current) => ({ ...current, ...patch }));
-  const { withRestored, nameLater, ...kept } = useKeptForm(own, base, form, RICH);
+  const { withRestored, nameLater, ...kept } = useKeptForm(own, base, form, RICH, tellForm<PageForm>(t, LABELS, {
+    visibility: (value) => visibilityWords(value, t),
+  }));
   const { offer, held } = useDeviceDraft<Record<string, unknown>>({
     kind: 'page',
     record: record?.id ?? null,

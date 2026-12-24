@@ -24,10 +24,11 @@ let restored;
 let unmount;
 
 const RICH = ['body'];
+const tell = (name, value) => ({ label: name, text: String(value ?? '') });
 const BASE = { title: 'Saved', body: '<p>Saved</p>' };
 
 function Form({ record = 'r1', base = BASE, now = base, locked }) {
-  form = useDeviceDraft({ kind: 'post', record, base, form: now, rich: RICH, locked, onRestore: (fields) => { restored = fields; } });
+  form = useDeviceDraft({ kind: 'post', record, base, form: now, rich: RICH, locked, tell, onRestore: (fields) => { restored = fields; } });
   leave = useLeave();
   return form.offer;
 }
@@ -237,7 +238,7 @@ test('a tab whose text made room for another writes it again', async () => {
   assert.match([...kept.values()].join(), /Typed/);
 });
 
-test('HTML planted in the store is cleaned, and a damaged copy is ignored', async () => {
+test('HTML planted in the store is cleaned, and a value of another kind never goes back', async () => {
   const plant = (fields) => {
     kept.clear();
     kept.set(drafts.draftPlace({ person: 'ann', store: 's1' }, 'post', 'r1') + '1', JSON.stringify({ at: new Date().toISOString(), fields }));
@@ -251,7 +252,8 @@ test('HTML planted in the store is cleaned, and a damaged copy is ignored', asyn
 
   plant({ title: { was: drafts.markOf(BASE.title), now: ['a', 'list'] }, unknown: { was: '', now: 'x' } });
   await open({});
-  assert.equal(offers().length, 0);
+  assert.equal(all('Button', (props) => props.children === 'unsaved.device.restore').length, 0);
+  assert.ok(button('unsaved.device.copy'));
 });
 
 test('after /logout the next screen deletes what was kept, and only then', async () => {
@@ -283,14 +285,14 @@ const DEFINITIONS = [
   { namespace: 'custom', key: 'story', type: 'rich_text' },
   { namespace: 'custom', key: 'related', type: 'list.page_reference' },
 ];
-const OWN = { data: { definitions: DEFINITIONS } };
+const OWN = { data: { definitions: DEFINITIONS, values: {}, entries: [], files: [] } };
 const TITLES = ['body'];
-const POST = { ...BASE, fields: { 'custom.subtitle': 'Saved' } };
+const POST = { ...BASE, listing: {}, fields: { 'custom.subtitle': 'Saved' } };
 let current;
 
 function OwnForm({ base = POST, now = base }) {
   current = now;
-  const { withRestored, ...keep } = useKeptForm(OWN, base, now, TITLES);
+  const { withRestored, ...keep } = useKeptForm(OWN, base, now, TITLES, tell);
   form = useDeviceDraft({
     kind: 'post', record: 'r1', ...keep, onRestore: (fields) => { restored = withRestored(current, fields); },
   });

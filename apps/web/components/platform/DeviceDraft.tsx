@@ -29,9 +29,10 @@ import { Banner, BlockStack, Button, InlineStack, Text, useTranslate } from '@de
 
 import { plainText } from '../../lib/content-admin';
 import {
-  changedFields, draftPlace, draftsIn, forgottenSince, removeDraft, sortDraft, writeDraft,
+  changedFields, draftPlace, draftsIn, forgottenSince, inParts, removeDraft, sortDraft, writeDraft,
   type DraftOwner, type FoundDraft,
 } from '../../lib/device-drafts';
+import type { TellKept } from '../../lib/kept-words';
 import { useStoreTime } from '../StoreTime';
 import { useUnsavedChanges } from './UnsavedGuard';
 
@@ -60,13 +61,17 @@ async function heldLocks(): Promise<ReadonlySet<string | undefined>> {
 
 const NONE: readonly string[] = [];
 
-const cleaned = (draft: FoundDraft, rich: readonly string[]): FoundDraft => ({
+const cleaned = (draft: FoundDraft, base: object, rich: readonly string[]): FoundDraft => ({
   ...draft,
-  fields: Object.fromEntries(Object.entries(draft.fields).map(([name, field]) => [
+  fields: Object.fromEntries(Object.entries(inParts(draft.fields, base)).map(([name, field]) => [
     name,
     rich.includes(name) ? { ...field, now: sanitiseRichText(String(field.now ?? ''), 'staffContent').html } : field,
   ])),
 });
+
+/** Words as they are, for a place that reads HTML. */
+const asHtml = (text: string) =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
 
 export interface DeviceDraftForm<T extends object> {
   readonly kind: 'post' | 'page' | 'entry' | 'policies' | 'translation';
@@ -76,6 +81,8 @@ export interface DeviceDraftForm<T extends object> {
   readonly base: T;
   readonly form: T;
   readonly onRestore: (fields: Partial<T>) => void;
+  /** What each kept field is called and says. What is not put back is named with it, and copied. */
+  readonly tell: TellKept;
   /** Fields holding HTML. The same list on every render. */
   readonly rich?: readonly string[];
   /** A form its reader may not change: the text can be copied, not put back. */
@@ -95,7 +102,7 @@ export interface DeviceDraftForm<T extends object> {
  * screen with the form still filled in.
  */
 export function useDeviceDraft<T extends object>({
-  kind, record, base, form, onRestore, rich = NONE, locked = false, language, waiting = false,
+  kind, record, base, form, onRestore, tell, rich = NONE, locked = false, language, waiting = false,
 }: DeviceDraftForm<T>): { readonly offer: ReactNode; readonly forget: () => void; readonly held: boolean } {
   const t = useTranslate();
   const when = useStoreTime();
@@ -170,13 +177,13 @@ export function useDeviceDraft<T extends object>({
     let gone = false;
     void heldLocks().then((held) => {
       if (!gone) {
-        setFound(draftsIn(place).filter(({ key }) => !held.has(key)).map((draft) => cleaned(draft, rich)));
+        setFound(draftsIn(place).filter(({ key }) => !held.has(key)));
       }
     });
     return () => {
       gone = true;
     };
-  }, [place, rich]);
+  }, [place]);
 
   const drop = (draft: FoundDraft) => {
     setFound((all) => all.filter((other) => other !== draft));
@@ -186,13 +193,18 @@ export function useDeviceDraft<T extends object>({
 
   const first = found.find(({ key }) => key !== mine.current?.key);
   const draft = waiting ? undefined : first;
+  const ready = useMemo(() => (draft ? cleaned(draft, base, rich) : undefined), [draft, base, rich]);
   const { safe, behind } = useMemo(
-    () => (draft ? sortDraft(draft, base, form, locked) : { safe: {}, behind: {} }),
-    [draft, base, form, locked],
+    () => (ready ? sortDraft(ready, base, form, locked) : { safe: {}, behind: {} }),
+    [ready, base, form, locked],
   );
   const canRestore = Object.keys(safe).length > 0;
-  const texts = Object.entries(behind).filter((field): field is [string, string] =>
-    typeof field[1] === 'string' && field[1] !== '');
+  /** All that is not put back, whatever kind of value it is. */
+  const left = Object.entries(behind).map(([name, value]) => {
+    const { label, text } = tell(name, value);
+    const html = rich.includes(name) ? text : null;
+    return { label: label || name, html, plain: typeof value === 'string', text: (html === null ? text : plainText(html, Infinity)) || (html ?? '') };
+  });
 
   /** Saved after all, or put back a moment ago. */
   const spent = draft !== undefined && !canRestore && Object.keys(behind).length === 0;
@@ -205,8 +217,13 @@ export function useDeviceDraft<T extends object>({
   }, [spent, draft, write]);
 
   const copy = async () => {
-    const plain = texts.map(([name, text]) => (rich.includes(name) ? plainText(text, Infinity) : text)).join('\n\n');
-    const html = texts.filter(([name]) => rich.includes(name)).map(([, text]) => text).join('');
+    const none = t('unsaved.device.emptied');
+    // One text is copied as it is, to go straight into its field. A tick, or more than one text, with its name.
+    const alone = left.length === 1 && left[0]!.plain && left[0]!.text !== '';
+    const plain = left.map(({ label, text }) => (alone ? text : `${label}\n${text || none}`)).join('\n\n');
+    const html = left.some((one) => one.html)
+      ? left.map((one) => (alone ? '' : `<p><strong>${asHtml(one.label)}</strong></p>`) + (one.html || `<p>${asHtml(one.text || none)}</p>`)).join('')
+      : '';
     try {
       await navigator.clipboard.write([
         new ClipboardItem({
@@ -230,14 +247,21 @@ export function useDeviceDraft<T extends object>({
     >
       <BlockStack gap="200">
         <Text as="p">{t(canRestore ? 'unsaved.device.body' : locked ? 'unsaved.device.locked' : 'unsaved.device.behind')}</Text>
-        {canRestore && texts.length > 0 ? <Text as="p">{t('unsaved.device.partly')}</Text> : null}
+        {canRestore && left.length > 0 ? <Text as="p">{t('unsaved.device.partly')}</Text> : null}
+        {left.length > 0 ? (
+          <Text as="p">
+            {t('unsaved.device.left', {
+              fields: left.map(({ label, text }) => (text ? label : `${label} ${t('unsaved.device.emptied')}`)).join(', '),
+            })}
+          </Text>
+        ) : null}
         <InlineStack gap="200">
           {canRestore ? (
             <Button size="slim" onClick={() => onRestore(safe as Partial<T>)}>
               {t('unsaved.device.restore')}
             </Button>
           ) : null}
-          {texts.length > 0 ? (
+          {left.length > 0 ? (
             <Button size="slim" onClick={() => void copy()}>
               {t(copied ? 'files.copy.copied' : 'unsaved.device.copy')}
             </Button>

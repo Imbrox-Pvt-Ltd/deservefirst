@@ -156,6 +156,29 @@ export function forgetDraftsAfterSignOut(): void {
 /** Whether somebody signed out, in any tab, after `time`. */
 export const forgottenSince = (time: number): boolean => Number(storage()?.getItem(FORGOTTEN) ?? 0) >= time;
 
+/**
+ * A draft with its parts as the form has them now. Text was once kept with the
+ * search listing, or the store's own fields, as one value. When that whole is
+ * still as it was, so is each part of it; when it is not, nobody can say which
+ * part somebody saved since, so none is put back over it.
+ */
+export function inParts(fields: DeviceDraft['fields'], base: object): DeviceDraft['fields'] {
+  const saved = base as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(fields).flatMap(([name, field]) => {
+    const { was, now } = field;
+    const names = Object.keys(saved).filter((key) => key.startsWith(`${name}.`));
+    if (name in saved || names.length === 0 || typeof now !== 'object' || now === null || Array.isArray(now)) return [[name, field]];
+    const whole = Object.fromEntries(names.map((key) => [key.slice(name.length + 1), saved[key]]));
+    const same = was === markOf(whole);
+    return Object.entries(now)
+      .filter(([key, value]) => markOf(value) !== markOf(whole[key]))
+      .map(([key, value]) => [`${name}.${key}`, { was: same ? markOf(whole[key]) : '', now: value }]);
+  }));
+}
+
+const isNothing = (value: unknown): boolean =>
+  value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0);
+
 /** The same kind of value, so that a damaged copy cannot break the form. */
 function isLike(value: unknown, saved: unknown): boolean {
   if (value === null || saved === null || saved === undefined) return typeof value !== 'function';
@@ -165,7 +188,7 @@ function isLike(value: unknown, saved: unknown): boolean {
 export interface SortedDraft {
   /** Fields that can go back without covering anything newer. */
   readonly safe: Readonly<Record<string, unknown>>;
-  /** Fields saved or typed in since. */
+  /** Everything else: saved or typed in since, or no longer a field of this form. To be named and copied, never dropped. */
   readonly behind: Readonly<Record<string, unknown>>;
 }
 
@@ -176,11 +199,12 @@ export function sortDraft({ fields }: DeviceDraft, base: object, form: object, l
   const safe: Record<string, unknown> = {};
   const behind: Record<string, unknown> = {};
   for (const [name, { was, now }] of Object.entries(fields)) {
-    if (!(name in saved) || !isLike(now, saved[name])) continue;
     const mark = markOf(now);
     // It got there after all, or was typed again.
     if (mark === markOf(typed[name])) continue;
-    const untouched = !locked && was === markOf(saved[name]) && was === markOf(typed[name]);
+    if (!(name in saved) && isNothing(now)) continue;
+    const fits = name in saved && isLike(now, saved[name]);
+    const untouched = fits && !locked && was === markOf(saved[name]) && was === markOf(typed[name]);
     (untouched ? safe : behind)[name] = now;
   }
   return { safe, behind };
