@@ -103,6 +103,9 @@ interface Typing {
   readonly entries: ProductTranslationsDto['entries'];
 }
 
+const isUnsaved = ({ values, saved, entries }: Typing): boolean =>
+  entries.some(({ field }) => (values[field] ?? '') !== (saved[field] ?? ''));
+
 /**
  * What was typed, put on the texts as they are stored now.
  *
@@ -162,8 +165,18 @@ export function TranslationsEditorPanel({
   const t = useTranslate();
   const languageName = useLanguageName();
   const [languages, setLanguages] = useState(translations);
-  const [values, setValues] = useState(() => textsOf(translations));
-  const [saved, setSaved] = useState(() => textsOf(translations));
+  /**
+   * Every language opened here, under its own name. The ref is what was typed
+   * last, drawn or not: a key may be pressed after an answer has arrived and
+   * before it is on the screen, and it belongs to the language it was typed in.
+   */
+  const [pages, setPages] = useState<Readonly<Record<string, Typing>>>(() =>
+    translations.locale ? { [translations.locale]: typedOver(translations, undefined) } : {});
+  const latest = useRef(pages);
+  const turn = (locale: string, page: Typing) => {
+    latest.current = { ...latest.current, [locale]: page };
+    setPages(latest.current);
+  };
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useFormWork(setError);
   const [note, setNote] = useState<string | null>(null);
@@ -172,24 +185,16 @@ export function TranslationsEditorPanel({
   /** The fields on the screen are not the record's any more. */
   const [stale, setStale] = useState(false);
 
-  const dirty = languages.entries.some(
-    (entry) => (values[entry.field] ?? '') !== (saved[entry.field] ?? ''),
-  );
-  /** Typing left behind in another language, put back when it is chosen again. */
-  const [waiting, setWaiting] = useState<Readonly<Record<string, Typing>>>({});
-  useUnsavedChanges(dirty || Object.keys(waiting).length > 0);
+  const { locale } = languages;
+  const page = locale === null ? undefined : pages[locale];
+  const dirty = page !== undefined && isUnsaved(page);
+  useUnsavedChanges(Object.values(pages).some(isUnsaved));
 
   /** From the response every time: what was STORED is what the panel shows next. */
-  const adopt = (next: ProductTranslationsDto, typed?: Typing, seen?: boolean) => {
-    const now = typedOver(next, typed, seen);
-    setLanguages({ ...next, entries: now.entries });
-    setValues(now.values);
-    setSaved(now.saved);
+  const adopt = (asked: string, next: ProductTranslationsDto, typed?: Typing, seen?: boolean) => {
+    turn(asked, typedOver(next, typed, seen));
+    setLanguages((current) => (current.locale === asked ? next : current));
   };
-
-  /** What is being typed, as it is when an answer arrives and not when it was asked for. */
-  const typing = useRef<Typing>({ values, saved, entries: languages.entries });
-  typing.current = { values, saved, entries: languages.entries };
 
   /**
    * A refusal in the merchant's own language (§4.9.4 / §9.24).
@@ -212,29 +217,28 @@ export function TranslationsEditorPanel({
         setError(explain(result));
         return;
       }
-      const { [next]: typed, ...others } = waiting;
-      const left = typing.current;
-      const unsaved = left.entries.some(({ field }) => (left.values[field] ?? '') !== (left.saved[field] ?? ''));
       setReplaces([]);
-      setWaiting(unsaved && languages.locale ? { ...others, [languages.locale]: left } : others);
-      adopt(result.data, typed);
+      turn(next, typedOver(result.data, latest.current[next]));
+      setLanguages(result.data);
     });
 
   /** The record's texts as they are now, with everything typed into those still there. */
   const reload = (seen: boolean) =>
     startTransition(async () => {
       setError(null);
-      const result = await read(languages.locale ?? '');
+      if (locale === null) return;
+      const result = await read(locale);
       if (!result.ok || !result.data) {
         setStale(true);
         setError(explain(result));
         return;
       }
-      const both = typedOver(result.data, typing.current).entries
+      const typed = latest.current[locale];
+      const both = typedOver(result.data, typed).entries
         .filter(({ revision }, at) => revision !== result.data!.entries[at]!.revision)
         .map(({ field }) => labelFor(field));
       setStale(false);
-      adopt(result.data, typing.current, seen);
+      adopt(locale, result.data, typed, seen);
       setReplaces(seen ? both : []);
     });
 
@@ -242,21 +246,23 @@ export function TranslationsEditorPanel({
   useEffect(() => {
     if (shown.current === revision) return;
     shown.current = revision;
-    if (languages.locale) reload(false);
+    if (locale) reload(false);
   });
 
   const commit = () =>
     startTransition(async () => {
       setError(null);
       setNote(null);
-      if (!languages.locale) return;
+      const now = locale === null ? undefined : latest.current[locale];
+      if (locale === null || !now) return;
 
-      const sent = languages.entries.filter(
+      const { values, saved, entries } = now;
+      const sent = entries.filter(
         ({ field }) => !changedOnly || (values[field] ?? '') !== (saved[field] ?? ''),
       );
       const revisions = sent.flatMap(({ field, revision: was }) => (was ? [[field, was] as const] : []));
       const result = await save(
-        languages.locale,
+        locale,
         Object.fromEntries(sent.map(({ field }) => [field, values[field] ?? ''])),
         revisions.length > 0 ? Object.fromEntries(revisions) : undefined,
       );
@@ -265,7 +271,7 @@ export function TranslationsEditorPanel({
         const moved = result.conflict || result.reason === 'translation.field.notTranslatable';
         setStale(Boolean(moved));
         const field = result.field?.replace(/^values\./, '');
-        const named = field && languages.entries.some((entry) => entry.field === field);
+        const named = field && entries.some((entry) => entry.field === field);
         setError(
           moved
             ? t('translation.stale')
@@ -277,9 +283,9 @@ export function TranslationsEditorPanel({
       }
       setStale(false);
       // Typed while it was being saved: that is not stored yet.
-      const { values: now } = typing.current;
+      const typed = latest.current[locale]?.values ?? values;
       setReplaces([]);
-      adopt(result.data, { values: now, saved: values, entries: result.data.entries }, true);
+      adopt(locale, result.data, { values: typed, saved: values, entries: result.data.entries }, true);
 
       /**
        * A renamed BLOG says what happened to the addresses underneath it
@@ -308,14 +314,13 @@ export function TranslationsEditorPanel({
 
   const fields = languages.entries.map(({ field }) => field).filter((field) => kindOf?.(field) === 'rich').join();
   const rich = useMemo(() => (fields ? fields.split(',') : []), [fields]);
-  const { locale } = languages;
   const others = useKeptRecords(
     'translation',
-    keep ? languages.translatable.filter((other) => other !== locale && !waiting[other]).map((other) => `${keep}:${other}`) : [],
+    keep ? languages.translatable.filter((other) => other !== locale && !(pages[other] && isUnsaved(pages[other]))).map((other) => `${keep}:${other}`) : [],
     locale ?? '',
   ).map((record) => record.slice(`${keep}:`.length));
 
-  if (locale === null) {
+  if (locale === null || !page) {
     return (
       <Card>
         <BlockStack gap="100">
@@ -335,20 +340,18 @@ export function TranslationsEditorPanel({
     );
   }
 
-  const typeAll = (texts: Partial<Texts>) => {
-    // At once: an answer may arrive before this is drawn.
-    const next = { ...typing.current.values, ...(texts as Texts) };
-    typing.current = { ...typing.current, values: next };
-    setValues(next);
+  const typeIn = (typedIn: string, texts: Partial<Texts>) => {
+    const now = latest.current[typedIn];
+    if (now) turn(typedIn, { ...now, values: { ...now.values, ...(texts as Texts) } });
   };
-  const type = (field: string, value: string) => typeAll({ [field]: value });
+  const type = (field: string, value: string) => typeIn(locale, { [field]: value });
 
   const inputFor = (field: string): ReactNode => {
     const kind = kindOf?.(field) ?? 'line';
     if (kind === 'line') return undefined;
     const shared = {
       label: labelFor(field),
-      value: values[field] ?? '',
+      value: page.values[field] ?? '',
       disabled: readOnly,
       onChange: (value: string) => type(field, value),
     };
@@ -369,7 +372,7 @@ export function TranslationsEditorPanel({
   return (
     <BlockStack gap="300">
       {keep
-        ? Object.entries({ ...waiting, [locale]: typing.current }).map(([each, now]) => (
+        ? Object.entries(pages).map(([each, now]) => (
             <KeptTranslation
               key={each}
               keep={keep}
@@ -379,7 +382,7 @@ export function TranslationsEditorPanel({
               rich={rich}
               locked={readOnly}
               shown={each === locale}
-              onRestore={typeAll}
+              onRestore={(texts) => typeIn(each, texts)}
             />
           ))
         : null}
@@ -405,7 +408,7 @@ export function TranslationsEditorPanel({
           source: entry.source,
           rich: kindOf?.(entry.field) === 'rich',
           input: inputFor(entry.field),
-          value: values[entry.field] ?? '',
+          value: page.values[entry.field] ?? '',
           outdated: entry.outdated,
         }))}
         disabled={readOnly}
