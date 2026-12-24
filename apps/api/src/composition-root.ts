@@ -3806,7 +3806,28 @@ export function newRequestId(): string {
 }
 
 const PLACEHOLDER_WORDS =
-  /change|replace|this|with|your|session|secret|password|passphrase|random|string|example|production|development|staging|test|key|here|please|admin|qwerty|1234567890|123456789|12345678|1234567|123456/gi;
+  /change|replace|this|with|your|session|secret|password|passphrase|random|string|example|production|development|staging|test|key|here|please|admin/g;
+
+/** What a hand follows along the alphabet or a keyboard, in either direction. */
+const SEQUENCES = [
+  'abcdefghijklmnopqrstuvwxyz', '01234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm', '1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik9ol0p',
+].flatMap((row) => [row, [...row].reverse().join('')]);
+
+/** Without every piece of four or more that follows a sequence or was there before. */
+function unforeseen(text: string): string {
+  let left = '';
+  for (let at = 0; at < text.length; ) {
+    let length = 0;
+    for (let next = 4; at + next <= text.length; next += 1) {
+      const piece = text.slice(at, at + next);
+      if (!SEQUENCES.some((row) => row.includes(piece)) && !text.slice(0, at).includes(piece)) break;
+      length = next;
+    }
+    if (length === 0) left += text[at];
+    at += length || 1;
+  }
+  return left;
+}
 
 /**
  * Whether somebody could arrive at this secret by trying.
@@ -3814,13 +3835,15 @@ const PLACEHOLDER_WORDS =
  * Lenient on purpose. No earlier release said how long it had to be, and a
  * server that runs must go on running after an upgrade: 16 characters is the
  * shortest that common generators give (`openssl rand -hex 8`). What it refuses
- * is short, one piece written several times, or made of placeholder words.
+ * is short, or leaves too little once repetition, sequences, placeholder words
+ * and our own name are taken away.
  */
 export function isGuessable(secret: string): boolean {
   // Found again inside itself written twice: the length of the piece it repeats.
   const piece = secret.slice(0, `${secret}${secret}`.indexOf(secret, 1));
   if (piece.length < 16 || new Set(piece).size < 5) return true;
-  return piece.replace(PLACEHOLDER_WORDS, '').replace(/[^a-z0-9]/gi, '').length < 8;
+  const plain = piece.toLowerCase().replace(PLACEHOLDER_WORDS, '').replaceAll(branding.slug, '').replace(/[^a-z0-9]/g, '');
+  return unforeseen(plain).length < 8;
 }
 
 /**
