@@ -89,7 +89,7 @@ export function shopOn({ dialect, executor }, { pageFields = () => [], spoil = (
   });
   const pages = new PageService(
     pageRows, createToolkitPorts({ executor: db, events, dialect, ownerEntity: 'Page' }),
-    undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, recordFields, undefined, index,
+    undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, recordFields, undefined, undefined, index,
   );
   return { query, index, lists, service, pages, pageRows, entries, definitions };
 }

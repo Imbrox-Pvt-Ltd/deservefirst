@@ -379,8 +379,8 @@ export interface BlogExtras {
   readonly remove?: (blogId: string) => Promise<void>;
   readonly posts?: BlogPostsPort;
   readonly fields?: RecordFields;
-  readonly earlier?: EarlierHandlesPort;
   readonly index?: FieldIndex;
+  readonly earlier?: EarlierHandlesPort;
 }
 
 /**
