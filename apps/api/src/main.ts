@@ -2551,7 +2551,7 @@ async function start(): Promise<void> {
         organizationId,
         roleId,
         name: String(body.name ?? ''),
-        description: body.description === undefined ? null : String(body.description),
+        ...(body.description === undefined ? {} : { description: String(body.description) }),
         permissions: Array.isArray(body.permissions) ? body.permissions.map(String) : [],
         // The same ceiling as creating one, and it is not this store's: people may
         // hold the role in others, or in the whole organisation.

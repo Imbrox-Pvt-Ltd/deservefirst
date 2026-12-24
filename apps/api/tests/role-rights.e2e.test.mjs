@@ -125,3 +125,15 @@ test('an owner still adds what they hold, and a built-in role answers nobody', {
     'organization.roles.error.builtIn',
   );
 });
+
+test('a save without a description leaves the one the role has; an empty one takes it away', { skip }, async () => {
+  const made = await ok(owner.admin, 'POST', '/auth/organization/roles', {
+    name: `Described ${run}`, description: 'For the desk', permissions: ['store.read'],
+  });
+  const now = async () =>
+    (await ok(owner.admin, 'GET', '/auth/organization/roles')).roles.find(({ id }) => id === made.id).description;
+  await save(owner.admin, made, ['store.read']);
+  assert.equal(await now(), 'For the desk');
+  await owner.admin('POST', `/auth/organization/roles/${made.id}`, { name: made.name, description: '', permissions: ['store.read'] });
+  assert.equal(await now(), null);
+});
