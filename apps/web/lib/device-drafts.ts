@@ -32,6 +32,8 @@ export interface DeviceDraft {
   /** When it was last typed in. */
   readonly at: string;
   readonly fields: Readonly<Record<string, { readonly was: string; readonly now: unknown }>>;
+  /** Kept by somebody who was told of a newer version and asked to see it. */
+  readonly reloaded?: boolean;
 }
 
 export interface FoundDraft extends DeviceDraft {
@@ -79,7 +81,7 @@ function read(key: string): FoundDraft | null {
   try {
     const draft = JSON.parse(storage()?.getItem(key) ?? '') as DeviceDraft;
     const age = Date.now() - Date.parse(draft.at);
-    return age < DRAFT_KEEP_MS && draft.fields ? { key, at: draft.at, fields: draft.fields } : null;
+    return age < DRAFT_KEEP_MS && draft.fields ? { key, at: draft.at, fields: draft.fields, reloaded: draft.reloaded === true } : null;
   } catch {
     return null;
   }
@@ -99,9 +101,9 @@ export function changedFields(base: object, form: object): DeviceDraft['fields']
   );
 }
 
-export function writeDraft(key: string, fields: DeviceDraft['fields']): void {
+export function writeDraft(key: string, fields: DeviceDraft['fields'], reloaded = false): void {
   if (Object.keys(fields).length === 0) return removeDraft(key);
-  const text = JSON.stringify({ at: new Date().toISOString(), fields });
+  const text = JSON.stringify({ at: new Date().toISOString(), fields, ...(reloaded ? { reloaded } : {}) });
   const oldest = () => allDrafts().filter((draft) => draft.key !== key).at(-1);
   // Browsers give a whole site about five million characters.
   for (let spare = oldest(); ; spare = oldest()) {
@@ -169,8 +171,12 @@ export interface SortedDraft {
   readonly behind: Readonly<Record<string, unknown>>;
 }
 
-/** `locked`: the reader may not change the form, so nothing goes back into it. */
-export function sortDraft({ fields }: DeviceDraft, base: object, form: object, locked = false): SortedDraft {
+/**
+ * `locked`: the reader may not change the form, so nothing goes back into it.
+ * After a reload everything may go back, over what was saved too: the person
+ * has seen that version, and is told that theirs is the older one.
+ */
+export function sortDraft({ fields, reloaded }: DeviceDraft, base: object, form: object, locked = false): SortedDraft {
   const saved = base as Record<string, unknown>;
   const typed = form as Record<string, unknown>;
   const safe: Record<string, unknown> = {};
@@ -180,7 +186,8 @@ export function sortDraft({ fields }: DeviceDraft, base: object, form: object, l
     const mark = markOf(now);
     // It got there after all, or was typed again.
     if (mark === markOf(typed[name])) continue;
-    const untouched = !locked && was === markOf(saved[name]) && was === markOf(typed[name]);
+    const before = markOf(saved[name]);
+    const untouched = !locked && (reloaded || was === before) && before === markOf(typed[name]);
     (untouched ? safe : behind)[name] = now;
   }
   return { safe, behind };

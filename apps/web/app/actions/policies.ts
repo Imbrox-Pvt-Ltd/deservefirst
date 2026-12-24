@@ -23,6 +23,13 @@ export interface PolicyResult {
   readonly params?: Readonly<Record<string, string | number>>;
 }
 
+/** What a save answers: the policy as it now is, which the next save names. */
+export interface PolicySaveResult extends PolicyResult {
+  readonly data?: { readonly title: string; readonly body: string; readonly version: number };
+  /** Somebody else saved it meanwhile. Nothing of theirs was replaced. */
+  readonly conflict?: boolean;
+}
+
 export interface PolicyTranslationResult extends PolicyResult {
   readonly data?: ProductTranslationsDto;
   /** Somebody else changed it meanwhile. */
@@ -34,18 +41,21 @@ export interface PolicyTranslationResult extends PolicyResult {
 export async function savePolicy(
   handle: string,
   kind: string,
-  patch: { title?: string; body?: string },
-): Promise<PolicyResult> {
+  /** `version` is the one the text was written over; 0 when nobody had written it. */
+  patch: { version: number; title?: string; body?: string },
+): Promise<PolicySaveResult> {
   try {
-    await apiFetch(`/content/policies/${kind}`, {
+    const response = await apiFetch<NonNullable<PolicySaveResult['data']>>(`/content/policies/${kind}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),
     });
     revalidatePath(`/store/${handle}/settings/policies`);
-    return { ok: true };
+    return { ok: true, data: response.data };
   } catch (error) {
-    if (error instanceof ApiError) return { ok: false, error: error.message };
-    return { ok: false, error: 'Could not save that policy.' };
+    if (error instanceof ApiError) {
+      return { ok: false, error: error.message, reason: error.reason, params: error.params, conflict: error.code === 'conflict' };
+    }
+    return { ok: false, reason: 'cms.save.unreachable' };
   }
 }
 

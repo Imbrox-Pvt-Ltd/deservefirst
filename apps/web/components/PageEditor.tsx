@@ -131,7 +131,7 @@ export function PageEditor({
   const leave = useLeave();
   const set = (patch: Partial<PageForm>) => setForm((current) => ({ ...current, ...patch }));
   const { withRestored, nameLater, ...kept } = useKeptForm(own, base, form, RICH);
-  const { offer } = useDeviceDraft<Record<string, unknown>>({
+  const { offer, reload } = useDeviceDraft<Record<string, unknown>>({
     kind: 'page',
     record: record?.id ?? null,
     ...kept,
@@ -273,11 +273,7 @@ export function PageEditor({
           setRefusal(null);
           setRedirect(true);
         }}
-        onReload={() => {
-          // Put back first: they were just told, and pressed Reload.
-          setForm(base);
-          setTimeout(() => window.location.reload());
-        }}
+        onReload={reload}
       >
         {offer}
         <Layout>

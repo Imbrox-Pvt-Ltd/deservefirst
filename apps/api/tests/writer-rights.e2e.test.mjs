@@ -56,7 +56,7 @@ const world = async (person, tag) => {
   await ok(person('POST', `/content/pages/${pages.live.id}/status`, { status: 'published', version: pages.live.version }));
   await ok(person('POST', `/content/pages/${pages.scheduled.id}/schedule`, { scheduledAt: LATER, version: pages.scheduled.version }));
   const menu = await ok(person('POST', '/content/menus', { title: name('Menu'), handle: `menu-${tag}-${run}`, items: [] }));
-  await ok(person('PATCH', '/content/policies/refund', { body: '<p>Thirty days.</p>' }));
+  await ok(person('PATCH', '/content/policies/refund', { version: 0, body: '<p>Thirty days.</p>' }));
   return { blog, posts, pages, menu, shown, hidden };
 };
 
@@ -127,7 +127,7 @@ describe('who may change what readers see', { concurrency: 1 }, () => {
     if (!api) return t.skip();
     const { blog, menu } = await world(owner, 'always');
     for (const [what, method, path, body] of [
-      ['write a policy', 'PATCH', '/content/policies/refund', { body: '<p>None.</p>' }],
+      ['write a policy', 'PATCH', '/content/policies/refund', { version: 1, body: '<p>None.</p>' }],
       ['translate a policy', 'PATCH', '/content/policies/refund/translations', { locale: 'fr-CA', values: { body: 'Rien' } }],
       ['make a menu', 'POST', '/content/menus', { title: 'Mine', handle: `mine-${run}`, items: [] }],
       ['change a menu', 'PATCH', `/content/menus/${menu.id}`, { version: menu.version, title: 'Mine', items: [] }],

@@ -3854,6 +3854,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
            */
           new SqlTranslationRepository(executor, 'policies_translations', dialect),
           localesHere,
+          new SqlPageRevisionRepository(executor, dialect),
+          staffName,
         ),
         menus: menuService,
         /**

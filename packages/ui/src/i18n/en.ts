@@ -1293,6 +1293,8 @@ export const EN: Catalogue = {
   'page.versions.hide': 'Hide',
   'page.versions.restore': 'Restore',
   'page.versions.empty.body': '(empty)',
+  'policy.versions.note':
+    'Restoring brings back the text only: the web address stays, and visitors see the restored text at once. The version you leave is kept, so you can go back again.',
   'page.versions.note':
     'Restoring brings back the title, the body and your custom fields only — the page keeps its web address and stays {visibility}. The version you leave is kept, so you can go back again.',
 
@@ -3927,6 +3929,8 @@ export const EN: Catalogue = {
   'unsaved.device.behind': 'This has been saved or changed since, so the text is not put back over it. Copy it if you still need it.',
   'unsaved.device.locked': 'You may not change this any more, so the text is not put back. Copy it if you still need it.',
   'unsaved.device.partly': 'Part of it has been saved or changed since. That part is not put back, but you can copy it.',
+  'unsaved.device.reloaded.title': 'Your version from before the reload, {when}',
+  'unsaved.device.reloaded.body': 'It is older than what is saved now. If you put it back and save, it replaces what somebody else has saved in the same place. You can also copy the text and add what is missing.',
   'unsaved.device.restore': 'Put it back',
   'unsaved.device.copy': 'Copy the text',
   'unsaved.device.delete': 'Delete it',

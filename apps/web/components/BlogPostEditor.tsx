@@ -166,7 +166,7 @@ export function BlogPostEditor({
   const leave = useLeave();
   const set = (patch: Partial<PostForm>) => setForm((current) => ({ ...current, ...patch }));
   const { withRestored, nameLater, ...kept } = useKeptForm(own, base, form, RICH);
-  const { offer } = useDeviceDraft<Record<string, unknown>>({
+  const { offer, reload } = useDeviceDraft<Record<string, unknown>>({
     kind: 'post',
     record: record?.id ?? null,
     ...kept,
@@ -375,11 +375,7 @@ export function BlogPostEditor({
         locked={rights.locked}
         onSave={save}
         onDiscard={discard}
-        onReload={() => {
-          // Put back first: they were just told, and pressed Reload.
-          setForm(base);
-          setTimeout(() => window.location.reload());
-        }}
+        onReload={reload}
       >
         {offer}
         <Layout>

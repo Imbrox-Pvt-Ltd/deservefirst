@@ -3717,6 +3717,8 @@ export const FR: Catalogue = {
   'unsaved.device.behind': 'Ce contenu a été enregistré ou modifié depuis : le texte ne le remplacera pas. Copiez-le si vous en avez encore besoin.',
   'unsaved.device.locked': 'Vous ne pouvez plus modifier ce contenu : le texte n’est donc pas rétabli. Copiez-le si vous en avez encore besoin.',
   'unsaved.device.partly': 'Une partie a été enregistrée ou modifiée depuis. Elle n’est pas rétablie, mais vous pouvez la copier.',
+  'unsaved.device.reloaded.title': 'Votre version d’avant le rechargement, {when}',
+  'unsaved.device.reloaded.body': 'Elle est plus ancienne que la version enregistrée. Si vous la rétablissez et enregistrez, elle remplacera ce qu’une autre personne a enregistré au même endroit. Vous pouvez aussi copier le texte et ajouter ce qui manque.',
   'unsaved.device.restore': 'Rétablir',
   'unsaved.device.copy': 'Copier le texte',
   'unsaved.device.delete': 'Supprimer',
@@ -4036,6 +4038,8 @@ export const FR: Catalogue = {
   'cms.bulk.apply': 'Appliquer',
   'cms.bulk.done': 'Modifications effectuées : {done}.',
   'cms.bulk.partial': 'Modifications effectuées : {done}. Sans changement : {failed}.',
+  'policy.versions.note':
+    'La restauration ne rétablit que le texte : l’adresse web ne change pas et les visiteurs voient aussitôt le texte rétabli. La version que vous quittez est conservée, vous pourrez donc y revenir.',
   'page.versions.note':
     'La restauration ne rétablit que le titre, le contenu et vos champs personnalisés : l’adresse web de la page ne change pas et sa visibilité reste « {visibility} ». La version que vous quittez est conservée, vous pourrez donc y revenir.',
 
