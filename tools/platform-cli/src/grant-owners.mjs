@@ -36,6 +36,7 @@ import { createRequire } from 'node:module';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 
+import { OWNER_CONFIRMS } from './confirm-address.mjs';
 import { manifestsOf } from './manifests.mjs';
 
 const require = createRequire(import.meta.url);
@@ -50,12 +51,6 @@ const listOf = (value) => (typeof value === 'string' ? JSON.parse(value) : (valu
 const ownersOf = (grants, ownerRole) => grants
   .filter((grant) => grant.store_id === null && Number(grant.system) === 1 && grant.name === ownerRole)
   .map((grant) => grant.user_id);
-
-/** Words in quotation marks are the screens' own; `upgrade-guide.test.mjs` holds them to that. */
-export const CONFIRM_FIRST =
-  'the address of that account was never confirmed. The owner signs in themselves, opens the store and presses ' +
-  '“Resend confirmation” under “Confirm your email”; nobody is interrupted. Only if they forgot the password do they ask for a reset, ' +
-  'themselves, and answer “This is mine, keep it”: the other answer gives them an empty account without the store';
 
 /** The link of a partner this person works for, or worked for, if there is one. */
 const linkOf = (links, userId) => links.find((link) => link.people.has(userId));
@@ -100,7 +95,9 @@ export function namedOwner(facts, user, { ownerRole, althoughPartner = false }) 
   if (ownersOf(facts.grants, ownerRole).length > 0) return { refuse: 'it already has an owner' };
   if (user?.status !== 'active') return { refuse: 'no active account has that email address' };
   // Sign-up is open, so anybody can hold an unconfirmed account in this name.
-  if (!user.email_verified_at) return { refuse: CONFIRM_FIRST };
+  if (!user.email_verified_at) {
+    return { refuse: `the address of that account was never confirmed. ${OWNER_CONFIRMS}` };
+  }
   const stores = entered(facts, user.id);
   if (stores.length === 0) return { refuse: 'that person can enter none of its stores' };
 
