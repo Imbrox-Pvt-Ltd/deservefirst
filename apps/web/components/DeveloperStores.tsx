@@ -4,8 +4,7 @@
  * Web · components/DeveloperStores.tsx
  * The three ways a builder relates to a store, as three tabs.
  *
- * The rows, the create form and the access request all come from
- * `PartnerStores` — this only decides which stores belong under which tab and
+ * The rows and the create form come from `PartnerStores` — this only decides which stores belong under which tab and
  * draws the tabs. Reimplementing the table here would be the second copy that
  * disagrees with the first the next time either changes (R3).
  *
@@ -27,6 +26,8 @@ export interface DeveloperStoresProps {
   readonly orgId: string;
   readonly tab: DevStoreTab;
   readonly stores: readonly PartnerStoreDto[];
+  /** Handles of the stores this person can enter. */
+  readonly open: readonly string[];
   readonly canRequest: boolean;
 }
 
@@ -74,7 +75,7 @@ function storesFor(tab: DevStoreTab, stores: readonly PartnerStoreDto[]): Partne
   }
 }
 
-export function DeveloperStores({ orgId, tab, stores, canRequest }: DeveloperStoresProps) {
+export function DeveloperStores({ orgId, tab, stores, open, canRequest }: DeveloperStoresProps) {
   const t = useTranslate();
   const router = useRouter();
   const selected = Math.max(0, TABS.findIndex((entry) => entry.id === tab));
@@ -115,12 +116,10 @@ export function DeveloperStores({ orgId, tab, stores, canRequest }: DeveloperSto
         ) : null}
 
         {/**
-         * The list and its forms, unchanged. `PartnerStores` renders the create
-         * and request panels itself, which is why they are reachable from every
-         * tab — asking for access is not a thing you should have to change tab
-         * to do.
+         * The list and its form, unchanged. `PartnerStores` renders the create
+         * panel itself, which is why it is reachable from every tab.
          */}
-        <PartnerStores partnerId={orgId} stores={shown} canRequest={canRequest} />
+        <PartnerStores partnerId={orgId} stores={shown} open={open} canRequest={canRequest} />
       </BlockStack>
     </Page>
   );

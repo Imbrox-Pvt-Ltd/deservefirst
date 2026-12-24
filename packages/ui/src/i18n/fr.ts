@@ -592,6 +592,8 @@ export const FR: Catalogue = {
     'Seul un propriétaire ou un administrateur de ce partenaire peut créer une boutique.',
   'partner.error.notActive':
     'Ce compte partenaire n’est pas actif : il ne peut pas créer de boutique.',
+  'partner.error.accessNotOffered':
+    'L’accès des partenaires à la boutique d’un client n’est pas encore possible.',
   'state.agreement.required': 'Acceptez l’entente de partenariat pour continuer.',
   'state.notFoundInStore': 'introuvable dans cette boutique',
   'state.extension.loadFailed': 'Cette extension n’a pas pu être chargée.',
@@ -1627,8 +1629,7 @@ export const FR: Catalogue = {
   'product.seo.failed': 'Impossible d’enregistrer la fiche de recherche.',
   'partnerStores.title': 'Boutiques clientes',
   'partnerStores.empty.title': 'Aucune boutique cliente',
-  'partnerStores.empty.body':
-    'Demandez l’accès à un marchand ci-dessous, ou créez une boutique de développement pour travailler.',
+  'partnerStores.empty.body': 'Créez une boutique de développement ci-dessous pour travailler.',
   'partnerStores.builtByYou': 'Vous avez créé cette boutique',
   'partnerStores.open': 'Ouvrir',
   'partnerStores.hand': 'Transférer au client',
@@ -1636,8 +1637,7 @@ export const FR: Catalogue = {
   'partnerStores.hand.warning': 'Vous perdez votre accès permanent',
   'partnerStores.hand.confirm': 'Transférer',
   'partnerStores.cancel': 'Annuler',
-  'partnerStores.failed': 'Impossible d’envoyer',
-  'partnerStores.requestSent': 'Demande envoyée',
+  'partnerStores.failed': 'Impossible de terminer',
   'partnerStores.dev.title': 'Créer une boutique de développement',
   'partnerStores.dev.body':
     'La vôtre, sans rien demander à personne. Transférez-la au client lorsqu’elle est prête.',
@@ -1646,13 +1646,13 @@ export const FR: Catalogue = {
   'partnerStores.dev.address': 'Adresse',
   'partnerStores.dev.address.help':
     'Lettres minuscules, chiffres et tirets. C’est l’URL de la boutique.',
-  'partnerStores.ask.title': 'Demander l’accès à un marchand',
-  'partnerStores.ask.action': 'Envoyer la demande',
-  'partnerStores.ask.address': 'Adresse de la boutique',
-  'partnerStores.ask.address.placeholder': 'acme-us',
-  'partnerStores.ask.address.help':
-    'L’identifiant sur lequel répond leur boutique — le marchand le connaît. Un identifiant de boutique fonctionne aussi.',
-  'partnerStores.ask.access': 'Accès demandé',
+  'partnerStores.ask.title': 'Accès à la boutique d’un client',
+  'partnerStores.ask.notOffered':
+    'Demander à un client l’accès à sa boutique n’est pas encore possible. Vos propres boutiques ne sont pas concernées.',
+  'partnerStores.status.notUsable':
+    'Pas encore utilisable',
+  'partnerStores.reach.notUsable':
+    'La boutique vous a accepté, mais les partenaires ne peuvent pas encore entrer dans la boutique d’un client.',
   'partnerApps.title': 'Applications',
   'partnerApps.empty.title': 'Aucune application',
   'partnerApps.empty.body':
@@ -1963,28 +1963,24 @@ export const FR: Catalogue = {
   'settings.saveFailed.title': 'Impossible d’enregistrer',
   'settings.saveFailed': 'Impossible d’enregistrer ce paramètre',
   'partnerAccess.title': 'Accès partenaire',
+  'partnerAccess.notOffered':
+    'Donner à un partenaire l’accès à cette boutique n’est pas encore possible.',
+  'partnerAccess.status.notUsable':
+    'Pas encore utilisable',
+  'partnerAccess.opensNothing':
+    'Accès accepté, mais il n’ouvre rien pour le moment. Retirez-le si vous n’en voulez plus.',
+  'partnerAccess.asked':
+    'A demandé un accès. Il ne peut pas encore être accordé.',
   'partnerAccess.failed.title': 'Impossible de terminer',
-  'partnerAccess.subtitle':
-    'Les agences et développeurs que vous avez laissés entrer dans cette boutique. L’accès est accordé par vous, au niveau que vous choisissez, et vous pouvez le retirer à tout moment — un partenaire ne peut pas modifier ce qui lui a été donné.',
   'partnerAccess.empty': 'Aucun partenaire n’a accès à cette boutique, et aucun ne l’a demandé.',
   'partnerAccess.status.requested': 'Demandé',
   'partnerAccess.builtThisStore': 'A créé cette boutique',
-  'partnerAccess.level.full': 'un accès complet',
-  'partnerAccess.level.limited': 'un accès limité',
-  'partnerAccess.asking': 'Demande {level}',
   'partnerAccess.removed': 'Accès retiré',
   'partnerAccess.hasFull': 'Accès complet à cette boutique',
   'partnerAccess.permissions.one': '1 permission',
   'partnerAccess.permissions.many': '{count} permissions',
-  'partnerAccess.choose': 'Choisir ce à quoi ils accèdent',
   'partnerAccess.remove': 'Retirer',
   'partnerAccess.removedByStore': 'Accès retiré par la boutique.',
-  'partnerAccess.theyAsked':
-    'Ils ont demandé {level}. C’est vous qui décidez ce qu’ils obtiennent réellement — accorder moins que demandé est normal.',
-  'partnerAccess.grantThese': 'Accorder ceci',
-  'partnerAccess.grantThese.counted': 'Accorder ceci ({count})',
-  'partnerAccess.grantFull': 'Accorder un accès complet',
-  'partnerAccess.cancel': 'Annuler',
   'partnerAccess.reason': 'Motif du retrait d’accès',
   'partnerAccess.reason.help':
     'Enregistré au dossier du partenaire, pour qu’une question ultérieure sur la perte d’accès ait une réponse.',
@@ -3041,8 +3037,6 @@ export const FR: Catalogue = {
   'catalogs.views.archived': 'Archivés',
   'developer.stores.tab.dev': 'Dév.',
   'developer.stores.tab.collaborations': 'Collaborations',
-  'partnerStores.access.limited': 'Limité — le marchand choisit ce que vous pouvez atteindre',
-  'partnerStores.access.full': 'Complet — tout dans la boutique',
   'partner.overview.clientStores': 'Boutiques clientes',
   'partner.overview.waiting': 'En attente d’un marchand',
   'partner.overview.built': 'Boutiques que vous avez créées',
@@ -3321,6 +3315,12 @@ export const FR: Catalogue = {
   'store.suspended.body': 'Son administration et sa boutique en ligne sont indisponibles, et rien n’y a été supprimé. Pour en connaître la raison ou demander sa réactivation, écrivez-nous.',
   'store.suspended.bodyNoAddress': 'Son administration et sa boutique en ligne sont indisponibles, et rien n’y a été supprimé. La personne qui gère cette plateforme peut vous en donner la raison et la réactiver.',
   'store.suspended.others': 'Ouvrir une autre boutique',
+  'store.notYours.title':
+    'Vous ne pouvez pas ouvrir cette boutique',
+  'store.notYours.body':
+    'Votre compte n’a pas accès à « {handle} ». Aucune autre boutique n’a été ouverte à la place.',
+  'store.notYours.others':
+    'Voir vos boutiques',
   'platform.stores.title': 'Boutiques',
   'platform.stores.singular': 'boutique',
   'platform.stores.plural': 'boutiques',
@@ -4269,12 +4269,7 @@ export const FR: Catalogue = {
   'partner.overview.asked.full': '{store} : vous avez demandé un accès complet',
   'partner.overview.asked.limited': '{store} : vous avez demandé un accès limité',
   'partnerStores.gone': 'Cette boutique n’existe plus',
-  'partnerStores.requestSent.body':
-    'Le propriétaire de la boutique décide d’accepter ou non, et de ce qu’il vous accorde. Sa réponse apparaîtra ici.',
-  'partnerStores.hand.warning.body':
-    'La boutique cesse d’être à vous. Vous ne pourrez continuer à y travailler que si le nouveau propriétaire vous y donne accès.',
-  'partnerStores.ask.body':
-    'Le propriétaire décide d’accepter ou non, et de ce qu’il vous accorde. Ne demandez que ce dont vous avez besoin.',
+  'partnerStores.hand.warning.body': 'La boutique cesse d’être à vous. L’accès des partenaires n’est pas encore proposé : le nouveau propriétaire ne pourra pas vous y laisser revenir.',
   'partnerStores.status.pending': 'En attente du propriétaire',
   'partnerStores.status.active': 'Actif',
   'partnerStores.status.revoked': 'Retiré',
@@ -4288,8 +4283,7 @@ export const FR: Catalogue = {
     'Les boutiques que vous créez pour développer et tester apparaissent ici. Créez-en une ci-dessous.',
   'developer.stores.empty.transfer':
     'Une boutique que vous avez créée apparaît ici lorsqu’elle est prête à être remise à son propriétaire.',
-  'developer.stores.empty.collaborations':
-    'Les boutiques auxquelles un marchand vous a donné accès, et celles pour lesquelles vous l’avez demandé. Demandez un accès ci-dessous.',
+  'developer.stores.empty.collaborations': 'Les boutiques de vos clients apparaissent ici. Travailler dans la boutique d’un client n’est pas encore possible.',
   'partner.search.help':
     'Saisissez au moins {min} caractères. La recherche porte sur les boutiques où vous travaillez, les applications que vous publiez et les catalogues que vous proposez.',
   'partner.search.none': 'Aucun résultat pour « {term} »',

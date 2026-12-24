@@ -255,8 +255,11 @@ the API. A machine used for development now has to say so: `run dev` does.
   With `MAIL_TRANSPORT=disabled`, resets and invitations are refused, and
   operators get their password link from `operator:create`.
 - **Known limits of email.** Messages wait encrypted with `SESSION_SECRET`, so
-  changing the secret loses the ones still waiting. Adding somebody to a
-  partner's staff sends no email: tell them yourself.
+  changing the secret loses the ones still waiting.
+- **Partners** can create stores of their own and work in them. Adding people
+  to a partner account, and access to a client's store, are not available yet.
+  Access approved earlier is kept, opens nothing, and can be removed under
+  Settings, Users.
 - **Webhooks** go to public addresses only. One that points at this server or a
   private network, by number or by name, is marked "Given up" after one attempt.
 

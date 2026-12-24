@@ -741,6 +741,8 @@ export const EN: Catalogue = {
   'state.name.required': 'Enter the name merchants will see.',
   'partner.error.createStore': 'Only an owner or administrator of this partner can create a store.',
   'partner.error.notActive': 'This partner account is not active, so it cannot create stores.',
+  'partner.error.accessNotOffered':
+    'Partner access to a client’s store is not available yet.',
   'state.agreement.required': 'Accept the partner agreement to continue.',
   'state.notFoundInStore': 'not found in this store',
   'state.extension.loadFailed': 'This extension could not be loaded.',
@@ -1818,8 +1820,7 @@ export const EN: Catalogue = {
   // consequence, because "hand to client" sounds reversible and is not.
   'partnerStores.title': 'Client stores',
   'partnerStores.empty.title': 'No client stores yet',
-  'partnerStores.empty.body':
-    'Ask a merchant for access below, or create a development store to build in.',
+  'partnerStores.empty.body': 'Create a development store below to build in.',
   'partnerStores.builtByYou': 'You built this store',
   'partnerStores.open': 'Open',
   'partnerStores.hand': 'Hand to client',
@@ -1827,8 +1828,7 @@ export const EN: Catalogue = {
   'partnerStores.hand.warning': 'You lose standing access',
   'partnerStores.hand.confirm': 'Hand it over',
   'partnerStores.cancel': 'Cancel',
-  'partnerStores.failed': 'Could not send that',
-  'partnerStores.requestSent': 'Request sent',
+  'partnerStores.failed': 'Could not complete that',
   'partnerStores.dev.title': 'Build a development store',
   'partnerStores.dev.body':
     'Yours to work in without asking anybody. Hand it to the client when it is ready.',
@@ -1837,16 +1837,16 @@ export const EN: Catalogue = {
   'partnerStores.dev.address': 'Address',
   'partnerStores.dev.address.help':
     'Lowercase letters, digits and hyphens. This is the store’s URL.',
-  'partnerStores.ask.title': 'Ask a merchant for access',
-  'partnerStores.ask.action': 'Send request',
-  'partnerStores.ask.address': 'Store address',
-  'partnerStores.ask.address.placeholder': 'acme-us',
-  'partnerStores.ask.address.help':
-    'The handle their shop answers on — the merchant knows this one. A store ID works too.',
-  'partnerStores.ask.access': 'Access you are asking for',
+  'partnerStores.ask.title': 'Access to a client’s store',
 
   // Partner · apps. The client secret line matters most: it is shown once and
   // a partner who dismisses it unsaved has to register the app again.
+  'partnerStores.ask.notOffered':
+    'Asking a client for access to their store is not available yet. Your own stores are not affected.',
+  'partnerStores.status.notUsable':
+    'Not usable yet',
+  'partnerStores.reach.notUsable':
+    'The store approved you, but partners cannot enter a client’s store yet.',
   'partnerApps.title': 'Apps',
   'partnerApps.empty.title': 'No apps yet',
   'partnerApps.empty.body':
@@ -2374,28 +2374,24 @@ export const EN: Catalogue = {
   // about WHO decided: access is granted by the merchant, at the level they
   // choose, and the removal reason is kept so a later argument has a record.
   'partnerAccess.title': 'Partner access',
+  'partnerAccess.notOffered':
+    'Giving a partner access to this store is not available yet.',
+  'partnerAccess.status.notUsable':
+    'Not usable yet',
+  'partnerAccess.opensNothing':
+    'Approved, but it opens nothing yet. Remove it if you no longer want it.',
+  'partnerAccess.asked':
+    'Asked for access. It cannot be granted yet.',
   'partnerAccess.failed.title': 'Could not complete that',
-  'partnerAccess.subtitle':
-    'Agencies and developers you have let into this store. Access is granted by you, at the level you choose, and you can remove it at any time — a partner cannot change what they were given.',
   'partnerAccess.empty': 'No partner has access to this store, and none has asked.',
   'partnerAccess.status.requested': 'Requested',
   'partnerAccess.builtThisStore': 'Built this store',
-  'partnerAccess.level.full': 'full access',
-  'partnerAccess.level.limited': 'limited access',
-  'partnerAccess.asking': 'Asking for {level}',
   'partnerAccess.removed': 'Access removed',
   'partnerAccess.hasFull': 'Full access to this store',
   'partnerAccess.permissions.one': '1 permission',
   'partnerAccess.permissions.many': '{count} permissions',
-  'partnerAccess.choose': 'Choose what they can reach',
   'partnerAccess.remove': 'Remove',
   'partnerAccess.removedByStore': 'Access removed by the store.',
-  'partnerAccess.theyAsked':
-    'They asked for {level}. You decide what they actually get — granting less than was asked for is normal.',
-  'partnerAccess.grantThese': 'Grant these',
-  'partnerAccess.grantThese.counted': 'Grant these ({count})',
-  'partnerAccess.grantFull': 'Grant full access',
-  'partnerAccess.cancel': 'Cancel',
   'partnerAccess.reason': 'Reason for removing access',
   'partnerAccess.reason.help':
     'Recorded against the partner, so a later question about why they lost access has an answer.',
@@ -3242,8 +3238,6 @@ export const EN: Catalogue = {
   'catalogs.views.archived': 'Archived',
   'developer.stores.tab.dev': 'Dev',
   'developer.stores.tab.collaborations': 'Collaborations',
-  'partnerStores.access.limited': 'Limited — the merchant picks what you can reach',
-  'partnerStores.access.full': 'Full — everything in the store',
   'partner.overview.clientStores': 'Client stores',
   'partner.overview.waiting': 'Waiting on a merchant',
   'partner.overview.built': 'Stores you built',
@@ -3529,6 +3523,12 @@ export const EN: Catalogue = {
   'store.suspended.body': 'Its admin and its online store are unavailable, and nothing in it has been deleted. To find out why, or to have it reactivated, write to us.',
   'store.suspended.bodyNoAddress': 'Its admin and its online store are unavailable, and nothing in it has been deleted. Whoever runs this platform can tell you why, and reactivate it.',
   'store.suspended.others': 'Open another store',
+  'store.notYours.title':
+    'You cannot open this store',
+  'store.notYours.body':
+    'Your account has no access to “{handle}”. No other store was opened instead.',
+  'store.notYours.others':
+    'See your stores',
   'platform.stores.title': 'Stores',
   'platform.stores.singular': 'store',
   'platform.stores.plural': 'stores',
@@ -4458,12 +4458,7 @@ export const EN: Catalogue = {
   'partner.overview.asked.full': '{store}: you asked for full access',
   'partner.overview.asked.limited': '{store}: you asked for limited access',
   'partnerStores.gone': 'This store no longer exists',
-  'partnerStores.requestSent.body':
-    'The store’s owner decides whether to accept, and what to give you. The answer will appear here.',
-  'partnerStores.hand.warning.body':
-    'The store stops being yours. You can keep working in it only if the new owner gives you access.',
-  'partnerStores.ask.body':
-    'The owner decides whether to accept, and what to give you. Ask only for what you need.',
+  'partnerStores.hand.warning.body': 'The store stops being yours. Partner access is not available yet, so the new owner cannot let you back in.',
   'partnerStores.status.pending': 'Waiting for the owner',
   'partnerStores.status.active': 'Active',
   'partnerStores.status.revoked': 'Removed',
@@ -4477,8 +4472,7 @@ export const EN: Catalogue = {
     'Stores you create to build and test in appear here. Create one below.',
   'developer.stores.empty.transfer':
     'A store you built appears here when it is ready to hand to its owner.',
-  'developer.stores.empty.collaborations':
-    'Stores a merchant has let you into, and the ones you have asked about. Ask for access below.',
+  'developer.stores.empty.collaborations': 'Stores of your clients appear here. Working in a client’s store is not available yet.',
   'partner.search.help':
     'Type at least {min} characters. This looks through the stores you work on, the apps you publish and the catalogs you offer.',
   'partner.search.none': 'Nothing matches “{term}”',

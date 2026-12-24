@@ -191,3 +191,52 @@ describe('a store a partner builds', { concurrency: 1 }, () => {
     assert.equal((await found()).length, 2);
   });
 });
+
+describe('access to a client’s store', { concurrency: 1 }, () => {
+  const linkOf = async (id) =>
+    (await rows('SELECT status, access_level, revoked_reason FROM partner_store_links WHERE id = ?', [id]))[0];
+  const refused = ({ status, reason }) => [status, reason];
+  const NOT_OFFERED = [403, 'partner.error.accessNotOffered'];
+
+  test('is neither asked for nor given, and one given before opens nothing and can be removed', async (t) => {
+    if (!api) return t.skip();
+    const agency = await signUp('agency');
+    const partnerId = await partner(agency, `Agency ${run}`);
+    const own = await build(agency, partnerId, 'agency-own');
+    assert.equal(own.status, 201, JSON.stringify(own));
+
+    // By its address, by its id, and for one that does not exist: one answer.
+    const { data: session } = await acme('GET', '/auth/session');
+    const { handle } = session.stores.find((store) => store.id === US);
+    for (const store of [{ storeHandle: handle }, { storeId: US }, { storeHandle: 'no-such-store' }]) {
+      const answer = await agency('POST', `/partners/${partnerId}/stores`, { ...store, accessLevel: 'full' });
+      assert.deepEqual(refused(answer), NOT_OFFERED);
+    }
+    assert.equal((await rows('SELECT id FROM partner_store_links WHERE partner_id = ?', [partnerId])).length, 1);
+
+    // One of each, as the release before could leave them behind.
+    const other = await partner(agency, `Second agency ${run}`);
+    const [asked, given] = [`asked-${run}`, `given-${run}`];
+    for (const [id, by, status] of [[asked, partnerId, 'pending'], [given, other, 'active']]) {
+      await pool.query(
+        `INSERT INTO partner_store_links (id, partner_id, store_id, status, access_level, permissions, created_by_partner, requested_at)
+         VALUES (?, ?, ?, ?, 'full', '[]', 0, UTC_TIMESTAMP())`,
+        [id, by, US, status],
+      );
+    }
+    const decide = (id, body) => acme('POST', `/auth/partner-access/${id}/decide`, body);
+    for (const id of [asked, given]) {
+      assert.deepEqual(refused(await decide(id, { grant: true, accessLevel: 'full' })), NOT_OFFERED);
+    }
+    assert.deepEqual([(await linkOf(asked)).status, (await linkOf(given)).status], ['pending', 'active']);
+
+    // Approved before, and still no way in. Their own store opens as it did.
+    assert.equal((await agency('POST', '/auth/switch-store', { storeId: US })).status, 401);
+    assert.equal((await agency('POST', '/auth/switch-store', { storeId: own.data.id })).status, 200);
+
+    for (const id of [asked, given]) {
+      assert.equal((await decide(id, { grant: false, reason: 'No longer needed' })).status, 200);
+      assert.deepEqual({ ...(await linkOf(id)) }, { status: 'revoked', access_level: 'full', revoked_reason: 'No longer needed' });
+    }
+  });
+});

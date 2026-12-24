@@ -2,13 +2,15 @@
 
 /**
  * Web · components/PartnerStores.tsx
- * The agency's client list, and the form for asking to join another one.
+ * The stores an agency built, and those it once asked to join.
  *
  * The screen's job is to make the difference between a request and a grant
  * impossible to miss. A pending row is not access — it is a message sent to
  * somebody else, and the partner cannot move it along. Showing pending and
  * active as the same kind of row, distinguished only by a word, is how a
- * partner comes to believe they have access they do not have.
+ * partner comes to believe they have access they do not have. The same goes for
+ * a store that approved them: nothing reads that approval yet, so "Open" is
+ * offered only for a store this person can really enter.
  * Layer: web.
  */
 
@@ -24,13 +26,12 @@ import {
   IndexTable,
   InlineStack,
   Page,
-  Select,
   Text,
   TextField,
   useTranslate,
 } from '@deservefirst/ui';
 
-import { createDevStore, requestStoreAccess, transferStore } from '../app/actions/partners';
+import { createDevStore, transferStore } from '../app/actions/partners';
 import type { PartnerStoreDto } from '../lib/types';
 
 const TONE = { active: 'success', pending: 'attention', revoked: 'critical' } as const;
@@ -38,52 +39,22 @@ const TONE = { active: 'success', pending: 'attention', revoked: 'critical' } as
 export interface PartnerStoresProps {
   readonly partnerId: string;
   readonly stores: readonly PartnerStoreDto[];
-  /** Members may look; asking to join a store is an admin's call. */
+  /** Handles of the stores this person can enter. */
+  readonly open: readonly string[];
+  /** Members may look; creating a store or handing one over is an admin's call. */
   readonly canRequest: boolean;
 }
 
-export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresProps) {
+export function PartnerStores({ partnerId, stores, open, canRequest }: PartnerStoresProps) {
   const t = useTranslate();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [storeRef, setStoreRef] = useState('');
-  const [level, setLevel] = useState<'full' | 'limited'>('limited');
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
   const [devName, setDevName] = useState('');
   const [devHandle, setDevHandle] = useState('');
   const [transferring, setTransferring] = useState<string | null>(null);
-
-  const ask = () =>
-    startTransition(async () => {
-      setError(null);
-      setSent(false);
-      const typed = storeRef.trim();
-      /**
-       * A handle unless it is unmistakably an id.
-       *
-       * Sending it under the right key means the server does not have to guess
-       * what a merchant pasted, and a handle that happens to look like a UUID
-       * is not something a merchant can create — handles are their address.
-       */
-      const looksLikeId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(typed)
-        || /^store_[A-Za-z0-9_]+$/.test(typed);
-
-      const result = await requestStoreAccess(partnerId, {
-        ...(looksLikeId ? { storeId: typed } : { storeHandle: typed }),
-        accessLevel: level,
-        // A limited ask with nothing named means "you choose" — the merchant
-        // picks the permissions on their side, which is where that choice lives.
-        permissions: [],
-      });
-      if (!result.ok) {
-        setError(result.error ?? t('state.actionFailed'));
-        return;
-      }
-      setStoreRef('');
-      setSent(true);
-      router.refresh();
-    });
+  const opens = (entry: PartnerStoreDto) => entry.storeHandle !== null && open.includes(entry.storeHandle);
+  const approvedOnly = (entry: PartnerStoreDto) => entry.status === 'active' && !opens(entry);
 
   return (
     <Page title={t('partnerStores.title')}>
@@ -91,14 +62,6 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
       {error ? (
         <Banner tone="critical" title={t('partnerStores.failed')}>
           <Text as="p">{error}</Text>
-        </Banner>
-      ) : null}
-
-      {sent ? (
-        <Banner tone="info" title={t('partnerStores.requestSent')}>
-          <Text as="p">
-            {t('partnerStores.requestSent.body')}
-          </Text>
         </Banner>
       ) : null}
 
@@ -139,27 +102,29 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
                   </BlockStack>
                 </IndexTable.Cell>
                 <IndexTable.Cell>
-                  <Badge tone={TONE[entry.status]}>
-                    {t(`partnerStores.status.${entry.status}`)}
+                  <Badge tone={approvedOnly(entry) ? 'attention' : TONE[entry.status]}>
+                    {t(approvedOnly(entry) ? 'partnerStores.status.notUsable' : `partnerStores.status.${entry.status}`)}
                   </Badge>
                 </IndexTable.Cell>
                 <IndexTable.Cell>
-                  <Text as="span" tone={entry.status === 'active' ? undefined : 'subdued'}>
+                  <Text as="span" tone={entry.status === 'active' && opens(entry) ? undefined : 'subdued'}>
                     {entry.status === 'pending'
                       ? t('partnerStores.reach.none')
                       : entry.status === 'revoked'
                         ? (entry.revokedReason ?? t('partnerStores.reach.removed'))
-                        : entry.accessLevel === 'full'
-                          ? t('partnerStores.reach.full')
-                          : t(entry.permissions.length === 1 ? 'partnerStores.reach.one' : 'partnerStores.reach.many', { count: entry.permissions.length, })}
+                        : approvedOnly(entry)
+                          ? t('partnerStores.reach.notUsable')
+                          : entry.accessLevel === 'full'
+                            ? t('partnerStores.reach.full')
+                            : t(entry.permissions.length === 1 ? 'partnerStores.reach.one' : 'partnerStores.reach.many', { count: entry.permissions.length, })}
                   </Text>
                 </IndexTable.Cell>
                 <IndexTable.Cell>
                   <InlineStack gap="200">
-                    {entry.status === 'active' && entry.storeHandle ? (
+                    {opens(entry) ? (
                       <Button
                         variant="tertiary"
-                        onClick={() => router.push(`/store/${entry.storeHandle}`)}
+                        onClick={() => router.push(`/enter/${entry.storeHandle}`)}
                       >
                         {t('partnerStores.open')}
                       </Button>
@@ -265,40 +230,16 @@ export function PartnerStores({ partnerId, stores, canRequest }: PartnerStoresPr
         </Card>
       ) : null}
 
-      {canRequest ? (
-        <Card>
-          <BlockStack form gap="300">
-            <Text as="h2" variant="headingMd">
-              {t('partnerStores.ask.title')}
-            </Text>
-            <Text as="p" tone="subdued">
-              {t('partnerStores.ask.body')}
-            </Text>
-            <TextField
-              label={t('partnerStores.ask.address')}
-              value={storeRef}
-              onChange={setStoreRef}
-              autoComplete="off"
-              placeholder={t('partnerStores.ask.address.placeholder')}
-              helpText={t('partnerStores.ask.address.help')}
-            />
-            <Select
-              label={t('partnerStores.ask.access')}
-              value={level}
-              onChange={(value) => setLevel(value as 'full' | 'limited')}
-              options={[
-                { value: 'limited', label: t('partnerStores.access.limited') },
-                { value: 'full', label: t('partnerStores.access.full') },
-              ]}
-            />
-            <InlineStack>
-              <Button submit variant="primary" disabled={pending || !storeRef.trim()} onClick={ask}>
-                {t('partnerStores.ask.action')}
-              </Button>
-            </InlineStack>
-          </BlockStack>
-        </Card>
-      ) : null}
+      <Card>
+        <BlockStack gap="300">
+          <Text as="h2" variant="headingMd">
+            {t('partnerStores.ask.title')}
+          </Text>
+          <Text as="p" tone="subdued">
+            {t('partnerStores.ask.notOffered')}
+          </Text>
+        </BlockStack>
+      </Card>
     </BlockStack>
     </Page>
   );

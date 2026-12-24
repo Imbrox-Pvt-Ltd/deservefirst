@@ -13,7 +13,7 @@ import { usableTimeZone } from '@deservefirst/contracts';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { signInUrl } from '../../../lib/auth-entry';
+import { signInUrl, storePickerUrl } from '../../../lib/auth-entry';
 import { languageNames } from '../../../lib/local-choices';
 import { storeEntryDecision } from '../../../lib/store-entry';
 import type { ReactNode } from 'react';
@@ -57,8 +57,8 @@ export default async function StoreLayout({
   const store = session.stores.find((entry) => entry.handle === handle);
   if (!store) {
     // A store this person is not a member of is not "forbidden" here — it is
-    // simply not one of theirs, and the sign-in screen is where they choose.
-    redirect('/');
+    // simply not one of theirs, and the store list is where that is said.
+    redirect(storePickerUrl(`/store/${handle}`));
   }
 
   // The API refuses every call in a suspended store; this says so once, instead

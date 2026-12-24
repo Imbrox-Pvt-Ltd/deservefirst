@@ -11,8 +11,9 @@
 import { redirect } from 'next/navigation';
 
 import { NoStores } from '../components/stores/NoStores';
+import { StoreNotYours } from '../components/stores/StoreNotYours';
 import { StorePicker } from '../components/StorePicker';
-import { safeReturnPath, signInUrl, storeHandleOf } from '../lib/auth-entry';
+import { safeReturnPath, signInUrl, storeHandleOf, storeTurnedAway } from '../lib/auth-entry';
 import { SessionUnreadable } from '../components/SessionUnreadable';
 import { readSession } from '../lib/stores';
 
@@ -33,8 +34,8 @@ export default async function StoreEntry({
    * Somebody on their way somewhere specific does not need to be asked.
    *
    * The handle is READ from the path and then looked up in this person's own
-   * memberships — a path naming a store they do not belong to falls through to
-   * the picker rather than being followed. That is the whole reason this is not
+   * memberships — a path naming a store they do not belong to is answered
+   * below rather than being followed. That is the whole reason this is not
    * a redirect straight to `returnPath`.
    */
   const wanted = storeHandleOf(returnPath);
@@ -49,6 +50,9 @@ export default async function StoreEntry({
    */
   const operator = session.permissions.some((permission) => permission.startsWith('platform.'));
   if (session.stores.length === 0) return <NoStores operator={operator} />;
+
+  const refused = storeTurnedAway(returnPath, session.stores);
+  if (refused) return <StoreNotYours handle={refused} />;
 
   // One store means no choice worth making. Through /enter, so the session is
   // scoped on the way — going straight to /store/{handle} arrives unscoped.
