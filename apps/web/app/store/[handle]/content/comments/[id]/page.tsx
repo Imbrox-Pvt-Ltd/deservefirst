@@ -10,9 +10,10 @@ import { CommentDetail } from '../../../../../../components/CommentDetail';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import type { CommentDetailDto } from '../../../../../../lib/comments';
+import { keepOpen } from '../../../../../../lib/keep-open';
 import { currentSession } from '../../../../../../lib/stores';
 
-export default async function CommentDetailPage({
+export default keepOpen(async function CommentDetailPage({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -43,4 +44,4 @@ export default async function CommentDetailPage({
       />
     );
   }
-}
+});

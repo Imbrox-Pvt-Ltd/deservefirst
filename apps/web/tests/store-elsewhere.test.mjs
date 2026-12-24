@@ -292,3 +292,71 @@ test('two requests answered at the same moment never see each other\u2019s note'
   await noteStoreTaken();
   assert.equal(await wasStoreTaken(), false);
 });
+
+test('a tab in the background never takes the store back; the person coming back decides (S-1)', async () => {
+  const router = require('next/navigation').useRouter();
+  const before = { location: window.location, refresh: router.refresh };
+  const went = [];
+  window.location = { ...before.location, pathname: '/store/a/content/comments', search: '', replace: (to) => went.push(to) };
+  const see = (state) => act(() => { document.visibilityState = state; document.emit('visibilitychange'); });
+  let answer;
+  function Tab() {
+    const [right, setRight] = React.useState(false);
+    // The page is drawn again, and the store is right by now or it is not.
+    router.refresh = () => { navigations.push('refresh'); if (answer === 'right') setRight(true); };
+    return right ? element('p', null, 'the page') : element(EnterAgain, { to: ENTER });
+  }
+  try {
+    for (const now of ['still the other', 'right']) {
+      went.length = 0; navigations.length = 0; answer = now;
+      document.visibilityState = 'hidden';
+      leave = await mount(element(Tab));
+      await see('hidden');
+      assert.deepEqual([went, navigations], [[], []], 'hidden: nothing moves');
+      await see('visible');
+      assert.deepEqual(navigations, ['refresh'], 'back: it asks first');
+      assert.deepEqual(went, now === 'right' ? [] : [ENTER], now);
+      await see('hidden');
+      await see('visible');
+      assert.ok(went.length <= 1 || now !== 'right');
+      await leave();
+      leave = async () => {};
+    }
+    // Gone again before the answer came: it goes on waiting.
+    went.length = 0; answer = 'still the other';
+    document.visibilityState = 'hidden';
+    leave = await mount(element(Tab));
+    const { refresh } = router;
+    router.refresh = () => { document.visibilityState = 'hidden'; };
+    await see('visible');
+    assert.deepEqual(went, []);
+    router.refresh = refresh;
+    await leave();
+    // In front from the start: as before, at once and without asking.
+    went.length = 0; navigations.length = 0;
+    document.visibilityState = 'visible';
+    leave = await mount(element(Tab));
+    assert.deepEqual([went, navigations], [[ENTER], []]);
+  } finally {
+    delete document.visibilityState;
+    Object.assign(window, { location: before.location });
+    router.refresh = before.refresh;
+  }
+});
+
+test('a page that redraws itself after an action is kept, and enters nothing by itself', async () => {
+  // The answer of a consent leaves for the app. The other two are commerce, outside the first release.
+  const LATER = ['oauth/authorize/page.tsx', 'products/page.tsx', 'products/partner-catalogs/page.tsx'];
+  const component = (name) => readFileSync(new URL(`../components/${name}.tsx`, import.meta.url), 'utf8');
+  const alone = PAGES.filter((file) => !/export default keepOpen\(/.test(text(file)) && /\brefusal\(/.test(text(file)))
+    .filter((file) => [...text(file).matchAll(/components\/([\w/-]+)'/g)].some(([, name]) =>
+      name !== 'ErrorState' && /router\.refresh\(|from '[^']*actions\//.test(component(name))));
+  assert.deepEqual(alone.sort(), LATER);
+  for (const file of ['content/comments/page.tsx', 'content/comments/[id]/page.tsx', 'messages/[id]/page.tsx']) {
+    request({});
+    is(session('b'));
+    const drawn = await source(`app/store/[handle]/${file}`).default(props());
+    assert.equal(drawn.type, KeepScreen, file);
+    assert.deepEqual(drawn.props.elsewhere, { id: 'a', name: 'Shop A' }, file);
+  }
+});
