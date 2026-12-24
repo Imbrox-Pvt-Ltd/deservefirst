@@ -114,6 +114,30 @@ test('what another manager changed meanwhile is not undone unnoticed', async () 
   assert.deepEqual([seatsOf('gil'), rolesOf('gil')], [['in'], ['author@in']]);
 });
 
+test('what was seen tells a store manager nothing about other stores', async () => {
+  const { set, state, seatsOf } = build();
+  const ask = (more, userId = 'gil') =>
+    set('sam', userId, { roleId: 'author', storeIds: ['us'], seen: { storeIds: ['us'], wholeOrganization: false, ...more } });
+  // The same words where Gil does not work, where he does, and for no store at all.
+  const refused = () =>
+    Promise.all([['us', 'in'], ['in'], ['nowhere']].map((storeIds) =>
+      assert.rejects(ask({ storeIds }), refusedWith('staff.error.storeNotYours'))));
+  await refused();
+  await set('ada', 'gil', { roleId: 'author', storeIds: ['in'] });
+  await refused();
+  assert.deepEqual(seatsOf('gil').sort(), ['in', 'us']);
+
+  // Sam's screen lists Gil, so it showed whether he has a role in the organisation.
+  await assert.rejects(ask({ wholeOrganization: true }), refusedWith('staff.error.changedMeanwhile'));
+  // It does not list Lea, who works in India only: whatever is claimed, one answer.
+  state.users.push({ id: 'lea', email: 'lea@acme.test', name: 'Lea', password: 'hashed' });
+  state.memberships.push({ id: 'm8', userId: 'lea', storeId: 'in', status: 'active', link: null });
+  state.assignments.push({ userId: 'lea', roleId: 'owner', storeId: null });
+  for (const wholeOrganization of [true, false]) {
+    await assert.rejects(ask({ storeIds: [], wholeOrganization }, 'lea'), refusedWith('staff.error.notHere'));
+  }
+});
+
 test('a role that reaches the organisation is given only by saying so', async () => {
   const { set, seatsOf, rolesOf } = build();
   await assert.rejects(

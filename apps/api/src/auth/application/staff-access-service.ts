@@ -173,6 +173,10 @@ export class StaffAccessService {
     const lost = await this.ports.exclusively(input.organizationId, async (records) => {
       const { actor, target, seats } = await this.pair(records, input.actorId, input.userId);
       const { seen } = input;
+      const stores = await records.stores();
+      const asked = input.leaveStoreIds ?? [];
+      // Before anything is compared: the answer would tell where else they work.
+      assertManagesStores(actor, stores, [...asked, ...(seen?.storeIds ?? [])]);
       if (
         seen &&
         (seen.wholeOrganization !== hasOrganizationRole(target) ||
@@ -185,9 +189,6 @@ export class StaffAccessService {
           'staff.error.changedMeanwhile',
         );
       }
-      const stores = await records.stores();
-      const asked = input.leaveStoreIds ?? [];
-      assertManagesStores(actor, stores, asked);
       const decided = decideAccess({
         actor,
         stores,

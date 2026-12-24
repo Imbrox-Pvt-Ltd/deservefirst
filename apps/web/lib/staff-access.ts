@@ -97,6 +97,22 @@ export function choiceIn(offer: Offer, form: AccessForm, held: readonly HeldStor
   };
 }
 
+/**
+ * What the screen showed, for the API to compare. Only stores whose staff the
+ * reader manages: one who may read the whole organisation is shown others too,
+ * and the API refuses a question about those.
+ */
+export const seenBy = (
+  offer: Offer,
+  person: Pick<StaffPersonDto, 'stores' | 'organizationRoles'>,
+): NonNullable<AccessChoiceDto['seen']> => {
+  const managed = new Set(offer.stores.map((store) => store.id));
+  return {
+    storeIds: person.stores.map((store) => store.id).filter((id) => managed.has(id)),
+    wholeOrganization: person.organizationRoles.length > 0,
+  };
+};
+
 type Translate = (key: string, params?: Readonly<Record<string, string | number>>) => string;
 
 export const roleLabel = (t: Translate, role: RoleLabelDto): string =>

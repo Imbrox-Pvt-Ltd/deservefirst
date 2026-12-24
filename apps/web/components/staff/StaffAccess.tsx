@@ -39,6 +39,7 @@ import {
 import { resendInvitation } from '../../app/actions/staff-resend';
 import {
   choiceIn,
+  seenBy,
   peopleOf,
   roleLabel,
   roleLabels,
@@ -330,10 +331,7 @@ export function StaffAccess({
               () =>
                 setStaffAccess(person.userId, {
                   ...sent,
-                  seen: {
-                    storeIds: person.stores.map((store) => store.id),
-                    wholeOrganization: person.organizationRoles.length > 0,
-                  },
+                  seen: seenBy(overview, person),
                 }),
               lost.length > 0
                 ? t('staff.access.savedLost', { name, stores: lost.map((store) => store.name).join(', ') })

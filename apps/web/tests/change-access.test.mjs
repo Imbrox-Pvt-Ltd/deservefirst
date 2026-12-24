@@ -9,7 +9,7 @@ import { test } from 'node:test';
 
 import { act, all, api, asked, element, mount, one, source } from './mount.mjs';
 
-const { choiceIn } = source('lib/staff-access.ts');
+const { choiceIn, seenBy } = source('lib/staff-access.ts');
 const { StaffAccess } = source('components/staff/StaffAccess.tsx');
 
 const role = (id, storeIds) => ({ id, storeIds, name: id, preset: null, system: false, wholeOrganization: false });
@@ -35,6 +35,11 @@ test('a store where this role cannot be given is neither given nor taken', () =>
 
 test('the whole organisation leaves no store out', () => {
   assert.deepEqual(sent({ wholeOrganization: true }), [[], undefined]);
+});
+
+test('only stores the reader manages are named, whatever else the screen shows', () => {
+  const one = { roles: offer.roles, stores: [{ id: 'a', name: 'a' }] };
+  assert.deepEqual(seenBy(one, { stores: held, organizationRoles: [] }), { storeIds: ['a'], wholeOrganization: false });
 });
 
 const person = {

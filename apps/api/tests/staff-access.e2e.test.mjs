@@ -213,6 +213,46 @@ describe('a colleague, from the invitation to the removal', { concurrency: 1 }, 
     if (first[0] === IN) await assertSignedOut(call);
   });
 
+  test('a store manager cannot learn from "seen" where else a colleague works', async (t) => {
+    if (!api) return t.skip();
+    const created = await owner('POST', '/auth/organization/roles', {
+      name: `Floor lead ${run}`,
+      permissions: ['store.read', 'store.staff.manage', 'content.read', 'content.manage', 'files.read', 'files.write'],
+    });
+    assert.equal(created.status, 201, JSON.stringify(created));
+    const lead = await join('floor', `Floor lead ${run}`, [US]);
+    const here = await join('only-here', 'blog-author', [US]);
+    const both = await join('both-stores', 'blog-author', [US, IN]);
+    const author = await roleNamed('blog-author');
+    const claim = (userId, storeIds, wholeOrganization = false) =>
+      lead.call('POST', `/auth/organization/members/${userId}/access`, {
+        roleId: author.id, storeIds: [US], leaveStoreIds: [], seen: { storeIds, wholeOrganization },
+      });
+
+    for (const { userId } of [here, both]) {
+      for (const storeIds of [[US, IN], [IN], ['no-such-store']]) {
+        const { status, reason } = await claim(userId, storeIds);
+        assert.deepEqual([status, reason], [422, 'staff.error.storeNotYours'], `${userId} ${storeIds}`);
+      }
+    }
+    // What this manager's own screen shows, and so all that the dialog sends.
+    const { data } = await lead.call('GET', '/auth/organization/users');
+    assert.deepEqual(data.stores.map(({ id }) => id), [US]);
+    const shown = data.people.find(({ userId }) => userId === both.userId);
+    assert.deepEqual([shown.stores.map(({ id }) => id), shown.organizationRoles], [[US], []]);
+    assert.equal((await claim(both.userId, [US], true)).reason, 'staff.error.changedMeanwhile');
+    assert.equal((await claim(both.userId, [US])).status, 200);
+    assert.deepEqual(await storesOf(await signIn(both.email)), [IN, US]);
+
+    // Not on that screen: whatever is claimed about the organisation, one answer.
+    const away = await join('only-there', 'blog-author', [IN]);
+    await pool.query('UPDATE role_assignments SET store_id = NULL WHERE user_id = ?', [away.userId]);
+    const listed = (await lead.call('GET', '/auth/organization/users')).data.people;
+    assert.equal(listed.some(({ userId }) => userId === away.userId), false);
+    const answers = [await claim(away.userId, [], true), await claim(away.userId, [], false)];
+    assert.deepEqual(answers.map(({ reason }) => reason), Array(2).fill('staff.error.notHere'));
+  });
+
   test('somebody the old invitations let in nowhere is shown, and one act lets them in', async (t) => {
     if (!api) return t.skip();
     const { email, userId } = await join('stranded', 'content-editor', [US]);
