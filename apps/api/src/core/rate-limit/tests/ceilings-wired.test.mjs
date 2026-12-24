@@ -22,6 +22,7 @@ const MUST_ENFORCE = [
   ['adminApi', 'rateLimitBuckets.adminApi'],
   ['storefrontApi', 'rateLimitBuckets.storefrontApi'],
   ['storefrontSearch', 'rateLimitBuckets.storefrontSearch'],
+  ['largeBody', 'rateLimitBuckets.largeBody'],
   ['graphqlCost', 'rateLimitBuckets.graphqlCost'],
 ];
 

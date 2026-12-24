@@ -71,6 +71,7 @@ export function FileDetails({
   const [focal, setFocal] = useState<Point | null>(null);
   const [busy, setBusy] = useState<'saving' | 'replacing' | 'status' | null>(null);
   const [progress, setProgress] = useState(0);
+  const [held, setHeld] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
@@ -130,6 +131,7 @@ export function FileDetails({
       file: chosen,
       replaces: { id: file.id, version: file.version },
       onProgress: setProgress,
+      onHeld: setHeld,
     }));
     setBusy(null);
     if (!result.ok) return fail(result);
@@ -223,7 +225,7 @@ export function FileDetails({
                       multiple={false}
                       accept={file.mimeType}
                       disabled={busy !== null || dirty}
-                      label={busy === 'replacing' ? `${t('files.replacing')} ${Math.round(progress * 100)}%` : t('files.replace')}
+                      label={busy !== 'replacing' ? t('files.replace') : held ? t('files.upload.state.held') : `${t('files.replacing')} ${Math.round(progress * 100)}%`}
                       onFiles={(files) => void replace(files[0])}
                     />
                   ) : null}

@@ -342,6 +342,7 @@ import { developerManifest } from './modules/developer/developer.manifest';
 import { filesManifest } from './modules/files/files.manifest';
 import { filesController } from './modules/files/api';
 import {
+  DrawingLine,
   FileDelivery,
   MAX_LEFT_BEHIND,
   FileService,
@@ -784,6 +785,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     maxVideoBytes: storageConfig.maxVideoBytes ?? DEFAULT_MAX_VIDEO_BYTES,
   };
   const uploadSpool = new DiskSpool(storageConfig.spoolDir!);
+  const drawings = new DrawingLine();
   /** What the public file route remembers about a store. */
   const servedKey = (storeId: string) => cache.keyFor(storeId as StoreId, 'files-served');
   const makeFileService = (storeId: string): FileService =>
@@ -797,6 +799,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         quota: async () => storageConfig.quotaBytes ?? null,
         limits: uploadLimits,
         spool: uploadSpool,
+        drawings,
         leftBehind: {
           forgetServed: (id) => cache.forget([servedKey(id)]),
           // eslint-disable-next-line no-console
