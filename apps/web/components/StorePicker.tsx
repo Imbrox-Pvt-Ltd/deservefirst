@@ -2,45 +2,54 @@
 
 /**
  * Web · components/StorePicker.tsx
- * Store entry (§8.4.3). Shows the organization's stores and the legal entity
- * each one bills under — the distinction that makes two stores in one
- * organization genuinely separate.
+ * Which store to open, for somebody who has more than one (§8.4.3).
+ *
+ * It is the last step of signing in, so it looks like the steps before it.
+ * Every row goes through /enter, which puts the session in that store; a link
+ * straight to the store would change the address and leave the session behind.
  * Layer: web.
  */
 
-import { Badge, BlockStack, Card, InlineStack, Page, Text, useTranslate } from '@deservefirst/ui';
-import Link from 'next/link';
+import type { ReactNode } from 'react';
+
+import { AuthShell, BlockStack, Button, SettingsRow, SettingsRows, themeMeta, useTranslate } from '@deservefirst/ui';
+
+import { LogOutNote } from './auth/LogOutNote';
 
 export interface StoreOption {
   readonly handle: string;
   readonly name: string;
-  readonly entity: string;
-  readonly currency: string;
 }
 
-export function StorePicker({ stores }: { stores: readonly StoreOption[] }) {
+export function StorePicker({ stores, canCreate = false, notice = null }: {
+  readonly stores: readonly StoreOption[];
+  /** Only where it would not be refused. */
+  readonly canCreate?: boolean;
+  /** What the person still has to do about their own account. */
+  readonly notice?: ReactNode;
+}) {
   const t = useTranslate();
 
   return (
-    <Page title={t('page.chooseStore')} subtitle={t('page.storePicker.sub')}>
-      <BlockStack gap="300">
-        {stores.map((store) => (
-          <Card key={store.handle}>
-            {/* Through /enter, which scopes the session before navigating. A
-                link straight to /store/{handle} changed the URL and left the
-                session scoped to nothing. */}
-            <Link href={`/enter/${store.handle}`} style={{ textDecoration: 'none' }}>
-              <InlineStack align="space-between" blockAlign="center">
-                <BlockStack gap="100">
-                  <Text as="h2" variant="headingMd">{store.name}</Text>
-                  <Text as="p" tone="subdued" variant="bodySm">{store.entity}</Text>
-                </BlockStack>
-                <Badge>{store.currency}</Badge>
-              </InlineStack>
-            </Link>
-          </Card>
-        ))}
+    <AuthShell
+      brandName={themeMeta.platformName}
+      title={t('page.chooseStore')}
+      subtitle={t('auth.continueTo', { brand: themeMeta.platformName })}
+      pageNote={<LogOutNote />}
+    >
+      <BlockStack gap="400">
+        {notice}
+        <div className="df-auth__stores">
+          <SettingsRows>
+            {stores.map((store) => (
+              <SettingsRow key={store.handle} href={`/enter/${store.handle}`} name={store.name} line={store.handle} mark={store.name} />
+            ))}
+          </SettingsRows>
+        </div>
+        {canCreate ? (
+          <Button size="large" fullWidth url="/create-store">{t('stores.none.create')}</Button>
+        ) : null}
       </BlockStack>
-    </Page>
+    </AuthShell>
   );
 }

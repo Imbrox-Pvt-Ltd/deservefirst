@@ -2,8 +2,8 @@
 
 /**
  * Web · components/StoreSettings.tsx
- * The settings overlay. Rendered above the admin, closing returns to the page
- * behind it — and it still owns a real, deep-linkable URL (§8.5). Fields are
+ * The store's settings: the list of sections and the one that is open, each at
+ * an address of its own (§8.5). Fields are
  * generated from module-contributed settings schemas (§31.9): no module adds a
  * settings page, it declares a schema and the runtime renders it.
  * Layer: web.
@@ -11,6 +11,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+
+import { settingsPaths } from '@deservefirst/contracts';
 
 
 import type {
@@ -32,6 +34,7 @@ import {
   type ShippingRateDto,
 } from './CommerceSettings';
 import { NotificationSettings } from './NotificationSettings';
+import { LanguageSettings } from './LanguageSettings';
 import { StoreProfileSettings } from './StoreProfileSettings';
 import { DomainSettings, type DomainDto } from './DomainSettings';
 import { PolicySettings, UnreadPolicies, type PolicyDto } from './PolicySettings';
@@ -39,6 +42,10 @@ import { LocationSettings, type LocationSettingsDto } from './LocationSettings';
 import { CustomDataSettings, type CustomData } from './CustomDataSettings';
 import type { StaffOverviewDto } from '../lib/staff-access';
 import { StaffSettings, type StaffMemberDto } from './StaffSettings';
+import { RoleEditor } from './staff/RoleEditor';
+import { RolesList } from './staff/RolesList';
+import { usersPath, type RolesOverview, type RoleView } from '../lib/roles';
+import { roleLabel } from '../lib/staff-access';
 import { PartnerAccessSettings } from './PartnerAccessSettings';
 import { InstalledApps } from './InstalledApps';
 import { AppCharges } from './AppCharges';
@@ -89,6 +96,14 @@ export interface StoreSettingsProps {
   readonly staff: readonly StaffMemberDto[];
   /** Null for somebody who may not manage staff. */
   readonly staffOverview: StaffOverviewDto | null;
+  /** Null for somebody who may not read the organisation's people. */
+  readonly roles?: RolesOverview | null;
+  /** The page inside Users that is open: inviting, or one role. */
+  readonly inviting?: boolean;
+  readonly roleView?: RoleView;
+  readonly canManageRoles?: boolean;
+  /** No section was asked for. */
+  readonly listFirst?: boolean;
   readonly viewerId: string;
   readonly locale: string;
   readonly storeId: string;
@@ -164,6 +179,11 @@ export function StoreSettings({
   policiesUnread = false,
   staff,
   staffOverview,
+  roles = null,
+  inviting = false,
+  roleView,
+  canManageRoles = false,
+  listFirst = false,
   viewerId,
   locale,
   storeId,
@@ -252,17 +272,45 @@ export function StoreSettings({
       }
     });
 
+  const usersHref = usersPath(handle);
+  const inside = inviting || roleView !== undefined;
+  const role = roleView?.role;
+  const title = inviting
+    ? t('staff.addUsers')
+    : !roleView
+      ? sectionTitle(t, section)
+      : role
+        ? roleLabel(t, { ...role, preset: role.preset ?? null })
+        : t('roles.add');
+
   return (
     <SettingsScreen
       activeSection={section}
-      title={sectionTitle(t, section)}
+      title={title}
       storeName={storeName}
       storeCount={storeCount}
       organizationName={organizationName}
       storeDomain={storeDomain}
       hiddenSections={hiddenSections}
-      // Closing returns to the admin behind the overlay, not to a blank page.
-      onClose={() => go(`/store/${handle}`)}
+      listFirst={listFirst}
+      listHref={settingsPaths.root(handle)}
+      onList={() => go(settingsPaths.root(handle))}
+      parent={inside ? { title: sectionTitle(t, section), href: usersHref, onGo: go } : undefined}
+      titleMetadata={role?.system ? <Badge>{t('organization.roles.builtIn')}</Badge> : undefined}
+      actions={
+        role && canManageRoles ? (
+          <Button
+            url={`${settingsPaths.role(handle, 'new')}/${role.id}`}
+            onClick={() => go(`${settingsPaths.role(handle, 'new')}/${role.id}`)}
+          >
+            {t('roles.duplicate')}
+          </Button>
+        ) : section === 'organization-account' && !inside && staffOverview?.roles.length ? (
+          <Button variant="primary" url={`${usersHref}/new`} onClick={() => go(`${usersHref}/new`)}>
+            {t('staff.addUsers')}
+          </Button>
+        ) : undefined
+      }
       sectionHref={(next) => `/store/${handle}/settings/${next}`}
       onNavigate={(next) => go(`/store/${handle}/settings/${next}`)}
     >
@@ -294,7 +342,7 @@ export function StoreSettings({
       ) : null}
 
       {section === 'languages' && profile ? (
-        <StoreProfileSettings part="languages" handle={handle} profile={profile} canManage={canManageSettings} />
+        <LanguageSettings handle={handle} profile={profile} canManage={canManageSettings} />
       ) : null}
 
       {section === 'locations' ? (
@@ -354,11 +402,31 @@ export function StoreSettings({
         <InstalledApps handle={handle} installed={installedApps} canManage={canManageApps} />
       ) : null}
 
-      {section === 'organization-account' ? (
-        <StaffSettings staff={staff} overview={staffOverview} viewerId={viewerId} storeId={storeId} />
+      {section === 'organization-account' && !roleView ? (
+        <StaffSettings
+          staff={staff}
+          overview={staffOverview}
+          viewerId={viewerId}
+          storeId={storeId}
+          adding={inviting}
+        />
       ) : null}
 
-      {section === 'organization-account' ? (
+      {roles && roleView ? (
+        <RoleEditor
+          key={`${role?.id ?? 'new'} ${roleView.copyOf?.id ?? ''}`}
+          handle={handle}
+          overview={roles}
+          view={roleView}
+          canManage={canManageRoles}
+        />
+      ) : null}
+
+      {roles && section === 'organization-account' && !inside ? (
+        <RolesList handle={handle} overview={roles} canManage={canManageRoles} />
+      ) : null}
+
+      {section === 'organization-account' && !inside ? (
         <PartnerAccessSettings
           handle={handle}
           access={partnerAccess}

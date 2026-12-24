@@ -26,14 +26,17 @@ const show = async (view) => {
 };
 const email = { returnPath: '/', intent: {}, methods: [], initialEmail: '' };
 
-test('signing up is not called logging in, and points to it', async () => {
-  assert.deepEqual(await show(element(EmailStep, { ...email, signingUp: true })), {
-    title: 'auth.signup.email.title', showName: false, note: 'HaveAccountNote',
-  });
+/** The components under the form, in order. */
+const under = (node) => [node?.props?.children ?? node].flat(3).filter(Boolean).map((part) => part?.type?.name).filter(Boolean);
+
+test('signing up is not called logging in, and each points to the other', async () => {
+  assert.equal((await show(element(EmailStep, { ...email, signingUp: true }))).title, 'auth.signup.email.title');
+  assert.ok(under(one('AuthShell').footer).includes('HaveAccountNote'), String(under(one('AuthShell').footer)));
   await leave();
   assert.deepEqual(await show(element(EmailStep, email)), {
     title: 'auth.login', showName: false, note: 'auth.needHelp.store',
   });
+  assert.ok(under(one('AuthShell').footer).includes('NewHereNote'), String(under(one('AuthShell').footer)));
 });
 
 test('closed sign-up names who can invite, not the owner of a store nobody has yet', async () => {

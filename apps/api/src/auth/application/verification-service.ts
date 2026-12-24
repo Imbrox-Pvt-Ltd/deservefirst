@@ -18,7 +18,7 @@
 import type { UserId } from '@deservefirst/contracts';
 
 import type { Mailer } from '../../core/mail';
-import { codeGuessesTemplate, mailLanguage, passwordResetTemplate, verifyEmailTemplate } from '../../core/mail';
+import { codeGuessesTemplate, mailLanguage, passwordChangedTemplate, passwordResetTemplate, verifyEmailTemplate } from '../../core/mail';
 import {
   checkPasswordPolicy,
   expiryFor,
@@ -173,6 +173,18 @@ export class VerificationService {
       url: `${this.ports.baseUrl().replace(/\/+$/, '')}/forgot-password`,
     });
     await this.mailer.send({ to: user.email, ...template, metadata: { kind: 'code-guesses', userId } });
+  }
+
+  /** Tells somebody that the password of their account was changed by a signed-in person. */
+  async tellPasswordChanged(userId: UserId): Promise<void> {
+    const user = await this.identity.findUserById(userId);
+    if (!user) return;
+    const template = passwordChangedTemplate({
+      language: mailLanguage(user.locale),
+      brand: this.ports.brandName(),
+      url: `${this.ports.baseUrl().replace(/\/+$/, '')}/forgot-password`,
+    });
+    await this.mailer.send({ to: user.email, ...template, metadata: { kind: 'password-changed', userId } });
   }
 
   /** Sends a confirmation link. Called after signup, and on request. */

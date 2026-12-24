@@ -32,6 +32,8 @@ export interface ProfileFieldsProps {
   readonly profile: PartnerProfile;
   readonly onChange: (part: Partial<PartnerProfile>) => void;
   readonly disabled?: boolean;
+  /** `large` where a whole page is one question, as on the way in. */
+  readonly size?: 'large';
   /** What is wrong, and where. */
   readonly problem?: { readonly field: string; readonly text: string } | null;
 }
@@ -91,12 +93,13 @@ export function LocationFields(props: ProfileFieldsProps & {
 }) {
   const t = useTranslate();
   const locale = useLocale();
-  const { profile, onChange, countries, disabled } = props;
+  const { profile, onChange, countries, disabled, size } = props;
   const regions = regionsOf(profile.countryCode, locale);
   const choose = { value: '', label: t('partner.profile.choose') };
   return (
     <>
       <Select
+        size={size}
         label={t('createOrg.country')}
         options={[choose, ...countries]}
         value={profile.countryCode ?? ''}
@@ -107,6 +110,7 @@ export function LocationFields(props: ProfileFieldsProps & {
       />
       {regions.length > 0 ? (
         <Select
+          size={size}
           label={t('createOrg.state')}
           options={[choose, ...regions]}
           value={profile.region ?? ''}
@@ -116,6 +120,7 @@ export function LocationFields(props: ProfileFieldsProps & {
         />
       ) : (
         <TextField
+          size={size}
           label={t('partner.profile.optional', { field: t('createOrg.state') })}
           value={profile.region ?? ''}
           disabled={disabled || !profile.countryCode}
@@ -160,6 +165,7 @@ export function ContactFields(props: ProfileFieldsProps) {
     return (
       <TextField
         key={name}
+        size={props.size}
         label={OPTIONAL.includes(name) ? t('partner.profile.optional', { field: label }) : label}
         type={TYPES[name] ?? 'text'}
         value={props.profile[name] ?? ''}

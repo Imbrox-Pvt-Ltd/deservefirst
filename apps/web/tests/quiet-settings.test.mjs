@@ -60,6 +60,6 @@ test('a domain is not asked for, and no address is made up, where that is not se
   leave = await mount(element(DomainSettings, { handle: 'shop', domains: [domain], platformHost: 'shop.test', setUp: false }));
   assert.match(text(), /domains\.error\.notSetUp/);
   assert.equal(all('TextField').length, 0);
-  assert.equal(all('Button', (props) => props.children === 'domains.connect').length, 0);
+  assert.equal(all('SettingsCard')[0].actions, undefined);
   assert.doesNotMatch(text(), /203\.0\.113/);
 });

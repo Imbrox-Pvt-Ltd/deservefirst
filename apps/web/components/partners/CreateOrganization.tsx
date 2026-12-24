@@ -172,7 +172,7 @@ export function CreateOrganization({
           })}
         >
           <BlockStack gap="400">
-            <LocationFields profile={profile} countries={countries} problem={problem} onChange={change} />
+            <LocationFields size="large" profile={profile} countries={countries} problem={problem} onChange={change} />
             {foot('focus', <Button submit variant="primary">{t('createOrg.next')}</Button>)}
           </BlockStack>
         </form>
@@ -191,6 +191,7 @@ export function CreateOrganization({
           ) : null}
 
           <TextField
+            size="large"
             label={t('createOrg.businessName')}
             value={name}
             autoFocus
@@ -203,7 +204,7 @@ export function CreateOrganization({
             }}
             helpText={t('createOrg.businessName.help', { brand: BRAND })}
           />
-          <ContactFields profile={profile} problem={problem} onChange={change} />
+          <ContactFields size="large" profile={profile} problem={problem} onChange={change} />
 
           {/* The button waits for it: this is agreed to, not implied by pressing. */}
           <Checkbox label={t('createOrg.agree', { brand: BRAND })} checked={agreed} onChange={setAgreed} />
