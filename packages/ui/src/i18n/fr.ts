@@ -4308,6 +4308,15 @@ export const FR: Catalogue = {
   'cms.outOfDate.title': 'Enregistré, mais le reste de cet écran n’est peut-être pas à jour',
   'cms.save.unreachable':
     'Le serveur est injoignable : l’enregistrement n’a peut-être pas eu lieu. Tout ce que vous avez saisi est encore là.',
+  'cms.saved.page': 'Page enregistrée',
+  'cms.duplicated.page': 'Page dupliquée',
+  'cms.deleted.page': 'Page supprimée',
+  'redirect.saved': 'Redirection enregistrée',
+  'redirect.deleted.one': 'Redirection supprimée',
+  'redirect.deleted.many': 'Redirections supprimées',
+  'menu.deleted': 'Menu supprimé',
+  'messages.deleted': 'Message supprimé',
+  'subscribers.deleted': 'Abonné retiré',
   'cms.create.notKnown':
     'Le serveur n’a pas répondu : on ne sait pas si la création a eu lieu. Regardez la liste dans un autre onglet avant de réessayer, sinon il pourrait y en avoir deux. Tout ce que vous avez saisi est encore là.',
   'cms.save.unreadable':

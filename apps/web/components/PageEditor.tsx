@@ -17,7 +17,7 @@ import { useState, useTransition } from 'react';
 
 import { instantFromStoreTime, storefrontPaths, storePaths, wouldShowNothing } from '@deservefirst/contracts';
 import {
-  Badge, BlockStack, Card, Layout, Page, RichTextEditor, TextField, useTranslate,
+  Badge, BlockStack, Card, Layout, Page, RichTextEditor, TextField, toast, useTranslate,
 } from '@deservefirst/ui';
 
 import { readPageTranslations } from '../app/actions/content';
@@ -214,6 +214,7 @@ export function PageEditor({
 
       setRemoved(result.data.removedFromBody ?? []);
       own.saved(result.data.id);
+      toast(t('cms.saved.page'));
       settle(formOf(result.data, form.listing, clock.timeZone));
       contentWasEdited();
       // Still pending until the saved page's own screen is there, so nothing is typed into this one.
@@ -230,6 +231,7 @@ export function PageEditor({
         const result = await attempt(() => duplicatePage(record!.id), true);
         if (!result.ok || !result.data) return setRefusal({ ...result, again: duplicate });
         contentWasEdited();
+        toast(t('cms.duplicated.page'));
         router.push(storePaths.page(handle, result.data.id));
       }),
     );
@@ -437,6 +439,7 @@ export function PageEditor({
         run={() => deletePage(record!.id)}
         onClose={() => setDeleting(false)}
         onDone={() => {
+          toast(t('cms.deleted.page'));
           router.push(storePaths.pages(handle));
         }}
       />

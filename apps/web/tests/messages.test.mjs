@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, test } from 'node:test';
 
-import { act, all, api, asked, element, mount, navigations, one, refuse, source, text } from './mount.mjs';
+import { act, all, api, asked, element, mount, navigations, one, refuse, source, text, toasts } from './mount.mjs';
 
 const { MessageDetail } = source('components/MessageDetail.tsx');
 const { messageStart, messageTime, replyLink } = source('lib/messages.ts');
@@ -71,6 +71,7 @@ test('a subscriber is an address to remove, with nothing to read or answer', asy
   await act(() => press('subscribers.action.delete'));
   await act(() => one('Modal', (props) => props.open).primaryAction.onAction());
   assert.equal(navigations.at(-1), 'push /store/journal/messages?savedViewId=subscribers');
+  assert.equal(toasts.at(-1), 'subscribers.deleted');
 });
 
 test('somebody who may only read is offered no way to delete', async () => {

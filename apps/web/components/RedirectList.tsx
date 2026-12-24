@@ -26,12 +26,12 @@ import {
   EmptyState,
   IndexFilters,
   IndexTable,
-  InlineStack,
   Modal,
   Page,
   Pagination,
   Text,
   TextField,
+  toast,
   useIndexResourceState,
   useOwnViews,
   useTranslate,
@@ -236,17 +236,19 @@ export function RedirectList({
       const result = draft.id
         ? await updateRedirect(handle, draft.id, { ...input, seen: draft.seen ?? input })
         : await createRedirect(handle, input);
-      if (result.ok) setDraft(null);
       // In the dialog, beside the fields that have to change.
-      else setDraftError(explain(result));
+      if (!result.ok) return setDraftError(explain(result));
+      setDraft(null);
+      toast(t('redirect.saved'));
     });
 
   const remove = () =>
     startTransition(async () => {
       const result = await deleteRedirects(handle, removing ?? []);
       setRemoving(null);
-      if (result.ok) selection.clearSelection();
-      else setError(explain(result));
+      if (!result.ok) return setError(explain(result));
+      selection.clearSelection();
+      toast(t(`redirect.deleted.${removing?.length === 1 ? 'one' : 'many'}`));
     });
 
   const automatic = redirects.filter((redirect) => redirect.createdBySystem).length;
@@ -420,17 +422,17 @@ export function RedirectList({
                           */}
                         {/^https?:/i.test(redirect.target) ? (
                           // Said in words: a visitor leaves the store here.
-                          <InlineStack>
+                          <span>
                             <Badge tone="info">{t('redirect.badge.external')}</Badge>
-                          </InlineStack>
+                          </span>
                         ) : null}
                         {brokenById.has(redirect.id) ? (
-                          <InlineStack gap="100" blockAlign="center">
-                            <Badge tone="warning">{t('redirect.badge.targetMissing')}</Badge>
+                          <span>
+                            <Badge tone="warning">{t('redirect.badge.targetMissing')}</Badge>{' '}
                             <Text as="span" tone="subdued" variant="bodySm">
                               {t(brokenById.get(redirect.id) as string)}
                             </Text>
-                          </InlineStack>
+                          </span>
                         ) : null}
                       </BlockStack>
                     </IndexTable.Cell>

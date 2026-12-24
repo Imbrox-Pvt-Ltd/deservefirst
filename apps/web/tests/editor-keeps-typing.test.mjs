@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
 import { entry, props as entryProps } from './entry-form.mjs';
-import { act, all, api, asked, element, mount, navigations, one, refuse, source, tooMany } from './mount.mjs';
+import { act, all, api, asked, element, mount, navigations, one, refuse, source, toasts, tooMany } from './mount.mjs';
 
 const entryWords = { ...entry, values: { name: 'Before' } };
 const clock = { timeZone: 'Asia/Kolkata', locale: 'en' };
@@ -130,6 +130,7 @@ for (const kind of ['post', 'page', 'entry']) {
     await type('Saved');
     await save();
     assert.ok(said().includes('cms.outOfDate.title'), said());
+    if (kind === 'page') assert.equal(toasts.at(-1), 'cms.saved.page');
     await type('Typed since');
     assert.equal(title().value, 'Typed since');
 

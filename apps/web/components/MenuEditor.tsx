@@ -209,6 +209,7 @@ export function MenuEditor({
       }
       // The menu is gone, so there is nothing left to lose by leaving.
       setDraft(draftOf(stored));
+      toast(t('menu.deleted'));
       router.push(storePaths.menus(handle));
     });
 

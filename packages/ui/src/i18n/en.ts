@@ -4501,6 +4501,15 @@ export const EN: Catalogue = {
   'cms.outOfDate.title': 'Saved, but the rest of this screen may be out of date',
   'cms.save.unreachable':
     'The server could not be reached, so this may not have been saved. Everything you typed is still here.',
+  'cms.saved.page': 'Page saved',
+  'cms.duplicated.page': 'Page duplicated',
+  'cms.deleted.page': 'Page deleted',
+  'redirect.saved': 'URL redirect saved',
+  'redirect.deleted.one': 'URL redirect deleted',
+  'redirect.deleted.many': 'URL redirects deleted',
+  'menu.deleted': 'Menu deleted',
+  'messages.deleted': 'Message deleted',
+  'subscribers.deleted': 'Subscriber removed',
   'cms.create.notKnown':
     'The server did not answer, so it is not known whether this was created. Look in the list in another tab before you try again, or there may be two. Everything you typed is still here.',
   'cms.save.unreadable':

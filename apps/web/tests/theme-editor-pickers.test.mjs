@@ -227,7 +227,7 @@ test('a picture is chosen from Files, edited, changed and taken away', async () 
   assert.match(text(), /themes\.picker\.nothing/);
   assert.equal(all('TextField').length, 0, 'no address has to be typed');
   await press('themes.file.image.choose');
-  assert.match(asked.find(({ path }) => path.startsWith('/files/library')).path, /kind=image/);
+  assert.match(asked.find(({ path }) => path.startsWith('/files/library')).path, /only=image/);
   await act(() => pressed(/sea\.jpg/).onClick());
   await act(() => one('Modal').primaryAction.onAction());
   assert.deepEqual(sent.splice(0), [['x', PICTURE.url]]);
@@ -288,6 +288,6 @@ test('a video is chosen from the videos in Files, and somebody who may not chang
   assert.match(text(), /sea\.mp4/);
   assert.equal(all('Button', ({ children }) => children === 'themes.file.edit').length, 0);
   await press('themes.file.video.change');
-  assert.match(asked.find(({ path }) => path.startsWith('/files/library')).path, /kind=video/);
+  assert.match(asked.find(({ path }) => path.startsWith('/files/library')).path, /only=video/);
   await leave();
 });

@@ -11,7 +11,7 @@
  */
 
 import {
-  Badge, Banner, BlockStack, Card, enumLabel, Modal, Page, Text, useTranslate,
+  Badge, Banner, BlockStack, Card, enumLabel, Modal, Page, Text, toast, useTranslate,
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
@@ -148,7 +148,10 @@ export function MessageDetail({
           content: t(subscriber ? 'subscribers.action.delete' : 'messages.action.delete'),
           loading: pending,
           disabled: pending,
-          onAction: () => run(() => deleteMessage(handle, message.id), () => router.push(list)),
+          onAction: () => run(() => deleteMessage(handle, message.id), () => {
+            toast(t(subscriber ? 'subscribers.deleted' : 'messages.deleted'));
+            router.push(list);
+          }),
         }}
       >
         <Text as="p">{t(subscriber ? 'subscribers.delete.body' : 'messages.delete.body')}</Text>
