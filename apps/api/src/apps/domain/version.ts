@@ -41,6 +41,10 @@ export interface AppVersion {
   readonly webhookApiVersion: string;
   readonly createdAt: Date;
   readonly releasedAt: Date | null;
+  /** What the app is called from this release on. Null for the ones made before this was kept. */
+  readonly appName?: string | null;
+  readonly createdBy?: string | null;
+  readonly releasedBy?: string | null;
 }
 
 /**
@@ -56,19 +60,20 @@ export function assertEditable(version: AppVersion): void {
     throw new AppRuleError(
       'status',
       'a released version cannot be changed — create a new one instead',
+      'app.error.released',
     );
   }
 }
 
 export function assertReleasable(version: AppVersion, declaredScopes: readonly string[]): void {
   if (version.status === 'released') {
-    throw new AppRuleError('status', 'this version has already been released');
+    throw new AppRuleError('status', 'this version has already been released', 'app.error.released');
   }
   if (version.name.trim().length === 0) {
-    throw new AppRuleError('name', 'a release needs a name');
+    throw new AppRuleError('name', 'a release needs a name', 'app.error.versionName');
   }
   if (version.redirectUris.length === 0) {
-    throw new AppRuleError('redirectUris', 'a release needs at least one redirect URL');
+    throw new AppRuleError('redirectUris', 'a release needs at least one redirect URL', 'app.error.redirectNeeded');
   }
 
   // The version cannot ask for something the app itself has not registered.

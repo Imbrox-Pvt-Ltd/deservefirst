@@ -21,6 +21,7 @@ import {
   AppRuleError,
   CODE_TTL_SECONDS,
   OAuthError,
+  assertAppUrlValid,
   assertAppValid,
   assertChallengeValid,
   assertInstallTransition,
@@ -115,6 +116,20 @@ export interface AppServicePorts {
 /** The events an app is told about, whether or not it asked. */
 export const APP_LIFECYCLE_EVENTS = ['apps.app.uninstalled', 'apps.scopes.updated'] as const;
 
+/** Not yours, or not there: one answer, so nobody finds out which app ids exist. */
+export class AppNotFoundError extends Error {
+  readonly status = 404;
+  readonly code = 'not_found';
+  readonly reason = 'app.error.notFound';
+  constructor() {
+    super('No such app.');
+    this.name = 'AppNotFoundError';
+  }
+}
+
+const changedMeanwhile = () =>
+  new AppRuleError('version', 'this app changed since you loaded it — reload and retry', 'app.error.changed');
+
 /** 256 bits, url-safe. Long enough that guessing is not a strategy. */
 function secret(): string {
   return randomBytes(32).toString('base64url');
@@ -177,16 +192,20 @@ export class AppService {
       requestedScopes: [...input.requestedScopes],
       clientId: randomUUID(),
       clientSecretHash: digestOf(clientSecret),
+      clientSecretAt: this.now(),
+      // Said outright, it is chosen; left out, the screen asks.
+      distributionChosenAt: input.distribution ? this.now() : null,
       webhookUrl: input.webhookUrl ?? null,
       webhookSecret,
       suspendedReason: null,
       version: 1,
     };
     assertAppValid(app);
+    assertAppUrlValid(app.appUrl);
     this.assertWebhookUrl(app.webhookUrl);
 
     await this.ports.apps.insertApp(app);
-    // Both returned exactly once. There is no endpoint that shows either again.
+    // Both returned exactly once. A lost client secret is replaced, never read.
     return { app, clientSecret, webhookSecret };
   }
 
@@ -197,6 +216,46 @@ export class AppService {
     if (hash || username || password) {
       throw new AppRuleError('webhookUrl', 'must not contain a fragment or credentials');
     }
+  }
+
+  /** The app, for whoever builds it. Somebody else's app and none at all are one answer. */
+  async owned(appId: string, partnerId: string): Promise<App> {
+    const app = await this.ports.apps.findApp(appId);
+    if (!app || app.partnerId !== partnerId) throw new AppNotFoundError();
+    return app;
+  }
+
+  /**
+   * A new client secret, returned here and nowhere else. The old one stops at
+   * once; stores keep the app, and the tokens it holds go on working.
+   */
+  async rotateSecret(appId: string, partnerId: string, version: number): Promise<{ clientSecret: string; at: Date }> {
+    const app = await this.owned(appId, partnerId);
+    const clientSecret = secret();
+    const at = this.now();
+    if (!(await this.ports.apps.replaceSecret(app.id, version, digestOf(clientSecret), at))) throw changedMeanwhile();
+    await this.ports.publish({ type: 'apps.app.secret-rotated', payload: { appId: app.id } });
+    return { clientSecret, at };
+  }
+
+  /** How merchants get the app. Chosen once: they were told, and links were handed out. */
+  async chooseDistribution(
+    appId: string,
+    partnerId: string,
+    input: { method: App['distribution']; version: number },
+  ): Promise<App> {
+    const app = await this.owned(appId, partnerId);
+    if (input.method !== 'public' && input.method !== 'custom') {
+      throw new AppRuleError('method', 'must be public or custom', 'app.error.distribution');
+    }
+    if (app.distributionChosenAt) {
+      throw new AppRuleError('method', 'was chosen already', 'app.error.distributionChosen');
+    }
+    const next: App = {
+      ...app, distribution: input.method, distributionChosenAt: this.now(), version: input.version,
+    };
+    if (!(await this.ports.apps.updateApp(next))) throw changedMeanwhile();
+    return { ...next, version: next.version + 1 };
   }
 
   async appsForPartner(partnerId: string): Promise<readonly App[]> {
@@ -222,6 +281,11 @@ export class AppService {
     if (!current || current.partnerId !== partnerId) {
       throw new AppRuleError('appId', 'is not an app you own');
     }
+    // An operator stops an app, and only an operator starts it again.
+    if (changes.status !== undefined && changes.status !== current.status
+      && (current.status === 'suspended' || changes.status === 'suspended')) {
+      throw new AppRuleError('status', 'is for the platform to change', 'app.error.suspended');
+    }
 
     const next: App = {
       ...current,
@@ -236,6 +300,7 @@ export class AppService {
       version: changes.version,
     };
     assertAppValid(next);
+    if (changes.appUrl !== undefined) assertAppUrlValid(next.appUrl);
     if (changes.webhookUrl !== undefined) this.assertWebhookUrl(next.webhookUrl);
 
     if (next.status === 'published' && current.status !== 'published') {
@@ -250,9 +315,9 @@ export class AppService {
       );
     }
 
-    if (!(await this.ports.apps.updateApp(next))) {
-      throw new AppRuleError('version', 'this app changed since you loaded it — reload and retry');
-    }
+    // Publishing settles it: from here merchants have been told.
+    const chosenAt = next.distributionChosenAt ?? (next.status === 'published' ? this.now() : null);
+    if (!(await this.ports.apps.updateApp({ ...next, distributionChosenAt: chosenAt }))) throw changedMeanwhile();
     return { ...next, version: next.version + 1 };
   }
 

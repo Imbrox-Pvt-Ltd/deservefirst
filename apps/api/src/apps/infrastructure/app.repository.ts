@@ -46,6 +46,8 @@ interface AppRow extends Record<string, unknown> {
   requested_scopes: unknown;
   client_id: string;
   client_secret_hash: string;
+  client_secret_at: Date | null;
+  distribution_chosen_at: Date | null;
   webhook_url: string | null;
   webhook_secret: string | null;
   suspended_reason: string | null;
@@ -115,6 +117,9 @@ function versionColumns(version: AppVersion): Record<string, string | Date | nul
     app_url: version.appUrl,
     webhook_api_version: version.webhookApiVersion,
     released_at: version.releasedAt,
+    app_name: version.appName ?? null,
+    created_by: version.createdBy ?? null,
+    released_by: version.releasedBy ?? null,
   };
 }
 
@@ -131,6 +136,8 @@ function toApp(row: AppRow): App {
     requestedScopes: toList(row.requested_scopes),
     clientId: row.client_id,
     clientSecretHash: row.client_secret_hash,
+    clientSecretAt: row.client_secret_at ?? null,
+    distributionChosenAt: row.distribution_chosen_at ?? null,
     webhookUrl: row.webhook_url,
     webhookSecret: row.webhook_secret,
     suspendedReason: row.suspended_reason,
@@ -250,6 +257,8 @@ export class SqlAppRepository {
         requested_scopes: JSON.stringify(app.requestedScopes),
         client_id: app.clientId,
         client_secret_hash: app.clientSecretHash,
+        client_secret_at: app.clientSecretAt ?? null,
+        distribution_chosen_at: app.distributionChosenAt ?? null,
         webhook_url: app.webhookUrl,
         webhook_secret: app.webhookSecret,
         suspended_reason: app.suspendedReason,
@@ -263,13 +272,45 @@ export class SqlAppRepository {
    * nothing and `false` says so.
    */
   async updateApp(app: App): Promise<boolean> {
-    const affected = await this.table('apps')
+    return this.writeApp(this.query, app);
+  }
+
+  /**
+   * A release: the version is frozen and the app takes its name and addresses,
+   * both or neither. Says which of the two somebody else was quicker with.
+   */
+  async release(app: App, version: AppVersion): Promise<'done' | 'app' | 'version'> {
+    const lost = { app: new Error('app'), version: new Error('version') };
+    try {
+      await this.query.transaction(async (tx) => {
+        if (!(await this.writeApp(tx, app))) throw lost.app;
+        if (!(await this.writeUnreleased(tx, version))) throw lost.version;
+      });
+      return 'done';
+    } catch (error) {
+      if (error === lost.app) return 'app';
+      if (error === lost.version) return 'version';
+      throw error;
+    }
+  }
+
+  /** A new secret in place of the old one, which stops at once. False when the app changed meanwhile. */
+  async replaceSecret(id: string, version: number, hash: string, at: Date): Promise<boolean> {
+    const changed = await this.table('apps')
+      .where('id', id).where('version', version).whereNull('deleted_at')
+      .update({ client_secret_hash: hash, client_secret_at: at, version: add(col('version'), 1) });
+    return changed > 0;
+  }
+
+  private async writeApp(query: Query, app: App): Promise<boolean> {
+    const affected = await query.table('apps', { scope: 'none' })
       .where('id', app.id)
       .where('version', app.version)
       .update({
         name: app.name,
         status: app.status,
         distribution: app.distribution,
+        distribution_chosen_at: app.distributionChosenAt ?? null,
         app_url: app.appUrl,
         redirect_uris: JSON.stringify(app.redirectUris),
         requested_scopes: JSON.stringify(app.requestedScopes),
@@ -314,6 +355,13 @@ export class SqlAppRepository {
       .whereNull('deleted_at')
       .get();
     return rows.map((row) => String(row.store_id));
+  }
+
+  /** Which apps one store has. */
+  async appsInstalledOn(storeId: StoreId): Promise<readonly string[]> {
+    const rows = await this.table<{ app_id: string }>('app_installations')
+      .distinct().select('app_id').where('store_id', storeId).whereNull('deleted_at').get();
+    return rows.map((row) => String(row.app_id));
   }
 
   /** Everything installed on one store, with each app's name for the screen. */
@@ -557,6 +605,9 @@ export class SqlAppRepository {
       webhookApiVersion: String(row.webhook_api_version),
       createdAt: row.created_at as Date,
       releasedAt: (row.released_at as Date | null) ?? null,
+      appName: (row.app_name as string | null) ?? null,
+      createdBy: (row.created_by as string | null) ?? null,
+      releasedBy: (row.released_by as string | null) ?? null,
     };
   }
 
@@ -568,7 +619,11 @@ export class SqlAppRepository {
 
   /** Not a released one: a version released meanwhile is what merchants consented to, and stays. */
   async saveUnreleased(version: AppVersion): Promise<boolean> {
-    const changed = await this.table('app_versions')
+    return this.writeUnreleased(this.query, version);
+  }
+
+  private async writeUnreleased(query: Query, version: AppVersion): Promise<boolean> {
+    const changed = await query.table('app_versions', { scope: 'none' })
       .where('id', version.id)
       .where('status', '<>', 'released')
       .update(versionColumns(version));

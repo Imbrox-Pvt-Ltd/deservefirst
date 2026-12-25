@@ -47,6 +47,9 @@ export class AppRuleError extends Error {
   constructor(
     readonly field: string,
     detail: string,
+    /** The catalogue key a screen says it with, and its values. */
+    readonly reason?: string,
+    readonly params?: Readonly<Record<string, string>>,
   ) {
     super(`${field}: ${detail}`);
     this.name = 'AppRuleError';
@@ -90,6 +93,9 @@ export interface App {
   readonly requestedScopes: readonly string[];
   readonly clientId: string;
   readonly clientSecretHash: string;
+  readonly clientSecretAt?: Date | null;
+  /** When somebody chose how merchants get this app. Null: `distribution` is only the default. */
+  readonly distributionChosenAt?: Date | null;
   /**
    * Where lifecycle events are sent. Optional — an app that does no background
    * work does not need one.
@@ -186,18 +192,19 @@ export const ONLINE_TOKEN_TTL_SECONDS = 86_400;
 const HANDLE = /^[a-z][a-z0-9-]{1,48}[a-z0-9]$/;
 
 export function assertAppValid(app: App): void {
-  if (app.name.trim().length === 0) throw new AppRuleError('name', 'is required');
+  if (app.name.trim().length === 0) throw new AppRuleError('name', 'is required', 'app.error.nameNeeded');
+  if (app.name.length > 255) throw new AppRuleError('name', 'is too long', 'app.error.tooLong');
   if (!HANDLE.test(app.handle)) {
     throw new AppRuleError('handle', 'must be lowercase letters, digits and hyphens');
   }
 
   if (app.redirectUris.length === 0) {
-    throw new AppRuleError('redirectUris', 'at least one redirect URL is required');
+    throw new AppRuleError('redirectUris', 'at least one redirect URL is required', 'app.error.redirectNeeded');
   }
   for (const uri of app.redirectUris) assertRedirectUriValid(uri);
 
   if (new Set(app.redirectUris).size !== app.redirectUris.length) {
-    throw new AppRuleError('redirectUris', 'the same redirect URL is listed twice');
+    throw new AppRuleError('redirectUris', 'the same redirect URL is listed twice', 'app.error.redirectTwice');
   }
 }
 
@@ -206,19 +213,29 @@ export function assertRedirectUriValid(uri: string): void {
   try {
     parsed = new URL(uri);
   } catch {
-    throw new AppRuleError('redirectUris', `"${uri}" is not an absolute URL`);
+    throw new AppRuleError('redirectUris', `"${uri}" is not an absolute URL`, 'app.error.redirect', { url: uri });
   }
 
   if (parsed.protocol !== 'https:' && !isLoopback(parsed.hostname)) {
-    throw new AppRuleError('redirectUris', `"${uri}" must use https`);
+    throw new AppRuleError('redirectUris', `"${uri}" must use https`, 'app.error.redirect', { url: uri });
   }
   if (parsed.hash.length > 0) {
     // A fragment never reaches the server, so it cannot be part of a match, and
     // allowing it invites a registration that looks stricter than it is.
-    throw new AppRuleError('redirectUris', `"${uri}" must not contain a fragment`);
+    throw new AppRuleError('redirectUris', `"${uri}" must not contain a fragment`, 'app.error.redirect', { url: uri });
   }
   if (parsed.username.length > 0 || parsed.password.length > 0) {
-    throw new AppRuleError('redirectUris', `"${uri}" must not contain credentials`);
+    throw new AppRuleError('redirectUris', `"${uri}" must not contain credentials`, 'app.error.redirect', { url: uri });
+  }
+}
+
+/** The address an app opens at: a web page, nothing a browser would run. */
+export function assertAppUrlValid(url: string | null): void {
+  if (url === null) return;
+  const parsed = URL.canParse(url) ? new URL(url) : null;
+  const web = parsed?.protocol === 'https:' || (parsed?.protocol === 'http:' && isLoopback(parsed.hostname));
+  if (!parsed || !web || parsed.username || parsed.password || url.length > 255) {
+    throw new AppRuleError('appUrl', 'must be an https address', 'app.error.appUrl');
   }
 }
 
@@ -374,6 +391,8 @@ export function assertPublishable(
     throw new AppRuleError(
       'requestedScopes',
       `${blocked.join(', ')} ${blocked.length === 1 ? 'needs' : 'need'} platform approval before this app can be published`,
+      'app.error.needsApproval',
+      { scopes: blocked.join(', ') },
     );
   }
 }
