@@ -49,17 +49,17 @@ const until = async (what, found) => {
 };
 
 /**
- * Waits until this many requests stand at the row the test holds. They get it
- * in the order they came to it.
+ * Waits until this many requests stand at the row the test holds, or at one the
+ * first of them holds meanwhile. They get it in the order they came to it.
  *
- * Read from the list of statements under way. Only a write to that very row
+ * Read from the list of statements under way. Only a write to such a row
  * counts: while it is held none can finish, so one that is there waits. Any
  * other statement may just be slow, and a request still on its way to the row
  * would be taken for the first there. The databases' own lists of waiting
  * transactions will not do: MariaDB shows an old one for as long as anybody on
  * the server keeps asking.
  */
-const waitFor = async (what, number, [table, id]) => {
+const waitFor = async (what, number, ...held) => {
   const name = new URL(api.database).pathname.slice(1);
   let earlier = [];
   await until(what, async () => {
@@ -68,7 +68,8 @@ const waitFor = async (what, number, [table, id]) => {
        WHERE DB = ? AND COMMAND IN ('Query', 'Execute') AND ID <> CONNECTION_ID()`,
       [name],
     ))
-      .filter(({ statement }) => statement?.startsWith(`UPDATE \`${table}\``) && statement.includes(`'${id}'`))
+      .filter(({ statement }) => held.some(([table, id]) =>
+        statement?.startsWith(`UPDATE \`${table}\``) && statement.includes(`'${id}'`)))
       .map((row) => `${row.id} ${row.statement}`);
     const still = now.filter((one) => earlier.includes(one));
     earlier = now;
@@ -516,7 +517,8 @@ describe('a write that gives access, while "keep" is answered', { concurrency: f
       const first = accept(tokens[0], OURS);
       await waitFor('the first link waits', 1, ['users', who.userId]);
       const second = accept(tokens[1], 'another-password-of-theirs');
-      await waitFor('the second link waits', 2, ['users', who.userId]);
+      // The first has both companies already and waits for the person, so the second waits for a company.
+      await waitFor('the second link waits', 2, ['users', who.userId], ['organizations', one.company], ['organizations', two.company]);
       await holder.query('ROLLBACK');
       answers = await Promise.all([first, second]);
     } finally {
