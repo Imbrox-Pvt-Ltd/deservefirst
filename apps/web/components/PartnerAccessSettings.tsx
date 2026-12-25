@@ -10,6 +10,7 @@
  * Layer: web.
  */
 
+import { settingsPaths } from '@deservefirst/contracts';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -20,6 +21,8 @@ import {
   Button,
   ButtonGroup,
   InlineStack,
+  Link,
+  Modal,
   SettingsCard,
   Text,
   TextField,
@@ -61,6 +64,7 @@ export function PartnerAccessSettings({ handle, access, canManage, grantable, ho
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useFormWork(setError);
   const [review, setReview] = useState<{ readonly id: string; readonly permissions: readonly string[] } | null>(null);
+  const [removing, setRemoving] = useState<PartnerAccessDto | null>(null);
   const t = useTranslate();
 
   const removable = access.filter((entry) => entry.status !== 'revoked' && !entry.partnerOwnsStore);
@@ -77,6 +81,7 @@ export function PartnerAccessSettings({ handle, access, canManage, grantable, ho
       }
       setReason('');
       setReview(null);
+      setRemoving(null);
       router.refresh();
     });
 
@@ -84,6 +89,14 @@ export function PartnerAccessSettings({ handle, access, canManage, grantable, ho
   const mayGive = (key: string) => offered.includes(key) && holding.includes(key);
   /** What they asked for or have, less what this reader cannot give. */
   const open = (entry: PartnerAccessDto) => setReview({ id: entry.id, permissions: entry.permissions.filter(mayGive) });
+
+  const end = (entry: PartnerAccessDto) =>
+    run(() => decidePartnerAccess(handle, entry.id, { grant: false, reason: reason.trim() || t('partnerAccess.removedByStore') }));
+  const failed = error ? (
+    <Banner tone="critical" title={t('partnerAccess.failed.title')}>
+      <Text as="p">{error}</Text>
+    </Banner>
+  ) : null;
 
   const said = (entry: PartnerAccessDto) => {
     if (entry.status === 'pending') return t('partnerAccess.asked');
@@ -97,11 +110,7 @@ export function PartnerAccessSettings({ handle, access, canManage, grantable, ho
 
   return (
     <BlockStack gap="400">
-      {error ? (
-        <Banner tone="critical" title={t('partnerAccess.failed.title')}>
-          <Text as="p">{error}</Text>
-        </Banner>
-      ) : null}
+      {removing ? null : failed}
 
       <SettingsCard title={t('partnerAccess.title')}>
         <BlockStack gap="400">
@@ -135,11 +144,15 @@ export function PartnerAccessSettings({ handle, access, canManage, grantable, ho
                     </InlineStack>
 
                     <Text as="span" tone="subdued" variant="bodySm">{said(entry)}</Text>
+                    {canManage && entry.readerWorksThere && !entry.createdByPartner ? (
+                      <Text as="span" tone="subdued" variant="bodySm">{t('partnerAccess.yourOwn')}</Text>
+                    ) : null}
+                    {entry.status === 'revoked' ? <PixelsLeft handle={handle} entry={entry} /> : null}
                   </BlockStack>
 
                   {canManage ? (
                     <ButtonGroup>
-                      {entry.createdByPartner ? null : entry.status === 'revoked' ? (
+                      {entry.createdByPartner || entry.readerWorksThere ? null : entry.status === 'revoked' ? (
                         <Button
                           disabled={pending}
                           accessibilityLabel={t('partnerAccess.askAgain.named', { name: entry.partnerName })}
@@ -162,14 +175,12 @@ export function PartnerAccessSettings({ handle, access, canManage, grantable, ho
                           variant="tertiary"
                           disabled={pending}
                           accessibilityLabel={t(entry.status === 'pending' ? 'partnerAccess.decline.named' : 'partnerAccess.remove.named', { name: entry.partnerName })}
-                          onClick={() =>
-                            run(() =>
-                              decidePartnerAccess(handle, entry.id, {
-                                grant: false,
-                                reason: reason.trim() || t('partnerAccess.removedByStore'),
-                              }),
-                            )
-                          }
+                          onClick={() => {
+                            setError(null);
+                            // A question that was never answered opened nothing: there is nothing to tell.
+                            if (entry.status === 'pending' && !entry.pixels?.length) end(entry);
+                            else setRemoving(entry);
+                          }}
                         >
                           {t(entry.status === 'pending' ? 'partnerAccess.decline' : 'partnerAccess.remove')}
                         </Button>
@@ -225,6 +236,46 @@ export function PartnerAccessSettings({ handle, access, canManage, grantable, ho
           ) : null}
         </BlockStack>
       </SettingsCard>
+
+      <Modal
+        open={removing !== null}
+        destructive
+        title={removing ? t('partnerAccess.remove.title', { name: removing.partnerName }) : ''}
+        onClose={() => { setRemoving(null); setError(null); }}
+        primaryAction={{
+          content: t(removing?.status === 'pending' ? 'partnerAccess.decline' : 'partnerAccess.remove'),
+          loading: pending,
+          disabled: pending,
+          onAction: () => { if (removing) end(removing); },
+        }}
+        secondaryAction={{ content: t('cms.cancel'), onAction: () => { setRemoving(null); setError(null); } }}
+      >
+        <BlockStack gap="300">
+          {failed}
+          <Text as="p">{t('partnerAccess.remove.body')}</Text>
+          {removing ? <PixelsLeft handle={handle} entry={removing} /> : null}
+        </BlockStack>
+      </Modal>
     </BlockStack>
+  );
+}
+
+/** Code of theirs that every visitor's browser goes on loading. */
+function PixelsLeft({ handle, entry }: { readonly handle: string; readonly entry: PartnerAccessDto }) {
+  const t = useTranslate();
+  if (!entry.pixels?.length) return null;
+  return (
+    <Banner tone="warning" title={t('partnerAccess.pixels', { name: entry.partnerName })}>
+      <Text as="p">{t('partnerAccess.pixels.body')}</Text>
+      <ul>
+        {entry.pixels.map((pixel) => (
+          <li key={pixel.id}>
+            <Link url={settingsPaths.customPixel(handle, pixel.id)}>{pixel.name}</Link>
+            {' · '}
+            {t(pixel.connected ? 'partnerAccess.pixels.on' : 'partnerAccess.pixels.off')}
+          </li>
+        ))}
+      </ul>
+    </Banner>
   );
 }

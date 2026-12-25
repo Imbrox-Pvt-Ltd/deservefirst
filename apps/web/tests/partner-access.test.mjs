@@ -168,7 +168,46 @@ test('an owner answers a partner with a list, no longer than their own rights', 
   await act(() => button('partnerAccess.askAgain')[0].onClick());
   assert.equal(asked[1].path, '/auth/partner-access/gone/ask-again');
   await act(() => button('partnerAccess.remove')[0].onClick());
+  assert.equal(asked.length, 2, 'asked first');
+  await act(() => all('Modal', (props) => props.open)[0].primaryAction.onAction());
   assert.deepEqual([asked[2].path, asked[2].body.grant], ['/auth/partner-access/old/decide', false]);
+});
+
+test('ending an access names the pixels that partner had a hand in', async () => {
+  const pixels = [{ id: 'px1', name: 'Stats', connected: true }, { id: 'px2', name: 'Old', connected: false }];
+  api(() => ({}));
+  const entry = link('one', { partnerName: 'North', confirmed: true, accessLevel: 'limited', pixels });
+  unmount = await mount(settings([entry]));
+  assert.equal(all('Link').length, 0);
+  await act(() => button('partnerAccess.remove')[0].onClick());
+  assert.deepEqual(all('Link').map((props) => [props.children, props.url]), [
+    ['Stats', '/store/shop/settings/customer_events/pixels/custom/px1'], ['Old', '/store/shop/settings/customer_events/pixels/custom/px2'],
+  ]);
+  await unmount();
+  // And afterwards, for whoever did not look then.
+  unmount = await mount(settings([{ ...entry, status: 'revoked' }]));
+  assert.equal(all('Link').length, 2);
+});
+
+test('whoever works for a partner can end its access, and give it none', async () => {
+  const theirs = { partnerName: 'Mine', readerWorksThere: true };
+  unmount = await mount(settings([link('a', { ...theirs, status: 'pending' }), link('b', { ...theirs, status: 'revoked' }), link('c', { ...theirs, confirmed: true })]));
+  assert.deepEqual(['review', 'change', 'askAgain', 'decline', 'remove'].map((key) => button(`partnerAccess.${key}`).length), [0, 0, 0, 1, 1]);
+  assert.match(text(), /partnerAccess\.yourOwn/);
+});
+
+test('removing somebody says which partners go with them, and which stay', async () => {
+  const { PartnersLetIn } = source('components/staff/PartnersLetIn.tsx');
+  const partner = (partnerName, storeId, ends) => ({ partnerId: partnerName, partnerName, storeId, storeName: storeId, ends });
+  const person = { userId: 'u', stores: [{ id: 'us' }, { id: 'in' }], partnersLetIn: [partner('North', 'us', true), partner('South', 'in', false)] };
+  for (const [props, titles] of [
+    [{}, ['staff.partners.end', 'staff.partners.stay']], [{ storeId: 'us' }, ['staff.partners.end']],
+    [{ storeId: 'in' }, ['staff.partners.stay']], [{ person: { ...person, partnersLetIn: [] } }, []],
+  ]) {
+    unmount = await mount(element(PartnersLetIn, { person, ...props }));
+    assert.deepEqual(all('Banner').map(({ title }) => title), titles);
+    await unmount();
+  }
 });
 
 test('whoever may not manage partners reads the list and answers nothing', async () => {

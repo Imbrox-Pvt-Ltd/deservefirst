@@ -30,6 +30,14 @@ export interface StaffPersonDto {
   readonly secondStep: boolean;
   /** Everything their roles let them do, where the reader can see it. */
   readonly permissions: readonly string[];
+  /** The partners they let into a store, and whether each goes with them. */
+  readonly partnersLetIn?: readonly {
+    readonly partnerId: string;
+    readonly partnerName: string;
+    readonly storeId: string;
+    readonly storeName: string;
+    readonly ends: boolean;
+  }[];
 }
 
 export interface GivenRoleDto extends RoleLabelDto {
