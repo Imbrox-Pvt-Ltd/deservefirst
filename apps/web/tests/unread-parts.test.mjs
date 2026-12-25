@@ -41,7 +41,7 @@ const kinds = {
   post: { route: 'content/articles/[id]', path: '/content/blog_posts/r1', keep: 'post:r1' },
   page: { route: 'pages/[id]', path: '/content/pages/r1', keep: 'page:r1' },
   blog: { route: 'content/blogs/[id]', path: '/content/blogs/r1', keep: 'blog:r1' },
-  entry: { route: 'content/metaobjects/[id]/entries/[entryId]', path: '/content/metaobjects/e', keep: 'entry:e' },
+  entry: { route: 'content/metaobjects/entries/[type]/[id]', path: '/content/metaobjects/e', keep: 'entry:e' },
 };
 const EDITORS = ['post', 'page', 'blog', 'entry'];
 
@@ -88,7 +88,7 @@ const show = async (screen) => {
 };
 const open = async (kind) => {
   const Page = source(`app/store/[handle]/${kinds[kind].route}/page.tsx`).default;
-  await show(await Page({ params: Promise.resolve({ handle: 'shop', id: kind === 'entry' ? 'd' : 'r1', entryId: 'e' }) }));
+  await show(await Page({ params: Promise.resolve({ handle: 'shop', id: kind === 'entry' ? 'e' : 'r1', type: 'd' }) }));
 };
 const title = () => one('TextField', ({ label }) => label.endsWith('field.title') || /Name/.test(label));
 const type = (value) => act(() => title().onChange(value));

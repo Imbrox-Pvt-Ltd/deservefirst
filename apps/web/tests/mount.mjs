@@ -101,6 +101,7 @@ export const window = Object.assign(new Emitter(), {
   location: { reload() {} },
   history: { state: null, go() {}, pushState() {}, replaceState() {} },
   getSelection: () => null,
+  matchMedia: () => ({ matches: false }),
 });
 document.defaultView = window;
 Object.assign(globalThis, { window, document, IS_REACT_ACT_ENVIRONMENT: true });

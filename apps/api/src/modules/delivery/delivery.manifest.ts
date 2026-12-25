@@ -27,9 +27,7 @@ export const deliveryManifest: ModuleManifest = {
   resources: [offlineShippingRateResource],
 
   routes: [
-    { path: '/store/:handle/settings/shipping-rates', screen: 'ListScreen', entity: 'OfflineShippingRate', permission: 'delivery.read' },
-    { path: '/store/:handle/settings/shipping-rates/new', screen: 'CreateScreen', entity: 'OfflineShippingRate', permission: 'delivery.write' },
-    { path: '/store/:handle/settings/shipping-rates/:id', screen: 'DetailScreen', entity: 'OfflineShippingRate', permission: 'delivery.read' },
+    { path: '/store/:handle/settings/shipping', screen: 'ListScreen', entity: 'OfflineShippingRate', permission: 'delivery.read' },
   ],
 
   navigation: [
@@ -42,7 +40,7 @@ export const deliveryManifest: ModuleManifest = {
       id: 'shipping-rates',
       label: 'Shipping and delivery',
       labelKey: 'nav.settings.shipping',
-      path: '/store/:handle/settings/shipping-rates',
+      path: '/store/:handle/settings/shipping',
       section: 'settings',
       position: 60,
       permission: 'delivery.read',

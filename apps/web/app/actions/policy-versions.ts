@@ -6,6 +6,7 @@
  * Layer: web/actions.
  */
 
+import { settingsPaths } from '@deservefirst/contracts';
 import { revalidatePath } from 'next/cache';
 
 import { ApiError, apiFetch } from '../../lib/api';
@@ -27,7 +28,7 @@ export async function restorePolicyVersion(handle: string, kind: string, id: str
       `/content/policies/${encodeURIComponent(kind)}/revisions/${encodeURIComponent(id)}/restore`,
       { method: 'POST', body: '{}' },
     );
-    revalidatePath(`/store/${handle}/settings/policies`);
+    revalidatePath(settingsPaths.policies(handle));
     return { ok: true, data };
   } catch (error) {
     if (!(error instanceof ApiError)) return { ok: false, reason: 'cms.save.unreachable' };

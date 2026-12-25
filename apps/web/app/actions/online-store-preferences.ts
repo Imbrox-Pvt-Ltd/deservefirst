@@ -6,6 +6,7 @@
  * Layer: web/actions.
  */
 
+import { storePaths } from '@deservefirst/contracts';
 import { revalidatePath } from 'next/cache';
 
 import { ApiError, apiFetch } from '../../lib/api';
@@ -30,7 +31,7 @@ export async function saveOnlineStorePreferences(
 ): Promise<PreferencesResult> {
   try {
     await apiFetch('/storefront/preferences', { method: 'PUT', body: JSON.stringify(input) });
-    revalidatePath(`/store/${handle}/preferences`);
+    revalidatePath(storePaths.preferences(handle));
     return { ok: true };
   } catch (error) {
     if (error instanceof ApiError) {

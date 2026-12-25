@@ -23,10 +23,10 @@ const list = async (more) => {
 };
 
 test('a content type opens its entries', async () => {
-  const { rowHref, onRowClick } = await list({ rowPart: 'entries' });
-  assert.equal(rowHref({ id: 'd' }), '/store/shop/content/metaobjects/d/entries');
-  onRowClick({ id: 'd' });
-  assert.deepEqual(navigations, ['push /store/shop/content/metaobjects/d/entries']);
+  const { rowHref, onRowClick } = await list({ rowsAt: { urlSegment: 'content/metaobjects/entries', field: 'type' } });
+  assert.equal(rowHref({ id: 'd', type: 'recipe' }), '/store/shop/content/metaobjects/entries/recipe');
+  onRowClick({ id: 'd', type: 'recipe' });
+  assert.deepEqual(navigations, ['push /store/shop/content/metaobjects/entries/recipe']);
 });
 
 test('any other list opens the record itself', async () => {

@@ -65,7 +65,7 @@ export function settingsEntry(
   const row = [...SETTINGS_NAV, ...SETTINGS_ORG_NAV].find(
     (entry) => !closed.has(entry.id) && (entry.modules?.some((id) => available.has(id)) ?? true),
   );
-  return row ? `${settingsPaths.root(handle)}/${row.id}` : null;
+  return row ? settingsPaths.section(handle, row.id) : null;
 }
 
 interface Owner {
@@ -109,7 +109,7 @@ function rowOwners(handle: string, path: readonly string[]): Owner[] {
   );
   const claims: { at: string; row: NavItem | SettingsNavRow }[] = [
     ...items.flatMap((item) => [item.path, ...(item.alsoAt ?? [])].map((at) => ({ at, row: item }))),
-    ...SETTINGS_NAV.map((row) => ({ at: `${settingsPaths.root(handle)}/${row.id}`, row })),
+    ...SETTINGS_NAV.map((row) => ({ at: settingsPaths.section(handle, row.id), row })),
   ];
   const root = segmentsOf(`/store/${handle}`).length;
   return claims.flatMap(({ at, row }) => {

@@ -55,11 +55,11 @@ export class SqlPageAddresses implements TypeAddresses, PageAddresses {
   }
 
   /** The types readers can open pages of, by name, for the admin's menu. */
-  async typesWithPages(storeId: string, limit: number): Promise<readonly { readonly id: string; readonly name: string }[]> {
+  async typesWithPages(storeId: string, limit: number): Promise<readonly { readonly id: string; readonly type: string; readonly name: string }[]> {
     const rows = await this.query
       .forStore(storeId)
       .table<Row>('metaobject_definitions')
-      .select('id', 'name')
+      .select('id', 'type', 'name')
       .where('has_pages', true)
       .whereNotNull('address')
       .whereCondition(or(isNull(col('on_storefront')), compare(col('on_storefront'), '=', true)))
@@ -68,7 +68,7 @@ export class SqlPageAddresses implements TypeAddresses, PageAddresses {
       .orderBy('id', 'ASC')
       .limit(limit)
       .get();
-    return rows.map(({ id, name }) => ({ id: String(id), name: String(name) }));
+    return rows.map(({ id, type, name }) => ({ id: String(id), type: String(type), name: String(name) }));
   }
 
   async typesStarting(prefix: string): Promise<ReadonlySet<string>> {

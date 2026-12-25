@@ -60,7 +60,7 @@ export const sameRole = (a: Written, b: Written): boolean =>
   a.description === b.description &&
   [...a.permissions].sort().join() === [...b.permissions].sort().join();
 
-/** `/settings/roles/new`, `/settings/roles/new/{copied}` or `/settings/roles/{id}`; undefined is no such role. */
+/** What follows `roles/`: `new`, `new/{copied}` or `{id}`; undefined is no such role. */
 export function roleAt(path: readonly string[], roles: readonly RoleRecord[]): RoleView | undefined {
   const find = (id: string | undefined) => roles.find((role) => role.id === id) ?? null;
   if (path[0] === 'new') return { role: null, copyOf: find(path[1]) };

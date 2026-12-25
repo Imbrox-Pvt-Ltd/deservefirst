@@ -10,6 +10,7 @@
  * Layer: web/actions.
  */
 
+import { settingsPaths } from '@deservefirst/contracts';
 import { revalidatePath } from 'next/cache';
 
 import { ApiError, apiFetch } from '../../lib/api';
@@ -49,7 +50,7 @@ export async function savePolicy(
       method: 'PATCH',
       body: JSON.stringify(patch),
     });
-    revalidatePath(`/store/${handle}/settings/policies`);
+    revalidatePath(settingsPaths.policies(handle));
     return { ok: true, data: response.data };
   } catch (error) {
     if (error instanceof ApiError) {
@@ -99,7 +100,7 @@ export async function savePolicyTranslations(
       `/content/policies/${kind}/translations`,
       { method: 'PATCH', body: JSON.stringify({ locale, values, revisions }) },
     );
-    revalidatePath(`/store/${handle}/settings/policies`);
+    revalidatePath(settingsPaths.policies(handle));
     return { ok: true, data: response.data };
   } catch (error) {
     if (error instanceof ApiError) {

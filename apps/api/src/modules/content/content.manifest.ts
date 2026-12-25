@@ -436,17 +436,17 @@ export const contentManifest: ModuleManifest = {
      * seventh kind would produce a record nothing could ever read. Writing the
      * body is the merchant's job; deciding the set is not.
      */
-    { path: '/store/:handle/settings/policies', screen: 'ListScreen', entity: 'Policy', permission: 'content.read' },
-    { path: '/store/:handle/settings/policies/:id', screen: 'DetailScreen', entity: 'Policy', permission: 'content.read' },
+    { path: '/store/:handle/settings/legal', screen: 'ListScreen', entity: 'Policy', permission: 'content.read' },
+    { path: '/store/:handle/settings/legal/:id', screen: 'DetailScreen', entity: 'Policy', permission: 'content.read' },
     // Metaobjects are browsed definition-first: a merchant thinks "edit an
-    // Author", not "edit entry 41". The definition id is therefore part of the
+    // Author", not "edit entry 41". The key of the type is therefore part of the
     // path rather than a filter on a flat entry list.
     { path: '/store/:handle/content/metaobjects', screen: 'ListScreen', entity: 'MetaobjectDefinition', permission: 'content.read' },
-    { path: '/store/:handle/content/metaobjects/new', screen: 'CreateScreen', entity: 'MetaobjectDefinition', permission: 'content.manage' },
-    { path: '/store/:handle/content/metaobjects/:id', screen: 'DetailScreen', entity: 'MetaobjectDefinition', permission: 'content.read' },
-    { path: '/store/:handle/content/metaobjects/:id/entries', screen: 'ListScreen', entity: 'MetaobjectEntry', permission: 'content.read' },
-    { path: '/store/:handle/content/metaobjects/:id/entries/new', screen: 'CreateScreen', entity: 'MetaobjectEntry', permission: 'content.manage' },
-    { path: '/store/:handle/content/metaobjects/:id/entries/:entryId', screen: 'DetailScreen', entity: 'MetaobjectEntry', permission: 'content.read' },
+    { path: '/store/:handle/settings/custom_data/metaobjects/create', screen: 'CreateScreen', entity: 'MetaobjectDefinition', permission: 'content.manage' },
+    { path: '/store/:handle/settings/custom_data/metaobjects/:type', screen: 'DetailScreen', entity: 'MetaobjectDefinition', permission: 'content.read' },
+    { path: '/store/:handle/content/metaobjects/entries/:type', screen: 'ListScreen', entity: 'MetaobjectEntry', permission: 'content.read' },
+    { path: '/store/:handle/content/metaobjects/entries/:type/new', screen: 'CreateScreen', entity: 'MetaobjectEntry', permission: 'content.manage' },
+    { path: '/store/:handle/content/metaobjects/entries/:type/:id', screen: 'DetailScreen', entity: 'MetaobjectEntry', permission: 'content.read' },
   ],
 
   /**

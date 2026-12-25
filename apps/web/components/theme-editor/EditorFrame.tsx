@@ -11,7 +11,7 @@ import { createContext, type ReactNode } from 'react';
 import { StreamedContent, TYPE, color } from '@deservefirst/ui';
 
 /** The address of the editor, in any store. */
-export const isThemeEditor = (pathname: string): boolean => /^\/store\/[^/]+\/themes\/editor\/?$/.test(pathname);
+export const isThemeEditor = (pathname: string): boolean => /^\/store\/[^/]+\/themes\/[^/]+\/editor\/?$/.test(pathname);
 
 interface Place {
   readonly brand: string;

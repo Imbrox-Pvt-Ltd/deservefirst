@@ -30,10 +30,10 @@ const button = (words) => all('Button', (props) => props.children === words);
 test('a partner opens the stores they can enter, by name, and no other', async () => {
   const stores = [link('mine', { createdByPartner: true }), link('client'), link('waiting', { status: 'pending' })];
   const { DeveloperStores } = source('components/DeveloperStores.tsx');
-  unmount = await mount(element(PartnerStores, { own: false, stores, open: ['mine'] }));
+  unmount = await mount(element(PartnerStores, { own: false, orgId: 'o1', stores, open: ['mine'] }));
   assert.equal(button('partnerStores.open').length, 1);
   await act(() => button('partnerStores.open')[0].onClick());
-  assert.equal(navigations.at(-1), 'push /enter/mine');
+  assert.equal(navigations.at(-1), 'push /dashboard/o1/stores/s-mine/login');
 
   assert.match(text(), /partnerStores\.status\.notUsable/);
   assert.match(text(), /partnerStores\.reach\.notUsable/);
@@ -51,7 +51,7 @@ test('a partner opens the stores they can enter, by name, and no other', async (
 
 test('a store of their own is theirs, whether or not this person can enter it', async () => {
   const stores = [link('ours', { createdByPartner: true })];
-  unmount = await mount(element(PartnerStores, { own: true, stores, open: [] }));
+  unmount = await mount(element(PartnerStores, { own: true, orgId: 'o1', stores, open: [] }));
   assert.match(text(), /partnerStores\.status\.active/);
   assert.match(text(), /partnerStores\.reach\.noSeat/);
   assert.equal(all('Button').length, 0);

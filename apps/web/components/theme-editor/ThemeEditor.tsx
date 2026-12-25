@@ -15,6 +15,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useContext, useState, useTransition } from 'react';
 
+import { storePaths } from '@deservefirst/contracts';
 import {
   Banner,
   BlockStack,
@@ -142,7 +143,7 @@ export function ThemeEditor(props: ThemeEditorProps) {
   }, []);
 
   const address = (query: { readonly template?: string; readonly resource?: string }) =>
-    `/store/${props.storeHandle}/themes/editor?${new URLSearchParams({ theme: props.themeId, ...query }).toString()}`;
+    `${storePaths.themeEditor(props.storeHandle, props.themeId)}?${new URLSearchParams(query).toString()}`;
 
   const go = async (query: Readonly<Record<string, string>>) => {
     await editor.settle();

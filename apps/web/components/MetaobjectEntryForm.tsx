@@ -247,7 +247,7 @@ export function MetaobjectEntryForm({
       contentWasEdited();
       toast(t('state.saved'));
       // Still pending until the saved entry's own screen is there, so nothing is typed into this one.
-      if (!record) return startTransition(() => router.replace(storePaths.metaobjectEntry(handle, definition.id, result.data!.id)));
+      if (!record) return startTransition(() => router.replace(storePaths.metaobjectEntry(handle, definition.type, result.data!.id)));
       const shows = saved.visibility.state === 'visible';
       if (!shows) after.dropLink();
       void after.refresh(record.id, shows && (!live || moved));
@@ -268,7 +268,7 @@ export function MetaobjectEntryForm({
       if (!result.ok || !result.data) return setRefusal(result);
       contentWasEdited();
       setBase(form);
-      startTransition(() => router.push(storePaths.metaobjectEntry(handle, definition.id, result.data!.id)));
+      startTransition(() => router.push(storePaths.metaobjectEntry(handle, definition.type, result.data!.id)));
     });
 
   const discard = () => {
@@ -283,7 +283,7 @@ export function MetaobjectEntryForm({
         const result = await attempt(() => duplicateEntry(record!.id, t('entryEditor.copy', { name: record!.displayName })));
         if (!result.ok || !result.data) return setRefusal({ ...result, again: duplicate });
         contentWasEdited();
-        router.push(storePaths.metaobjectEntry(handle, definition.id, result.data.id));
+        router.push(storePaths.metaobjectEntry(handle, definition.type, result.data.id));
       }),
     );
 
@@ -315,7 +315,7 @@ export function MetaobjectEntryForm({
 
   const translated = (name: string) => definition.fields.find(({ key }) => entryTranslationKey(key) === name);
   const link = after.shown.previewUrl;
-  const previewPath = record && `${storePaths.metaobjectEntry(handle, definition.id, record.id)}/preview`;
+  const previewPath = record && `${storePaths.metaobjectEntry(handle, definition.type, record.id)}/preview`;
 
   return (
     <Page
@@ -323,7 +323,7 @@ export function MetaobjectEntryForm({
       titleMetadata={
         record ? <Badge tone={live ? 'success' : 'info'}>{t(`metaobject.status.${entryStatusOf(base.visibility)}`)}</Badge> : undefined
       }
-      backAction={{ content: definition.name, url: storePaths.metaobjectEntries(handle, definition.id) }}
+      backAction={{ content: definition.name, url: storePaths.metaobjectEntries(handle, definition.type) }}
       secondaryActions={
         record && pages !== null
           ? [link
@@ -530,7 +530,7 @@ export function MetaobjectEntryForm({
           body={t('metaobject.entry.delete.body')}
           run={() => deleteEntry(record.id)}
           onClose={() => setDeleting(false)}
-          onDone={() => router.push(storePaths.metaobjectEntries(handle, definition.id))}
+          onDone={() => router.push(storePaths.metaobjectEntries(handle, definition.type))}
         />
       ) : null}
     </Page>

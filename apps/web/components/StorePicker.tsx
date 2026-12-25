@@ -21,10 +21,10 @@ export interface StoreOption {
   readonly name: string;
 }
 
-export function StorePicker({ stores, canCreate = false, notice = null }: {
+export function StorePicker({ stores, createUrl = null, notice = null }: {
   readonly stores: readonly StoreOption[];
   /** Only where it would not be refused. */
-  readonly canCreate?: boolean;
+  readonly createUrl?: string | null;
   /** What the person still has to do about their own account. */
   readonly notice?: ReactNode;
 }) {
@@ -46,8 +46,8 @@ export function StorePicker({ stores, canCreate = false, notice = null }: {
             ))}
           </SettingsRows>
         </div>
-        {canCreate ? (
-          <Button size="large" fullWidth url="/create-store">{t('stores.none.create')}</Button>
+        {createUrl ? (
+          <Button size="large" fullWidth url={createUrl}>{t('stores.none.create')}</Button>
         ) : null}
       </BlockStack>
     </AuthShell>

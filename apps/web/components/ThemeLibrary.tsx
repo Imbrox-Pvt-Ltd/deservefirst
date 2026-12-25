@@ -13,6 +13,7 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode } from 'react';
 
+import { storePaths } from '@deservefirst/contracts';
 import {
   Badge,
   Banner,
@@ -282,7 +283,7 @@ export function ThemeLibrary({ handle, themes, problems = [], storeUrl, audience
             )}
             <Button
               variant={isLive ? 'primary' : undefined}
-              url={`/store/${handle}/themes/editor?theme=${encodeURIComponent(theme.id)}`}
+              url={storePaths.themeEditor(handle, theme.id)}
             >
               {t('themes.library.edit')}
             </Button>

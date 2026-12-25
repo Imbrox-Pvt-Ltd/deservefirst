@@ -19,7 +19,7 @@ const PAGES = {
   'app/store/[handle]/content/articles/page.tsx': ['/content/views/blog_posts', '/content/blog_posts?', 'EntityList'],
   'app/store/[handle]/content/comments/page.tsx': ['/content/views/comments', '/content/comments?', 'ListScreen'],
   'app/store/[handle]/content/metaobjects/page.tsx': ['/content/views/metaobject-definitions', '/content/metaobject-definitions?', 'EntityList'],
-  'app/store/[handle]/content/metaobjects/[id]/entries/page.tsx': ['/content/views/entries/t1', '/content/metaobject-definitions/t1/entries?', 'EntityList'],
+  'app/store/[handle]/content/metaobjects/entries/[type]/page.tsx': ['/content/views/entries/t1', '/content/metaobject-definitions/t1/entries?', 'EntityList'],
 };
 
 let leave = async () => {};
@@ -28,6 +28,7 @@ afterEach(() => leave());
 const answers = ({ method, path }) => {
   if (path.includes('/views/')) return method === 'GET' ? { views: [own], max: 50 } : { ...own, id: 'v2', name: 'Copy' };
   if (path.startsWith('/auth/session')) return { userId: 'u1', storeId: 's1', locale: 'en', stores: [{ id: 's1', handle: 'shop', timeZone: 'UTC' }], permissions: ['content.read'] };
+  if (path.endsWith('/detail')) return { id: 't1', type: 't1', name: 'Recipe', fields: [], settings: {} };
   if (path.includes('/entries')) return { definition: { id: 't1', name: 'Recipe', fields: [], settings: {} }, entries: [], pageInfo: {} };
   if (path.startsWith('/content/field-lists')) return { ready: true, done: 0, total: 0, repeated: [], fields: [] };
   return [];
@@ -37,7 +38,7 @@ for (const [page, [views, rows]] of Object.entries(PAGES)) {
   test(`${views}: the own view is a tab, and its rows are asked for`, async () => {
     api(answers);
     const Page = source(page).default;
-    leave = await mount(await Page({ params: Promise.resolve({ handle: 'shop', id: 't1' }), searchParams: Promise.resolve({ savedViewId: 'v1' }) }));
+    leave = await mount(await Page({ params: Promise.resolve({ handle: 'shop', type: 't1' }), searchParams: Promise.resolve({ savedViewId: 'v1' }) }));
     assert.deepEqual(all('ErrorState'), []);
     const props = one('ListScreen');
     assert.deepEqual([props.views[0].shared, props.views.at(-1).id], [true, 'v1']);
@@ -69,10 +70,10 @@ for (const [page, [views, rows]] of Object.entries(PAGES)) {
 test('the order is part of a view of entries, and of no other list', async () => {
   const sorted = { ...own, sort: { field: 'displayName', direction: 'desc' } };
   api((call) => (call.path.includes('/views/') && call.method === 'GET' ? { views: [sorted] } : answers(call)));
-  const Page = source('app/store/[handle]/content/metaobjects/[id]/entries/page.tsx').default;
+  const Page = source('app/store/[handle]/content/metaobjects/entries/[type]/page.tsx').default;
   const orderAsked = async (search) => {
     asked.length = 0;
-    const drawn = await Page({ params: Promise.resolve({ handle: 'shop', id: 't1' }), searchParams: Promise.resolve(search) });
+    const drawn = await Page({ params: Promise.resolve({ handle: 'shop', type: 't1' }), searchParams: Promise.resolve(search) });
     const { path } = asked.find((call) => call.path.startsWith('/content/metaobject-definitions/t1/entries?'));
     return [new URLSearchParams(path.split('?')[1]).get('order'), drawn];
   };

@@ -474,9 +474,9 @@ export const canonicalContentUrls = {
   run(_sources, rootDir) {
     const violations = [];
 
-    let moves;
+    let moves, movedAddress;
     try {
-      ({ legacyStorePaths: moves } = require(join(rootDir, 'packages/contracts/dist/index.js')));
+      ({ MOVED_PATHS: moves, movedAddress } = require(join(rootDir, 'packages/contracts/dist/index.js')));
     } catch {
       // Contracts not built: the rules that need it cannot judge, and guessing
       // would report a violation that says more about the build than the code.
@@ -487,25 +487,28 @@ export const canonicalContentUrls = {
     const tree = readRouteTree(rootDir);
     if (!tree) return violations;
 
-    const storeNode = tree.children.get('store')?.children.get('[handle]');
-    if (!storeNode) return violations;
-
-    /** Walks `a/b/c` through the route tree, returning the node or null. */
-    const nodeAt = (path) => {
-      let node = storeNode;
-      for (const segment of path.split('/')) {
-        node = node?.children.get(segment);
-        if (!node) return null;
+    /**
+     * Whether a page serves a pattern. A named part needs a dynamic folder; a
+     * fixed one its own folder, or, for a present address, the catch-all that
+     * serves the sections of a screen.
+     */
+    const served = (pattern, { orCatchAll }) => {
+      let node = tree;
+      for (const part of pattern.split('/').filter((one) => one && one !== '*')) {
+        const next = part.startsWith(':')
+          ? [...node.children].find(([name]) => isDynamic(name))?.[1]
+          : node.children.get(part);
+        if (!next) return orCatchAll && [...node.children].some(([name, child]) => isCatchAll(name) && child.hasPage);
+        node = next;
       }
-      return node;
+      return node.hasPage;
     };
 
     for (const move of moves) {
-      const stale = nodeAt(move.from);
-      if (stale?.hasPage) {
+      if (served(move.from, { orCatchAll: false })) {
         violations.push(
           violation(
-            `apps/web/app/store/[handle]/${move.from}/page.tsx`,
+            `apps/web/app${move.from}/page.tsx`,
             1,
             'canonical-content-urls',
             `"${move.from}" moved to "${move.to}" but is a real route again — ` +
@@ -514,10 +517,10 @@ export const canonicalContentUrls = {
         );
       }
 
-      if (!nodeAt(move.to)?.hasPage) {
+      if (!served(move.to, { orCatchAll: true })) {
         violations.push(
           violation(
-            'packages/contracts/src/urls.ts',
+            'packages/contracts/src/moved-paths.ts',
             1,
             'canonical-content-urls',
             `"${move.to}" is declared canonical but no page serves it — ` +
@@ -529,44 +532,35 @@ export const canonicalContentUrls = {
 
     // The navigation must name the canonical paths, not the moved-from ones.
     for (const [path, source] of navigationPaths(rootDir)) {
-      const segment = path.split('/').filter(Boolean)[2];
-      const moved = moves.find((entry) => entry.from === segment);
+      const moved = movedAddress(path);
       if (moved) {
         violations.push(
-          violation(
-            source,
-            1,
-            'canonical-content-urls',
-            `navigation links to "${segment}", which moved to "${moved.to}"`,
-          ),
+          violation(source, 1, 'canonical-content-urls', `navigation links to "${path}", which moved to "${moved}"`),
         );
       }
     }
 
-    // Admin code must not still hardcode the moved segments. Redirect wiring
-    // and the legacy-path helper are allowed to name them — everything else
-    // must go through storePaths / the canonical routes (R10 half-migration).
-    const allowlisted = new Set([
-      'apps/web/lib/legacy-paths.ts',
-      'apps/web/middleware.ts',
-    ]);
-    const froms = moves.map((entry) => entry.from).join('|');
+    // Admin code must not still hardcode the moved segments: it goes through
+    // storePaths and its neighbours (R10 half-migration). A pattern with a name
+    // in the middle cannot be told apart from its replacement in a literal.
+    const froms = moves
+      .map(({ from }) => from.replace(/^\/store\/:handle/, '').replace(/\/\*$/, ''))
+      .filter((from) => !from.includes(':'))
+      .concat('/themes/editor')
+      .join('|');
     /**
      * `/blogs`, `/blogs/…`, `/navigation`, … — path segments, not bare words.
      *
      * The lookbehind is **B55-005**: `content/blogs` is a canonical path of its
      * own — the surface a merchant renames a blog from, reached from Blog posts
      * — and `/content/blogs/{id}/translations` is an API path, not an admin
-     * route. Neither resurrects `/store/{handle}/blogs`, which is what this
-     * rule exists to prevent and which the route-tree check above still proves.
-     * Without it the rule flagged a path that is correct BECAUSE it is nested,
-     * which is the shape that teaches people to add allowlist entries.
+     * route. The same goes for `online_store/preferences` and the API's
+     * `/storefront/preferences`.
      */
-    const staleLiteral = new RegExp(`(?<!content)/(?:${froms})(?:/|['"\`]|$)`);
+    const staleLiteral = new RegExp(`(?<!content|online_store|storefront)(?:${froms})(?:/|[#?'"\`]|$)`);
 
     for (const source of _sources) {
       if (!source.relativePath.startsWith('apps/web/')) continue;
-      if (allowlisted.has(source.relativePath)) continue;
       if (source.relativePath.includes('/storefront/')) continue;
 
       const lines = source.text.split('\n');

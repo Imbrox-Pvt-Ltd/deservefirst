@@ -16,6 +16,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
+import { developerPaths } from '@deservefirst/contracts';
 import { Badge, Banner, BlockStack, Button, Card, InlineStack, Page, Select, Text, TextField, useTranslate } from '@deservefirst/ui';
 
 import { deployFunction, disableFunction } from '../app/actions/functions';
@@ -82,7 +83,7 @@ export function AppFunctions({
   return (
     <Page
       title={t('page.app.functions.titled', { name: appName })}
-      backAction={{ content: 'Apps', url: `/partners/${partnerId}/apps` }}
+      backAction={{ content: 'Apps', url: developerPaths.apps(partnerId) }}
     >
       <BlockStack gap="400">
         {error ? (

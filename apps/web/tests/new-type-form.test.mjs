@@ -88,7 +88,7 @@ test('several fields go in one save, and the new type opens', async () => {
   assert.deepEqual(body.fields.map((field) => [field.key, field.name, field.type, field.required]), [
     ['full_name', 'Full name', 'single_line_text', true], ['full_name_2', 'Full name', 'single_line_text', false], ['steps', 'Steps', 'rich_text', false],
   ]);
-  assert.ok(navigations.some((to) => String(to).endsWith('/content/metaobjects/new')), JSON.stringify(navigations));
+  assert.ok(navigations.some((to) => String(to).endsWith('/settings/custom_data/metaobjects/recipe')), JSON.stringify(navigations));
 });
 
 test('a refusal is said, and nothing typed is lost', async () => {

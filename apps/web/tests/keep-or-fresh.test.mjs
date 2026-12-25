@@ -111,7 +111,7 @@ test('a paused colleague is told whom to ask', async () => {
   const { NoStores } = source('components/stores/NoStores.tsx');
   for (const paused of [true, false]) {
     const close = await mount(element(NoStores, { paused }));
-    assert.equal(all('Button').some((button) => button.url === '/create-store'), !paused);
+    assert.equal(all('Button').some((button) => button.url === '/store-create'), !paused);
     await close();
   }
 });

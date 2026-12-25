@@ -111,13 +111,13 @@ test('somebody who is no longer in the store is sent away as before', async () =
 test('no page with a form is drawn with the rights of the other store', async () => {
   const pages = [
     'content/articles/[id]', 'content/articles/new', 'content/blogs/[id]', 'content/blogs/new', 'content/menus/[id]', 'content/menus/new',
-    'content/metaobjects/[id]', 'content/metaobjects/new', 'content/metaobjects/[id]/entries/[entryId]', 'content/metaobjects/[id]/entries/new',
-    'pages/[id]', 'pages/new', 'preferences', 'settings/[[...section]]', 'themes/editor', 'content/files',
+    'settings/custom_data/metaobjects/[type]', 'settings/custom_data/metaobjects/create', 'content/metaobjects/entries/[type]/[id]', 'content/metaobjects/entries/[type]/new',
+    'pages/[id]', 'pages/new', 'online_store/preferences', 'settings/[[...section]]', 'themes/[id]/editor', 'content/files',
   ];
   for (const page of pages) {
     is(session('b'));
     const drawn = await source(`app/store/[handle]/${page}/page.tsx`).default({
-      params: Promise.resolve({ handle: 'a', id: 'r1', entryId: 'e1', section: ['policies'] }), searchParams: Promise.resolve({}),
+      params: Promise.resolve({ handle: 'a', id: 'r1', type: 'recipe', section: ['policies'] }), searchParams: Promise.resolve({}),
     });
     assert.equal(drawn.type, KeepScreen, page);
     assert.equal(drawn.props.screen, undefined, page);
@@ -205,7 +205,7 @@ const root = new URL('../app/store/[handle]/', import.meta.url);
 const text = (file) => readFileSync(new URL(file.split('/').map(encodeURIComponent).join('/'), root), 'utf8');
 const PAGES = readdirSync(root, { recursive: true }).filter((file) => file.endsWith('page.tsx') && !file.includes('zz-'));
 const props = (section = ['policies']) => ({
-  params: Promise.resolve({ handle: 'a', id: 'r1', entryId: 'e1', section }), searchParams: Promise.resolve({}),
+  params: Promise.resolve({ handle: 'a', id: 'r1', type: 'recipe', section }), searchParams: Promise.resolve({}),
 });
 const other = () => refuse(409, { code: 'conflict', reason: 'error.otherStore' });
 const outcome = (drawing) => drawing.then((drawn) => ({ drawn }), (error) => ({ error }));

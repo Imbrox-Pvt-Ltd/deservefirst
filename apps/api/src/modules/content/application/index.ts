@@ -1330,6 +1330,11 @@ export class MetaobjectService {
     return definition;
   }
 
+  /** By its key, which is in the address of its screens, or by its id. */
+  async definitionAt(key: string): Promise<MetaobjectDefinition> {
+    return (await this.definitions.findByType(key)) ?? this.getDefinition(key);
+  }
+
   async createDefinition(input: {
     type: string;
     name: string;

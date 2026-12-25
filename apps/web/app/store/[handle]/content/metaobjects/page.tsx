@@ -9,7 +9,7 @@
  * Layer: web.
  */
 
-import type { Connection, SavedView } from '@deservefirst/contracts';
+import { settingsPaths, type Connection, type SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
@@ -70,7 +70,8 @@ export default adminScreen('/store/:handle/content/metaobjects', async function 
         resourceName={{ singular: 'metaobjects.singular', plural: 'metaobjects.plural' }}
         columns={COLUMNS}
         connection={connection}
-        rowPart="entries"
+        rowsAt={{ urlSegment: 'content/metaobjects/entries', field: 'type' }}
+        createUrl={settingsPaths.createMetaobjectDefinition(handle)}
         views={views}
         viewActions={viewActions('types')}
         createLabel={permissions.includes('content.definitions.manage') ? 'customField.addDefinition' : undefined}

@@ -67,7 +67,7 @@ test('a given name comes first, and a key of the theme’s is no name', () => {
 });
 
 test('only the editor has the window to itself', () => {
-  assert.equal(isThemeEditor('/store/shop/themes/editor'), true);
+  assert.equal(isThemeEditor('/store/shop/themes/t1/editor'), true);
   assert.equal(isThemeEditor('/store/shop/themes'), false);
 });
 

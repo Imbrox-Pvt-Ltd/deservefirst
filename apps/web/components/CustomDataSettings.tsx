@@ -5,12 +5,12 @@
  * Settings for custom data: a store's own fields, and its content types.
  *
  * Fields are defined here, for each kind of record that can carry them.
- * Content types are listed here and changed on their own screens under Content;
+ * Content types are listed here and changed on their own screens, under this one;
  * a rival editor for the same rows would drift from the first.
  * Layer: web.
  */
 
-import { FIELD_OWNERS, settingsPaths, storePaths, type CustomFieldDefinition } from '@deservefirst/contracts';
+import { FIELD_OWNERS, settingsPaths, type CustomFieldDefinition } from '@deservefirst/contracts';
 import { Banner, BlockStack, Button, InlineStack, Link, SettingsCard, Text, useTranslate, type Translator } from '@deservefirst/ui';
 
 import type { CustomDataView } from '../lib/custom-data-paths';
@@ -100,11 +100,11 @@ export function CustomDataSettings({ handle, data }: { readonly handle: string; 
             {t('settings.customData.lead')}
           </Text>
           {contentTypes.length === 0 ? <Text as="p">{t('settings.customData.none')}</Text> : null}
-          {contentTypes.map(({ id, name }) => (
-            <Link key={id} url={storePaths.metaobject(handle, id)}>{name}</Link>
+          {contentTypes.map((type) => (
+            <Link key={type.id} url={settingsPaths.metaobjectDefinition(handle, type)}>{type.name}</Link>
           ))}
           <div>
-            <Button url={storePaths.metaobjectNew(handle)}>{t('customField.addDefinition')}</Button>
+            <Button url={settingsPaths.createMetaobjectDefinition(handle)}>{t('customField.addDefinition')}</Button>
           </div>
         </BlockStack>
       </SettingsCard>

@@ -126,6 +126,6 @@ test('the core navigation is canonical to begin with', () => {
 
   // Nothing anywhere in the rail still names a moved segment.
   for (const item of flatten(composed)) {
-    assert.ok(!/\/store\/[^/]+\/(blogs|navigation)(\/|$)/.test(item.path), item.path);
+    assert.ok(!/\/store\/[^/]+\/(blogs|navigation|preferences)(\/|$)/.test(item.path), item.path);
   }
 });

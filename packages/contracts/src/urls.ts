@@ -96,6 +96,8 @@ export const organizationPaths = {
   businessEntity: (orgId: string, entityId: string) =>
     `/organization/${orgId}/settings/business-entities/${entityId}`,
   createStore: (orgId: string) => `/store-create/organization/${orgId}`,
+  /** For somebody whose organization is not known, or who has none yet. */
+  createFirstStore: () => '/store-create',
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -171,12 +173,11 @@ export const storePaths = {
   // Content
   content: (h: string) => `${store(h)}/content`,
   metaobjects: (h: string) => `${store(h)}/content/metaobjects`,
-  metaobjectNew: (h: string) => `${store(h)}/content/metaobjects/new`,
-  metaobject: (h: string, id: string) => `${store(h)}/content/metaobjects/${id}`,
-  metaobjectEntries: (h: string, definitionId: string) =>
-    `${store(h)}/content/metaobjects/${definitionId}/entries`,
-  metaobjectEntry: (h: string, definitionId: string, entryId: string) =>
-    `${store(h)}/content/metaobjects/${definitionId}/entries/${entryId}`,
+  /** A type is named by its key. An id is understood too, for where only that is known. */
+  metaobjectEntries: (h: string, type: string) =>
+    `${store(h)}/content/metaobjects/entries/${encodeURIComponent(type)}`,
+  metaobjectEntry: (h: string, type: string, entryId: string) =>
+    `${store(h)}/content/metaobjects/entries/${encodeURIComponent(type)}/${entryId}`,
   /**
    * Catalogs a partner has published to this store.
    *
@@ -197,8 +198,7 @@ export const storePaths = {
    * a divergent admin URL is a divergence every tool built on top inherits
    * (gaps B02-001, B02-002).
    *
-   * The old paths still resolve — see `legacyStorePaths` below — so bookmarks
-   * do not 404.
+   * The old paths still resolve, by `MOVED_PATHS`.
    */
   articles: (h: string) => `${store(h)}/content/articles`,
   articleNew: (h: string) => `${store(h)}/content/articles/new`,
@@ -211,7 +211,6 @@ export const storePaths = {
   menu: (h: string, id: string) => `${store(h)}/content/menus/${id}`,
 
   // Sales channels
-  onlineStore: (h: string) => `${store(h)}/online-store`,
   /**
    * Where old links lead.
    *
@@ -221,9 +220,9 @@ export const storePaths = {
    * only some of them are content.
    */
   redirects: (h: string) => `${store(h)}/redirects`,
-  preferences: (h: string) => `${store(h)}/preferences`,
+  preferences: (h: string) => `${store(h)}/online_store/preferences`,
   themes: (h: string) => `${store(h)}/themes`,
-  themeEditor: (h: string, id: string) => `${store(h)}/themes/editor?theme=${encodeURIComponent(id)}`,
+  themeEditor: (h: string, id: string) => `${store(h)}/themes/${encodeURIComponent(id)}/editor`,
   /** AI-agent sales channel (PLAN/01 §5). */
   agentic: (h: string) => `${store(h)}/apps/agentic`,
 
@@ -246,25 +245,6 @@ export const storePaths = {
   },
 } as const;
 
-/**
- * Admin paths that MOVED, and where they moved to.
- *
- * A table rather than a redirect written into each route file, because three
- * things need the same answer and must not drift: the redirect routes, the
- * fitness rule that fails if a canonical path regresses, and anybody reading
- * this to find out what changed.
- *
- * Entries are permanent. A moved admin URL is a bookmark somebody already has,
- * and removing the redirect later is the same breakage, deferred.
- */
-export const legacyStorePaths: readonly { readonly from: string; readonly to: string }[] = [
-  // gap B02-001 — the reference admin calls these articles.
-  { from: 'blogs', to: 'content/articles' },
-  // gap B02-002 — the label said Menus while the path said navigation.
-  { from: 'navigation', to: 'content/menus' },
-];
-
-
 // ---------------------------------------------------------------------------
 // Store settings — rendered as an overlay above the admin, with real URLs.
 // ---------------------------------------------------------------------------
@@ -281,9 +261,21 @@ export const SETTINGS_SECTIONS = [
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
+/** Sections whose address says something else than their name. */
+const SETTINGS_ADDRESSES: Readonly<Record<string, string>> = {
+  policies: 'legal',
+  billing: 'organization-billing',
+};
+
+const settingsAddress = (section: string): string => SETTINGS_ADDRESSES[section] ?? section;
+
+/** The section an address names: `legal` is `policies`. */
+export const settingsSectionAt = (segment: string): string =>
+  Object.entries(SETTINGS_ADDRESSES).find(([, address]) => address === segment)?.[0] ?? segment;
+
 export const settingsPaths = {
   root: settings,
-  section: (h: string, section: SettingsSection) => `${settings(h)}/${section}`,
+  section: (h: string, section: string) => `${settings(h)}/${settingsAddress(section)}`,
 
   general: (h: string) => `${settings(h)}/general`,
   storeContactDetails: (h: string) => `${settings(h)}/general/store-contact-details`,
@@ -291,9 +283,8 @@ export const settingsPaths = {
 
   plan: (h: string) => `${settings(h)}/plan`,
   selectPlan: (h: string) => `${settings(h)}/subscribe/select-plan`,
-  billing: (h: string) => `${settings(h)}/billing`,
-  invoices: (h: string) => `${settings(h)}/billing/invoices`,
-  invoice: (h: string, id: string) => `${settings(h)}/billing/invoices/${id}`,
+  billing: (h: string) => `${settings(h)}/organization-billing`,
+  invoice: (h: string, id: string) => `${settings(h)}/organization-billing/invoice/${id}`,
   usage: (h: string) => `${settings(h)}/usage`,
 
   payments: (h: string) => `${settings(h)}/payments`,
@@ -326,19 +317,21 @@ export const settingsPaths = {
     `${settings(h)}/custom_data/${entity}/metafields`,
   createMetafieldDefinition: (h: string, entity: string) =>
     `${settings(h)}/custom_data/${entity}/metafields/create`,
-  metaobjectDefinitions: (h: string) => `${settings(h)}/custom_data/metaobjects`,
+  createMetaobjectDefinition: (h: string) => `${settings(h)}/custom_data/metaobjects/create`,
+  metaobjectDefinition: (h: string, definition: { readonly id: string; readonly type: string }) =>
+    // `create` is the screen for a new one, so a type of that name goes by its id.
+    `${settings(h)}/custom_data/metaobjects/${encodeURIComponent(definition.type === 'create' ? definition.id : definition.type)}`,
 
   languages: (h: string) => `${settings(h)}/languages`,
   privacy: (h: string) => `${settings(h)}/privacy`,
-  policies: (h: string) => `${settings(h)}/policies`,
+  policies: (h: string) => `${settings(h)}/legal`,
   cancelReturnRules: (h: string, id: string) => `${settings(h)}/legal/cancel-return-rules/${id}`,
 
-  users: (h: string) => `${settings(h)}/users`,
-  inviteUser: (h: string) => `${settings(h)}/users/new`,
-  user: (h: string, id: string) => `${settings(h)}/users/${id}`,
-  userPermissions: (h: string, id: string) => `${settings(h)}/users/${id}/permissions`,
-  roles: (h: string) => `${settings(h)}/roles`,
-  role: (h: string, id: string) => `${settings(h)}/roles/${id}`,
+  users: (h: string) => `${settings(h)}/organization-account`,
+  inviteUser: (h: string) => `${settings(h)}/organization-account/new`,
+  user: (h: string, id: string) => `${settings(h)}/organization-account/${id}`,
+  roles: (h: string) => `${settings(h)}/organization-account/roles`,
+  role: (h: string, id: string) => `${settings(h)}/organization-account/roles/${id}`,
 
   developer: (h: string) => `${settings(h)}/developer`,
   apiKeys: (h: string) => `${settings(h)}/developer/api-keys`,
@@ -370,6 +363,8 @@ export type DevStoreTab = (typeof DEV_STORE_TABS)[number];
 
 export const developerPaths = {
   root: dev,
+  /** Into the store itself, with the session scoped to it on the way. */
+  storeLogin: (orgId: string, storeId: string) => `${dev(orgId)}/stores/${storeId}/login`,
   stores: (orgId: string, storeType?: DevStoreTab) =>
     storeType ? `${dev(orgId)}/stores?store_type=${storeType}` : `${dev(orgId)}/stores`,
   catalogs: (orgId: string) => `${dev(orgId)}/catalogs`,
@@ -439,11 +434,6 @@ export type PartnerLeadKind = (typeof PARTNER_LEAD_KINDS)[number];
 
 export const partnerPaths = {
   root: partner,
-  stores: (p: string) => `${partner(p)}/stores`,
-  storeNew: (p: string) => `${partner(p)}/stores/new`,
-  store: (p: string, handle: string) => `${partner(p)}/stores/${handle}`,
-  apps: (p: string) => `${partner(p)}/apps`,
-  app: (p: string, appId: string) => `${partner(p)}/apps/${appId}`,
   /**
    * App advertising. The reference's own path, kept so the row is where an
    * author expects it — the screen behind it says plainly that this platform

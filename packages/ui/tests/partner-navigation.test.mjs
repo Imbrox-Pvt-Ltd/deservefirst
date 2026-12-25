@@ -138,7 +138,7 @@ test('paths arrive as templates and are resolved for the partner being rendered'
   assert.equal(paths.get('sales'), partnerPaths.leads(ID));
   assert.equal(paths.get('themes'), partnerPaths.themes(ID));
   assert.equal(paths.get('payouts'), partnerPaths.payouts(ID));
-  assert.equal(paths.get('apps'), partnerPaths.apps(ID));
+  assert.equal(paths.get('apps'), developerPaths.apps(ID));
 });
 
 test('a contribution claiming a skeleton entry takes it over rather than duplicating it', () => {
@@ -146,7 +146,7 @@ test('a contribution claiming a skeleton entry takes it over rather than duplica
    * The same rule the store rail applies. Without it, a module that wants to own
    * Apps adds a second Apps beside the first and the operator has to guess.
    */
-  const claim = contribution('apps', 'Applications', partnerPaths.apps(':partnerId'), 'partner.read', 40);
+  const claim = contribution('apps', 'Applications', developerPaths.apps(':partnerId'), 'partner.read', 40);
   const composed = composePartnerNavigation(ID, [claim], grantsFor([claim]));
   const apps = itemsOf(composed).filter((item) => item.id === 'apps');
 
@@ -154,7 +154,7 @@ test('a contribution claiming a skeleton entry takes it over rather than duplica
   assert.equal(apps[0].label, 'Applications');
 });
 
-test('stores still points at the Dev Dashboard, not the partner redirect', () => {
+test('stores and apps point at the Dev Dashboard, not the partner redirect', () => {
   // Pointing at the redirect would leave the entry never selected: you land on
   // a URL the rail does not know about.
   const stores = itemsOf(corePartnerNavigation(ID)).find((item) => item.id === 'stores');
@@ -193,7 +193,7 @@ test('every composed path comes from a URL builder', () => {
   const declared = new Set([
     partnerPaths.root(ID),
     partnerPaths.leads(ID),
-    partnerPaths.apps(ID),
+    developerPaths.apps(ID),
     partnerPaths.themes(ID),
     partnerPaths.payouts(ID),
     partnerPaths.team(ID),

@@ -12,7 +12,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { ENTRY_IMPORT_LIMITS, formatStoreTime, type EntryImportDto } from '@deservefirst/contracts';
+import { ENTRY_IMPORT_LIMITS, formatStoreTime, storePaths, type EntryImportDto } from '@deservefirst/contracts';
 import { Badge, Banner, BlockStack, Button, Card, InlineStack, Modal, Page, Text, useTranslate } from '@deservefirst/ui';
 
 import {
@@ -105,7 +105,7 @@ export function EntryImportScreen({ handle, type, imports, clock }: {
   return (
     <Page
       title={t('entryImport.title', { type: type.name })}
-      backAction={{ content: type.name, url: `/store/${handle}/content/metaobjects/${type.id}/entries` }}
+      backAction={{ content: type.name, url: storePaths.metaobjectEntries(handle, type.key) }}
     >
       <BlockStack gap="400">
         {refusal ? (

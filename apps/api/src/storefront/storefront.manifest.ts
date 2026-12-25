@@ -371,7 +371,7 @@ export const storefrontManifest: ModuleManifest = {
       id: 'online-store-preferences',
       label: 'Preferences',
       labelKey: 'nav.store.onlineStorePreferences',
-      path: '/store/:handle/preferences',
+      path: '/store/:handle/online_store/preferences',
       parentId: 'online-store',
       section: 'sales-channels',
       position: 30,
@@ -383,7 +383,7 @@ export const storefrontManifest: ModuleManifest = {
     { path: '/store/:handle/themes', screen: 'ListScreen', entity: 'Theme', permission: 'store.themes.read' },
     { path: '/store/:handle/themes/:id', screen: 'DetailScreen', entity: 'Theme', permission: 'store.themes.read' },
     { path: '/store/:handle/redirects', screen: 'ListScreen', entity: 'UrlRedirect', permission: 'store.redirects.manage' },
-    { path: '/store/:handle/preferences', screen: 'SettingsScreen', permission: 'store.preferences.manage' },
+    { path: '/store/:handle/online_store/preferences', screen: 'SettingsScreen', permission: 'store.preferences.manage' },
     { path: '/store/:handle/messages', screen: 'ListScreen', entity: 'ContactMessage', permission: 'store.messages.read' },
     { path: '/store/:handle/messages/:id', screen: 'DetailScreen', entity: 'ContactMessage', permission: 'store.messages.read' },
     /**

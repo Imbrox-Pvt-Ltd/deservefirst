@@ -16,6 +16,7 @@
 
 import { useRouter } from 'next/navigation';
 
+import { developerPaths } from '@deservefirst/contracts';
 import {
   Badge,
   BlockStack,
@@ -34,12 +35,13 @@ const TONE = { active: 'success', pending: 'attention', paused: 'attention', rev
 export interface PartnerStoresProps {
   /** The partner's own stores, or those of their clients. */
   readonly own: boolean;
+  readonly orgId: string;
   readonly stores: readonly PartnerStoreDto[];
   /** Handles of the stores this person can enter. */
   readonly open: readonly string[];
 }
 
-export function PartnerStores({ own, stores, open }: PartnerStoresProps) {
+export function PartnerStores({ own, orgId, stores, open }: PartnerStoresProps) {
   const t = useTranslate();
   const router = useRouter();
   const opens = (entry: PartnerStoreDto) => entry.storeHandle !== null && open.includes(entry.storeHandle);
@@ -105,7 +107,7 @@ export function PartnerStores({ own, stores, open }: PartnerStoresProps) {
                     {opens(entry) ? (
                       <Button
                         variant="tertiary"
-                        onClick={() => router.push(`/enter/${entry.storeHandle}`)}
+                        onClick={() => router.push(developerPaths.storeLogin(orgId, entry.storeId))}
                       >
                         {t('partnerStores.open')}
                       </Button>

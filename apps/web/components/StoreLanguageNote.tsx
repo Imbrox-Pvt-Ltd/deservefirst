@@ -9,6 +9,7 @@
  * Layer: web.
  */
 
+import { settingsPaths } from '@deservefirst/contracts';
 import { Banner, BlockStack, Button, InlineStack, Text, useTranslate } from '@deservefirst/ui';
 
 import { useLanguageName } from './LanguageNames';
@@ -28,7 +29,7 @@ export function StoreLanguageNote({ handle, language, canManage }: {
         <Text as="p">{t('storeLanguage.body')}</Text>
         {canManage ? (
           <InlineStack>
-            <Button size="slim" url={`/store/${handle}/settings/languages`}>
+            <Button size="slim" url={settingsPaths.section(handle, 'languages')}>
               {t('storeLanguage.change')}
             </Button>
           </InlineStack>

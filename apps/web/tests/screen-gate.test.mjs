@@ -19,7 +19,7 @@ const { SCREENS } = source('lib/screen-rights.ts');
 const { adminScreen } = source('lib/admin-screen.tsx');
 const APP = new URL('../app', import.meta.url).pathname;
 const API = new URL('../../api/src', import.meta.url).pathname;
-const PROTECTED = /^(store|platform|account|create-store|partners|dashboard|organization)\//;
+const PROTECTED = /^(store|platform|account|store-create|partners|dashboard|organization)\//;
 
 const addressOf = (file) => `/${file.split('/').slice(0, -1).join('/')}`
   .replace(/\[\[?\.\.\.(\w+)\]\]?/g, '*$1').replace(/\[(\w+)\]/g, ':$1');

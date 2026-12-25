@@ -207,7 +207,7 @@ import { SqlPartnerRepository } from './auth/infrastructure/partner.repository';
 import { partnerController } from './auth/api/partner.controller';
 import { storeProfileController } from './auth/api/store-profile.controller';
 import { PartnerSearchService } from './auth/application/partner-search';
-import { developerPaths, moneyFromDecimalString } from '@deservefirst/contracts';
+import { developerPaths, moneyFromDecimalString, storePaths } from '@deservefirst/contracts';
 import { SqlStoreProfileRepository } from './auth/infrastructure/store-profile.repository';
 import { SqlOrganizationRepository } from './auth/infrastructure/organization.repository';
 import { SqlInvitationRepository } from './auth/infrastructure/invitation.repository';
@@ -1585,11 +1585,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       const permitted = entries.find(({ id }) => id === 'metaobjects')?.permitted;
       return [
         ...entries.map((entry) => (entry.id === 'metaobjects' ? { ...entry, label: 'All content types', labelKey: 'nav.store.allContentTypes' } : entry)),
-        ...types.map(({ id, name }, at) => ({
+        ...types.map(({ id, type, name }, at) => ({
           moduleId: 'content',
           id: `content-type-${id}`,
           label: name,
-          path: `/store/:handle/content/metaobjects/${id}/entries`,
+          path: storePaths.metaobjectEntries(':handle', type),
           parentId: 'content',
           section: 'primary',
           position: at - TYPES_IN_MENU,

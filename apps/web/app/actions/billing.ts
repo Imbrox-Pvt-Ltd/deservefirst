@@ -10,6 +10,7 @@
  * Layer: web/actions.
  */
 
+import { settingsPaths } from '@deservefirst/contracts';
 import { revalidatePath } from 'next/cache';
 
 import { apiFetch } from '../../lib/api';
@@ -26,7 +27,7 @@ export async function decideCharge(
 ): Promise<BillingResult> {
   try {
     await apiFetch(`/billing/charges/${chargeId}/${decision}`, { method: 'POST' });
-    revalidatePath(`/store/${handle}/settings/billing`);
+    revalidatePath(settingsPaths.billing(handle));
     return { ok: true };
   } catch (error) {
     return {

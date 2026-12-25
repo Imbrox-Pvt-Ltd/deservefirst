@@ -54,7 +54,7 @@ test('a new entry says which type it is of and opens at its own address', async 
   await act(() => name().onChange('Ann'));
   await save();
   assert.deepEqual(writes()[0].body, { definitionId: 'd', values: { name: 'Ann' }, status: 'published' });
-  assert.deepEqual(navigations, ['replace /store/shop/content/metaobjects/d/entries/new']);
+  assert.deepEqual(navigations, ['replace /store/shop/content/metaobjects/entries/person/new']);
 });
 
 test('a new entry starts active for whoever may publish and as a draft for an author, and says which', async () => {
@@ -166,7 +166,7 @@ test('a copy is named in the language of whoever asks for it', async () => {
   await open();
   await act(() => one('Page').moreActions.find(({ content }) => content === 'page.duplicate').onAction());
   assert.deepEqual(writes()[0].body, { name: 'entryEditor.copy {"name":"Ann"}' });
-  assert.deepEqual(navigations, ['push /store/shop/content/metaobjects/d/entries/e2']);
+  assert.deepEqual(navigations, ['push /store/shop/content/metaobjects/entries/person/e2']);
 });
 
 test('each field is translated as what it is, and only what was typed is sent', async () => {

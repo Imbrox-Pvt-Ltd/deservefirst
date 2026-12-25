@@ -16,6 +16,7 @@
 
 import type { ReactNode } from 'react';
 
+import { organizationPaths } from '@deservefirst/contracts';
 import { AuthShell, BlockStack, Button, themeMeta, useTranslate } from '@deservefirst/ui';
 
 import { LogOutNote } from '../auth/LogOutNote';
@@ -46,7 +47,7 @@ export function NoStores({
       <BlockStack gap="300">
         {notice}
         {paused ? null : (
-          <Button variant="primary" size="large" fullWidth url="/create-store">
+          <Button variant="primary" size="large" fullWidth url={organizationPaths.createFirstStore()}>
             {t('stores.none.create')}
           </Button>
         )}

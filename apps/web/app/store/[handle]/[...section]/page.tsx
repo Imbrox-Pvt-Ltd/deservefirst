@@ -20,13 +20,7 @@ import { coreNavigation, type NavItem } from '@deservefirst/contracts';
 import { UnbuiltSection } from '../../../../components/UnbuiltSection';
 import { adminScreen } from '../../../../lib/admin-screen';
 
-/**
- * Finds the nav entry for a path so the placeholder is titled as the menu is.
- *
- * The MOST SPECIFIC match wins. Home's path is the store root, which prefixes
- * every path in the admin, so a first-match search titled every placeholder
- * "Home" — and told a merchant looking at Growth that Home was not installed.
- */
+/** The nav entry at a path, so the placeholder is titled as the menu is. */
 function findEntry(handle: string, pathname: string): NavItem | undefined {
   const candidates: NavItem[] = [];
 
@@ -37,32 +31,9 @@ function findEntry(handle: string, pathname: string): NavItem | undefined {
     }
   }
 
-  /**
-   * Home is the store root, which is a prefix of EVERY path in the admin — so
-   * matching it by prefix meant nothing under a store could ever 404. A
-   * genuinely unknown path like `/store/acme/bulk/product` was answered with
-   * "Home is not part of this install. Nothing is broken and nothing is missing
-   * from your store", which is reassurance about the wrong page and untrue
-   * about this one.
-   *
-   * Prefix matching is right for a section — `/products` should answer for
-   * `/products/new` — and wrong for the root, which is a page rather than a
-   * section.
-   */
-  const root = `/store/${handle}`;
-
-  return candidates
-    .filter((item) =>
-      baseOf(item.path) === root ? pathname === root : matches(item.path, pathname),
-    )
-    .sort((a, b) => baseOf(b.path).length - baseOf(a.path).length)[0];
-}
-
-const baseOf = (candidate: string): string => candidate.split('?')[0]!;
-
-function matches(candidate: string, pathname: string): boolean {
-  const base = baseOf(candidate);
-  return base === pathname || pathname.startsWith(`${base}/`);
+  // Exactly the entry's own address: what lies further along is no screen of
+  // ours, and saying "this part is not installed" of a typo would be untrue.
+  return candidates.find((item) => item.path.split('?')[0] === pathname);
 }
 
 export default adminScreen('/store/:handle/*section', async function UnbuiltSectionPage({

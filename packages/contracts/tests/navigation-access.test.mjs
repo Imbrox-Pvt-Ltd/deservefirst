@@ -119,7 +119,7 @@ test('a writer is offered what a writer can use, even in a store that sells', ()
   const closed = closedSettings(author);
   assert.deepEqual(rows.filter((id) => !closed.includes(id)), ['policies'], 'to read: saving one is publishing');
   const available = new Set(everything);
-  assert.equal(settingsEntry('acme', author, available), '/store/acme/settings/policies');
+  assert.equal(settingsEntry('acme', author, available), '/store/acme/settings/legal');
   assert.equal(settingsEntry('acme', ['store.settings.read'], available), '/store/acme/settings/general');
   assert.equal(settingsEntry('acme', ['store.read'], available), null, 'nothing to open is no row');
   assert.equal(settingsEntry('acme', ['payments.read'], available), null, 'nor is a module the store lacks');

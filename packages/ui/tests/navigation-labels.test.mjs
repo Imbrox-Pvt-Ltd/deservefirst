@@ -669,7 +669,7 @@ const FINISHED_SCREENS = [
   // both directions — which is the bar for joining this list.
   'apps/web/app/store/[handle]/redirects/page.tsx',
   'apps/web/components/OnlineStorePreferences.tsx',
-  'apps/web/app/store/[handle]/preferences/page.tsx',
+  'apps/web/app/store/[handle]/online_store/preferences/page.tsx',
   /**
    * **B82-038**, the three condition builders — and three screens rather than
    * nineteen on purpose.
