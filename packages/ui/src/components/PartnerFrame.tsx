@@ -67,6 +67,12 @@ export interface PartnerFrameProps {
    * was a button that did nothing and said nothing it could have said.
    */
   readonly onNotifications?: () => void;
+  /** The app somebody is inside, with its own rows and the way back to all. As in the Dev Dashboard. */
+  readonly app?: {
+    readonly name: string;
+    readonly back: { readonly label: string; readonly path: string };
+    readonly items: readonly NavItem[];
+  };
   readonly searchTerm?: string;
   readonly onNavigate: (path: string) => void;
   /**
@@ -167,6 +173,7 @@ export function PartnerFrame({
   accountName,
   notificationCount = 0,
   onNotifications,
+  app,
   searchTerm = '',
   onNavigate,
   onSearch,
@@ -344,7 +351,21 @@ export function PartnerFrame({
 
       <div className="dfp-body">
         <nav className="dfp-nav" aria-label={t('chrome.navPartner')}>
-          <RailRows sections={sections} pathname={pathname} root={root} onNavigate={onNavigate} />
+          {app ? (
+            <>
+              <a className="dfp-back" {...appLink(app.back.path, () => onNavigate(app.back.path))}>
+                <Icon name="chevron-left" size={16} />
+                {app.back.label}
+              </a>
+              <p className="dfp-appname">{app.name}</p>
+            </>
+          ) : null}
+          <RailRows
+            sections={app ? [{ id: 'primary', label: null, items: app.items }] : sections}
+            pathname={pathname}
+            root={root}
+            onNavigate={onNavigate}
+          />
         </nav>
 
         <main className="dfp-main" id={CONTENT_ID} tabIndex={-1}>

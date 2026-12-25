@@ -8045,6 +8045,167 @@
         ]
       }
     },
+    "/2026-01/partners/{partnerId}/apps/{appId}/about": {
+      "get": {
+        "tags": [
+          "apps"
+        ],
+        "summary": "GET /:appId/about",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "partner.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/2026-01/partners/{partnerId}/apps/{appId}/history": {
+      "get": {
+        "tags": [
+          "apps"
+        ],
+        "summary": "GET /:appId/history",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "partner.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/2026-01/partners/{partnerId}/apps/{appId}/navigation-icon": {
+      "post": {
+        "tags": [
+          "apps"
+        ],
+        "summary": "POST /:appId/navigation-icon",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "partner.apps.manage"
+            ]
+          }
+        ]
+      }
+    },
+    "/2026-01/partners/{partnerId}/distribution/figures": {
+      "get": {
+        "tags": [
+          "distribution"
+        ],
+        "summary": "GET /figures",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [],
+        "security": [
+          {
+            "permission": [
+              "referrals.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/2026-01/partners/{partnerId}/distribution/leads": {
+      "get": {
+        "tags": [
+          "distribution"
+        ],
+        "summary": "GET /leads",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [],
+        "security": [
+          {
+            "permission": [
+              "referrals.read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "distribution"
+        ],
+        "summary": "POST /leads",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [],
+        "security": [
+          {
+            "permission": [
+              "referrals.manage"
+            ]
+          }
+        ]
+      }
+    },
+    "/2026-01/partners/{partnerId}/distribution/referrals": {
+      "get": {
+        "tags": [
+          "distribution"
+        ],
+        "summary": "GET /referrals",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [],
+        "security": [
+          {
+            "permission": [
+              "referrals.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/2026-01/partners/{partnerId}/auth/notifications": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "GET /notifications",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [],
+        "security": [
+          {
+            "permission": [
+              "partner.read"
+            ]
+          }
+        ]
+      }
+    },
     "/2026-01/discounts": {
       "get": {
         "tags": [

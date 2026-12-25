@@ -6,3 +6,4 @@
 
 export * from './apps.controller';
 export * from './monitoring.controller';
+export * from './partner-apps.controller';

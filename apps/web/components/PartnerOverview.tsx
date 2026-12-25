@@ -12,7 +12,9 @@
 import { BlockStack, Card, EmptyState, Icon, Link, Page, Text, useTranslate } from '@deservefirst/ui';
 import { developerPaths, partnerPaths } from '@deservefirst/contracts';
 
+import type { PartnerFiguresDto, PartnerLeadDto } from '../lib/partner-records';
 import type { PartnerStoreDto } from '../lib/types';
+import { LeadTable } from './partners/LeadTable';
 
 export interface PartnerOverviewProps {
   readonly partnerId: string;
@@ -22,11 +24,15 @@ export interface PartnerOverviewProps {
   readonly apps: number | null;
   /** The modules known to be switched on. */
   readonly modules: readonly string[];
+  /** Null when this seat may not read them, or they are switched off. */
+  readonly figures: PartnerFiguresDto | null;
+  /** The newest few leads; null when they could not be read. */
+  readonly leads: readonly PartnerLeadDto[] | null;
   /** What this seat may open, as issued by the server. */
   readonly permissions: readonly string[];
 }
 
-export function PartnerOverview({ partnerId, partnerName, stores, apps, modules, permissions }: PartnerOverviewProps) {
+export function PartnerOverview({ partnerId, partnerName, stores, apps, modules, figures: sales, leads, permissions }: PartnerOverviewProps) {
   const t = useTranslate();
   const built = stores.filter((entry) => entry.createdByPartner && entry.status !== 'revoked');
   const has = (moduleId: string, permission: string) => modules.includes(moduleId) && permissions.includes(permission);
@@ -59,6 +65,22 @@ export function PartnerOverview({ partnerId, partnerName, stores, apps, modules,
           hint: t('partner.overview.hint.apps'),
           url: developerPaths.apps(partnerId),
         }]),
+    ...(sales
+      ? [
+          {
+            label: t('partner.overview.referralsActive'),
+            value: sales.referrals.active,
+            hint: t('partner.overview.thisYear', { count: sales.referrals.thisYear }),
+            url: partnerPaths.referralHistory(partnerId),
+          },
+          {
+            label: t('partner.overview.leadsTotal'),
+            value: sales.leads.total,
+            hint: t('partner.overview.thisYear', { count: sales.leads.thisYear }),
+            url: partnerPaths.leads(partnerId),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -97,16 +119,18 @@ export function PartnerOverview({ partnerId, partnerName, stores, apps, modules,
           </Card>
         </BlockStack>
 
-        {has('distribution', 'referrals.read') ? (
+        {leads && has('distribution', 'referrals.read') ? (
           <BlockStack gap="300">
             <Text as="h2" variant="headingLg">{t('partner.overview.leads')}</Text>
             <Card padding="0">
-              <EmptyState
-                art="inbox"
-                heading={t('partner.leads.empty')}
-                description={t('partner.leads.empty.body')}
-                detail={t('partner.leads.empty.detail')}
-              />
+              {leads.length > 0 ? <LeadTable leads={leads} /> : (
+                <EmptyState
+                  art="inbox"
+                  heading={t('partner.leads.empty')}
+                  description={t('partner.leads.empty.body')}
+                  action={{ label: t('nav.partner.leads'), url: partnerPaths.leads(partnerId) }}
+                />
+              )}
             </Card>
           </BlockStack>
         ) : null}

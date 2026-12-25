@@ -24,7 +24,7 @@ export function appsController(deps: AppsControllerDeps): ModuleController {
       permission: 'store.apps.manage',
       async handle({ storeId }) {
         const entries = await deps.apps.installedOn(storeId);
-        return entries.map(({ installation, appName, appHandle, appStatus, suspendedReason }) => ({
+        return entries.map(({ installation, appName, appHandle, appStatus, suspendedReason, navigationIcon }) => ({
           appStatus,
           // Surfaced so the screen can say the app was stopped by us, rather
           // than showing it as working while every call it makes fails.
@@ -33,6 +33,8 @@ export function appsController(deps: AppsControllerDeps): ModuleController {
           appId: installation.appId,
           appName,
           appHandle,
+          // The author's own drawing, cleaned when it was uploaded. Shown as a picture, never as markup.
+          navigationIcon,
           status: installation.status,
           grantedScopes: installation.grantedScopes,
           // Resolved to labels here rather than in the screen: what a scope

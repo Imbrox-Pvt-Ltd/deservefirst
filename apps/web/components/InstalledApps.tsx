@@ -20,6 +20,7 @@ import { Badge, Banner, BlockStack, Button, InlineStack, SettingsCard, Text, the
 
 import { uninstallApp } from '../app/actions/apps';
 import { scopeWords } from '../lib/declared-words';
+import { AppIcon } from './partners/AppIcon';
 import type { InstalledAppDto } from '../lib/types';
 
 export interface InstalledAppsProps {
@@ -71,6 +72,7 @@ export function InstalledApps({ handle, installed, canManage }: InstalledAppsPro
                 <InlineStack align="space-between" blockAlign="start" gap="200">
                   <BlockStack gap="200">
                     <InlineStack gap="200" blockAlign="center">
+                      <AppIcon svg={entry.navigationIcon} row />
                       <Text as="span" fontWeight="medium">
                         {entry.appName}
                       </Text>

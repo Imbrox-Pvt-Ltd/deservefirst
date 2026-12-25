@@ -31,17 +31,49 @@ export const distributionManifest: ModuleManifest = {
     { module: 'auth', type: 'required' },
   ],
 
-  capabilities: ['routes', 'navigation', 'permissions'],
+  capabilities: ['entities', 'routes', 'navigation', 'permissions'],
 
-  /**
-   * Screens rather than entities.
-   *
-   * Nothing here is a generated list over a table yet, because no table exists
-   * — declaring `ListScreen` over an entity this module does not have would be
-   * a manifest describing a product that is not installed.
-   */
+  entities: [
+    {
+      /**
+       * A merchant a partner puts forward.
+       *
+       * It holds the name and address of somebody who is not here, so it is
+       * read inside its partner's organization and by an operator who may read
+       * leads, and goes into no search, export or event.
+       */
+      name: 'PartnerLead',
+      tableName: 'partner_leads',
+      scope: 'organization',
+      toolkit: {
+        metafields: false, metaobjects: false, tags: false, timeline: false, savedViews: false,
+        bulkActions: false, importExport: false, seo: false, softDelete: false,
+      },
+      fields: [
+        { name: 'kind', type: 'string', required: true },
+        { name: 'status', type: 'string', required: true },
+        { name: 'onPlatform', type: 'string' },
+        { name: 'firstName', type: 'string', required: true },
+        { name: 'lastName', type: 'string', required: true },
+        { name: 'email', type: 'string', required: true },
+        { name: 'phone', type: 'string' },
+        { name: 'businessName', type: 'string', required: true },
+        { name: 'website', type: 'string' },
+        { name: 'countryCode', type: 'string', required: true },
+        { name: 'region', type: 'string' },
+        { name: 'opportunity', type: 'string', required: true },
+        { name: 'note', type: 'text' },
+        { name: 'submittedBy', type: 'reference', references: 'User' },
+        { name: 'answer', type: 'text' },
+        { name: 'decidedBy', type: 'reference', references: 'User' },
+        { name: 'decidedAt', type: 'datetime' },
+      ],
+    },
+  ],
+
   routes: [
     { path: partnerPaths.leads(PARTNER), screen: 'CustomScreen', permission: 'referrals.read' },
+    { path: partnerPaths.referralHistory(PARTNER), screen: 'CustomScreen', permission: 'referrals.read' },
     { path: partnerPaths.themes(PARTNER), screen: 'CustomScreen', permission: 'partner.read' },
     { path: partnerPaths.payouts(PARTNER), screen: 'CustomScreen', permission: 'finance.read' },
   ],
@@ -68,7 +100,6 @@ export const distributionManifest: ModuleManifest = {
       icon: 'sales',
     },
     {
-      // Sales is where the work is; leads are the one kind of record it has.
       id: 'leads',
       label: 'Leads',
       labelKey: 'nav.partner.leads',
@@ -77,6 +108,17 @@ export const distributionManifest: ModuleManifest = {
       parentId: 'sales',
       section: 'primary',
       position: 10,
+      permission: 'referrals.read',
+    },
+    {
+      id: 'referrals',
+      label: 'Referrals',
+      labelKey: 'nav.partner.referrals',
+      path: partnerPaths.referralHistory(PARTNER),
+      surface: 'partner',
+      parentId: 'sales',
+      section: 'primary',
+      position: 20,
       permission: 'referrals.read',
     },
     {
@@ -123,6 +165,13 @@ export const distributionManifest: ModuleManifest = {
       label: 'Manage referrals',
       description: 'Submit and manage referrals and leads.',
       categories: ['partner'],
+    },
+    {
+      // Named as a platform right, so `isPlatformPermission` keeps it from every other role.
+      key: 'platform.leads.manage',
+      label: 'Answer partner leads',
+      description: 'Read the leads partners submit, with the contact they name, and accept or decline them.',
+      categories: ['platform'],
     },
     {
       key: 'finance.read',

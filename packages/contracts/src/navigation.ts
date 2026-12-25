@@ -772,6 +772,18 @@ export function developerAppNavigation(
   ];
 }
 
+/** What stands in the partner panel while one app is open. */
+export function partnerAppNavigation(partnerId: string, appId: string): readonly NavItem[] {
+  const row = (id: string, label: string, labelKey: string, path: string): NavItem => ({
+    id, label, labelKey, path, permission: 'partner.read',
+  });
+  return [
+    row('app-overview', 'Overview', 'nav.partner.app.overview', partnerPaths.appOverview(partnerId, appId)),
+    row('app-distribution', 'Distribution', 'nav.partner.app.distribution', partnerPaths.appDistribution(partnerId, appId)),
+    row('app-history', 'App history', 'nav.partner.app.history', partnerPaths.appHistory(partnerId, appId)),
+  ];
+}
+
 /**
  * A row in the settings overlay's rail.
  *

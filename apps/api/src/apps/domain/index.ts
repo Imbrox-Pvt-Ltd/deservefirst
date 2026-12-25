@@ -5,6 +5,7 @@
  */
 
 export * from './app';
+export * from './icon';
 export * from './monitoring';
 export * from './version';
 export * from './automation-token';

@@ -17,6 +17,8 @@ import { dbSync } from '../src/db-sync.mjs';
 import { markApplied, migrate } from '../src/migrate.mjs';
 
 const require = createRequire(import.meta.url);
+/** Later migrations have tests of their own. */
+const throughThis = ({ applied }) => applied.filter((version) => version <= '0045');
 const TABLES = ['files', 'file_folders', 'list_views'];
 
 describe('views and folders across the upgrade', { skip: process.env.DATABASE_URL ? false : 'set DATABASE_URL' }, () => {
@@ -60,7 +62,7 @@ describe('views and folders across the upgrade', { skip: process.env.DATABASE_UR
   });
 
   test('an older database, a new one and a synced one end alike', async () => {
-    assert.deepEqual((await migrate(ROOT, { url: urls.old })).applied, ['0043', '0044', '0045']);
+    assert.deepEqual(throughThis(await migrate(ROOT, { url: urls.old })), ['0043', '0044', '0045']);
     await migrate(ROOT, { url: urls.new });
     await dbSync(ROOT, { url: urls.synced, seededNext: true });
     const wanted = await shape('new');
@@ -79,7 +81,7 @@ describe('views and folders across the upgrade', { skip: process.env.DATABASE_UR
     await pools.synced.query("INSERT INTO `file_folders` (`id`, `store_id`, `handle`, `name`) VALUES ('d1', 's1', 'h', 'Kept')");
     const before = await shape('synced');
     for (const name of readdirSync(join(older, 'migrations'))) await markApplied(ROOT, name.slice(0, 4), { url: urls.synced });
-    assert.deepEqual((await migrate(ROOT, { url: urls.synced })).applied, ['0043', '0044', '0045']);
+    assert.deepEqual(throughThis(await migrate(ROOT, { url: urls.synced })), ['0043', '0044', '0045']);
     assert.deepEqual(await shape('synced'), before);
     assert.equal((await rows('synced', 'SELECT `name` FROM `file_folders`'))[0].name, 'Kept');
   });

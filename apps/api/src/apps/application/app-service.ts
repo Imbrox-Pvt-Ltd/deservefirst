@@ -385,6 +385,14 @@ export class AppService {
           uninstalledAt: null,
         });
       }
+      const again = existing?.status === 'installed';
+      // An app signing in again asks the same and is given the same: nothing happened.
+      const changed = !again || granted.join(' ') !== existing.grantedScopes.join(' ');
+      if (changed) {
+        await this.ports.apps.recordHappening(allowed, {
+          appId: app.id, storeId: input.storeId, kind: again ? 'scopes-changed' : 'installed', detail: null, at,
+        });
+      }
 
       if (app.webhookUrl && app.webhookSecret) {
         await this.ports.ensureAppSubscription(allowed, {
@@ -561,7 +569,7 @@ export class AppService {
     const at = this.now();
 
     // By its id and not as it was read: it may have been paused meanwhile.
-    if (!(await this.ports.apps.endInstallation(installation.id, at))) {
+    if (!(await this.ports.apps.endInstallation(installation, at))) {
       throw new AppRuleError('appId', 'is not installed on this store');
     }
     await this.ports.apps.revokeTokensFor(appId, storeId, at);
@@ -788,7 +796,12 @@ export class AppSuspensionService {
       version: app.version,
     };
 
-    if (!(await this.ports.apps.updateApp(next))) {
+    // Only what really turned: a second press on either button is not news.
+    const turned = (app.status === 'suspended') !== input.suspend;
+    const happened = turned
+      ? { kind: input.suspend ? 'suspended' as const : 'reactivated' as const, detail: next.suspendedReason }
+      : undefined;
+    if (!(await this.ports.apps.updateApp(next, happened))) {
       throw new AppRuleError('version', 'this app changed since it was read — retry');
     }
 

@@ -15,14 +15,16 @@ across three modules, every one of them would depend on the other two.
 
 ## What is here today
 
-Declarations only: navigation, routes and permissions for the partner surface.
-Nothing records a lead, prices a theme listing or moves money yet — the screens
-say so rather than pretending, and this module is the seam those capabilities
-land behind when they are built.
-
-- **Leads** — a referral and its kind (`PARTNER_LEAD_KINDS` in contracts).
-- **Theme listings** — a catalogue entry, not a store's installed theme.
-- **Payouts** — a settlement view over a provider this install does not have.
+- **Leads**: a merchant a partner puts forward, of one of the kinds in
+  `PARTNER_LEAD_KINDS`. A lead is sent once and answered once: an operator with
+  `platform.leads.manage` reads it under `/platform/partner-leads` and accepts or
+  declines it, and the partner reads the answer. It names somebody who is not
+  here, so every read a partner reaches has their organization in the WHERE.
+- **Referrals**: the stores a partner opened, those it handed over included. The
+  records are the partner module's; this module lists them.
+- **Theme listings**: a catalogue entry, not a store's installed theme. Nothing
+  prices one yet.
+- **Payouts**: a settlement view over a provider this install does not have.
 
 ## The store rail's Add app (**B82-006**)
 

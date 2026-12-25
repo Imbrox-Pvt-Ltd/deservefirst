@@ -2602,7 +2602,7 @@ a.df-page__crumb:hover {
 
 .dfp-figures {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
 
 .dfp-figures > div {
@@ -2629,6 +2629,139 @@ a.df-page__crumb:hover {
   gap: 12px;
   padding-block-start: 16px;
   border-block-start: 1px solid var(--df-border);
+}
+
+.dfp-lead > svg {
+  flex: 0 0 auto;
+}
+
+.dfp-lead__words {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dfp-back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  color: var(--dfp-ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.dfp-back:hover {
+  background: var(--df-surface-hover);
+}
+
+.dfp-appname {
+  margin: 8px 0 4px;
+  padding: 0 12px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+/* A record's facts, each by its name. */
+.df-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.df-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+}
+
+.df-facts dt {
+  color: var(--df-text-secondary);
+}
+
+.df-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+/* What a partner is told of, newest first. */
+.dfp-notices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dfp-notices > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 16px 20px;
+}
+
+.dfp-notices > li + li {
+  border-block-start: 1px solid var(--df-border);
+}
+
+.dfp-notices > li > div {
+  min-width: 0;
+}
+
+.dfp-notices time {
+  flex: 0 0 auto;
+}
+
+/* An app's icon at the size it is drawn for, and on a tile that shows it. */
+.dfp-appicon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--df-border);
+  border-radius: 8px;
+  /* The drawing has one colour of its own, most often black. */
+  background: #ffffff;
+  color: #303030;
+}
+
+.dfp-appicon--row {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+.dfp-appicon img {
+  width: 16px;
+  height: 16px;
+}
+
+.dfp-navpreview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 240px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--df-surface-secondary);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .dfp-lead {
+    flex-wrap: wrap;
+  }
+
+  .dfp-lead__words {
+    flex-basis: calc(100% - 32px);
+  }
+
+  .dfp-notices > li {
+    flex-direction: column;
+  }
 }
 
 /* --- developer frame -----------------------------------------------------------

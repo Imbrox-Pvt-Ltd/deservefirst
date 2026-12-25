@@ -4,9 +4,7 @@
  * ships this test — a manifest that cannot load is a module that silently does
  * nothing (§31.7).
  *
- * This module declares no logic at all, only surface, which makes the manifest
- * the entire module. So the checks go further than validation: they pin that
- * the partner destinations are marked as such and are spelled by the contract,
+ * The checks go further than validation: they pin that the partner destinations are marked as such and are spelled by the contract,
  * because if either slips this module contributes to the wrong rail or points
  * at nothing.
  * Layer: tests.
@@ -15,7 +13,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { partnerPaths, validateManifest } from '@deservefirst/contracts';
+import { isPlatformPermission, partnerPaths, validateManifest } from '@deservefirst/contracts';
 
 // Tests run against built output, so this reaches into dist/ rather than src/.
 import { distributionManifest } from '../../../../dist/modules/distribution/distribution.manifest.js';
@@ -40,6 +38,7 @@ test('navigation paths are contract-built templates', () => {
   const declared = new Map([
     ['sales', partnerPaths.leads(':partnerId')],
     ['leads', partnerPaths.leads(':partnerId')],
+    ['referrals', partnerPaths.referralHistory(':partnerId')],
     ['themes', partnerPaths.themes(':partnerId')],
     ['payouts', partnerPaths.payouts(':partnerId')],
   ]);
@@ -59,6 +58,8 @@ test('nothing here is grantable to a store', () => {
    * is named after the partner — the categories are what actually decide.
    */
   for (const permission of distributionManifest.permissions) {
-    assert.deepEqual([...permission.categories], ['partner'], permission.key);
+    // Leads are answered by the platform, and only by it.
+    const holder = isPlatformPermission(permission.key) ? 'platform' : 'partner';
+    assert.deepEqual([...permission.categories], [holder], permission.key);
   }
 });

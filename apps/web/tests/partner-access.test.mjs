@@ -110,7 +110,7 @@ test('the overview counts what the partner owns, and waits for nobody', async ()
   const { PartnerOverview } = source('components/PartnerOverview.tsx');
   const stores = [link('mine', { createdByPartner: true }), link('client'), link('asked', { status: 'pending' })];
   unmount = await mount(element(PartnerOverview, {
-    partnerId: 'p', partnerName: 'P', stores, apps: null, modules: [], permissions: ['partner.read'],
+    partnerId: 'p', partnerName: 'P', stores, apps: null, modules: [], figures: null, leads: null, permissions: ['partner.read'],
   }));
   assert.deepEqual(all('Text', ({ as, variant }) => as === 'span' && variant === 'headingLg').map((props) => props.children), ['1']);
   assert.doesNotMatch(text(), /asked/);
@@ -120,7 +120,7 @@ test('the overview names nothing of a module that is off, or that this seat may 
   const { PartnerOverview } = source('components/PartnerOverview.tsx');
   const every = ['partner.read', 'finance.read', 'catalogs.read', 'referrals.read'];
   const show = async (over) => {
-    const leave = await mount(element(PartnerOverview, { partnerId: 'p', partnerName: 'P', stores: [], apps: 3, modules: [], permissions: every, ...over }));
+    const leave = await mount(element(PartnerOverview, { partnerId: 'p', partnerName: 'P', stores: [], apps: 3, modules: [], figures: null, leads: [], permissions: every, ...over }));
     const seen = [[...new Set(all('Link').map((props) => props.url))].sort(), all('EmptyState').length];
     await leave();
     return seen;

@@ -72,6 +72,11 @@ before(async () => {
   }))).id;
   const catalog = await made(owner('POST', `/partners/${first}/catalogs`, { name: `${MARK} catalog`, handle: `cat-${run}` }));
   const ad = await made(owner('POST', `/partners/${first}/ads`, { name: `${MARK} ad`, appId: app, placement: 'app-directory' }));
+  const lead = await made(owner('POST', `/partners/${first}/distribution/leads`, {
+    kind: 'b2b', firstName: 'Ann', lastName: MARK, email: `lead-${run}@example.test`, businessName: `${MARK} mill`,
+    countryCode: 'FR', opportunity: 'unknown',
+  }));
+  await made(operator('POST', `/platform/partner-leads/${lead.id}/answer`, { accept: true, answer: `${MARK} is welcome` }));
   await made(owner('POST', '/auth/switch-store', { storeId: store.id }));
 
   screens = {
@@ -83,6 +88,12 @@ before(async () => {
     'one app: API health': `/apps/${app}/health`,
     'one app: versions': `/apps/${app}/versions`,
     'one app: functions': `/apps/${app}/functions`,
+    'one app: overview': `/apps/${app}/about`,
+    'one app: history': `/apps/${app}/history`,
+    Leads: '/distribution/leads',
+    Referrals: '/distribution/referrals',
+    'Home: figures': '/distribution/figures',
+    Notifications: '/auth/notifications',
     Catalogs: '/catalogs',
     'who took a catalog': `/catalogs/${catalog.id}/adoptions`,
     'what is in a catalog': `/catalogs/${catalog.id}/items`,
@@ -102,7 +113,8 @@ describe('the partner and developer screens', { concurrency: 1 }, () => {
       assert.equal(status, 200, `${screen}: ${reason}`);
     }
     // The mark really is in what they show, or not finding it below proves nothing.
-    for (const path of ['', '/stores', '/apps', '/catalogs', '/ads', `/search?q=${MARK}`]) {
+    for (const path of ['', '/stores', '/apps', '/catalogs', '/ads', `/search?q=${MARK}`, `/apps/${app}/about`,
+      '/distribution/leads', '/distribution/referrals', '/auth/notifications']) {
       assert.ok(JSON.stringify((await owner('GET', `/partners/${first}${path}`)).data).includes(MARK), path);
     }
   });
@@ -133,6 +145,8 @@ describe('the partner and developer screens', { concurrency: 1 }, () => {
       ['POST', `/apps/${app}/versions`, { name: 'v9', scopes: [] }],
       ['POST', '/catalogs', { name: 'Mine', handle: `mine-${run}` }],
       ['POST', '/ads', { name: 'Mine', appId: app, placement: 'app-directory' }],
+      ['POST', '/distribution/leads', { kind: 'b2b', firstName: 'A', lastName: 'B', email: 'a@example.test', businessName: 'C', countryCode: 'FR', opportunity: 'unknown' }],
+      ['POST', `/apps/${app}/navigation-icon`, { svg: null }],
     ]) {
       const { status } = await stranger(method, `/partners/${first}${path}`, body);
       assert.ok([403, 404].includes(status), `${method} ${path} answered ${status}`);
@@ -153,11 +167,13 @@ describe('the partner and developer screens', { concurrency: 1 }, () => {
   test('serve nothing of a module that is switched off, to its own organization either', async (t) => {
     if (!api) return t.skip();
     await release('off');
-    for (const path of ['/apps', `/apps/${app}/versions`, '/catalogs', '/ads']) {
+    for (const path of ['/apps', `/apps/${app}/versions`, `/apps/${app}/history`, '/distribution/leads', '/catalogs', '/ads']) {
       const answer = await owner('GET', `/partners/${first}${path}`);
       assert.equal(answer.status, 403, path);
       assert.ok(!JSON.stringify(answer).includes(MARK), path);
     }
+    // What was decided about a lead goes with the leads.
+    assert.ok(!JSON.stringify((await owner('GET', `/partners/${first}/auth/notifications`)).data).includes(MARK));
     for (const path of ['', '/stores', '/staff', '/module-access']) {
       assert.equal((await owner('GET', `/partners/${first}${path}`)).status, 200, path);
     }

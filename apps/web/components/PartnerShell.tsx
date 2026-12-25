@@ -27,8 +27,8 @@ import { usePathname } from 'next/navigation';
 import { useMemo, type ReactNode } from 'react';
 
 import { branding } from '@deservefirst/config';
-import { partnerPaths } from '@deservefirst/contracts';
-import { PartnerFrame, composePartnerNavigation } from '@deservefirst/ui';
+import { developerPaths, partnerAppNavigation, partnerPaths } from '@deservefirst/contracts';
+import { PartnerFrame, composePartnerNavigation, useTranslate } from '@deservefirst/ui';
 
 import { leaveAccount } from '../lib/leave-account';
 import { railRows } from '../lib/rail-rows';
@@ -43,6 +43,8 @@ export interface PartnerShellProps {
   readonly contributed: readonly NavigationDto[];
   /** What this seat may open, as issued by the server — never derived here. */
   readonly permissions: readonly string[];
+  /** The organization's apps, to say which one is open. None while they are switched off. */
+  readonly apps: readonly { readonly id: string; readonly name: string }[];
   /** Who is signed in, shown under the organisation name as the reference does. */
   readonly accountName?: string;
   readonly children: ReactNode;
@@ -63,9 +65,11 @@ function Shell({
   partners,
   contributed,
   permissions,
+  apps,
   accountName,
   children,
 }: PartnerShellProps) {
+  const t = useTranslate();
   const push = useGuardedPush();
   const pathname = usePathname();
 
@@ -77,6 +81,8 @@ function Shell({
     [partnerId, contributed, permissions],
   );
 
+  const app = apps.find(({ id }) => pathname.startsWith(`${partnerPaths.root(partnerId)}/apps/${id}/`));
+
   return (
     <PartnerFrame
       brandName={branding.platformName}
@@ -85,7 +91,15 @@ function Shell({
       organisation={{ id: partnerId, name: partnerName }}
       organisations={partners.map((partner) => ({ id: partner.id, name: partner.name }))}
       accountName={accountName}
+      app={
+        app && {
+          name: app.name,
+          back: { label: t('developer.app.back'), path: developerPaths.apps(partnerId) },
+          items: partnerAppNavigation(partnerId, app.id),
+        }
+      }
       onNavigate={(path) => push(path)}
+      onNotifications={() => push(partnerPaths.notifications(partnerId))}
       /**
        * The box asks a real question now.
        *

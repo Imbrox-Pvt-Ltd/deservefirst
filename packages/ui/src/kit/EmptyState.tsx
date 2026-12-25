@@ -26,7 +26,7 @@
  * Layer: ui.
  */
 
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { Button } from './Button';
 import { color } from '../system/colors';
@@ -44,6 +44,8 @@ export interface EmptyStateProps {
   readonly art?: EmptyStateArt;
   /** An optional way out, as a link. */
   readonly action?: { readonly label: string; readonly url: string };
+  /** More than one way out, or one that is a button. Drawn where `action` is. */
+  readonly children?: ReactNode;
 }
 
 /**
@@ -116,7 +118,7 @@ function Illustration({ art }: { art: EmptyStateArt }) {
   );
 }
 
-export function EmptyState({ heading, description, detail, art, action }: EmptyStateProps) {
+export function EmptyState({ heading, description, detail, art, action, children }: EmptyStateProps) {
   const prose = (
     <div
       className="df-empty__words"
@@ -169,6 +171,7 @@ export function EmptyState({ heading, description, detail, art, action }: EmptyS
           <Button url={action.url}>{action.label}</Button>
         </div>
       ) : null}
+      {children ? <div style={{ marginBlockStart: SPACE['200'] }}>{children}</div> : null}
     </div>
   );
 

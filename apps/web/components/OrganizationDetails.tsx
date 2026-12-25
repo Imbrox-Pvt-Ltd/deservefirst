@@ -267,16 +267,19 @@ export function OrganizationDetails({
       subtitle={counts}
       backAction={backTo ? { content: t('nav.store.settings'), url: backTo } : undefined}
       secondaryActions={
-        canManage
-          ? [{
-              content: t('organization.rename'),
-              onAction: () => {
-                setError(null);
-                setName(profile.name);
-                setRenaming(true);
-              },
-            }]
-          : undefined
+        [
+          ...(canManage
+            ? [{
+                content: t('organization.rename'),
+                onAction: () => {
+                  setError(null);
+                  setName(profile.name);
+                  setRenaming(true);
+                },
+              }]
+            : []),
+          { content: t('org.program.title'), url: organizationPaths.partnerProgram(profile.id) },
+        ]
       }
     >
       <BlockStack gap="600">

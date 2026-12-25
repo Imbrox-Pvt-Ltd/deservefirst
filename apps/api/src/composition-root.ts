@@ -228,7 +228,12 @@ import {
 } from './apps/application';
 import { SqlAppRepository } from './apps/infrastructure';
 import { currentVersion } from './apps/domain';
-import { appMonitoringController, appsController } from './apps/api';
+import { appMonitoringController, appsController, partnerAppsController } from './apps/api';
+import { distributionController } from './modules/distribution/api';
+import { PartnerLeadService } from './modules/distribution/application';
+import { SqlPartnerLeadRepository } from './modules/distribution/infrastructure';
+import { partnerNoticesController } from './auth/api/partner-notices.controller';
+import { PartnerNoticeService } from './auth/application/partner-notices';
 import { catalogController } from './modules/catalog/api/catalog.controller';
 import { catalogMetrics } from './modules/catalog/api/catalog.metrics';
 import { contentMetrics } from './modules/content/api/content.metrics';
@@ -363,6 +368,7 @@ import {
   withoutDeletedPictures,
   type UsageSource,
 } from './modules/files/application';
+import { cleanSvg } from './modules/files/domain/svg';
 import { DEFAULT_MAX_VIDEO_BYTES, MAX_FILE_BYTES, TYPES_TO_CLEAN, type StoredFile } from './modules/files/domain';
 import { SqlListViews } from './core/list-views';
 import { publicFileUrl, storageConfigFromEnv, type StorageConfig } from './modules/files/config';
@@ -562,6 +568,8 @@ export interface Platform {
   /** Campaign requests: the operator's queue, and the decision. */
   readonly adCampaigns: SqlAdCampaignRepository;
   readonly ads: AdCampaignService;
+  /** Partners' leads: the operator's list, and the answer. */
+  readonly partnerLeads: PartnerLeadService;
   /** The public storefront, ready to answer a request on a store host. */
   readonly storefront: StorefrontHandler;
   readonly dialect: SqlDialect;
@@ -1955,6 +1963,57 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     },
   });
 
+  const partnerLeadRecords = new SqlPartnerLeadRepository(query);
+  /** One service for the partner's side and the operator's, so that they agree on what is answered. */
+  const partnerLeads = new PartnerLeadService({
+    newId: () => randomUUID(),
+    now: () => new Date(),
+    leads: partnerLeadRecords,
+    referrals: (partnerId, page) => partnerRecords.referralsFor(partnerId as never, page),
+    referralCounts: (partnerId, since) => partnerRecords.referralCounts(partnerId as never, since),
+    across: (work) => withRequestContext(platformContext(), work),
+  });
+  const partnerNotices = new PartnerNoticeService(
+    [
+      {
+        name: 'app', permission: 'partner.read', modules: ['apps'],
+        read: async (partnerId, window) => (await appRecords.stopsFor(partnerId, window)).map((entry) => ({
+          id: entry.id, at: entry.at, kind: entry.kind === 'suspended' ? 'app-suspended' : 'app-reactivated',
+          subject: entry.appName, appId: entry.appId, detail: entry.detail,
+        })),
+      },
+      {
+        name: 'campaign', permission: 'ads.read', modules: ['ads'],
+        read: async (partnerId, window) => (await adCampaigns.answersFor(partnerId, window)).map((entry) => ({
+          id: entry.id, at: entry.at, kind: entry.accepted ? 'campaign-accepted' : 'campaign-declined',
+          subject: entry.name, detail: entry.reason,
+        })),
+      },
+      {
+        name: 'lead', permission: 'referrals.read', modules: ['distribution'],
+        read: async (partnerId, window) => (await partnerLeadRecords.answersFor(partnerId, window)).map((entry) => ({
+          id: entry.id, at: entry.at, kind: entry.accepted ? 'lead-accepted' : 'lead-declined',
+          subject: entry.businessName, detail: entry.answer,
+        })),
+      },
+      {
+        name: 'scope', permission: 'partner.read', modules: ['apps'],
+        read: async (partnerId, window) => (await appRecords.scopeAnswersFor(partnerId, window)).map((entry) => ({
+          id: entry.id, at: entry.at, kind: entry.kind === 'approved' ? 'scope-approved' : 'scope-denied',
+          subject: entry.appName, appId: entry.appId, scope: entry.scope, detail: entry.detail,
+        })),
+      },
+      {
+        name: 'store', permission: 'partner.read', modules: [],
+        read: async (partnerId, window) => (await partnerRecords.answersFor(partnerId as never, window)).map((entry) => ({
+          id: entry.id, at: entry.at, kind: entry.approved ? 'store-approved' : 'store-ended',
+          subject: entry.storeName, detail: entry.reason,
+        })),
+      },
+    ],
+    (moduleId) => moduleState.isEnabledPlatformWide(moduleId),
+  );
+
   const locations = new SqlLocationRepository(executor, dialect);
   const levels = new SqlLevelRepository(executor, dialect);
   const adjustments = new SqlAdjustmentRepository(executor, dialect);
@@ -3297,6 +3356,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     hooks,
     adCampaigns,
     ads: adService,
+    partnerLeads,
     storage: { provider: storageProvider, config: storageConfig, delivery: fileDelivery },
     /**
      * Built per organisation, like every other scoped service here: a catalog
@@ -3539,6 +3599,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         deliveriesFor: async (ids, storeIds) =>
           webhookDeliveries.recentForSubscriptions(ids, storeIds),
       }),
+      partnerAppsController({ apps: appRecords, cleanSvg }),
+      distributionController({ leads: partnerLeads }),
+      partnerNoticesController(partnerNotices),
     ],
     mailer,
     verification,
