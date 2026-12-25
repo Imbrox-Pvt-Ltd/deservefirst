@@ -70,9 +70,11 @@ const CHANGING = [
 
 /** The address says `roles`; the list has them under Users. */
 const USERS: readonly string[] = ['organization-account', 'roles'];
-/** Inside Users every page is a screen of its own; the other sections are one each. */
+/** The one page inside General. */
+const CONTACT = 'store-contact-details';
+/** Inside Users and General every page is a screen of its own; the other sections are one each. */
 const screenKey = (section: readonly string[] = []): string =>
-  USERS.includes(section[0] ?? '') ? section.join('/') : (section[0] ?? 'general');
+  USERS.includes(section[0] ?? '') || section[0] === 'general' ? section.join('/') : (section[0] ?? 'general');
 
 export default adminScreen('/store/:handle/settings/*section', keepOpen(async function SettingsPage({
   params,
@@ -177,6 +179,7 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
     if (unanswered && !off && isSettingsSection(active, closed)) return unread(unanswered);
     redirect(settingsPaths.general(handle));
   }
+  if (active === 'general' && section?.[1] && (section[1] !== CONTACT || section[2])) redirect(settingsPaths.general(handle));
   if (profile) profile = { ...profile, choices: localChoices(profile, session.locale ?? 'en') };
 
   // Fetched only for the section that shows them. Every section paying for the
@@ -379,6 +382,7 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
       roleView={roleView}
       inviting={section?.[0] === 'organization-account' && section[1] === 'new' && staffOverview !== null}
       canManageRoles={canManageRoles}
+      contactDetails={section?.[0] === 'general' && section[1] === CONTACT}
       listFirst={!section?.length}
       viewerId={session.userId}
       locale={session.locale ?? 'en'}
