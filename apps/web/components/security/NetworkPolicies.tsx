@@ -6,7 +6,7 @@
  * Layer: web.
  */
 
-import { Badge, Banner, BlockStack, Button, SettingsCard, SettingsRow, SettingsRows, Text, useTranslate } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Box, Button, SettingsCard, SettingsRow, SettingsRows, Text, useTranslate } from '@deservefirst/ui';
 
 import { policyPath, type NetworkPoliciesDto, type SecurityPlaces } from '../../lib/organization-security';
 
@@ -26,10 +26,12 @@ export function NetworkPolicies({ network, places, onGo }: {
       {addressesKnown ? null : <Banner tone="warning">{t('network.error.addressesUnknown')}</Banner>}
       <SettingsCard>
         {policies.length === 0 ? (
-          <BlockStack gap="300">
-            <Text as="p">{t('network.none')}</Text>
-            <div><Button icon="plus" url={create} onClick={() => onGo(create)}>{t('network.create')}</Button></div>
-          </BlockStack>
+          <Box padding="600">
+            <BlockStack gap="300" inlineAlign="center">
+              <Text as="p" alignment="center">{t('network.none')}</Text>
+              <Button icon="plus" url={create} onClick={() => onGo(create)}>{t('network.create')}</Button>
+            </BlockStack>
+          </Box>
         ) : (
           <SettingsRows>
             {policies.map((policy) => (
