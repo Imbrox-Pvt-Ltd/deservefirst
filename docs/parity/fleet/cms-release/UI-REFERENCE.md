@@ -112,7 +112,7 @@ about ..." line. VERIFIED [index].
 | L4 | 50 rows a page; a click on a column name sorts and turns the order round | VERIFIED [list-views] |
 | L5 | The whole row opens the record, the checkbox only selects. With a selection, the bulk actions take the place of the column heads, lowest ones move to "..." ; none of them is a primary button | VERIFIED [table]; place VERIFIED-CAPTURE (older look) |
 | L6 | Selection is cleared after an action, a new search or filter | VERIFIED [table] [index] |
-| L7 | Phone: rows become a list with the name first and the second line under it; own views cannot be made there | VERIFIED [table] [list-views] |
+| L7 | Phone: rows become a list with the name first and the second line under it; own views cannot be made there | VERIFIED [table] [list-views]. Ours differ on purpose since CMS-379: a view can be made, renamed and saved on a phone |
 
 **5.2 Record editor.** Two columns: what defines the record in the wide one, status and facts in the narrow one
 (about 612 to 276 px with 46 px between them). VERIFIED [details]; VERIFIED-PICTURE. On phones the narrow one follows
