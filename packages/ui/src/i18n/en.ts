@@ -1715,6 +1715,7 @@ export const EN: Catalogue = {
   'roles.permissions': 'Permissions',
   'roles.permissions.search': 'Search permissions',
   'roles.permissions.none': 'No permission has that in its name.',
+  'roles.included': 'Always included.',
   'roles.notYours': 'You do not have this yourself in every store.',
   'roles.delete': 'Delete role',
   'roles.delete.title': 'Delete “{name}”?',

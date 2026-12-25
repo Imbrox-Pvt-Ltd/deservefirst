@@ -10,7 +10,7 @@
  * Layer: web.
  */
 
-import { settingsPaths } from '@deservefirst/contracts';
+import { PARTNER_ALWAYS, settingsPaths } from '@deservefirst/contracts';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -86,9 +86,10 @@ export function PartnerAccessSettings({ handle, access, canManage, grantable, ho
     });
 
   const offered = grantable.map(({ key }) => key);
-  const mayGive = (key: string) => offered.includes(key) && holding.includes(key);
+  const mayGive = (key: string) => key === PARTNER_ALWAYS || (offered.includes(key) && holding.includes(key));
   /** What they asked for or have, less what this reader cannot give. */
-  const open = (entry: PartnerAccessDto) => setReview({ id: entry.id, permissions: entry.permissions.filter(mayGive) });
+  const open = (entry: PartnerAccessDto) =>
+    setReview({ id: entry.id, permissions: [...new Set([PARTNER_ALWAYS, ...entry.permissions.filter(mayGive)])] });
 
   const end = (entry: PartnerAccessDto) =>
     run(() => decidePartnerAccess(handle, entry.id, { grant: false, reason: reason.trim() || t('partnerAccess.removedByStore') }));
@@ -199,6 +200,7 @@ export function PartnerAccessSettings({ handle, access, canManage, grantable, ho
                       overview={{ roles: [], grantable, holding }}
                       saved={[]}
                       value={review.permissions}
+                      always={PARTNER_ALWAYS}
                       disabled={pending}
                       onChange={(permissions) => setReview({ ...review, permissions })}
                     />
@@ -206,7 +208,6 @@ export function PartnerAccessSettings({ handle, access, canManage, grantable, ho
                       <Button
                         variant="primary"
                         loading={pending}
-                        disabled={review.permissions.length === 0}
                         onClick={() =>
                           run(() =>
                             decidePartnerAccess(handle, entry.id, {

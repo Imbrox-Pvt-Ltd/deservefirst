@@ -217,8 +217,9 @@ test('an approval opens a client’s store only confirmed, in time, and narrowed
   const opens = (link = {}, member = {}) =>
     clientStorePermissions({ ...given, ...link }, { ...seat, ...member }, declared);
   // Staff and apps are the store's own, even when a record says otherwise.
-  assert.deepEqual(opens(), ['catalog.read', 'catalog.write']);
-  assert.deepEqual(opens({}, { role: 'member' }), ['catalog.read']);
+  // Given before opening the admin was part of every access: it is there all the same.
+  assert.deepEqual(opens(), ['store.read', 'catalog.read', 'catalog.write']);
+  assert.deepEqual(opens({}, { role: 'member' }), ['store.read', 'catalog.read']);
   for (const link of [
     { confirmedAt: null }, { status: 'pending' }, { status: 'paused' }, { status: 'revoked' },
     { accessLevel: 'full', permissions: [] }, { createdByPartner: true }, { permissions: ['gone.away'] },

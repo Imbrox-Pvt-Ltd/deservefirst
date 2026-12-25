@@ -98,7 +98,8 @@ custom pixels, both off.
 **Partners can work in a client's store again.** 0051 adds who confirmed an
 access. One given before it opens nothing until the store approves it again, in
 Settings > Users. Nobody can approve a partner they work for themselves: somebody
-else in the store has to. 0053 adds which partners changed a custom pixel, so
+else in the store has to. Every access now opens the store's admin (`store.read`),
+also one that was approved without it: nothing has to be done for that. 0053 adds which partners changed a custom pixel, so
 that the store is told of them when it ends an access; for pixels made before it,
 nobody is named.
 

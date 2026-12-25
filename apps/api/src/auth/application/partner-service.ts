@@ -16,6 +16,7 @@ import {
   cleanPartnerProfile,
   EMPTY_PARTNER_PROFILE,
   partnerProfileProblem,
+  PARTNER_ALWAYS,
   type OrganizationId,
   type PartnerId,
   type PartnerProfile,
@@ -33,9 +34,11 @@ import {
   assertOwnerIsStaff,
   assertPartnerValid,
   assertStaffValid,
+  asItCounts,
   canTransferStore,
   clientStorePermissions,
   mayBeAPartners,
+  withAdminOpen,
   type Partner,
   type PartnerAccessLevel,
   type PartnerRole,
@@ -385,7 +388,8 @@ export class PartnerService {
   /** One store on the partner's list, or null: a stranger's store and none at all are one answer. */
   async store(partnerId: PartnerId, actingUserId: UserId, storeId: StoreId) {
     await this.seat(partnerId, actingUserId);
-    return this.ports.partners.storeFor(partnerId, storeId);
+    const store = await this.ports.partners.storeFor(partnerId, storeId);
+    return store && { ...store, link: asItCounts(store.link) };
   }
 
   /** Withdraws a question, or gives up what a client allowed. They may ask again later. */
@@ -411,7 +415,7 @@ export class PartnerService {
 
   async stores(partnerId: PartnerId, actingUserId: UserId) {
     await this.seat(partnerId, actingUserId);
-    return this.ports.partners.linksFor(partnerId);
+    return (await this.ports.partners.linksFor(partnerId)).map((entry) => ({ ...entry, link: asItCounts(entry.link) }));
   }
 
   /**
@@ -517,7 +521,7 @@ export class PartnerService {
       storeId,
       status: 'pending',
       accessLevel: input.accessLevel,
-      permissions,
+      permissions: withAdminOpen(permissions),
       createdByPartner: false,
       requestedAt: this.now(),
       decidedAt: null,
@@ -599,7 +603,7 @@ export class PartnerService {
     const theirs = readerId === null
       ? new Set<string>()
       : await this.ports.partners.seatsAmong(readerId, entries.map(({ partnerId }) => partnerId));
-    return entries.map((entry) => ({ ...entry, readerWorksThere: theirs.has(entry.partnerId) }));
+    return entries.map((entry) => ({ ...entry, link: asItCounts(entry.link), readerWorksThere: theirs.has(entry.partnerId) }));
   }
 
   /**
@@ -663,7 +667,7 @@ export class PartnerService {
       ...found.link,
       status: target,
       accessLevel,
-      permissions: accessLevel === 'limited' ? [...(decision.permissions ?? found.link.permissions)] : [],
+      permissions: accessLevel === 'limited' ? withAdminOpen(decision.permissions ?? found.link.permissions) : [],
       decidedAt: at,
       revokedReason: decision.grant ? null : (decision.reason?.trim() || 'Access removed by the store.'),
       confirmedAt: decision.grant ? at : null,
@@ -699,7 +703,8 @@ export class PartnerService {
     if (permissions.some((key) => !declared.has(key))) {
       throw new AuthRuleError('permissions', 'A store does not give this to a partner.', 'partner.error.neverGiven');
     }
-    const missing = all.find((key) => !held.includes(key));
+    // The admin itself is part of every access, and not theirs to weigh.
+    const missing = all.find((key) => key !== PARTNER_ALWAYS && !held.includes(key));
     if (missing !== undefined) {
       throw new PartnerAccessError(`You cannot give "${missing}": you do not hold it here.`, 'partner.error.notYours');
     }

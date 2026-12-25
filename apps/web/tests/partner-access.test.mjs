@@ -136,7 +136,7 @@ test('the overview names nothing of a module that is off, or that this seat may 
   assert.deepEqual(await show({ modules: on, permissions: ['partner.read'] }), [['/dashboard/p/apps', ...always], 0]);
 });
 
-const GRANTABLE = ['catalog.read', 'catalog.write', 'content.read'].map((key) => ({ key, label: key, description: '' }));
+const GRANTABLE = ['store.read', 'catalog.read', 'catalog.write', 'content.read'].map((key) => ({ key, label: key, description: '' }));
 const settings = (access, over = {}) => element(PartnerAccessSettings, {
   handle: 'shop', access, canManage: true, grantable: GRANTABLE, holding: ['catalog.read', 'content.read'], ...over,
 });
@@ -159,11 +159,14 @@ test('an owner answers a partner with a list, no longer than their own rights', 
   );
 
   await act(() => button('partnerAccess.review')[1].onClick());
+  // Opening the admin is part of every answer, whatever this reader holds.
+  const door = all('Checkbox', ({ label }) => label === 'store.read')[0];
+  assert.deepEqual([door.checked, door.disabled, door.helpText], [true, true, 'roles.included']);
   // What they asked for and this reader does not hold is left out, and said.
   assert.match(text(), /partnerAccess\.review\.less/);
   await act(() => button('partnerAccess.approve')[0].onClick());
   assert.deepEqual([asked[0].path, asked[0].body], [
-    '/auth/partner-access/waiting/decide', { grant: true, accessLevel: 'limited', permissions: ['catalog.read'] },
+    '/auth/partner-access/waiting/decide', { grant: true, accessLevel: 'limited', permissions: ['store.read', 'catalog.read'] },
   ]);
   await act(() => button('partnerAccess.askAgain')[0].onClick());
   assert.equal(asked[1].path, '/auth/partner-access/gone/ask-again');
@@ -226,9 +229,14 @@ test('a client’s store is asked for with a list, and a refusal keeps it', asyn
   assert.equal(primary().disabled, true);
   await act(() => store().onChange('acme'));
   assert.equal(primary().disabled, true, 'nothing chosen yet');
+  const door = () => all('Checkbox', ({ label }) => label === 'store.read')[0];
+  assert.deepEqual([door().checked, door().disabled, door().helpText], [true, true, 'roles.included']);
+  await act(() => button('storeRequest.all')[0].onClick());
+  await act(() => button('storeRequest.none')[0].onClick());
+  assert.equal(door().checked, true, 'not to be taken out');
   await act(() => button('storeRequest.all')[0].onClick());
   await act(() => primary().onAction());
-  assert.deepEqual(sent, [['o1', 'acme', ['catalog.read', 'catalog.write', 'content.read']]]);
+  assert.deepEqual(sent, [['o1', 'acme', ['store.read', 'catalog.read', 'catalog.write', 'content.read']]]);
   assert.deepEqual([store().value, store().error], ['acme', 'partner.error.noSuchStore']);
   answer = { ok: true, data: {} };
   await act(() => primary().onAction());
@@ -278,7 +286,7 @@ test('the way into a store leads to that store or to a sentence, for a bookmark 
 test('the sentences exist in both languages', () => {
   for (const key of [
     'partnerStores.status.notUsable', 'partnerStores.reach.notUsable',
-    'partnerAccess.body', 'partnerAccess.status.notUsable', 'partnerAccess.opensNothing', 'partnerAccess.asked',
+    'roles.included', 'partnerAccess.body', 'partnerAccess.status.notUsable', 'partnerAccess.opensNothing', 'partnerAccess.asked',
     'partner.error.accessNotOffered', 'partner.error.handoverNotOffered', 'partnerStores.reach.noSeat', 'access.review.partnerNotOffered', 'store.notYours.title', 'store.notYours.body', 'store.notYours.others',
   ]) assert.ok(en[key] && fr[key] && en[key] !== fr[key], key);
 });

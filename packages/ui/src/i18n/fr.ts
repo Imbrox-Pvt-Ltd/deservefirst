@@ -43,6 +43,7 @@ export const FR: Catalogue = {
   'roles.permissions': 'Autorisations',
   'roles.permissions.search': 'Rechercher des autorisations',
   'roles.permissions.none': 'Aucune autorisation ne contient ces mots.',
+  'roles.included': 'Toujours incluse.',
   'roles.notYours': 'Vous n’avez pas cette autorisation dans toutes les boutiques.',
   'roles.delete': 'Supprimer le rôle',
   'roles.delete.title': 'Supprimer « {name} » ?',

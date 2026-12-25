@@ -47,7 +47,7 @@ function serviceWith({ stores = {}, onInsert = () => {}, offersClientAccess = tr
   const service = new PartnerService({
     partners,
     publish: async () => {},
-    allStorePermissions: () => ['catalog.read', 'store.staff.manage', 'apps.manage'],
+    allStorePermissions: () => ['store.read', 'catalog.read', 'store.staff.manage', 'apps.manage'],
     storeDomain: 'shops.test',
     offersClientAccess,
     requestLimit,
@@ -202,4 +202,13 @@ test('a request costs one question, and one that was not written costs none', as
 
   await assert.rejects(ask(serviceWith({ stores, requestLimit, refusedBefore: true }).service), { reason: 'partner.error.askedNo' });
   assert.deepEqual(spent, []);
+});
+
+test('a request always holds the right that opens the admin, once', async () => {
+  const written = [];
+  const { service } = serviceWith({ stores: { 'acme-us': { id: 'store-real' } }, onInsert: (link) => written.push(link.permissions) });
+  for (const permissions of [['catalog.read'], ['catalog.read', 'store.read']]) {
+    await service.requestStoreAccess('prt-1', 'usr-1', { storeHandle: 'acme-us', accessLevel: 'limited', permissions });
+  }
+  assert.deepEqual(written, [['store.read', 'catalog.read'], ['store.read', 'catalog.read']]);
 });

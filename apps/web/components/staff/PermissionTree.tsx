@@ -17,11 +17,13 @@ import { permissionLabel } from '../../lib/declared-words';
 import { permissionGroups, withItsView } from '../../lib/permission-groups';
 import type { RolesOverview } from '../../lib/roles';
 
-export function PermissionTree({ overview, saved, value, disabled, onChange }: {
+export function PermissionTree({ overview, saved, value, always, disabled, onChange }: {
   readonly overview: RolesOverview;
   /** What the role has already may always be taken out, and put back. */
   readonly saved: readonly string[];
   readonly value: readonly string[];
+  /** One that comes with every choice: ticked, and not to be taken out. */
+  readonly always?: string;
   readonly disabled: boolean;
   onChange(permissions: readonly string[]): void;
 }) {
@@ -32,7 +34,7 @@ export function PermissionTree({ overview, saved, value, disabled, onChange }: {
   const chosen = new Set(value);
   const offered = overview.grantable.map(({ key }) => key);
   const mayGive = (key: string) => overview.holding.includes(key) || saved.includes(key);
-  const open = (key: string) => !disabled && mayGive(key);
+  const open = (key: string) => !disabled && key !== always && mayGive(key);
 
   const put = (keys: readonly string[], on: boolean) =>
     onChange(
@@ -81,7 +83,7 @@ export function PermissionTree({ overview, saved, value, disabled, onChange }: {
                 disabled={free.length === 0}
                 onChange={() => put(free, !all)}
               />
-              <details open={term !== '' || keys.some((key) => saved.includes(key))}>
+              <details open={term !== '' || keys.some((key) => key === always || saved.includes(key))}>
                 <summary>
                   <span className="df-permissions__title">{title}</span>
                   <span className="df-permissions__count">
@@ -94,7 +96,7 @@ export function PermissionTree({ overview, saved, value, disabled, onChange }: {
                     <Checkbox
                       key={entry.key}
                       label={permissionLabel(t, entry)}
-                      helpText={disabled || mayGive(entry.key) ? undefined : t('roles.notYours')}
+                      helpText={entry.key === always ? t('roles.included') : disabled || mayGive(entry.key) ? undefined : t('roles.notYours')}
                       checked={chosen.has(entry.key)}
                       disabled={!open(entry.key)}
                       onChange={(ticked) => put([entry.key], ticked)}

@@ -173,7 +173,7 @@ describe('partner access to a client’s store', { skip: SKIP, concurrency: 1 },
   });
 
   test('chooses nobody who hears from the store, and reads no address of a colleague', async () => {
-    await give(['store.settings.read', 'store.settings.manage', 'customers.pii.read']);
+    await give(['store.settings.read', 'store.settings.manage', 'customers.pii.read', 'store.messages.read']);
     const profile = ok(await ask(agency, 'GET', '/auth/store-profile')).data;
     const [{ id: userId }] = await rows('SELECT id FROM users WHERE email = ?', [owner.email]);
     ok(await ask(owner, 'POST', '/storefront/notification-recipients', { userId }));
@@ -181,6 +181,7 @@ describe('partner access to a client’s store', { skip: SKIP, concurrency: 1 },
       ['PATCH', '/auth/store-profile', { contactEmail: address('agency') }], ['PATCH', '/auth/store-profile', { contactEmail: null, name: 'Client' }],
       ['POST', '/storefront/store-email/confirmation', {}], ['POST', '/storefront/notification-recipients', { userId }],
       ['DELETE', `/storefront/notification-recipients/${userId}`],
+      ['PATCH', '/storefront/notifications/contact_message', { enabled: false }], ['PATCH', '/storefront/notifications/contact_messages_summary', { enabled: false }],
     ]) {
       const answer = await ask(agency, method, path, body);
       if (body?.contactEmail === null && !profile.contactEmail) { ok(answer); continue; }
@@ -188,10 +189,22 @@ describe('partner access to a client’s store', { skip: SKIP, concurrency: 1 },
     }
     // The rest of the settings are theirs to change, with the address sent along as it is.
     ok(await ask(agency, 'PATCH', '/auth/store-profile', { contactPhone: '+1 555 010 0199', contactEmail: profile.contactEmail }));
+    // What an email says is work they are let in for.
+    const letter = '/storefront/notifications/contact_message/template';
+    const { subject, body, version } = ok(await ask(agency, 'GET', letter)).data;
+    const worded = ok(await ask(agency, 'PUT', letter, { subject: `${subject}!`, body, version })).data;
+    ok(await ask(agency, 'POST', `${letter}/revert`, { version: worded.version }));
     const told = ok(await ask(agency, 'GET', '/storefront/notifications')).data;
+    assert.equal(told.notifications.find(({ name }) => name === 'contact_message').enabled, true);
     assert.deepEqual([told.mayChoose, told.candidates, told.recipients.map(({ name, email }) => [name, email])], [false, [], [['client Review', null]]]);
-    for (const path of ['/storefront/notifications', '/storefront/notifications/contact_message/template', '/auth/activity', '/storefront/subscribers', '/auth/store-profile']) {
-      const answer = await ask(agency, 'GET', path);
+    const exported = await fetch(`${api.url}${V}/storefront/contact-messages/subscribers.csv`, { headers: { cookie: owner.cookie, 'x-forwarded-for': owner.from } });
+    assert.equal(exported.status, 200);
+    await exported.text();
+    const LAST = '/storefront/contact-messages/subscribers/last-export';
+    assert.equal(ok(await ask(owner, 'GET', LAST)).data.lastExport.by, owner.email);
+    assert.equal(ok(await ask(agency, 'GET', LAST)).data.lastExport.by, 'client Review');
+    for (const path of ['/storefront/notifications', '/storefront/notifications/contact_message/template', '/platform/activity', LAST, '/auth/store-profile']) {
+      const answer = ok(await ask(agency, 'GET', path));
       assert.ok(!JSON.stringify(answer.json).includes(owner.email), path);
     }
     ok(await ask(owner, 'DELETE', `/storefront/notification-recipients/${userId}`));
@@ -212,6 +225,28 @@ describe('partner access to a client’s store', { skip: SKIP, concurrency: 1 },
     const inside = (await enter(agency, shop)).status === 200;
     assert.equal(inside, Number(live) > 0, JSON.stringify(both.map(({ status }) => status)));
     if (inside) await leave();
+  });
+
+  test('the menu opens with every access, one given without that right included, and nothing wider does', async () => {
+    await give(['content.read']);
+    const held = async () => ok(await ask(agency, 'GET', '/auth/session')).data.permissions;
+    const listed = async () => ok(await ask(owner, 'GET', '/auth/partner-access')).data.find(({ id }) => id === link).permissions;
+    const saved = async () => JSON.parse((await rows('SELECT CAST(permissions AS CHAR) AS list FROM partner_store_links WHERE id = ?', [link]))[0].list);
+    assert.deepEqual(await saved(), ['store.read', 'content.read']);
+    const now = await held();
+    assert.ok(now.includes('store.read'));
+    // As one was written before.
+    await pool.query('UPDATE partner_store_links SET permissions = ? WHERE id = ?', ['["content.read"]', link]);
+    assert.deepEqual([...await held()].sort(), [...now].sort());
+    assert.deepEqual(await listed(), ['store.read', 'content.read'], 'and the store sees it');
+    assert.ok(ok(await ask(agency, 'GET', '/platform/module-access')).data.length > 0);
+    for (const path of ['/auth/store-profile', '/storefront/pixels', '/storefront/contact-messages/unread', '/storefront/contact-messages/subscribers/last-export', '/catalog/products']) {
+      assert.equal((await ask(agency, 'GET', path)).status, 403, path);
+    }
+    // A list of rights that nobody declares any more is no way in.
+    await pool.query('UPDATE partner_store_links SET permissions = ? WHERE id = ?', ['["gone.away"]', link]);
+    assert.notEqual((await enter(agency, shop)).status, 200);
+    agency = await signIn(agency.email);
   });
 
   test('nobody decides for the partner they work for', async () => {
