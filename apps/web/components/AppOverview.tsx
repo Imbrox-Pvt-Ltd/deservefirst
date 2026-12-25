@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { Badge, Banner, BlockStack, Button, Card, Icon, InlineStack, Layout, Link, Modal, Page, Select, Text, useTranslate } from '@deservefirst/ui';
-import { developerPaths } from '@deservefirst/contracts';
+import { developerPaths, partnerPaths } from '@deservefirst/contracts';
 
 import { canBeInstalled, consentPath } from '../lib/install-link';
 import type { AppDetailDto } from '../lib/types';
@@ -112,6 +112,19 @@ export function AppOverview({ orgId, app, modules, stores, canManage }: AppOverv
                   </Text>
                   <Text as="p" tone="subdued" variant="bodySm">
                     {t(app.distributionChosen ? `app.distribution.${app.distribution}` : 'app.distribution.select')}
+                  </Text>
+                </div>
+                <Icon name="chevron-right" size={16} />
+              </div>
+            </Card>
+            <Card padding="0">
+              <div className="dfd-row">
+                <div>
+                  <Text as="h2" variant="headingSm">
+                    <Link url={partnerPaths.appOverview(orgId, app.id)} removeUnderline>{t('app.partnerSide')}</Link>
+                  </Text>
+                  <Text as="p" tone="subdued" variant="bodySm">
+                    {t('app.partnerSide.body')}
                   </Text>
                 </div>
                 <Icon name="chevron-right" size={16} />

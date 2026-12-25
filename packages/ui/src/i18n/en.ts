@@ -6028,6 +6028,8 @@ export const EN: Catalogue = {
   'app.secret.new.body': 'This is the only time it is shown. Keep it where your app’s other secrets are.',
   'app.secret.copy': 'Copy the client secret',
   'app.secret.done': 'I have copied it',
+  'app.partnerSide': 'In the partner dashboard',
+  'app.partnerSide.body': 'App history, and the icon merchants see.',
   'app.distribution.title': 'Distribution',
   'app.distribution.select': 'Select a distribution method',
   'app.distribution.custom': 'Custom',

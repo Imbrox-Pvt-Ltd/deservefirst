@@ -5847,6 +5847,8 @@ export const FR: Catalogue = {
   'app.secret.new.body': 'C’est la seule fois qu’il est affiché. Gardez-le avec les autres secrets de votre application.',
   'app.secret.copy': 'Copier le secret client',
   'app.secret.done': 'Je l’ai copié',
+  'app.partnerSide': 'Dans l’espace partenaire',
+  'app.partnerSide.body': 'L’historique de l’appli et l’icône que voient les marchands.',
   'app.distribution.title': 'Distribution',
   'app.distribution.select': 'Choisissez un mode de distribution',
   'app.distribution.custom': 'Personnalisée',
