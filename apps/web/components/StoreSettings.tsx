@@ -329,7 +329,8 @@ export function StoreSettings({
   }, [first, router]);
 
   const usersHref = usersPath(handle);
-  const inside = inviting || roleView !== undefined || security !== undefined;
+  // Network policies are on the list themselves; the security page is a part of Users.
+  const inside = inviting || roleView !== undefined || (security !== undefined && section === 'organization-account');
   const safe = security && securityHead(t, security.view, security.places);
   const role = roleView?.role;
   const own = customData ? customDataHead(t, handle, customData) : visitors ? visitorHead(t, handle, visitors) : null;

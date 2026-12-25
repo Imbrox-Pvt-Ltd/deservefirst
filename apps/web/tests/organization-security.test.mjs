@@ -80,3 +80,24 @@ test('a person the organization does not let in sees why, and the page never run
   await adminScreen('/account/security', () => { ran += 1; return null; })({ params: Promise.resolve({}) });
   assert.equal(ran, 1);
 });
+
+test('in the settings, network policies lead back nowhere and the security page to the users', async () => {
+  const { StoreSettings } = source('components/StoreSettings.tsx');
+  const security = { requireSecureSignIn: false, people: 1, withSecondStep: 0, you: 'off', canManage: true };
+  const parentOf = async (section, view) => {
+    api(() => null);
+    await show(element(StoreSettings, {
+      handle: 'shop', storeName: 'Shop', organizationName: 'O', storeCount: 1, section, contributed: [], effective: [],
+      subscriptions: [], deliveries: [], eventTypes: [], partnerAccess: [], installedApps: [], charges: [], policies: [], staff: [],
+      staffOverview: null, viewerId: 'u', locale: 'en', storeId: 's1', locations: [], countries: [], domains: [], hiddenSections: [],
+      profile: null, shippingRates: null, paymentMethods: null, canManageSettings: true, security: { view, places },
+    }));
+    const { parent } = one('SettingsScreen');
+    await leave();
+    leave = async () => {};
+    return parent?.href;
+  };
+  assert.equal(await parentOf('network-policies', { page: 'policies', network }), undefined);
+  assert.equal(await parentOf('network-policies', { page: 'policy', network, policy: null }), places.policies);
+  assert.match(await parentOf('organization-account', { page: 'security', security }), /organization-account$/);
+});

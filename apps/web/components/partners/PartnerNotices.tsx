@@ -8,11 +8,11 @@
  */
 
 import { partnerPaths, developerPaths } from '@deservefirst/contracts';
-import { Card, EmptyState, enumLabel, Link, Page, Text, useLocale, useTranslate } from '@deservefirst/ui';
+import { Card, EmptyState, enumLabel, Link, Page, Text, useTranslate } from '@deservefirst/ui';
 
-import { formatMerchantDate } from '../../app/format-merchant-date';
 import type { PartnerNoticeDto, RecordPage } from '../../lib/partner-records';
 import { PageTurner } from './PageTurner';
+import { useReaderTime } from '../../lib/reader-time';
 
 function whereOf(partnerId: string, { kind, appId }: PartnerNoticeDto): string {
   if (appId) return partnerPaths.appOverview(partnerId, appId);
@@ -26,7 +26,7 @@ export function PartnerNotices({ partnerId, notices }: {
   readonly notices: RecordPage<PartnerNoticeDto>;
 }) {
   const t = useTranslate();
-  const locale = useLocale();
+  const time = useReaderTime();
   if (notices.nodes.length === 0 && !notices.pageInfo.hasPreviousPage) {
     return (
       <Page windowTitle={t('chrome.notifications')}>
@@ -54,7 +54,7 @@ export function PartnerNotices({ partnerId, notices }: {
               </div>
               <time dateTime={notice.at}>
                 <Text as="span" variant="bodySm" tone="subdued">
-                  {formatMerchantDate(notice.at, locale, { withTime: true }) ?? ''}
+                  {time(notice.at) ?? ''}
                 </Text>
               </time>
             </li>

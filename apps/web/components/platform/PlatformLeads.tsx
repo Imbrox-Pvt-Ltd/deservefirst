@@ -21,7 +21,7 @@ import { useRouter } from 'next/navigation';
 
 import { mailto } from '../../lib/mailto';
 import { answerPartnerLead } from '../../app/actions/partner-records';
-import { formatMerchantDate } from '../../app/format-merchant-date';
+import { useReaderTime } from '../../lib/reader-time';
 import { attempt } from '../../lib/content-attempt';
 import type { PlatformLeadDto } from '../../lib/partner-records';
 import { LEAD_TONE } from '../partners/LeadTable';
@@ -112,7 +112,7 @@ export function PlatformLeads({ connection, countries }: {
   readonly countries: Countries;
 }) {
   const { t, state, filterChoices } = useOperatorList('partner.lead.status', PARTNER_LEAD_STATUSES);
-  const locale = useLocale();
+  const time = useReaderTime();
   const [open, setOpen] = useState<PlatformLeadDto | null>(null);
 
   return (
@@ -148,7 +148,7 @@ export function PlatformLeads({ connection, countries }: {
             id: 'createdAt',
             title: t('partner.lead.column.sent'),
             sortable: true,
-            render: (row) => formatMerchantDate(row.createdAt, locale) ?? '',
+            render: (row) => time(row.createdAt, { withTime: false }) ?? '',
           },
           {
             id: 'action',

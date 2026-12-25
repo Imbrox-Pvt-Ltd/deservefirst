@@ -139,3 +139,21 @@ test('an operator declines a lead with a reason, and an answered one has no butt
   await open('l2');
   assert.equal(dialog().secondaryAction, undefined);
 });
+
+test('the partner and developer pages write a moment on the clock of the reader', async () => {
+  const { AppVersions } = source('components/AppVersions.tsx');
+  const was = process.env.TZ;
+  process.env.TZ = 'Asia/Kolkata';
+  try {
+    const at = '2026-12-25T19:10:00.000Z';
+    leave = await mount(element(PartnerNotices, { partnerId: 'p', notices: page([{ id: 'n', kind: 'leadAccepted', subject: 'Byron Books', detail: null, scope: null, at }]) }));
+    assert.match(text(), /26 déc.*0 h 40/);
+    await leave();
+    const version = { id: 'v', name: 'v1', status: 'released', current: true, createdAt: at, createdBy: 'Ada', message: null };
+    leave = await mount(element(AppVersions, { orgId: 'p', canManage: false, app: { id: 'a', name: 'App', versions: [version] } }));
+    assert.match(text(), /26 déc/);
+    assert.doesNotMatch(text(), /25 déc/);
+  } finally {
+    if (was === undefined) delete process.env.TZ; else process.env.TZ = was;
+  }
+});

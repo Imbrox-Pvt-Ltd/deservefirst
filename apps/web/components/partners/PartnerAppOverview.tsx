@@ -9,13 +9,13 @@
 
 import { developerPaths, partnerPaths } from '@deservefirst/contracts';
 import {
-  Badge, Banner, BlockStack, Button, Card, EmptyState, IndexTable, Link, Page, Text, themeMeta, useLocale,
+  Badge, Banner, BlockStack, Button, Card, EmptyState, IndexTable, Link, Page, Text, themeMeta,
   useTranslate,
 } from '@deservefirst/ui';
 
-import { formatMerchantDate } from '../../app/format-merchant-date';
 import type { AppHistoryDto, PartnerAppAboutDto } from '../../lib/partner-records';
 import { HappeningWords } from './AppHappenings';
+import { useReaderTime } from '../../lib/reader-time';
 
 const TONE = { draft: undefined, published: 'success', suspended: 'critical' } as const;
 
@@ -28,7 +28,7 @@ export function PartnerAppOverview({ partnerId, app, latest, builds }: {
   readonly builds: boolean;
 }) {
   const t = useTranslate();
-  const locale = useLocale();
+  const time = useReaderTime();
 
   return (
     <Page title={app.name} titleMetadata={<Badge tone={TONE[app.status]}>{t(`apps.status.${app.status}`)}</Badge>}>
@@ -84,7 +84,7 @@ export function PartnerAppOverview({ partnerId, app, latest, builds }: {
               {latest.map((event, index) => (
                 <IndexTable.Row id={event.id} key={event.id} position={index}>
                   <IndexTable.Cell asHeader><HappeningWords event={event} /></IndexTable.Cell>
-                  <IndexTable.Cell>{formatMerchantDate(event.at, locale, { withTime: true }) ?? ''}</IndexTable.Cell>
+                  <IndexTable.Cell>{time(event.at) ?? ''}</IndexTable.Cell>
                 </IndexTable.Row>
               ))}
             </IndexTable>

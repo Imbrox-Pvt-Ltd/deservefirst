@@ -8,10 +8,10 @@
  */
 
 import type { PartnerLeadStatus } from '@deservefirst/contracts';
-import { Badge, IndexTable, Text, useLocale, useTranslate } from '@deservefirst/ui';
+import { Badge, IndexTable, Text, useTranslate } from '@deservefirst/ui';
 
-import { formatMerchantDate } from '../../app/format-merchant-date';
 import type { PartnerLeadDto } from '../../lib/partner-records';
+import { useReaderTime } from '../../lib/reader-time';
 
 export const LEAD_TONE: Readonly<Record<PartnerLeadStatus, 'success' | 'critical' | 'info'>> = {
   submitted: 'info', accepted: 'success', declined: 'critical',
@@ -19,7 +19,7 @@ export const LEAD_TONE: Readonly<Record<PartnerLeadStatus, 'success' | 'critical
 
 export function LeadTable({ leads, total }: { readonly leads: readonly PartnerLeadDto[]; readonly total?: number }) {
   const t = useTranslate();
-  const locale = useLocale();
+  const time = useReaderTime();
   return (
     <IndexTable
       resourceName={{ singular: t('partner.lead.one'), plural: t('partner.lead.many') }}
@@ -46,7 +46,7 @@ export function LeadTable({ leads, total }: { readonly leads: readonly PartnerLe
             <Badge tone={LEAD_TONE[lead.status]}>{t(`partner.lead.status.${lead.status}`)}</Badge>
             {lead.answer ? <Text as="p" variant="bodySm" tone="subdued" breakWord>{lead.answer}</Text> : null}
           </IndexTable.Cell>
-          <IndexTable.Cell>{formatMerchantDate(lead.createdAt, locale) ?? ''}</IndexTable.Cell>
+          <IndexTable.Cell>{time(lead.createdAt, { withTime: false }) ?? ''}</IndexTable.Cell>
         </IndexTable.Row>
       ))}
     </IndexTable>

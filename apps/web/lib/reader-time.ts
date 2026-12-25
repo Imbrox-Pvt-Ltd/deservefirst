@@ -17,9 +17,13 @@ import { useLocale } from '@deservefirst/ui';
 import { formatMerchantDate } from '../app/format-merchant-date';
 
 /** Writes a moment on the reader's clock; null until that clock is known. */
-export function useReaderTime(): (value: string) => string | null {
+export function useReaderTime(): (
+  value: string | null | undefined,
+  options?: { readonly withTime?: boolean },
+) => string | null {
   const locale = useLocale();
   const [timeZone, setTimeZone] = useState<string | null>(null);
   useEffect(() => setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
-  return (value) => (timeZone ? formatMerchantDate(value, locale, { withTime: true, timeZone }) : null);
+  return (value, { withTime = true } = {}) =>
+    (timeZone ? formatMerchantDate(value, locale, { withTime, timeZone }) : null);
 }

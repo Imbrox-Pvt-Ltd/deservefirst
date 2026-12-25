@@ -13,11 +13,11 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { developerPaths } from '@deservefirst/contracts';
-import { Badge, Banner, BlockStack, Card, Link, Modal, Page, Text, toast, useLocale, useTranslate } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Card, Link, Modal, Page, Text, toast, useTranslate } from '@deservefirst/ui';
 
 import { mailto } from '../../lib/mailto';
 import { leaveClientStore } from '../../app/actions/developer';
-import { formatMerchantDate } from '../../app/format-merchant-date';
+import { useReaderTime } from '../../lib/reader-time';
 import { attempt } from '../../lib/content-attempt';
 import { permissionLabel } from '../../lib/declared-words';
 import type { PartnerStoreDetailDto, PermissionDto } from '../../lib/types';
@@ -35,7 +35,7 @@ export function DeveloperStore({ orgId, store, country, words, canAsk }: {
   readonly canAsk: boolean;
 }) {
   const t = useTranslate();
-  const locale = useLocale();
+  const time = useReaderTime();
   const router = useRouter();
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +43,7 @@ export function DeveloperStore({ orgId, store, country, words, canAsk }: {
   const waiting = store.status === 'pending';
   const mayLeave = canAsk && !store.createdByPartner && store.status !== 'revoked';
   const leave = t(waiting ? 'developer.store.withdraw' : 'developer.store.leave');
-  const day = (at: string) => formatMerchantDate(at, locale, { timeZone: 'UTC' }) ?? '';
+  const day = (at: string) => time(at, { withTime: false }) ?? '';
   const given = words.filter(({ key }) => store.permissions.includes(key));
 
   const goAway = () =>

@@ -9,14 +9,14 @@
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 import { APP_HISTORY_KINDS } from '@deservefirst/contracts';
-import { enumLabel, ListScreen, Text, useListState, useLocale, useTranslate } from '@deservefirst/ui';
+import { enumLabel, ListScreen, Text, useListState, useTranslate } from '@deservefirst/ui';
 
-import { formatMerchantDate } from '../../app/format-merchant-date';
 import type { AppHistoryDto, RecordPage } from '../../lib/partner-records';
+import { useReaderTime } from '../../lib/reader-time';
 
 export function PartnerAppHistory({ events }: { readonly events: RecordPage<AppHistoryDto> }) {
   const t = useTranslate();
-  const locale = useLocale();
+  const time = useReaderTime();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -66,7 +66,7 @@ export function PartnerAppHistory({ events }: { readonly events: RecordPage<AppH
         {
           id: 'at',
           title: t('partner.appHistory.column.when'),
-          render: (event) => formatMerchantDate(event.at, locale, { withTime: true }) ?? '',
+          render: (event) => time(event.at) ?? '',
         },
       ]}
     />

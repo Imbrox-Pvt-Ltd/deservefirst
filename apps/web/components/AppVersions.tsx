@@ -11,6 +11,7 @@ import { developerPaths } from '@deservefirst/contracts';
 import { Badge, BlockStack, Card, EmptyState, Icon, InlineStack, Link, Page, Text, useLocale, useTranslate } from '@deservefirst/ui';
 
 import { formatMerchantDate } from '../app/format-merchant-date';
+import { useReaderTime } from '../lib/reader-time';
 import type { AppDetailDto, AppVersionDetailDto } from '../lib/types';
 
 export interface AppVersionsProps {
@@ -40,7 +41,9 @@ export function VersionBadge({ version }: { readonly version: AppVersionDetailDt
 export function AppVersions({ orgId, app, canManage }: AppVersionsProps) {
   const t = useTranslate();
   const locale = useLocale();
-  const formatDate = (at: string) => formatMerchantDate(at, locale, { timeZone: 'UTC' }) ?? '';
+  const time = useReaderTime();
+  // On UTC until the reader's clock is known, so that the versions are there at once.
+  const formatDate = (at: string) => time(at, { withTime: false }) ?? formatMerchantDate(at, locale) ?? '';
 
   return (
     <Page

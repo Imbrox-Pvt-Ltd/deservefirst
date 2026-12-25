@@ -8,12 +8,12 @@
 
 import { developerPaths, partnerPaths } from '@deservefirst/contracts';
 import {
-  Badge, Button, Card, EmptyState, IndexTable, InlineStack, Page, Text, useLocale, useTranslate,
+  Badge, Button, Card, EmptyState, IndexTable, InlineStack, Page, Text, useTranslate,
 } from '@deservefirst/ui';
 
-import { formatMerchantDate } from '../../app/format-merchant-date';
 import type { PartnerReferralDto, RecordPage } from '../../lib/partner-records';
 import { PageTurner } from './PageTurner';
+import { useReaderTime } from '../../lib/reader-time';
 
 export function PartnerReferrals({ partnerId, referrals, canSubmit, canCreate }: {
   readonly partnerId: string;
@@ -23,7 +23,7 @@ export function PartnerReferrals({ partnerId, referrals, canSubmit, canCreate }:
   readonly canCreate: boolean;
 }) {
   const t = useTranslate();
-  const locale = useLocale();
+  const time = useReaderTime();
   const standing = ({ storeStatus, transferredAt }: PartnerReferralDto) => {
     if (storeStatus === null) return { tone: undefined, key: 'partner.referral.gone' };
     if (storeStatus !== 'active') return { tone: undefined, key: 'partner.referral.closed' };
@@ -67,8 +67,8 @@ export function PartnerReferrals({ partnerId, referrals, canSubmit, canCreate }:
                       {entry.storeHandle ? <Text as="p" variant="bodySm" tone="subdued" breakWord>{entry.storeHandle}</Text> : null}
                     </IndexTable.Cell>
                     <IndexTable.Cell><Badge tone={tone}>{t(key)}</Badge></IndexTable.Cell>
-                    <IndexTable.Cell>{formatMerchantDate(entry.referredAt, locale) ?? ''}</IndexTable.Cell>
-                    <IndexTable.Cell>{formatMerchantDate(entry.transferredAt, locale) ?? '—'}</IndexTable.Cell>
+                    <IndexTable.Cell>{time(entry.referredAt, { withTime: false }) ?? ''}</IndexTable.Cell>
+                    <IndexTable.Cell>{entry.transferredAt ? time(entry.transferredAt, { withTime: false }) ?? '' : '—'}</IndexTable.Cell>
                   </IndexTable.Row>
                 );
               })}
