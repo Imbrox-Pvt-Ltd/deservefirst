@@ -137,6 +137,11 @@ const twoStep = async (who) => {
   const { data } = await who.session('POST', '/auth/mfa/begin');
   return { code: generateTotp(data.secret) };
 };
+/** On, and what it asks for to be changed. */
+const withTwoStep = async (who) => {
+  const { recoveryCodes: [code] } = ok(await who.session('POST', '/auth/mfa/confirm', await twoStep(who)), 200);
+  return { password: PASSWORD, code, useRecoveryCode: true };
+};
 const eventOf = async (as) => (await as('GET', '/platform/webhook-events')).data[0].type;
 const keepIt = (token) => crowd.ask(null, 'POST', '/auth/reset-password', { token, password: OURS, choice: 'keep' });
 
@@ -280,13 +285,13 @@ const WRITERS = {
   },
   'two-step sign-in turned off': async (name) => {
     const of = { ...(await shopkeeper(name)), company: undefined };
-    ok(await of.session('POST', '/auth/mfa/confirm', await twoStep(of)), 200);
-    return { of, send: () => of.session('POST', '/auth/mfa/disable', { password: PASSWORD }), done: 200, wrote: null };
+    const both = await withTwoStep(of);
+    return { of, send: () => of.session('POST', '/auth/mfa/disable', both), done: 200, wrote: null };
   },
   'new recovery codes': async (name) => {
     const of = { ...(await shopkeeper(name)), company: undefined };
-    ok(await of.session('POST', '/auth/mfa/confirm', await twoStep(of)), 200);
-    return { of, send: () => of.session('POST', '/auth/mfa/recovery-codes', { password: PASSWORD }), done: 200, wrote: null };
+    const both = await withTwoStep(of);
+    return { of, send: () => of.session('POST', '/auth/mfa/recovery-codes', both), done: 200, wrote: null };
   },
 };
 

@@ -229,7 +229,10 @@ describe('guessing two-step codes', { skip: SKIP, concurrency: 1, timeout: 600_0
   test('turning two-step off and on again starts without a pause', async () => {
     const someone = await person('off-and-on');
     await set(someone, 13, 0);
-    ok(await post('/auth/mfa/disable', { password: PASSWORD }, someone.cookie));
+    // The app's code is not looked at now. A recovery code is.
+    const off = (given) => post('/auth/mfa/disable', { password: PASSWORD, ...given }, someone.cookie);
+    assert.equal((await off({ code: generateTotp(someone.secret) })).reason, 'auth.error.codesPaused');
+    ok(await off({ code: someone.recovery[0], useRecoveryCode: true }));
     assert.deepEqual({ ...(await counted(someone)) }, { wrong: 0, lastAt: null });
   });
 
@@ -242,7 +245,22 @@ describe('guessing two-step codes', { skip: SKIP, concurrency: 1, timeout: 600_0
     for (const path of both) assert.equal((await post(path, { password: PASSWORD }, someone.cookie)).status, 429);
     // Right ones cost nothing.
     const other = await person('password-again-right');
-    for (let n = 0; n < 8; n += 1) ok(await post('/auth/mfa/recovery-codes', { password: PASSWORD }, other.cookie));
+    for (let n = 0; n < 8; n += 1) {
+      const { data } = ok(await post('/auth/mfa/recovery-codes', { password: PASSWORD, code: other.recovery[0], useRecoveryCode: true }, other.cookie));
+      other.recovery = data.recoveryCodes;
+    }
+  });
+
+  test('wrong codes on the account page count with those of signing in', async () => {
+    const someone = await person('same-count');
+    await set(someone, 3, 0);
+    for (const reason of ['state.code.rejected', 'state.code.rejected', 'auth.error.codesPaused']) {
+      const answer = await post('/auth/mfa/disable', { password: PASSWORD, code: wrongCode(someone.secret, 1) }, someone.cookie);
+      assert.deepEqual([answer.status, answer.reason], [400, reason]);
+    }
+    assert.equal((await counted(someone)).wrong, 5);
+    const letters = await soon(() => mailTo(someone, 'code-guesses'), 1);
+    assert.equal(letters.length, 1, 'and the owner hears of it');
   });
 });
 

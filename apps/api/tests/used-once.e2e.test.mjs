@@ -85,9 +85,11 @@ describe('used once', { skip: SKIP, concurrency: 1, timeout: 1_500_000 }, () => 
     const { data } = ok(await post('/auth/mfa/begin', {}, person.cookie));
     const used = generateTotp(data.secret);
     const on = ok(await post('/auth/mfa/confirm', { code: used }, person.cookie));
+    person.recovery = on.data.recoveryCodes;
     return { used, next: generateTotp(data.secret, Date.now() + 30_000), recovery: on.data.recoveryCodes };
   };
-  const off = async (person) => ok(await post('/auth/mfa/disable', { password: PASSWORD }, person.cookie));
+  const off = async (person) =>
+    ok(await post('/auth/mfa/disable', { password: PASSWORD, code: person.recovery.at(-1), useRecoveryCode: true }, person.cookie));
   /** The password given, the code not yet. */
   const parked = async (person) => {
     const { data } = ok(await post('/auth/login', { email: person.email, password: PASSWORD }));
@@ -185,7 +187,8 @@ describe('used once', { skip: SKIP, concurrency: 1, timeout: 1_500_000 }, () => 
       const code = generateTotp(data.secret);
       const answers = await times(3, () => post('/auth/mfa/confirm', { code }, person.cookie));
       assert.deepEqual(statuses(answers), [200, 400, 400], `${round}: ${JSON.stringify(answers)}`);
-      const [recovery] = answers.find((answer) => answer.status === 200).data.recoveryCodes;
+      person.recovery = answers.find((answer) => answer.status === 200).data.recoveryCodes;
+      const [recovery] = person.recovery;
       const entered = await post('/auth/login', { rid: await parked(person), code: recovery, useRecoveryCode: true });
       assert.ok(entered.cookie, `${round}: ${JSON.stringify(entered)}`);
       await off(person);
@@ -223,7 +226,7 @@ describe('used once', { skip: SKIP, concurrency: 1, timeout: 1_500_000 }, () => 
       const waiting = await parked(person);
       const [, renewed] = await Promise.all([
         use(waiting, recovery[5]),
-        post('/auth/mfa/recovery-codes', { password: PASSWORD }, person.cookie),
+        post('/auth/mfa/recovery-codes', { password: PASSWORD, code: recovery[6], useRecoveryCode: true }, person.cookie),
       ]);
       recovery = ok(renewed).data.recoveryCodes;
       assert.equal(await codesLeft(person), recovery.length, `${round}: the new set is whole`);

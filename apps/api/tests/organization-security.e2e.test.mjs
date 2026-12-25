@@ -64,9 +64,12 @@ const openStore = async (who, name) => {
 /** With the code of a moment ago, so the present one can still be used to sign in. */
 const enrol = async (who) => {
   const { data } = ok(await ask(who, 'POST', '/auth/mfa/begin', {}));
-  ok(await ask(who, 'POST', '/auth/mfa/confirm', { code: generateTotp(data.secret, Date.now() - 30_000) }));
+  const on = ok(await ask(who, 'POST', '/auth/mfa/confirm', { code: generateTotp(data.secret, Date.now() - 30_000) }));
+  who.recovery = on.data.recoveryCodes;
   return data.secret;
 };
+const turnOff = (who) =>
+  ask(who, 'POST', '/auth/mfa/disable', { password: PASSWORD, code: who.recovery[0], useRecoveryCode: true });
 const SECURITY = '/auth/organization/security';
 const POLICIES = '/auth/organization/network-policies';
 const require2 = (who, on) => ask(who, 'PATCH', SECURITY, { requireSecureSignIn: on });
@@ -209,7 +212,7 @@ describe('an organization’s security rules', { skip: SKIP }, () => {
       ok(await products(online));
       ok(await products(offline));
       ok(await require2(owner, false));
-      ok(await ask(owner, 'POST', '/auth/mfa/disable', { currentPassword: PASSWORD, password: PASSWORD }));
+      ok(await turnOff(owner));
     });
 
     test('a build server is held to the rules of its partner’s organization', async () => {
@@ -258,7 +261,7 @@ describe('an organization’s security rules', { skip: SKIP }, () => {
     test('lets in whoever sets one up, and shuts out whoever turns it off', async () => {
       await enrol(clerk);
       ok(await ask(clerk, 'GET', READS));
-      ok(await ask(clerk, 'POST', '/auth/mfa/disable', { currentPassword: PASSWORD, password: PASSWORD }));
+      ok(await turnOff(clerk));
       refused(await ask(clerk, 'GET', READS), 'access.denied.secureSignIn');
       await enrol(clerk);
       ok(await ask(clerk, 'GET', READS));
