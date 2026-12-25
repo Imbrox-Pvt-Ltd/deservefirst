@@ -15,7 +15,7 @@ import { APP_HISTORY_KINDS, parseListQuery, type AppHistoryKind } from '@deserve
 import { partnerController, type PartnerModuleController, type PartnerRouteRequest } from '../../core/http/controller';
 import type { AppService } from '../application/app-service';
 import { WEBHOOK_API_VERSIONS, type AppVersionService } from '../application/version-service';
-import type { App } from '../domain/app';
+import { wholeVersion, type App } from '../domain/app';
 import { iconOf } from '../domain/icon';
 import { currentVersion, type AppVersion } from '../domain/version';
 import type { SqlAppRepository } from '../infrastructure/app.repository';
@@ -111,7 +111,7 @@ export function partnerAppsController(deps: PartnerAppsDeps): PartnerModuleContr
       /** The one answer that carries it. It is kept as a digest, so this cannot be asked for again. */
       async handle({ params, organizationId, body }) {
         const { clientSecret, at } = await deps.apps.rotateSecret(
-          params.appId as string, organizationId, Number(body.version ?? 0),
+          params.appId as string, organizationId, wholeVersion(body.version),
         );
         return { clientSecret, clientSecretAt: at.toISOString() };
       },
@@ -122,7 +122,7 @@ export function partnerAppsController(deps: PartnerAppsDeps): PartnerModuleContr
       permission: 'partner.apps.manage',
       async handle({ params, organizationId, body }) {
         return shown(await deps.apps.chooseDistribution(params.appId as string, organizationId, {
-          method: body.method as App['distribution'], version: Number(body.version ?? 0),
+          method: body.method as App['distribution'], version: wholeVersion(body.version),
         }));
       },
     },

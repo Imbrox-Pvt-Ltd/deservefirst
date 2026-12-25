@@ -34,6 +34,7 @@ import {
   permissionsForScopes,
   redirectIsRegistered,
   rightsNotHeld,
+  scopesAwaitingApproval,
   scopesToConsent,
   tokenExpiry,
   tokenIsUsable,
@@ -251,6 +252,8 @@ export class AppService {
     if (app.distributionChosenAt) {
       throw new AppRuleError('method', 'was chosen already', 'app.error.distributionChosen');
     }
+    // The rest of the app is written with it, as it was read here.
+    if (input.version !== app.version) throw changedMeanwhile();
     const next: App = {
       ...app, distribution: input.method, distributionChosenAt: this.now(), version: input.version,
     };
@@ -267,7 +270,7 @@ export class AppService {
     partnerId: string,
     changes: {
       name?: string;
-      status?: App['status'];
+      status?: string;
       appUrl?: string | null;
       webhookUrl?: string | null;
       redirectUris?: readonly string[];
@@ -281,16 +284,21 @@ export class AppService {
     if (!current || current.partnerId !== partnerId) {
       throw new AppRuleError('appId', 'is not an app you own');
     }
+    const { status } = changes;
     // An operator stops an app, and only an operator starts it again.
-    if (changes.status !== undefined && changes.status !== current.status
-      && (current.status === 'suspended' || changes.status === 'suspended')) {
+    if (status === 'suspended' || (status !== undefined && current.status === 'suspended')) {
       throw new AppRuleError('status', 'is for the platform to change', 'app.error.suspended');
     }
+    if (status !== undefined && status !== 'draft' && status !== 'published') {
+      throw new AppRuleError('status', 'must be draft or published', 'app.error.status');
+    }
+    // What is judged below is this state, and the write asks for the same one.
+    if (changes.version !== current.version) throw changedMeanwhile();
 
     const next: App = {
       ...current,
       name: changes.name?.trim() ?? current.name,
-      status: changes.status ?? current.status,
+      status: status ?? current.status,
       appUrl: changes.appUrl === undefined ? current.appUrl : changes.appUrl,
       webhookUrl: changes.webhookUrl === undefined ? current.webhookUrl : changes.webhookUrl,
       redirectUris: changes.redirectUris ? [...changes.redirectUris] : current.redirectUris,
@@ -303,15 +311,12 @@ export class AppService {
     if (changes.appUrl !== undefined) assertAppUrlValid(next.appUrl);
     if (changes.webhookUrl !== undefined) this.assertWebhookUrl(next.webhookUrl);
 
-    if (next.status === 'published' && current.status !== 'published') {
-      // The restricted mark was decoration until this: an app could ask every
-      // merchant for their customer contact details with nobody having looked
-      // at it. Gated at publish rather than registration, so a partner can
-      // build and test against their own development stores first.
+    if (next.status === 'published') {
+      // At every change and not only at the first publish: asking for more
+      // afterwards reaches the same merchants. Read after the app, so that a
+      // release in between is either seen here or stops the write.
       assertPublishable(
-        next,
-        (scope) => this.scope(scope)?.restricted === true,
-        await this.ports.approvedScopesFor(next.id),
+        next, this.isRestricted, await this.ports.approvedScopesFor(next.id), await this.ports.currentVersion(next.id),
       );
     }
 
@@ -322,6 +327,31 @@ export class AppService {
   }
 
   // --- installing ------------------------------------------------------------
+
+  private readonly isRestricted = (key: string): boolean => this.scope(key)?.restricted === true;
+
+  /**
+   * A scope that needs the platform's approval and has none is for trying an
+   * app out: on the stores its partner made, and nowhere else. A store that
+   * agreed to it before this was asked goes on having it, and is given no more.
+   */
+  private async waitingScopes(app: App, wanted: readonly string[], storeId: StoreId): Promise<readonly string[]> {
+    const waiting = scopesAwaitingApproval(wanted, this.isRestricted, await this.ports.approvedScopesFor(app.id));
+    return waiting.length > 0 && !(await this.ports.apps.madeByPartner(app.partnerId, storeId)) ? waiting : [];
+  }
+
+  private assertNoneWaiting(waiting: readonly string[], installation: AppInstallation | null): void {
+    const has = installation?.status === 'installed' ? installation.grantedScopes : [];
+    const refused = waiting.filter((scope) => !has.includes(scope));
+    if (refused.length > 0) {
+      throw new OAuthError(
+        'invalid_scope',
+        `The platform has not approved ${refused.join(', ')} for this app, so it can only be installed on its developer's own stores.`,
+        'apps.error.scopeNotApproved',
+        { scopes: refused.join(', ') },
+      );
+    }
+  }
 
   /**
    * What to show the merchant before anything is granted.
@@ -362,6 +392,7 @@ export class AppService {
     const offered = current ? current.scopes : app.requestedScopes;
     const wanted = scopesToConsent({ ...app, requestedScopes: offered }, input.scopes);
     const installation = await this.ports.apps.findInstallation(app.id, input.storeId);
+    this.assertNoneWaiting(await this.waitingScopes(app, wanted, input.storeId), installation);
 
     return {
       app,
@@ -413,6 +444,7 @@ export class AppService {
       granted, this.grantsOf, await this.ports.heldBy(input.userId, input.storeId),
     );
     if (missing !== undefined) throw new AppGrantError(missing);
+    const waiting = await this.waitingScopes(app, granted, input.storeId);
     const at = this.now();
     const pkce = assertChallengeValid(
       input.codeChallenge ?? null,
@@ -424,6 +456,7 @@ export class AppService {
     // given only while the person who gives it is still let in.
     const before = await this.ports.access.give({ storeId: input.storeId }, async (allowed) => {
       const existing = await this.ports.apps.findInstallation(app.id, input.storeId, allowed);
+      this.assertNoneWaiting(waiting, existing);
       if (existing) {
         assertInstallTransition(existing.status, 'installed');
         await this.ports.apps.reinstall(

@@ -49,9 +49,9 @@ import { boundaryOf, cookieValue, listsOf, parseMultipartAll, requestTokenFrom, 
 import { preferredLocale, ResponseEncoder } from './storefront/api';
 import { renderLimitPage, shopperMessage } from './storefront/application';
 import { AccessDeniedError, denialDetail } from './auth/application';
-import { logTypeFor } from './apps/application';
+import { AppNotFoundError, logTypeFor } from './apps/application';
 import type { VersionInput } from './apps/application';
-import { AppRuleError } from './apps/domain';
+import { AppRuleError, wholeVersion } from './apps/domain';
 import { can, capabilityFor, headline, summarise, type AutomationToken } from './apps/domain';
 import { isErrorCode, type ErrorCode } from './core/http/response-envelope';
 import { ADMIN_LOCALES, addressChoice, PlatformRuleError, assertBusinessEntityValid } from './auth/domain';
@@ -1769,7 +1769,10 @@ async function start(): Promise<void> {
       const needed = capabilityFor(matchedRoute(request) ?? '');
       const automation = (request as { deserveAutomation?: AutomationToken }).deserveAutomation;
 
-      if (needed !== null && automation && can(automation, needed)) return context;
+      if (needed !== null && automation && can(automation, needed)) {
+        await assertOwnApp(request, automation);
+        return context;
+      }
 
       reply.status(403).send(
         failure(
@@ -1821,6 +1824,16 @@ async function start(): Promise<void> {
     if (partnerId && known.has(request)) await admitToPartner(request, partnerId);
     if (context.organizationId) actors.set(request, { organizationId: context.organizationId, userId: context.userId });
     return context;
+  };
+
+  /**
+   * A token is for one app. Asked here, for every address it may touch: another
+   * app of the same partner is as unknown to it as one of somebody else.
+   */
+  const assertOwnApp = async (request: FastifyRequest, token: AutomationToken): Promise<void> => {
+    const { partnerId, appId, versionId } = (request.params ?? {}) as Record<string, string | undefined>;
+    const app = appId ?? (versionId ? (await platform.appRegistry.findVersion(versionId))?.appId : undefined);
+    if (partnerId !== token.partnerId || app !== token.appId) throw new AppNotFoundError();
   };
 
   /** A partner's stores and apps belong to its organization, whichever store the session is in. */
@@ -3585,13 +3598,13 @@ async function start(): Promise<void> {
     const body = request.body as Record<string, unknown>;
     const updated = await platform.apps.updateApp(appId, partnerId, {
       name: typeof body.name === 'string' ? body.name : undefined,
-      status: body.status as 'draft' | 'published' | 'suspended' | undefined,
+      status: body.status === undefined ? undefined : String(body.status),
       appUrl: body.appUrl === undefined ? undefined : (body.appUrl as string | null),
       redirectUris: Array.isArray(body.redirectUris) ? (body.redirectUris as string[]) : undefined,
       requestedScopes: Array.isArray(body.requestedScopes)
         ? (body.requestedScopes as string[])
         : undefined,
-      version: Number(body.version ?? 0),
+      version: wholeVersion(body.version),
     });
 
     return success({ id: updated.id, version: updated.version }, { requestId: context.requestId });
@@ -5053,7 +5066,10 @@ async function start(): Promise<void> {
         .status((error as { status?: number }).status ?? 400)
         .send(
           failure(
-            [apiError((error as { code: ErrorCode }).code, 'Authorization failed', message)],
+            [apiError(
+              (error as { code: ErrorCode }).code, 'Authorization failed', message, undefined,
+              (error as { reason?: string }).reason, (error as { params?: Record<string, string> }).params,
+            )],
             { requestId },
           ),
         );
