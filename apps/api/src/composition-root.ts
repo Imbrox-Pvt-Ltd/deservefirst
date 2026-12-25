@@ -222,6 +222,11 @@ import { AUTH_EVENTS } from './auth/contracts';
 import { SqlPartnerRepository } from './auth/infrastructure/partner.repository';
 import { partnerController } from './auth/api/partner.controller';
 import { storeProfileController } from './auth/api/store-profile.controller';
+import { storeBrandController } from './auth/api/store-brand.controller';
+import { businessEntityController } from './auth/api/business-entity.controller';
+import { SqlStoreBrandRepository } from './auth/infrastructure/store-brand.repository';
+import { ActivityLog, activityController } from './core/activity';
+import { activitySourcesFrom } from './activity-sources';
 import { PartnerSearchService } from './auth/application/partner-search';
 import { developerPaths, moneyFromDecimalString, storePaths } from '@deservefirst/contracts';
 import { SqlStoreProfileRepository } from './auth/infrastructure/store-profile.repository';
@@ -283,6 +288,7 @@ import { contentManifest } from './modules/content/content.manifest';
 import {
   CustomFieldService,
   RecordFields,
+  ShopFields,
   EntryImportService,
   EntryPageService,
   MetaobjectService,
@@ -360,7 +366,7 @@ import { AdCampaignService } from './modules/ads/application';
 import { SqlAdCampaignRepository } from './modules/ads/infrastructure';
 import { catalogAdoptionController, catalogsController } from './modules/catalogs/api';
 import { CatalogAdoptionService, CatalogService } from './modules/catalogs/application';
-import { col, compare, Query } from './core/query';
+import { col, compare, now, Query } from './core/query';
 import {
   SqlCatalogAdoptionRepository,
   SqlCatalogItemRepository,
@@ -393,6 +399,7 @@ import {
   S3StorageProvider,
   DiskSpool,
   PREFERENCES_USAGE,
+  SHOP_USAGE,
   SqlFileUsageSource,
   SqlFileRepository,
   SqlFolderRepository,
@@ -1574,7 +1581,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const customFieldService = new CustomFieldService(new SqlFieldDefinitionRepository(executor, dialect), {
     contentTypeHere: async (id) => (await definitions.findById(id)) !== null,
     emit: metaobjectToolkit.emit,
-    fieldsChanged: (owner) => fieldIndex.fieldsChanged(owner),
+    // The shop is in no list, so nothing of it is indexed.
+    fieldsChanged: async (owner) => (owner === 'shop' ? undefined : fieldIndex.fieldsChanged(owner)),
     values: (owner) => heldFieldValues[owner],
     erasures: new SqlFieldErasures(executor, dialect, events, 'metafield_definitions', (id) => staffName(id)),
   });
@@ -1582,6 +1590,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     article: new SqlHeldFieldValues(executor, dialect, 'blog_posts_metafields', 'blog_post_revisions'),
     page: new SqlHeldFieldValues(executor, dialect, 'pages_metafields', 'page_revisions'),
     blog: new SqlHeldFieldValues(executor, dialect, 'blogs_metafields', null),
+    shop: new SqlHeldFieldValues(executor, dialect, 'stores_metafields', null),
   };
   /** What lists, unique values and "used in" know of every record's fields. */
   const fieldIndex: SqlFieldIndex = new SqlFieldIndex(query, {
@@ -1614,7 +1623,24 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     article: fieldsOn('article', 'blog_posts_metafields'),
     page: fieldsOn('page', 'pages_metafields'),
     blog: fieldsOn('blog', 'blogs_metafields'),
+    shop: fieldsOn('shop', 'stores_metafields'),
   };
+  const storeToolkit = createToolkitPorts({ executor, events, dialect, ownerEntity: 'Store', ownerTable: 'stores' });
+  /** Which parts of the store's own record changed. Names alone: contact details are among them. */
+  const recordStoreChange = (message: string) => (storeId: string, changed: readonly string[]) =>
+    storeToolkit.recordTimeline({
+      ownerId: storeId,
+      message,
+      changes: changed.map((field) => ({ field, from: null, to: null })),
+    });
+  const brands = new SqlStoreBrandRepository(query);
+  const shopFields = new ShopFields(recordFields.shop, {
+    together: (work) => query.together(work),
+    saved: async (storeId, names) => {
+      await query.table('stores', { scope: 'none' }).where('id', storeId).update({ updated_at: now() });
+      await recordStoreChange('Shop fields updated')(storeId, names);
+    },
+  });
 
   const pageAddresses = new SqlPageAddresses(executor, dialect);
   /**
@@ -2493,7 +2519,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     .filter(({ kind }) => ['post', 'page', 'blog', 'metaobject'].includes(kind))
     .map((spec) => new SqlFileUsageSource(executor, dialect, spec));
   fileUsageSources.push(
-    ...[...contentUsage, PREFERENCES_USAGE].map((spec) => new SqlFileUsageSource(executor, dialect, spec)),
+    ...[...contentUsage, PREFERENCES_USAGE, SHOP_USAGE].map((spec) => new SqlFileUsageSource(executor, dialect, spec)),
     new ThemeFileUsageSource(
       executor,
       dialect,
@@ -4251,6 +4277,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         entryPages: entryPageService,
         customFields: customFieldService,
         recordFields,
+        shopFields,
         fileLabel,
         recordLabels,
         // An entry is named by its id in a field, exactly as a file is.
@@ -4411,7 +4438,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         contactMessages as never,
         new SqlSubscribers(
           query,
-          createToolkitPorts({ executor, events, dialect, ownerEntity: 'Store', ownerTable: 'stores' }),
+          storeToolkit,
         ),
       ),
       /**
@@ -4481,7 +4508,25 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       storeProfileController(
         storeProfiles,
         new SqlStaffRepository(query),
+        recordStoreChange('Store details updated'),
       ),
+      storeBrandController(
+        {
+          get: (storeId) => brands.get(storeId),
+          change: (storeId, apply, saved) => brands.change(storeId, apply, saved),
+          picture: async (fileId) => {
+            const file = await fileLabel(fileId);
+            return file?.mimeType.startsWith('image/') ? { id: file.id, url: file.url, alt: file.alt } : null;
+          },
+          record: recordStoreChange('Brand updated'),
+        },
+      ),
+      businessEntityController(new SqlOrganizationRepository(query)),
+      activityController({
+        log: new ActivityLog(query),
+        sources: activitySourcesFrom(registry),
+        availableModules: (storeId) => moduleState.availableModules(storeId),
+      }),
       partnerController({
         partners: partnerService,
         grantablePermissions: async () => {

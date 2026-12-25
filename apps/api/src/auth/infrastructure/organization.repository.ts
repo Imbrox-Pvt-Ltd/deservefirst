@@ -56,6 +56,7 @@ import {
   or,
   type Query,
 } from '../../core/query';
+import type { BusinessEntityPatch } from '../domain/identity';
 
 export class SqlOrganizationRepository {
   /**
@@ -215,6 +216,24 @@ export class SqlOrganizationRepository {
         archived_at: null,
       },
     ]);
+  }
+
+  /** False when this organization has no such entity. */
+  async updateEntity(organizationId: string, entityId: string, patch: BusinessEntityPatch): Promise<boolean> {
+    const affected = await this.query
+      .table('business_entities', { scope: 'none' })
+      .where('organization_id', organizationId)
+      .where('id', entityId)
+      .whereNull('deleted_at')
+      .update({
+        ...(patch.name === undefined ? {} : { name: patch.name }),
+        ...(patch.countryCode === undefined ? {} : { country_code: patch.countryCode }),
+        ...(patch.companyType === undefined ? {} : { company_type: patch.companyType }),
+        ...(patch.taxRegistrationId === undefined ? {} : { tax_registration_id: patch.taxRegistrationId }),
+        updated_at: now(),
+        version: add(col('version'), 1),
+      });
+    return affected > 0;
   }
 
   /**

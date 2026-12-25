@@ -15,7 +15,7 @@ import { Query, and, col, compare, isNull, jsonHas, jsonWithout, not, type Condi
 import { requireStoreContext } from '../../../core/tenant-context';
 import type { HeldField, HeldFieldValues } from '../application';
 
-/** Which records readers have, and which they will without anybody deciding again. A blog has no draft. */
+/** Which records readers have, and which they will without anybody deciding again. A blog and the shop have no draft. */
 const SHOWN: Readonly<Record<string, { readonly live?: (at: Date) => Condition; readonly scheduled?: (at: Date) => Condition }>> = {
   pages_metafields: {
     live: () => compare(col('o.status'), '=', 'published'),
@@ -26,6 +26,7 @@ const SHOWN: Readonly<Record<string, { readonly live?: (at: Date) => Condition; 
     scheduled: (at) => and(compare(col('o.status'), '=', 'published'), compare(col('o.published_at'), '>', at)),
   },
   blogs_metafields: {},
+  stores_metafields: {},
 };
 
 export class SqlHeldFieldValues implements HeldFieldValues {
@@ -37,7 +38,7 @@ export class SqlHeldFieldValues implements HeldFieldValues {
     dialect: SqlDialect,
     /** Where the values lie, e.g. `pages_metafields`. */
     private readonly table: string,
-    /** Where its versions lie. A blog has none. */
+    /** Where its versions lie. A blog and the shop have none. */
     private readonly versionTable: string | null,
   ) {
     this.values = new SqlFieldValueRepository(executor, table, dialect);

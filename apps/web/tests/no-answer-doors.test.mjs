@@ -63,7 +63,7 @@ test('a section the store does not have leads to General, and one nobody has is 
   const page = source('app/store/[handle]/settings/[[...section]]/page.tsx').default;
   const at = (...section) => page({ params: Promise.resolve({ handle: 'shop', section }) });
   await assert.rejects(at('checkout'), (error) => error.redirectTo === '/store/shop/settings/general');
-  for (const wrong of [['no-such-section'], ['general', 'more'], ['organization-account', 'security'], ['organization-account', 'new', 'x']]) {
+  for (const wrong of [['no-such-section'], ['general', 'more'], ['organization-account', 'security', 'x'], ['organization-account', 'new', 'x']]) {
     await assert.rejects(at(...wrong), /notFound/, wrong.join('/'));
   }
 });

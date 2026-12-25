@@ -68,6 +68,7 @@ const RUN_BY: Partial<Record<UsageKind, string>> = {
   collection: 'catalog.write',
   theme: 'store.themes.manage',
   preferences: 'store.preferences.manage',
+  shop: 'store.settings.manage',
 };
 
 /** What reading each kind of place takes, as its own module asks it. */
@@ -82,6 +83,7 @@ const READ_BY: Record<UsageKind, string> = {
   collection: 'catalog.read',
   theme: 'store.themes.read',
   preferences: 'store.preferences.manage',
+  shop: 'store.settings.read',
 };
 
 const rightOf = ({ context }: RouteRequest): FileRight => ({

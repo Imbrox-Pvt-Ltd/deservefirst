@@ -20,7 +20,7 @@ import type { ErasedFieldDto } from './custom-fields/ErasedFields';
 import type { HiddenFieldDto } from './custom-fields/HiddenFields';
 import type { FieldReach } from './custom-fields/held-fields';
 
-const OWNER_ICONS = { article: 'edit', page: 'page', blog: 'policies' } as const;
+const OWNER_ICONS = { article: 'edit', page: 'page', blog: 'policies', shop: 'store' } as const;
 
 /** The page's own name and what is above it, for a list of fields or for one. */
 export function customDataHead(t: Translator, handle: string, { view, fields }: CustomData) {

@@ -119,6 +119,14 @@ export { normalizeEmail } from '@deservefirst/contracts';
 // Core's list, so a company, a store and a warehouse agree about countries.
 import { isCountryCode } from '../../core/reference/countries';
 
+/** What may be corrected. A key that is absent stays as it is. */
+export interface BusinessEntityPatch {
+  readonly name?: string;
+  readonly countryCode?: string;
+  readonly companyType?: string | null;
+  readonly taxRegistrationId?: string | null;
+}
+
 /**
  * What a legal entity must have before it can be trusted with anything.
  *

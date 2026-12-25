@@ -5,11 +5,11 @@
  */
 
 import {
-  FIELD_OWNERS,
+  CONTENT_KINDS,
   RICH_TEXT_REQUEST_BYTES,
   canSortBy,
   operatorsFor,
-  type FieldOwner,
+  type ListedFieldOwner,
 } from '@deservefirst/contracts';
 
 import type { RouteDefinition, RouteRequest } from '../../../core/http/controller';
@@ -56,10 +56,10 @@ export function entryIndexRoutes(services: ContentServices): readonly RouteDefin
       permission: 'content.entries.read',
       handle: async (request) => {
         const scope = request.params.scope!;
-        const owner = FIELD_OWNERS.find((known) => known === scope);
+        const owner = CONTENT_KINDS.find((known): known is ListedFieldOwner => known === scope && known !== 'entry');
         if (owner) assertHolds(request, 'content.read');
         else await services.metaobjects.getDefinition(scope);
-        const state = await services.fieldLists.state(owner ? { kind: owner as FieldOwner } : { kind: 'entry', typeId: scope });
+        const state = await services.fieldLists.state(owner ? { kind: owner } : { kind: 'entry', typeId: scope });
         return {
           ready: state.ready,
           done: state.done,

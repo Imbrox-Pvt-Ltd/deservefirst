@@ -21,7 +21,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { storefrontPaths } from '@deservefirst/contracts';
+import { readStoreBrand, storefrontPaths } from '@deservefirst/contracts';
 
 import type { QueryExecutor } from '../../core/list-engine';
 import { postgresDialect, type SqlDialect } from '../../core/list-engine/dialect';
@@ -256,7 +256,7 @@ export class SqlStorefrontData implements StorefrontData {
      */
     const row = await this.query
       .table<Row>('stores', { scope: 'none' })
-      .select('id', 'handle', 'name', 'base_currency', 'default_locale', 'locales', 'time_zone')
+      .select('id', 'handle', 'name', 'base_currency', 'default_locale', 'locales', 'time_zone', 'brand')
       .where('id', this.storeId())
       .first();
 
@@ -271,6 +271,7 @@ export class SqlStorefrontData implements StorefrontData {
       domain: `${String(row.handle)}.${this.storefrontHost}`,
       currency: String(row.base_currency ?? 'USD'),
       timeZone: String(row.time_zone ?? 'UTC'),
+      brand: readStoreBrand(row.brand),
       /**
        * Every language the merchant publishes in, not just the default
        * (**B51-004**).
@@ -3555,6 +3556,7 @@ const METAFIELD_TABLES: Record<string, string | undefined> = {
   Page: 'pages_metafields',
   Blog: 'blogs_metafields',
   Article: 'blog_posts_metafields',
+  Store: 'stores_metafields',
 };
 
 /**

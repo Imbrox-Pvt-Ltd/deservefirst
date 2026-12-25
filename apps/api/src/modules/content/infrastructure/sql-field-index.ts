@@ -23,7 +23,7 @@ import {
   entryFieldKey,
   type ContentKind,
   type CustomFieldDefinition,
-  type FieldOwner,
+  type ListedFieldOwner,
 } from '@deservefirst/contracts';
 
 import { parseJsonColumn } from '../../../core/database';
@@ -51,7 +51,7 @@ const GONE = 'gone';
 const PART = 200;
 /** Rows in one statement: both engines stop at 65,535 values. */
 const CHUNK = 1_000;
-const RECORD_SCOPES = CONTENT_KINDS.filter((kind): kind is FieldOwner => kind !== 'entry');
+const RECORD_SCOPES = CONTENT_KINDS.filter((kind): kind is ListedFieldOwner => kind !== 'entry');
 
 const RECORDS: Readonly<Record<ContentKind, string>> = {
   entry: 'metaobject_entries',
@@ -59,7 +59,7 @@ const RECORDS: Readonly<Record<ContentKind, string>> = {
   page: 'pages',
   blog: 'blogs',
 };
-const FIELD_VALUES: Readonly<Record<FieldOwner, string>> = {
+const FIELD_VALUES: Readonly<Record<ListedFieldOwner, string>> = {
   article: 'blog_posts_metafields',
   page: 'pages_metafields',
   blog: 'blogs_metafields',
@@ -68,7 +68,7 @@ const FIELD_VALUES: Readonly<Record<FieldOwner, string>> = {
 export interface IndexedFieldsPorts {
   /** Null once it is deleted. */
   readonly definition: (id: string) => Promise<MetaobjectDefinition | null>;
-  readonly customFields: (owner: FieldOwner) => Promise<
+  readonly customFields: (owner: ListedFieldOwner) => Promise<
     readonly (CustomFieldDefinition & { readonly filterable?: boolean; readonly uniqueValues?: boolean })[]
   >;
   readonly warn?: (message: string, error: unknown) => void;
@@ -128,7 +128,7 @@ class ValueTakenMeanwhile extends Error {
 const nameOf = (scope: IndexScope): string => (scope.kind === 'entry' ? scope.typeId : scope.kind);
 const scopeNamed = (name: string): IndexScope =>
   (RECORD_SCOPES as readonly string[]).includes(name)
-    ? { kind: name as FieldOwner }
+    ? { kind: name as ListedFieldOwner }
     : { kind: 'entry', typeId: name };
 
 const isRepeat = (error: unknown): boolean =>
@@ -197,7 +197,7 @@ export class SqlFieldIndex implements FieldIndex {
   }
 
   /** The store's own fields on its posts, pages or blogs are other ones now. */
-  async fieldsChanged(owner: FieldOwner): Promise<void> {
+  async fieldsChanged(owner: ListedFieldOwner): Promise<void> {
     await this.want({ kind: owner });
     await this.quietly(() => this.advance({ kind: owner }));
   }

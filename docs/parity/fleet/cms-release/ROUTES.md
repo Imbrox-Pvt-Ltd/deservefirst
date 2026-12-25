@@ -114,13 +114,13 @@ A missing address is not found; under a module that is off, the page says instea
 | `/store/{store}/settings/custom_data/{owner}/metafields` | `/store/{store}/settings/custom_data/{owner}/metafields` | Metafields and metaobjects | – | – | same |
 | `/store/{store}/settings/custom_data/metaobjects/{type}` | `/store/{store}/settings/custom_data/metaobjects/{type}` | Metafields and metaobjects | – | 308 from `/store/{store}/content/metaobjects/{id}` | same |
 | `/store/{store}/settings/general/store-contact-details` | `/store/{store}/settings/general/store-contact-details` | General | – | – | same |
-| `/store/{store}/settings/general/metafields` | – | General | – | – | missing |
-| `/store/{store}/settings/general/branding` | – | General | – | – | missing |
-| `/store/{store}/settings/general/audit` | – | General | – | – | missing |
+| `/store/{store}/settings/general/metafields` | `/store/{store}/settings/general/metafields` | General | – | – | same |
+| `/store/{store}/settings/general/branding` | `/store/{store}/settings/general/branding` | General | – | – | same |
+| `/store/{store}/settings/general/audit` | `/store/{store}/settings/general/audit` | General | – | – | same |
 | `/store/{store}/settings/network-policies` | `/store/{store}/settings/network-policies` | Settings list | – | – | same |
 | `/store/{store}/settings/partner-payouts` | – | Settings list | – | – | missing |
 | `/store/{store}/settings/partner-billing` | – | Settings list | – | – | missing |
-| `/store/{store}/settings/organization-details/business-details/{id}` | – | Organization | – | – | missing |
+| `/store/{store}/settings/organization-details/business-details/{id}` | `/store/{store}/settings/organization-details/business-details/{id}` | Organization | – | – | same |
 | `/store/{store}/settings/organization-account/{id}` | `/store/{store}/settings/organization-account/{id}` | A row of Users | – | – | same |
 | `/store/{store}/settings/organization-account/security` | `/store/{store}/settings/organization-account/security` | Users | – | – | same |
 | `/store/{store}/settings/organization-billing/invoice/{id}` | – | Billing | – | – | missing |
@@ -236,5 +236,6 @@ an id it does not know goes on with 307, and the page there says that it is not 
 | `/partners/{org}/settings` | ours |
 | `/partners/{org}/payouts` | ours |
 | `/confirm-store-email` | ours: opened from the mail that confirms a store’s email |
+| `/store/{store}/activity/export` | ours: the activity log as a file |
 | `/store-create` | for somebody without an organization |
 | `/enter/{store}` | puts the session in the store, then leads to it |

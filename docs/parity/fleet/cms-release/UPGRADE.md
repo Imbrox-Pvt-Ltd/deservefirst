@@ -54,8 +54,8 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0050; some numbers in between do not exist
-P migrate:status     # forty-two applied, none changed or missing
+P migrate            # applies 0003 to 0051; some numbers in between do not exist
+P migrate:status     # forty-eight applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
@@ -86,6 +86,17 @@ of the library, and no address changes.
 **Posts and pages come in the order they were changed.** What was changed last is
 first, until somebody chooses another order. 0045 adds an index to `blog_posts`
 and one to `pages` for it.
+
+**Settings has more pages.** 0046 adds a store's brand, its own fields and indexes
+for the activity log. 0047 adds an organization's sign-in rule and its network
+policies; none is on until somebody saves one, and a policy needs
+`TRUSTED_PROXIES`. 0048 adds the store's own email texts, who else gets its
+emails, and the confirmed store address: until that address is confirmed, the
+emails sent there keep the platform's words. 0049 adds the consent banner and
+custom pixels, both off.
+
+**Partners can work in a client's store again.** 0051 adds who confirmed an
+access. One given before it opens nothing until the store approves it again.
 
 **Partners can submit leads, and an app has a history.** 0050 adds a table for
 each. Leads start empty. An app's history starts with what its installations and
@@ -296,7 +307,7 @@ To go back to reporting, set `DF_CSP_ENFORCE=false` and restart the API.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0050 on an empty database
+P migrate            # applies 0001 to 0051 on an empty database
 ```
 
 For a whole server, from nginx to backups, follow [LAUNCH.md](../../../LAUNCH.md).

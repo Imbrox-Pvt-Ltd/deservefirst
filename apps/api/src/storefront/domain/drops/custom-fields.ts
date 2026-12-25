@@ -236,7 +236,7 @@ function dropOf(kind: FollowedKind, row: { readonly id: string }, context: DropC
 
 /** Every public field of one record, as `namespace.key`. */
 export async function ownFields(
-  owner: 'Article' | 'Page' | 'Blog',
+  owner: 'Article' | 'Page' | 'Blog' | 'Store',
   id: string,
   context: DropContext,
 ): Promise<Record<string, Record<string, unknown>>> {

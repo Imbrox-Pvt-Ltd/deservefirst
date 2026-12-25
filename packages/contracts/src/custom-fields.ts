@@ -11,8 +11,10 @@
 import type { FieldRules } from './field-rules';
 
 /** The records that can carry custom fields, as they are named in addresses. */
-export const FIELD_OWNERS = ['article', 'page', 'blog'] as const;
+export const FIELD_OWNERS = ['article', 'page', 'blog', 'shop'] as const;
 export type FieldOwner = (typeof FIELD_OWNERS)[number];
+/** The owners there are many of. The shop is one record, so it has no list, no index and nothing to be unique among. */
+export type ListedFieldOwner = Exclude<FieldOwner, 'shop'>;
 
 export const isFieldOwner = (value: unknown): value is FieldOwner =>
   (FIELD_OWNERS as readonly unknown[]).includes(value);

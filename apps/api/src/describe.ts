@@ -47,6 +47,9 @@ import { paymentsController } from './modules/payments/api';
 import { webhooksController } from './core/webhooks/webhooks.controller';
 import { partnerController } from './auth/api/partner.controller';
 import { storeProfileController } from './auth/api/store-profile.controller';
+import { storeBrandController } from './auth/api/store-brand.controller';
+import { businessEntityController } from './auth/api/business-entity.controller';
+import { activityController } from './core/activity';
 import { appsController } from './apps/api/apps.controller';
 import { appMonitoringController } from './apps/api/monitoring.controller';
 import { partnerAppsController } from './apps/api/partner-apps.controller';
@@ -148,6 +151,9 @@ export function describePlatform(): {
       webhooksController(unused),
       partnerController(unused),
       storeProfileController(unused),
+      storeBrandController(unused),
+      businessEntityController(unused),
+      activityController(unused),
       catalogAdoptionController(unused),
       appsController(unused),
       billingController(unused),

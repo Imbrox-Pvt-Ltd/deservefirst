@@ -88,12 +88,26 @@ export const PREFERENCES_USAGE: UsageSpec = {
   ],
 };
 
+/** The store's own row: its brand, and the fields on the shop itself. */
+export const SHOP_USAGE: UsageSpec = {
+  kind: 'shop',
+  table: 'stores',
+  titles: ['name'],
+  parent: null,
+  places: [
+    { table: 'stores', columns: ['brand'], references: ['brand'], owner: 'id', softDelete: true },
+    { table: 'stores_metafields', columns: ['value'], references: ['value'], owner: 'owner_id', softDelete: false },
+  ],
+};
+
 export function usageSpecsFrom(
   entities: readonly EntityDeclaration[],
   resources: readonly ResourceDefinition[],
 ): readonly UsageSpec[] {
   const specs: UsageSpec[] = [];
   for (const entity of entities) {
+    // Not one of a store's records but the store, which SHOP_USAGE reads.
+    if (entity.tableName === SHOP_USAGE.table) continue;
     const kind = KINDS[entity.name];
     const { metafields } = resolveToolkit(entity);
     const resource = resources.find((candidate) => candidate.entity === entity.name);
@@ -152,8 +166,15 @@ export class SqlFileUsageSource implements UsageSource {
   ) {
     this.kind = spec.kind;
     this.query = new Query(executor, dialect, {
-      storeScopedTables: [...new Set([spec.table, ...spec.places.map((place) => place.table)])],
+      storeScopedTables: [...new Set([spec.table, ...spec.places.map((place) => place.table)])].filter((table) => table !== SHOP_USAGE.table),
     });
+  }
+
+  /** A table's rows in one store. The store's own row has its id where the others have `store_id`. */
+  private rowsOf(storeId: string, table: string) {
+    return table === SHOP_USAGE.table
+      ? this.query.table<Record<string, unknown>>(table, { scope: 'none' }).where('id', storeId)
+      : this.query.forStore(storeId).table<Record<string, unknown>>(table);
   }
 
   async find(storeId: string, files: readonly string[] | null): Promise<readonly FoundUsage[]> {
@@ -192,9 +213,7 @@ export class SqlFileUsageSource implements UsageSource {
     });
     let after = '';
     for (;;) {
-      const query = this.query
-        .forStore(storeId)
-        .table<Record<string, unknown>>(place.table)
+      const query = this.rowsOf(storeId, place.table)
         .select(
           { expression: col('id'), alias: 'row_id' },
           { expression: col(place.owner), alias: 'owner' },
@@ -218,9 +237,7 @@ export class SqlFileUsageSource implements UsageSource {
     const ids = [...owners.keys()];
     const found: FoundUsage[] = [];
     for (let from = 0; from < ids.length; from += BATCH) {
-      const query = this.query
-        .forStore(storeId)
-        .table<Record<string, unknown>>(this.spec.table)
+      const query = this.rowsOf(storeId, this.spec.table)
         .select(...new Set(['id', ...this.spec.titles, ...(this.spec.parent ? [this.spec.parent] : []), ...(this.spec.state ?? [])]))
         .whereIn('id', ids.slice(from, from + BATCH))
         .whereNull('deleted_at');

@@ -54,6 +54,8 @@ const CHOICES = {
 export function storeProfileController(
   services: StoreProfileServices,
   staff?: StaffServices,
+  /** Writes in the store's history which fields changed. */
+  record?: (storeId: string, changed: readonly string[]) => Promise<void>,
 ): ModuleController {
   return controller('auth', [
     {
@@ -170,6 +172,10 @@ export function storeProfileController(
         }
 
         await services.put(request.storeId as string, next);
+        const changed = (Object.keys(next) as (keyof StoreProfile)[]).filter(
+          (key) => JSON.stringify(next[key]) !== JSON.stringify(current[key]),
+        );
+        if (changed.length > 0) await record?.(request.storeId as string, changed);
         return { ...next, choices: CHOICES };
       },
     },

@@ -22,6 +22,7 @@ import type {
   PageService,
   PolicyService,
   RecordFields,
+  ShopFields,
   FileLabel,
 } from '../application';
 import { entryReferences, referenceLabels } from '../application';
@@ -68,6 +69,7 @@ export interface ContentServices extends BlogServices {
   readonly menus: MenuService;
   readonly customFields: CustomFieldService;
   readonly recordFields: Readonly<Record<FieldOwner, RecordFields>>;
+  readonly shopFields: ShopFields;
   /** Which posts, pages, blogs and entries point at this entry. */
   readonly entryUsage: (entryId: string) => Promise<readonly EntryUse[]>;
   /** What a file is called and looks like. Null when this store has none such. */

@@ -29,6 +29,7 @@ export {
 } from './catalog';
 
 export {
+  brandDrop,
   linkDrop,
   linklistDrop,
   paginateDrop,
