@@ -99,7 +99,7 @@ export function TagsField({
           disabled={disabled}
           onChange={(next) => (next.endsWith(',') ? add(next) : setText(next))}
           onBlur={() => add(text)}
-          helpText={t('cms.tags.help')}
+          helpText={text === '' ? undefined : t('cms.tags.help')}
           error={problem ?? error}
         />
       </div>

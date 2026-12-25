@@ -15,6 +15,8 @@ import {
   Link,
   RADIUS,
   SPACE,
+  SettingsRow,
+  SettingsRows,
   Text,
   color,
   useTranslate,
@@ -299,5 +301,22 @@ export function UsageList({
         );
       })}
     </ul>
+  );
+}
+
+/** The same places as the rows of a card of their own. */
+export function UsageRows({ handle, usedIn }: { readonly handle: string; readonly usedIn: readonly FileUsageDto[] }) {
+  const t = useTranslate();
+  return (
+    <SettingsRows>
+      {usedIn.map((usage) => (
+        <SettingsRow
+          key={`${usage.kind}-${usage.id}`}
+          href={usagePath(handle, usage) ?? undefined}
+          name={usage.kind === 'preferences' ? t('files.used.preferences') : usage.title || t('files.used.untitled')}
+          end={usage.kind === 'preferences' ? undefined : t(`files.used.${usage.kind}`)}
+        />
+      ))}
+    </SettingsRows>
   );
 }

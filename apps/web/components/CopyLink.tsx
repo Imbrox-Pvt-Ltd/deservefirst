@@ -2,15 +2,14 @@
 
 /**
  * Web · components/CopyLink.tsx
- * Copies a file's address and says so, or says that the browser would not.
+ * Copies an address or a handle and says so, or says that the browser would not.
  * Layer: web.
  */
 
 import { Button, useTranslate } from '@deservefirst/ui';
 import { useEffect, useState } from 'react';
 
-export function CopyLink({ url, name }: { readonly url: string; readonly name: string }) {
-  const t = useTranslate();
+function useCopied(text: string) {
   const [state, setState] = useState<'idle' | 'copied' | 'refused'>('idle');
 
   useEffect(() => {
@@ -19,6 +18,20 @@ export function CopyLink({ url, name }: { readonly url: string; readonly name: s
     return () => clearTimeout(timer);
   }, [state]);
 
+  const copy = () => {
+    // Absent on an insecure origin, where calling it would throw.
+    if (!navigator.clipboard) return setState('refused');
+    navigator.clipboard.writeText(text).then(
+      () => setState('copied'),
+      () => setState('refused'),
+    );
+  };
+  return { state, copy };
+}
+
+export function CopyLink({ url, name }: { readonly url: string; readonly name: string }) {
+  const t = useTranslate();
+  const { state, copy } = useCopied(url);
   const label = t(state === 'idle' ? 'files.copy' : `files.copy.${state}`);
   return (
     <span aria-live="polite">
@@ -26,17 +39,30 @@ export function CopyLink({ url, name }: { readonly url: string; readonly name: s
         size="slim"
         icon="link"
         accessibilityLabel={state === 'idle' ? t('files.copy.named', { name }) : label}
-        onClick={() => {
-          // Absent on an insecure origin, where calling it would throw.
-          if (!navigator.clipboard) return setState('refused');
-          navigator.clipboard.writeText(url).then(
-            () => setState('copied'),
-            () => setState('refused'),
-          );
-        }}
+        onClick={copy}
       >
         {label}
       </Button>
     </span>
+  );
+}
+
+/** The same in the row of a heading, as an icon alone. */
+export function CopyIcon({ value, label }: { readonly value: string; readonly label: string }) {
+  const t = useTranslate();
+  const { state, copy } = useCopied(value);
+  return (
+    <>
+      <Button
+        variant="tertiary"
+        icon={state === 'copied' ? 'check' : 'copy'}
+        disabled={value === ''}
+        accessibilityLabel={label}
+        onClick={copy}
+      />
+      <span role="status" className={state === 'refused' ? undefined : 'df-visually-hidden'}>
+        {state === 'idle' ? '' : t(`files.copy.${state}`)}
+      </span>
+    </>
   );
 }

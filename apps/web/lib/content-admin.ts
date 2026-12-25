@@ -57,6 +57,8 @@ export interface BlogRecord {
   readonly version: number;
   readonly updatedAt?: string;
   readonly fields?: FieldValues;
+  /** Where readers see it. Only a blog read by itself says so. */
+  readonly previewUrl?: string | null;
 }
 
 export interface PostAuthor {
@@ -160,6 +162,8 @@ export interface ContentRights {
   readonly publish: boolean;
   /** Decide which fields records have. */
   readonly define?: boolean;
+  /** Add files to the library. */
+  readonly upload?: boolean;
   /** Set for one record only: readers have it, and this person may not publish. */
   readonly locked?: LockedReach;
 }
@@ -179,6 +183,7 @@ export const contentRightsFrom = (permissions: readonly string[] = []): ContentR
     manage,
     publish: manage && permissions.includes('content.publish'),
     ...(permissions.includes('content.definitions.manage') ? { define: true } : {}),
+    ...(permissions.includes('files.write') ? { upload: true } : {}),
   };
 };
 

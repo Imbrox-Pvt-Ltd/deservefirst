@@ -115,7 +115,7 @@ export function NewTypeForm({
   };
 
   return (
-    <Page title={t('metaobjects.add')} backAction={{ content: t('nav.store.metaobjects'), onAction: () => go(list) }}>
+    <Page narrowWidth title={t('metaobjects.add')} backAction={{ content: t('nav.store.metaobjects'), onAction: () => go(list) }}>
       <SaveFrame dirty={dirty} saving={pending} refusal={refusal ?? (asked && missing ? { field: 'form', ...missing } : null)} onSave={save} onDiscard={discard} onReload={() => window.location.reload()}>
         <form
           onSubmit={(event) => {

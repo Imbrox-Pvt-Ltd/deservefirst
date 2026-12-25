@@ -98,9 +98,9 @@ export function SaveFrame({
   );
 
   return (
-    <BlockStack gap="400">
+    <div>
       {/* Under the save bar, which floats over the top of the page. */}
-      <div style={{ position: 'sticky', insetBlockStart: dirty ? 56 : 8, zIndex: 30 }}>
+      <div style={{ position: 'sticky', insetBlockStart: dirty ? 56 : 8, zIndex: 30, marginBlockEnd: refusal || outOfDate ? 16 : 0 }}>
       {dirty ? (
         <ContextualSaveBar
           saveAction={{ onAction: onSave, loading: saving, disabled: saving }}
@@ -148,15 +148,17 @@ export function SaveFrame({
       </div>
       </div>
 
-      {readOnly ? <ReadOnlyNote locked={locked} /> : null}
+      <BlockStack gap="400">
+        {readOnly ? <ReadOnlyNote locked={locked} /> : null}
 
-      {removed.length > 0 ? (
-        <Banner tone="warning" title={t('page.sanitised.title')}>
-          <Text as="p">{t('page.sanitised.body', { removed: removed.join(', ') })}</Text>
-        </Banner>
-      ) : null}
+        {removed.length > 0 ? (
+          <Banner tone="warning" title={t('page.sanitised.title')}>
+            <Text as="p">{t('page.sanitised.body', { removed: removed.join(', ') })}</Text>
+          </Banner>
+        ) : null}
 
-      {children}
-    </BlockStack>
+        {children}
+      </BlockStack>
+    </div>
   );
 }

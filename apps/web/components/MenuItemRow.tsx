@@ -39,6 +39,8 @@ export interface MenuItemRowProps {
   readonly drop: MenuDropMark | null;
   readonly link: MenuLinkDto | undefined;
   readonly canManage: boolean;
+  /** The id of the text that says how the handle is used. */
+  readonly help?: string;
   readonly onStep: (direction: MenuStep) => void;
   readonly onLift: (x: number) => void;
   readonly onDrag: (x: number, y: number) => void;
@@ -57,6 +59,7 @@ export function MenuItemRow({
   drop,
   link,
   canManage,
+  help,
   onStep,
   onLift,
   onDrag,
@@ -90,6 +93,7 @@ export function MenuItemRow({
           type="button"
           className="df-menutree__handle"
           aria-label={t('menu.move.handle', { title: name })}
+          aria-describedby={help}
           onClick={(event) => event.currentTarget.focus()}
           onKeyDown={(event) => {
             if (event.key === 'Escape') onCancel();
@@ -118,12 +122,12 @@ export function MenuItemRow({
         </button>
       ) : null}
       <div className="df-menutree__text">
-        <Text as="span" fontWeight="medium">
-          {name}
-        </Text>
-        <Text as="span" tone="subdued" variant="bodySm">
-          {leadsTo}
-        </Text>
+        <Text as="span">{name}</Text>
+        <span className="df-menutree__leads">
+          <Text as="span" tone="subdued" variant="bodySm">
+            {leadsTo}
+          </Text>
+        </span>
         {state === 'ok' ? null : (
           <Badge tone={state === 'deleted' ? 'critical' : 'warning'}>
             {t(`menu.link.${state}`)}

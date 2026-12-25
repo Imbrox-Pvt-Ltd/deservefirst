@@ -12,7 +12,7 @@
 import { useState } from 'react';
 
 import { formatStoreTime, instantFromStoreTime, publishesPages, type ContentTypeSettings } from '@deservefirst/contracts';
-import { BlockStack, Button, Card, InlineStack, Select, Text, useTranslate } from '@deservefirst/ui';
+import { BlockStack, Button, Card, Select, Text, useTranslate } from '@deservefirst/ui';
 
 import type { StoreClock, VisibilityValue } from '../../lib/content-admin';
 import { ScheduleDialog } from '../content/ScheduleDialog';
@@ -37,10 +37,22 @@ export function EntryStatusCard({ value, onChange, settings, clock, disabled, er
   const reach = t(`metaobject.status.reach.${publishesPages(settings) ? 'pages' : settings.onStorefront ? 'themes' : 'private'}`);
 
   return (
-    <Card>
-      <BlockStack gap="300">
+    <Card
+      title={t('metaobject.status.title')}
+      actions={value.at === '' ? (
+        <Button
+          variant="tertiary"
+          icon="calendar-clock"
+          disabled={disabled}
+          accessibilityLabel={t('cms.schedule.set')}
+          onClick={() => setAsking(true)}
+        />
+      ) : undefined}
+    >
+      <BlockStack gap="200">
         <Select
           label={t('metaobject.status.title')}
+          labelHidden
           value={status}
           disabled={disabled}
           error={error}
@@ -50,23 +62,28 @@ export function EntryStatusCard({ value, onChange, settings, clock, disabled, er
             .map((one) => ({ value: one, label: t(`metaobject.status.${one}`) }))}
         />
         {value.at === '' ? null : (
-          <BlockStack gap="100">
-            <Text as="p" variant="bodySm">
+          <div className="df-answers__when" style={{ margin: 0, padding: 0 }} title={t('cms.schedule.zone', { zone: clock.timeZone })}>
+            <Text as="span" tone="subdued">
               {t(status === 'scheduled' ? 'metaobject.schedule.from' : 'cms.schedule.asOf', { date })}
             </Text>
-            <Text as="p" tone="subdued" variant="bodySm">{t('cms.schedule.zone', { zone: clock.timeZone })}</Text>
-          </BlockStack>
+            <Button
+              variant="tertiary"
+              icon="edit"
+              disabled={disabled}
+              accessibilityLabel={t('cms.schedule.edit')}
+              onClick={() => setAsking(true)}
+            />
+            {status === 'scheduled' ? (
+              <Button
+                variant="tertiary"
+                icon="close"
+                disabled={disabled}
+                accessibilityLabel={t('cms.schedule.remove')}
+                onClick={() => onChange({ state: 'hidden', at: '' })}
+              />
+            ) : null}
+          </div>
         )}
-        <InlineStack gap="200">
-          <Button size="slim" disabled={disabled} onClick={() => setAsking(true)}>
-            {t(value.at === '' ? 'cms.schedule.set' : 'cms.schedule.edit')}
-          </Button>
-          {status === 'scheduled' ? (
-            <Button size="slim" disabled={disabled} onClick={() => onChange({ state: 'hidden', at: '' })}>
-              {t('cms.schedule.remove')}
-            </Button>
-          ) : null}
-        </InlineStack>
       </BlockStack>
       {asking ? (
         <ScheduleDialog

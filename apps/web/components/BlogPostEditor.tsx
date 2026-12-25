@@ -17,11 +17,11 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useState, useTransition } from 'react';
+import { useCallback, useMemo, useState, useTransition } from 'react';
 
 import { isRichTextBlank, storefrontPaths, storePaths, wouldShowNothing } from '@deservefirst/contracts';
 import {
-  Badge, BlockStack, Box, Button, Card, InlineStack, Link, Layout, Modal, Page, RichTextEditor, Select,
+  BlockStack, Button, Card, Link, Modal, Page, RichTextEditor, RichTextView, Select,
   Text, TextField, toast, useTranslate,
 } from '@deservefirst/ui';
 
@@ -45,9 +45,9 @@ import { useListing } from '../lib/use-listing';
 import { tellForm, visibilityWords, type KeptLabels } from '../lib/kept-words';
 import { ConfirmDelete } from './content/ConfirmDelete';
 import { ImageChooser } from './content/ImageChooser';
+import { PictureCard } from './content/PictureCard';
 import { SaveFrame, useRefusalText, type Refusal } from './content/SaveFrame';
 import { SearchListingCard } from './content/SearchListingCard';
-import { StoredPicture } from './content/StoredPicture';
 import { TagsField } from './content/TagsField';
 import { TemplateCard } from './content/TemplateCard';
 import { VersionsCard } from './content/VersionsCard';
@@ -179,8 +179,7 @@ export function BlogPostEditor({
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [removed, setRemoved] = useState<readonly string[]>([]);
   const [redirect, setRedirect] = useState(true);
-  const [excerptOpen, setExcerptOpen] = useState(base.excerpt !== '');
-  const [choosing, setChoosing] = useState(false);
+  const [excerptOpen, setExcerptOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [newBlog, setNewBlog] = useState<string | null>(null);
   const [blogProblem, setBlogProblem] = useState<string | undefined>();
@@ -192,6 +191,7 @@ export function BlogPostEditor({
   const dirty = useMemo(() => differs(form, base), [form, base]);
   const leave = useLeave();
   const set = (patch: Partial<PostForm>) => setForm((current) => ({ ...current, ...patch }));
+  const putImage = useCallback((image: PostImage | null) => setForm((current) => ({ ...current, image })), []);
   const { withRestored, nameLater, ...kept } = useKeptForm(own, base, form, RICH, tellForm<PostForm>(t, LABELS, {
     blogId: (id: string) => blogs.find((blog) => blog.id === id)?.title ?? id,
     authorUserId: (id: string) => authors.find((author) => author.authorUserId === id)?.authorName || id,
@@ -207,7 +207,6 @@ export function BlogPostEditor({
     onRestore: (restored) => {
       setForm((current) => withRestored(current, restored));
       nameLater(restored);
-      if (restored.excerpt) setExcerptOpen(true);
     },
   });
 
@@ -290,7 +289,7 @@ export function BlogPostEditor({
     setForm(base);
     setRefusal(null);
     setRedirect(true);
-    setExcerptOpen(base.excerpt !== '');
+    setExcerptOpen(false);
   };
 
   const duplicate = () =>
@@ -315,7 +314,6 @@ export function BlogPostEditor({
         setRecord(result.data);
         setRefusal(null);
         setRemoved([]);
-        setExcerptOpen(saved.excerpt !== '');
         setBase(saved);
         setForm(saved);
         contentWasEdited();
@@ -358,36 +356,31 @@ export function BlogPostEditor({
   );
 
   const { previewUrl } = after.shown;
+  /** Where the post can be looked at: on the store, or as it was last saved. */
+  const look = record
+    ? previewUrl
+      ? { content: t('cms.view'), url: previewUrl }
+      : { content: t(dirty ? 'cms.preview.saved' : 'cms.preview'), url: `${storePaths.article(handle, record.id)}/preview` }
+    : undefined;
 
   return (
     <Page
       title={record ? record.title : t('articles.add')}
-      titleMetadata={
-        <Badge tone={live ? 'success' : 'info'}>
-          {t(`articles.visibility.${live ? 'visible' : 'hidden'}`)}
-        </Badge>
-      }
       backAction={{ content: t('articles.title'), url: storePaths.articles(handle) }}
       secondaryActions={
         record
           ? [
-              ...(previewUrl
-                ? [{ content: t('page.viewOnStore'), url: previewUrl, external: true }]
-                : [{
-                    content: t(dirty ? 'cms.preview.saved' : 'cms.preview'),
-                    url: `${storePaths.article(handle, record.id)}/preview`,
-                    external: true,
-                  }]),
+              { ...look!, external: true },
+              {
+                content: t('comments.manage'),
+                url: `/store/${handle}/content/comments?query=${encodeURIComponent(`postId:${record.id}`)}`,
+              },
             ]
           : []
       }
       moreActions={
         record
           ? [
-              {
-                content: t('comments.manage'),
-                url: `/store/${handle}/content/comments?query=${encodeURIComponent(`postId:${record.id}`)}`,
-              },
               ...(given.manage
                 ? [{ content: t('page.duplicate'), onAction: duplicate, disabled: pending }]
                 : []),
@@ -399,6 +392,92 @@ export function BlogPostEditor({
             ]
           : []
       }
+      aside={(
+        <BlockStack gap="400">
+          <VisibilityCard
+            allowPast
+            words="articles.visibility"
+            value={form.visibility}
+            onChange={(visibility) => set({ visibility })}
+            clock={clock}
+            disabled={locked || !rights.publish}
+            error={errorFor('visibility')}
+          />
+
+          <PictureCard
+            value={form.image}
+            onChange={putImage}
+            disabled={locked}
+            mayUpload={given.upload === true}
+            error={errorFor('image')}
+          />
+
+          <Card title={t('cms.organization')}>
+            <BlockStack gap="300">
+              <Select
+                label={t('cms.author.label')}
+                value={form.authorUserId}
+                options={authorOptions}
+                disabled={locked}
+                onChange={(authorUserId) => set({ authorUserId })}
+                error={errorFor('authorUserId')}
+              />
+              {unnamedMe ? <Link url="/account">{t('cms.author.addYourName.why')}</Link> : null}
+              <Select
+                label={t('cms.blog.label')}
+                value={form.blogId}
+                options={[
+                  ...(form.blogId === '' ? [{ value: '', label: t('cms.blog.first') }] : []),
+                  // The list of blogs could not be read. Showing another blog's name would be a lie.
+                  ...(form.blogId !== '' && !blogs.some((blog) => blog.id === form.blogId)
+                    ? [{ value: form.blogId, label: t('cms.blog.current') }]
+                    : []),
+                  ...blogs.map((blog) => ({ value: blog.id, label: blog.title })),
+                  { value: NEW_BLOG, label: t('cms.blog.create') },
+                ]}
+                disabled={locked}
+                onChange={(blogId) => {
+                  if (blogId !== NEW_BLOG) return set({ blogId });
+                  setBlogProblem(undefined);
+                  setNewBlog('');
+                }}
+                error={errorFor('blogId')}
+              />
+              <TagsField
+                value={form.tags}
+                onChange={(next) => set({ tags: next })}
+                used={[...new Set([...tags, ...base.tags])]}
+                disabled={locked}
+                error={errorFor('tags')}
+              />
+            </BlockStack>
+          </Card>
+
+          <TemplateCard
+            value={form.templateSuffix}
+            onChange={(templateSuffix) => set({ templateSuffix })}
+            options={templates}
+            of="article"
+            preview={look}
+            disabled={locked}
+            error={errorFor('templateSuffix')}
+          />
+          {record ? (
+            <VersionsCard
+              missing={after.missing.includes('revisions')}
+              read={() => readAfterSave('blog_posts', record.id, false)}
+              onRead={after.take}
+              current={record}
+              versions={after.shown.revisions ?? []}
+              note={t('article.versions.note')}
+              clock={clock}
+              pending={pending}
+              onRestore={rights.manage ? restore : undefined}
+              fieldLines={(version) => own.lines(version.fields)}
+            />
+          ) : null}
+        </BlockStack>
+      )}
     >
       <SaveFrame
         dirty={dirty}
@@ -414,242 +493,116 @@ export function BlogPostEditor({
       >
         {offer}
         <DraftOffersPlace />
-        <Layout>
-          <Layout.Section>
+        <BlockStack gap="400">
+          <Card>
             <BlockStack gap="400">
-              <Card>
-                <BlockStack gap="400">
-                  <TextField
-                    label={t('article.field.title')}
-                    value={form.title}
-                    maxLength={TITLE_MAX}
-                    autoComplete="off"
-                    disabled={locked}
-                    onChange={(title) => set({ title })}
-                    error={errorFor('title')}
-                  />
-                  <RichTextEditor
-                    label={t('article.field.content')}
-                    value={form.body}
-                    disabled={locked}
-                    onChange={(body) => set({ body })}
-                    error={errorFor('body')}
-                    renderImagePicker={picker}
-                    renderVideoPicker={chooseVideo}
-                  />
-                </BlockStack>
-              </Card>
-
-              <Card
-                title={t('article.field.excerpt')}
-                actions={!excerptOpen && rights.manage ? (
-                  <Button size="slim" onClick={() => setExcerptOpen(true)}>
-                    {t('cms.excerpt.add')}
-                  </Button>
-                ) : undefined}
-              >
-                {excerptOpen ? (
-                  <RichTextEditor
-                    label={t('article.field.excerpt')}
-                    labelHidden
-                    value={form.excerpt}
-                    disabled={locked}
-                    onChange={(excerpt) => set({ excerpt })}
-                    helpText={t('cms.excerpt.help')}
-                    error={errorFor('excerpt')}
-                    renderImagePicker={picker}
-                    renderVideoPicker={chooseVideo}
-                  />
-                ) : (
-                  <Text as="p" tone="subdued">{t('cms.excerpt.help')}</Text>
-                )}
-              </Card>
-
-              {listing.known ? (
-                <SearchListingCard
-                  value={form.listing}
-                  onChange={(listing) => set({ listing })}
-                  address={form.handle}
-                  onAddress={(next) => set({ handle: next })}
-                  savedAddress={record ? base.handle : ''}
-                  wasLive={live}
-                  path={storefrontPaths.blogPost(blogHandle || '…', '')}
-                  fallbackTitle={form.title}
-                  fallbackDescription={plainText(form.excerpt) || plainText(form.body)}
-                  descriptionAdvice={DESCRIPTION_ADVICE}
-                  redirects={[{ labelKey: 'cms.redirect.one', checked: redirect, onChange: setRedirect }]}
-                  disabled={locked}
-                  readOnly={!rights.manage}
-                  errorFor={errorFor}
-                />
-              ) : (
-                <UnreadPart title={t('page.seo.title')} kept={held} read={() => readListing('blog_posts', record!.id)} onRead={listing.take} />
-              )}
-
-              <FieldsCard
-                handle={handle}
-                fields={own}
-                held={held}
-                mayDefine={given.define}
-                value={form.fields}
+              <TextField
+                label={t('article.field.title')}
+                placeholder={t('cms.post.title.example')}
+                value={form.title}
+                maxLength={TITLE_MAX}
+                autoComplete="off"
                 disabled={locked}
-                onChange={(fields) => set({ fields })}
-                errorFor={errorFor}
+                onChange={(title) => set({ title })}
+                error={errorFor('title')}
               />
-
-              {translations ? (
-                <TranslationsEditorPanel
-                  translations={translations}
-                  kindOf={(field) => (field === 'body' || field === 'excerpt' ? 'rich' : 'line')}
-                  keep={record ? `post:${record.id}` : undefined}
-                  revision={record?.version}
-                  emptyKey="article.translations.none"
-                  readOnly={!rights.manage}
-                  labelFor={(field) => t(`article.field.${field}`)}
-                  read={(locale) => attempt(() => readArticleTranslations(record!.id, locale))}
-                  save={(locale, values, revisions) => attempt(() => saveLongText(handle, 'translations', 'blog_posts', record!.id, locale, values, revisions))}
-                />
-              ) : unread.includes('translations') && record ? (
-                <UnreadPart
-                  title={t('product.translations.title')}
-                  keep={`post:${record.id}`}
-                  read={() => readTranslations('blog_posts', record.id)}
-                  onRead={setTranslations}
-                />
-              ) : null}
-            </BlockStack>
-          </Layout.Section>
-
-          <Layout.Section variant="oneThird">
-            <BlockStack gap="400">
-              <VisibilityCard
-                allowPast
-                words="articles.visibility"
-                value={form.visibility}
-                onChange={(visibility) => set({ visibility })}
-                clock={clock}
-                disabled={locked || !rights.publish}
-                error={errorFor('visibility')}
-              />
-
-              <Card title={t('cms.image.title')}>
-                <BlockStack gap="300">
-                  {form.image ? (
-                    <>
-                      <StoredPicture
-                        src={form.image.url}
-                        alt={form.image.alt}
-                        style={{ width: '100%', maxHeight: 220, objectFit: 'contain', borderRadius: 8 }}
-                      />
-                      <TextField
-                        label={t('cms.image.alt')}
-                        value={form.image.alt}
-                        autoComplete="off"
-                        disabled={locked}
-                        onChange={(alt) => set({ image: { ...form.image!, alt } })}
-                        helpText={t('cms.image.alt.help')}
-                      />
-                      <InlineStack gap="200">
-                        <Button size="slim" disabled={locked} onClick={() => setChoosing(true)}>
-                          {t('cms.image.change')}
-                        </Button>
-                        <Button size="slim" disabled={locked} onClick={() => set({ image: null })}>
-                          {t('cms.image.remove')}
-                        </Button>
-                      </InlineStack>
-                    </>
-                  ) : (
-                    <div>
-                      <Button disabled={locked} onClick={() => setChoosing(true)}>
-                        {t('cms.image.add')}
-                      </Button>
-                    </div>
-                  )}
-                  {errorFor('image') ? (
-                    <Text as="p" tone="critical" variant="bodySm">
-                      {errorFor('image')}
-                    </Text>
-                  ) : null}
-                </BlockStack>
-              </Card>
-
-              <Card title={t('cms.organization')}>
-                <BlockStack gap="300">
-                  <Select
-                    label={t('cms.author.label')}
-                    value={form.authorUserId}
-                    options={authorOptions}
-                    disabled={locked}
-                    onChange={(authorUserId) => set({ authorUserId })}
-                    error={errorFor('authorUserId')}
-                  />
-                  {unnamedMe ? <Link url="/account">{t('cms.author.addYourName.why')}</Link> : null}
-                  <Select
-                    label={t('cms.blog.label')}
-                    value={form.blogId}
-                    options={[
-                      ...(form.blogId === '' ? [{ value: '', label: t('cms.blog.first') }] : []),
-                      // The list of blogs could not be read. Showing another blog's name would be a lie.
-                      ...(form.blogId !== '' && !blogs.some((blog) => blog.id === form.blogId)
-                        ? [{ value: form.blogId, label: t('cms.blog.current') }]
-                        : []),
-                      ...blogs.map((blog) => ({ value: blog.id, label: blog.title })),
-                      { value: NEW_BLOG, label: t('cms.blog.create') },
-                    ]}
-                    disabled={locked}
-                    onChange={(blogId) => {
-                      if (blogId !== NEW_BLOG) return set({ blogId });
-                      setBlogProblem(undefined);
-                      setNewBlog('');
-                    }}
-                    error={errorFor('blogId')}
-                  />
-                  <TagsField
-                    value={form.tags}
-                    onChange={(next) => set({ tags: next })}
-                    used={[...new Set([...tags, ...base.tags])]}
-                    disabled={locked}
-                    error={errorFor('tags')}
-                  />
-                </BlockStack>
-              </Card>
-
-              <TemplateCard
-                value={form.templateSuffix}
-                onChange={(templateSuffix) => set({ templateSuffix })}
-                options={templates}
+              <RichTextEditor
+                label={t('article.field.content')}
+                value={form.body}
                 disabled={locked}
-                error={errorFor('templateSuffix')}
+                onChange={(body) => set({ body })}
+                error={errorFor('body')}
+                renderImagePicker={picker}
+                renderVideoPicker={chooseVideo}
               />
-              {record ? (
-                <VersionsCard
-                  missing={after.missing.includes('revisions')}
-                  read={() => readAfterSave('blog_posts', record.id, false)}
-                  onRead={after.take}
-                  current={record}
-                  versions={after.shown.revisions ?? []}
-                  note={t('article.versions.note')}
-                  clock={clock}
-                  pending={pending}
-                  onRestore={rights.manage ? restore : undefined}
-                  fieldLines={(version) => own.lines(version.fields)}
-                />
-              ) : null}
             </BlockStack>
-          </Layout.Section>
-        </Layout>
-        <Box paddingBlockStart="400" />
+          </Card>
+
+          <Card
+            title={t('article.field.excerpt')}
+            actions={rights.manage ? (
+              <Button
+                variant="tertiary"
+                icon="edit"
+                pressed={excerptOpen}
+                accessibilityLabel={t('cms.excerpt.edit')}
+                onClick={() => setExcerptOpen(!excerptOpen)}
+              />
+            ) : undefined}
+          >
+            {excerptOpen || errorFor('excerpt') ? (
+              <RichTextEditor
+                label={t('article.field.excerpt')}
+                labelHidden
+                value={form.excerpt}
+                disabled={locked}
+                onChange={(excerpt) => set({ excerpt })}
+                helpText={t('cms.excerpt.help')}
+                error={errorFor('excerpt')}
+                renderImagePicker={picker}
+                renderVideoPicker={chooseVideo}
+              />
+            ) : isRichTextBlank(form.excerpt) ? (
+              <Text as="p">{t('cms.excerpt.empty')}</Text>
+            ) : (
+              <RichTextView label={t('article.field.excerpt')} html={form.excerpt} bare />
+            )}
+          </Card>
+
+          {listing.known ? (
+            <SearchListingCard
+              value={form.listing}
+              onChange={(listing) => set({ listing })}
+              address={form.handle}
+              onAddress={(next) => set({ handle: next })}
+              savedAddress={record ? base.handle : ''}
+              wasLive={live}
+              path={storefrontPaths.blogPost(blogHandle || '…', '')}
+              fallbackTitle={form.title}
+              fallbackDescription={plainText(form.excerpt) || plainText(form.body)}
+              descriptionAdvice={DESCRIPTION_ADVICE}
+              redirects={[{ labelKey: 'cms.redirect.one', checked: redirect, onChange: setRedirect }]}
+              disabled={locked}
+              readOnly={!rights.manage}
+              errorFor={errorFor}
+            />
+          ) : (
+            <UnreadPart title={t('page.seo.title')} kept={held} read={() => readListing('blog_posts', record!.id)} onRead={listing.take} />
+          )}
+
+          <FieldsCard
+            handle={handle}
+            fields={own}
+            held={held}
+            mayDefine={given.define}
+            value={form.fields}
+            disabled={locked}
+            onChange={(fields) => set({ fields })}
+            errorFor={errorFor}
+          />
+
+          {translations ? (
+            <TranslationsEditorPanel
+              translations={translations}
+              kindOf={(field) => (field === 'body' || field === 'excerpt' ? 'rich' : 'line')}
+              keep={record ? `post:${record.id}` : undefined}
+              revision={record?.version}
+              emptyKey="article.translations.none"
+              readOnly={!rights.manage}
+              labelFor={(field) => t(`article.field.${field}`)}
+              read={(locale) => attempt(() => readArticleTranslations(record!.id, locale))}
+              save={(locale, values, revisions) => attempt(() => saveLongText(handle, 'translations', 'blog_posts', record!.id, locale, values, revisions))}
+            />
+          ) : unread.includes('translations') && record ? (
+            <UnreadPart
+              title={t('product.translations.title')}
+              keep={`post:${record.id}`}
+              read={() => readTranslations('blog_posts', record.id)}
+              onRead={setTranslations}
+            />
+          ) : null}
+        </BlockStack>
       </SaveFrame>
-
-      {choosing ? (
-        <ImageChooser
-          onClose={() => setChoosing(false)}
-          onSelect={(image) => {
-            set({ image });
-            setChoosing(false);
-          }}
-        />
-      ) : null}
 
       <Modal
         open={newBlog !== null}

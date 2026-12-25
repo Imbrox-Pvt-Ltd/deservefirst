@@ -12,7 +12,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 
 import { device } from './device.mjs';
 import { definition, entry } from './entry-form.mjs';
-import { act, all, api, asked, element, mount, one, refuse, source, text, tooMany } from './mount.mjs';
+import { act, all, api, asked, called, element, mount, one, refuse, source, text, tooMany } from './mount.mjs';
 
 const { DraftsOf } = source('components/platform/DeviceDraft.tsx');
 const { UnsavedGuardProvider } = source('components/platform/UnsavedGuard.tsx');
@@ -94,7 +94,7 @@ const title = () => one('TextField', ({ label }) => label.endsWith('field.title'
 const type = (value) => act(() => title().onChange(value));
 const save = () => act(() => one('ContextualSaveBar').saveAction.onAction());
 const again = () => act(() => all('Button', ({ children }) => children === 'platform.retry').at(-1).onClick());
-const button = (words) => one('Button', (props) => props.children === words);
+const button = (words) => one('Button', called(words));
 const edit = () => act(() => button('cms.listing.edit').onClick());
 const writes = () => asked.filter(({ method }) => method !== 'GET');
 
@@ -103,7 +103,7 @@ for (const kind of EDITORS) {
     busy = ['/seo'];
     await open(kind);
     assert.match(text(), /page\.seo\.title.*part\.unread/s);
-    assert.equal(all('Button', ({ children }) => children === 'cms.listing.edit').length, 0);
+    assert.equal(all('Button', called('cms.listing.edit')).length, 0);
     await type('Typed');
     await save();
     assert.equal(writes().length, 1);

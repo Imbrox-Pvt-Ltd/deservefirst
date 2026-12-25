@@ -13,7 +13,8 @@ export type ActionIconName =
   | 'code' | 'arrow-left' | 'arrow-up' | 'arrow-down' | 'chevron-left' | 'chevron-up' | 'chevron-down' | 'chevron-select' | 'more' | 'close' | 'check'
   | 'edit' | 'delete' | 'duplicate' | 'link' | 'download' | 'upload' | 'replace' | 'external' | 'refresh'
   | 'drag' | 'pin' | 'pin-filled' | 'calendar' | 'filter' | 'sort' | 'plus' | 'menu' | 'sidebar'
-  | 'info' | 'warning' | 'error' | 'success' | 'message' | 'image' | 'folder' | 'user' | 'clock' | 'hide' | 'columns';
+  | 'info' | 'warning' | 'error' | 'success' | 'message' | 'image' | 'folder' | 'user' | 'clock' | 'hide' | 'columns'
+  | 'calendar-clock' | 'plus-circle' | 'copy' | 'text' | 'page';
 
 export const ACTIONS: Record<ActionIconName, ReactElement> = {
   code: <path d="m6.6 6-4 4 4 4M13.4 6l4 4-4 4M11.4 4.4 8.6 15.6" />,
@@ -55,5 +56,10 @@ export const ACTIONS: Record<ActionIconName, ReactElement> = {
   folder: <path d="M3.3 6V5A1.5 1.5 0 0 1 4.8 3.5h2.7a1.5 1.5 0 0 1 1.2.6l.9 1.2h5.6a1.5 1.5 0 0 1 1.5 1.5V15a1.5 1.5 0 0 1-1.5 1.5H4.8A1.5 1.5 0 0 1 3.3 15V6Z" />,
   user: <path d="M12.9 6.4a2.9 2.9 0 1 1-5.8 0 2.9 2.9 0 0 1 5.8 0ZM4.3 16.5c0-2.8 2.5-4.5 5.7-4.5s5.7 1.7 5.7 4.5" />,
   clock: <path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-7-4v4.3l2.7 1.6" />,
+  'calendar-clock': <path d="M8.5 15.7H5A1.7 1.7 0 0 1 3.3 14V6.2A1.7 1.7 0 0 1 5 4.5h9a1.7 1.7 0 0 1 1.7 1.7v1.6M3.3 8.2h6.2M6.5 3v2.6m6-2.6v2.6M17.2 13.7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Zm-3.5-1.6v1.8l1.1.7" />,
+  'plus-circle': <path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-7-3.2v6.4M6.8 10h6.4" />,
+  page: <path d="M11 3.3H6.3a1.5 1.5 0 0 0-1.5 1.5v10.4a1.5 1.5 0 0 0 1.5 1.5h7.4a1.5 1.5 0 0 0 1.5-1.5V7.5L11 3.3Zm0 0v4.2h4.2" />,
+  text: <path d="m5.3 15.5 4.7-11 4.7 11M7 11.7h6" />,
+  copy: <path d="M7.5 4.5H6a1.5 1.5 0 0 0-1.5 1.5v9A1.5 1.5 0 0 0 6 16.5h8a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 14 4.5h-1.5M8.7 3.2h2.6a1.2 1.2 0 0 1 1.2 1.2v.4A1.2 1.2 0 0 1 11.3 6H8.7a1.2 1.2 0 0 1-1.2-1.2v-.4a1.2 1.2 0 0 1 1.2-1.2Z" />,
   hide: <path d="M4 4l12 12M8.2 5.2A7.8 7.8 0 0 1 10 5c3.2 0 5.9 1.9 7.2 5a9 9 0 0 1-2 2.9M5.5 6.7A9 9 0 0 0 2.8 10c1.3 3.1 4 5 7.2 5a7.4 7.4 0 0 0 3.2-.7" />,
 };

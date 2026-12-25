@@ -63,6 +63,14 @@ after(async () => {
   if (!skip) await dropWorktreeDatabase(SUFFIX);
 });
 
+test('a blog read by itself says where readers see it, under the handle it has now', { skip }, async () => {
+  const blog = await blogOf('seen');
+  const seen = async () => (await ok(owner.admin, 'GET', `/content/blogs/${blog.id}`)).previewUrl;
+  assert.match(await seen(), /^https?:\/\/[^/]+\/blogs\/seen$/);
+  await rename(blog, 'seen-again');
+  assert.match(await seen(), /\/blogs\/seen-again$/);
+});
+
 test('the blog, its feed, its tag pages and its posts are found at their old addresses', { skip }, async () => {
   const blog = await blogOf('first');
   await postIn(blog, 'hello', { tags: ['care'] });

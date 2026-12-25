@@ -123,6 +123,8 @@ function recorder(name) {
     }, []);
     // A closed dialog has nothing in it to find.
     if (props.open === false) return null;
+    // What stands beside a page is read after it.
+    if (name === 'Page' && props.aside) return React.createElement(React.Fragment, null, props.children, props.aside);
     // A card's title and actions stand above it, where a person reads them too.
     return name === 'Card' && (props.title || props.actions)
       ? React.createElement(React.Fragment, null, props.title, props.actions, props.children)
@@ -268,6 +270,9 @@ export const element = React.createElement;
 
 export const all = (name, matches = () => true) =>
   [...mounted].filter((entry) => entry.name === name && matches(entry.props)).map((entry) => entry.props);
+
+/** What a button is called, also when it is an icon alone. */
+export const called = (words) => ({ children, accessibilityLabel }) => (children ?? accessibilityLabel) === words;
 
 export function one(name, matches) {
   const found = all(name, matches);

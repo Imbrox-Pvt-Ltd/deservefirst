@@ -16,7 +16,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 
 import { device } from './device.mjs';
 import { definition, entry, props as entryProps } from './entry-form.mjs';
-import { act, all, api, element, mount, one, source, window } from './mount.mjs';
+import { act, all, api, called, element, mount, one, source, window } from './mount.mjs';
 
 const kept = source('components/platform/DeviceDraft.tsx');
 const { DraftsOf, useDeviceDraft } = kept;
@@ -131,7 +131,7 @@ const open = async (screen) => {
 const plant = ({ kind, record: id }, held) => here.state.kept.set(
   `${draftPlace({ person: 'ann', store: 's1' }, kind, id)}1`, JSON.stringify({ at: new Date().toISOString(), fields: held }),
 );
-const buttons = (words) => all('Button', ({ children }) => children === words);
+const buttons = (words) => all('Button', called(words));
 const press = (words) => act(() => buttons(words)[0].onClick());
 /** The line that names what is not put back. */
 const named = () => all('Text', ({ children }) => typeof children === 'string' && children.startsWith('unsaved.device.left'))[0]?.children ?? '';

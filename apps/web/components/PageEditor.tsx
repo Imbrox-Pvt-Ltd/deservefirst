@@ -17,7 +17,7 @@ import { useState, useTransition } from 'react';
 
 import { instantFromStoreTime, storefrontPaths, storePaths, wouldShowNothing } from '@deservefirst/contracts';
 import {
-  Badge, BlockStack, Card, Layout, Page, RichTextEditor, TextField, toast, useTranslate,
+  BlockStack, Card, Page, RichTextEditor, TextField, toast, useTranslate,
 } from '@deservefirst/ui';
 
 import { readPageTranslations } from '../app/actions/content';
@@ -251,34 +251,23 @@ export function PageEditor({
       }),
     );
 
+  /** Where the page can be looked at: on the store, or as it was last saved. */
+  const look = !record
+    ? undefined
+    : live && after.shown.previewUrl
+      ? { content: t('cms.view'), url: after.shown.previewUrl }
+      : live
+        ? undefined
+        : { content: t(dirty ? 'cms.preview.saved' : 'cms.preview'), url: `${storePaths.page(handle, record.id)}/preview` };
+
   return (
     <Page
       title={record ? record.title || t('page.untitled') : t('pages.add')}
-      titleMetadata={
-        <Badge tone={live ? 'success' : 'info'}>
-          {t(`page.visibility.${live ? 'visible' : 'hidden'}`)}
-        </Badge>
-      }
       backAction={{
         content: t('pages.title'),
         onAction: () => leave(() => router.push(storePaths.pages(handle))),
       }}
-      secondaryActions={
-        record
-          ? [
-              ...(live && after.shown.previewUrl
-                ? [{ content: t('page.viewOnStore'), url: after.shown.previewUrl, external: true }]
-                : []),
-              ...(live
-                ? []
-                : [{
-                    content: t(dirty ? 'cms.preview.saved' : 'cms.preview'),
-                    url: `${storePaths.page(handle, record.id)}/preview`,
-                    external: true,
-                  }]),
-            ]
-          : []
-      }
+      secondaryActions={look ? [{ ...look, external: true }] : []}
       moreActions={
         record
           ? [
@@ -293,6 +282,42 @@ export function PageEditor({
             ]
           : []
       }
+      aside={(
+        <BlockStack gap="400">
+          <VisibilityCard
+            allowPast={false}
+            words="page.visibility"
+            value={form.visibility}
+            onChange={(visibility) => set({ visibility })}
+            clock={clock}
+            disabled={locked || !rights.publish}
+            error={errorFor('visibility')}
+          />
+          <TemplateCard
+            value={form.templateSuffix}
+            onChange={(templateSuffix) => set({ templateSuffix })}
+            options={templates}
+            of="page"
+            preview={look}
+            disabled={locked}
+            error={errorFor('templateSuffix')}
+          />
+          {record ? (
+            <PageHistory
+              page={record}
+              revisions={after.shown.revisions ?? []}
+              history={after.shown.history ?? []}
+              missing={after.missing}
+              read={() => readAfterSave('pages', record.id, false)}
+              onRead={after.take}
+              clock={clock}
+              pending={pending}
+              onRestore={rights.manage ? restore : undefined}
+              fieldLines={(version) => own.lines(version.fields)}
+            />
+          ) : null}
+        </BlockStack>
+      )}
     >
       <SaveFrame
         dirty={dirty}
@@ -312,124 +337,86 @@ export function PageEditor({
       >
         {offer}
         <DraftOffersPlace />
-        <Layout>
-          <Layout.Section>
+        <BlockStack gap="400">
+          <Card>
             <BlockStack gap="400">
-              <Card>
-                <BlockStack gap="400">
-                  <TextField
-                    label={t('page.field.title')}
-                    value={form.title}
-                    maxLength={255}
-                    autoComplete="off"
-                    disabled={locked}
-                    onChange={(title) => set({ title })}
-                    error={errorFor('title')}
-                  />
-                  <RichTextEditor
-                    label={t('page.field.content')}
-                    value={form.body}
-                    disabled={locked}
-                    onChange={(body) => set({ body })}
-                    error={errorFor('body')}
-                    renderVideoPicker={chooseVideo}
-                    renderImagePicker={({ onSelect, onClose }) => (
-                      <ImageChooser onSelect={onSelect} onClose={onClose} />
-                    )}
-                  />
-                </BlockStack>
-              </Card>
-
-              {listing.known ? (
-                <SearchListingCard
-                  value={form.listing}
-                  onChange={(listing) => set({ listing })}
-                  address={form.handle}
-                  onAddress={(next) => set({ handle: next })}
-                  savedAddress={record ? base.handle : ''}
-                  wasLive={live}
-                  path={storefrontPaths.page('')}
-                  fallbackTitle={form.title}
-                  fallbackDescription={plainText(form.body)}
-                  descriptionAdvice={160}
-                  redirects={[{ labelKey: 'cms.redirect.one', checked: redirect, onChange: setRedirect }]}
-                  disabled={locked}
-                  readOnly={!rights.manage}
-                  errorFor={errorFor}
-                />
-              ) : (
-                <UnreadPart title={t('page.seo.title')} kept={held} read={() => readListing('pages', record!.id)} onRead={listing.take} />
-              )}
-
-              <FieldsCard
-                handle={handle}
-                fields={own}
-                held={held}
-                mayDefine={given.define}
-                value={form.fields}
+              <TextField
+                label={t('page.field.title')}
+                placeholder={t('cms.page.title.example')}
+                value={form.title}
+                maxLength={255}
+                autoComplete="off"
                 disabled={locked}
-                onChange={(fields) => set({ fields })}
-                errorFor={errorFor}
+                onChange={(title) => set({ title })}
+                error={errorFor('title')}
               />
-
-              {translations ? (
-                <TranslationsEditorPanel
-                  translations={translations}
-                  kindOf={(field) => (field === 'body' ? 'rich' : 'line')}
-                  keep={record ? `page:${record.id}` : undefined}
-                  revision={record?.version}
-                  emptyKey="page.translations.none"
-                  readOnly={!rights.manage}
-                  labelFor={(field) => t(`page.field.${field}`)}
-                  read={(locale) => attempt(() => readPageTranslations(record!.id, locale))}
-                  save={(locale, values, revisions) => attempt(() => saveLongText(handle, 'translations', 'pages', record!.id, locale, values, revisions))}
-                />
-              ) : unread.includes('translations') && record ? (
-                <UnreadPart
-                  title={t('product.translations.title')}
-                  keep={`page:${record.id}`}
-                  read={() => readTranslations('pages', record.id)}
-                  onRead={setTranslations}
-                />
-              ) : null}
-            </BlockStack>
-          </Layout.Section>
-
-          <Layout.Section variant="oneThird">
-            <BlockStack gap="400">
-              <VisibilityCard
-                allowPast={false}
-                words="page.visibility"
-                value={form.visibility}
-                onChange={(visibility) => set({ visibility })}
-                clock={clock}
-                disabled={locked || !rights.publish}
-                error={errorFor('visibility')}
-              />
-              <TemplateCard
-                value={form.templateSuffix}
-                onChange={(templateSuffix) => set({ templateSuffix })}
-                options={templates}
+              <RichTextEditor
+                label={t('page.field.content')}
+                value={form.body}
                 disabled={locked}
-                error={errorFor('templateSuffix')}
+                onChange={(body) => set({ body })}
+                error={errorFor('body')}
+                renderVideoPicker={chooseVideo}
+                renderImagePicker={({ onSelect, onClose }) => (
+                  <ImageChooser onSelect={onSelect} onClose={onClose} />
+                )}
               />
-              {record ? (
-                <PageHistory
-                  page={record}
-                  revisions={after.shown.revisions ?? []}
-                  history={after.shown.history ?? []}
-                  missing={after.missing}
-                  read={() => readAfterSave('pages', record.id, false)}
-                  onRead={after.take}
-                  clock={clock}
-                  pending={pending}
-                  onRestore={rights.manage ? restore : undefined}
-                  fieldLines={(version) => own.lines(version.fields)}
-                />
-              ) : null}
             </BlockStack>
-          </Layout.Section>
-        </Layout>
+          </Card>
+
+          {listing.known ? (
+            <SearchListingCard
+              value={form.listing}
+              onChange={(listing) => set({ listing })}
+              address={form.handle}
+              onAddress={(next) => set({ handle: next })}
+              savedAddress={record ? base.handle : ''}
+              wasLive={live}
+              path={storefrontPaths.page('')}
+              fallbackTitle={form.title}
+              fallbackDescription={plainText(form.body)}
+              descriptionAdvice={160}
+              redirects={[{ labelKey: 'cms.redirect.one', checked: redirect, onChange: setRedirect }]}
+              disabled={locked}
+              readOnly={!rights.manage}
+              errorFor={errorFor}
+            />
+          ) : (
+            <UnreadPart title={t('page.seo.title')} kept={held} read={() => readListing('pages', record!.id)} onRead={listing.take} />
+          )}
+
+          <FieldsCard
+            handle={handle}
+            fields={own}
+            held={held}
+            mayDefine={given.define}
+            value={form.fields}
+            disabled={locked}
+            onChange={(fields) => set({ fields })}
+            errorFor={errorFor}
+          />
+
+          {translations ? (
+            <TranslationsEditorPanel
+              translations={translations}
+              kindOf={(field) => (field === 'body' ? 'rich' : 'line')}
+              keep={record ? `page:${record.id}` : undefined}
+              revision={record?.version}
+              emptyKey="page.translations.none"
+              readOnly={!rights.manage}
+              labelFor={(field) => t(`page.field.${field}`)}
+              read={(locale) => attempt(() => readPageTranslations(record!.id, locale))}
+              save={(locale, values, revisions) => attempt(() => saveLongText(handle, 'translations', 'pages', record!.id, locale, values, revisions))}
+            />
+          ) : unread.includes('translations') && record ? (
+            <UnreadPart
+              title={t('product.translations.title')}
+              keep={`page:${record.id}`}
+              read={() => readTranslations('pages', record.id)}
+              onRead={setTranslations}
+            />
+          ) : null}
+        </BlockStack>
       </SaveFrame>
 
       <ConfirmDelete

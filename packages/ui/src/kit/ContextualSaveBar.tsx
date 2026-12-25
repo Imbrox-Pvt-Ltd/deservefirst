@@ -39,8 +39,8 @@ export interface ContextualSaveBarProps {
      */
     readonly formId?: string;
   };
-  /** Runs once the person has confirmed. */
-  readonly discardAction?: { readonly onAction: () => void };
+  /** Runs once the person has confirmed, or at once when nothing was written that could be lost. */
+  readonly discardAction?: { readonly onAction: () => void; readonly atOnce?: boolean };
 }
 
 export function ContextualSaveBar({
@@ -74,7 +74,7 @@ export function ContextualSaveBar({
 
         <InlineStack gap="100">
           {discardAction ? (
-            <Button size="slim" onClick={() => setAsking(true)}>
+            <Button size="slim" onClick={() => (discardAction.atOnce ? discardAction.onAction() : setAsking(true))}>
               {t('kit.discard')}
             </Button>
           ) : null}

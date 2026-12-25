@@ -192,6 +192,7 @@ export function MetaobjectDefinitionDetail({
   return (
     <Page
       title={definition.name}
+      narrowWidth
       titleMetadata={<Badge>{definition.type}</Badge>}
       backAction={{ content: t('nav.store.metaobjects'), onAction: () => go(list) }}
       secondaryActions={[{ content: t('fieldList.open'), onAction: () => go(entries) }]}

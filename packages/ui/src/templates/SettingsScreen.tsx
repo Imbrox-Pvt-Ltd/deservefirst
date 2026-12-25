@@ -309,7 +309,7 @@ export function SettingsRow({
   end?: ReactNode;
   /** Its first letter stands before it, as a store's does. */
   mark?: string;
-  /** Or a drawing of what it is about. */
+  /** Or a glyph, for one of a fixed set of kinds. The line above it then starts under its name. */
   icon?: IconName;
 }) {
   const inside = (
@@ -320,14 +320,14 @@ export function SettingsRow({
         <span className="df-setrow__name">{name}</span>
         {line ? <span className="df-setrow__line">{line}</span> : null}
       </span>
-      {end ? <span className="df-setrow__end">{end}</span> : null}
+      {end || end === 0 ? <span className="df-setrow__end">{end}</span> : null}
       {href || onPress ? <Icon name="chevron-right" size={16} /> : null}
     </>
   );
   return (
     <li>
       {href ? (
-        <a className="df-setrow df-setrow--go" {...appLink(href, onGo && (() => onGo(href)))}>
+        <a className={`df-setrow df-setrow--go${icon ? ' df-setrow--icon' : ''}`} {...appLink(href, onGo && (() => onGo(href)))}>
           {inside}
         </a>
       ) : onPress ? (

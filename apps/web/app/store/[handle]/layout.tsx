@@ -8,7 +8,7 @@
  * Layer: web.
  */
 
-import { publicContact } from '@deservefirst/config';
+import { publicContact, storeAddress } from '@deservefirst/config';
 import { usableTimeZone } from '@deservefirst/contracts';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -21,6 +21,7 @@ import type { ReactNode } from 'react';
 import { AdminShell } from '../../../components/AdminShell';
 import { LanguageNames } from '../../../components/LanguageNames';
 import { DraftsOf } from '../../../components/platform/DeviceDraft';
+import { StoreIdentity } from '../../../components/StoreIdentity';
 import { StoreTime } from '../../../components/StoreTime';
 import { EnterAgain, StoreNotOpened } from '../../../components/EnterAgain';
 import { KeepScreen } from '../../../components/KeepScreen';
@@ -153,7 +154,9 @@ export default async function StoreLayout({
       <AccountNotices />
       <StoreTime clock={{ timeZone: usableTimeZone(store.timeZone), locale: session.locale ?? 'en' }}>
         <LanguageNames names={languageNames(session.locale ?? 'en')}>
-          <DraftsOf person={session.userId} store={store.id}>{children}</DraftsOf>
+          <StoreIdentity name={store.name} address={storeAddress(handle, process.env)}>
+            <DraftsOf person={session.userId} store={store.id}>{children}</DraftsOf>
+          </StoreIdentity>
         </LanguageNames>
       </StoreTime>
     </AdminShell>

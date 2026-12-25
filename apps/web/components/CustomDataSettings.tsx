@@ -11,7 +11,7 @@
  */
 
 import { FIELD_OWNERS, settingsPaths, type CustomFieldDefinition } from '@deservefirst/contracts';
-import { Banner, BlockStack, Button, InlineStack, Link, SettingsCard, Text, useTranslate, type Translator } from '@deservefirst/ui';
+import { Banner, BlockStack, Button, SettingsCard, SettingsRow, SettingsRows, Text, useTranslate, type Translator } from '@deservefirst/ui';
 
 import type { CustomDataView } from '../lib/custom-data-paths';
 import { FieldDefinitionForm, type ContentTypeChoice } from './custom-fields/FieldDefinitionForm';
@@ -19,6 +19,8 @@ import { FieldDefinitionList } from './custom-fields/FieldDefinitionList';
 import type { ErasedFieldDto } from './custom-fields/ErasedFields';
 import type { HiddenFieldDto } from './custom-fields/HiddenFields';
 import type { FieldReach } from './custom-fields/held-fields';
+
+const OWNER_ICONS = { article: 'edit', page: 'page', blog: 'policies' } as const;
 
 /** The page's own name and what is above it, for a list of fields or for one. */
 export function customDataHead(t: Translator, handle: string, { view, fields }: CustomData) {
@@ -79,34 +81,33 @@ export function CustomDataSettings({ handle, data }: { readonly handle: string; 
 
   return (
     <BlockStack gap="400">
-      <SettingsCard title={t('customField.title')}>
-        <BlockStack gap="300">
-          <Text as="p" tone="subdued" variant="bodySm">
-            {t('customField.lead')}
-          </Text>
+      <SettingsCard title={t('customField.title')} description={t('customField.lead')}>
+        <SettingsRows>
           {FIELD_OWNERS.map((owner) => (
-            <InlineStack key={owner} align="space-between" gap="200">
-              <Link url={settingsPaths.entityMetafields(handle, owner)}>{t(`customField.owner.${owner}`)}</Link>
-              <Text as="span" tone="subdued">
-                {fields.filter((field) => field.owner === owner).length}
-              </Text>
-            </InlineStack>
+            <SettingsRow
+              key={owner}
+              icon={OWNER_ICONS[owner]}
+              href={settingsPaths.entityMetafields(handle, owner)}
+              name={t(`customField.owner.${owner}`)}
+              end={fields.filter((field) => field.owner === owner).length}
+            />
           ))}
-        </BlockStack>
+        </SettingsRows>
       </SettingsCard>
-      <SettingsCard title={t('customField.contentTypes')}>
-        <BlockStack gap="300">
-          <Text as="p" tone="subdued" variant="bodySm">
-            {t('settings.customData.lead')}
-          </Text>
-          {contentTypes.length === 0 ? <Text as="p">{t('settings.customData.none')}</Text> : null}
-          {contentTypes.map((type) => (
-            <Link key={type.id} url={settingsPaths.metaobjectDefinition(handle, type)}>{type.name}</Link>
-          ))}
-          <div>
-            <Button url={settingsPaths.createMetaobjectDefinition(handle)}>{t('customField.addDefinition')}</Button>
-          </div>
-        </BlockStack>
+      <SettingsCard
+        title={t('customField.contentTypes')}
+        description={t('settings.customData.lead')}
+        actions={<Button url={settingsPaths.createMetaobjectDefinition(handle)}>{t('customField.addDefinition')}</Button>}
+      >
+        {contentTypes.length === 0 ? (
+          <Text as="p">{t('settings.customData.none')}</Text>
+        ) : (
+          <SettingsRows>
+            {contentTypes.map((type) => (
+              <SettingsRow key={type.id} icon="metafields" href={settingsPaths.metaobjectDefinition(handle, type)} name={type.name} />
+            ))}
+          </SettingsRows>
+        )}
       </SettingsCard>
     </BlockStack>
   );

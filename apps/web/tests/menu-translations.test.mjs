@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-import { act, all, api, asked, element, mount, one, refuse, source, text } from './mount.mjs';
+import { act, all, api, asked, called, element, given, mount, one, refuse, source, text } from './mount.mjs';
 
 const { LanguageNames } = source('components/LanguageNames.tsx');
 const { MenuEditor } = source('components/MenuEditor.tsx');
@@ -45,7 +45,7 @@ const open = async (menu, translations, rest = {}, names = {}) => {
 const panel = () => one('TranslationsPanel');
 const values = () => Object.fromEntries(panel().entries.map((entry) => [entry.field, entry.value]));
 const type = (field, value) => act(() => panel().onChange(field, value));
-const press = (words) => act(() => one('Button', (props) => props.children === words).onClick());
+const press = (words) => act(() => one('Button', called(words)).onClick());
 const saveMenu = () => act(() => one('ContextualSaveBar').saveAction.onAction());
 const rename = (title) => act(() => one('TextField', (props) => props.label === 'menu.field.menuTitle').onChange(title));
 
@@ -68,7 +68,7 @@ test('an unsaved item says it waits for the menu; saving brings it in and keeps 
   const { state, words } = shop();
   await open(state.menu, words());
   await type('item:a', 'À propos');
-  await press('menu.item.add');
+  await act(() => given((props) => props.className === 'df-menutree__add').onClick());
   const field = (label) => one('TextField', (props) => props.label === label);
   await act(() => field('menu.field.label').onChange('Contact'));
   await act(() => field('menu.field.link').onChange('https://example.com/contact'));

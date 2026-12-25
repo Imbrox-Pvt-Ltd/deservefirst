@@ -14,10 +14,11 @@
 import { useState } from 'react';
 
 import {
-  BlockStack, Box, Button, Card, Checkbox, Text, TextField, useTranslate,
+  BlockStack, Button, Card, Checkbox, Text, TextField, useTranslate,
 } from '@deservefirst/ui';
 
 import { mixesScripts, REDIRECT_PATH_LENGTH } from '@deservefirst/contracts';
+import { useStoreIdentity } from '../StoreIdentity';
 import { handleFrom, REDIRECT_CHOICE_READY, type ListingForm } from '../../lib/content-admin';
 
 const TITLE_ADVICE = 70;
@@ -68,6 +69,7 @@ export function SearchListingCard({
   errorFor(field: string): string | undefined;
 }) {
   const t = useTranslate();
+  const store = useStoreIdentity();
   const [editing, setEditing] = useState(false);
   const fields = ['seo', 'seo.title', 'seo.description', 'seo.canonicalUrl', 'handle'];
   const refused = fields.some((field) => errorFor(field));
@@ -85,43 +87,44 @@ export function SearchListingCard({
     <Card
       title={t('page.seo.title')}
       actions={readOnly ? undefined : (
-        <Button size="slim" pressed={open} onClick={() => setEditing(!open)}>
-          {t(open ? 'cms.listing.done' : 'cms.listing.edit')}
-        </Button>
+        <Button
+          variant="tertiary"
+          icon="edit"
+          pressed={open}
+          accessibilityLabel={t('cms.listing.edit')}
+          onClick={() => setEditing(!open)}
+        />
       )}
     >
       <BlockStack gap="300">
-        {title === '' && description === '' ? (
-          <Text as="p" tone="subdued" variant="bodySm">
-            {t('cms.listing.empty')}
-          </Text>
-        ) : (
-          <div data-listing-preview style={{ overflowWrap: 'anywhere' }}>
-            <Box padding="300" background="surfaceSecondary" borderRadius="200">
-              <BlockStack gap="100">
-                <Text as="p" variant="bodySm" tone="subdued">{`${path}${shown}`}</Text>
-                <Text as="p" variant="headingSm">
-                  {title}
-                </Text>
-                <Text as="p" variant="bodySm" tone="subdued">
-                  {description || t('cms.listing.noDescription')}
-                </Text>
-              </BlockStack>
-            </Box>
-          </div>
-        )}
+        <div>
+          {title === '' && description === '' ? (
+            <Text as="p">
+              {t('cms.listing.empty')}
+            </Text>
+          ) : (
+            <div data-listing-preview className="df-found">
+              {store.name ? <span className="df-found__site">{store.name}</span> : null}
+              <span className="df-found__address">
+                {[store.address, ...`${path}${shown}`.split('/')].filter(Boolean).join(' › ')}
+              </span>
+              {title ? <span className="df-found__title">{title}</span> : null}
+              {description ? <Text as="span" tone="subdued">{description}</Text> : null}
+            </div>
+          )}
 
-        <div aria-live="polite">
-          {title.length > TITLE_ADVICE ? (
-            <Text as="p" tone="caution" variant="bodySm">
-              {t('cms.listing.longTitle', { max: TITLE_ADVICE })}
-            </Text>
-          ) : null}
-          {value.description.trim().length > descriptionAdvice ? (
-            <Text as="p" tone="caution" variant="bodySm">
-              {t('cms.listing.longDescription', { max: descriptionAdvice })}
-            </Text>
-          ) : null}
+          <div aria-live="polite">
+            {title.length > TITLE_ADVICE ? (
+              <Text as="p" tone="caution" variant="bodySm">
+                {t('cms.listing.longTitle', { max: TITLE_ADVICE })}
+              </Text>
+            ) : null}
+            {value.description.trim().length > descriptionAdvice ? (
+              <Text as="p" tone="caution" variant="bodySm">
+                {t('cms.listing.longDescription', { max: descriptionAdvice })}
+              </Text>
+            ) : null}
+          </div>
         </div>
 
         {open ? (

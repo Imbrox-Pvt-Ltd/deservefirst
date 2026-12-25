@@ -78,7 +78,7 @@ export function FolderTree({
       title={name}
       {...appLink(address(id), () => onOpen(id))}
     >
-      <Icon name={id === null ? 'content' : 'folder'} size={16} outline />
+      <Icon name={id === null ? 'page' : 'folder'} size={16} outline />
       <span className="df-folders__name">{name}</span>
     </a>
   );

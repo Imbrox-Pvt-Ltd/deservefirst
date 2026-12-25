@@ -14,9 +14,9 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import { storefrontPaths } from '@deservefirst/contracts';
+import { storefrontPaths, storePaths } from '@deservefirst/contracts';
 import {
-  BlockStack, Card, Layout, Page, Select, TextField, toast, useTranslate,
+  BlockStack, Card, Page, Select, Text, TextField, toast, useTranslate,
 } from '@deservefirst/ui';
 
 import { deleteBlog, readListing, readTranslations, saveBlog, saveTranslations } from '../app/actions/content-admin';
@@ -181,15 +181,59 @@ export function BlogDetail({
     });
   };
 
+  /** The address it was read with, under the handle it has since the last save. */
+  const look = record && blog?.previewUrl
+    ? { content: t('cms.view'), url: new URL(storefrontPaths.blog(record.handle), blog.previewUrl).href }
+    : undefined;
+
   return (
     <Page
       title={record ? record.title : t('cms.blogs.add')}
-      backAction={{ content: t('blogs.title'), url: list }}
+      backAction={{
+        content: t('blogs.title'),
+        url: list,
+        above: { content: t('articles.title'), url: storePaths.articles(handle) },
+      }}
+      secondaryActions={look ? [{ ...look, external: true }] : []}
       moreActions={
         record && rights.manage
           ? [{ content: t('cms.blogs.delete'), destructive: true, disabled: pending, onAction: () => setDeleting(true) }]
           : []
       }
+      aside={(
+        <BlockStack gap="400">
+          <Card title={t('cms.comments.label')}>
+            <fieldset className="df-answers df-answers--close">
+              <legend className="df-visually-hidden">{t('cms.comments.label')}</legend>
+              {(['disabled', 'moderated', 'open'] as const).map((policy) => (
+                <label key={policy}>
+                  <input
+                    type="radio"
+                    name="cms-comments"
+                    value={policy}
+                    checked={form.commentPolicy === policy}
+                    disabled={locked}
+                    onChange={() => set({ commentPolicy: policy })}
+                  />
+                  <Text as="span">{t(`cms.comments.${policy}`)}</Text>
+                </label>
+              ))}
+              {errorFor('commentPolicy') ? (
+                <Text as="p" tone="critical" variant="bodySm">{errorFor('commentPolicy')}</Text>
+              ) : null}
+            </fieldset>
+          </Card>
+          <TemplateCard
+            value={form.templateSuffix}
+            onChange={(templateSuffix) => set({ templateSuffix })}
+            options={templates}
+            of="blog"
+            preview={look}
+            disabled={locked}
+            error={errorFor('templateSuffix')}
+          />
+        </BlockStack>
+      )}
     >
       <SaveFrame
         dirty={dirty}
@@ -206,107 +250,78 @@ export function BlogDetail({
       >
         {offer}
         <DraftOffersPlace />
-        <Layout>
-          <Layout.Section>
-            <BlockStack gap="400">
-              <Card>
-                <TextField
-                  label={t('blogs.field.title')}
-                  value={form.title}
-                  maxLength={255}
-                  autoComplete="off"
-                  disabled={locked}
-                  onChange={(title) => set({ title })}
-                  error={errorFor('title')}
-                />
-              </Card>
-              {listing.known ? (
-                <SearchListingCard
-                  value={form.listing}
-                  onChange={(listing) => set({ listing })}
-                  address={form.handle}
-                  onAddress={(next) => set({ handle: next })}
-                  savedAddress={record ? base.handle : ''}
-                  wasLive={record !== null}
-                  path={storefrontPaths.blog('')}
-                  fallbackTitle={form.title}
-                  fallbackDescription=""
-                  descriptionAdvice={160}
-                  redirectNote={
-                    postCount
-                      ? t(postCount === 1 ? 'cms.redirect.blog.one' : 'cms.redirect.blog.many', { count: postCount })
-                      : t('cms.redirect.blog')
-                  }
-                  redirects={[
-                    { labelKey: 'cms.redirect.one', checked: redirects.blog, onChange: (next) => setRedirects({ ...redirects, blog: next }) },
-                    { labelKey: 'cms.redirect.posts', checked: redirects.posts, onChange: (next) => setRedirects({ ...redirects, posts: next }) },
-                  ]}
-                  disabled={locked}
-                  readOnly={!rights.manage}
-                  errorFor={errorFor}
-                />
-              ) : (
-                <UnreadPart title={t('page.seo.title')} kept={held} read={() => readListing('blogs', record!.id)} onRead={listing.take} />
-              )}
+        <BlockStack gap="400">
+          <Card>
+            <TextField
+              label={t('blogs.field.title')}
+              value={form.title}
+              maxLength={255}
+              showCount
+              autoComplete="off"
+              disabled={locked}
+              onChange={(title) => set({ title })}
+              error={errorFor('title')}
+            />
+          </Card>
+          {listing.known ? (
+            <SearchListingCard
+              value={form.listing}
+              onChange={(listing) => set({ listing })}
+              address={form.handle}
+              onAddress={(next) => set({ handle: next })}
+              savedAddress={record ? base.handle : ''}
+              wasLive={record !== null}
+              path={storefrontPaths.blog('')}
+              fallbackTitle={form.title}
+              fallbackDescription=""
+              descriptionAdvice={160}
+              redirectNote={
+                postCount
+                  ? t(postCount === 1 ? 'cms.redirect.blog.one' : 'cms.redirect.blog.many', { count: postCount })
+                  : t('cms.redirect.blog')
+              }
+              redirects={[
+                { labelKey: 'cms.redirect.one', checked: redirects.blog, onChange: (next) => setRedirects({ ...redirects, blog: next }) },
+                { labelKey: 'cms.redirect.posts', checked: redirects.posts, onChange: (next) => setRedirects({ ...redirects, posts: next }) },
+              ]}
+              disabled={locked}
+              readOnly={!rights.manage}
+              errorFor={errorFor}
+            />
+          ) : (
+            <UnreadPart title={t('page.seo.title')} kept={held} read={() => readListing('blogs', record!.id)} onRead={listing.take} />
+          )}
 
-              <FieldsCard
-                handle={handle}
-                fields={own}
-                held={held}
-                mayDefine={given.define}
-                value={form.fields}
-                disabled={locked}
-                onChange={(fields) => set({ fields })}
-                errorFor={errorFor}
-              />
+          <FieldsCard
+            handle={handle}
+            fields={own}
+            held={held}
+            mayDefine={given.define}
+            value={form.fields}
+            disabled={locked}
+            onChange={(fields) => set({ fields })}
+            errorFor={errorFor}
+          />
 
-              {translations ? (
-                <TranslationsEditorPanel
-                  translations={translations}
-                  emptyKey="blog.translations.none"
-                  keep={record ? `blog:${record.id}` : undefined}
-                  readOnly={!rights.manage}
-                  labelFor={(field) => t(`blogs.field.${field}`)}
-                  read={(locale) => attempt(() => readBlogTranslations(record!.id, locale))}
-                  save={(locale, values, revisions) => attempt(() => saveTranslations('blogs', record!.id, locale, values, revisions))}
-                />
-              ) : unread.includes('translations') && record ? (
-                <UnreadPart
-                  title={t('product.translations.title')}
-                  keep={`blog:${record.id}`}
-                  read={() => readTranslations('blogs', record.id)}
-                  onRead={setTranslations}
-                />
-              ) : null}
-            </BlockStack>
-          </Layout.Section>
-
-          <Layout.Section variant="oneThird">
-            <BlockStack gap="400">
-              <Card title={t('cms.comments.label')}>
-                <Select
-                  label={t('cms.comments.label')}
-                  labelHidden
-                  value={form.commentPolicy}
-                  disabled={locked}
-                  onChange={(commentPolicy) => set({ commentPolicy })}
-                  error={errorFor('commentPolicy')}
-                  options={(['disabled', 'moderated', 'open'] as const).map((value) => ({
-                    value,
-                    label: t(`cms.comments.${value}`),
-                  }))}
-                />
-              </Card>
-              <TemplateCard
-                value={form.templateSuffix}
-                onChange={(templateSuffix) => set({ templateSuffix })}
-                options={templates}
-                disabled={locked}
-                error={errorFor('templateSuffix')}
-              />
-            </BlockStack>
-          </Layout.Section>
-        </Layout>
+          {translations ? (
+            <TranslationsEditorPanel
+              translations={translations}
+              emptyKey="blog.translations.none"
+              keep={record ? `blog:${record.id}` : undefined}
+              readOnly={!rights.manage}
+              labelFor={(field) => t(`blogs.field.${field}`)}
+              read={(locale) => attempt(() => readBlogTranslations(record!.id, locale))}
+              save={(locale, values, revisions) => attempt(() => saveTranslations('blogs', record!.id, locale, values, revisions))}
+            />
+          ) : unread.includes('translations') && record ? (
+            <UnreadPart
+              title={t('product.translations.title')}
+              keep={`blog:${record.id}`}
+              read={() => readTranslations('blogs', record.id)}
+              onRead={setTranslations}
+            />
+          ) : null}
+        </BlockStack>
       </SaveFrame>
 
       <ConfirmDelete

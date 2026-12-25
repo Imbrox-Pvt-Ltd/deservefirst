@@ -13,16 +13,17 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 
 import { storePaths } from '@deservefirst/contracts';
 import {
   Banner,
   BlockStack,
   Button,
+  Box,
   Card,
   ContextualSaveBar,
-  InlineStack,
+  Icon,
   Modal,
   Page,
   Text,
@@ -130,7 +131,7 @@ export function MenuEditor({
   const router = useRouter();
   const leave = useLeave();
   const t = useTranslate();
-    const [stored, setStored] = useState(menu);
+  const [stored, setStored] = useState(menu);
   const [translations, setTranslations] = useState(givenTranslations);
   const [draft, setDraft] = useState<Draft>(() => draftOf(menu));
   const [links, setLinks] = useState(() => linksOf(menu));
@@ -145,6 +146,9 @@ export function MenuEditor({
     setDeleting(false);
     setFailure(sentence);
   });
+  /** The handle is a line to read until somebody wants to change it. */
+  const [naming, setNaming] = useState(false);
+  const helpId = useId();
   const [announcement, setAnnouncement] = useState('');
   const [drag, setDrag] = useState<{ id: string; to: number; depth: number } | null>(null);
   const dragStart = useRef<{ x: number; depth: number } | null>(null);
@@ -162,7 +166,10 @@ export function MenuEditor({
     locked: !canManage,
     tell: tellForm<Draft>(t, LABELS, { items: (items: readonly MenuItemDto[]) => itemsAsText(items) }),
     onRestore: (restored) => {
-      if (restored.handle !== undefined) setHandleTyped(true);
+      if (restored.handle !== undefined) {
+        setHandleTyped(true);
+        setNaming(true);
+      }
       change(restored);
     },
   });
@@ -190,6 +197,7 @@ export function MenuEditor({
         setFailure(again ? t('cms.create.notKnown') : t(result.error, result.params));
         return;
       }
+      setNaming(false);
       setStored(result.data);
       setDraft(draftOf(result.data));
       setLinks(linksOf(result.data));
@@ -301,11 +309,15 @@ export function MenuEditor({
 
   return (
     <>
-      {dirty && canManage ? (
+      {(dirty || !stored) && canManage ? (
         <ContextualSaveBar
           saveAction={{ onAction: save, loading: pending, disabled: pending }}
           discardAction={{
+            atOnce: !stored && !dirty,
             onAction: () => {
+              // Nothing was written yet, so there is only the way back.
+              if (!stored && !dirty) return router.push(storePaths.menus(handle));
+              setNaming(false);
               setDraft(draftOf(stored));
               setLinks(linksOf(stored));
               setHandleTyped(stored !== null);
@@ -316,7 +328,8 @@ export function MenuEditor({
       ) : null}
 
       <Page
-        title={stored ? stored.title : t('menus.add')}
+        title={stored ? stored.title : t('menus.new')}
+        narrowWidth
         backAction={{
           content: t('nav.store.menus'),
           onAction: () => leave(() => router.push(storePaths.menus(handle))),
@@ -357,6 +370,7 @@ export function MenuEditor({
             <BlockStack gap="300">
               <TextField
                 label={t('menu.field.menuTitle')}
+                placeholder={t('menu.name.example')}
                 value={draft.title}
                 disabled={!canManage}
                 autoComplete="off"
@@ -364,29 +378,47 @@ export function MenuEditor({
                   change({ title, ...(handleTyped ? {} : { handle: handleFrom(title) }) })
                 }
               />
-              <TextField
-                label={t('menus.column.handle')}
-                value={draft.handle}
-                disabled={!canManage || (stored?.isDefault ?? false)}
-                autoComplete="off"
-                helpText={t(stored?.isDefault ? 'menu.handle.default' : 'menu.handle.edit')}
-                onChange={(next) => {
-                  setHandleTyped(true);
-                  change({ handle: next.trim().toLowerCase() });
-                }}
-              />
+              {naming ? (
+                <TextField
+                  label={t('menus.column.handle')}
+                  value={draft.handle}
+                  disabled={!canManage}
+                  autoComplete="off"
+                  helpText={t('menu.handle.edit')}
+                  onChange={(next) => {
+                    setHandleTyped(true);
+                    change({ handle: next.trim().toLowerCase() });
+                  }}
+                />
+              ) : (
+                <div className="df-menuhandle">
+                  <Text as="span" breakWord>{t('menu.handle.line', { handle: draft.handle })}</Text>
+                  {canManage && !stored?.isDefault ? (
+                    <Button
+                      variant="tertiary"
+                      icon="edit"
+                      accessibilityLabel={t('menu.handle.change')}
+                      onClick={() => setNaming(true)}
+                    />
+                  ) : null}
+                </div>
+              )}
             </BlockStack>
           </Card>
 
           <Card
             title={t('menu.items')}
-            description={canManage && rows.length > 0 ? t('menu.move.help') : undefined}
           >
-            <BlockStack gap="300">
+            <div>
+              {canManage && rows.length > 0 ? (
+                <p id={helpId} className="df-visually-hidden">{t('menu.move.help')}</p>
+              ) : null}
               {rows.length === 0 ? (
-                <Text as="p" tone="subdued">
-                  {t('menu.empty')}
-                </Text>
+                stored ? (
+                  <Box paddingBlockEnd="300">
+                    <Text as="p" tone="subdued">{t('menu.empty')}</Text>
+                  </Box>
+                ) : null
               ) : (
                 <ul className="df-menutree" ref={list} aria-label={t('menu.items')}>
                   {rows.map(({ item, depth }, index) => (
@@ -399,6 +431,7 @@ export function MenuEditor({
                       drop={dropAt(item.id, depth)}
                       link={links.get(item.id)}
                       canManage={canManage}
+                      help={helpId}
                       onStep={(direction) => step(item.id, direction)}
                       onLift={(x) => {
                         dragStart.current = { x, depth };
@@ -414,16 +447,19 @@ export function MenuEditor({
                 </ul>
               )}
               {canManage ? (
-                <InlineStack>
-                  <Button icon="plus" onClick={() => setEditing({ kind: 'add', parentId: null })}>
-                    {t('menu.item.add')}
-                  </Button>
-                </InlineStack>
+                <button
+                  type="button"
+                  className="df-menutree__add"
+                  onClick={() => setEditing({ kind: 'add', parentId: null })}
+                >
+                  <Icon name="plus-circle" size={18} />
+                  {t('menu.item.add')}
+                </button>
               ) : null}
               <div role="status" className="df-visually-hidden">
                 {announcement}
               </div>
-            </BlockStack>
+            </div>
           </Card>
 
           {stored && translations ? (

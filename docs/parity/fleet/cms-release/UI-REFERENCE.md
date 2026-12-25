@@ -22,6 +22,8 @@ Limits. Nobody opened a live SC admin. The published pictures show an empty prod
 editor and the open and closed navigation. **There is no picture of a filled list, a settings page, the blog editor,
 themes or a phone in the new look**, so for these the measure is the public component documentation plus the help pages.
 Nobody may write "exact" about them.
+**Since 25 December 2026** pictures of a live admin at 1440 x 900 exist for the editors, new and existing. Rows marked
+PICTURE-LIVE were measured in them and win over older ones.
 
 What stays ours: brand colours and marks, icons, words that SC does not have, and everything under "additions to keep"
 in REFERENCE.md section 15. SC's assistant has no counterpart here, so its floating bar is left out, not imitated.
@@ -115,8 +117,9 @@ about ..." line. VERIFIED [index].
 | L7 | Phone: rows become a list with the name first and the second line under it; own views cannot be made there | VERIFIED [table] [list-views]. Ours can, by the owner's wish. Without column heads the bar has a sort button |
 
 **5.2 Record editor.** Two columns: what defines the record in the wide one, status and facts in the narrow one
-(about 612 to 276 px with 46 px between them). VERIFIED [details]; VERIFIED-PICTURE. On phones the narrow one follows
-below. New and existing record have the same page; delete is on the existing one only.
+(760 and 280 px with 48 px between them). The narrow one starts beside the title, has no cards, and thin lines between
+its groups; what a group can do is an icon button beside its heading (date, eye, dots). A section of the wide column has
+its heading above the card, 32 px after the last one. PICTURE-LIVE. On phones the narrow one follows below. New and existing record have the same page; delete is on the existing one only, behind three dots.
 
 **5.3 Settings page.** The main navigation is collapsed, and a second dark column of 240 px stands beside it: back arrow
 with "Settings", "Search settings", the organization with its stores counted and its rows, a line, the store
@@ -157,16 +160,16 @@ Behaviour is in REFERENCE.md; here only structure. "R3" means its section 3.
 |---|---|---|
 | Home | Greeting, then what needs doing. Contents of a blogging store are ours | UNVERIFIED |
 | Blog posts | 5.1. Primary "Add blog post"; secondary "Manage blogs", "Manage comments" (absent without posts) | VERIFIED R2; columns UNVERIFIED: Title, Visibility, Author, Blog, Updated |
-| Blog post | Wide: Title and Content in one card without a section heading; Excerpt; Search engine listing; Metafields (at the end, see field cards below). Narrow, in order: Visibility, Image, Organization (Author, Blog, Tags), Theme template | fields VERIFIED R3; split into columns UNVERIFIED |
-| Blogs / Blog | "Add blog". Wide: Title, Search engine listing. Narrow: Comments, Theme template | VERIFIED R4; split UNVERIFIED |
+| Blog post | Wide: Title and Content in one card without a section heading; Excerpt; Search engine listing; Metafields (at the end, see field cards below). Narrow, in order: Visibility, Image, Organization (Author, Blog, Tags), Theme template. Excerpt and Search engine listing are read until their pencil is pressed. "Manage comments" and "View" above an existing one | PICTURE-LIVE; fields VERIFIED R3 |
+| Blogs / Blog | "Add blog". Wide: Title, Search engine listing. Narrow: Comments as three answers, Theme template. Way back: posts, then blogs | PICTURE-LIVE; VERIFIED R4 |
 | Comments | 5.1 with status views; no primary action | VERIFIED R5; columns UNVERIFIED |
-| Pages / Page | As posts. "Add page". Narrow: Visibility, Theme template | VERIFIED R6 |
+| Pages / Page | As posts. "Add page". Narrow: Visibility, Template | PICTURE-LIVE; VERIFIED R6 |
 | Files | "Upload files" primary. Thumbnail, name and type, alt text, date added, size, references | R8; columns UNVERIFIED |
-| Menus / Menu | "Create menu" (UNVERIFIED label). Name card, then items card with drag handles and "Add menu item" at the end | VERIFIED R7 |
+| Menus / Menu | "Add menu". One column of 784 px: a card with Name and the handle as a line of text, then "Menu items": rows of 46 px with a handle and the name, "Add menu item" as the last row. A new menu shows the save bar at once | PICTURE-LIVE; VERIFIED R7 |
 | URL redirects | Reached from Menus. "Create URL redirect" primary; Import, Export secondary | VERIFIED R10 |
 | Metaobjects | Definitions list, "Add definition". A definition opens its entries, "Add entry"; search by display name | VERIFIED [entries] [metaobject-def] |
 | Definition of a type | Name (type made from it, editable before the first save); Fields with "Add field", drag handles, required mark, row opens for rules and description; Field options (Display name, Display thumbnail); Metaobject options (Storefronts API access, Publish entries as web pages) | VERIFIED [metaobject-def] |
-| Entry | Fields in the definition's order; Status drop-down Active / Draft, **new entries are Active**; Delete then Delete | VERIFIED [entries] |
+| Entry | Fields in the definition's order, each a line: name left, what it holds right as a pill that opens its input, "Add" when empty, False / True side by side. "References" below. Narrow: the type with its menu, status, handle (PICTURE-LIVE for an existing one). Status drop-down Active / Draft, **new entries are Active**; Delete then Delete | VERIFIED [entries] |
 | Field definitions | Settings > "Metafields and metaobjects"; list of record types, each opens its definitions, "Add definition". Form order: Name; Namespace and key; Select type with One value / List of values; Add description; Validation; Storefront API access; pinned | VERIFIED [metafield-def] |
 | Field cards on records | Section "Metafields" at the end of the wide column, pinned definitions shown, link to all; inside it "Add definition" | VERIFIED [metafield-def] |
 | Themes | Live theme first with picture, name, Live, last saved, "Edit theme" and "..."; then "Draft themes"; "Import theme" | VERIFIED R9 |

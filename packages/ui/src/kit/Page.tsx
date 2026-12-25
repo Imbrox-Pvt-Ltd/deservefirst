@@ -82,7 +82,13 @@ export interface PageProps {
   /** A narrower measure, for a single column of prose or a short form. */
   readonly narrowWidth?: boolean;
   /** A labelled way back. Not a browser-back button — that already exists. */
-  readonly backAction?: { readonly content?: string; readonly onAction?: () => void; readonly url?: string };
+  readonly backAction?: {
+    readonly content?: string;
+    readonly onAction?: () => void;
+    readonly url?: string;
+    /** The list above the one it leads back to, named first. */
+    readonly above?: { readonly content: string; readonly url: string };
+  };
   /**
    * Either a descriptor or rendered nodes.
    *
@@ -106,6 +112,11 @@ export interface PageProps {
    * the slim row, where a record puts its name large above its cards.
    */
   readonly fullWidth?: boolean;
+  /**
+   * The side column of a record's editor. It starts beside the title, so the
+   * title belongs to the main column; on a phone it follows what is in it.
+   */
+  readonly aside?: ReactNode;
   readonly children: ReactNode;
 }
 
@@ -120,6 +131,7 @@ export function Page({
   secondaryActions,
   moreActions = [],
   fullWidth,
+  aside,
   children,
 }: PageProps) {
   // The back link's word when the screen does not give it one — a FALLBACK,
@@ -150,10 +162,25 @@ export function Page({
   ) : null;
   /** A list under another screen: back, and its own name, in one slim row. */
   const slim = Boolean(fullWidth && title);
+  /** A record says only that there is more; a list has the room to say it in words. */
+  const record = Boolean(backAction && !slim);
+  const above = record ? backAction?.above : undefined;
+  /** The arrow alone, because the names beside it are links of their own or the page's title. */
+  const bare = slim || above !== undefined;
   const words = subtitle ? (
     <Text as="p" variant="bodyMd" tone="subdued">
       {subtitle}
     </Text>
+  ) : null;
+
+  /** What stands above the cards: a record's name, or the line under a list's. */
+  const top = backAction && !slim && (heading || words) ? (
+    <div className="df-page__heading">
+      {heading}
+      {words}
+    </div>
+  ) : words ? (
+    <div className="df-page__sub">{words}</div>
   ) : null;
 
   return (
@@ -166,8 +193,8 @@ export function Page({
               {backAction ? (
                 <a
                   className="df-page__back"
-                  aria-label={slim ? backAction.content ?? t('kit.back') : undefined}
-                  title={slim ? backAction.content ?? t('kit.back') : undefined}
+                  aria-label={bare ? backAction.content ?? t('kit.back') : undefined}
+                  title={bare ? backAction.content ?? t('kit.back') : undefined}
                   href={backAction.url ?? '#'}
                   onClick={
                     backAction.onAction
@@ -180,10 +207,22 @@ export function Page({
                       : undefined
                   }
                 >
-                  <span className="df-page__round"><Icon name="arrow-left" size={16} /></span>
-                  {icon && !slim ? <Icon name={icon} size={18} outline /> : null}
-                  {slim ? null : <span className="df-page__crumb">{backAction.content ?? t('kit.back')}</span>}
+                  <span className="df-page__round"><Icon name="chevron-left" size={16} /></span>
+                  {bare ? null : (
+                    <>
+                      {icon ? <Icon name={icon} size={18} outline /> : null}
+                      <span className="df-page__crumb">{backAction.content ?? t('kit.back')}</span>
+                    </>
+                  )}
                 </a>
+              ) : null}
+              {above ? (
+                <>
+                  {icon ? <Icon name={icon} size={18} outline /> : null}
+                  <a className="df-page__crumb" href={above.url}>{above.content}</a>
+                  <span className="df-page__slash" aria-hidden="true">/</span>
+                  <a className="df-page__crumb" href={backAction?.url}>{backAction?.content}</a>
+                </>
               ) : null}
               {backAction && !slim ? null : (
                 <>
@@ -207,7 +246,12 @@ export function Page({
                     <>
                       {moreActions.length > 0 ? (
                         <span className="df-page__more">
-                          <Menu label={t('kit.moreActions')} align="end" items={moreActions.map(asItem)} />
+                          <Menu
+                            label={t('kit.moreActions')}
+                            {...(record ? { icon: 'more' as const, iconOnly: true } : {})}
+                            align="end"
+                            items={moreActions.map(asItem)}
+                          />
                         </span>
                       ) : null}
                       <span className="df-page__overflow--phone">
@@ -226,15 +270,20 @@ export function Page({
       ) : null}
 
       <div className="df-page__body">
-        {backAction && !slim && (heading || words) ? (
-          <div className="df-page__heading">
-            {heading}
-            {words}
+        {aside ? (
+          <div className="df-layout df-page__columns">
+            <div className="df-page__main">
+              {top}
+              {children}
+            </div>
+            <div className="df-layout__aside">{aside}</div>
           </div>
-        ) : words ? (
-          <div className="df-page__sub">{words}</div>
-        ) : null}
-        {children}
+        ) : (
+          <>
+            {top}
+            {children}
+          </>
+        )}
       </div>
     </div>
   );

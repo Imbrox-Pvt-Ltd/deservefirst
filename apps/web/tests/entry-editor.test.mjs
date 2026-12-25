@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
 import { choose, definition, entry, props } from './entry-form.mjs';
-import { act, all, api, asked, element, mount, navigations, one, refuse, source } from './mount.mjs';
+import { act, all, api, asked, called, element, given, mount, navigations, one, refuse, source } from './mount.mjs';
 
 const { MetaobjectEntryForm } = source('components/MetaobjectEntryForm.tsx');
 
@@ -21,7 +21,7 @@ const open = async (more = {}) => {
 const name = () => one('TextField', ({ label }) => /Name/.test(label));
 const bio = () => one('RichTextEditor', ({ label }) => label === 'Bio');
 const save = () => act(() => one('ContextualSaveBar').saveAction.onAction());
-const press = (words) => act(() => all('Button', ({ children }) => children === words)[0].onClick());
+const press = (words) => act(() => all('Button', called(words))[0].onClick());
 const writes = () => asked.filter(({ method }) => method !== 'GET');
 const saves = ({ method, body }) => (method === 'GET' ? [] : { ...entry, ...body, version: 4 });
 const bar = () => all('ContextualSaveBar').length;
@@ -130,8 +130,9 @@ test('an old address too long for a redirect is said to stop working, and no cho
 
 test('the search preview reads from the fields the type names', async () => {
   await open();
-  const said = all('Text').map(({ children }) => children);
-  for (const words of ['/pages/people/ann', 'Ann', 'Bakes & writes']) assert.ok(said.includes(words), words);
+  const line = (part) => given((props) => props.className === `df-found__${part}`).children;
+  assert.deepEqual([line('address'), line('title')], ['pages › people › ann', 'Ann']);
+  assert.ok(all('Text').some(({ children }) => children === 'Bakes & writes'));
 });
 
 test('a type without pages has a handle, and no listing, template or preview', async () => {
@@ -139,7 +140,8 @@ test('a type without pages has a handle, and no listing, template or preview', a
   await open({ definition: { ...definition, settings: { ...definition.settings, hasPages: false } } });
   assert.ok(!all('Text').some(({ children }) => children === 'page.seo.title'));
   assert.deepEqual(all('Select').map(({ label }) => label), ['metaobject.status.title']);
-  assert.deepEqual(one('Page').moreActions.map(({ content }) => content), ['page.duplicate', 'metaobject.entry.delete']);
+  assert.deepEqual(one('Page').secondaryActions.map(({ content }) => content), ['page.duplicate']);
+  assert.deepEqual(one('Page').moreActions.map(({ content }) => content), ['metaobject.entry.delete']);
   await act(() => one('TextField', ({ label }) => label === 'article.field.handle').onChange('new name'));
   await save();
   assert.deepEqual(writes()[0].body, { version: 3, handle: 'new-name' });
@@ -164,7 +166,7 @@ test('a restore shows what came back, and names the fields that did not', async 
 test('a copy is named in the language of whoever asks for it', async () => {
   api(() => ({ ...entry, id: 'e2' }));
   await open();
-  await act(() => one('Page').moreActions.find(({ content }) => content === 'page.duplicate').onAction());
+  await act(() => one('Page').secondaryActions.find(({ content }) => content === 'page.duplicate').onAction());
   assert.deepEqual(writes()[0].body, { name: 'entryEditor.copy {"name":"Ann"}' });
   assert.deepEqual(navigations, ['push /store/shop/content/metaobjects/entries/person/e2']);
 });
