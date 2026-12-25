@@ -12,6 +12,14 @@ export DATABASE_URL=mysql://user:password@host:3306/name
 Start the API again after `migrate`, with the settings listed further down.
 `P` stands for `node tools/platform-cli/bin/platform.mjs`.
 
+**The API and the admin are one release.** Build both, and restart both. A new
+admin in front of an old API opens, but its Home stays empty and parts of the
+lists are missing.
+
+**From the first release of 25 December 2026** to this version there is only one
+schema change, 0045: stop the API, `pnpm install`, `pnpm build`, `P migrate`, and
+start both. Admin addresses that moved lead on to their new place.
+
 ## A database restored from a dump: look at its collation first
 
 A dump keeps the collation of each table, and a new database has the one its
@@ -282,7 +290,7 @@ To go back to reporting, set `DF_CSP_ENFORCE=false` and restart the API.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0044 on an empty database
+P migrate            # applies 0001 to 0045 on an empty database
 ```
 
 For a whole server, from nginx to backups, follow [LAUNCH.md](../../../LAUNCH.md).
