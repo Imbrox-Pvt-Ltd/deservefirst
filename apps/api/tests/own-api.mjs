@@ -78,6 +78,8 @@ async function runOn(port, database, extra) {
       API_PORT: String(port),
       API_URL: url,
       DF_STOREFRONT_PORT: String(port),
+      // A transaction that asks for a second connection fails here, and not first under load.
+      DF_SECOND_CONNECTION: 'refuse',
       ...extra,
     },
     stdio: ['ignore', 'pipe', 'pipe'],

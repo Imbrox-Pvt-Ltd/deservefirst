@@ -13,4 +13,5 @@ export * from './lost-lock';
 export * from './mysql-address';
 export * from './mysql-executor';
 export * from './schema-builder';
+export * from './second-connection';
 export * from './write-watch';
