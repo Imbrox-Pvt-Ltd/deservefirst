@@ -19,11 +19,13 @@ import { permanentRedirect } from 'next/navigation';
 
 import { developerPaths } from '@deservefirst/contracts';
 
-export default async function PartnerAppsMoved({
+import { adminScreen } from '../../../../lib/admin-screen';
+
+export default adminScreen('/partners/:partnerId/apps', async function PartnerAppsMoved({
   params,
 }: {
   params: Promise<{ partnerId: string }>;
 }) {
   const { partnerId } = await params;
   permanentRedirect(developerPaths.apps(partnerId));
-}
+});

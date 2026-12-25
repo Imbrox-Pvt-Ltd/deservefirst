@@ -8,6 +8,7 @@
  * Layer: web.
  */
 
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../../lib/api';
 import { CatalogList } from '../../../../components/CatalogList';
 import { ErrorState } from '../../../../components/ErrorState';
@@ -15,7 +16,7 @@ import type { CatalogDto, PartnerSummaryDto } from '../../../../lib/types';
 
 const STATUSES = ['draft', 'published', 'archived'] as const;
 
-export default async function CatalogsPage({
+export default adminScreen('/dashboard/:orgId/catalogs', async function CatalogsPage({
   params,
   searchParams,
 }: {
@@ -55,4 +56,4 @@ export default async function CatalogsPage({
   return (
     <CatalogList orgId={orgId} catalogs={catalogs} status={status} canManage={canManage} />
   );
-}
+});

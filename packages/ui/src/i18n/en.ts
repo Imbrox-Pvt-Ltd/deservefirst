@@ -760,6 +760,8 @@ export const EN: Catalogue = {
    * issued with an explicit list are different facts, and the difference is the
    * only useful half of the message.
    */
+  'access.refused.page': 'No access',
+  'access.refused.title': 'You cannot open this page',
   'access.denied.permissionMissing':
     'Your role does not include “{permission}”. Ask whoever manages roles in this store to add it.',
   'access.denied.supportPermissionMissing':

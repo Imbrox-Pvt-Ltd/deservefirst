@@ -8,6 +8,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 import { listQueryFrom } from '../../../../lib/stores';
 
@@ -40,7 +41,7 @@ const VIEWS: SavedView[] = [
   { id: 'all', entity: 'Company', name: 'companies.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
 ];
 
-export default async function CompaniesPage({
+export default adminScreen('/store/:handle/companies', async function CompaniesPage({
   params,
   searchParams,
 }: {
@@ -93,4 +94,4 @@ export default async function CompaniesPage({
       />
     );
   }
-}
+});

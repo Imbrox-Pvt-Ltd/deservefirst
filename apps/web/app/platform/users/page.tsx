@@ -6,6 +6,7 @@
 
 import { ErrorState } from '../../../components/ErrorState';
 import { PlatformUsers } from '../../../components/platform/PlatformUsers';
+import { adminScreen } from '../../../lib/admin-screen';
 import { apiFetch, refusal, withSearch } from '../../../lib/api';
 import { keepOpen } from '../../../lib/keep-open';
 import { connectionOf, type PlatformUserDto } from '../../../lib/platform-tenancy';
@@ -13,7 +14,7 @@ import type { SignupPolicy } from '../../../lib/sign-in-methods';
 import { currentSession, listQueryFrom } from '../../../lib/stores';
 import { withMerchantDates } from '../../format-merchant-date';
 
-export default keepOpen(async function PlatformUsersPage({
+export default adminScreen('/platform/users', keepOpen(async function PlatformUsersPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -48,4 +49,4 @@ export default keepOpen(async function PlatformUsersPage({
       />
     );
   }
-});
+}));

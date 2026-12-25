@@ -10,6 +10,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 
 /**
@@ -74,7 +75,7 @@ const VIEWS: SavedView[] = [
   { id: 'accepted', entity: 'Request', name: 'requests.status.accepted', query: 'status:accepted', sort: null, columns: [], shared: true, position: 3 },
 ];
 
-export default async function RequestsPage({
+export default adminScreen('/store/:handle/requests', async function RequestsPage({
   params,
   searchParams,
 }: {
@@ -147,4 +148,4 @@ export default async function RequestsPage({
       />
     );
   }
-}
+});

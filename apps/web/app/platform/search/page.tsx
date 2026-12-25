@@ -5,6 +5,7 @@
  */
 
 import { PlatformSearch, type ModuleMatches, type PeopleMatches } from '../../../components/platform/PlatformSearch';
+import { adminScreen } from '../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../lib/api';
 import { filterModules } from '../../../lib/module-release';
 import { moduleStates } from '../../../lib/module-states';
@@ -31,7 +32,7 @@ async function matchingPeople(query: string): Promise<PeopleMatches> {
   }
 }
 
-export default async function PlatformSearchPage({
+export default adminScreen('/platform/search', async function PlatformSearchPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -48,4 +49,4 @@ export default async function PlatformSearchPage({
     mayRead ? matchingPeople(query) : undefined,
   ]);
   return <PlatformSearch query={query} found={{ modules, stores, people }} />;
-}
+});

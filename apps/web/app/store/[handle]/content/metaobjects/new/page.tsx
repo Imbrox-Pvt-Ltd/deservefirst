@@ -10,11 +10,12 @@ import { Page } from '@deservefirst/ui';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { NewTypeForm } from '../../../../../../components/content-types/NewTypeForm';
 import { ReadyMadeTypes } from '../../../../../../components/content-types/ReadyMadeTypes';
+import { adminScreen } from '../../../../../../lib/admin-screen';
 import { apiFetch } from '../../../../../../lib/api';
 import { keepOpen } from '../../../../../../lib/keep-open';
 import { currentSession } from '../../../../../../lib/stores';
 
-export default keepOpen(async function NewPage({ params }: { params: Promise<{ handle: string }> }) {
+export default adminScreen('/store/:handle/content/metaobjects/new', keepOpen(async function NewPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   const session = await currentSession();
   if (!session?.permissions.includes('content.definitions.manage')) {
@@ -39,4 +40,4 @@ export default keepOpen(async function NewPage({ params }: { params: Promise<{ h
       </Page>
     </>
   );
-});
+}));

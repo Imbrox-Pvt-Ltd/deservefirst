@@ -6,13 +6,14 @@
 
 import { SessionUnreadable } from '../../../../components/SessionUnreadable';
 import { StoreSearchResults } from '../../../../components/StoreSearchResults';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { kindsFor, lookUpIn } from '../../../../lib/store-lookup';
 import { readSession } from '../../../../lib/stores';
 
 /** Enough to recognise the one meant; the list itself has the rest. */
 const PER_KIND = 5;
 
-export default async function StoreSearch({
+export default adminScreen('/store/:handle/search', async function StoreSearch({
   params,
   searchParams,
 }: {
@@ -30,4 +31,4 @@ export default async function StoreSearch({
   const groups = term ? await lookUpIn(await kindsFor(session?.permissions ?? []), handle, term, PER_KIND) : [];
 
   return <StoreSearchResults term={term} groups={groups} />;
-}
+});

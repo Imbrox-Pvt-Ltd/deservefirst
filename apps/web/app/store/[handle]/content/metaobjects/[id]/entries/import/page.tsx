@@ -9,13 +9,14 @@ import { notFound } from 'next/navigation';
 
 import { EntryImportScreen } from '../../../../../../../../components/content-types/EntryImportScreen';
 import { ErrorState } from '../../../../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../../../../lib/api';
 import { contentRights } from '../../../../../../../../lib/content-admin-read';
 import { keepOpen } from '../../../../../../../../lib/keep-open';
 import { storeClock } from '../../../../../../../../lib/store-clock';
 import type { MetaobjectDefinitionDto } from '../../../../../../../../lib/types';
 
-export default keepOpen(async function ImportEntriesPage({ params }: { params: Promise<{ handle: string; id: string }> }) {
+export default adminScreen('/store/:handle/content/metaobjects/:id/entries/import', keepOpen(async function ImportEntriesPage({ params }: { params: Promise<{ handle: string; id: string }> }) {
   const { handle, id } = await params;
   const type = `/content/metaobject-definitions/${encodeURIComponent(id)}`;
   try {
@@ -43,4 +44,4 @@ export default keepOpen(async function ImportEntriesPage({ params }: { params: P
       />
     );
   }
-});
+}));

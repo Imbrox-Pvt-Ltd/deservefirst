@@ -9,6 +9,7 @@ import { notFound } from 'next/navigation';
 import { KeepScreen } from '../../../../../components/KeepScreen';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { PageEditor } from '../../../../../components/PageEditor';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
 import type { PageHistoryEntry, SavedRevision } from '../../../../../lib/content-admin';
 import { alternateTemplates, contentRights, customFields } from '../../../../../lib/content-admin-read';
@@ -18,7 +19,7 @@ import { storeClock } from '../../../../../lib/store-clock';
 import type { PageDto, PageSeoDto, ProductTranslationsDto } from '../../../../../lib/types';
 import { isNoAnswer } from '../../../../../lib/unreachable';
 
-export default keepOpen(async function PageDetail({
+export default adminScreen('/store/:handle/pages/:id', keepOpen(async function PageDetail({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -78,4 +79,4 @@ export default keepOpen(async function PageDetail({
       />
     );
   }
-});
+}));

@@ -9,6 +9,7 @@
 
 import { redirect } from 'next/navigation';
 
+import { adminScreen } from '../../../../lib/admin-screen';
 import { signInUrl } from '../../../../lib/auth-entry';
 
 import { CreateOrganization } from '../../../../components/partners/CreateOrganization';
@@ -17,7 +18,7 @@ import { keepOpen } from '../../../../lib/keep-open';
 import { countriesByName, likelyCountry } from '../../../../lib/partner-profile';
 import { readSession } from '../../../../lib/stores';
 
-export default keepOpen(async function CreateOrganizationPage() {
+export default adminScreen('/partners/signup/create-organization', keepOpen(async function CreateOrganizationPage() {
   const read = await readSession();
   if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
   if (read.kind === 'signedOut') {
@@ -28,4 +29,4 @@ export default keepOpen(async function CreateOrganizationPage() {
 
   const [countries, firstCountry] = await Promise.all([countriesByName(), likelyCountry()]);
   return <CreateOrganization countries={countries} firstCountry={firstCountry} />;
-});
+}));

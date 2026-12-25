@@ -10,6 +10,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { ErrorState } from '../../../../components/ErrorState';
 import { OrdersList } from '../../../../components/OrdersList';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, refusal, withSearch } from '../../../../lib/api';
 import type { OrderDto } from '../../../../lib/types';
 
@@ -34,7 +35,7 @@ const VIEWS: SavedView[] = [
   { id: 'pending', entity: 'Order', name: 'orders.views.pending', query: 'paymentStatus:pending', sort: null, columns: [], shared: true, position: 3 },
 ];
 
-export default async function OrdersPage({
+export default adminScreen('/store/:handle/orders', async function OrdersPage({
   params,
   searchParams,
 }: {
@@ -78,4 +79,4 @@ export default async function OrdersPage({
       />
     );
   }
-}
+});

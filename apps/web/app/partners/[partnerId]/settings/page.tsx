@@ -10,12 +10,13 @@
 
 import { ErrorState } from '../../../../components/ErrorState';
 import { PartnerSettings } from '../../../../components/PartnerSettings';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../../lib/api';
 import { keepOpen } from '../../../../lib/keep-open';
 import { countriesByName, type PartnerDto } from '../../../../lib/partner-profile';
 import type { PartnerSummaryDto } from '../../../../lib/types';
 
-export default keepOpen(async function PartnerSettingsPage({
+export default adminScreen('/partners/:partnerId/settings', keepOpen(async function PartnerSettingsPage({
   params,
 }: {
   params: Promise<{ partnerId: string }>;
@@ -40,4 +41,4 @@ export default keepOpen(async function PartnerSettingsPage({
   } catch (error) {
     return <ErrorState title="error.load" resource="error.resource.partners" pageTitle="nav.partner.settings" {...refusal(error)} />;
   }
-});
+}));

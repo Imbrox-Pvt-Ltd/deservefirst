@@ -13,6 +13,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, refusal, withSearch, withTotal } from '../../../../../lib/api';
 import { ownViews, viewActions } from '../../../../../lib/saved-views';
 import { currentSession, listQueryFrom } from '../../../../../lib/stores';
@@ -33,7 +34,7 @@ const VIEWS: SavedView[] = [
   { id: 'all', entity: 'MetaobjectDefinition', name: 'metaobjects.views.all', query: '', sort: null, columns: [], shared: true, position: 0 },
 ];
 
-export default async function MetaobjectsPage({
+export default adminScreen('/store/:handle/content/metaobjects', async function MetaobjectsPage({
   params,
   searchParams,
 }: {
@@ -86,4 +87,4 @@ export default async function MetaobjectsPage({
       />
     );
   }
-}
+});

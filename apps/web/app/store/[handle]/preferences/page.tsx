@@ -10,12 +10,13 @@ import {
   type OnlineStorePreferencesProps,
 } from '../../../../components/OnlineStorePreferences';
 import { StoreAccess } from '../../../../components/StoreAccess';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../../lib/api';
 import { keepOpen } from '../../../../lib/keep-open';
 import { readStoreAccess } from '../../../../lib/store-access';
 import type { FileDto } from '../../../../lib/types';
 
-export default keepOpen(async function OnlineStorePreferencesPage({
+export default adminScreen('/store/:handle/preferences', keepOpen(async function OnlineStorePreferencesPage({
   params,
 }: {
   params: Promise<{ handle: string }>;
@@ -52,4 +53,4 @@ export default keepOpen(async function OnlineStorePreferencesPage({
       />
     );
   }
-});
+}));

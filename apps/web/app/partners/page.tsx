@@ -5,12 +5,13 @@
  */
 
 import { SessionUnreadable } from '../../components/SessionUnreadable';
+import { adminScreen } from '../../lib/admin-screen';
 import { apiFetch, isUnauthenticated } from '../../lib/api';
 import { PartnerPicker } from '../../components/PartnerPicker';
 import { keepOpen } from '../../lib/keep-open';
 import type { PartnerSummaryDto } from '../../lib/types';
 
-export default keepOpen(async function PartnersPage() {
+export default adminScreen('/partners', keepOpen(async function PartnersPage() {
   let partners: PartnerSummaryDto[] = [];
   try {
     partners = (await apiFetch<PartnerSummaryDto[]>('/partners')).data;
@@ -23,4 +24,4 @@ export default keepOpen(async function PartnersPage() {
   }
 
   return <PartnerPicker partners={partners} />;
-});
+}));

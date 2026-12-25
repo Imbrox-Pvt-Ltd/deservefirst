@@ -23,10 +23,11 @@ const layout = source('app/store/[handle]/layout.tsx').default;
 
 const store = (id, name) => ({ id, handle: id, name, status: 'active', timeZone: 'UTC' });
 const session = (storeId, stores = [store('a', 'Shop A'), store('b', 'Shop B')]) => ({
-  userId: 'u', storeId, locale: 'en', permissions: ['content.manage', 'content.publish', 'content.definitions.manage'], stores,
+  userId: 'u', storeId, locale: 'en', permissions: ['content.read', 'store.messages.read', 'content.manage', 'content.publish', 'content.definitions.manage'], stores,
 });
 const { SETTINGS_NAV } = source('../../packages/contracts/src/index.ts');
-const ALL_RIGHTS = [...new Set([...SETTINGS_NAV.flatMap((row) => row.permissions), 'content.publish', 'store.staff.manage'])];
+const { SCREENS } = source('lib/screen-rights.ts');
+const ALL_RIGHTS = [...new Set([...SETTINGS_NAV.flatMap((row) => row.permissions), ...Object.values(SCREENS).flatMap((rule) => rule.right ?? []), 'content.publish', 'store.staff.manage'])];
 const PATH = '/store/a/content/articles/r1?tab=x';
 const ENTER = `/enter/a?returnPath=${encodeURIComponent(PATH)}`;
 const DOCUMENT = { 'sec-fetch-dest': 'document', accept: 'text/html,*/*' };
@@ -147,7 +148,7 @@ test('every page of a store that reads its own data for a form goes through keep
   const root = new URL('../app/store/[handle]/', import.meta.url);
   const alone = readdirSync(root, { recursive: true }).filter((file) => file.endsWith('page.tsx') && !file.includes('zz-'))
     .filter((file) => /\bKeepScreen\b/.test(readFileSync(new URL(file.split('/').map(encodeURIComponent).join('/'), root), 'utf8')))
-    .filter((file) => !/export default keepOpen\(/.test(readFileSync(new URL(file.split('/').map(encodeURIComponent).join('/'), root), 'utf8')));
+    .filter((file) => !/export default (adminScreen\('[^']+', )?keepOpen\(/.test(readFileSync(new URL(file.split('/').map(encodeURIComponent).join('/'), root), 'utf8')));
   assert.deepEqual(alone, []);
 });
 
@@ -211,7 +212,7 @@ const outcome = (drawing) => drawing.then((drawn) => ({ drawn }), (error) => ({ 
 
 test('every page, however it meets the refusal: the form stays when the store is taken away while it is drawn', async (t) => {
   t.mock.method(console, 'error', () => {});
-  const kept = PAGES.filter((file) => /export default keepOpen\(/.test(text(file)));
+  const kept = PAGES.filter((file) => /export default (adminScreen\('[^']+', )?keepOpen\(/.test(text(file)));
   assert.ok(kept.length > 20);
   const wrong = [];
   for (const file of kept) {
@@ -348,7 +349,7 @@ test('a page that redraws itself after an action is kept, and enters nothing by 
   // The answer of a consent leaves for the app. The other two are commerce, outside the first release.
   const LATER = ['oauth/authorize/page.tsx', 'products/page.tsx', 'products/partner-catalogs/page.tsx'];
   const component = (name) => readFileSync(new URL(`../components/${name}.tsx`, import.meta.url), 'utf8');
-  const alone = PAGES.filter((file) => !/export default keepOpen\(/.test(text(file)) && /\brefusal\(/.test(text(file)))
+  const alone = PAGES.filter((file) => !/export default (adminScreen\('[^']+', )?keepOpen\(/.test(text(file)) && /\brefusal\(/.test(text(file)))
     .filter((file) => [...text(file).matchAll(/components\/([\w/-]+)'/g)].some(([, name]) =>
       name !== 'ErrorState' && /router\.refresh\(|from '[^']*actions\//.test(component(name))));
   assert.deepEqual(alone.sort(), LATER);

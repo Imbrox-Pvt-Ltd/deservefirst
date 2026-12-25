@@ -11,6 +11,7 @@ import { storePaths } from '@deservefirst/contracts';
 import { KeepScreen } from '../../../../../../components/KeepScreen';
 import { BlogPostEditor } from '../../../../../../components/BlogPostEditor';
 import { ErrorState } from '../../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import type { PostRecord, SavedRevision } from '../../../../../../lib/content-admin';
 import {
@@ -23,7 +24,7 @@ import { currentSession } from '../../../../../../lib/stores';
 import type { BlogPostSeoDto, ProductTranslationsDto } from '../../../../../../lib/types';
 import { isNoAnswer } from '../../../../../../lib/unreachable';
 
-export default keepOpen(async function BlogPostDetail({
+export default adminScreen('/store/:handle/content/articles/:id', keepOpen(async function BlogPostDetail({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -83,4 +84,4 @@ export default keepOpen(async function BlogPostDetail({
       />
     );
   }
-});
+}));

@@ -8,6 +8,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 import { listQueryFrom } from '../../../../lib/stores';
 
@@ -43,7 +44,7 @@ const VIEWS: SavedView[] = [
   { id: 'received', entity: 'Transfer', name: 'receiving.status.received', query: 'status:received', sort: null, columns: [], shared: true, position: 2 },
 ];
 
-export default async function TransfersPage({
+export default adminScreen('/store/:handle/transfers', async function TransfersPage({
   params,
   searchParams,
 }: {
@@ -99,4 +100,4 @@ export default async function TransfersPage({
       />
     );
   }
-}
+});

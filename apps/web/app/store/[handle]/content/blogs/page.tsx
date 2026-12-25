@@ -17,11 +17,12 @@
 
 import { BlogsList } from '../../../../../components/BlogsList';
 import { ErrorState } from '../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../../../lib/api';
 import type { BlogRecord } from '../../../../../lib/content-admin';
 import { contentRights } from '../../../../../lib/content-admin-read';
 
-export default async function BlogsPage({
+export default adminScreen('/store/:handle/content/blogs', async function BlogsPage({
   params,
 }: {
   params: Promise<{ handle: string }>;
@@ -46,4 +47,4 @@ export default async function BlogsPage({
       />
     );
   }
-}
+});

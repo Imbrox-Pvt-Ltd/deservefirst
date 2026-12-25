@@ -5,8 +5,9 @@
  */
 
 import { CreateForm } from '../../../../../../components/CreateForm';
+import { adminScreen } from '../../../../../../lib/admin-screen';
 
-export default async function NewSegmentPage({ params }: { params: Promise<{ handle: string }> }) {
+export default adminScreen('/store/:handle/customers/segments/new', async function NewSegmentPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   return <CreateForm kind="segment" handle={handle} />;
-}
+});

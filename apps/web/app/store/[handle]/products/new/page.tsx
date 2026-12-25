@@ -5,8 +5,9 @@
  */
 
 import { BeginCreate } from '../../../../../components/BeginCreate';
+import { adminScreen } from '../../../../../lib/admin-screen';
 
-export default async function NewPage({ params }: { params: Promise<{ handle: string }> }) {
+export default adminScreen('/store/:handle/products/new', async function NewPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   return <BeginCreate kind="product" handle={handle} />;
-}
+});

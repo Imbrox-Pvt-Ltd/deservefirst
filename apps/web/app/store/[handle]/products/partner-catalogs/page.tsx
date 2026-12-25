@@ -6,10 +6,11 @@
 
 import { PartnerCatalogs, type AvailableCatalogDto } from '../../../../../components/PartnerCatalogs';
 import { ErrorState } from '../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../../../lib/api';
 import { currentSession } from '../../../../../lib/stores';
 
-export default async function PartnerCatalogsPage({
+export default adminScreen('/store/:handle/products/partner-catalogs', async function PartnerCatalogsPage({
   params,
 }: {
   params: Promise<{ handle: string }>;
@@ -38,4 +39,4 @@ export default async function PartnerCatalogsPage({
       />
     );
   }
-}
+});

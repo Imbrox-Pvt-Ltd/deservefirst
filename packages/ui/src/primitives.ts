@@ -44,6 +44,7 @@ export { PasswordStrength } from './kit/PasswordStrength';
 export { assessPassword } from './kit/password-strength';
 export { Link } from './kit/Link';
 export { Divider } from './kit/Divider';
+export { SkeletonPage } from './kit/Skeleton';
 export { Spinner } from './kit/Spinner';
 export { Tag } from './kit/Tag';
 export { Select } from './kit/Select';

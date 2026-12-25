@@ -27,7 +27,7 @@ afterEach(() => leave());
 
 const answers = ({ method, path }) => {
   if (path.includes('/views/')) return method === 'GET' ? { views: [own], max: 50 } : { ...own, id: 'v2', name: 'Copy' };
-  if (path.startsWith('/auth/session')) return { userId: 'u1', storeId: 's1', locale: 'en', stores: [{ id: 's1', handle: 'shop', timeZone: 'UTC' }], permissions: [] };
+  if (path.startsWith('/auth/session')) return { userId: 'u1', storeId: 's1', locale: 'en', stores: [{ id: 's1', handle: 'shop', timeZone: 'UTC' }], permissions: ['content.read'] };
   if (path.includes('/entries')) return { definition: { id: 't1', name: 'Recipe', fields: [], settings: {} }, entries: [], pageInfo: {} };
   if (path.startsWith('/content/field-lists')) return { ready: true, done: 0, total: 0, repeated: [], fields: [] };
   return [];

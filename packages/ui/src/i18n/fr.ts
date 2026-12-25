@@ -719,6 +719,8 @@ export const FR: Catalogue = {
    * utilise dans sa propre configuration, et précisément ce qu’un marchand doit
    * citer à la personne qui administre les rôles (**B58-005**).
    */
+  'access.refused.page': 'Accès refusé',
+  'access.refused.title': 'Vous ne pouvez pas ouvrir cette page',
   'access.denied.permissionMissing':
     'Votre rôle n’inclut pas « {permission} ». Demandez à la personne qui gère les rôles de cette boutique de l’ajouter.',
   'access.denied.supportPermissionMissing':

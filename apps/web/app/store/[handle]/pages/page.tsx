@@ -8,6 +8,7 @@ import type { SavedView } from '@deservefirst/contracts';
 
 import { ContentIndex, type ContentRow } from '../../../../components/content/ContentIndex';
 import { ErrorState } from '../../../../components/ErrorState';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, refusal, withSearch, withTotal } from '../../../../lib/api';
 import { contentRights } from '../../../../lib/content-admin-read';
 import { editableFields, fieldListOf } from '../../../../lib/field-lists-read';
@@ -41,7 +42,7 @@ const VIEWS: SavedView[] = [
   { id: 'draft', entity: 'Page', name: 'page.visibility.hidden', query: 'status:draft', sort: null, columns: [], shared: true, position: 2 },
 ];
 
-export default keepOpen(async function PagesPage({
+export default adminScreen('/store/:handle/pages', keepOpen(async function PagesPage({
   params,
   searchParams,
 }: {
@@ -94,4 +95,4 @@ export default keepOpen(async function PagesPage({
       />
     );
   }
-});
+}));

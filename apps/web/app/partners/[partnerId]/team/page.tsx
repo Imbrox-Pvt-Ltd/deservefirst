@@ -9,11 +9,12 @@
 
 import { ErrorState } from '../../../../components/ErrorState';
 import { PartnerTeam } from '../../../../components/PartnerTeam';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../../lib/api';
 import { keepOpen } from '../../../../lib/keep-open';
 import type { PartnerStaffDto, PartnerSummaryDto } from '../../../../lib/types';
 
-export default keepOpen(async function PartnerTeamPage({
+export default adminScreen('/partners/:partnerId/team', keepOpen(async function PartnerTeamPage({
   params,
 }: {
   params: Promise<{ partnerId: string }>;
@@ -37,4 +38,4 @@ export default keepOpen(async function PartnerTeamPage({
       <ErrorState title="error.load" resource="error.resource.partners" pageTitle="team.title" {...refusal(error)} />
     );
   }
-});
+}));

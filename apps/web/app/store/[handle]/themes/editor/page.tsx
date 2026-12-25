@@ -17,6 +17,7 @@ import type {
   OpenDocument,
   Schemas,
 } from '../../../../../components/theme-editor/types';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../../../lib/api';
 import { keepOpen } from '../../../../../lib/keep-open';
 import { readerLocale } from '../../../../../lib/reader-locale';
@@ -60,7 +61,7 @@ const SAMPLE_TYPES: Readonly<Record<string, string>> = {
 /** The content type a template is for alone: `templates/metaobject/recipe.json`. */
 const ownTypeOf = (path: string): string | null => /^templates\/metaobject(?:-list)?\/([^./]+)/.exec(path)?.[1] ?? null;
 
-export default keepOpen(async function ThemeEditorPage({
+export default adminScreen('/store/:handle/themes/editor', keepOpen(async function ThemeEditorPage({
   params,
   searchParams,
 }: {
@@ -145,4 +146,4 @@ export default keepOpen(async function ThemeEditorPage({
   // Another template or sample is another page here too.
   const { theme = '', template = '', resource = '' } = await searchParams;
   return [theme, template, resource].join('|');
-});
+}));

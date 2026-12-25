@@ -11,13 +11,14 @@ import {
   type RedirectDto,
   type StaleRedirectDto,
 } from '../../../../components/RedirectList';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, refusal, withSearch, withTotal } from '../../../../lib/api';
 import { keepOpen } from '../../../../lib/keep-open';
 import { addedSince, addedWithinFrom } from '../../../../lib/redirects';
 import { ownViews, viewActions } from '../../../../lib/saved-views';
 import { listQueryFrom } from '../../../../lib/stores';
 
-export default keepOpen(async function RedirectsPage({
+export default adminScreen('/store/:handle/redirects', keepOpen(async function RedirectsPage({
   params,
   searchParams,
 }: {
@@ -86,4 +87,4 @@ export default keepOpen(async function RedirectsPage({
       />
     );
   }
-});
+}));

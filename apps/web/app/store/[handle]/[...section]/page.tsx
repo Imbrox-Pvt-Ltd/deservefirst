@@ -22,6 +22,8 @@ import { use } from 'react';
 
 import { coreNavigation, UnavailableSection, type NavItem } from '@deservefirst/ui';
 
+import { adminScreen } from '../../../../lib/admin-screen';
+
 /**
  * Finds the nav entry for a path so the placeholder is titled as the menu is.
  *
@@ -67,7 +69,7 @@ function matches(candidate: string, pathname: string): boolean {
   return base === pathname || pathname.startsWith(`${base}/`);
 }
 
-export default function UnbuiltSection({
+export default adminScreen('/store/:handle/*section', function UnbuiltSection({
   params,
 }: {
   params: Promise<{ handle: string; section: string[] }>;
@@ -82,4 +84,4 @@ export default function UnbuiltSection({
   if (!entry) notFound();
 
   return <UnavailableSection title={entry.label} />;
-}
+});

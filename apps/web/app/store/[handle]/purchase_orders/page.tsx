@@ -10,6 +10,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
 import { withMerchantDates } from '../../../format-merchant-date';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 import { readerLocale } from '../../../../lib/reader-locale';
 import { listQueryFrom } from '../../../../lib/stores';
@@ -57,7 +58,7 @@ const VIEWS: SavedView[] = [
   { id: 'closed', entity: 'PurchaseOrder', name: 'receiving.status.received', query: 'status:received', sort: null, columns: [], shared: true, position: 3 },
 ];
 
-export default async function PurchaseOrdersPage({
+export default adminScreen('/store/:handle/purchase_orders', async function PurchaseOrdersPage({
   params,
   searchParams,
 }: {
@@ -119,4 +120,4 @@ export default async function PurchaseOrdersPage({
       />
     );
   }
-}
+});

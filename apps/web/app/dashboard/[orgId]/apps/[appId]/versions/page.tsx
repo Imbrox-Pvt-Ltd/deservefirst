@@ -10,11 +10,12 @@ import { developerPaths } from '@deservefirst/contracts';
 
 import { AppVersions } from '../../../../../../components/AppVersions';
 import { ErrorState } from '../../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import { keepOpen } from '../../../../../../lib/keep-open';
 import type { AppScopeDto, AppVersionDto, PartnerAppDto } from '../../../../../../lib/types';
 
-export default keepOpen(async function DeveloperAppVersionsPage({
+export default adminScreen('/dashboard/:orgId/apps/:appId/versions', keepOpen(async function DeveloperAppVersionsPage({
   params,
 }: {
   params: Promise<{ orgId: string; appId: string }>;
@@ -52,4 +53,4 @@ export default keepOpen(async function DeveloperAppVersionsPage({
       />
     );
   }
-});
+}));

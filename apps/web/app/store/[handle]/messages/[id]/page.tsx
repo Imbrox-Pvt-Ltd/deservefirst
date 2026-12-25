@@ -9,13 +9,14 @@ import { notFound } from 'next/navigation';
 
 import { ErrorState } from '../../../../../components/ErrorState';
 import { MessageDetail } from '../../../../../components/MessageDetail';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
 import { keepOpen } from '../../../../../lib/keep-open';
 import { storeClock } from '../../../../../lib/store-clock';
 import { currentSession } from '../../../../../lib/stores';
 import { MANAGE_MESSAGES, messageTime, type MessageDto } from '../../../../../lib/messages';
 
-export default keepOpen(async function MessagePage({
+export default adminScreen('/store/:handle/messages/:id', keepOpen(async function MessagePage({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -49,4 +50,4 @@ export default keepOpen(async function MessagePage({
       />
     );
   }
-});
+}));

@@ -13,10 +13,11 @@ import { redirect } from 'next/navigation';
 import { storePaths } from '@deservefirst/contracts';
 
 import { ErrorState } from '../../../../../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../../../../../lib/admin-screen';
 import { refusal } from '../../../../../../../../../lib/api';
 import { previewUrl } from '../../../../../../../../../lib/content-admin-read';
 
-export default async function EntryPreview({
+export default adminScreen('/store/:handle/content/metaobjects/:id/entries/:entryId/preview', async function EntryPreview({
   params,
 }: {
   params: Promise<{ handle: string; id: string; entryId: string }>;
@@ -39,4 +40,4 @@ export default async function EntryPreview({
   }
   // Outside the try: a redirect travels as a throw.
   redirect(url);
-}
+});

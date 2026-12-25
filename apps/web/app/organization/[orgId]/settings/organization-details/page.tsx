@@ -6,6 +6,7 @@
 
 import { notFound, redirect } from 'next/navigation';
 
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { signInUrl } from '../../../../../lib/auth-entry';
 import {
   OrganizationDetails,
@@ -21,7 +22,7 @@ import type { StaffOverviewDto } from '../../../../../lib/staff-access';
 import { countryChoices } from '../../../../../lib/local-choices';
 import { readSession } from '../../../../../lib/stores';
 
-export default keepOpen(async function OrganizationDetailsPage({
+export default adminScreen('/organization/:orgId/settings/organization-details', keepOpen(async function OrganizationDetailsPage({
   params,
 }: {
   params: Promise<{ orgId: string }>;
@@ -135,4 +136,4 @@ export default keepOpen(async function OrganizationDetailsPage({
       />
     </StandaloneMain>
   );
-});
+}));

@@ -8,10 +8,11 @@
  */
 
 import { Dashboard } from '../../../../components/Dashboard';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch } from '../../../../lib/api';
 import type { DashboardWidgetDto } from '../../../../lib/types';
 
-export default async function AnalyticsPage({ params }: { params: Promise<{ handle: string }> }) {
+export default adminScreen('/store/:handle/analytics', async function AnalyticsPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
 
   let widgets: DashboardWidgetDto[] | null = null;
@@ -30,4 +31,4 @@ export default async function AnalyticsPage({ params }: { params: Promise<{ hand
       subtitleKey="page.analytics.sub"
     />
   );
-}
+});

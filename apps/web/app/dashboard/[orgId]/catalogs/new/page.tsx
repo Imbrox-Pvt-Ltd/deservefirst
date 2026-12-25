@@ -6,9 +6,10 @@
 
 import { CatalogCreate } from '../../../../../components/CatalogCreate';
 import { SectionNotAvailable } from '../../../../../components/SectionNotAvailable';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { moduleIsOff } from '../../../../../lib/shell-modules';
 
-export default async function NewCatalogPage({
+export default adminScreen('/dashboard/:orgId/catalogs/new', async function NewCatalogPage({
   params,
 }: {
   params: Promise<{ orgId: string }>;
@@ -16,4 +17,4 @@ export default async function NewCatalogPage({
   const { orgId } = await params;
   if (await moduleIsOff(orgId, 'catalogs')) return <SectionNotAvailable titleKey="nav.developer.catalogs" />;
   return <CatalogCreate orgId={orgId} />;
-}
+});

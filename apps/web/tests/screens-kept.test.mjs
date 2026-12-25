@@ -52,10 +52,14 @@ function typedIn(file, seen = new Set()) {
 /** What takes the form away in one page or layout. */
 function losses(file, code = read(file)) {
   const tree = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const wrapped = tree.statements.find(ts.isExportAssignment)?.expression;
+  const exported = tree.statements.find(ts.isExportAssignment)?.expression;
+  // The door of the page: it lets the page through, or stands in its place with an answer.
+  const gated = exported && ts.isCallExpression(exported) && exported.expression.getText(tree) === 'adminScreen';
+  const inner = gated ? exported.arguments[1] : exported;
+  const wrapped = gated && ts.isFunctionLike(inner) ? undefined : inner;
   const main = wrapped
     ? ts.isCallExpression(wrapped) && wrapped.expression.getText(tree) === 'keepOpen' && wrapped.arguments[0]
-    : tree.statements.find((node) =>
+    : gated ? inner : tree.statements.find((node) =>
         ts.isFunctionDeclaration(node) && node.modifiers?.some((one) => one.kind === ts.SyntaxKind.DefaultKeyword));
   if (!main) return ['is not a function, and not one in keepOpen'];
   const bare = (node) => (ts.isParenthesizedExpression(node) ? bare(node.expression) : node);
@@ -217,7 +221,7 @@ for (const [part, section] of [['/content/policies', 'policies'], ['/auth/store-
       if (path === '/auth/session') return { ...SESSION, permissions: [...SESSION.permissions, 'store.domains.manage'] };
       if (path === part) throw refused();
       if (path === '/auth/store-profile') throw refuse(403);
-      if (path === '/platform/module-access') return [{ id: 'content', available: true }, { id: 'storefront', available: true }];
+      if (path === '/platform/module-access') return [{ id: 'content', available: true, routes: [] }, { id: 'storefront', available: true, routes: [] }];
       return path === '/auth/organization' ? { id: 'o1' } : [];
     });
     const page = () => source('app/store/[handle]/settings/[[...section]]/page.tsx').default(asks({ section: [section] }));

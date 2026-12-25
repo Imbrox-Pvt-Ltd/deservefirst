@@ -4,11 +4,12 @@
  * Layer: web.
  */
 
+import { adminScreen } from '../../../lib/admin-screen';
 import { apiFetch } from '../../../lib/api';
 import { PartnerOverview } from '../../../components/PartnerOverview';
 import type { PartnerStoreDto, PartnerSummaryDto } from '../../../lib/types';
 
-export default async function PartnerOverviewPage({
+export default adminScreen('/partners/:partnerId', async function PartnerOverviewPage({
   params,
 }: {
   params: Promise<{ partnerId: string }>;
@@ -38,4 +39,4 @@ export default async function PartnerOverviewPage({
   }
 
   return <PartnerOverview partnerId={partnerId} partnerName={partnerName} stores={stores} />;
-}
+});

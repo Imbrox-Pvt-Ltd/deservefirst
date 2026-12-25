@@ -11,6 +11,7 @@ import type { SavedView } from '@deservefirst/contracts';
 import { ContentIndex, type ContentRow } from '../../../../../components/content/ContentIndex';
 import type { DeclaredFilter } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, facetsFor, refusal, withSearch, withTotal } from '../../../../../lib/api';
 import { allBlogs, contentRights, frequentTags } from '../../../../../lib/content-admin-read';
 import { editableFields, fieldListOf } from '../../../../../lib/field-lists-read';
@@ -34,7 +35,7 @@ const VIEWS: SavedView[] = [
   { id: 'hidden', entity: 'BlogPost', name: 'articles.visibility.hidden', query: 'visibility:hidden', sort: null, columns: [], shared: true, position: 2 },
 ];
 
-export default keepOpen(async function BlogPostsPage({
+export default adminScreen('/store/:handle/content/articles', keepOpen(async function BlogPostsPage({
   params,
   searchParams,
 }: {
@@ -107,4 +108,4 @@ export default keepOpen(async function BlogPostsPage({
       />
     );
   }
-});
+}));

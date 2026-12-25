@@ -15,13 +15,14 @@ import { publishesPages } from '@deservefirst/contracts';
 
 import { ErrorState } from '../../../../../../../../components/ErrorState';
 import { MetaobjectEntryForm } from '../../../../../../../../components/MetaobjectEntryForm';
+import { adminScreen } from '../../../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../../../../lib/api';
 import { alternateTemplates, contentRights } from '../../../../../../../../lib/content-admin-read';
 import { keepOpen } from '../../../../../../../../lib/keep-open';
 import { storeClock } from '../../../../../../../../lib/store-clock';
 import type { MetaobjectDefinitionDto } from '../../../../../../../../lib/types';
 
-export default keepOpen(async function NewEntryPage({
+export default adminScreen('/store/:handle/content/metaobjects/:id/entries/new', keepOpen(async function NewEntryPage({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -52,4 +53,4 @@ export default keepOpen(async function NewEntryPage({
       />
     );
   }
-});
+}));

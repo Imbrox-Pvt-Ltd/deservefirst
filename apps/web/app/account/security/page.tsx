@@ -17,13 +17,14 @@ import { redirect } from 'next/navigation';
 
 import { listDevices } from '../../actions/account-security';
 import { AccountSecurityScreen } from '../../../components/account/AccountSecurityScreen';
+import { adminScreen } from '../../../lib/admin-screen';
 import { apiFetch } from '../../../lib/api';
 import { signInUrl } from '../../../lib/auth-entry';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { keepOpen } from '../../../lib/keep-open';
 import { readSession } from '../../../lib/stores';
 
-export default keepOpen(async function AccountSecurityPage() {
+export default adminScreen('/account/security', keepOpen(async function AccountSecurityPage() {
   const read = await readSession();
   if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
   if (read.kind === 'signedOut') redirect(signInUrl('/account/security'));
@@ -43,4 +44,4 @@ export default keepOpen(async function AccountSecurityPage() {
   }
 
   return <AccountSecurityScreen mfaEnabled={mfaEnabled} devices={await listDevices()} />;
-});
+}));

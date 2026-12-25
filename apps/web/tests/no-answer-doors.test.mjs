@@ -96,7 +96,7 @@ test('a section the session has closed is closed, whatever else got no answer (F
 
 test('a module the list says is off is off, and an unread list says nothing', async (t) => {
   t.mock.method(console, 'error', () => {});
-  world(permissions, ['/auth/store-profile'], SETTINGS_NAV.find(({ id }) => id === 'checkout').modules.map((id) => ({ id, available: false })));
+  world(permissions, ['/auth/store-profile'], SETTINGS_NAV.find(({ id }) => id === 'checkout').modules.map((id) => ({ id, available: false, routes: [] })));
   await assert.rejects(open('checkout'), (error) => error.redirectTo === '/store/shop/settings/general');
   world(permissions, ['/platform/module-access']);
   assert.equal((await open('checkout')).type, source('components/KeepScreen.tsx').KeepScreen);
@@ -105,7 +105,7 @@ test('a module the list says is off is off, and an unread list says nothing', as
 test('a right to change that is gone counts, although another read got no answer', async (t) => {
   t.mock.method(console, 'error', () => {});
   const silent = ['/payments/payment-methods'];
-  const on = SETTINGS_NAV.flatMap(({ modules = [] }) => modules.map((id) => ({ id, available: true })));
+  const on = SETTINGS_NAV.flatMap(({ modules = [] }) => modules.map((id) => ({ id, available: true, routes: [] })));
   world([...permissions, 'content.publish'], [], on);
   const whole = await open('policies');
   assert.ok(whole.props.screen);
@@ -142,5 +142,5 @@ test('importing entries: the right is asked before the rest', async (t) => {
   const drawn = await source('app/store/[handle]/content/metaobjects/[id]/entries/import/page.tsx').default({
     params: Promise.resolve({ handle: 'shop', id: 't1' }),
   });
-  assert.equal(drawn.props.screen?.props.message, 'error.code.forbidden');
+  assert.equal(drawn.props.right, 'content.manage');
 });

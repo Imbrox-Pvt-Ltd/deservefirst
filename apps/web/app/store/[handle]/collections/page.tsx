@@ -10,6 +10,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 
 /** Declared on the resource; mirrored here until the registry serves them. */
@@ -42,7 +43,7 @@ const VIEWS: SavedView[] = [
   { id: 'manual', entity: 'Collection', name: 'collections.type.manual', query: 'type:manual', sort: null, columns: [], shared: true, position: 2 },
 ];
 
-export default async function CollectionsPage({
+export default adminScreen('/store/:handle/collections', async function CollectionsPage({
   params,
   searchParams,
 }: {
@@ -107,4 +108,4 @@ export default async function CollectionsPage({
       />
     );
   }
-}
+});

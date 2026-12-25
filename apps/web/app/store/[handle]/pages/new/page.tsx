@@ -10,12 +10,13 @@ import { KeepScreen } from '../../../../../components/KeepScreen';
 import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { PageEditor } from '../../../../../components/PageEditor';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { alternateTemplates, contentRights, customFields } from '../../../../../lib/content-admin-read';
 import { keepOpen } from '../../../../../lib/keep-open';
 import { storeClock } from '../../../../../lib/store-clock';
 import { readSession } from '../../../../../lib/stores';
 
-export default keepOpen(async function NewPagePage({ params }: { params: Promise<{ handle: string }> }) {
+export default adminScreen('/store/:handle/pages/new', keepOpen(async function NewPagePage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   const read = await readSession();
   if (read.kind === 'failed') return <KeepScreen instead={<SessionUnreadable error={read.error} />} />;
@@ -49,4 +50,4 @@ export default keepOpen(async function NewPagePage({ params }: { params: Promise
       }
     />
   );
-});
+}));

@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 const React = require('react');
 const { TextField: Field } = require('@deservefirst/ui');
 const SESSION = {
-  userId: 'u1', storeId: 's1', locale: 'en', permissions: ['content.manage', 'content.publish', 'files.write'],
+  userId: 'u1', storeId: 's1', locale: 'en', permissions: ['content.read', 'content.manage', 'content.publish', 'files.write'],
   stores: [{ id: 's1', handle: 'shop', name: 'Shop', timeZone: 'Asia/Kolkata' }],
 };
 // No Retry-After, so the only waiting is the session's own.

@@ -10,6 +10,7 @@ import { notFound } from 'next/navigation';
 import { KeepScreen } from '../../../../../../components/KeepScreen';
 import { BlogDetail } from '../../../../../../components/BlogDetail';
 import { ErrorState } from '../../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import type { BlogRecord } from '../../../../../../lib/content-admin';
 import { allBlogs, alternateTemplates, contentRights, customFields, postsIn } from '../../../../../../lib/content-admin-read';
@@ -18,7 +19,7 @@ import { partReader } from '../../../../../../lib/part-read';
 import type { PageSeoDto, ProductTranslationsDto } from '../../../../../../lib/types';
 import { isNoAnswer } from '../../../../../../lib/unreachable';
 
-export default keepOpen(async function BlogDetailPage({
+export default adminScreen('/store/:handle/content/blogs/:id', keepOpen(async function BlogDetailPage({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -81,4 +82,4 @@ export default keepOpen(async function BlogDetailPage({
       />
     );
   }
-});
+}));

@@ -10,6 +10,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { CommentsList } from '../../../../../components/CommentsList';
 import { ErrorState } from '../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, refusal, withSearch, withTotal } from '../../../../../lib/api';
 import type { CommentDto, CommentPostDto, CommentRow } from '../../../../../lib/comments';
 import { keepOpen } from '../../../../../lib/keep-open';
@@ -29,7 +30,7 @@ const VIEWS: SavedView[] = [
   view('spam', 'comments.status.spam', 'status:spam', 3),
 ];
 
-export default keepOpen(async function CommentsPage({
+export default adminScreen('/store/:handle/content/comments', keepOpen(async function CommentsPage({
   params,
   searchParams,
 }: {
@@ -102,4 +103,4 @@ export default keepOpen(async function CommentsPage({
       />
     );
   }
-});
+}));

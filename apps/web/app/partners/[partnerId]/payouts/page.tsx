@@ -6,9 +6,10 @@
 
 import { PartnerPayouts } from '../../../../components/PartnerPayouts';
 import { SectionNotAvailable } from '../../../../components/SectionNotAvailable';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { moduleIsOff } from '../../../../lib/shell-modules';
 
-export default async function PartnerPayoutsPage({
+export default adminScreen('/partners/:partnerId/payouts', async function PartnerPayoutsPage({
   params,
 }: {
   params: Promise<{ partnerId: string }>;
@@ -16,4 +17,4 @@ export default async function PartnerPayoutsPage({
   const { partnerId } = await params;
   if (await moduleIsOff(partnerId, 'distribution')) return <SectionNotAvailable titleKey="payouts.title" />;
   return <PartnerPayouts partnerId={partnerId} />;
-}
+});

@@ -13,9 +13,10 @@ import { developerPaths } from '@deservefirst/contracts';
 
 import { AppLogs, type AppLogsDto } from '../../../../../../components/AppLogs';
 import { ErrorState } from '../../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 
-export default async function DeveloperAppLogsPage({
+export default adminScreen('/dashboard/:orgId/apps/:appId/logs', async function DeveloperAppLogsPage({
   params,
   searchParams,
 }: {
@@ -63,4 +64,4 @@ export default async function DeveloperAppLogsPage({
       />
     );
   }
-}
+});

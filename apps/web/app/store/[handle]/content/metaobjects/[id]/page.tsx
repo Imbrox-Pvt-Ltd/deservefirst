@@ -11,13 +11,14 @@ import { ErrorState } from '../../../../../../components/ErrorState';
 import { MetaobjectDefinitionDetail } from '../../../../../../components/MetaobjectDefinitionDetail';
 import type { ErasedFieldDto } from '../../../../../../components/custom-fields/ErasedFields';
 import type { HiddenFieldDto } from '../../../../../../components/custom-fields/HiddenFields';
+import { adminScreen } from '../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal, withSearch } from '../../../../../../lib/api';
 import { keepOpen } from '../../../../../../lib/keep-open';
 import { currentSession } from '../../../../../../lib/stores';
 import { entryListTemplates } from '../../../../../../lib/content-admin-read';
 import type { MetaobjectDefinitionDto, ProductTranslationsDto } from '../../../../../../lib/types';
 
-export default keepOpen(async function DefinitionDetail({
+export default adminScreen('/store/:handle/content/metaobjects/:id', keepOpen(async function DefinitionDetail({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -72,4 +73,4 @@ export default keepOpen(async function DefinitionDetail({
       />
     );
   }
-});
+}));

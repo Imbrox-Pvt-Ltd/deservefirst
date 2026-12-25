@@ -11,12 +11,13 @@
 
 import { InventoryList } from '../../../../../components/InventoryList';
 import { ErrorState } from '../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, refusal, withSearch } from '../../../../../lib/api';
 import { keepOpen } from '../../../../../lib/keep-open';
 import { listQueryFrom } from '../../../../../lib/stores';
 import type { InventoryLevelDto, LocationDto } from '../../../../../lib/types';
 
-export default keepOpen(async function InventoryPage({
+export default adminScreen('/store/:handle/products/inventory', keepOpen(async function InventoryPage({
   params,
   searchParams,
 }: {
@@ -80,4 +81,4 @@ export default keepOpen(async function InventoryPage({
       />
     );
   }
-});
+}));

@@ -5,12 +5,13 @@
  */
 
 import { PlatformLoadError } from '../../../components/platform/PlatformLoadError';
+import { adminScreen } from '../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../lib/api';
 import { PlatformApps } from '../../../components/PlatformApps';
 import { keepOpen } from '../../../lib/keep-open';
 import type { PlatformAppDto } from '../../../lib/types';
 
-export default keepOpen(async function PlatformPlatformAppsPage() {
+export default adminScreen('/platform/apps', keepOpen(async function PlatformPlatformAppsPage() {
   let data: PlatformAppDto[];
   try {
     data = (await apiFetch<PlatformAppDto[]>('/platform/apps')).data;
@@ -21,4 +22,4 @@ export default keepOpen(async function PlatformPlatformAppsPage() {
   }
 
   return <PlatformApps apps={data} />;
-});
+}));

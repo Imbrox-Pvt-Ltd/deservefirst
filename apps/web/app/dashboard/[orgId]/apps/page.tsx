@@ -11,12 +11,13 @@
  */
 
 import { ErrorState } from '../../../../components/ErrorState';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../../lib/api';
 import { PartnerApps } from '../../../../components/PartnerApps';
 import { keepOpen } from '../../../../lib/keep-open';
 import type { AppScopeDto, PartnerAppDto } from '../../../../lib/types';
 
-export default keepOpen(async function DeveloperAppsPage({
+export default adminScreen('/dashboard/:orgId/apps', keepOpen(async function DeveloperAppsPage({
   params,
 }: {
   params: Promise<{ orgId: string }>;
@@ -48,4 +49,4 @@ export default keepOpen(async function DeveloperAppsPage({
   }
 
   return <PartnerApps partnerId={orgId} apps={apps} scopes={scopes} />;
-});
+}));

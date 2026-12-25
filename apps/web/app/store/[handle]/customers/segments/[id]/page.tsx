@@ -8,11 +8,12 @@ import { notFound } from 'next/navigation';
 
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { SegmentDetail } from '../../../../../../components/SegmentDetail';
+import { adminScreen } from '../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import { keepOpen } from '../../../../../../lib/keep-open';
 import type { CustomerDto, SegmentDto } from '../../../../../../lib/types';
 
-export default keepOpen(async function SegmentPage({
+export default adminScreen('/store/:handle/customers/segments/:id', keepOpen(async function SegmentPage({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -41,4 +42,4 @@ export default keepOpen(async function SegmentPage({
       />
     );
   }
-});
+}));

@@ -11,11 +11,12 @@
 
 import { ErrorState } from '../../../../components/ErrorState';
 import { GiftCardsList, type GiftCardDto } from '../../../../components/GiftCardsList';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../../lib/api';
 import { keepOpen } from '../../../../lib/keep-open';
 import { currentSession } from '../../../../lib/stores';
 
-export default keepOpen(async function GiftCardsPage({ params }: { params: Promise<{ handle: string }> }) {
+export default adminScreen('/store/:handle/gift_cards', keepOpen(async function GiftCardsPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
 
   try {
@@ -51,4 +52,4 @@ export default keepOpen(async function GiftCardsPage({ params }: { params: Promi
       />
     );
   }
-});
+}));

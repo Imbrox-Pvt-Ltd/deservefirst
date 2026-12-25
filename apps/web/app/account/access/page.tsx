@@ -9,11 +9,12 @@ import { redirect } from 'next/navigation';
 import { AccessReview, type WaitingAccessDto } from '../../../components/account/AccessReview';
 import { ErrorState } from '../../../components/ErrorState';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
+import { adminScreen } from '../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../lib/api';
 import { signInUrl } from '../../../lib/auth-entry';
 import { readSession } from '../../../lib/stores';
 
-export default async function AccessReviewPage() {
+export default adminScreen('/account/access', async function AccessReviewPage() {
   const read = await readSession();
   if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
   if (read.kind === 'signedOut') redirect(signInUrl('/account/access'));
@@ -25,4 +26,4 @@ export default async function AccessReviewPage() {
     return <ErrorState pageTitle="access.review.title" title="error.load" resource="access.review.title" {...refusal(error)} />;
   }
   return <AccessReview waiting={waiting} />;
-}
+});

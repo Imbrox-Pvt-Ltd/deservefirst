@@ -20,7 +20,7 @@ const signedIn = (answer) => ({ path }) => {
 };
 const inStore = (timeZone) => () => ({
   storeId: 's1',
-  permissions: ['content.manage'],
+  permissions: ['content.read', 'content.manage'],
   stores: [{ id: 's2', handle: 'other', timeZone: 'America/New_York' }, { id: 's1', handle: 'shop', timeZone }],
 });
 

@@ -8,12 +8,13 @@ import { notFound } from 'next/navigation';
 
 import { ErrorState } from '../../../../../components/ErrorState';
 import { ReceivingDetail } from '../../../../../components/ReceivingDetail';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { keepOpen } from '../../../../../lib/keep-open';
 import { transferLines } from '../../../../../lib/receiving';
 import { apiFetch, isNotFound, refusal, withSearch } from '../../../../../lib/api';
 import type { LocationDto, TransferDto } from '../../../../../lib/types';
 
-export default keepOpen(async function TransferPage({
+export default adminScreen('/store/:handle/transfers/:id', keepOpen(async function TransferPage({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -70,4 +71,4 @@ export default keepOpen(async function TransferPage({
       />
     );
   }
-});
+}));

@@ -9,12 +9,13 @@
  */
 
 import { ProductImport } from '../../../../../components/ProductImport';
+import { adminScreen } from '../../../../../lib/admin-screen';
 
-export default async function ProductImportPage({
+export default adminScreen('/store/:handle/products/import', async function ProductImportPage({
   params,
 }: {
   params: Promise<{ handle: string }>;
 }) {
   const { handle } = await params;
   return <ProductImport handle={handle} />;
-}
+});

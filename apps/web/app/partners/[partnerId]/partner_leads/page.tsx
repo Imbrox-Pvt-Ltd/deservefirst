@@ -11,9 +11,10 @@
 
 import { PartnerLeads } from '../../../../components/PartnerLeads';
 import { SectionNotAvailable } from '../../../../components/SectionNotAvailable';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { moduleIsOff } from '../../../../lib/shell-modules';
 
-export default async function PartnerLeadsPage({
+export default adminScreen('/partners/:partnerId/partner_leads', async function PartnerLeadsPage({
   params,
 }: {
   params: Promise<{ partnerId: string }>;
@@ -21,4 +22,4 @@ export default async function PartnerLeadsPage({
   const { partnerId } = await params;
   if (await moduleIsOff(partnerId, 'distribution')) return <SectionNotAvailable titleKey="nav.partner.sales" />;
   return <PartnerLeads partnerId={partnerId} />;
-}
+});

@@ -9,6 +9,7 @@ import { notFound } from 'next/navigation';
 
 import { EntryIndex } from '../../../../../../../components/content/EntryIndex';
 import { ErrorState } from '../../../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal, withSearch, withTotal } from '../../../../../../../lib/api';
 import { contentRights } from '../../../../../../../lib/content-admin-read';
 import { fieldListOf } from '../../../../../../../lib/field-lists-read';
@@ -28,7 +29,7 @@ const VIEWS: SavedView[] = [
   view('draft', 'metaobject.status.draft', 'status:draft', 2),
 ];
 
-export default keepOpen(async function EntriesPage({ params, searchParams }: {
+export default adminScreen('/store/:handle/content/metaobjects/:id/entries', keepOpen(async function EntriesPage({ params, searchParams }: {
   params: Promise<{ handle: string; id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
@@ -76,4 +77,4 @@ export default keepOpen(async function EntriesPage({ params, searchParams }: {
       />
     );
   }
-});
+}));

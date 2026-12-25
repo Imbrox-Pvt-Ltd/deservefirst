@@ -11,6 +11,7 @@
 
 import { redirect } from 'next/navigation';
 
+import { adminScreen } from '../../../lib/admin-screen';
 import { signInUrl } from '../../../lib/auth-entry';
 
 import { PartnerStart } from '../../../components/partners/PartnerStart';
@@ -18,7 +19,7 @@ import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { apiFetch } from '../../../lib/api';
 import { readSession } from '../../../lib/stores';
 
-export default async function PartnerSignupPage() {
+export default adminScreen('/partners/signup', async function PartnerSignupPage() {
   const read = await readSession();
   if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
 
@@ -33,4 +34,4 @@ export default async function PartnerSignupPage() {
     // Without it the line says that somebody is signed in, and nothing more.
   }
   return <PartnerStart email={email} />;
-}
+});

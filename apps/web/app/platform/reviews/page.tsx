@@ -5,12 +5,13 @@
  */
 
 import { PlatformLoadError } from '../../../components/platform/PlatformLoadError';
+import { adminScreen } from '../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../lib/api';
 import { ScopeReviewQueue } from '../../../components/ScopeReviewQueue';
 import { keepOpen } from '../../../lib/keep-open';
 import type { ScopeReviewDto } from '../../../lib/types';
 
-export default keepOpen(async function PlatformScopeReviewQueuePage() {
+export default adminScreen('/platform/reviews', keepOpen(async function PlatformScopeReviewQueuePage() {
   let data: ScopeReviewDto[];
   try {
     data = (await apiFetch<ScopeReviewDto[]>('/platform/app-reviews')).data;
@@ -21,4 +22,4 @@ export default keepOpen(async function PlatformScopeReviewQueuePage() {
   }
 
   return <ScopeReviewQueue queue={data} />;
-});
+}));

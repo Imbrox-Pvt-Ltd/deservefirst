@@ -9,6 +9,7 @@ import {
   type PartnerSearchHitDto,
 } from '../../../../components/PartnerSearchResults';
 import { ErrorState } from '../../../../components/ErrorState';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../../lib/api';
 
 interface SearchResponse {
@@ -17,7 +18,7 @@ interface SearchResponse {
   readonly hits: readonly PartnerSearchHitDto[];
 }
 
-export default async function PartnerSearchPage({
+export default adminScreen('/partners/:partnerId/search', async function PartnerSearchPage({
   params,
   searchParams,
 }: {
@@ -50,4 +51,4 @@ export default async function PartnerSearchPage({
       />
     );
   }
-}
+});

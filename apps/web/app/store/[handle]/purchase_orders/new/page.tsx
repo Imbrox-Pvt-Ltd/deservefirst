@@ -8,11 +8,12 @@
 
 import { CreateForm } from '../../../../../components/CreateForm';
 import { ErrorState } from '../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../../../lib/api';
 import { keepOpen } from '../../../../../lib/keep-open';
 import type { LocationDto } from '../../../../../lib/types';
 
-export default keepOpen(async function NewPurchaseOrderPage({ params }: { params: Promise<{ handle: string }> }) {
+export default adminScreen('/store/:handle/purchase_orders/new', keepOpen(async function NewPurchaseOrderPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
 
   try {
@@ -41,4 +42,4 @@ export default keepOpen(async function NewPurchaseOrderPage({ params }: { params
       />
     );
   }
-});
+}));

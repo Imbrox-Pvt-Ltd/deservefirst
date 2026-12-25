@@ -7,6 +7,7 @@
 
 import { ApiExplorer, type ApiOperation } from '../../../components/ApiExplorer';
 import { PlatformLoadError } from '../../../components/platform/PlatformLoadError';
+import { adminScreen } from '../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../lib/api';
 import { keepOpen } from '../../../lib/keep-open';
 
@@ -18,7 +19,7 @@ interface OpenApiDocument {
   }>>;
 }
 
-export default keepOpen(async function ApiExplorerPage() {
+export default adminScreen('/platform/explorer', keepOpen(async function ApiExplorerPage() {
   let operations: ApiOperation[];
 
   try {
@@ -47,4 +48,4 @@ export default keepOpen(async function ApiExplorerPage() {
   }
 
   return <ApiExplorer operations={operations} />;
-});
+}));

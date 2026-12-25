@@ -14,9 +14,10 @@ import {
   type AppWebhookMonitoringDto,
 } from '../../../../../../../components/AppWebhookMonitoring';
 import { ErrorState } from '../../../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../../../lib/api';
 
-export default async function DeveloperAppWebhooksPage({
+export default adminScreen('/dashboard/:orgId/apps/:appId/monitoring/webhooks', async function DeveloperAppWebhooksPage({
   params,
 }: {
   params: Promise<{ orgId: string; appId: string }>;
@@ -45,4 +46,4 @@ export default async function DeveloperAppWebhooksPage({
       />
     );
   }
-}
+});

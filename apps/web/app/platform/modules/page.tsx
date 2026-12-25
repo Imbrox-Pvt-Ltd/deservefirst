@@ -10,13 +10,14 @@
 
 import { PlatformModules } from '../../../components/PlatformModules';
 import { PlatformLoadError } from '../../../components/platform/PlatformLoadError';
+import { adminScreen } from '../../../lib/admin-screen';
 import { refusal } from '../../../lib/api';
 import { keepOpen } from '../../../lib/keep-open';
 import { isReleaseState } from '../../../lib/module-release';
 import { moduleStates } from '../../../lib/module-states';
 import type { PlatformModuleStateDto } from '../../../lib/types';
 
-export default keepOpen(async function PlatformModulesPage({
+export default adminScreen('/platform/modules', keepOpen(async function PlatformModulesPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -42,4 +43,4 @@ export default keepOpen(async function PlatformModulesPage({
       initialState={isReleaseState(state) ? state : null}
     />
   );
-});
+}));

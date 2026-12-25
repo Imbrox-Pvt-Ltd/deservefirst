@@ -11,10 +11,11 @@ import { developerPaths } from '@deservefirst/contracts';
 
 import { AppHealth } from '../../../../../../../components/AppHealth';
 import { ErrorState } from '../../../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../../../lib/api';
 import type { AppHealthDto, PartnerAppDto } from '../../../../../../../lib/types';
 
-export default async function DeveloperAppHealthPage({
+export default adminScreen('/dashboard/:orgId/apps/:appId/monitoring/api_health', async function DeveloperAppHealthPage({
   params,
 }: {
   params: Promise<{ orgId: string; appId: string }>;
@@ -44,4 +45,4 @@ export default async function DeveloperAppHealthPage({
       />
     );
   }
-}
+});

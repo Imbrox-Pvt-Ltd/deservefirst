@@ -11,6 +11,7 @@ import { settingsPaths, storePaths } from '@deservefirst/contracts';
 import { KeepScreen } from '../../../../../../components/KeepScreen';
 import { ErrorState } from '../../../../../../components/ErrorState';
 import { MenuEditor } from '../../../../../../components/MenuEditor';
+import { adminScreen } from '../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import { contentRightsFrom, rightsOver } from '../../../../../../lib/content-admin';
 import { keepOpen } from '../../../../../../lib/keep-open';
@@ -19,7 +20,7 @@ import { currentSession } from '../../../../../../lib/stores';
 import type { MenuDetailDto, ProductTranslationsDto } from '../../../../../../lib/types';
 import { isNoAnswer } from '../../../../../../lib/unreachable';
 
-export default keepOpen(async function MenuDetail({
+export default adminScreen('/store/:handle/content/menus/:id', keepOpen(async function MenuDetail({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -68,4 +69,4 @@ export default keepOpen(async function MenuDetail({
       />
     );
   }
-});
+}));

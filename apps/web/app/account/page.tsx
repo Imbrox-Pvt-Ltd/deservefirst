@@ -13,12 +13,13 @@ import { storePaths } from '@deservefirst/contracts';
 import { AccountScreen, type AccountDto } from '../../components/account/AccountScreen';
 import { ErrorState } from '../../components/ErrorState';
 import { SessionUnreadable } from '../../components/SessionUnreadable';
+import { adminScreen } from '../../lib/admin-screen';
 import { apiFetch, refusal } from '../../lib/api';
 import { signInUrl } from '../../lib/auth-entry';
 import { keepOpen } from '../../lib/keep-open';
 import { readSession } from '../../lib/stores';
 
-export default keepOpen(async function AccountPage() {
+export default adminScreen('/account', keepOpen(async function AccountPage() {
   const read = await readSession();
   if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
   if (read.kind === 'signedOut') redirect(signInUrl('/account'));
@@ -37,4 +38,4 @@ export default keepOpen(async function AccountPage() {
       back={store ? { name: store.name, url: storePaths.root(store.handle) } : null}
     />
   );
-});
+}));

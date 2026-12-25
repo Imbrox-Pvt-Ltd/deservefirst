@@ -6,12 +6,13 @@
 
 import { ErrorState } from '../../../components/ErrorState';
 import { PlatformStores } from '../../../components/platform/PlatformStores';
+import { adminScreen } from '../../../lib/admin-screen';
 import { apiFetch, refusal, withSearch } from '../../../lib/api';
 import { connectionOf, type PlatformStoreDto } from '../../../lib/platform-tenancy';
 import { currentSession, listQueryFrom } from '../../../lib/stores';
 import { withMerchantDates } from '../../format-merchant-date';
 
-export default async function PlatformStoresPage({
+export default adminScreen('/platform/stores', async function PlatformStoresPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -43,4 +44,4 @@ export default async function PlatformStoresPage({
       />
     );
   }
-}
+});

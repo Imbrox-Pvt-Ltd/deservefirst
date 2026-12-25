@@ -19,6 +19,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 import { EntityList } from '../../../../components/EntityList';
 import { ErrorState } from '../../../../components/ErrorState';
 import { SubscribersNote } from '../../../../components/SubscribersNote';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, facetsFor, refusal, withSearch, withTotal } from '../../../../lib/api';
 import { storeClock } from '../../../../lib/store-clock';
 import { MANAGE_MESSAGES, messageStart, messageTime, SUBSCRIBERS, type MessageDto } from '../../../../lib/messages';
@@ -115,7 +116,7 @@ async function lastExport(): Promise<{ at: string; by: string | null } | null> {
   }
 }
 
-export default async function MessagesPage({
+export default adminScreen('/store/:handle/messages', async function MessagesPage({
   params,
   searchParams,
 }: {
@@ -208,4 +209,4 @@ export default async function MessagesPage({
       />
     );
   }
-}
+});

@@ -13,10 +13,11 @@ import { notFound } from 'next/navigation';
 
 import { AppOverview } from '../../../../../components/AppOverview';
 import { ErrorState } from '../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
 import type { PartnerAppDto } from '../../../../../lib/types';
 
-export default async function DeveloperAppPage({
+export default adminScreen('/dashboard/:orgId/apps/:appId', async function DeveloperAppPage({
   params,
 }: {
   params: Promise<{ orgId: string; appId: string }>;
@@ -40,4 +41,4 @@ export default async function DeveloperAppPage({
       />
     );
   }
-}
+});

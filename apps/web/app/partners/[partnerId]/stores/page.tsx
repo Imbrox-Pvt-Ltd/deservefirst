@@ -16,7 +16,9 @@ import { permanentRedirect } from 'next/navigation';
 
 import { developerPaths } from '@deservefirst/contracts';
 
-export default async function PartnerStoresMoved({
+import { adminScreen } from '../../../../lib/admin-screen';
+
+export default adminScreen('/partners/:partnerId/stores', async function PartnerStoresMoved({
   params,
 }: {
   params: Promise<{ partnerId: string }>;
@@ -25,4 +27,4 @@ export default async function PartnerStoresMoved({
   // The organisation behind a Dev Dashboard is the partner somebody works for,
   // so the id carries across unchanged.
   permanentRedirect(developerPaths.stores(partnerId));
-}
+});

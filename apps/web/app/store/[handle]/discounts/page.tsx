@@ -6,11 +6,12 @@
 
 import { DiscountsList, type DiscountDto } from '../../../../components/DiscountsList';
 import { ErrorState } from '../../../../components/ErrorState';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../../lib/api';
 import { keepOpen } from '../../../../lib/keep-open';
 import { currentSession } from '../../../../lib/stores';
 
-export default keepOpen(async function DiscountsPage({ params }: { params: Promise<{ handle: string }> }) {
+export default adminScreen('/store/:handle/discounts', keepOpen(async function DiscountsPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
 
   try {
@@ -47,4 +48,4 @@ export default keepOpen(async function DiscountsPage({ params }: { params: Promi
       />
     );
   }
-});
+}));

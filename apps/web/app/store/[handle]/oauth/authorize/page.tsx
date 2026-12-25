@@ -11,6 +11,7 @@
 
 import { redirect } from 'next/navigation';
 
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { signInUrl } from '../../../../../lib/auth-entry';
 
 import { apiFetch, refusal } from '../../../../../lib/api';
@@ -20,7 +21,7 @@ import { AppConsent } from '../../../../../components/AppConsent';
 import { ErrorState } from '../../../../../components/ErrorState';
 import type { AppConsentDto } from '../../../../../lib/types';
 
-export default async function AuthorizePage({
+export default adminScreen('/store/:handle/oauth/authorize', async function AuthorizePage({
   params,
   searchParams,
 }: {
@@ -119,4 +120,4 @@ export default async function AuthorizePage({
       canInstall={session.permissions.includes('store.apps.manage')}
     />
   );
-}
+});

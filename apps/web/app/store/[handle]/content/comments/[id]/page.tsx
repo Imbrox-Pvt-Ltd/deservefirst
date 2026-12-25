@@ -8,12 +8,13 @@ import { notFound } from 'next/navigation';
 
 import { CommentDetail } from '../../../../../../components/CommentDetail';
 import { ErrorState } from '../../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import type { CommentDetailDto } from '../../../../../../lib/comments';
 import { keepOpen } from '../../../../../../lib/keep-open';
 import { currentSession } from '../../../../../../lib/stores';
 
-export default keepOpen(async function CommentDetailPage({
+export default adminScreen('/store/:handle/content/comments/:id', keepOpen(async function CommentDetailPage({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -44,4 +45,4 @@ export default keepOpen(async function CommentDetailPage({
       />
     );
   }
-});
+}));

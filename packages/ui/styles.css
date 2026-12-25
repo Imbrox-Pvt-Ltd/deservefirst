@@ -3587,3 +3587,58 @@ fieldset > legend + * {
 .df-auth__stores { max-height: min(420px, 50vh); overflow-y: auto; border: 1px solid var(--df-border); border-radius: 12px; }
 .df-auth__stores .df-setrows { margin: 0; }
 .df-auth__stores .df-setrows > li > .df-setrow { border-radius: 0; }
+
+/* --- a screen on its way ----------------------------------------------------------
+   After 150 ms, so a screen that is there at once does not flash. */
+
+.df-skeleton {
+  animation: df-skeleton-in 160ms ease-out 150ms both;
+}
+
+.df-skeleton__bar {
+  display: block;
+  max-width: 100%;
+  border-radius: 6px;
+  background: var(--df-fill);
+  animation: df-skeleton-pulse 1.4s ease-in-out infinite alternate;
+}
+
+.df-skeleton__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+}
+
+.df-skeleton__card {
+  overflow: hidden;
+  border: 1px solid var(--df-border);
+  border-radius: 16px;
+  background: var(--df-surface);
+}
+
+.df-skeleton__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 44px;
+  padding-inline: 16px;
+}
+
+.df-skeleton__row + .df-skeleton__row {
+  border-block-start: 1px solid var(--df-border);
+}
+
+@keyframes df-skeleton-in {
+  from { opacity: 0; }
+}
+
+@keyframes df-skeleton-pulse {
+  to { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .df-skeleton,
+  .df-skeleton__bar { animation: none; }
+}

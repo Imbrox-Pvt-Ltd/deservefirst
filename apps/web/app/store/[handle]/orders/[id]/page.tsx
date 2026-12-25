@@ -10,10 +10,11 @@
 import { notFound } from 'next/navigation';
 
 import { OrderDetail } from '../../../../../components/OrderDetail';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch } from '../../../../../lib/api';
 import type { OrderDto, OrderLineDto } from '../../../../../lib/types';
 
-export default async function OrderDetailPage({
+export default adminScreen('/store/:handle/orders/:id', async function OrderDetailPage({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -50,4 +51,4 @@ export default async function OrderDetailPage({
   }
 
   return <OrderDetail handle={handle} order={order} lines={lines} />;
-}
+});

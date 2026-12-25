@@ -10,6 +10,7 @@ import { publishesPages } from '@deservefirst/contracts';
 
 import { ErrorState } from '../../../../../../../../components/ErrorState';
 import { MetaobjectEntryForm } from '../../../../../../../../components/MetaobjectEntryForm';
+import { adminScreen } from '../../../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../../../../lib/api';
 import { alternateTemplates, contentRights } from '../../../../../../../../lib/content-admin-read';
 import type { EntryNames } from '../../../../../../../../lib/custom-field-form';
@@ -22,7 +23,7 @@ import type {
   BlogPostSeoDto, MetaobjectDefinitionDto, MetaobjectEntryDto, ProductTranslationsDto,
 } from '../../../../../../../../lib/types';
 
-export default keepOpen(async function EntryDetail({
+export default adminScreen('/store/:handle/content/metaobjects/:id/entries/:entryId', keepOpen(async function EntryDetail({
   params,
 }: {
   params: Promise<{ handle: string; id: string; entryId: string }>;
@@ -78,4 +79,4 @@ export default keepOpen(async function EntryDetail({
       />
     );
   }
-});
+}));

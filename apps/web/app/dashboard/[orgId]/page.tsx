@@ -13,11 +13,13 @@ import { redirect } from 'next/navigation';
 
 import { developerPaths } from '@deservefirst/contracts';
 
-export default async function DeveloperHome({
+import { adminScreen } from '../../../lib/admin-screen';
+
+export default adminScreen('/dashboard/:orgId', async function DeveloperHome({
   params,
 }: {
   params: Promise<{ orgId: string }>;
 }) {
   const { orgId } = await params;
   redirect(developerPaths.stores(orgId));
-}
+});

@@ -20,6 +20,7 @@ import {
   type CustomFieldDefinition,
 } from '@deservefirst/contracts';
 
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { signInUrl } from '../../../../../lib/auth-entry';
 
 import { ApiError, apiFetch } from '../../../../../lib/api';
@@ -73,7 +74,7 @@ const USERS: readonly string[] = ['organization-account', 'roles'];
 const screenKey = (section: readonly string[] = []): string =>
   USERS.includes(section[0] ?? '') ? section.join('/') : (section[0] ?? 'general');
 
-export default keepOpen(async function SettingsPage({
+export default adminScreen('/store/:handle/settings/*section', keepOpen(async function SettingsPage({
   params,
 }: {
   params: Promise<{ handle: string; section?: string[] }>;
@@ -403,4 +404,4 @@ export default keepOpen(async function SettingsPage({
   return unanswered || parts.unread.length > 0
     ? <KeepScreen key={key} instead={screen} rights={rights} />
     : <KeepScreen key={key} screen={screen} rights={rights} />;
-}, async ({ params }) => screenKey((await params).section));
+}, async ({ params }) => screenKey((await params).section)));

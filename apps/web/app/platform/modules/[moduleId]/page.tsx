@@ -10,6 +10,7 @@
 import { ErrorState } from '../../../../components/ErrorState';
 import { PlatformLoadError } from '../../../../components/platform/PlatformLoadError';
 import { PlatformModuleDetail } from '../../../../components/platform/PlatformModuleDetail';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { refusal } from '../../../../lib/api';
 import { keepOpen } from '../../../../lib/keep-open';
 import { moduleStates } from '../../../../lib/module-states';
@@ -18,7 +19,7 @@ import type { PlatformModuleStateDto } from '../../../../lib/types';
 import { listModuleHistory } from '../../../actions/platform-module-history';
 import { listModuleStores } from '../../../actions/platform-modules';
 
-export default keepOpen(async function PlatformModulePage({
+export default adminScreen('/platform/modules/:moduleId', keepOpen(async function PlatformModulePage({
   params,
 }: {
   params: Promise<{ moduleId: string }>;
@@ -70,4 +71,4 @@ export default keepOpen(async function PlatformModulePage({
       locale={locale}
     />
   );
-});
+}));

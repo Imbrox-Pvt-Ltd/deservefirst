@@ -13,11 +13,12 @@ import { notFound } from 'next/navigation';
 
 import { AppFunctions } from '../../../../../../../components/AppFunctions';
 import { ErrorState } from '../../../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../../../lib/api';
 import { keepOpen } from '../../../../../../../lib/keep-open';
 import type { FunctionDeploymentDto, FunctionPointDto, PartnerAppDto } from '../../../../../../../lib/types';
 
-export default keepOpen(async function DeveloperAppFunctionsPage({
+export default adminScreen('/dashboard/:orgId/apps/:appId/monitoring/function', keepOpen(async function DeveloperAppFunctionsPage({
   params,
 }: {
   params: Promise<{ orgId: string; appId: string }>;
@@ -54,4 +55,4 @@ export default keepOpen(async function DeveloperAppFunctionsPage({
       />
     );
   }
-});
+}));

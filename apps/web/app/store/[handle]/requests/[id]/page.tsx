@@ -8,11 +8,12 @@
 
 import { ErrorState } from '../../../../../components/ErrorState';
 import { RequestDetail } from '../../../../../components/RequestDetail';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
 import { keepOpen } from '../../../../../lib/keep-open';
 import type { RequestDto } from '../../../../../lib/types';
 
-export default keepOpen(async function RequestDetailPage({
+export default adminScreen('/store/:handle/requests/:id', keepOpen(async function RequestDetailPage({
   params,
   searchParams,
 }: {
@@ -52,4 +53,4 @@ export default keepOpen(async function RequestDetailPage({
       />
     );
   }
-});
+}));

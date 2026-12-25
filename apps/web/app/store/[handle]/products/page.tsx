@@ -10,6 +10,7 @@ import type { Connection, SavedView } from '@deservefirst/contracts';
 
 import { ErrorState } from '../../../../components/ErrorState';
 import { ProductsList } from '../../../../components/ProductsList';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, facetsFor, refusal, withSearch } from '../../../../lib/api';
 import type { ProductDto } from '../../../../lib/types';
 
@@ -26,7 +27,7 @@ const VIEWS: SavedView[] = [
   { id: 'archived', entity: 'Product', name: 'products.views.archived', query: 'status:archived', sort: null, columns: [], shared: true, position: 3 },
 ];
 
-export default async function ProductsPage({
+export default adminScreen('/store/:handle/products', async function ProductsPage({
   params,
   searchParams,
 }: {
@@ -88,4 +89,4 @@ export default async function ProductsPage({
       />
     );
   }
-}
+});

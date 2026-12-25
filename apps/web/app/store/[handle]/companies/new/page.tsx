@@ -5,8 +5,9 @@
  */
 
 import { CreateForm } from '../../../../../components/CreateForm';
+import { adminScreen } from '../../../../../lib/admin-screen';
 
-export default async function NewCompanyPage({ params }: { params: Promise<{ handle: string }> }) {
+export default adminScreen('/store/:handle/companies/new', async function NewCompanyPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   return <CreateForm kind="company" handle={handle} />;
-}
+});

@@ -12,11 +12,12 @@
 import { ErrorState } from '../../../../../components/ErrorState';
 import { PartnerAdDetail } from '../../../../../components/PartnerAdDetail';
 import type { AdCampaignDto } from '../../../../../components/PartnerAds';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../../../lib/api';
 import { keepOpen } from '../../../../../lib/keep-open';
 import { currentSession } from '../../../../../lib/stores';
 
-export default keepOpen(async function PartnerAdDetailPage({
+export default adminScreen('/partners/:partnerId/ads/:campaignId', keepOpen(async function PartnerAdDetailPage({
   params,
 }: {
   params: Promise<{ partnerId: string; campaignId: string }>;
@@ -51,4 +52,4 @@ export default keepOpen(async function PartnerAdDetailPage({
       />
     );
   }
-});
+}));

@@ -8,11 +8,12 @@ import { notFound } from 'next/navigation';
 
 import { CompanyDetail } from '../../../../../components/CompanyDetail';
 import { ErrorState } from '../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
 import { keepOpen } from '../../../../../lib/keep-open';
 import type { CompanyDto, CustomerDto } from '../../../../../lib/types';
 
-export default keepOpen(async function CompanyPage({
+export default adminScreen('/store/:handle/companies/:id', keepOpen(async function CompanyPage({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -43,4 +44,4 @@ export default keepOpen(async function CompanyPage({
       />
     );
   }
-});
+}));

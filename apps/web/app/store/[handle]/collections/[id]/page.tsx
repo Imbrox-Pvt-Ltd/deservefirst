@@ -8,6 +8,7 @@
 
 import { CollectionDetail } from '../../../../../components/CollectionDetail';
 import { ErrorState } from '../../../../../components/ErrorState';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
 import { keepOpen } from '../../../../../lib/keep-open';
 import type {
@@ -16,7 +17,7 @@ import type {
   ProductTranslationsDto,
 } from '../../../../../lib/types';
 
-export default keepOpen(async function CollectionDetailPage({
+export default adminScreen('/store/:handle/collections/:id', keepOpen(async function CollectionDetailPage({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -72,4 +73,4 @@ export default keepOpen(async function CollectionDetailPage({
       />
     );
   }
-});
+}));

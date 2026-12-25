@@ -9,11 +9,13 @@ import { permanentRedirect } from 'next/navigation';
 
 import { developerPaths } from '@deservefirst/contracts';
 
-export default async function PartnerAppHealthMoved({
+import { adminScreen } from '../../../../../../../lib/admin-screen';
+
+export default adminScreen('/partners/:partnerId/apps/:appId/monitoring/api_health', async function PartnerAppHealthMoved({
   params,
 }: {
   params: Promise<{ partnerId: string; appId: string }>;
 }) {
   const { partnerId, appId } = await params;
   permanentRedirect(developerPaths.appApiHealth(partnerId, appId));
-}
+});

@@ -9,9 +9,10 @@
 
 import { PartnerThemes } from '../../../../components/PartnerThemes';
 import { SectionNotAvailable } from '../../../../components/SectionNotAvailable';
+import { adminScreen } from '../../../../lib/admin-screen';
 import { moduleIsOff } from '../../../../lib/shell-modules';
 
-export default async function PartnerThemesPage({
+export default adminScreen('/partners/:partnerId/themes', async function PartnerThemesPage({
   params,
 }: {
   params: Promise<{ partnerId: string }>;
@@ -19,4 +20,4 @@ export default async function PartnerThemesPage({
   const { partnerId } = await params;
   if (await moduleIsOff(partnerId, 'distribution')) return <SectionNotAvailable titleKey="themes.title" />;
   return <PartnerThemes partnerId={partnerId} />;
-}
+});

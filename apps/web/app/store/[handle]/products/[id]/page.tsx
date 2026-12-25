@@ -9,6 +9,7 @@
 import { storeAddress } from '@deservefirst/config';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { ProductDetail } from '../../../../../components/ProductDetail';
+import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
 import { keepOpen } from '../../../../../lib/keep-open';
 import type {
@@ -19,7 +20,7 @@ import type {
   ProductTranslationsDto,
 } from '../../../../../lib/types';
 
-export default keepOpen(async function ProductDetailPage({
+export default adminScreen('/store/:handle/products/:id', keepOpen(async function ProductDetailPage({
   params,
 }: {
   params: Promise<{ handle: string; id: string }>;
@@ -102,4 +103,4 @@ export default keepOpen(async function ProductDetailPage({
       />
     );
   }
-});
+}));
