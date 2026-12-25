@@ -14,19 +14,14 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { Badge, Banner, BlockStack, Button, Card, Checkbox, InlineStack, Page, Text, TextField, useTranslate } from '@deservefirst/ui';
+import { Badge, Banner, BlockStack, Button, Card, Checkbox, EmptyState, InlineStack, Page, Text, TextField, useLocale, useTranslate } from '@deservefirst/ui';
 
 import { draftVersion, releaseVersion, updateVersion } from '../app/actions/versions';
 import type { AppScopeDto, AppVersionDto } from '../lib/types';
 
 export interface AppVersionsProps {
   /**
-   * Where "Apps" goes back to.
-   *
-   * Passed in rather than built here: this screen is reached from the partner
-   * surface AND from the Dev Dashboard, and a hardcoded `/partners/…` sent a
-   * builder out of the shell they were working in. The caller knows which one
-   * it is; this does not need to.
+   * The app this is about.
    */
   readonly backUrl: string;
   readonly partnerId: string;
@@ -46,6 +41,8 @@ export function AppVersions({
 }: AppVersionsProps) {
   const router = useRouter();
   const t = useTranslate();
+  const locale = useLocale();
+  const formatDate = (at: string) => new Date(at).toLocaleDateString(locale, { dateStyle: 'medium', timeZone: 'UTC' });
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -75,10 +72,8 @@ export function AppVersions({
   };
 
   return (
-    <Page
-      title={t('page.app.versions.titled', { name: appName })}
-      backAction={{ content: 'Apps', url: backUrl }}
-    >
+    <Page fullWidth title={t('app.overview.versions')} backAction={{ content: appName, url: backUrl }}>
+      <div className="dfd-column">
       <BlockStack gap="400">
         {error ? (
           <Banner tone="critical" title={t('state.actionFailed')}>
@@ -88,9 +83,7 @@ export function AppVersions({
 
         <Banner tone="info" title={t('banner.apps.merchantsInstall')}>
           <Text as="p">
-            {live
-              ? `Everyone installing this app now gets ${live.name}. Merchants already on an older version stay there until a wider release asks them again.`
-              : 'This app has no released version yet, so merchants install against its registered scopes. Release one to pin what they agree to.'}
+            {live ? t('app.versions.live', { name: live.name }) : t('app.versions.none')}
           </Text>
         </Banner>
 
@@ -101,7 +94,7 @@ export function AppVersions({
                 <Text as="h2" variant="headingMd">
                   {draft.name}
                 </Text>
-                <Badge tone="warning">Draft</Badge>
+                <Badge tone="warning">{t('app.versions.draft')}</Badge>
               </InlineStack>
 
               <TextField
@@ -129,10 +122,10 @@ export function AppVersions({
 
               <BlockStack gap="200">
                 <Text as="h3" variant="headingSm">
-                  API access scopes
+                  {t('app.versions.scopes')}
                 </Text>
                 <Text as="p" tone="subdued" variant="bodySm">
-                  {draft.scopes.length} of {scopes.length}
+                  {t('app.versions.scopes.count', { chosen: draft.scopes.length, all: scopes.length })}
                 </Text>
                 {scopes.map((scope) => (
                   <Checkbox
@@ -152,7 +145,7 @@ export function AppVersions({
                   disabled={pending}
                   onClick={() => run(() => releaseVersion(partnerId, draft.id))}
                 >
-                  Release this version
+                  {t('app.versions.release')}
                 </Button>
               </InlineStack>
             </BlockStack>
@@ -161,12 +154,10 @@ export function AppVersions({
           <Card>
             <BlockStack gap="300">
               <Text as="h2" variant="headingMd">
-                Start a new version
+                {t('app.versions.start')}
               </Text>
               <Text as="p" tone="subdued">
-                It begins as a copy of {live ? live.name : 'the app’s registered settings'}, so you
-                change what moved rather than retyping everything — a scope dropped by omission is
-                an install that breaks.
+                {live ? t('app.versions.start.from', { name: live.name }) : t('app.versions.start.first')}
               </Text>
               <TextField
                 label={t('app.version.name')}
@@ -180,48 +171,43 @@ export function AppVersions({
                   disabled={pending || !name.trim()}
                   onClick={() => run(() => draftVersion(partnerId, appId, { name: name.trim() }))}
                 >
-                  Create draft
+                  {t('app.versions.create')}
                 </Button>
               </InlineStack>
             </BlockStack>
           </Card>
         )}
 
-        <Card>
-          <BlockStack gap="300">
-            <Text as="h2" variant="headingMd">
-              Released
-            </Text>
+        <BlockStack gap="200">
+          <Text as="h2" variant="headingSm" tone="subdued">{t('app.versions.released')}</Text>
+          <Card padding="0">
             {released.length === 0 ? (
-              <Text as="p" tone="subdued">
-                Nothing released yet.
-              </Text>
+              <EmptyState heading={t('app.versions.released.none')} description={t('app.versions.none')} />
             ) : (
-              released.map((version) => (
-                <BlockStack key={version.id} gap="100">
-                  <InlineStack gap="200" blockAlign="center">
-                    <Text as="span" fontWeight="medium">
-                      {version.name}
-                    </Text>
-                    {version.id === live?.id ? <Badge tone="success">Current</Badge> : null}
+              <div className="dfd-rows">
+                {released.map((version) => (
+                  <div className="dfd-row" key={version.id}>
+                    <div>
+                      <InlineStack gap="200" blockAlign="center">
+                        <code>{version.name}</code>
+                        {version.id === live?.id ? <Badge tone="success">{t('app.versions.current')}</Badge> : null}
+                      </InlineStack>
+                      <Text as="p" tone="subdued" variant="bodySm">
+                        {version.scopes.join(', ') || t('app.versions.scopes.none')}
+                      </Text>
+                      {version.message ? <Text as="p" tone="subdued" variant="bodySm">{version.message}</Text> : null}
+                    </div>
                     <Text as="span" tone="subdued" variant="bodySm">
-                      {version.releasedAt ? new Date(version.releasedAt).toLocaleDateString() : ''}
+                      {version.releasedAt ? formatDate(version.releasedAt) : ''}
                     </Text>
-                  </InlineStack>
-                  <Text as="span" tone="subdued" variant="bodySm">
-                    {version.scopes.join(', ') || 'no scopes'}
-                  </Text>
-                  {version.message ? (
-                    <Text as="span" tone="subdued" variant="bodySm">
-                      {version.message}
-                    </Text>
-                  ) : null}
-                </BlockStack>
-              ))
+                  </div>
+                ))}
+              </div>
             )}
-          </BlockStack>
-        </Card>
+          </Card>
+        </BlockStack>
       </BlockStack>
+      </div>
     </Page>
   );
 }

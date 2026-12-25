@@ -28,6 +28,7 @@ export {
   composePartnerNavigation,
   coreDeveloperNavigation,
   composeDeveloperNavigation,
+  developerAppNavigation,
   SETTINGS_NAV,
   SETTINGS_ORG_NAV,
 } from '@deservefirst/contracts';

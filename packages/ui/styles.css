@@ -1673,6 +1673,7 @@ html.df-scheme-light .dfp-shell {
   color: inherit;
   cursor: pointer;
   font: inherit;
+  text-decoration: none;
 }
 
 .dfp-brand:hover {
@@ -1738,7 +1739,7 @@ html.df-scheme-light .dfp-shell {
   border: 1px solid transparent;
   border-radius: 8px;
   background: var(--dfp-field);
-  color: var(--dfp-ink-muted);
+  color: var(--dfp-ink);
 }
 
 .dfp-search:focus-within {
@@ -1966,24 +1967,22 @@ html.df-scheme-light .dfp-shell {
 .dfp-nav {
   flex: 0 0 var(--dfp-rail-w);
   width: var(--dfp-rail-w);
-  padding: 8px var(--dfp-rail-pad) 24px;
+  display: flex;
+  flex-direction: column;
+  padding: 16px var(--dfp-rail-pad) 12px;
   overflow-y: auto;
   background: var(--dfp-rail);
   border-right: 1px solid var(--dfp-line);
 }
 
-.dfp-nav__section + .dfp-nav__section {
-  margin-top: 20px;
+/* The organization and the way to the other shell stand at the foot. */
+.dfp-nav__section--admin {
+  margin-top: auto;
+  padding-top: 20px;
 }
 
-/* "Admin" / "Resources": a quiet label, not a control. The reference does not
-   let you collapse these groups, and drawing a chevron would promise that. */
-.dfp-nav__title {
-  margin: 0;
-  padding: 4px 14px 6px;
-  color: var(--dfp-ink-muted);
-  font-size: 12px;
-  font-weight: 600;
+.dfp-nav__group {
+  margin-bottom: 8px;
 }
 
 .dfp-navrow {
@@ -1993,7 +1992,7 @@ html.df-scheme-light .dfp-shell {
   gap: 8px;
   width: 100%;
   min-height: 28px;
-  padding: 4px 8px 4px 14px;
+  padding: 4px 8px 4px 12px;
   border: 0;
   border-radius: 8px;
   background: transparent;
@@ -2003,10 +2002,13 @@ html.df-scheme-light .dfp-shell {
   font-size: 14px;
   font-weight: 500;
   text-align: left;
+  text-decoration: none;
 }
 
-.dfp-navrow + .dfp-navrow {
-  margin-top: 2px;
+.dfp-navrow + .dfp-navrow,
+.dfp-navrow + .dfp-nav__group,
+.dfp-nav__group + * {
+  margin-top: 1px;
 }
 
 .dfp-navrow:hover {
@@ -2017,7 +2019,19 @@ html.df-scheme-light .dfp-shell {
 .dfp-navrow--selected:hover {
   background: var(--dfp-row-selected);
   color: var(--dfp-accent-ink);
-  font-weight: 600;
+}
+
+/* The rail's pictures are quieter than its words. */
+.dfp-shell .dfp-navrow:not(.dfp-navrow--selected, .dfp-navrow--open) .dfp-navrow__icon {
+  opacity: 0.75;
+}
+
+.dfp-navrow--child:not(.dfp-navrow--selected) {
+  color: var(--dfp-ink-muted);
+}
+
+.dfp-navrow--open .dfp-navrow__icon {
+  color: var(--dfp-accent-ink);
 }
 
 /* Flush with the rail's outer edge rather than the row's, which is why it is
@@ -2028,7 +2042,7 @@ html.df-scheme-light .dfp-shell {
   top: 0;
   bottom: 0;
   left: calc(-1 * var(--dfp-rail-pad));
-  width: 4px;
+  width: 3px;
   border-radius: 0 2px 2px 0;
   background: var(--dfp-accent);
 }
@@ -2076,9 +2090,8 @@ html.df-scheme-light .dfp-shell {
   }
 
   .dfp-nav {
-    display: flex;
     flex: 0 0 auto;
-    flex-wrap: wrap;
+    flex-flow: row wrap;
     gap: 2px;
     box-sizing: border-box;
     width: 100%;
@@ -2087,7 +2100,8 @@ html.df-scheme-light .dfp-shell {
     border-bottom: 1px solid var(--dfp-line);
   }
 
-  .dfp-nav__section {
+  .dfp-nav__section,
+  .dfp-nav__group {
     display: contents;
   }
 
@@ -2098,13 +2112,13 @@ html.df-scheme-light .dfp-shell {
     font-size: 13px;
   }
 
-  .dfp-navrow + .dfp-navrow {
+  .dfp-navrow + *,
+  .dfp-nav__group + * {
     margin-top: 0;
   }
 
   .dfp-navrow--selected::before,
-  .dfp-navrow__icon,
-  .dfp-nav__title {
+  .dfp-navrow__icon {
     display: none;
   }
 
@@ -2394,13 +2408,15 @@ html.df-scheme-dark .dfp-main .df-card {
   }
 }
 
-/* The reference's partner pages start beside the rail rather than floating in
-   the middle of the pane, and they run wider. Centred 1000px inside a 1470px
-   pane is what left a gutter the size of the rail down the left of every
-   screen. */
+/* One column in the middle of the pane, 950px of content. */
 .dfp-main .df-page {
-  max-width: 1160px;
-  padding: 12px 24px 48px;
+  max-width: 998px;
+  margin-inline: auto;
+  padding: 16px 24px 48px;
+}
+
+.dfp-main .df-page__bar {
+  margin-inline: 0;
 }
 
 .dfp-main .df-page__body {
@@ -2408,7 +2424,7 @@ html.df-scheme-dark .dfp-main .df-card {
 }
 
 .dfp-main .df-page--narrow {
-  max-width: 640px;
+  max-width: 788px;
 }
 
 /* The reference's partner page titles are 20px semibold, not the store admin's
@@ -2421,8 +2437,426 @@ html.df-scheme-dark .dfp-main .df-card {
 .dfp-main .df-page__title .df-text--headingXl {
   font-size: 20px;
   line-height: 26px;
-  font-weight: 650;
+  font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+/* Nothing to list yet: the picture above the words, both in the middle. */
+.dfp-main .df-empty--art {
+  flex-direction: column-reverse;
+  justify-content: center !important;
+  gap: 16px !important;
+  text-align: center;
+}
+
+.dfp-main .df-empty--art .df-empty__words {
+  align-items: center;
+}
+
+/* --- partner screens --------------------------------------------------------- */
+
+.dfp-tools {
+  display: flex;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, #0a9ba8 45%, var(--df-surface));
+  border-radius: 8px;
+  background: color-mix(in srgb, #0a9ba8 8%, var(--df-surface));
+  color: var(--df-text);
+}
+
+.dfp-tools > svg {
+  flex: 0 0 auto;
+  color: #0a9ba8;
+}
+
+.dfp-tools a {
+  color: inherit !important;
+}
+
+.dfp-tools h2,
+.dfp-tools p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.dfp-tools h2 {
+  font-weight: 600;
+}
+
+.dfp-tools ul {
+  margin: 8px 0 0;
+  padding-inline-start: 20px;
+  line-height: 24px;
+}
+
+.dfp-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.dfp-figures > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 20px;
+}
+
+.dfp-figures > div + div {
+  border-inline-start: 1px solid var(--df-border);
+}
+
+@media (max-width: 600px) {
+  .dfp-figures > div + div {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--df-border);
+  }
+}
+
+.dfp-lead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--df-border);
+}
+
+/* --- developer frame -----------------------------------------------------------
+   Always dark; the colours are on the shell (DeveloperFrame). A panel that
+   floats at the left, and pages of rounded panels beside it. */
+
+.dfd-shell,
+.dfd-shell *,
+.dfd-shell *::before,
+.dfd-shell *::after {
+  box-sizing: border-box;
+}
+
+.dfd-shell {
+  --dfp-rail-pad: 8px;
+  --dfp-page: var(--df-bg);
+  --dfp-rail: transparent;
+  --dfp-ink: var(--df-text);
+  --dfp-ink-muted: var(--df-text-secondary);
+  --dfp-accent: #7df58f;
+  --dfp-accent-ink: var(--df-text);
+  --dfp-row-selected: var(--df-surface-selected);
+
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--df-bg);
+  color: var(--df-text);
+  color-scheme: dark;
+}
+
+.dfd-panel {
+  display: flex;
+  flex: 0 0 220px;
+  flex-direction: column;
+  margin: 16px 0 16px 16px;
+  border: 1px solid var(--df-border);
+  border-radius: 12px;
+  background: var(--df-surface);
+}
+
+.dfd-brand {
+  display: flex;
+  flex: 0 0 60px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-block-end: 1px solid var(--df-border);
+  color: inherit;
+  text-decoration: none;
+}
+
+.dfd-brand__mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--dfp-accent);
+  color: #0c0f0d;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dfd-brand__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dfd-panel .dfp-nav {
+  flex: 1 1 auto;
+  width: auto;
+  min-height: 0;
+  padding: 8px;
+  border: 0;
+  background: none;
+}
+
+.dfd-panel .dfp-nav__section--admin {
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.dfd-panel .dfp-navrow {
+  min-height: 38px;
+  gap: 11px;
+  font-size: 13px;
+}
+
+.dfd-panel .dfp-navrow + .dfp-navrow {
+  margin-top: 4px;
+}
+
+.dfd-panel .dfp-navrow--selected::before {
+  top: 25%;
+  bottom: 25%;
+  left: 0;
+  width: 2px;
+}
+
+/* One app's screens: closer together, their words under the app's name. */
+.dfd-panel .dfd-nav--app .dfp-navrow {
+  min-height: 30px;
+}
+
+.dfd-app {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  margin-bottom: 8px;
+  padding: 4px 8px 4px 4px;
+  border-radius: 8px;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.dfd-app:hover {
+  background: var(--df-surface-hover);
+}
+
+.dfd-app > svg {
+  flex: 0 0 auto;
+}
+
+.dfd-foot {
+  flex: 0 0 auto;
+  padding-block: 8px;
+  border-top: 1px solid var(--df-border);
+  border-radius: 0 0 11px 11px;
+  background: linear-gradient(180deg, transparent, rgba(60, 140, 130, 0.18));
+}
+
+.dfd-account {
+  position: relative;
+  padding: 4px 8px 0;
+}
+
+.dfd-account__list {
+  position: absolute;
+  inset-inline: 8px;
+  bottom: calc(100% + 4px);
+  z-index: 21;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--df-border);
+  border-radius: 12px;
+  background: var(--df-surface-secondary);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.dfd-account__list .dfp-navrow[aria-checked='true'] {
+  background: var(--df-surface-selected);
+}
+
+.dfd-account__who {
+  padding: 6px 12px;
+  color: var(--df-text-secondary);
+  font-size: 12px;
+}
+
+.dfd-initials,
+.dfd-tile {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  background: #2f4a44;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.dfd-initials {
+  width: 20px;
+  height: 20px;
+  font-size: 9px;
+}
+
+.dfd-tile {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+
+.dfd-tile--1 { background: #3d3f6b; }
+.dfd-tile--2 { background: #6a4231; }
+.dfd-tile--3 { background: #5c3560; }
+.dfd-tile--app { background: var(--df-surface-selected); }
+
+.dfd-named {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dfd-named > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dfd-search {
+  padding: 12px;
+  border-block-end: 1px solid var(--df-border);
+}
+
+.dfd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+}
+
+.dfd-row > div {
+  min-width: 0;
+}
+
+.dfd-row > svg {
+  flex: 0 0 auto;
+}
+
+.dfd-row + .dfd-row {
+  border-block-start: 1px solid var(--df-border);
+}
+
+.dfd-copy {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dfd-copy code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dfd-column {
+  max-width: 800px;
+  margin-inline: auto;
+}
+
+.dfd-main .df-page {
+  max-width: none;
+  padding: 24px 16px 32px;
+}
+
+.dfd-main .df-page__title .df-text--headingXl {
+  font-size: 20px;
+}
+
+.dfd-main .df-button {
+  border-radius: 8px;
+}
+
+.dfd-main .df-table thead th {
+  background: none;
+}
+
+.dfd-main .df-table tbody tr + tr > * {
+  border-block-start: 1px solid var(--df-border);
+}
+
+.dfd-main :is(.df-table, .dfd-row) a {
+  color: inherit !important;
+}
+
+.dfd-main .df-card {
+  border-color: var(--df-border);
+  box-shadow: none;
+}
+
+.dfd-main .df-card--rounded {
+  border-radius: 12px;
+}
+
+@media (max-width: 900px) {
+  .dfd-shell {
+    flex-direction: column;
+  }
+
+  .dfd-panel {
+    flex: 0 0 auto;
+    margin: 8px 8px 0;
+  }
+
+  .dfd-brand {
+    flex-basis: 44px;
+    padding: 0 12px;
+  }
+
+  .dfd-panel .dfp-nav {
+    padding: 4px;
+  }
+
+  .dfd-panel .dfp-navrow,
+  .dfd-panel .dfd-nav--app .dfp-navrow {
+    min-height: 32px;
+  }
+
+  .dfd-panel .dfp-navrow + .dfp-navrow {
+    margin-top: 0;
+  }
+
+  .dfd-app {
+    min-height: 32px;
+    margin-bottom: 0;
+  }
+
+  .dfd-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-block: 2px;
+  }
+
+  .dfd-account {
+    padding: 4px;
+  }
+
+  .dfd-account__list {
+    inset: calc(100% + 4px) 0 auto auto;
+    width: 240px;
+    max-width: calc(100vw - 32px);
+  }
+
+  .dfd-main .df-page {
+    padding: 16px 12px 32px;
+  }
 }
 
 /* --- type scale --------------------------------------------------------------

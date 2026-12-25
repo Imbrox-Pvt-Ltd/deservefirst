@@ -68,6 +68,18 @@ export const distributionManifest: ModuleManifest = {
       icon: 'sales',
     },
     {
+      // Sales is where the work is; leads are the one kind of record it has.
+      id: 'leads',
+      label: 'Leads',
+      labelKey: 'nav.partner.leads',
+      path: partnerPaths.leads(PARTNER),
+      surface: 'partner',
+      parentId: 'sales',
+      section: 'primary',
+      position: 10,
+      permission: 'referrals.read',
+    },
+    {
       id: 'themes',
       label: 'Themes',
       labelKey: 'nav.partner.themes',
@@ -84,10 +96,10 @@ export const distributionManifest: ModuleManifest = {
       labelKey: 'nav.partner.payouts',
       path: partnerPaths.payouts(PARTNER),
       surface: 'partner',
-      // Getting paid is something the ORGANISATION does, which is the group the
-      // reference puts it in — beside Team and Settings, not beside Sales.
+      // Getting paid is something the ORGANISATION does: under it, not beside Sales.
+      parentId: 'organization',
       section: 'admin',
-      position: 10,
+      position: 20,
       permission: 'finance.read',
       icon: 'finance',
     },

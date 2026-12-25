@@ -201,7 +201,11 @@ test('the shells forward the key they are given', () => {
     'apps/web/components/DeveloperShell.tsx',
   ]) {
     const source = readFileSync(join(ROOT, file), 'utf8');
-    assert.match(source, /labelKey/, `${file} drops labelKey between the DTO and the frame`);
+    // Two of them copy through one function, which is where the key is kept.
+    const copy = /railRows\(contributed\)/.test(source)
+      ? readFileSync(join(ROOT, 'apps/web/lib/rail-rows.ts'), 'utf8')
+      : source;
+    assert.match(copy, /labelKey/, `${file} drops labelKey between the DTO and the frame`);
   }
 });
 
@@ -219,6 +223,7 @@ function chromeKeys() {
   const files = [
     'packages/ui/src/components/AdminFrame.tsx',
     'packages/ui/src/components/PartnerFrame.tsx',
+    'packages/ui/src/components/DeveloperFrame.tsx',
     'packages/ui/src/theme/color-scheme.ts',
     // The progress bar is chrome too — one word, announced rather than shown.
     'packages/ui/src/components/TopProgress.tsx',
@@ -257,6 +262,7 @@ test('the frames print no merchant-visible English literal', () => {
   for (const file of [
     'packages/ui/src/components/AdminFrame.tsx',
     'packages/ui/src/components/PartnerFrame.tsx',
+    'packages/ui/src/components/DeveloperFrame.tsx',
     'packages/ui/src/templates/SettingsScreen.tsx',
   ]) {
     const source = readFileSync(join(ROOT, file), 'utf8');
@@ -2214,7 +2220,7 @@ test('every labelKey a component declares has an entry in BOTH catalogues', () =
     'products.status.draft',
     'products.archive.action',
     'page.visibility.publish',
-    'nav.partner.stores',
+    'nav.partner.payouts',
     'nav.section.apps',
   ]) {
     assert.ok(declared.has(shared) || [...componentSources()].some((file) =>
@@ -2313,7 +2319,6 @@ test('the four finished screens ask for words both catalogues hold', () => {
   }
 
   for (const shared of [
-    'nav.section.apps',
     'nav.store.companies',
     'nav.store.menus',
     'locations.field.name',

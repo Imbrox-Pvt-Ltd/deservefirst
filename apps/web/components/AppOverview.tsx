@@ -2,16 +2,15 @@
 
 /**
  * Web · components/AppOverview.tsx
- * One app on the Dev Dashboard, and the three surfaces this platform has for it.
+ * One app on the Dev Dashboard: its screens at the left, and at the right what
+ * an author copies into their own configuration.
  *
- * A hub rather than another list. Every card here opens something real; there
- * is no fabricated "analytics" tile beside them, because a card that opens
- * nothing is the dead control R5 is about. Logs and Webhooks joined Versions,
- * Functions and API health once their screens existed — not before.
+ * Every row opens something real; there is no chart of installs beside them,
+ * because nothing counts installs yet.
  * Layer: web.
  */
 
-import { BlockStack, Box, Card, InlineGrid, Link, Page, Text, useTranslate } from '@deservefirst/ui';
+import { Badge, BlockStack, Button, Card, Icon, Layout, Link, Page, Text, toast, useTranslate } from '@deservefirst/ui';
 import { developerPaths } from '@deservefirst/contracts';
 
 import type { PartnerAppDto } from '../lib/types';
@@ -19,82 +18,65 @@ import type { PartnerAppDto } from '../lib/types';
 export interface AppOverviewProps {
   readonly orgId: string;
   readonly app: PartnerAppDto;
+  /** The modules known to be switched on; functions go with theirs. */
+  readonly modules: readonly string[];
 }
 
-export function AppOverview({ orgId, app }: AppOverviewProps) {
+export function AppOverview({ orgId, app, modules }: AppOverviewProps) {
   const t = useTranslate();
-  const destinations = [
-    {
-      label: t('app.overview.versions'),
-      href: developerPaths.appVersions(orgId, app.id),
-      hint: t('app.overview.hint.versions'),
-    },
-    {
-      label: t('app.overview.functions'),
-      href: developerPaths.appFunctionMonitoring(orgId, app.id),
-      hint: t('app.overview.hint.functions'),
-    },
-    {
-      label: t('app.overview.apiHealth'),
-      href: developerPaths.appApiHealth(orgId, app.id),
-      hint: t('app.overview.hint.apiHealth'),
-    },
-    {
-      label: t('app.overview.logs'),
-      href: developerPaths.appLogs(orgId, app.id),
-      hint: t('app.overview.hint.logs'),
-    },
-    {
-      label: t('app.overview.webhooks'),
-      href: developerPaths.appWebhookMonitoring(orgId, app.id),
-      hint: t('app.overview.hint.webhooks'),
-    },
+  const screens = [
+    { id: 'logs', url: developerPaths.appLogs(orgId, app.id) },
+    { id: 'versions', url: developerPaths.appVersions(orgId, app.id) },
+    { id: 'apiHealth', url: developerPaths.appApiHealth(orgId, app.id) },
+    { id: 'webhooks', url: developerPaths.appWebhookMonitoring(orgId, app.id) },
+    ...(modules.includes('functions')
+      ? [{ id: 'functions', url: developerPaths.appFunctionMonitoring(orgId, app.id) }]
+      : []),
   ];
+  const copy = () =>
+    navigator.clipboard.writeText(app.clientId).then(
+      () => toast(t('app.credentials.copied')),
+      () => toast(t('files.copy.refused')),
+    );
 
   return (
-    <Page title={app.name} subtitle={t('page.apps.sub')} backAction={{ content: 'Apps', url: developerPaths.apps(orgId) }}>
-      <BlockStack gap="500">
-        <Card>
-          <BlockStack gap="200">
-            <Text as="h2" variant="headingSm">
-              Client ID
-            </Text>
-            {/* The identifier an author pastes into their own configuration —
-                the single most-copied string on this screen. */}
-            <Text as="p" breakWord>
-              {app.clientId}
-            </Text>
-            <Text as="p" tone="subdued" variant="bodySm">
-              Its secret is shown once, when the app is created. This platform does not
-              keep a copy it could show you again.
-            </Text>
-          </BlockStack>
-        </Card>
-
-        <BlockStack gap="300">
-          <Text as="h2" variant="headingMd">
-            Where to go next
-          </Text>
-          <InlineGrid columns={{ xs: 1, sm: 3 }} gap="400">
-            {destinations.map((destination) => (
-              <Card key={destination.label}>
-                <BlockStack gap="100">
-                  <Text as="h3" variant="headingSm">
-                    <Link url={destination.href} removeUnderline>
-                      {destination.label}
-                    </Link>
-                  </Text>
-                  <Box>
-                    <Text as="p" tone="subdued" variant="bodySm">
-                      {destination.hint}
-                    </Text>
-                  </Box>
-                </BlockStack>
-              </Card>
-            ))}
-          </InlineGrid>
-        </BlockStack>
-      </BlockStack>
+    <Page
+      fullWidth
+      title={app.name}
+      titleMetadata={
+        <Badge tone={app.status === 'published' ? 'success' : undefined}>{t(`apps.status.${app.status}`)}</Badge>
+      }
+    >
+      <Layout>
+        <Layout.Section>
+          <Card padding="0">
+            <div className="dfd-rows">
+              {screens.map(({ id, url }) => (
+                <div className="dfd-row" key={id}>
+                  <div>
+                    <Text as="h2" variant="headingSm"><Link url={url} removeUnderline>{t(`app.overview.${id}`)}</Link></Text>
+                    <Text as="p" tone="subdued" variant="bodySm">{t(`app.overview.hint.${id}`)}</Text>
+                  </div>
+                  <Icon name="chevron-right" size={16} />
+                </div>
+              ))}
+            </div>
+          </Card>
+        </Layout.Section>
+        <Layout.Section variant="oneThird">
+          <Card>
+            <BlockStack gap="300">
+              <Text as="h2" variant="headingSm">{t('app.credentials.title')}</Text>
+              <Text as="h3" tone="subdued">{t('app.credentials.id')}</Text>
+              <div className="dfd-copy">
+                <code>{app.clientId}</code>
+                <Button icon="duplicate" accessibilityLabel={t('app.credentials.copy')} onClick={copy} />
+              </div>
+              <Text as="p" tone="subdued" variant="bodySm">{t('app.credentials.secret')}</Text>
+            </BlockStack>
+          </Card>
+        </Layout.Section>
+      </Layout>
     </Page>
   );
 }

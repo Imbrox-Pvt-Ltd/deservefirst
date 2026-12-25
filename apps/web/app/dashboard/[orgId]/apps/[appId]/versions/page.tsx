@@ -34,7 +34,7 @@ export default adminScreen('/dashboard/:orgId/apps/:appId/versions', keepOpen(as
 
     return (
       <AppVersions
-        backUrl={developerPaths.apps(orgId)}
+        backUrl={developerPaths.app(orgId, appId)}
         partnerId={orgId}
         appId={appId}
         appName={app.name}

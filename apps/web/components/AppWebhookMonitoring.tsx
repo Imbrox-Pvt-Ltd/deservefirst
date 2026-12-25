@@ -62,7 +62,7 @@ export function AppWebhookMonitoring({
     <Page
       title={t('error.page.webhooks')}
       subtitle={t('page.app.webhooks.sub', { name: monitoring.appName })}
-      backAction={{ content: 'App', url: backUrl }}
+      backAction={{ content: monitoring.appName, url: backUrl }}
       fullWidth
     >
       <BlockStack gap="500">

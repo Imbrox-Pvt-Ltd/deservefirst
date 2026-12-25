@@ -13,7 +13,7 @@
  * Layer: web.
  */
 
-import { Badge, BlockStack, Card, IndexFilters, IndexTable, Link, Page, Text, useTranslate } from '@deservefirst/ui';
+import { Badge, BlockStack, Card, EmptyState, IndexFilters, IndexTable, Link, Page, Text, useTranslate } from '@deservefirst/ui';
 import { developerPaths } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
 
@@ -49,11 +49,12 @@ export function CatalogList({ orgId, catalogs, status, canManage }: CatalogListP
 
   return (
     <Page
+      fullWidth
       title={t('nav.developer.catalogs')}
       subtitle={t('page.catalogs.sub')}
       primaryAction={
         canManage
-          ? { content: 'Create catalog', url: developerPaths.catalogNew(orgId) }
+          ? { content: t('catalogs.create'), url: developerPaths.catalogNew(orgId) }
           : undefined
       }
     >
@@ -77,22 +78,16 @@ export function CatalogList({ orgId, catalogs, status, canManage }: CatalogListP
         />
 
         {catalogs.length === 0 ? (
-          <Card>
-            <BlockStack gap="200">
-              <Text as="h2" variant="headingMd">
-                {status === 'all' ? 'No catalogs yet' : `No ${status} catalogs`}
-              </Text>
-              <Text as="p" tone="subdued">
-                {status === 'all'
-                  ? 'A catalog is a set of products you package for the merchants you work with — built once, offered to as many of them as you like.'
-                  : 'Nothing is in this state. The other tabs may have what you are looking for.'}
-              </Text>
-            </BlockStack>
+          <Card padding="0">
+            <EmptyState
+              heading={t(status === 'all' ? 'catalogs.none' : 'catalogs.none.status')}
+              description={t(status === 'all' ? 'catalogs.none.body' : 'catalogs.none.status.body')}
+            />
           </Card>
         ) : (
           <Card padding="0">
             <IndexTable
-              resourceName={{ singular: 'catalog', plural: 'catalogs' }}
+              resourceName={{ singular: t('catalogs.list.one'), plural: t('catalogs.list.many') }}
               itemCount={catalogs.length}
               headings={[
                 { title: t('catalog.field.name') },

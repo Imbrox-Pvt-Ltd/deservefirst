@@ -829,6 +829,7 @@ export const partnerNavDestinations = {
         // this rule checking a rail nobody renders.
         section: entry.section === 'admin' ? 'admin' : 'primary',
         position: entry.position,
+        parentId: entry.parentId,
         item: {
           id: entry.id,
           label: entry.label,
@@ -842,7 +843,9 @@ export const partnerNavDestinations = {
       new Set([
         ...contributed.map(({ entry }) => entry.permission),
         ...(typeof nav.corePartnerNavigation === 'function'
-          ? nav.corePartnerNavigation(ID).flatMap((s) => s.items.map((i) => i.permission))
+          ? nav.corePartnerNavigation(ID).flatMap((s) =>
+              s.items.flatMap((i) => [i, ...(i.children ?? [])]).map((i) => i.permission),
+            )
           : []),
       ]),
     );

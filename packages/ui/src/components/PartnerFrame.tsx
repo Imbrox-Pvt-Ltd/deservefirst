@@ -9,14 +9,13 @@
  * genuinely are two shells. The store admin is a dark full-width bar with the
  * search inside it, a store switcher, and a settings gear pinned to the bottom
  * of the rail. The partner dashboard is white on grey: wordmark over the rail,
- * centred search, a bell and an account block at the right, and a rail split
- * into an unlabelled primary group and an "Admin" group holding the things you
- * do to the organisation itself. Bending one component into both would mean a
+ * centred search, an account block at the right, and a rail with the work at
+ * the top and the organisation and the Dev Dashboard at its foot. Bending one component into both would mean a
  * `variant` prop threaded through every line of chrome, and the first person to
  * change the store bar would silently change the partner bar too.
  *
  * The measurements are taken from the reference capture rather than guessed:
- * 56px bar, 240px rail, 28px rows inset 8px, a 4px selected accent flush with
+ * 56px bar, 240px rail, 28px rows inset 8px, a 3px selected accent flush with
  * the rail's outer edge. Those numbers are what "matches at a glance" is made
  * of — a 32px row in a 240px rail is a different product.
  *
@@ -29,12 +28,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { CONTENT_ID, SkipLink } from './SkipLink';
 import { Icon, isIconName } from './icons';
-import { navSectionTitleId } from './rail-sections';
+import { appLink } from './app-link';
 import { StreamedContent } from './StreamedContent';
 import { WindowPlaceContext } from './window-title';
 import { ToastHost } from '../kit/Toast';
 import { useTranslate } from '../i18n/provider';
-import type { NavSection } from '../navigation';
+import type { NavItem, NavSection } from '../navigation';
 import {
   COLOR_SCHEME_LABEL_KEYS,
   COLOR_SCHEME_PREFERENCES,
@@ -83,7 +82,7 @@ export interface PartnerFrameProps {
 }
 
 /** Two letters, as the reference renders the account avatar. */
-function initialsOf(name: string): string {
+export function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '?';
   if (words.length === 1) return words[0]!.slice(0, 2).toUpperCase();
@@ -92,6 +91,64 @@ function initialsOf(name: string): string {
     .join('')
     .toUpperCase()
     .slice(0, 2);
+}
+
+interface RailRowsProps {
+  readonly sections: readonly NavSection[];
+  readonly pathname: string;
+  /** Prefixes every address in the shell, so it is lit on itself alone. */
+  readonly root: string;
+  /** Hairline icons, for the developer's panel. */
+  readonly outline?: boolean;
+  readonly onNavigate: (path: string) => void;
+}
+
+/**
+ * The rows of a rail, for the partner's frame and the developer's.
+ *
+ * One row is lit: the one whose address is nearest to the open one, so a page
+ * under a row keeps that row. A row shows what is under it while one of them is
+ * open, and always when its own screen is in the other shell: there is no
+ * moment at which its rows would come up by themselves.
+ */
+export function RailRows({ sections, pathname, root, outline = false, onNavigate }: RailRowsProps) {
+  const t = useTranslate();
+  const lit = sections
+    .flatMap((section) => section.items.flatMap((item) => [item, ...(item.children ?? [])]))
+    .map((item) => stripQuery(item.path))
+    .filter((path) => pathname === path || (path !== root && pathname.startsWith(`${path}/`)))
+    .sort((a, b) => b.length - a.length)[0];
+  const row = (item: Omit<NavItem, 'children'>, selected: boolean, kind = '') => (
+    <a
+      key={item.id}
+      className={`dfp-navrow${kind}${selected ? ' dfp-navrow--selected' : ''}`}
+      aria-current={selected ? 'page' : undefined}
+      {...appLink(item.path, () => onNavigate(item.path))}
+    >
+      <span className="dfp-navrow__icon" aria-hidden="true">
+        {!kind.includes('--child') && isIconName(item.icon) ? <Icon name={item.icon} size={20} outline={outline} /> : null}
+      </span>
+      <span className="dfp-navrow__label">{item.labelKey ? t(item.labelKey) : item.label}</span>
+    </a>
+  );
+
+  return sections.map((section) => (
+    <div className={`dfp-nav__section dfp-nav__section--${section.id}`} key={section.id}>
+      {section.items.map((item) => {
+        const under = item.children ?? [];
+        const inside = under.some((child) => stripQuery(child.path) === lit);
+        const own = stripQuery(item.path) === lit;
+        const elsewhere = !item.path.startsWith(root);
+        if (under.length === 0 || !(inside || own || elsewhere)) return row(item, own);
+        return (
+          <div className="dfp-nav__group" key={item.id}>
+            {row(item, own && !inside, inside ? ' dfp-navrow--open' : '')}
+            {under.map((child) => row(child, stripQuery(child.path) === lit, ' dfp-navrow--child'))}
+          </div>
+        );
+      })}
+    </div>
+  ));
 }
 
 /** Nav paths may carry a default query; match on the path. */
@@ -149,13 +206,13 @@ export function PartnerFrame({
         {/* Sized to the rail so the wordmark and the rail share an edge, which
             is what makes the bar read as one frame rather than two strips. */}
         <div className="dfp-topbar__brand">
-          <button type="button" className="dfp-brand" onClick={() => onNavigate(`/partners/${organisation.id}`)}>
+          <a className="dfp-brand" {...appLink(root, () => onNavigate(root))}>
             <span className="dfp-brand__mark" aria-hidden="true">
               {brandName.slice(0, 1).toUpperCase()}
             </span>
             <span className="dfp-brand__name">{brandName}</span>
             <span className="dfp-brand__suffix">{t('partner.list.partner.plural')}</span>
-          </button>
+          </a>
         </div>
 
         <div className="dfp-topbar__center">
@@ -169,7 +226,7 @@ export function PartnerFrame({
               }}
             >
               <span className="dfp-search__icon" aria-hidden="true">
-                <Icon name="search" size={16} />
+                <Icon name="search" size={20} />
               </span>
               <input
                 ref={searchRef}
@@ -288,66 +345,7 @@ export function PartnerFrame({
 
       <div className="dfp-body">
         <nav className="dfp-nav" aria-label={t('chrome.navPartner')}>
-          {sections.map((section) => (
-            /** A named section is a group, named by its heading — see `AdminFrame` (**B82-016**). */
-            <div
-              className="dfp-nav__section"
-              key={section.id}
-              {...(section.label
-                ? { role: 'group', 'aria-labelledby': navSectionTitleId(section.id) }
-                : {})}
-            >
-              {section.label ? (
-                /**
-                 * A heading, not a styled div (**B82-016**).
-                 *
-                 * This frame never drew the heading as a dead button — that was
-                 * `AdminFrame`'s half of the bug — but a `<div>` is not much
-                 * better: it named the group to a sighted reader and to nobody
-                 * else. As a heading with an id the section points at, it names
-                 * the group to both, and the two rails now agree on one shape.
-                 */
-                <h2 className="dfp-nav__title" id={navSectionTitleId(section.id)}>
-                  {section.labelKey ? t(section.labelKey) : section.label}
-                </h2>
-              ) : null}
-              {section.items.map((item) => {
-                const path = stripQuery(item.path);
-                /**
-                 * Selected on the row's own path AND on anything beneath it.
-                 *
-                 * An exact match meant every app detail page — versions,
-                 * functions, API health — rendered with nothing selected, so
-                 * three clicks into a build surface the rail stopped saying
-                 * where you were.
-                 *
-                 * The root is excluded from the prefix test because it prefixes
-                 * every path in the shell: Overview would otherwise be lit on
-                 * every screen, which is the same bug the store admin's `Home`
-                 * has a guard for.
-                 */
-                const isRoot = path === root;
-                const selected =
-                  pathname === path || (!isRoot && pathname.startsWith(`${path}/`));
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`dfp-navrow${selected ? ' dfp-navrow--selected' : ''}`}
-                    aria-current={selected ? 'page' : undefined}
-                    onClick={() => onNavigate(item.path)}
-                  >
-                    <span className="dfp-navrow__icon" aria-hidden="true">
-                      {isIconName(item.icon) ? <Icon name={item.icon} size={18} outline /> : null}
-                    </span>
-                    <span className="dfp-navrow__label">
-                      {item.labelKey ? t(item.labelKey) : item.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+          <RailRows sections={sections} pathname={pathname} root={root} onNavigate={onNavigate} />
         </nav>
 
         <main className="dfp-main" id={CONTENT_ID} tabIndex={-1}>

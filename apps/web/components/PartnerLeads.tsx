@@ -16,7 +16,7 @@
  * Layer: web.
  */
 
-import { BlockStack, Box, Card, EmptyState, InlineStack, Page, Tag, Text, useTranslate } from '@deservefirst/ui';
+import { BlockStack, Card, EmptyState, Icon, Page, Text, useTranslate, type IconName } from '@deservefirst/ui';
 import { PARTNER_LEAD_KINDS, type PartnerLeadKind } from '@deservefirst/contracts';
 
 /** The catalogue key of each kind; the contract carries the identifier only. */
@@ -26,6 +26,8 @@ const LEAD_KIND_LABELS: Record<PartnerLeadKind, string> = {
   b2b: 'partner.leads.kind.b2b',
 };
 
+const LEAD_KIND_ICONS: Record<PartnerLeadKind, IconName> = { plus: 'organization', pos: 'store', b2b: 'team' };
+
 export interface PartnerLeadsProps {
   readonly partnerId: string;
 }
@@ -34,36 +36,28 @@ export function PartnerLeads(_props: PartnerLeadsProps) {
   const t = useTranslate();
 
   return (
-    <Page
-      title={t('nav.partner.sales')}
-      subtitle={t('page.partnerLeads.sub')}
-    >
-      <BlockStack gap="400">
-        <Card padding="0">
+    <Page title={t('nav.partner.leads')} subtitle={t('page.partnerLeads.sub')}>
+      <BlockStack gap="600">
+        <Card>
+          <BlockStack gap="400">
+            <Text as="h2" variant="headingMd">{t('partner.leads.kinds')}</Text>
+            {PARTNER_LEAD_KINDS.map((kind) => (
+              <div className="dfp-lead" key={kind}>
+                <Icon name={LEAD_KIND_ICONS[kind]} size={20} />
+                <Text as="h3" variant="headingMd">{t(LEAD_KIND_LABELS[kind])}</Text>
+              </div>
+            ))}
+            <Text as="p" tone="subdued">{t('partner.leads.kinds.body')}</Text>
+          </BlockStack>
+        </Card>
+
+        <Card padding="0" title={t('partner.leads.submitted')}>
           <EmptyState
             art="inbox"
             heading={t('partner.leads.empty')}
             description={t('partner.leads.empty.body')}
             detail={t('partner.leads.empty.detail')}
           />
-        </Card>
-
-        <Card>
-          <Box padding="200">
-            <BlockStack gap="300" inlineAlign="start">
-              <Text as="h3" variant="headingSm">
-                {t('partner.leads.kinds')}
-              </Text>
-              <InlineStack gap="200" wrap>
-                {PARTNER_LEAD_KINDS.map((kind) => (
-                  <Tag key={kind}>{t(LEAD_KIND_LABELS[kind])}</Tag>
-                ))}
-              </InlineStack>
-              <Text as="p" tone="subdued">
-                {t('partner.leads.kinds.body')}
-              </Text>
-            </BlockStack>
-          </Box>
         </Card>
       </BlockStack>
     </Page>

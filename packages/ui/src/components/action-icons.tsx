@@ -10,12 +10,13 @@
 import type { ReactElement } from 'react';
 
 export type ActionIconName =
-  | 'arrow-left' | 'arrow-up' | 'arrow-down' | 'chevron-left' | 'chevron-up' | 'chevron-down' | 'chevron-select' | 'more' | 'close' | 'check'
+  | 'code' | 'arrow-left' | 'arrow-up' | 'arrow-down' | 'chevron-left' | 'chevron-up' | 'chevron-down' | 'chevron-select' | 'more' | 'close' | 'check'
   | 'edit' | 'delete' | 'duplicate' | 'link' | 'download' | 'upload' | 'replace' | 'external' | 'refresh'
   | 'drag' | 'pin' | 'pin-filled' | 'calendar' | 'filter' | 'sort' | 'plus' | 'menu' | 'sidebar'
   | 'info' | 'warning' | 'error' | 'success' | 'message' | 'image' | 'folder' | 'user' | 'clock' | 'hide';
 
 export const ACTIONS: Record<ActionIconName, ReactElement> = {
+  code: <path d="m6.6 6-4 4 4 4M13.4 6l4 4-4 4M11.4 4.4 8.6 15.6" />,
   'arrow-left': <path d="M16 10H4.5M9 5l-5 5 5 5" />,
   'arrow-up': <path d="M10 16V4.5M5 9l5-5 5 5" />,
   'arrow-down': <path d="M10 4v11.5M5 11l5 5 5-5" />,

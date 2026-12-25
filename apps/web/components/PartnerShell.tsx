@@ -28,9 +28,10 @@ import { useMemo, type ReactNode } from 'react';
 
 import { branding } from '@deservefirst/config';
 import { partnerPaths } from '@deservefirst/contracts';
-import { PartnerFrame, composePartnerNavigation, type ContributedNavItem } from '@deservefirst/ui';
+import { PartnerFrame, composePartnerNavigation } from '@deservefirst/ui';
 
 import { leaveAccount } from '../lib/leave-account';
+import { railRows } from '../lib/rail-rows';
 import type { NavigationDto } from '../lib/types';
 import { UnsavedGuardProvider, useGuardedPush } from './platform/UnsavedGuard';
 
@@ -72,30 +73,7 @@ function Shell({
   // frame carries it; the gate that matters is the service, which checks the
   // acting user's seat on every call.
   const sections = useMemo(
-    () =>
-      composePartnerNavigation(
-        partnerId,
-        contributed.map(
-          (item): ContributedNavItem => ({
-            // `surface` is what separated these from a store's entries; the
-            // section is which GROUP of the partner rail they land in, and a
-            // module gets to say — Payouts belongs beside Team, not Sales.
-            section: item.section === 'admin' ? 'admin' : 'primary',
-            position: item.position,
-            item: {
-              id: item.id,
-              label: item.label,
-              // Same passthrough as the store shell — three rails, one rule
-              // (**B70-004**).
-              ...(item.labelKey === undefined ? {} : { labelKey: item.labelKey }),
-              path: item.path,
-              permission: item.permission,
-              icon: item.icon,
-            },
-          }),
-        ),
-        new Set(permissions),
-      ),
+    () => composePartnerNavigation(partnerId, railRows(contributed), new Set(permissions)),
     [partnerId, contributed, permissions],
   );
 

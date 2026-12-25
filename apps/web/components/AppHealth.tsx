@@ -44,8 +44,9 @@ export function AppHealth({
 
   return (
     <Page
-      title={t('page.app.apiHealth.titled', { name: appName })}
-      backAction={{ content: t('nav.section.apps'), url: backUrl }}
+      fullWidth
+      title={t('app.overview.apiHealth')}
+      backAction={{ content: appName, url: backUrl }}
     >
       <BlockStack gap="400">
         {health.headline ? (

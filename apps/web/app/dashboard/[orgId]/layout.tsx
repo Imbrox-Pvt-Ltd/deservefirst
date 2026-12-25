@@ -22,7 +22,8 @@ import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { apiFetch, isUnauthenticated } from '../../../lib/api';
 import { DeveloperShell } from '../../../components/DeveloperShell';
 import { keepOpen } from '../../../lib/keep-open';
-import type { NavigationDto, PartnerSummaryDto } from '../../../lib/types';
+import { partnerModules } from '../../../lib/shell-modules';
+import type { NavigationDto, PartnerAppDto, PartnerSummaryDto } from '../../../lib/types';
 
 export default keepOpen(async function DeveloperLayout({
   children,
@@ -80,11 +81,24 @@ export default keepOpen(async function DeveloperLayout({
     // A missing second line on the bar is not worth a failure.
   }
 
+  /** Which modules are on, and the names of the apps: refused while apps are switched off. */
+  const [modules, apps] = await Promise.all([
+    partnerModules(orgId),
+    apiFetch<PartnerAppDto[]>(`/partners/${encodeURIComponent(orgId)}/apps`).then(
+      ({ data }) => data.map(({ id, name }) => ({ id, name })),
+      () => [],
+    ),
+  ]);
+
   return (
     <DeveloperShell
       orgId={orgId}
       orgName={active.name}
-      contributed={contributed}
+      organisations={partners.map(({ id, name }) => ({ id, name }))}
+      apps={apps}
+      modules={modules.on}
+      // The rail is answered for the session's store; this area belongs to none.
+      contributed={contributed.filter(({ moduleId }) => !modules.off.includes(moduleId))}
       // The grants the server issued for this seat, so a row this person
       // cannot open is never drawn.
       permissions={active.permissions ?? []}

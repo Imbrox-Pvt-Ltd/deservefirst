@@ -865,10 +865,7 @@ export const FR: Catalogue = {
   // Aucune de ces deux phrases ne s’accorde avec la personne invitée.
   'invitation.sub.choosePassword': 'Choisissez un mot de passe, puis connectez-vous avec celui-ci.',
   'invitation.sub.accept': 'Acceptez l’invitation pour obtenir l’accès.',
-  'page.app.apiHealth.titled': '{name} — Santé de l’API',
   // Même forme que `apiHealth.titled` ci-dessus (**B82-015**).
-  'page.app.functions.titled': '{name} — Fonctions',
-  'page.app.versions.titled': '{name} — Versions',
   // L’infinitif, comme « Choisir une boutique » et « Créer un catalogue ».
   'page.app.updateAccess': 'Mettre à jour les accès',
   'page.app.install': 'Installer l’application',
@@ -1001,18 +998,13 @@ export const FR: Catalogue = {
    * aucun exemple de données du marchand n’est traduit (**B67-003**).
    */
   'page.security.sub': 'Comment vous vous connectez à votre compte.',
-  'page.apps.sub': 'Ce qu’est cette application, et ce qu’elle fait',
   'page.catalogs.sub':
     'Ensembles de produits que cette organisation propose aux marchands avec qui elle travaille',
   'page.partnerCatalogs.sub':
     'Ensembles de produits que les agences avec qui vous travaillez ont publiés dans cette boutique',
-  'page.developerStores.sub':
-    'Les boutiques que vous créez pour développer et tester',
   'page.developerMailbox.sub':
     'Messages que le transport local a capturés au lieu de les envoyer. Les plus récents d’abord.',
   'page.partnerLeads.sub': 'Marchands que vous avez recommandés, et ce qu’il en est advenu',
-  'page.partnerOverview.sub':
-    'Vos boutiques, et ce que vous pouvez ouvrir d’ici',
   'page.storePicker.sub': 'Les boutiques que vous pouvez ouvrir',
   'auth.emailConfirmed.sub': 'Merci — nous savons comment vous joindre.',
   'auth.resetPassword.sub': 'Nous vous enverrons un lien par e-mail pour en choisir un nouveau.',
@@ -1239,20 +1231,18 @@ export const FR: Catalogue = {
   'nav.store.urlRedirects': 'Redirections d’URL',
   'nav.section.salesChannels': 'Canaux de vente',
   'nav.section.apps': 'Applications',
-  'nav.section.admin': 'Administration',
   'nav.partner.overview': 'Accueil',
-  'nav.partner.stores': 'Boutiques',
   'nav.partner.apps': 'Distribution d’applications',
   'nav.partner.appAds': 'Publicités d’applications',
   'nav.partner.sales': 'Ventes',
   'nav.partner.themes': 'Thèmes',
   'nav.partner.payouts': 'Versements',
-  'nav.partner.team': 'Équipe',
-  'nav.partner.settings': 'Paramètres',
+  'nav.partner.team': 'Utilisateurs',
+  'nav.partner.settings': 'Organisation',
   'nav.developer.stores': 'Boutiques',
   'nav.developer.apps': 'Applications',
   'nav.developer.catalogs': 'Catalogues',
-  'nav.developer.partnerOrganization': 'Organisation partenaire',
+  'nav.developer.partnerOrganization': 'Espace partenaire',
   'nav.settings.general': 'Général',
   'nav.settings.plan': 'Forfait',
   'nav.settings.billing': 'Facturation',
@@ -1321,8 +1311,6 @@ export const FR: Catalogue = {
   'organization.invitations.title': 'Invitations',
   'organization.invitations.send': 'Envoyer l’invitation',
   'organization.invitations.email': 'Adresse e-mail',
-  'organization.missing.title':
-    'Politique de sécurité',
   'organization.save': 'Enregistrer',
   'organization.counts.stores.many': '{count} boutiques',
   'organization.counts.people.one': '1 personne',
@@ -1438,7 +1426,6 @@ export const FR: Catalogue = {
   'ads.title': 'Publicités d’applications',
   'ads.subtitle': 'Demandez à la plateforme de promouvoir une de vos applications',
   'ads.failed': 'Cela n’a pas fonctionné',
-  'ads.how.title': 'Comment cela fonctionne aujourd’hui',
   'ads.how.body':
     'Les emplacements ne sont ni vendus ni facturés pour l’instant, et rien n’est diffusé — il n’y a ni impressions ni dépenses à vous montrer, et cette page n’en inventera pas. Une demande indique à la plateforme ce que vous souhaitez ; quelqu’un y répond ici.',
   'ads.list.title': 'Vos demandes',
@@ -2041,9 +2028,7 @@ export const FR: Catalogue = {
   'product.seo.save': 'Enregistrer la fiche de recherche',
   'product.seo.saved': 'Fiche de recherche enregistrée',
   'product.seo.failed': 'Impossible d’enregistrer la fiche de recherche.',
-  'partnerStores.empty.title': 'Aucune boutique cliente',
   'partnerStores.empty.title.own': 'Vous n’avez pas encore de boutique',
-  'partnerStores.builtByYou': 'Vous avez créé cette boutique',
   'partnerStores.open': 'Ouvrir',
   'partnerStores.dev.title': 'Créer une boutique de développement',
   'partnerStores.dev.body':
@@ -2066,12 +2051,7 @@ export const FR: Catalogue = {
   'partnerApps.empty.title': 'Aucune application',
   'partnerApps.empty.body':
     'Une application est un logiciel que vous écrivez et que les marchands installent dans leur boutique.',
-  'partnerApps.health': 'Santé de l’API',
-  'partnerApps.versions': 'Versions',
-  'partnerApps.functions': 'Fonctions',
   'partnerApps.publish': 'Publier',
-  'partnerApps.register.title': 'Enregistrer une application',
-  'partnerApps.register.action': 'Enregistrer',
   'partnerApps.register.scopes': 'Ce qu’elle demande aux marchands',
   'partnerApps.failed': 'Impossible d’enregistrer',
   'partnerApps.secret.title': 'Copiez la clé secrète maintenant',
@@ -2898,7 +2878,7 @@ export const FR: Catalogue = {
     'En ajouter un relève d’un administrateur, et non de cette page — c’est pourquoi elle ne le propose pas.',
 
   // Partenaire — Équipe
-  'team.title': 'Équipe',
+  'team.title': 'Utilisateurs',
   'team.failed': 'Impossible de réaliser cette action',
   'team.column.person': 'Personne',
   'team.column.role': 'Rôle',
@@ -3203,8 +3183,6 @@ export const FR: Catalogue = {
   'organization.invitations.invitedBy': 'invitation envoyée par {name}',
 
   // Organisation — ce qui n’existe pas encore
-  'organization.missing.body':
-    'La durée des sessions, la double authentification obligatoire et les règles d’adresses IP ne peuvent pas encore être définies pour une organisation.',
 
   // Organisation — rôles
   'organization.roles.description':
@@ -3534,8 +3512,6 @@ export const FR: Catalogue = {
   'catalogs.views.draft': 'Brouillons',
   'catalogs.views.published': 'Publiés',
   'catalogs.views.archived': 'Archivés',
-  'developer.stores.tab.dev': 'Dév.',
-  'developer.stores.tab.collaborations': 'Collaborations',
   'partner.overview.built': 'Boutiques que vous avez créées',
   'partner.overview.apps': 'Applications',
   'app.overview.versions': 'Versions',
@@ -3583,13 +3559,7 @@ export const FR: Catalogue = {
     'Les sujets demandés par cette application, et si nous l’avons jointe.',
   'partner.overview.hint.built':
     'Vous pouvez y travailler sans rien demander',
-  'partner.overview.hint.stores':
-    'Les boutiques que vous créez pour développer et tester.',
-  'partner.overview.hint.sales': 'Les marchands que vous avez recommandés, et ce qu’il en est advenu.',
   'partner.overview.hint.apps': 'Les applications que cette organisation publie.',
-  'partner.overview.hint.themes': 'Les thèmes que vous proposez aux marchands.',
-  'partner.overview.hint.payouts': 'Les gains issus des recommandations, et comment ils sont versés.',
-  'partner.overview.hint.settings': 'L’organisation, ses membres et l’accès à l’API.',
   'company.hold': 'Mettre en attente',
   'company.resume': 'Reprendre les échanges',
   'company.close': 'Fermer le compte',
@@ -5315,7 +5285,6 @@ export const FR: Catalogue = {
   'partner.picker.role.owner': 'Ce compte est à vous',
   'partner.picker.role.admin': 'Vous êtes administrateur',
   'partner.picker.role.member': 'Vous êtes membre',
-  'partner.overview.next': 'Et maintenant ?',
   'partnerStores.gone': 'Cette boutique n’existe plus',
   'partnerStores.status.pending': 'En attente du propriétaire',
   'partnerStores.status.active': 'Actif',
@@ -5326,8 +5295,6 @@ export const FR: Catalogue = {
   'partnerStores.reach.one': '1 autorisation',
   'partnerStores.reach.many': '{count} autorisations',
   'developer.stores.empty.dev': 'Créez-en une pour développer et tester.',
-  'developer.stores.empty.collaborations':
-    'Les boutiques des clients avec qui vous travaillez apparaissent ici.',
   'partner.search.help':
     'Saisissez au moins {min} caractères. La recherche porte sur les boutiques où vous travaillez, les applications que vous publiez et les catalogues que vous proposez.',
   'partner.search.none': 'Aucun résultat pour « {term} »',
@@ -5340,7 +5307,6 @@ export const FR: Catalogue = {
   'partner.search.more': 'Continuez à saisir',
   'partnerApps.secret.body':
     'C’est la seule fois où il est affiché. Si vous le perdez, enregistrez à nouveau l’application.',
-  'partnerApps.asks': 'Demande : {scopes}',
   'partnerApps.asksNothing': 'Ne demande rien',
   'partner.leads.empty': 'Aucune recommandation',
   'partner.leads.empty.body':
@@ -5438,4 +5404,73 @@ export const FR: Catalogue = {
     'Vous ne pouvez pas ouvrir {stores} pour le moment. {email} peut rétablir votre accès.',
   'access.paused.owner':
     'Vous ne pouvez pas ouvrir {stores} pour le moment. Son propriétaire peut rétablir votre accès.',
+
+  // The partner dashboard, the Dev dashboard and the organization.
+  'nav.partner.organization': 'Organisation',
+  'nav.partner.devDashboard': 'Espace développeur',
+  'nav.partner.leads': 'Recommandations',
+  'nav.developer.organizationSettings': 'Paramètres de l’organisation',
+  'nav.developer.app.overview': 'Vue d’ensemble',
+  'chrome.navDeveloper': 'Espace développeur',
+  'chrome.navOrganization': 'Organisation',
+  'partner.list.app': 'application',
+  'partner.list.app.plural': 'applications',
+  'partner.overview.tools.title': 'Créez dans l’espace développeur',
+  'partner.overview.tools.body': 'Vos boutiques et ce que vous créez pour les marchands s’y gèrent :',
+  'partner.overview.tool.stores': 'Gérer les boutiques',
+  'partner.overview.tool.apps': 'Gérer les applications',
+  'partner.overview.tool.settings': 'Paramètres de l’organisation',
+  'partner.overview.business': 'Aperçu de l’activité',
+  'partner.overview.leads': 'Recommandations récentes',
+  'partner.leads.submitted': 'Recommandations envoyées',
+  'partnerStores.create': 'Créer une boutique',
+  'partnerStores.search': 'Rechercher des boutiques',
+  'partnerStores.column.type': 'Type',
+  'partnerStores.type.dev': 'Développement',
+  'partnerStores.type.client': 'Client',
+  'partnerStores.open.named': 'Ouvrir {name}',
+  'partnerApps.create': 'Créer une application',
+  'partnerApps.search': 'Rechercher des applications',
+  'partnerApps.column.status': 'Statut',
+  'partnerApps.column.asks': 'Demande',
+  'developer.search.none': 'Aucun résultat',
+  'developer.search.none.body': 'Essayez un autre mot.',
+  'developer.app.back': 'Toutes les applications',
+  'app.credentials.title': 'Identifiants',
+  'app.credentials.id': 'Identifiant client',
+  'app.credentials.copy': 'Copier l’identifiant client',
+  'app.credentials.copied': 'Identifiant client copié',
+  'app.credentials.secret': 'La clé secrète a été affichée une seule fois, à la création de l’application.',
+  'app.versions.live': 'Toute nouvelle installation reçoit {name}. Les marchands sur une version antérieure y restent jusqu’à ce qu’une version plus étendue leur demande à nouveau leur accord.',
+  'app.versions.none': 'Les marchands installent l’application avec les autorisations de son enregistrement. Publiez une version pour fixer ce qu’ils acceptent.',
+  'app.versions.draft': 'Brouillon',
+  'app.versions.scopes': 'Accès à l’API',
+  'app.versions.scopes.count': '{chosen} sur {all}',
+  'app.versions.scopes.none': 'Ne demande rien',
+  'app.versions.release': 'Publier cette version',
+  'app.versions.start': 'Commencer une nouvelle version',
+  'app.versions.start.from': 'Elle commence comme une copie de {name} : vous ne changez que ce qui a bougé.',
+  'app.versions.start.first': 'Elle commence avec les réglages de l’enregistrement : vous ne changez que ce qui a bougé.',
+  'app.versions.create': 'Créer un brouillon',
+  'app.versions.released': 'Publiées',
+  'app.versions.released.none': 'Aucune version publiée',
+  'app.versions.current': 'Actuelle',
+  'organization.rename': 'Renommer',
+  'organization.entities.new': 'Entité',
+  'organization.entities.none': 'Aucune entité juridique',
+  'organization.entities.active': 'Active',
+  'organization.column.entity': 'Entité',
+  'organization.column.store': 'Boutique',
+  'organization.column.status': 'Statut',
+  'organization.column.type': 'Type',
+  'organization.list.entity': 'entité juridique',
+  'organization.list.entity.plural': 'entités juridiques',
+  'organization.stores.create': 'Créer une boutique',
+  'catalogs.create': 'Créer un catalogue',
+  'catalogs.none': 'Aucun catalogue',
+  'catalogs.none.body': 'Un catalogue est un ensemble de produits que vous composez une fois et proposez à autant de marchands que vous voulez.',
+  'catalogs.none.status': 'Aucun catalogue dans cet état',
+  'catalogs.none.status.body': 'Les autres onglets contiennent peut-être ce que vous cherchez.',
+  'catalogs.list.one': 'catalogue',
+  'catalogs.list.many': 'catalogues',
 };

@@ -109,6 +109,9 @@ const frames = {
   PartnerFrame: {
     ...shared, organisation: { id: 'o', name: 'O' }, organisations: [], onSwitchOrganisation: nothing,
   },
+  DeveloperFrame: {
+    ...shared, root: '/', organisation: { id: 'o', name: 'O' }, organisations: [], onSwitchOrganisation: nothing,
+  },
   AuthShell: { brandName: 'Brand', title: 'auth.title' },
 };
 

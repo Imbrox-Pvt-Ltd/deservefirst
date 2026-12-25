@@ -80,6 +80,7 @@ function openingTags(src, name) {
 const FRAMES = {
   'AdminFrame.tsx': code(readFileSync(join(ROOT, 'src/components/AdminFrame.tsx'), 'utf8')),
   'PartnerFrame.tsx': code(readFileSync(join(ROOT, 'src/components/PartnerFrame.tsx'), 'utf8')),
+  'DeveloperFrame.tsx': code(readFileSync(join(ROOT, 'src/components/DeveloperFrame.tsx'), 'utf8')),
 };
 
 test('every button the chrome draws can be pressed', () => {
@@ -112,8 +113,7 @@ test('a navigation section heading is a heading, and what is pressed in it says 
    * holds a real button; the heading around it stays a heading either way.
    */
   for (const [file, src] of Object.entries(FRAMES)) {
-    const prefix = file === 'AdminFrame.tsx' ? 'df' : 'dfp';
-    const title = `${prefix}-nav__title`;
+    const title = 'df-nav__title';
 
     for (const name of ['button', 'a']) {
       for (const tag of openingTags(src, name)) {
@@ -124,7 +124,9 @@ test('a navigation section heading is a heading, and what is pressed in it says 
       }
     }
     const headings = openingTags(src, 'h2').filter((tag) => tag.attrs.includes(title));
-    assert.equal(headings.length, 1, `${file} draws the section heading as exactly one <h2>`);
+    // The partner's and the developer's rails name no group.
+    const expected = file === 'AdminFrame.tsx' ? 1 : 0;
+    assert.equal(headings.length, expected, `${file} draws ${headings.length} section headings`);
   }
 
   const toggles = openingTags(FRAMES['AdminFrame.tsx'], 'button').filter((tag) => tag.attrs.includes('df-nav__toggle'));
@@ -141,7 +143,7 @@ test('a named section points at its heading, through one id', () => {
    * pair of string literals to drift apart — that is the only thing a source
    * rule can honestly check here, and it is the thing that breaks.
    */
-  for (const [file, src] of Object.entries(FRAMES)) {
+  for (const [file, src] of [['AdminFrame.tsx', FRAMES['AdminFrame.tsx']]]) {
     assert.ok(
       /role:\s*'group'/.test(src),
       `${file} gives a named section a group role`,

@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { developerPaths, partnerPaths } from '@deservefirst/contracts';
-import { composeDeveloperNavigation, coreDeveloperNavigation } from '../dist/navigation.js';
+import { composeDeveloperNavigation, coreDeveloperNavigation, developerAppNavigation } from '../dist/navigation.js';
 
 const ID = 'org-1';
 
@@ -25,7 +25,7 @@ const contribution = (id, label, path, position) => ({
 
 /** What this install's developer module declares. */
 const DEVELOPER = [
-  contribution('apps', 'Apps', developerPaths.apps(':orgId'), 20),
+  contribution('apps', 'Apps', developerPaths.apps(':orgId'), 10),
   contribution('catalogs', 'Catalogs', developerPaths.catalogs(':orgId'), 30),
 ];
 
@@ -34,7 +34,7 @@ const itemsOf = (sections) => sections.flatMap((section) => section.items);
 const idsOf = (sections) => itemsOf(sections).map((item) => item.id);
 
 test('the skeleton is chrome only — where you are, and the way back', () => {
-  assert.deepEqual(idsOf(coreDeveloperNavigation(ID)), ['stores', 'partner-organization']);
+  assert.deepEqual(idsOf(coreDeveloperNavigation(ID)), ['stores', 'organization-settings', 'partner-organization']);
   for (const id of ['apps', 'catalogs']) {
     assert.ok(!idsOf(coreDeveloperNavigation(ID)).includes(id), `${id} is hardcoded into core`);
   }
@@ -56,9 +56,10 @@ test('a module puts a build surface on the rail without core knowing its name', 
 
 test('this install composes the build surfaces in the builder order', () => {
   assert.deepEqual(idsOf(composeDeveloperNavigation(ID, DEVELOPER, grants)), [
-    'stores',
     'apps',
+    'stores',
     'catalogs',
+    'organization-settings',
     'partner-organization',
   ]);
 });
@@ -85,4 +86,14 @@ test('the way back to the partner organisation survives', () => {
 
 test('an entry nobody may open is never drawn', () => {
   assert.deepEqual(idsOf(composeDeveloperNavigation(ID, DEVELOPER, new Set())), []);
+});
+
+test('an open app shows its own screens, and functions only while they are on', () => {
+  const off = developerAppNavigation(ID, 'app-1', new Set());
+  assert.equal(off[0].path, developerPaths.app(ID, 'app-1'));
+  assert.ok(off.every((item) => item.path.startsWith(developerPaths.app(ID, 'app-1')) && item.labelKey));
+  assert.ok(!off.some((item) => item.id === 'app-functions'));
+
+  const on = developerAppNavigation(ID, 'app-1', new Set(['functions']));
+  assert.equal(on.at(-1).path, developerPaths.appFunctionMonitoring(ID, 'app-1'));
 });

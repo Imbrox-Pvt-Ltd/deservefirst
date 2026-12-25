@@ -15,7 +15,7 @@
  * Layer: web.
  */
 
-import { BlockStack, Card, EmptyState, Page, useTranslate } from '@deservefirst/ui';
+import { EmptyState, Page, useTranslate } from '@deservefirst/ui';
 
 export interface PartnerThemesProps {
   readonly partnerId: string;
@@ -25,16 +25,12 @@ export function PartnerThemes(_props: PartnerThemesProps) {
   const t = useTranslate();
   return (
     <Page title={t('themes.title')} subtitle={t('themes.partner.subtitle')}>
-      <BlockStack gap="400">
-        <Card padding="0">
-          <EmptyState
-            art="layout"
-            heading={t('themes.partner.empty.title')}
-            description={t('themes.partner.empty.body')}
-            detail={t('themes.partner.empty.detail')}
-          />
-        </Card>
-      </BlockStack>
+      <EmptyState
+        art="layout"
+        heading={t('themes.partner.empty.title')}
+        description={t('themes.partner.empty.body')}
+        detail={t('themes.partner.empty.detail')}
+      />
     </Page>
   );
 }
