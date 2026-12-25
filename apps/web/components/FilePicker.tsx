@@ -106,7 +106,6 @@ export function FilePicker(props: FilePickerProps) {
 function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerProps) {
   const t = useTranslate();
   const handle = String(useParams().handle ?? '');
-  const [query, setQuery] = useState('');
   const [asked, setAsked] = useState<{ query: string; folder: string; page: number; sort: LibraryView['sort'] } & Narrowed>({
     ...EVERY,
     query: '',
@@ -141,11 +140,6 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
   }, [handle, fixedKind, asked, t]);
 
   useEffect(() => void load(), [load]);
-  useEffect(() => {
-    if (query.trim() === asked.query) return;
-    const timer = setTimeout(() => setAsked((current) => ({ ...current, query: query.trim(), page: 1 })), 300);
-    return () => clearTimeout(timer);
-  }, [query, asked.query]);
 
   const toggle = (file: FileDto) =>
     setChosen((current) => {
@@ -181,10 +175,7 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
   ] as const;
   const applied = filters.filter(({ field }) => asked[field] !== '');
   const narrow = (part: Partial<typeof asked>) => setAsked((current) => ({ ...current, page: 1, ...part }));
-  const openFolder = (id: string | null) => {
-    setQuery('');
-    narrow({ folder: id ?? '', query: '' });
-  };
+  const openFolder = (id: string | null) => narrow({ folder: id ?? '', query: '' });
   const folders = asked.page === 1 ? (loaded?.page.folders ?? []) : [];
   const files = loaded?.page.items.filter((file) => isAccepted(file.mimeType, accept)) ?? [];
   const pages = loaded ? Math.max(1, Math.ceil(loaded.page.total / loaded.page.pageSize)) : 1;
@@ -217,9 +208,9 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
             )}
           </InlineStack>
           <IndexFilters
-            queryValue={query}
+            queryValue={asked.query}
             queryPlaceholder={t('files.search')}
-            onQueryChange={setQuery}
+            onQueryChange={(value) => narrow({ query: value.trim() })}
             filterChoices={filters.map(({ field, values }) => ({
               key: field,
               label: t(`files.filter.${field}`),
@@ -238,10 +229,7 @@ function OpenPicker({ onClose, onSelect, accept, multiple = false }: FilePickerP
               ...sortParts(asked.sort),
               onChange: (id, direction) => narrow({ sort: sortOf(id, direction) }),
             }}
-            onClearAll={() => {
-              setQuery('');
-              narrow({ ...EVERY, query: '' });
-            }}
+            onClearAll={() => narrow({ ...EVERY, query: '' })}
           />
           <UploadList uploads={queue.uploads} onRetry={queue.retry} onClear={queue.clear} busy={queue.busy} />
           <FolderPath path={loaded?.page.path ?? []} onOpen={openFolder} />

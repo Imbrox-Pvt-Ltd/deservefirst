@@ -1107,7 +1107,7 @@ export const EN: Catalogue = {
    *
    * The third layer of the same defect, and the one that proves the rule Batch
    * 72 wrote down: **six of these are attributes nobody can see.** `Dismiss` on
-   * a banner's `×`, `Pagination` as a landmark, `Views` on a tablist, the two
+   * a banner's `×`, `Pagination` as a landmark, the name of a view picker, the two
    * page buttons whose visible text is `‹` and `›`, and the name of the thing a
    * tag's X removes. A merchant reading French heard every one of them in
    * English, and no screenshot of any screen would ever have shown it.
@@ -1121,12 +1121,14 @@ export const EN: Catalogue = {
   'kit.close': 'Close',
   'kit.views.new': 'Create new view',
   'kit.views.create': 'Create view',
-  'kit.views.manage': 'Options for {name}',
+  'kit.views.present': 'View: {name}',
+  'kit.views.reset': 'Reset view',
+  'kit.views.update': 'Update view',
   'kit.views.rename': 'Rename view',
   'kit.views.duplicate': 'Duplicate view',
   'kit.views.delete': 'Delete view',
   'kit.views.save': 'Save',
-  'kit.views.saveAs': 'Save as',
+  'kit.views.saveAsNew': 'Save as new view',
   'kit.views.name': 'Name',
   'kit.views.name.help': 'Up to {max} characters.',
   'kit.views.copyOf': '{name} copy',
@@ -1137,10 +1139,14 @@ export const EN: Catalogue = {
   'kit.views.failed': 'The view could not be saved. Try again.',
   'kit.filters.open': 'Search and filter',
   'kit.filters.add': 'Add filter',
+  'kit.filters.value': 'Choose: {name}',
+  'kit.filters.none': 'No matching value',
+  'kit.filters.clearSearch': 'Clear search',
   'kit.cancel': 'Cancel',
   'kit.sort': 'Sort',
   'kit.sort.asc': 'Ascending',
   'kit.sort.desc': 'Descending',
+  'kit.sort.own': 'Default order',
   'kit.pagination': 'Pagination',
   'kit.pagination.previous': 'Previous page',
   'kit.pagination.next': 'Next page',
@@ -5420,10 +5426,6 @@ export const EN: Catalogue = {
   'fieldList.chip.to': '{field}: up to {value}',
   'fieldList.chip.any': '{field} has a value',
   'fieldList.chip.none': '{field} is empty',
-  'fieldList.sort': 'Sort by field',
-  'fieldList.sort.none': 'No field',
-  'fieldList.sort.up': '{field}, ascending',
-  'fieldList.sort.down': '{field}, descending',
   'fieldList.building': 'Filters by field are being prepared.',
   'fieldList.building.progress': 'Filters by field are being prepared: {done} of {total}.',
   'fieldList.repeated': 'Items sharing a value that should be unique: {count}. Each must be given its own value when that field is next changed.',

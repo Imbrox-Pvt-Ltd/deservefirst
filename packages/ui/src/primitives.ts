@@ -72,6 +72,8 @@ export type { ButtonProps, ButtonVariant } from './kit/Button';
 export type { TextFieldProps } from './kit/TextField';
 export type { EmptyStateProps } from './kit/EmptyState';
 export type { MenuProps, MenuAction } from './kit/Menu';
+export type { FilterAction } from './kit/IndexFilters';
+export type { ColumnPickerProps } from './kit/ColumnPicker';
 export type { ToastOptions } from './kit/Toast';
 export type { ModalProps, ModalAction } from './kit/Modal';
 export type { PasswordStrengthProps } from './kit/PasswordStrength';

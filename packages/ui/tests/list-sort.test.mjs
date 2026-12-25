@@ -78,7 +78,7 @@ test('ListScreen calls setSort from a sortable heading, and IndexTable draws the
 
   assert.match(
     screen,
-    /state\.setSort\(nextSort\(state\.query\.sort, column\.id\)\)/,
+    /state\.setSort\(nextSort\(sort, column\.id\)\)/,
     'ListScreen still never writes the sort the URL already understands',
   );
   assert.match(

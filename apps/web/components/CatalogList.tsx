@@ -60,9 +60,9 @@ export function CatalogList({ orgId, catalogs, status, canManage }: CatalogListP
     >
       <BlockStack gap="400">
         {/**
-         * `IndexFilters` rather than a row of buttons: it renders a real
-         * `tablist`, so arrow keys move between the views and a screen reader
-         * announces "2 of 4".
+         * `IndexFilters` rather than a row of buttons: its picker is a menu of
+         * choices, so arrow keys move between the views and a screen reader
+         * announces which one is chosen.
          */}
         <IndexFilters
           tabs={TABS.map((tab) => ({ id: tab.id, content: t(tab.labelKey) }))}

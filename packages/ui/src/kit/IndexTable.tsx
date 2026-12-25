@@ -47,6 +47,8 @@ export interface IndexTableHeading {
   /** The direction this column is sorted, when it is the active one. */
   readonly sorted?: 'asc' | 'desc' | null;
   readonly onSort?: () => void;
+  /** Not drawn, and neither is this cell of any row. */
+  readonly hidden?: boolean;
 }
 
 export interface IndexTableBulkAction {
@@ -101,7 +103,7 @@ interface SelectionContext {
 
 const Selection = createContext<SelectionContext>({ selectable: false });
 /** The names of the columns, and the one a cell stands in. */
-type Column = Pick<IndexTableHeading, 'title' | 'grows'>;
+type Column = Pick<IndexTableHeading, 'title' | 'grows' | 'hidden'>;
 const Columns = createContext<readonly Column[]>([]);
 const NO_COLUMN: Column = { title: '' };
 const InColumn = createContext<Column>(NO_COLUMN);
@@ -212,6 +214,7 @@ export function IndexTable({
               ) : null}
 
               {headings.map((heading, at) => {
+                if (heading.hidden) return null;
                 const sortable = Boolean(heading.sortable && heading.onSort);
                 const sorted = heading.sorted ?? null;
                 /**
@@ -325,9 +328,8 @@ function Row({
           />
         </td>
       ) : null}
-      {Children.map(Children.toArray(children), (cell, at) => (
-        <InColumn.Provider value={columns[at] ?? NO_COLUMN}>{cell}</InColumn.Provider>
-      ))}
+      {Children.map(Children.toArray(children), (cell, at) =>
+        columns[at]?.hidden ? null : <InColumn.Provider value={columns[at] ?? NO_COLUMN}>{cell}</InColumn.Provider>)}
     </tr>
   );
 }

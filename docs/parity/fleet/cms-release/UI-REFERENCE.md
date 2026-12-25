@@ -106,13 +106,13 @@ about ..." line. VERIFIED [index].
 
 | # | Fact | Mark |
 |---|---|---|
-| L1 | Views as tabs above the rows, "+" to add one, search and filter together behind one button pair, sort in its own button | VERIFIED [list-views]; VERIFIED-CAPTURE |
-| L2 | A newer layout exists on some lists: one search bar with filters as tags, a view menu instead of tabs, and Save > Update view / Save as new view. The help page describes both and does not say which lists have which | VERIFIED [list-views]. **Decision: tabs for all our lists**; do not mix |
-| L3 | A click on the selected own view opens Rename view, Duplicate view, Delete view; built-in views cannot be changed | VERIFIED [list-views]. Dialogs: "Create new view" (name, "Create view"), "Rename view" ("Save"), "Duplicate view" ("Create view", keeps search and filters), "Delete view?" ("Delete view"). The order of rows is kept in a view on orders, products, customers, discounts, collections and metaobjects (VERIFIED [cl-views], 13 April 2026), so for us in the entries of a content type; on other lists it is not. Built by ui/api-lists (D2); a view does not keep columns |
+| L1 | One rounded bar above the rows, 38 px high with 4 px inside: the present view with arrows up and down, "Search and filter", the columns at the end. 12 px under it a grey row of column heads, 31 px high; a head sorts and the sorted one has an arrow | VERIFIED-PICTURE (posts, pages, blogs, files, content types, December 2026). Same bar on all our lists |
+| L2 | Filters are chips in the field. A list that was narrowed shows "Reset view" and "Save"; an own view offers "Update view" and "Save as new view" | names of the two buttons VERIFIED-PICTURE, the choice behind "Save" VERIFIED [list-views]. What opens in the field and in the pickers UNVERIFIED: no picture of them open |
+| L3 | The view picker has Rename view, Duplicate view, Delete view for the present own view; built-in views cannot be changed | VERIFIED [list-views]. Dialogs: "Create new view" (name, "Create view"), "Rename view" ("Save"), "Duplicate view" ("Create view", keeps search and filters), "Delete view?" ("Delete view"). The order of rows is kept in a view on orders, products, customers, discounts, collections and metaobjects (VERIFIED [cl-views], 13 April 2026), so for us in the entries of a content type; on other lists it is not. Built by ui/api-lists (D2); a view does not keep columns |
 | L4 | 50 rows a page; a click on a column name sorts and turns the order round | VERIFIED [list-views] |
 | L5 | The whole row opens the record, the checkbox only selects. With a selection, the bulk actions take the place of the column heads, lowest ones move to "..." ; none of them is a primary button | VERIFIED [table]; place VERIFIED-CAPTURE (older look) |
 | L6 | Selection is cleared after an action, a new search or filter | VERIFIED [table] [index] |
-| L7 | Phone: rows become a list with the name first and the second line under it; own views cannot be made there | VERIFIED [table] [list-views]. Ours differ on purpose since CMS-379: a view can be made, renamed and saved on a phone |
+| L7 | Phone: rows become a list with the name first and the second line under it; own views cannot be made there | VERIFIED [table] [list-views]. Ours can, by the owner's wish. Without column heads the bar has a sort button |
 
 **5.2 Record editor.** Two columns: what defines the record in the wide one, status and facts in the narrow one
 (about 612 to 276 px with 46 px between them). VERIFIED [details]; VERIFIED-PICTURE. On phones the narrow one follows

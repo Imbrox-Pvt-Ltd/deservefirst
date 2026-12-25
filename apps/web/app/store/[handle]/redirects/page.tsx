@@ -5,6 +5,8 @@
  * Layer: web.
  */
 
+import { parseListQuery } from '@deservefirst/contracts';
+
 import { ErrorState } from '../../../../components/ErrorState';
 import {
   RedirectList,
@@ -34,6 +36,7 @@ export default adminScreen('/store/:handle/redirects', keepOpen(async function R
   const added = addedWithinFrom(query.get('added'));
   query.delete('added');
   if (added) query.set('query', `${search} createdAt:>=${addedSince(added, new Date())}`.trim());
+  const { sort, columns } = parseListQuery(query);
   // Newest first: the rule a merchant is looking for is almost always the one
   // that appeared because of what they just did.
   if (!query.has('order')) query.set('order', 'createdAt desc');
@@ -73,6 +76,8 @@ export default adminScreen('/store/:handle/redirects', keepOpen(async function R
         views={views}
         viewId={viewId}
         viewActions={viewActions('redirects')}
+        sort={sort}
+        columns={columns}
         pageInfo={response.meta.pagination ?? undefined}
       />
     );

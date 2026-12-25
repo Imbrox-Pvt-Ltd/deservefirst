@@ -19,12 +19,12 @@ import { formatStoreTime, type Connection, type SavedView } from '@deservefirst/
 import { Badge, Banner, BlockStack, Modal, Text, toast, useTranslate, type ViewActions } from '@deservefirst/ui';
 
 import { bulkPages, bulkPosts, type BulkOutcome } from '../../app/actions/content-admin';
-import type { BlogRecord, ContentResult, ContentRights, StoreClock } from '../../lib/content-admin';
+import { CONTENT_ORDER, type BlogRecord, type ContentResult, type ContentRights, type StoreClock } from '../../lib/content-admin';
 import { attempt } from '../../lib/content-attempt';
 import { smallCopyOf } from '../../lib/media';
 import { chipFor, type FieldListData } from '../../lib/field-lists';
 import { EntityList, type DeclaredColumn, type DeclaredFilter } from '../EntityList';
-import { FieldTools } from './FieldTools';
+import { useFieldTools } from './FieldTools';
 import { useRefusalText } from './SaveFrame';
 import { MenuItemsTo } from './MenuItemsTo';
 import { StoredPicture } from './StoredPicture';
@@ -74,6 +74,7 @@ export function ContentIndex({
   /** By a view as well as by words: an empty Hidden says nothing about the store. */
   const filtered = Boolean(address.get('query') || views.find(({ id }) => id === address.get('savedViewId'))?.query);
   useFreshList(now);
+  const tools = useFieldTools(list, views);
   const refusalText = useRefusalText();
   const [pending, startTransition] = useTransition();
   const [asking, setAsking] = useState<{ action: Action; ids: readonly string[] } | null>(null);
@@ -226,7 +227,9 @@ export function ContentIndex({
             : []
         }
         renderers={renderers}
-        tools={<FieldTools list={list} views={views} />}
+        {...tools.bar}
+        moreSorts={tools.sorts}
+        defaultSort={CONTENT_ORDER}
         filterLabel={(filter) => chipFor(list.fields, filter, t)}
         bulkActions={[
           ...(rights.publish
@@ -249,6 +252,7 @@ export function ContentIndex({
       />
 
       {bulk.dialogs}
+      {tools.dialog}
 
       <Modal
         open={asking?.action === 'delete'}

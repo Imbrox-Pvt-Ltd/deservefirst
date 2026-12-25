@@ -136,19 +136,16 @@ test('the none-token is not a declared column id', () => {
   );
 
   const picker = readFileSync(join(root, 'packages/ui/src/templates/ListScreen.tsx'), 'utf8');
-  assert.match(picker, /toggleColumn\(/);
-  assert.match(
-    picker,
-    /columnIsVisible\(/,
-    'ColumnPicker still decides visibility without the none-token helper',
-  );
+  const choice = readFileSync(join(root, 'packages/ui/src/kit/ColumnPicker.tsx'), 'utf8');
+  assert.match(choice, /toggleColumn\(/);
+  assert.match(choice, /columnIsVisible\(/, 'ColumnPicker still decides visibility without the none-token helper');
   assert.match(
     picker,
     /columnsForToken\(columns, state\.query\.columns\)/,
     'ListScreen still decides which columns to draw without the token helper',
   );
   assert.doesNotMatch(
-    picker,
+    choice,
     /selected\.length === 0 \|\| selected\.includes/,
     'ColumnPicker still treats an empty selection as the only "all visible" rule and has no none-token',
   );

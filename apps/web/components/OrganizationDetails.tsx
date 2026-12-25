@@ -28,6 +28,7 @@ import {
   useLocale,
   useTranslate,
 } from '@deservefirst/ui';
+import { organizationPaths } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -349,7 +350,7 @@ export function OrganizationDetails({
         <section className="df-section">
           <div className="df-section__head">
             <Text as="h2" variant="headingMd">{t('organization.stores.title')}</Text>
-            <Button url={organizationPaths.createFirstStore()}>{t('organization.stores.create')}</Button>
+            <Button url={organizationPaths.createStore(profile.id)}>{t('organization.stores.create')}</Button>
           </div>
           <Card padding="0">
             <IndexTable

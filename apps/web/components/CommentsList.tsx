@@ -129,6 +129,7 @@ export function CommentsList({
         viewActions={viewActions}
         state={state}
         loading={pending}
+        defaultSort={{ field: 'createdAt', direction: 'desc' }}
         filterChoices={[
           choice(
             'status',

@@ -76,7 +76,7 @@ export interface ButtonProps {
    */
   readonly tone?: 'critical';
   /**
-   * Marks a toggle as on — a saved-view tab, a filter that is applied.
+   * Marks a toggle as on — a chosen layout, a filter that is applied.
    *
    * `aria-pressed`, which is what makes a toggle audible as a toggle: without
    * it a screen reader announces "All, button" whether or not it is the current
@@ -87,8 +87,8 @@ export interface ButtonProps {
   readonly accessibilityLabel?: string;
   /** Before the words. Alone, it needs an `accessibilityLabel`. */
   readonly icon?: IconName;
-  /** A chevron after the words: this opens something. */
-  readonly disclosure?: boolean;
+  /** A chevron after the words: this opens something. `select` for one of a set. */
+  readonly disclosure?: boolean | 'select';
   /** The menu this opens, for whoever hears the button. */
   readonly menu?: { readonly open: boolean; readonly controls: string };
   readonly children?: ReactNode;
@@ -139,7 +139,7 @@ export function Button({
     <>
       {loading ? <Spinner /> : icon ? <Icon name={icon} size={16} outline /> : null}
       {children}
-      {disclosure ? <Icon name="chevron-down" size={14} /> : null}
+      {disclosure ? <Icon name={disclosure === 'select' ? 'chevron-select' : 'chevron-down'} size={disclosure === 'select' ? 16 : 14} /> : null}
     </>
   );
 

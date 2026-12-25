@@ -7,7 +7,7 @@
  * Layer: web/lib.
  */
 
-import { instantFromStoreTime, storeTimeFrom, type ContentToShow, stripTags } from '@deservefirst/contracts';
+import { instantFromStoreTime, storeTimeFrom, type ContentToShow, type SortSpec, stripTags } from '@deservefirst/contracts';
 
 import type { FieldValues } from './custom-field-form';
 
@@ -55,6 +55,7 @@ export interface BlogRecord {
   readonly templateSuffix: string | null;
   readonly seo: Listing;
   readonly version: number;
+  readonly updatedAt?: string;
   readonly fields?: FieldValues;
 }
 
@@ -62,6 +63,9 @@ export interface PostAuthor {
   readonly authorName: string;
   readonly authorUserId: string | null;
 }
+
+/** How posts and pages come when the address names no order: what was changed last is first. */
+export const CONTENT_ORDER: SortSpec = { field: 'updatedAt', direction: 'desc' };
 
 /** The store's clock and the reader's language, for every date on a screen. */
 export interface StoreClock {
