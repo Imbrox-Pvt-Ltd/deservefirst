@@ -37,7 +37,7 @@ function code(text) {
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 }
 
-test('developer navigation stays on the developer surface', () => {
+test('developer navigation stays out of the store’s surface', () => {
   /**
    * A store-admin contribution from this module would land in the merchant
    * rail. The Apps heading there is empty on purpose until a real install
@@ -46,7 +46,8 @@ test('developer navigation stays on the developer surface', () => {
    */
   assert.ok(developerManifest.navigation.length > 0, 'the module still contributes its own rail');
   for (const item of developerManifest.navigation) {
-    assert.equal(item.surface, 'developer', `${item.id} is not marked developer-surface`);
+    // The partner's rail has a row for the same apps.
+    assert.ok(['developer', 'partner'].includes(item.surface), `${item.id} is on ${item.surface}`);
     assert.notEqual(item.path, '/', `${item.id} navigates to the store picker`);
     assert.notEqual(item.section, 'apps', `${item.id} contributes into the store Apps section`);
   }

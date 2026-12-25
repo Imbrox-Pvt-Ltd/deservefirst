@@ -39,6 +39,7 @@ test('every navigation entry names the partner surface', () => {
 test('navigation paths are contract-built templates', () => {
   const declared = new Map([
     ['sales', partnerPaths.leads(':partnerId')],
+    ['leads', partnerPaths.leads(':partnerId')],
     ['themes', partnerPaths.themes(':partnerId')],
     ['payouts', partnerPaths.payouts(':partnerId')],
   ]);

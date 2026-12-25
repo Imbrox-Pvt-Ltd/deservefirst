@@ -14,7 +14,7 @@ import { publicFileUrl } from '../../../../dist/modules/files/config/index.js';
 import { fileIdOfKey } from '../../../../dist/modules/files/domain/index.js';
 
 /** Everybody who writes says whether they may publish. */
-const PUBLISHER = { userId: null, canPublish: true };
+const PUBLISHER = { userId: null, canPublish: true, reads: () => true };
 
 const png = (width, height, tail = '') => {
   const head = Buffer.alloc(33);
@@ -147,6 +147,9 @@ test('usage is matched to the file it names', async () => {
   const found = await service.usage([a.id, b.id], PUBLISHER);
   assert.deepEqual(found.map((entry) => entry.usedIn.length), [1, 0]);
   assert.equal('file' in found[0].usedIn[0], false);
+  assert.equal(found[0].usedIn[0].title, 'T');
+  const [unnamed] = await service.usage([a.id], { ...PUBLISHER, reads: () => false });
+  assert.deepEqual(unnamed.usedIn, [{ kind: 'post', id: 'p', parentId: 'b', title: null, reach: 'live' }]);
 });
 
 // --- delivery ---------------------------------------------------------------
