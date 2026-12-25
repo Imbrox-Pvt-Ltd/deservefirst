@@ -1089,6 +1089,8 @@ export interface NotificationPersonDto {
   readonly userId: string;
   readonly email: string;
   readonly name: string | null;
+  /** Its holder confirmed the address. Without that it gets the platform's words only. */
+  readonly confirmed: boolean;
 }
 
 /** The emails a store sends, and who gets them. */
@@ -1100,7 +1102,7 @@ export interface NotificationsDto {
     /** The store has worded it itself. */
     readonly changed: boolean;
   }[];
-  readonly mainRecipient: { readonly email: string; readonly from: 'store' | 'owner' } | null;
+  readonly mainRecipient: { readonly email: string; readonly from: 'store' | 'owner'; readonly confirmed: boolean } | null;
   readonly recipients: readonly NotificationPersonDto[];
   /** Who could be added; empty for somebody who may not. */
   readonly candidates: readonly NotificationPersonDto[];
@@ -1119,6 +1121,8 @@ export interface EmailTemplateDto {
   readonly subject: string;
   readonly body: string;
   readonly changed: boolean;
+  /** Addresses told now that get the platform's words, whatever is written here. */
+  readonly unconfirmed: readonly string[];
   readonly version: number;
   readonly values: readonly string[];
   readonly subjectValues: readonly string[];

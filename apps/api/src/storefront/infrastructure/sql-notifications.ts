@@ -1,6 +1,7 @@
 /**
  * Storefront · infrastructure/sql-notifications.ts
- * What a store has decided about its emails, and who is told besides it.
+ * What a store has decided about its emails, who is told besides it, and
+ * whether its own address was confirmed.
  *
  * Scoped to a store named by the caller, as the preferences are: a visitor's
  * request sends these emails, and it found its store by a hostname.
@@ -14,12 +15,16 @@ import type { QueryExecutor } from '../../core/list-engine';
 import type { SqlDialect } from '../../core/list-engine/dialect';
 import { now, Query } from '../../core/query';
 import type { StoredNotification } from '../application/notification-service';
+import type { StoreEmailRecord } from '../application/store-email-service';
 import type { TemplateSource } from '../domain/notifications';
 
 type Row = Record<string, unknown>;
 
 const NOTIFICATIONS = 'store_notifications';
 const RECIPIENTS = 'store_notification_recipients';
+const CONFIRMATIONS = 'store_email_confirmations';
+/** A store has one email address. */
+const CONTACT = 'contact';
 
 const storedFrom = (row: Row): StoredNotification => ({
   name: String(row.handle),
@@ -34,7 +39,7 @@ export class SqlNotifications {
   private readonly query: Query;
 
   constructor(executor: QueryExecutor, dialect: SqlDialect, private readonly storeId: string) {
-    this.query = new Query(executor, dialect, { storeScopedTables: [NOTIFICATIONS, RECIPIENTS] });
+    this.query = new Query(executor, dialect, { storeScopedTables: [NOTIFICATIONS, RECIPIENTS, CONFIRMATIONS] });
   }
 
   private table(name: string) {
@@ -77,6 +82,37 @@ export class SqlNotifications {
 
   async removeRecipient(userId: string): Promise<boolean> {
     return (await this.table(RECIPIENTS).where('user_id', userId).delete()) > 0;
+  }
+
+  async readConfirmation(): Promise<StoreEmailRecord | null> {
+    const row = await this.table(CONFIRMATIONS).where('handle', CONTACT).first();
+    return row
+      ? {
+          email: String(row.email),
+          tokenHash: String(row.token_hash),
+          expiresAt: new Date(row.expires_at as string),
+          confirmedAt: row.confirmed_at ? new Date(row.confirmed_at as string) : null,
+        }
+      : null;
+  }
+
+  async putConfirmation(record: Omit<StoreEmailRecord, 'confirmedAt'>): Promise<void> {
+    const row = { email: record.email, token_hash: record.tokenHash, expires_at: record.expiresAt, confirmed_at: null };
+    const change = () => this.table(CONFIRMATIONS).where('handle', CONTACT).update({ ...row, updated_at: now() });
+    if ((await change()) > 0) return;
+    if (!(await this.insert(CONFIRMATIONS, { handle: CONTACT, version: 1, ...row }))) await change();
+  }
+
+  /** Judged by the row itself, so of two at once only one is told yes. */
+  async confirm(tokenHash: string, email: string, at: Date): Promise<boolean> {
+    return (await this.table(CONFIRMATIONS)
+      .where('handle', CONTACT).where('token_hash', tokenHash).where('email', email)
+      .where('expires_at', '>', at).whereNull('confirmed_at')
+      .update({ confirmed_at: at, updated_at: at })) > 0;
+  }
+
+  async forgetConfirmation(): Promise<void> {
+    await this.table(CONFIRMATIONS).where('handle', CONTACT).delete();
   }
 
   /** False when the store has that row already. */

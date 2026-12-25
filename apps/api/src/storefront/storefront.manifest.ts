@@ -233,6 +233,18 @@ export const storefrontManifest: ModuleManifest = {
       fields: [{ name: 'userId', type: 'reference', references: 'User', required: true }],
     },
     {
+      /** The confirmation of the store's email address, one per store. Of the link only the hash is kept. */
+      name: 'StoreEmailConfirmation',
+      tableName: 'store_email_confirmations',
+      toolkit: { ...STOREFRONT_TOOLKIT, timeline: false, softDelete: false },
+      fields: [
+        { name: 'email', type: 'string', required: true },
+        { name: 'tokenHash', type: 'string', required: true },
+        { name: 'expiresAt', type: 'datetime', required: true },
+        { name: 'confirmedAt', type: 'datetime' },
+      ],
+    },
+    {
       /**
        * A hostname a merchant has connected to their store.
        *

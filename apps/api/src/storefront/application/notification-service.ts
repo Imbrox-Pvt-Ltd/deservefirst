@@ -46,6 +46,11 @@ export interface NotificationPorts {
   addRecipient(userId: string): Promise<void>;
   /** False when nobody was removed. */
   removeRecipient(userId: string): Promise<boolean>;
+  /**
+   * Addresses whose holder confirmed them, in small letters: the accounts of the
+   * people of this store, and the store's own once confirmed through its link.
+   */
+  confirmed(): Promise<ReadonlySet<string>>;
   /** The people of this store who may read its messages now. */
   readers(): Promise<readonly NoticePerson[]>;
   store(): Promise<ContactNoticeStore | null>;
@@ -65,11 +70,9 @@ export class NotificationService {
   constructor(private readonly ports: NotificationPorts) {}
 
   async overview(mayManage: boolean) {
-    const [stored, chosen, readers, store] = await Promise.all([
-      this.ports.all(), this.ports.recipients(), this.ports.readers(), this.ports.store(),
-    ]);
-    const own = mailbox(store?.contactEmail ?? '');
-    const owner = mailbox(store?.ownerEmail ?? '');
+    const [stored, told] = await Promise.all([this.ports.all(), this.told()]);
+    const { main, recipients, readers, confirmed } = told;
+    const mark = (person: NoticePerson) => ({ ...person, confirmed: confirmed.has(person.email.toLowerCase()) });
     return {
       notifications: (Object.keys(NOTIFICATIONS) as NotificationName[]).map((name) => {
         const row = stored.find((entry) => entry.name === name);
@@ -80,9 +83,9 @@ export class NotificationService {
           changed: Boolean(row?.source),
         };
       }),
-      mainRecipient: own ? { email: own, from: 'store' } : owner ? { email: owner, from: 'owner' } : null,
-      recipients: readers.filter(({ userId }) => chosen.includes(userId)),
-      candidates: mayManage ? readers.filter(({ userId }) => !chosen.includes(userId)) : [],
+      mainRecipient: main && { ...main, confirmed: confirmed.has(main.email.toLowerCase()) },
+      recipients: recipients.map(mark),
+      candidates: mayManage ? readers.filter((reader) => !recipients.includes(reader)).map(mark) : [],
       maxRecipients: MAX_RECIPIENTS,
     };
   }
@@ -100,11 +103,15 @@ export class NotificationService {
     const language = this.ports.language(store.locale);
     const kind: NotificationKind = NOTIFICATIONS[known];
     const source = row?.source ?? kind.defaults[language];
+    const { main, recipients, confirmed } = await this.told();
+    const told = [...new Set([main, ...recipients].flatMap((one) => (one ? [one.email.toLowerCase()] : [])))];
     return {
       name: known,
       subject: source.subject,
       body: source.body,
       changed: Boolean(row?.source),
+      // These get the platform's words whatever the store has written.
+      unconfirmed: told.filter((email) => !confirmed.has(email)),
       version: row?.version ?? 0,
       subjectValues: kind.subjectValues,
       values: kind.values,
@@ -160,7 +167,7 @@ export class NotificationService {
   async noticeSettings(): Promise<NoticeSettings> {
     const stored = await this.ports.all();
     const enabled = stored.find(({ name }) => name === SWITCHED)?.enabled ?? true;
-    if (!enabled) return { enabled, recipients: async () => [], words: async () => null };
+    if (!enabled) return { enabled, recipients: async () => [], confirmed: async () => new Set(), words: async () => null };
     return {
       enabled,
       recipients: async () => {
@@ -169,8 +176,20 @@ export class NotificationService {
         const readers = await this.ports.readers();
         return readers.filter(({ userId }) => chosen.includes(userId)).slice(0, MAX_RECIPIENTS).map(({ email }) => email);
       },
+      confirmed: () => this.ports.confirmed(),
       words: (name, values, language) => this.ownWords(stored, name, values, language),
     };
+  }
+
+  /** Who gets these emails now, and which addresses are confirmed. */
+  private async told() {
+    const [chosen, readers, store, confirmed] = await Promise.all([
+      this.ports.recipients(), this.ports.readers(), this.ports.store(), this.ports.confirmed(),
+    ]);
+    const own = mailbox(store?.contactEmail ?? '');
+    const owner = mailbox(store?.ownerEmail ?? '');
+    const main = own ? { email: own, from: 'store' as const } : owner ? { email: owner, from: 'owner' as const } : null;
+    return { main, readers, confirmed, recipients: readers.filter(({ userId }) => chosen.includes(userId)) };
   }
 
   private async ownWords(

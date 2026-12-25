@@ -16,12 +16,14 @@ import { useState, type ReactNode } from 'react';
 import { settingsPaths } from '@deservefirst/contracts';
 
 import {
-  Banner, ContextualSaveBar, InlineGrid, Modal, Select, SettingsCard, SettingsRow, SettingsRows, Text, TextField, toast, useTranslate,
+  Badge, Banner, BlockStack, Button, ContextualSaveBar, InlineGrid, Modal, Select, SettingsCard, SettingsRow, SettingsRows, Text, TextField, toast, useTranslate,
 } from '@deservefirst/ui';
 
 import { saveStoreIdentity, type StoreIdentityPatch } from '../app/actions/store-identity';
+import { askStoreEmail } from '../app/actions/store-email';
 import type { StaffResult } from '../app/actions/staff';
-import type { StoreAddressDto, StoreProfileDto } from '../lib/types';
+import type { NotificationsDto, StoreAddressDto, StoreProfileDto } from '../lib/types';
+import { useRefusalText } from './content/SaveFrame';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
 import { TimeZoneField } from './TimeZoneField';
@@ -246,10 +248,12 @@ export function StoreContactDetails({ handle, profile, canManage }: {
 }
 
 /** Where the store is written to: the first thing on the page of its emails. */
-export function StoreEmail({ handle, profile, canManage }: {
+export function StoreEmail({ handle, profile, canManage, main }: {
   readonly handle: string;
   readonly profile: StoreProfileDto;
   readonly canManage: boolean;
+  /** Who gets the store's emails first, as last read, and whether that address was confirmed. */
+  readonly main: NotificationsDto['mainRecipient'];
 }) {
   const t = useTranslate();
   const form = useProfileForm(handle, profile, canManage);
@@ -266,9 +270,43 @@ export function StoreEmail({ handle, profile, canManage }: {
       >
         <SettingsCard title={t('notifications.email')} description={t('notifications.email.help')}>
           <TextField label={t('settings.general.email')} labelHidden type="email" autoComplete="off" helpText={t('notifications.email.empty')} {...form.field('contactEmail')} />
+          {/* Only about the address that is saved, once it has been read back. */}
+          {main?.from === 'store' && !form.dirty && main.email === form.saved.contactEmail ? (
+            <StoreEmailState key={main.email} handle={handle} confirmed={main.confirmed} canManage={canManage} />
+          ) : null}
         </SettingsCard>
       </form>
     </>
+  );
+}
+
+/** Until the address is confirmed, the emails sent there have the platform's words. */
+function StoreEmailState({ handle, confirmed, canManage }: {
+  readonly handle: string;
+  readonly confirmed: boolean;
+  readonly canManage: boolean;
+}) {
+  const t = useTranslate();
+  const say = useRefusalText();
+  const [sent, setSent] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  const [pending, run] = useFormWork(setRefused);
+  if (confirmed) return <div><Badge tone="success">{t('notifications.email.confirmed')}</Badge></div>;
+  const ask = () =>
+    run(async () => {
+      setRefused(null);
+      const result = await askStoreEmail(handle);
+      setSent(result.ok);
+      if (!result.ok) setRefused(say(result));
+    });
+  return (
+    <BlockStack gap="200">
+      <div><Badge tone="attention">{t('notifications.unconfirmed')}</Badge></div>
+      <Text as="p" tone="subdued">{t('notifications.email.unconfirmed')}</Text>
+      {canManage ? <div><Button size="slim" loading={pending} onClick={ask}>{t(sent ? 'notifications.email.again' : 'notifications.email.confirm')}</Button></div> : null}
+      <div role="status">{sent ? <Text as="p">{t('notifications.email.sent')}</Text> : null}</div>
+      {refused ? <div role="alert"><Banner tone="critical">{refused}</Banner></div> : null}
+    </BlockStack>
   );
 }
 

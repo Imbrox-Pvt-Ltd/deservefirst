@@ -22,14 +22,14 @@ const show = async (screen) => { leave = await mount(element(UnsavedGuardProvide
 const press = async (act_) => { await act(act_); await settle(); };
 const SETTINGS = '/store/shop/settings/notifications';
 
-const ann = { userId: 'ann', email: 'ann@shop.test', name: 'Ann' };
-const bob = { userId: 'bob', email: 'bob@shop.test', name: null };
+const ann = { userId: 'ann', email: 'ann@shop.test', name: 'Ann', confirmed: true };
+const bob = { userId: 'bob', email: 'bob@shop.test', name: null, confirmed: false };
 const overview = {
   notifications: [
     { name: 'contact_message', audience: 'staff', enabled: true, changed: true },
     { name: 'contact_messages_summary', audience: 'staff', enabled: null, changed: false },
   ],
-  mainRecipient: { email: 'hello@shop.test', from: 'store' }, recipients: [ann], candidates: [bob], maxRecipients: 10,
+  mainRecipient: { email: 'hello@shop.test', from: 'store', confirmed: true }, recipients: [ann], candidates: [bob], maxRecipients: 10,
 };
 const settings = (view, more = {}) => element(NotificationSettings, {
   handle: 'shop', subscriptions: [], deliveries: [], eventTypes: [], canManage: true, canManageSettings: true, profile: null,
@@ -84,7 +84,7 @@ test('a recipient is chosen from the people here, and removed after a question',
   assert.ok(asked.some(({ path, method }) => path === '/storefront/notification-recipients' && method === 'POST'));
   assert.equal(all('Modal', ({ open }) => open).length, 0);
 
-  await press(() => all('SettingsRow').find(({ name }) => name === 'Ann · ann@shop.test').end.props.items[0].onAction());
+  await press(() => all('SettingsRow').find(({ name }) => name === 'Ann · ann@shop.test').end.props.children[1].props.items[0].onAction());
   assert.equal(asked.some(({ method }) => method === 'DELETE'), false, 'asked first');
   await press(() => question().primaryAction.onAction());
   assert.ok(asked.some(({ path, method }) => path === '/storefront/notification-recipients/ann' && method === 'DELETE'));
@@ -94,11 +94,11 @@ test('somebody who may only look gets nothing to press', async () => {
   await show(settings({ page: 'staff' }, { canManageSettings: false }));
   assert.equal(all('SettingsRow')[0].control.props.disabled, true);
   assert.ok(all('SettingsCard').every(({ actions }) => !actions));
-  assert.ok(all('SettingsRow').every(({ end }) => !end?.props.items));
+  assert.equal(all('Menu').length, 0);
 });
 
 const template = {
-  name: 'contact_message', subject: 'Hello', body: '<p>{{ message.body }}</p>', changed: true, version: 3,
+  name: 'contact_message', subject: 'Hello', body: '<p>{{ message.body }}</p>', changed: true, version: 3, unconfirmed: [],
   values: ['shop.name', 'message.body'], subjectValues: ['shop.name'], preview: { subject: 'Hello', html: '<p>x</p>', removed: [] },
 };
 const field = (label) => one('TextField', (props) => props.label === label);
@@ -144,6 +144,42 @@ test('going back to the default is asked first, and not offered where it is the 
 test('what is drawn runs nothing: the frame allows it nothing', async () => {
   await show(element(EmailTemplateEditor, { handle: 'shop', template, canManage: true }));
   assert.equal(given(({ srcDoc }) => srcDoc !== undefined).sandbox, '');
+  assert.match(given(({ srcDoc }) => srcDoc !== undefined).srcDoc, /default-src 'none'/, 'and loads nothing');
+});
+
+test('an address nobody confirmed is said to be so, on its page and where the words are written', async () => {
+  const profile = { name: 'Shop', contactEmail: 'hello@shop.test', timeZone: 'UTC', baseCurrency: 'USD', address: {}, choices: {} };
+  const main = { ...overview.mainRecipient, confirmed: false };
+  api(() => ({ email: 'hello@shop.test' }));
+  await show(settings({ overview: { ...overview, mainRecipient: main } }, { profile }));
+  await press(() => one('Button', ({ children }) => children === 'notifications.email.confirm').onClick());
+  assert.deepEqual([asked[0].path, asked[0].method], ['/storefront/store-email/confirmation', 'POST']);
+  assert.match(text(), /notifications\.email\.sent/);
+  await press(() => one('TextField').onChange('new@shop.test'));
+  assert.doesNotMatch(text(), /notifications\.unconfirmed/, 'nothing is said of an address not saved yet');
+  await leave();
+  await show(settings({}, { profile }));
+  assert.match(text(), /notifications\.email\.confirmed/);
+  assert.equal(all('Button', ({ children }) => children === 'notifications.email.confirm').length, 0);
+  await leave();
+  await show(element(EmailTemplateEditor, { handle: 'shop', template: { ...template, unconfirmed: ['hello@shop.test'] }, canManage: true }));
+  assert.match(text(), /emailTemplate\.unconfirmed\.body \{"emails":"hello@shop\.test"\}/);
+});
+
+test('the link confirms when the button is pressed, and says why when it does not', async () => {
+  const { ConfirmStoreEmail } = source('components/auth/ConfirmStoreEmail.tsx');
+  const link = { store: 's1', token: 't' };
+  const found = { ok: true, storeName: 'Shop', email: 'hello@shop.test' };
+  api(() => ({ storeName: 'Shop', email: 'hello@shop.test' }));
+  await show(element(ConfirmStoreEmail, { brandName: 'B', link, found }));
+  assert.equal(asked.length, 0);
+  await press(() => one('Button').onClick());
+  assert.equal(asked[0].path, '/auth/store-email/confirm');
+  assert.equal(all('Button').length, 0);
+  await leave();
+  await show(element(ConfirmStoreEmail, { brandName: 'B', link, found: { ok: false, error: 'auth.link.used' } }));
+  assert.equal(one('AuthShell').subtitle, 'auth.link.used');
+  assert.equal(all('Button').length, 0);
 });
 
 test('every email, value and refusal the API can name has words in both languages', async () => {
@@ -151,7 +187,7 @@ test('every email, value and refusal the API can name has words in both language
   const keys = Object.entries(NOTIFICATIONS).flatMap(([name, { values }]) =>
     [`notifications.name.${name}`, `notifications.when.${name}`, ...values.map((value) => `emailTemplate.value.${value}`)]);
   const { readFileSync } = await import('node:fs');
-  for (const file of ['domain/notifications.ts', 'application/notification-mail.ts', 'application/notification-service.ts']) {
+  for (const file of ['domain/notifications.ts', 'application/notification-mail.ts', 'application/notification-service.ts', 'application/store-email-service.ts']) {
     const code = readFileSync(new URL(`../../api/src/storefront/${file}`, import.meta.url), 'utf8');
     keys.push(...[...code.matchAll(/'(notifications\.error\.[\w.]+)'/g)].map(([, key]) => key));
   }

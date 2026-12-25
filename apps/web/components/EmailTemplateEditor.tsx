@@ -26,6 +26,10 @@ import { useFormWork } from './platform/use-form-work';
 const SUBJECT_MAX = 200;
 const BODY_MAX = 20_000;
 
+/** The email, with nothing fetched for it: a picture's address would learn who is looking. First, so that it holds for all of it. */
+const offline = (html: string): string =>
+  `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">${html}`;
+
 export function EmailTemplateEditor({ handle, template: given, canManage }: {
   readonly handle: string;
   readonly template: EmailTemplateDto;
@@ -102,6 +106,11 @@ export function EmailTemplateEditor({ handle, template: given, canManage }: {
         onReload={() => window.location.reload()}
       >
         {canManage ? null : <Banner tone="info">{t('settings.general.readOnly')}</Banner>}
+        {saved.unconfirmed.length > 0 ? (
+          <Banner tone="warning" title={t('emailTemplate.unconfirmed')}>
+            <Text as="p" breakWord>{t('emailTemplate.unconfirmed.body', { emails: saved.unconfirmed.join(', ') })}</Text>
+          </Banner>
+        ) : null}
         <SettingsCard>
           <TextField
             label={t('emailTemplate.subject')}
@@ -138,7 +147,7 @@ export function EmailTemplateEditor({ handle, template: given, canManage }: {
                 <Banner tone="warning">{t('emailTemplate.removed', { removed: preview.removed.join(', ') })}</Banner>
               ) : null}
               <Text as="p" fontWeight="medium" breakWord>{preview.subject}</Text>
-              <iframe className="df-emailpreview" title={t('emailTemplate.preview')} sandbox="" referrerPolicy="no-referrer" srcDoc={preview.html} />
+              <iframe className="df-emailpreview" title={t('emailTemplate.preview')} sandbox="" referrerPolicy="no-referrer" srcDoc={offline(preview.html)} />
             </BlockStack>
           ) : (
             <Banner tone="warning">{t('emailTemplate.preview.none')}</Banner>

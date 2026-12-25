@@ -10,7 +10,7 @@ import { test } from 'node:test';
 
 import { contactFloodTemplate, contactMessageTemplate } from '../../../dist/core/mail/index.js';
 import {
-  CONTACT_EMAILS_PER_HOUR, forgetContactNotice, NotificationService, renderNotification, sendContactNotice,
+  CONTACT_EMAILS_PER_HOUR, forgetContactNotice, NotificationService, renderNotification, sendContactNotice, StoreEmailService,
 } from '../../../dist/storefront/application/index.js';
 import { BODY_MAX, NOTIFICATIONS } from '../../../dist/storefront/domain/index.js';
 
@@ -152,10 +152,10 @@ function sending({ settings, stored = 1, failFor = null } = {}) {
 }
 
 /** The service over what is stored, as the settings screen and the sending share it. */
-function service({ rows = [], chosen = [], readers = [], logs = [] } = {}) {
+function service({ rows = [], chosen = [], readers = [], logs = [], confirmed = async () => new Set(['shop@tea.test']) } = {}) {
   return new NotificationService({
     all: async () => rows, find: async (name) => rows.find((row) => row.name === name) ?? null, recipients: async () => chosen,
-    readers: async () => readers, store: async () => null, language: () => 'en', brandName: () => 'Platform',
+    confirmed, readers: async () => readers, store: async () => null, language: () => 'en', brandName: () => 'Platform',
     adminUrl: () => 'https://admin.test', now: () => new Date(), warn: (line) => logs.push(line),
   });
 }
@@ -193,6 +193,90 @@ test('one address that is refused does not cost the others theirs', async () => 
   await go();
   assert.deepEqual(sent.map(({ to }) => to), ['p1@tea.test']);
   assert.equal(logs.length, 1);
+});
+
+test('an address nobody confirmed gets the platform’s words, and everybody does when that cannot be asked', async () => {
+  const rows = [{ name: 'contact_message', enabled: true, version: 1, source: { subject: 'Own', body: '<p>Own {{ message.body }}</p>' } }];
+  const readers = [person(1), person(2)];
+  const run = async (confirmed) => {
+    const logs = [];
+    const { sent, go } = sending({ settings: await service({ rows, readers, chosen: ['u1', 'u2'], confirmed }).noticeSettings() });
+    await go();
+    return { got: sent.map(({ to, subject }) => [to, subject === 'Own']), sent, logs };
+  };
+  const mixed = await run(async () => new Set(['p1@tea.test', 'somebody@else.test']));
+  assert.deepEqual(mixed.got, [['shop@tea.test', false], ['p1@tea.test', true], ['p2@tea.test', false]]);
+  assert.match(mixed.sent[0].text, /secret words/, 'and the message itself is in it');
+  const failing = await run(async () => { throw new Error('no answer'); });
+  assert.deepEqual(failing.got.map(([, own]) => own), [false, false, false]);
+});
+
+test('a picture stays only at an https address', async () => {
+  const { mail, removed } = await render('<p>x</p><img src="http://a.test/1.png"><img src="/2.png"><img src="https://a.test/3.png" alt="three">');
+  assert.deepEqual([...mail.html.matchAll(/<img [^>]*src="([^"]*)"/g)].map(([, src]) => src), ['https://a.test/3.png']);
+  assert.ok(removed.includes('img'));
+});
+
+// --- the store's address -------------------------------------------------------------
+
+/** One store's record of its link, in memory. */
+function storeEmail({ contactEmail = 'Shop@tea.test', wait = 0, start = '2026-05-01T10:00:00Z' } = {}) {
+  const state = { store: { name: 'Tea\r\n<b>' + 'x'.repeat(200), contactEmail, locale: 'en' }, now: new Date(start), record: null, sent: [], made: 0 };
+  state.service = new StoreEmailService({
+    read: async () => state.record,
+    put: async (record) => { state.record = { ...record, confirmedAt: null }; },
+    confirm: async (hash, email, at) => {
+      if (state.record?.tokenHash !== hash || state.record.email !== email || state.record.confirmedAt) return false;
+      state.record = { ...state.record, confirmedAt: at };
+      return true;
+    },
+    store: async () => state.store, language: () => 'en', brandName: () => 'Platform',
+    secret: () => { const token = `t${(state.made += 1)}`; return { token, hash: `#${token}`, expiresAt: new Date(state.now.getTime() + 24 * 3_600_000), hours: 24 }; },
+    hash: (token) => `#${token}`, link: (token) => `https://admin.test/confirm-store-email?token=${token}`,
+    wait: async () => wait, assertMail: () => {}, send: async (mail) => { state.sent.push(mail); }, now: () => state.now,
+  });
+  return state;
+}
+
+test('a link confirms once, in time, for the address it was sent to', async () => {
+  const state = storeEmail();
+  await state.service.ask();
+  assert.equal(state.sent[0].to, 'shop@tea.test');
+  assert.equal(JSON.stringify(state.record).includes('"t1"'), false, 'only the hash is kept');
+  assert.equal((await state.service.look('t1')).email, 'shop@tea.test');
+  assert.equal(await state.service.confirmed('shop@tea.test'), null, 'looking confirms nothing');
+  assert.equal(await reasonOf(state.service.confirm('other')), 'auth.link.invalid');
+
+  await state.service.ask();
+  assert.equal(await reasonOf(state.service.confirm('t1')), 'auth.link.invalid', 'a newer link ends the older');
+  await state.service.confirm('t2');
+  assert.equal(await state.service.confirmed('SHOP@tea.test'), 'shop@tea.test');
+  assert.equal(await reasonOf(state.service.confirm('t2')), 'auth.link.used');
+  assert.equal(await reasonOf(state.service.ask()), 'notifications.error.confirmed');
+  assert.equal(await state.service.confirmed('new@tea.test'), null, 'another address is unconfirmed');
+
+  const late = storeEmail();
+  await late.service.ask();
+  late.now = new Date(late.now.getTime() + 24 * 3_600_000);
+  assert.equal(await reasonOf(late.service.confirm('t1')), 'auth.link.expired');
+  const moved = storeEmail();
+  await moved.service.ask();
+  moved.store.contactEmail = 'new@tea.test';
+  assert.equal(await reasonOf(moved.service.confirm('t1')), 'auth.link.invalid');
+});
+
+test('the letter with the link has the store’s name and nothing else of its own, and has a limit', async () => {
+  const state = storeEmail();
+  await state.service.ask();
+  const [{ subject, html, text }] = state.sent;
+  assert.doesNotMatch(subject, /[\r\n]/);
+  assert.ok(subject.length < 130, subject);
+  assert.doesNotMatch(html, /<b>/);
+  assert.match(text, /not your store, ignore/);
+  const busy = storeEmail({ wait: 61 });
+  assert.equal(await reasonOf(busy.service.ask()), 'mail.error.tooMany');
+  assert.deepEqual([busy.sent, busy.record], [[], null]);
+  assert.equal(await reasonOf(storeEmail({ contactEmail: null }).service.ask()), 'notifications.error.noEmail');
 });
 
 test('the store’s words are sent, and the standard ones where they fail', async () => {

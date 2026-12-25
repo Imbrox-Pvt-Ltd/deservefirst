@@ -55,6 +55,8 @@ export interface NoticeSettings {
   readonly enabled: boolean;
   /** Colleagues told besides the store's own address. */
   recipients(): Promise<readonly string[]>;
+  /** Addresses whose holder confirmed them, in small letters. Only these get the store's words. */
+  confirmed(): Promise<ReadonlySet<string>>;
   /** The email in the store's words, or null for the platform's. */
   words(name: NotificationName, values: NotificationValues, language: MailLanguage): Promise<MailTemplate | null>;
 }
@@ -83,13 +85,13 @@ export async function sendContactNotice(
     if (settings && !settings.enabled) return;
     const stored = await ports.storedSince(new Date(message.at.getTime() - HOUR_MS));
     const store = await ports.store();
-    const own = mailbox(store?.contactEmail ?? '') ?? mailbox(store?.ownerEmail ?? '');
+    const first = mailbox(store?.contactEmail ?? '') ?? mailbox(store?.ownerEmail ?? '');
     // Colleagues who cannot be looked up are no reason for the store to hear nothing.
     const colleagues = store && settings ? await settings.recipients().catch((error: unknown) => {
       ports.warn(`the colleagues to email about message ${message.id} could not be read (${nameOf(error)})`);
       return [];
     }) : [];
-    const everybody = [own, ...colleagues.map(mailbox)].flatMap((address) => (address ? [address.toLowerCase()] : []));
+    const everybody = [first, ...colleagues.map(mailbox)].flatMap((address) => (address ? [address.toLowerCase()] : []));
     const to = [...new Set(everybody)];
     if (!store || to.length === 0) {
       ports.warn(`contact message ${message.id} was stored, but the store has no address to email it to`);
@@ -102,15 +104,15 @@ export async function sendContactNotice(
     const urls = contactUrls(ports.adminUrl(), store.handle);
 
     if (stored > CONTACT_EMAILS_PER_HOUR) {
-      const notice =
-        (await settings?.words('contact_messages_summary', {
+      const own = await ownWords(settings, ports, () => settings!.words('contact_messages_summary', {
           'shop.name': store.name,
           'messages.limit': String(CONTACT_EMAILS_PER_HOUR),
           'messages.received_at': receivedAt,
           'messages.url': urls.list,
-        }, language)) ?? contactFloodTemplate({ ...shared, url: urls.list, limit: CONTACT_EMAILS_PER_HOUR });
+        }, language));
+      const standard = contactFloodTemplate({ ...shared, url: urls.list, limit: CONTACT_EMAILS_PER_HOUR });
       await sendEach(to, floodId(storeId, message.at), (mail) =>
-        ports.send({ ...mail, ...notice, metadata: { kind: 'contact-flood', storeId } }).catch((error: unknown) => {
+        ports.send({ ...mail, ...(own.for(mail.to) ?? standard), metadata: { kind: 'contact-flood', storeId } }).catch((error: unknown) => {
           // Said already this hour, which is the point of the shared id.
           if (!isDuplicate(error)) throw error;
         }));
@@ -120,8 +122,7 @@ export async function sendContactNotice(
     // An address the mail headers cannot hold is still shown in the email.
     const replyTo = mailbox(message.email);
     const url = urls.message(message.id);
-    const letter =
-      (await settings?.words('contact_message', {
+    const own = await ownWords(settings, ports, () => settings!.words('contact_message', {
         'shop.name': store.name,
         'message.received_at': receivedAt,
         'message.body': message.body,
@@ -130,17 +131,17 @@ export async function sendContactNotice(
         'message.can_reply': replyTo !== null,
         'sender.name': message.name,
         'sender.email': message.email,
-      }, language)) ??
-      contactMessageTemplate({
-        ...shared,
-        url,
-        from: { name: message.name, email: message.email },
-        canReply: replyTo !== null,
-        page: message.sourcePath,
-        body: message.body,
-      });
+      }, language));
+    const standard = contactMessageTemplate({
+      ...shared,
+      url,
+      from: { name: message.name, email: message.email },
+      canReply: replyTo !== null,
+      page: message.sourcePath,
+      body: message.body,
+    });
     await sendEach(to, message.id, (mail) =>
-      ports.send({ ...mail, ...letter, ...(replyTo ? { replyTo } : {}), metadata: { kind: 'contact-message', storeId } }));
+      ports.send({ ...mail, ...(own.for(mail.to) ?? standard), ...(replyTo ? { replyTo } : {}), metadata: { kind: 'contact-message', storeId } }));
   } catch (error) {
     // Turned off is a choice somebody made, and the start-up log says so.
     if (error instanceof MailDisabledError) return;
@@ -148,6 +149,25 @@ export async function sendContactNotice(
     const name = error instanceof Error ? ((error as { code?: string }).code ?? error.name) : 'unknown';
     ports.warn(`contact message ${message.id} was stored, but no email could be queued (${name})`);
   }
+}
+
+/**
+ * The store's words, for the addresses that may get them. An address nobody has
+ * confirmed gets the platform's text, and so does everybody when that cannot be asked.
+ */
+async function ownWords(
+  settings: NoticeSettings | undefined,
+  ports: ContactNoticePorts,
+  write: () => Promise<MailTemplate | null>,
+): Promise<{ for(address: string): MailTemplate | null }> {
+  const words = settings ? await write() : null;
+  const confirmed = words && settings
+    ? await settings.confirmed().catch((error: unknown) => {
+        ports.warn(`which addresses are confirmed could not be read (${nameOf(error)}); the standard email was sent`);
+        return new Set<string>();
+      })
+    : null;
+  return { for: (address) => (confirmed?.has(address) ? words : null) };
 }
 
 /** Everybody gets theirs, whatever became of somebody else's. The first failure is told after that. */

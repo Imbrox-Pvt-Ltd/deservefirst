@@ -123,9 +123,10 @@ const PART_STYLE: Readonly<Record<string, string>> = {
  * are in it, with every `>` in an attribute escaped. A link that is a paragraph
  * by itself is drawn as the button.
  *
- * It goes out from the platform's address, to one the store typed in and nobody
- * has confirmed. So it stands under the store's name and not the platform's, and
- * ends in a line the store cannot change that says who wrote it.
+ * Only for an address its holder has confirmed; whoever sends it sees to that.
+ * It goes out from the platform's address all the same, so it stands under the
+ * store's name and not the platform's, and ends in a line the store cannot
+ * change that says who wrote it.
  */
 export function ownWordsTemplate(input: {
   language: MailLanguage;
@@ -174,6 +175,44 @@ export function verifyEmailTemplate(input: {
       paragraphs: [
         `Confirmez cette adresse pour que nous sachions que nous pouvons vous joindre. Le lien est valable ${hours} heures.`,
         'Si vous ne vous êtes pas inscrit, ignorez cet e-mail : l’adresse restera non confirmée.',
+      ],
+      action: { label: 'Confirmer l’adresse', url },
+    },
+  };
+  return compose(input.language, brand, wording[input.language]);
+}
+
+/**
+ * Asks the holder of an address whether a store may write there in its own words.
+ *
+ * Goes to somebody who may never have heard of the store, so the only free text
+ * is its name, short and on one line, and it says what following the link does.
+ */
+export function storeEmailTemplate(input: {
+  language: MailLanguage;
+  brand: string;
+  storeName: string;
+  url: string;
+  expiresInHours: number;
+}): MailTemplate {
+  const { brand, url, expiresInHours: hours } = input;
+  const store = headerText(input.storeName, 80);
+  const wording: Record<MailLanguage, Wording> = {
+    en: {
+      subject: `Confirm the email address of the store ${store}`,
+      heading: 'Confirm this address for a store',
+      paragraphs: [
+        `The store “${store}” on ${brand} gave this address as its own. Confirm it to let the store send emails in its own words here. The link works for ${hours} hours.`,
+        'If this is not your store, ignore this email: the address stays unconfirmed.',
+      ],
+      action: { label: 'Confirm the address', url },
+    },
+    fr: {
+      subject: `Confirmez l’adresse e-mail de la boutique ${store}`,
+      heading: 'Confirmez cette adresse pour une boutique',
+      paragraphs: [
+        `La boutique « ${store} » sur ${brand} a indiqué cette adresse comme la sienne. Confirmez-la pour permettre à la boutique d’y envoyer des e-mails écrits par elle. Le lien est valable ${hours} heures.`,
+        'Si ce n’est pas votre boutique, ignorez cet e-mail : l’adresse restera non confirmée.',
       ],
       action: { label: 'Confirmer l’adresse', url },
     },

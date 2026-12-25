@@ -8,6 +8,7 @@
  */
 
 import { controller, type ModuleController, type RouteRequest } from '../../core/http/controller';
+import type { StoreEmailService } from '../application/store-email-service';
 import type { NotificationService } from '../application/notification-service';
 
 const READ = 'store.settings.read';
@@ -15,6 +16,7 @@ const MANAGE = 'store.settings.manage';
 
 export interface NotificationServices {
   notificationsFor(storeId: string): NotificationService;
+  storeEmailFor(storeId: string): StoreEmailService;
 }
 
 export function notificationsController(services: NotificationServices): ModuleController {
@@ -26,6 +28,13 @@ export function notificationsController(services: NotificationServices): ModuleC
       path: '/notifications',
       permission: READ,
       handle: (request) => of(request).overview(request.context.permissions.includes(MANAGE)),
+    },
+    {
+      // Takes no address: it writes to the one the store has saved.
+      method: 'POST',
+      path: '/store-email/confirmation',
+      permission: MANAGE,
+      handle: (request) => services.storeEmailFor(request.storeId).ask(),
     },
     {
       method: 'POST',

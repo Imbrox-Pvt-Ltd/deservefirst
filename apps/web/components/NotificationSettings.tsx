@@ -58,7 +58,12 @@ export function NotificationSettings({ view, profile, canManageSettings, onGo, .
   }
   return (
     <>
-      {view.canRead && profile ? <StoreEmail handle={handle} profile={profile} canManage={canManageSettings} /> : null}
+      {view.canRead && profile ? <StoreEmail
+        handle={handle}
+        profile={profile}
+        canManage={canManageSettings}
+        main={view.overview?.mainRecipient ?? null}
+      /> : null}
       {view.canRead ? (
         <SettingsCard>
           <SettingsRows>
@@ -122,6 +127,7 @@ function StaffNotifications({ handle, overview, canManage, onGo }: {
       toast(t('state.saved'));
     });
   const { mainRecipient, recipients, candidates, maxRecipients } = overview;
+  const unconfirmed = <Badge tone="attention">{t('notifications.unconfirmed')}</Badge>;
   const nameOf = ({ name, email }: NotificationPersonDto) => (name ? `${name} · ${email}` : email);
 
   return (
@@ -170,6 +176,7 @@ function StaffNotifications({ handle, overview, canManage, onGo }: {
             icon="message"
             name={mainRecipient?.email ?? t('notifications.recipient.nobody')}
             line={t(mainRecipient ? `notifications.recipient.${mainRecipient.from}` : 'notifications.recipient.nobody.line')}
+            end={mainRecipient && !mainRecipient.confirmed ? unconfirmed : undefined}
           />
           {recipients.map((person) => (
             <SettingsRow
@@ -177,8 +184,9 @@ function StaffNotifications({ handle, overview, canManage, onGo }: {
               icon="message"
               name={nameOf(person)}
               line={t('notifications.recipient.colleague')}
-              end={canManage ? (
-                <Menu
+              end={canManage || !person.confirmed ? <>
+                {person.confirmed ? null : unconfirmed}
+                {canManage ? <Menu
                   label={t('notifications.recipient.actions', { name: person.name ?? person.email })}
                   icon="more"
                   iconOnly
@@ -187,8 +195,8 @@ function StaffNotifications({ handle, overview, canManage, onGo }: {
                   align="end"
                   disabled={pending}
                   items={[{ content: t('notifications.recipient.remove'), icon: 'delete', destructive: true, onAction: () => { setRefused(null); setRemoving(person); } }]}
-                />
-              ) : undefined}
+                /> : null}
+              </> : undefined}
             />
           ))}
         </SettingsRows>

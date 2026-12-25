@@ -57,6 +57,17 @@ function textOf(clean: string): string {
     .trim();
 }
 
+/** Only pictures at an https address: no other loads in a mail program, or it loads for all to see. */
+function withSafePictures(html: string): { clean: string; dropped: boolean } {
+  let dropped = false;
+  const clean = html.replace(/<img\b[^>]*>/gi, (tag) => {
+    if (/ src="https:\/\/[^"]+"/i.test(tag) && !/ srcset=/i.test(tag)) return tag;
+    dropped = true;
+    return '';
+  });
+  return { clean, dropped };
+}
+
 export interface RenderedNotification {
   readonly mail: MailTemplate;
   /** What the platform took out, by the name of its tag. */
@@ -88,8 +99,8 @@ export async function renderNotification(input: {
   const drawn = await engine.render(source.body, scopeOf(kind.values, values, escaped));
   if (drawn.length > RENDERED_MAX) throw new NotificationRefused('notifications.error.rendersTooLong', 'body');
   const { html, removed } = sanitiseRichText(drawn, 'staffContent');
-  const clean = html.replace(PLAYERS, '');
+  const { clean, dropped } = withSafePictures(html.replace(PLAYERS, ''));
   const text = textOf(clean);
   if (text === '') throw new NotificationRefused('notifications.error.body.empty', 'body');
-  return { mail: ownWordsTemplate({ language, brand, storeName: String(values['shop.name'] ?? ''), subject, clean, text }), removed };
+  return { mail: ownWordsTemplate({ language, brand, storeName: String(values['shop.name'] ?? ''), subject, clean, text }), removed: dropped ? [...removed, 'img'] : removed };
 }

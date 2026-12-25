@@ -94,6 +94,8 @@ import {
   sendContactNotice,
   forgetContactNotice,
   NotificationService,
+  StoreEmailService,
+  storeAddress,
 } from './storefront/application';
 import {
   EditorError,
@@ -146,7 +148,10 @@ import {
   syncSystemRoles,
   type SessionIdentity,
 } from './auth/infrastructure';
-import { hashPassword, requiresApproval, verifyPassword } from './auth/domain';
+import {
+  expiryFor, generateToken, hashPassword, hashToken, requiresApproval, TOKEN_TTL_SECONDS, verifyPassword,
+} from './auth/domain';
+import type { StoreProfile } from './auth/domain/store-profile';
 import { fullName, isStoreGrantable, type FieldOwner, type OrganizationId, type RequestContext, type StoreId, type UserId } from '@deservefirst/contracts';
 import { getRequestContext, jobContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
@@ -603,6 +608,8 @@ export interface Platform {
   /** What became of each email, for operators. */
   readonly mailMessages: SqlMailMessageRepository;
   readonly verification: VerificationService;
+  /** Behind the link that confirms a store's address. */
+  storeEmailFor(storeId: string): StoreEmailService;
   readonly mfa: MfaService;
   /** Making a store — the thing `stores.create` has always described. */
   readonly storeProvisioning: StoreProvisioningService;
@@ -2247,6 +2254,55 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       : null;
   };
 
+  /** The people who can open this store now. The organisation is named: a visitor's request, which sends these, has none. */
+  const peopleOf = async (storeId: string) => {
+    const organizationId = (await tenancyRecords.findStore(storeId))?.organizationId;
+    if (!organizationId) return [];
+    const staff = await new SqlStaffRepository(query.forOrganization(organizationId)).forStore(storeId);
+    return staff.filter(({ status }) => status === 'active');
+  };
+
+  /** Whether the store's address was confirmed. `mailer` is made further down and asked for later. */
+  const storeEmailFor = (storeId: string) => {
+    const records = new SqlNotifications(executor, dialect, storeId);
+    return new StoreEmailService({
+      read: () => records.readConfirmation(),
+      put: (record) => records.putConfirmation(record),
+      confirm: (tokenHash, email, at) => records.confirm(tokenHash, email, at),
+      store: () => noticeStore(storeId),
+      language: (locale) => mailLanguage(locale),
+      brandName: () => branding.platformName,
+      secret: () => {
+        const token = generateToken(32);
+        return {
+          token,
+          hash: hashToken(token),
+          expiresAt: expiryFor('email-verification', new Date()),
+          hours: Math.round(TOKEN_TTL_SECONDS['email-verification'] / 3600),
+        };
+      },
+      hash: hashToken,
+      link: (token) => `${adminUrl()}/confirm-store-email?${new URLSearchParams({ store: storeId, token })}`,
+      wait: async (email) => (await mailWait('store-email-of', storeId)) || mailWait('store-email', email),
+      assertMail: () => mailer.assertEnabled(),
+      send: (mail) => mailer.send(mail),
+      now: () => new Date(),
+    });
+  };
+
+  /** The store's record, where a changed address loses its confirmation: first, so that a failure costs only that. */
+  const storeProfiles = {
+    get: (storeId: string) => new SqlStoreProfileRepository(query).get(storeId),
+    put: async (storeId: string, next: StoreProfile) => {
+      const repository = new SqlStoreProfileRepository(query);
+      const before = await repository.get(storeId);
+      if (storeAddress(before?.contactEmail) !== storeAddress(next.contactEmail)) {
+        await new SqlNotifications(executor, dialect, storeId).forgetConfirmation();
+      }
+      await repository.put(storeId, next);
+    },
+  };
+
   /** The emails a store words, switches and sends to colleagues; read by the settings and by the sending. */
   const notificationsFor = (storeId: string) => {
     const records = new SqlNotifications(executor, dialect, storeId);
@@ -2258,13 +2314,17 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       recipients: () => records.recipients(),
       addRecipient: (userId) => records.addRecipient(userId),
       removeRecipient: (userId) => records.removeRecipient(userId),
+      confirmed: async () => {
+        const [people, store] = await Promise.all([peopleOf(storeId), noticeStore(storeId)]);
+        const [accounts, own] = await Promise.all([
+          new SqlStaffRepository(query).confirmedAddresses(people.map(({ userId }) => userId)),
+          storeEmailFor(storeId).confirmed(store?.contactEmail ?? null),
+        ]);
+        return new Set([...accounts, ...(own ? [own] : [])].map((email) => email.toLowerCase()));
+      },
       // Asked of the roles each time: these emails hold what `store.messages.read` guards.
       readers: async () => {
-        // The organisation is named: a visitor's request, which sends these, has none.
-        const organizationId = (await tenancyRecords.findStore(storeId))?.organizationId;
-        if (!organizationId) return [];
-        const staff = await new SqlStaffRepository(query.forOrganization(organizationId)).forStore(storeId);
-        const people = staff.filter(({ status }) => status === 'active');
+        const people = await peopleOf(storeId);
         const may = await Promise.all(
           people.map(async ({ userId }) =>
             (await identity.permissionsFor(userId as UserId, storeId as StoreId)).includes('store.messages.read')),
@@ -3586,6 +3646,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     ],
     mailer,
     verification,
+    storeEmailFor,
     mfa,
     registry,
     dialect,
@@ -4211,7 +4272,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           ),
       }),
       preferencesController({ preferencesFor }),
-      notificationsController({ notificationsFor }),
+      notificationsController({ notificationsFor, storeEmailFor }),
       accessController({ accessFor }),
       editorController(editorServices as never),
       themeLibraryController({
@@ -4249,7 +4310,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
        * settings endpoint, which refused every one of these keys.
        */
       storeProfileController(
-        new SqlStoreProfileRepository(query),
+        storeProfiles,
         new SqlStaffRepository(query),
       ),
       partnerController({
