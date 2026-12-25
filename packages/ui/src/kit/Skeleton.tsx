@@ -4,9 +4,8 @@
  * UI · kit/Skeleton.tsx
  * The shape of a screen that is on its way.
  *
- * Shown the moment somebody goes somewhere, so a click is answered at once. It
- * appears after a short pause, or a fast screen would flash. The shapes are
- * decoration; a screen reader is told once that something is loading.
+ * The shapes are decoration; a screen reader is told once that something is
+ * loading. When it is shown is the application's to decide.
  * Layer: ui.
  */
 

@@ -20,10 +20,15 @@ import {
   useColorScheme,
 } from '@deservefirst/ui';
 
+import { ScreenArriving } from '../components/ScreenArriving';
 import { giveActionsAnId } from '../lib/once-id';
+import { hearScreenChanges } from '../lib/screen-change';
 
-// Before any screen can send an action.
-if (typeof window !== 'undefined') giveActionsAnId(window);
+// Before any screen can send an action, or leave.
+if (typeof window !== 'undefined') {
+  giveActionsAnId(window);
+  hearScreenChanges(window);
+}
 
 /**
  * Split from `Providers` because it has to be INSIDE ColorSchemeProvider to
@@ -48,6 +53,7 @@ function ThemedRoot({ children }: { children: ReactNode }) {
       {/* Above every screen, so one indicator serves the whole app. */}
       <TopProgress />
       <StreamedContent>{children}</StreamedContent>
+      <ScreenArriving />
     </div>
   );
 }

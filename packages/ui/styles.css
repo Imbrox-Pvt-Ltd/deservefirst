@@ -3588,11 +3588,16 @@ fieldset > legend + * {
 .df-auth__stores .df-setrows { margin: 0; }
 .df-auth__stores .df-setrows > li > .df-setrow { border-radius: 0; }
 
-/* --- a screen on its way ----------------------------------------------------------
-   After 150 ms, so a screen that is there at once does not flash. */
+/* --- a screen on its way ---------------------------------------------------------- */
 
-.df-skeleton {
-  animation: df-skeleton-in 160ms ease-out 150ms both;
+/* Over the sheet, and under menus and dialogs. */
+.df-arriving {
+  position: fixed;
+  z-index: 19;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--df-sheet);
+  animation: df-skeleton-in 120ms ease-out;
 }
 
 .df-skeleton__bar {
@@ -3634,11 +3639,15 @@ fieldset > legend + * {
   from { opacity: 0; }
 }
 
+@media (max-width: 900px) {
+  .df-arriving { border-radius: 0; }
+}
+
 @keyframes df-skeleton-pulse {
   to { opacity: 0.45; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .df-skeleton,
+  .df-arriving,
   .df-skeleton__bar { animation: none; }
 }
