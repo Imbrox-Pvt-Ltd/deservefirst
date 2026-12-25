@@ -28,7 +28,7 @@ import {
   type HeldRole,
   type StaffSeat,
 } from '../domain';
-import type { InvitationMember, StaffRecords, StaffStorage } from './staff-ports';
+import type { InvitationMember, PartnerLetIn, StaffRecords, StaffStorage } from './staff-ports';
 
 export interface StaffAccessPorts extends StaffStorage {
   isOrganizationOnly(permission: string): boolean;
@@ -38,7 +38,22 @@ export interface StaffAccessPorts extends StaffStorage {
   endSessions(userId: string): Promise<number>;
   /** Only the ones that are in these stores now. */
   endStoreSessions(userId: string, storeIds: readonly string[]): Promise<number>;
+  /** Partners that lost a store with the person who let them in. */
+  partnersEnded(links: readonly PartnerLetIn[]): Promise<void>;
 }
+
+/** A partner somebody let in, as whoever removes that person is told of it. */
+export interface PartnerOfPerson {
+  readonly partnerId: string;
+  readonly partnerName: string;
+  readonly storeId: string;
+  readonly storeName: string;
+  /** Goes with them, because they work there too. The others stay. */
+  readonly ends: boolean;
+}
+
+const ofPerson = ({ partnerId, partnerName, storeId, storeName, worksThere }: PartnerLetIn): PartnerOfPerson =>
+  ({ partnerId, partnerName, storeId, storeName, ends: worksThere });
 
 type RoleLabel = { readonly name: string; readonly preset: string | null; readonly system: boolean };
 
@@ -59,6 +74,8 @@ export interface StaffPerson {
   readonly secondStep: boolean;
   /** Everything their roles let them do, in the whole organisation and in the stores listed here. */
   readonly permissions: readonly string[];
+  /** The partners this person let in, for a reader who may remove them. */
+  readonly partnersLetIn: readonly PartnerOfPerson[];
 }
 
 export interface StaffOverview {
@@ -95,11 +112,12 @@ export class StaffAccessService {
    */
   async overview(organizationId: OrganizationId, readerId: string): Promise<StaffOverview> {
     const records = this.ports.records(organizationId);
-    const [seats, stores, roles, invitations] = await Promise.all([
+    const [seats, stores, roles, invitations, partners] = await Promise.all([
       records.seats(),
       records.stores(),
       records.roles(),
       records.invitations(),
+      records.partnersLetIn(),
     ]);
     const reader = seats.find((seat) => seat.userId === readerId);
     if (!reader) return { people: [], invitations: [], roles: [], stores: [] };
@@ -134,6 +152,9 @@ export class StaffAccessService {
               .flatMap(({ permissions }) => permissions),
           )]),
           organizationRoles: seat.roles.filter((role) => role.storeId === null).map(label),
+          partnersLetIn: partners
+            .filter((entry) => entry.confirmedBy === seat.userId && managed.some(({ id }) => id === entry.storeId))
+            .map(ofPerson),
           stores: seat.storeIds
             .filter((id) => visible.has(id))
             .map((id) => ({
@@ -183,7 +204,7 @@ export class StaffAccessService {
     /** What the person asking was looking at. Refused when it is no longer so. */
     seen?: { readonly storeIds: readonly string[]; readonly wholeOrganization: boolean };
   }): Promise<void> {
-    const lost = await this.ports.exclusively(input.organizationId, async (records) => {
+    const { lost, partners } = await this.ports.exclusively(input.organizationId, async (records) => {
       const { actor, target, seats } = await this.pair(records, input.actorId, input.userId);
       const { seen } = input;
       const stores = await records.stores();
@@ -241,9 +262,27 @@ export class StaffAccessService {
           : [];
       const ended = [...new Set([...uncovered, ...leaving])];
       await records.endSeats(target.userId, ended);
-      return ended;
+      return { lost: ended, partners: (await this.endTheirPartners(records, target.userId, ended)).ended };
     });
     if (lost.length > 0) await this.ports.endStoreSessions(input.userId, lost);
+    if (partners.length > 0) await this.ports.partnersEnded(partners);
+  }
+
+  /**
+   * Whoever loses a store does not keep a way in through a partner they let in
+   * and work for. Other partners they let in stay, and are named to the remover.
+   */
+  private async endTheirPartners(
+    records: StaffRecords,
+    userId: string,
+    storeIds: 'everywhere' | readonly string[],
+  ): Promise<{ ended: readonly PartnerLetIn[]; partners: readonly PartnerOfPerson[] }> {
+    if (storeIds !== 'everywhere' && storeIds.length === 0) return { ended: [], partners: [] };
+    const letIn = (await records.partnersLetIn(userId))
+      .filter(({ storeId }) => storeIds === 'everywhere' || storeIds.includes(storeId));
+    const ended = letIn.filter(({ worksThere }) => worksThere);
+    await records.endPartners(ended.map(({ linkId }) => linkId));
+    return { ended, partners: letIn.map(ofPerson) };
   }
 
   /** Takes one store away. The last one takes the person off the list. */
@@ -252,8 +291,8 @@ export class StaffAccessService {
     actorId: string;
     userId: string;
     storeId: string;
-  }): Promise<{ sessionsEnded: number }> {
-    await this.ports.exclusively(input.organizationId, async (records) => {
+  }): Promise<{ sessionsEnded: number; partners: readonly PartnerOfPerson[] }> {
+    const { ended, partners } = await this.ports.exclusively(input.organizationId, async (records) => {
       const { actor, target, seats } = await this.pair(records, input.actorId, input.userId);
       assertMayChange(actor, target, [input.storeId]);
       if (!target.storeIds.includes(input.storeId)) throw this.notHere();
@@ -269,8 +308,12 @@ export class StaffAccessService {
       }));
       await records.clearRoles(target.userId, [input.storeId]);
       await records.endSeats(target.userId, [input.storeId]);
+      return this.endTheirPartners(
+        records, target.userId, target.storeIds.length === 1 ? 'everywhere' : [input.storeId],
+      );
     });
-    return { sessionsEnded: await this.ports.endStoreSessions(input.userId, [input.storeId]) };
+    if (ended.length > 0) await this.ports.partnersEnded(ended);
+    return { sessionsEnded: await this.ports.endStoreSessions(input.userId, [input.storeId]), partners };
   }
 
   /** Takes every store away, and every session with them. */
@@ -278,8 +321,8 @@ export class StaffAccessService {
     organizationId: OrganizationId;
     actorId: string;
     userId: string;
-  }): Promise<{ email: string; seatsRemoved: number; sessionsEnded: number }> {
-    const target = await this.ports.exclusively(input.organizationId, async (records) => {
+  }): Promise<{ email: string; seatsRemoved: number; sessionsEnded: number; partners: readonly PartnerOfPerson[] }> {
+    const { person: target, ended, partners } = await this.ports.exclusively(input.organizationId, async (records) => {
       const { actor, target: person, seats } = await this.pair(records, input.actorId, input.userId);
       assertMayChange(actor, person, person.storeIds);
       await this.takeOver(records, actor, succession({
@@ -287,12 +330,14 @@ export class StaffAccessService {
       }));
       await records.clearRoles(person.userId, 'everywhere');
       await records.endSeats(person.userId, 'everywhere');
-      return person;
+      return { person, ...(await this.endTheirPartners(records, person.userId, 'everywhere')) };
     });
+    if (ended.length > 0) await this.ports.partnersEnded(ended);
     return {
       email: target.email,
       seatsRemoved: target.storeIds.length,
       sessionsEnded: await this.ports.endSessions(input.userId),
+      partners,
     };
   }
 

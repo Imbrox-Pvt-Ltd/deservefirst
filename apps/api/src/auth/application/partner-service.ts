@@ -118,6 +118,11 @@ export interface PartnerServicePorts {
    * never begins to work by itself: the store has to approve it again.
    */
   readonly offersClientAccess?: boolean;
+  /** What one person may ask, and one store be asked. Taken before a request is written, given back if it was not. */
+  readonly requestLimit?: {
+    take(userId: UserId, storeId: StoreId): Promise<void>;
+    giveBack(userId: UserId, storeId: StoreId): Promise<void>;
+  };
   /** Whether a store can be handed to a client. Off: nobody is asked who the client is. */
   readonly offersHandover?: boolean;
 }
@@ -489,15 +494,16 @@ export class PartnerService {
       throw new AuthRuleError('permissions', 'A store does not give this to a partner.', 'partner.error.neverGiven');
     }
 
+    const waiting = () =>
+      new PartnerConflictError('A request for that store is already waiting for the owner.', 'partner.error.asked');
     const existing = await this.ports.partners.findLink(partnerId, storeId);
     if (existing && existing.status !== 'revoked') {
       throw existing.status === 'active' && (existing.createdByPartner || existing.confirmedAt)
         ? new PartnerConflictError('This partner already has access to that store.', 'partner.error.hasAccess')
-        : new PartnerConflictError(
-            'A request for that store is already waiting for the owner.', 'partner.error.asked',
-          );
+        : waiting();
     }
-    if (existing) {
+    // Also through another partner of theirs: that costs a name and nothing else.
+    if (existing || (await this.ports.partners.refusedBy(storeId, actingUserId))) {
       // Revoked is terminal, so a fresh ask cannot reuse the old row — that is
       // exactly the resurrection the transition rule exists to prevent.
       throw new PartnerConflictError(
@@ -519,7 +525,11 @@ export class PartnerService {
     };
     assertLinkValid(link);
 
-    await this.ports.partners.insertRequest(partnerId, link);
+    await this.ports.requestLimit?.take(actingUserId, storeId);
+    if (!(await this.ports.partners.insertRequest(partnerId, link))) {
+      await this.ports.requestLimit?.giveBack(actingUserId, storeId);
+      throw waiting();
+    }
     await this.ports.publish({
       type: 'auth.partner-access.requested',
       payload: { partnerId, storeId, accessLevel: input.accessLevel },
@@ -583,9 +593,36 @@ export class PartnerService {
 
   // --- the merchant's side of the gate --------------------------------------
 
-  /** Everyone asking for, or holding, access to this store. */
-  async partnersForStore(storeId: StoreId) {
-    return this.ports.partners.linksForStore(storeId);
+  /** Everyone asking for, or holding, access to this store, and whether the reader works there too. */
+  async partnersForStore(storeId: StoreId, readerId: UserId | null = null) {
+    const entries = await this.ports.partners.linksForStore(storeId);
+    const theirs = readerId === null
+      ? new Set<string>()
+      : await this.ports.partners.seatsAmong(readerId, entries.map(({ partnerId }) => partnerId));
+    return entries.map((entry) => ({ ...entry, readerWorksThere: theirs.has(entry.partnerId) }));
+  }
+
+  /**
+   * Nobody with a seat at the partner opens a store to it. Otherwise somebody
+   * could keep a way in for themselves, past the day they are removed.
+   */
+  private async assertNotTheirOwn(partnerId: PartnerId, userId: UserId | undefined, allowed?: Allowed): Promise<void> {
+    if (userId && (await this.ports.partners.seatsAmong(userId, [partnerId], allowed)).size > 0) {
+      throw new PartnerAccessError(
+        'You work for this partner, so somebody else has to decide about its access.', 'partner.error.yourOwnPartner',
+      );
+    }
+  }
+
+  /** The store's side ended these on its own account: whoever is inside comes in again, and it is told. */
+  async linksEnded(links: readonly { readonly partnerId: string; readonly storeId: string }[]): Promise<void> {
+    for (const link of links) {
+      const [partnerId, storeId] = [link.partnerId as PartnerId, link.storeId as StoreId];
+      await this.signOutOf(partnerId, storeId);
+      await this.ports.publish({
+        type: 'auth.partner-access.revoked', payload: { partnerId, storeId, accessLevel: 'limited' },
+      });
+    }
   }
 
   /**
@@ -634,9 +671,10 @@ export class PartnerService {
     };
     assertLinkValid(next);
 
-    const answered = await this.ports.access.give({ storeId, ...(anySeat ? { anySeat } : {}) }, (allowed) =>
-      this.ports.partners.answerLink(allowed, next, found.link.status),
-    );
+    const answered = await this.ports.access.give({ storeId, ...(anySeat ? { anySeat } : {}) }, async (allowed) => {
+      if (decision.grant) await this.assertNotTheirOwn(found.partnerId, by?.userId, allowed);
+      return this.ports.partners.answerLink(allowed, next, found.link.status);
+    });
     if (!answered) throw answeredMeanwhile();
     // Whoever is in the store now comes in again, with what is true from here on.
     if (!found.link.createdByPartner) await this.signOutOf(found.partnerId, storeId);
@@ -668,11 +706,12 @@ export class PartnerService {
   }
 
   /** Lets a partner who was refused or removed ask again. The old record is put away; it gives nothing back. */
-  async letAskAgain(storeId: StoreId, linkId: string): Promise<void> {
+  async letAskAgain(storeId: StoreId, linkId: string, by: UserId): Promise<void> {
     const found = await this.ports.partners.findLinkById(linkId);
     if (!found || found.link.storeId !== storeId || found.link.status !== 'revoked') {
       throw new IdentityRuleError('linkId', 'is not a partner this store removed');
     }
+    await this.assertNotTheirOwn(found.partnerId, by);
     if (!(await this.ports.partners.forgetLink(linkId, 'revoked'))) throw answeredMeanwhile();
   }
 

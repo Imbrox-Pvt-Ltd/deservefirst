@@ -53,6 +53,8 @@ export function staffMemory(over = {}) {
     ],
     tokens: [],
     ended: [],
+    /** Partners somebody let in: `PartnerLetIn`. */
+    partners: [],
     ...over,
   };
   let ids = 0;
@@ -108,6 +110,11 @@ export function staffMemory(over = {}) {
           which === 'everywhere' || (which === 'storeless' ? !seat.storeId : which.includes(seat.storeId));
         if (seat.userId === userId && seat.status === 'active' && meant) seat.status = 'ended';
       }
+    },
+    partnersLetIn: async (confirmedBy) =>
+      state.partners.filter((entry) => !entry.ended && (!confirmedBy || entry.confirmedBy === confirmedBy)),
+    endPartners: async (linkIds) => {
+      for (const entry of state.partners) if (linkIds.includes(entry.linkId)) entry.ended = true;
     },
     accountFor: async (email) => state.users.find((user) => user.email === email) ?? null,
     createAccount: async (email) => {

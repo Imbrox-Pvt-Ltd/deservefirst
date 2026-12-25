@@ -171,6 +171,8 @@ export const storefrontManifest: ModuleManifest = {
         { name: 'connected', type: 'boolean', required: true },
         { name: 'purposes', type: 'json' },
         { name: 'sellsData', type: 'boolean', required: true },
+        // The partners whose code is in it, for whoever ends a partner's access.
+        { name: 'partnerIds', type: 'json' },
       ],
       // Two people adding one of the same name at once: the second is told.
       indexes: [{ name: 'name', fields: ['name'], unique: true }],

@@ -44,6 +44,8 @@ export interface PixelPorts {
   newId(): string;
   all(): Promise<readonly Pixel[]>;
   byId(id: string): Promise<Pixel | null>;
+  /** The partner whose seat this is done from. Null for the store's own people. */
+  partner?(): string | null;
   insert(pixel: Pixel): Promise<void>;
   /** False when the stored version is no longer `next.version - 1`. */
   update(next: Pixel): Promise<boolean>;
@@ -53,6 +55,12 @@ export interface PixelPorts {
 
 export class PixelService {
   constructor(private readonly ports: PixelPorts) {}
+
+  /** Whose hands it went through, this change included. */
+  private hands(before: readonly string[] = []): readonly string[] {
+    const partner = this.ports.partner?.() ?? null;
+    return partner === null || before.includes(partner) ? before : [...before, partner];
+  }
 
   list(): Promise<readonly Pixel[]> {
     return this.ports.all();
@@ -76,6 +84,7 @@ export class PixelService {
       purposes: ['analytics', 'marketing'],
       sellsData: true,
       version: 1,
+      partnerIds: this.hands(),
     };
     await this.ports.insert(pixel).catch(refuseTaken);
     return pixel;
@@ -104,6 +113,7 @@ export class PixelService {
       purposes,
       sellsData: typeof input.sellsData === 'boolean' ? input.sellsData : current.sellsData,
       version: current.version + 1,
+      partnerIds: this.hands(current.partnerIds),
     };
     if (next.connected && next.code.trim() === '') throw new PixelRefused('pixel.error.codeMissing', 'code');
     if (!(await this.ports.update(next).catch(refuseTaken))) throw new PixelRefused('pixel.error.changed');

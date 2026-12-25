@@ -32,6 +32,8 @@ export interface Pixel {
   /** Data it collects counts as sold or shared, so an opt-out stops it. */
   readonly sellsData: boolean;
   readonly version: number;
+  /** The partners who added or changed it: their code stays when their access ends. */
+  readonly partnerIds?: readonly string[];
 }
 
 /** What the page has to know of one; never its code. */
