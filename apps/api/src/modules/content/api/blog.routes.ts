@@ -462,7 +462,14 @@ export function blogRoutes(services: BlogServices): readonly RouteDefinition[] {
       method: 'GET',
       path: '/blogs/:id',
       permission: 'content.read',
-      handle: async (request) => oneBlog(await blogs.get(request.params.id!)),
+      handle: async (request) => {
+        const blog = await blogs.get(request.params.id!);
+        /** Where readers see it, or null on an install that cannot say. A blog has no draft. */
+        const previewUrl = services.storefrontUrlFor
+          ? await services.storefrontUrlFor(request.storeId as string, `/blogs/${blog.handle}`)
+          : null;
+        return { ...(await oneBlog(blog)), previewUrl };
+      },
     },
     {
       method: 'POST',
