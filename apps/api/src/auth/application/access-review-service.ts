@@ -25,8 +25,10 @@ export interface WaitingAccess {
   readonly storeNames: readonly string[];
   readonly storeId: string;
   readonly organizationId: string;
-  /** The person's or the app's own id, which `id` (of the seat, the installation) is not. */
+  /** The person's, the partner's or the app's own id, which `id` (of the seat, the link, the installation) is not. */
   readonly subjectId: string;
+  /** A partner the reader works for: somebody else lets it back in. The reader can end it. */
+  readonly readerWorksThere?: boolean;
 }
 
 /**
@@ -43,7 +45,7 @@ export type AccessWaiting = Pick<WaitingAccess, 'id' | 'storeId' | 'subjectId'>;
 export interface AccessReviewPorts {
   waitingFor(userId: string): Promise<readonly WaitingAccess[]>;
   pausedSeatsOf(userId: string): Promise<readonly PausedSeat[]>;
-  /** Lets all of them back in or none, and says which still waited. */
+  /** Lets all of them back in or none, and says which still waited. Refuses the reviewer's own partner. */
   letBackIn(reviewerId: string, ids: readonly string[]): Promise<readonly WaitingAccess[]>;
   endPerson(reviewerId: string, entry: AccessWaiting): Promise<boolean>;
   endAddress(entry: AccessWaiting): Promise<boolean>;

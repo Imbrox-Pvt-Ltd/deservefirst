@@ -3551,7 +3551,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       query.transaction((tx) => signOutOfOrganization(tx, { organizationId, userId, storeIds }, new Date())),
     partnersEnded: (links) => partnerService.linksEnded(links),
   });
-  const waitingAccess = new SqlAccessReview(query, lastingAccess);
+  const waitingAccess = new SqlAccessReview(query, lastingAccess, partnerRecords);
   const accessReview = new AccessReviewService({
     waitingFor: (userId) => waitingAccess.waitingFor(userId),
     pausedSeatsOf: (userId) => waitingAccess.pausedSeatsOf(userId),
