@@ -143,6 +143,14 @@ test('a visitor reads what is published, due and open to themes, and nothing els
   assert.deepEqual(await publishedEntries(query, HERE, [names[0].id]), []);
 });
 
+test('a type is found by its key as by its id, as the addresses of its screens name it', { skip }, async () => {
+  const type = await newType();
+  for (const name of [type.type, type.id]) {
+    assert.equal((await ok(owner, 'GET', `/content/metaobject-definitions/${name}/detail`)).id, type.id);
+  }
+  assert.equal((await owner('GET', '/content/metaobject-definitions/no_such_type/detail')).status, 404);
+});
+
 test('a type’s entries are paged, and it says how many there are', { skip }, async () => {
   const type = await newType();
   for (const name of ['A', 'B', 'C']) await newEntry(type.id, name);
