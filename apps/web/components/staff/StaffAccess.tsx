@@ -517,7 +517,9 @@ function PersonPage({
           <SettingsRow
             icon="privacy"
             name={t(person.secondStep ? 'staff.person.signIn.two' : 'staff.person.signIn.one')}
-            line={t(person.secondStep ? 'staff.person.signIn.two.help' : 'staff.person.signIn.one.help')}
+            line={t(person.secondStep
+              ? 'staff.person.signIn.two.help'
+              : mine ? 'staff.person.signIn.own.help' : 'staff.person.signIn.one.help')}
             end={mine ? <Link url="/account/security">{t('staff.person.signIn.yours')}</Link> : undefined}
           />
         </SettingsRows>

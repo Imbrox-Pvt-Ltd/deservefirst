@@ -16,7 +16,8 @@ import { permissionLabel } from '../../lib/declared-words';
 import { permissionGroups } from '../../lib/permission-groups';
 import type { RolesOverview } from '../../lib/roles';
 
-export function PermissionSummary({ offered, held }: {
+export function PermissionSummary({ offered, held, own }: {
+  readonly own: boolean;
   /** Every permission a role here can carry, with its words. */
   readonly offered: RolesOverview['grantable'];
   readonly held: readonly string[];
@@ -37,7 +38,7 @@ export function PermissionSummary({ offered, held }: {
     .filter(({ found }) => found.length > 0);
 
   return (
-    <SettingsCard title={t('staff.person.summary')} description={t('staff.person.summary.help')}>
+    <SettingsCard title={t('staff.person.summary')} description={t(own ? 'staff.person.summary.own' : 'staff.person.summary.help')}>
       <TextField
         label={t('roles.permissions.search')}
         labelHidden

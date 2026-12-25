@@ -488,7 +488,7 @@ export function StoreSettings({
         />
       ) : null}
 
-      {person && roles ? <PermissionSummary offered={roles.grantable} held={person.permissions} /> : null}
+      {person && roles ? <PermissionSummary offered={roles.grantable} held={person.permissions} own={person.userId === viewerId} /> : null}
 
       {roles && roleView ? (
         <RoleEditor
