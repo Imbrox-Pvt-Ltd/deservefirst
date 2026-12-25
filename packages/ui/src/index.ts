@@ -15,6 +15,7 @@ export type { FrameAlert } from './components/AlertsPanel';
 export type { SearchGroupOfHits } from './components/SearchDialog';
 export * from './components/AdminFrame';
 export * from './components/PartnerFrame';
+export * from './components/DeveloperFrame';
 export * from './components/StreamedContent';
 export { EarlyInput } from './early-input/EarlyInput';
 export * from './components/AuthShell';

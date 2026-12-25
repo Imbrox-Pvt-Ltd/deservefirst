@@ -154,6 +154,7 @@ export const adsManifest: ModuleManifest = {
       labelKey: 'nav.partner.appAds',
       path: partnerPaths.ads(PARTNER),
       surface: 'partner',
+      parentId: 'apps',
       section: 'primary',
       position: 40,
       permission: 'ads.read',

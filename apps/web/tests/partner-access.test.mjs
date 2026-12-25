@@ -30,7 +30,7 @@ const button = (words) => all('Button', (props) => props.children === words);
 test('a partner opens the stores they can enter, by name, and no other', async () => {
   const stores = [link('mine', { createdByPartner: true }), link('client'), link('waiting', { status: 'pending' })];
   const { DeveloperStores } = source('components/DeveloperStores.tsx');
-  unmount = await mount(element(PartnerStores, { own: false, stores, open: ['mine'] }));
+  unmount = await mount(element(PartnerStores, { stores, open: ['mine'] }));
   assert.equal(button('partnerStores.open').length, 1);
   await act(() => button('partnerStores.open')[0].onClick());
   assert.equal(navigations.at(-1), 'push /enter/mine');
@@ -41,32 +41,28 @@ test('a partner opens the stores they can enter, by name, and no other', async (
   await unmount();
 
   // Creating a store stays; asking for one and handing one over are gone.
-  unmount = await mount(element(DeveloperStores, { orgId: 'p', tab: 'collaborations', stores, open: ['mine'], canRequest: true }));
+  unmount = await mount(element(DeveloperStores, { orgId: 'p', stores, open: ['mine'], canRequest: true }));
   assert.match(text(), /partnerStores\.ask\.notOffered/);
-  assert.equal(all('TextField').length + all('Select').length, 0);
+  assert.deepEqual(all('TextField').map((props) => props.type), ['search']);
+  assert.equal(all('Select').length, 0);
   await act(() => all('Page')[0].primaryAction.onAction());
   assert.equal(all('Modal', (props) => props.open)[0].title, 'partnerStores.dev.title');
-  assert.equal(all('TextField').length, 2);
+  assert.equal(all('TextField', (props) => props.type !== 'search').length, 2);
 });
 
 test('a store of their own is theirs, whether or not this person can enter it', async () => {
   const stores = [link('ours', { createdByPartner: true })];
-  unmount = await mount(element(PartnerStores, { own: true, stores, open: [] }));
+  unmount = await mount(element(PartnerStores, { stores, open: [] }));
   assert.match(text(), /partnerStores\.status\.active/);
   assert.match(text(), /partnerStores\.reach\.noSeat/);
   assert.equal(all('Button').length, 0);
 });
 
-test('their own stores and those of clients stand under different tabs, and a member creates none', async () => {
+test('a member sees the stores and creates none', async () => {
   const { DeveloperStores } = source('components/DeveloperStores.tsx');
-  const stores = [link('mine', { createdByPartner: true }), link('client')];
-  for (const [tab, shown, hidden] of [['dev', 'mine', 'client'], ['collaborations', 'client', 'mine']]) {
-    const leave = await mount(element(DeveloperStores, { orgId: 'p', tab, stores, open: [], canRequest: false }));
-    assert.deepEqual(all('Page').map((props) => [props.title, props.primaryAction]), [['nav.developer.stores', undefined]]);
-    const names = all('Text').map((props) => props.children);
-    assert.ok(names.includes(shown) && !names.includes(hidden), tab);
-    await leave();
-  }
+  unmount = await mount(element(DeveloperStores, { orgId: 'p', stores: [link('mine')], open: [], canRequest: false }));
+  assert.deepEqual(all('Page').map((props) => [props.title, props.primaryAction]), [['nav.developer.stores', undefined]]);
+  assert.equal(all('Modal').length, 0);
 });
 
 test('somebody is removed from the team only after a question, and only by an owner', async () => {
@@ -113,9 +109,29 @@ test('a store that could not be created keeps its words, and says why beside the
 test('the overview counts what the partner owns, and waits for nobody', async () => {
   const { PartnerOverview } = source('components/PartnerOverview.tsx');
   const stores = [link('mine', { createdByPartner: true }), link('client'), link('asked', { status: 'pending' })];
-  unmount = await mount(element(PartnerOverview, { partnerId: 'p', partnerName: 'P', stores }));
-  assert.deepEqual(all('Text', ({ variant }) => variant === 'heading2xl').map((props) => props.children), ['1']);
+  unmount = await mount(element(PartnerOverview, {
+    partnerId: 'p', partnerName: 'P', stores, apps: null, modules: [], permissions: ['partner.read'],
+  }));
+  assert.deepEqual(all('Text', ({ as, variant }) => as === 'span' && variant === 'headingLg').map((props) => props.children), ['1']);
   assert.doesNotMatch(text(), /asked/);
+});
+
+test('the overview names nothing of a module that is off, or that this seat may not open', async () => {
+  const { PartnerOverview } = source('components/PartnerOverview.tsx');
+  const every = ['partner.read', 'finance.read', 'catalogs.read', 'referrals.read'];
+  const show = async (over) => {
+    const leave = await mount(element(PartnerOverview, { partnerId: 'p', partnerName: 'P', stores: [], apps: 3, modules: [], permissions: every, ...over }));
+    const seen = [[...new Set(all('Link').map((props) => props.url))].sort(), all('EmptyState').length];
+    await leave();
+    return seen;
+  };
+  const always = ['/dashboard/p/stores', '/partners/p/settings'];
+  assert.deepEqual(await show({}), [always, 0]);
+  const on = ['apps', 'developer', 'distribution', 'catalogs'];
+  assert.deepEqual(await show({ modules: on }), [
+    ['/dashboard/p/apps', '/dashboard/p/catalogs', '/dashboard/p/stores', '/partners/p/payouts', '/partners/p/settings'], 1,
+  ]);
+  assert.deepEqual(await show({ modules: on, permissions: ['partner.read'] }), [['/dashboard/p/apps', ...always], 0]);
 });
 
 test('an owner is offered no way to let a partner in, and can still remove one', async () => {

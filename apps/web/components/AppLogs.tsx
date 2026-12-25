@@ -106,7 +106,7 @@ export function AppLogs({ orgId, appId, logs, type, outcome, backUrl }: AppLogsP
     <Page
       title={t('error.page.appLogs')}
       subtitle={t('page.app.logs.sub', { name: logs.appName, days: logs.days })}
-      backAction={{ content: 'App', url: backUrl }}
+      backAction={{ content: logs.appName, url: backUrl }}
       fullWidth
     >
       <BlockStack gap="400">

@@ -20,17 +20,20 @@ import {
   BlockStack,
   Box,
   Button,
-  Card,
   Checkbox,
-  EmptyState,
-  InlineStack,
+  Icon,
+  IndexTable,
+  Link,
+  Modal,
   Page,
   Text,
   TextField,
   useTranslate,
 } from '@deservefirst/ui';
+import { developerPaths } from '@deservefirst/contracts';
 
 import { registerApp, setAppStatus } from '../app/actions/apps';
+import { SearchedList } from './SearchedList';
 import type { AppScopeDto, PartnerAppDto } from '../lib/types';
 
 export interface PartnerAppsProps {
@@ -48,6 +51,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
   const [redirect, setRedirect] = useState('');
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const [issued, setIssued] = useState<{ clientId: string; clientSecret: string } | null>(null);
 
   const toggle = (key: string) =>
@@ -55,7 +59,9 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
       current.includes(key) ? current.filter((entry) => entry !== key) : [...current, key],
     );
 
-  const create = () =>
+  const ready = name.trim() !== '' && handle.trim() !== '' && redirect.trim() !== '' && !pending;
+  const create = () => {
+    if (!ready) return;
     startTransition(async () => {
       setError(null);
       const result = await registerApp(partnerId, {
@@ -70,10 +76,19 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
         return;
       }
       setIssued({ clientId: result.clientId!, clientSecret: result.clientSecret });
+      setCreating(false);
       setName('');
       setHandle('');
       setRedirect('');
       setChosen([]);
+      router.refresh();
+    });
+  };
+  const publish = (entry: PartnerAppDto) =>
+    startTransition(async () => {
+      setError(null);
+      const result = await setAppStatus(partnerId, entry.id, 'published', entry.version);
+      if (!result.ok) setError(result.error ?? t('state.actionFailed'));
       router.refresh();
     });
 
@@ -83,14 +98,26 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
     byFeature.set(scope.feature, [...(byFeature.get(scope.feature) ?? []), scope]);
   }
 
+  const failure = error ? (
+    <Banner tone="critical" title={t('partnerApps.failed')}>
+      <Text as="p">{error}</Text>
+    </Banner>
+  ) : null;
+
   return (
-    <Page title={t('partnerApps.title')}>
+    <Page
+      fullWidth
+      title={t('partnerApps.title')}
+      primaryAction={{
+        content: t('partnerApps.create'),
+        onAction: () => {
+          setError(null);
+          setCreating(true);
+        },
+      }}
+    >
       <BlockStack gap="400">
-        {error ? (
-          <Banner tone="critical" title={t('partnerApps.failed')}>
-            <Text as="p">{error}</Text>
-          </Banner>
-        ) : null}
+        {creating ? null : failure}
 
         {issued ? (
           <Banner tone="warning" title={t('partnerApps.secret.title')}>
@@ -112,81 +139,82 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
           </Banner>
         ) : null}
 
-        <Card>
-          {apps.length === 0 ? (
-            <EmptyState heading={t('partnerApps.empty.title')} description={t('partnerApps.empty.body')} />
-          ) : (
-            <BlockStack gap="400">
-              {apps.map((entry) => (
-                <InlineStack key={entry.id} align="space-between" blockAlign="start" gap="200">
-                  <BlockStack gap="100">
-                    <InlineStack gap="200" blockAlign="center">
-                      <Text as="span" fontWeight="medium">
-                        {entry.name}
-                      </Text>
+        <SearchedList
+          items={apps}
+          words={(entry) => [entry.name, entry.handle, entry.clientId]}
+          label={t('partnerApps.search')}
+          empty={{ title: t('partnerApps.empty.title'), body: t('partnerApps.empty.body') }}
+        >
+          {(found) => (
+            <IndexTable
+              resourceName={{ singular: t('partner.list.app'), plural: t('partner.list.app.plural') }}
+              itemCount={found.length}
+              selectable={false}
+              headings={[
+                { title: t('partnerApps.field.name') },
+                { title: t('partnerApps.column.status') },
+                { title: t('partnerApps.column.asks') },
+                { title: t('app.credentials.id') },
+                { title: '' },
+              ]}
+            >
+              {found.map((entry, index) => {
+                const url = developerPaths.app(partnerId, entry.id);
+                return (
+                  <IndexTable.Row id={entry.id} key={entry.id} position={index} onClick={() => router.push(url)}>
+                    <IndexTable.Cell asHeader>
+                      <span className="dfd-named">
+                        <span className="dfd-tile dfd-tile--app" aria-hidden="true"><Icon name="apps" size={16} outline /></span>
+                        <Link url={url} removeUnderline>{entry.name}</Link>
+                      </span>
+                    </IndexTable.Cell>
+                    <IndexTable.Cell>
                       <Badge tone={entry.status === 'published' ? 'success' : undefined}>
                         {t(`apps.status.${entry.status}`)}
                       </Badge>
-                    </InlineStack>
-                    <Text as="span" tone="subdued" variant="bodySm">
-                      {entry.requestedScopes.length > 0
-                        ? t('partnerApps.asks', { scopes: entry.requestedScopes.join(', ') })
-                        : t('partnerApps.asksNothing')}
-                    </Text>
-                    <Text as="span" tone="subdued" variant="bodySm">
-                      <code>{entry.clientId}</code>
-                    </Text>
-                  </BlockStack>
-
-                  <InlineStack gap="200">
-                    <Button
-                      variant="tertiary"
-                      onClick={() =>
-                        router.push(`/partners/${partnerId}/apps/${entry.id}/monitoring/api_health`)
-                      }
-                    >
-                      {t('partnerApps.health')}
-                    </Button>
-                    <Button
-                      variant="tertiary"
-                      onClick={() => router.push(`/partners/${partnerId}/apps/${entry.id}/versions`)}
-                    >
-                      {t('partnerApps.versions')}
-                    </Button>
-                    <Button
-                      variant="tertiary"
-                      onClick={() => router.push(`/partners/${partnerId}/apps/${entry.id}/functions`)}
-                    >
-                      {t('partnerApps.functions')}
-                    </Button>
-                  {entry.status === 'draft' ? (
-                    <Button
-                      disabled={pending}
-                      onClick={() =>
-                        startTransition(async () => {
-                          const result = await setAppStatus(
-                            partnerId,
-                            entry.id,
-                            'published',
-                            entry.version,
-                          );
-                          if (!result.ok) setError(result.error ?? t('state.actionFailed'));
-                          router.refresh();
-                        })
-                      }
-                    >
-                      {t('partnerApps.publish')}
-                    </Button>
-                  ) : null}
-                  </InlineStack>
-                </InlineStack>
-              ))}
-            </BlockStack>
+                    </IndexTable.Cell>
+                    <IndexTable.Cell>
+                      <Text as="span" tone="subdued">
+                        {entry.requestedScopes.length > 0 ? entry.requestedScopes.join(', ') : t('partnerApps.asksNothing')}
+                      </Text>
+                    </IndexTable.Cell>
+                    <IndexTable.Cell>
+                      <Text as="span" tone="subdued" variant="bodySm"><code>{entry.clientId}</code></Text>
+                    </IndexTable.Cell>
+                    <IndexTable.Cell alignment="end">
+                      {entry.status === 'draft' ? (
+                        // The row opens the app; this button does not.
+                        <span onClick={(event) => event.stopPropagation()}>
+                          <Button disabled={pending} onClick={() => publish(entry)}>{t('partnerApps.publish')}</Button>
+                        </span>
+                      ) : null}
+                    </IndexTable.Cell>
+                  </IndexTable.Row>
+                );
+              })}
+            </IndexTable>
           )}
-        </Card>
+        </SearchedList>
+      </BlockStack>
 
-        <Card title={t('partnerApps.register.title')}>
-          <BlockStack form gap="300">
+      <Modal
+        open={creating}
+        title={t('partnerApps.create')}
+        onClose={() => {
+          if (!pending) setCreating(false);
+        }}
+        secondaryAction={{ content: t('partnerStores.dev.cancel'), disabled: pending, onAction: () => setCreating(false) }}
+        primaryAction={{ content: t('partnerApps.create'), loading: pending, disabled: !ready, onAction: create }}
+      >
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            create();
+          }}
+        >
+          <BlockStack gap="300">
+            {failure}
             <TextField label={t('partnerApps.field.name')} value={name} onChange={setName} autoComplete="off" />
             <TextField
               label={t('partnerApps.field.handle')}
@@ -223,19 +251,11 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
               </BlockStack>
             ))}
 
-            <InlineStack>
-              <Button
-                submit
-                variant="primary"
-                disabled={pending || !name.trim() || !handle.trim() || !redirect.trim()}
-                onClick={create}
-              >
-                {t('partnerApps.register.action')}
-              </Button>
-            </InlineStack>
+            {/* The dialog's own button stands outside: this is what Enter presses. */}
+            <button type="submit" hidden />
           </BlockStack>
-        </Card>
-      </BlockStack>
+        </form>
+      </Modal>
     </Page>
   );
 }

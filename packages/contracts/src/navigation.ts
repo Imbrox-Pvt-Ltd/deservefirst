@@ -80,8 +80,8 @@ export interface NavItem {
 export interface NavSection {
   /**
    * `sales-channels` and `apps` are the store admin's; `admin` is the partner
-   * shell's, where the reference groups the things you do to the ORGANISATION
-   * — getting paid, hiring, settings — apart from the work itself.
+   * and developer shells', drawn at the foot of the rail: the organization
+   * itself, apart from the work done through it.
    */
   readonly id: 'primary' | 'sales-channels' | 'apps' | 'admin';
   readonly label: string | null;
@@ -527,7 +527,12 @@ export function assertNavigationParents(
   handle: string,
   contributed: readonly ContributedNavItem[],
 ): void {
-  const known = new Set(coreNavigation(handle).flatMap((s) => s.items.map((i) => i.id)));
+  // The partner and developer rails have parents of their own.
+  const known = new Set(
+    [...coreNavigation(handle), ...corePartnerNavigation(''), ...coreDeveloperNavigation('')].flatMap((s) =>
+      s.items.map((i) => i.id),
+    ),
+  );
   const declared = new Set(contributed.map((entry) => entry.item.id));
 
   for (const entry of contributed) {
@@ -543,31 +548,14 @@ export function assertNavigationParents(
 /**
  * The partner shell's SKELETON: the ACCOUNT, and nothing a module provides.
  *
- * Four entries, and each one exists in every install because core auth serves
- * it — where you are, the stores you build (on the Dev Dashboard, since Batch
- * 03), the apps you publish, and the people holding a seat here. What a partner
- * *does* with the account — sells, lists, gets paid — is not here. Those arrive
- * as `surface: 'partner'` manifest contributions, so installing the module that
- * provides them changes the menu and uninstalling it takes the menu back.
+ * Home at the top, and at the foot the organization itself and the way to the
+ * Dev Dashboard, where stores and apps are built. What a partner *does* with
+ * the account (sells, lists, publishes, gets paid) is not here. Those rows
+ * arrive as `surface: 'partner'` manifest contributions, so a module that is
+ * switched off takes its rows along.
  *
- * That line is not ceremony. The store admin has composed its rail from module
- * manifests since §31.2, and a partner rail with its features written into this
- * file would mean somebody has to come back and edit core to reveal each one. A
- * closed list here is the same defect as a closed list in `PartnerShell`, one
- * package further down.
- *
- * Apps and Team sit on the skeleton side rather than being contributed by auth
- * for a specific reason: `route-coherence` requires a manifest that declares any
- * route to declare a listing route for every resource it exposes, and auth's
- * User / Store / BusinessEntity / Partner resources are opened through the
- * Entity Toolkit rather than declared routes. Adding partner routes to auth
- * would mean either four invented `ListScreen` routes or weakening that rule,
- * and both are worse than this. A module may still claim either entry — the
- * composer merges by id — so neither is closed to extension.
- *
- * Stores points straight at the Dev Dashboard rather than at the partner path
- * that redirects there: a nav entry that bounces is a nav entry whose selected
- * state never matches the URL you land on.
+ * The people of the organization are a row under it, as payouts are once a
+ * module contributes them.
  */
 export function corePartnerNavigation(partnerId: string): NavSection[] {
   return [
@@ -577,9 +565,6 @@ export function corePartnerNavigation(partnerId: string): NavSection[] {
       items: [
         {
           id: 'overview',
-          // The reference calls it Home. The id stays `overview` because that
-          // is what a contribution would claim, and renaming ids to match copy
-          // is how a module's override silently stops matching.
           label: 'Home',
           labelKey: 'nav.partner.overview',
           path: partnerPaths.root(partnerId),
@@ -587,152 +572,134 @@ export function corePartnerNavigation(partnerId: string): NavSection[] {
           icon: 'home',
           position: 10,
         },
-        {
-          id: 'stores',
-          label: 'Stores',
-          labelKey: 'nav.partner.stores',
-          path: developerPaths.stores(partnerId),
-          permission: 'partner.read',
-          icon: 'store',
-          position: 20,
-        },
-        {
-          id: 'apps',
-          // "App distribution" in the reference — and the longer name is the
-          // more accurate one: this is what the organisation PUBLISHES, not the
-          // apps installed on a store.
-          label: 'App distribution',
-          labelKey: 'nav.partner.apps',
-          path: partnerPaths.apps(partnerId),
-          permission: 'partner.read',
-          icon: 'apps',
-          position: 40,
-        },
-        /**
-         * App ads is deliberately NOT drawn here.
-         *
-         * The store rail shows reference sections no module provides, because
-         * that rail IS the reference's information architecture. This one is
-         * not: `partner-navigation` pins the skeleton to what core auth serves,
-         * on the reasoning that a partner rail listing selling, listing and
-         * getting paid with no module installed is a promise core cannot keep.
-         *
-         * The reference's `/{partnerId}/ads` path still resolves — to a screen
-         * that says placements are not sold here — so a bookmark explains
-         * itself instead of 404ing. What it does not do is advertise a section
-         * from the rail.
-         */
       ],
     },
     {
-      /**
-       * The reference calls this group Admin and puts payouts, team and
-       * settings in it — the organisation itself, rather than the work done
-       * through it. Settings is a row here rather than a gear pinned to the
-       * bottom, which is where the store admin keeps its own.
-       */
+      /** Drawn at the foot of the rail, without a heading. */
       id: 'admin',
-      label: 'Admin',
-      labelKey: 'nav.section.admin',
+      label: null,
       items: [
         {
-          // Only an owner holds `partner.staff.manage`, so only an owner is
-          // shown the door. A member clicking through to a 403 learns the same
-          // thing later and worse — and the composer's permission filter is the
-          // single place that decision is made.
-          id: 'team',
-          label: 'Team',
-          labelKey: 'nav.partner.team',
-          path: partnerPaths.team(partnerId),
-          permission: 'partner.staff.manage',
-          icon: 'team',
-          position: 20,
-        },
-        {
-          id: 'settings',
-          label: 'Settings',
-          labelKey: 'nav.partner.settings',
+          id: 'organization',
+          label: 'Organization',
+          labelKey: 'nav.partner.organization',
           path: partnerPaths.settings(partnerId),
           permission: 'partner.read',
-          icon: 'settings',
-          position: 30,
+          icon: 'organization',
+          position: 10,
+          children: [
+            {
+              // Only an owner holds `partner.staff.manage`, so only an owner is
+              // shown the door: the composer's filter is the one place that
+              // decision is made.
+              id: 'team',
+              label: 'Users',
+              labelKey: 'nav.partner.team',
+              path: partnerPaths.team(partnerId),
+              permission: 'partner.staff.manage',
+              position: 10,
+            },
+          ],
+        },
+        {
+          id: 'dev-dashboard',
+          label: 'Dev dashboard',
+          labelKey: 'nav.partner.devDashboard',
+          path: developerPaths.root(partnerId),
+          permission: 'partner.read',
+          icon: 'code',
+          position: 20,
         },
       ],
     },
   ];
 }
 
+const byPosition = <T extends { readonly position?: number }>(items: readonly T[]): T[] =>
+  items
+    .map((item, index) => ({ item, index }))
+    .sort(
+      (a, b) =>
+        (a.item.position ?? Number.MAX_SAFE_INTEGER) - (b.item.position ?? Number.MAX_SAFE_INTEGER) ||
+        a.index - b.index,
+    )
+    .map((entry) => entry.item);
+
+/** By id: a module that names an existing row takes it over instead of doubling it. */
+function claim<T extends { readonly id: string }>(items: T[], item: T): void {
+  const at = items.findIndex((existing) => existing.id === item.id);
+  if (at === -1) items.push(item);
+  else items[at] = { ...items[at]!, ...defined(item) };
+}
+
+/**
+ * The merge of the partner's and the developer's rail: one skeleton, whatever
+ * modules contribute, the order they state themselves, and no row this seat
+ * cannot open. A row whose parent is not there, because the module of the parent
+ * is switched off, stands on its own rather than being lost.
+ */
+function composeShell(
+  core: readonly NavSection[],
+  id: string,
+  contributed: readonly ContributedNavItem[],
+  granted: ReadonlySet<string>,
+): NavSection[] {
+  const rows = contributed.map((entry) => ({
+    ...entry,
+    item: {
+      ...entry.item,
+      position: entry.item.position ?? entry.position,
+      // The two shells call one organization by two names, and link to each other.
+      path: entry.item.path.replace(/:(partnerId|orgId)\b/, id),
+    },
+  }));
+
+  const parents = new Set([
+    ...core.flatMap((section) => section.items.map((item) => item.id)),
+    ...rows.filter((entry) => !entry.parentId).map((entry) => entry.item.id),
+  ]);
+
+  return core.map((section) => {
+    const items: NavItem[] = section.items.map((item) => ({ ...item }));
+    for (const entry of rows) {
+      if (entry.section !== section.id) continue;
+      if (!entry.parentId || !parents.has(entry.parentId)) claim(items, entry.item);
+    }
+
+    return {
+      ...section,
+      items: byPosition(items)
+        .filter((item) => granted.has(item.permission))
+        .map((item) => {
+          const under = [...(item.children ?? [])];
+          for (const entry of rows) if (entry.parentId === item.id) claim(under, entry.item);
+          const children = byPosition(under).filter((child) => granted.has(child.permission));
+          const { children: _all, ...row } = item;
+          return children.length > 0 ? { ...row, children } : row;
+        }),
+    };
+  });
+}
+
 /**
  * The partner rail a person actually sees: skeleton plus every contribution
  * they hold the permission for.
  *
- * The same merge rules as `composeNavigation`, for the same reasons — by id so
- * a module can claim an entry rather than adding a duplicate beside it, by
- * position so the order is the product's rather than the registration order's,
- * and filtered by grant so an entry nobody can open is never drawn.
- *
  * Paths arrive as templates (`/partners/:partnerId/...`) because a manifest is
- * written once and rendered for every partner. Substituting here rather than in
- * each module is what stops a module needing to know how this platform spells
- * an organisation's URL.
+ * written once and rendered for every partner.
  */
 export function composePartnerNavigation(
   partnerId: string,
   contributed: readonly ContributedNavItem[],
   grantedPermissions: ReadonlySet<string>,
 ): NavSection[] {
-  return corePartnerNavigation(partnerId).map((section) => {
-    const items = section.items.map((item) => ({ ...item }));
-
-    for (const entry of contributed.filter((candidate) => candidate.section === section.id)) {
-      const item = {
-        ...entry.item,
-        position: entry.item.position ?? entry.position,
-        path: entry.item.path.replace(':partnerId', partnerId),
-      };
-      const at = items.findIndex((existing) => existing.id === item.id);
-      if (at === -1) items.push(item);
-      // A contribution claiming a skeleton entry takes it over rather than
-      // sitting beside it — the same rule the store rail applies.
-      else items[at] = { ...items[at]!, ...defined(item) };
-    }
-
-    /**
-     * One sort across skeleton and contributions together.
-     *
-     * Sorting only the contributions and appending them was the first version,
-     * and it put Sales after Team — because "after everything core has" is not
-     * an opinion about where Sales belongs, it is the absence of one. A rail
-     * whose owners are peers has to be ordered by what they each declare.
-     */
-    const ordered = items
-      .map((item, index) => ({ item, index }))
-      .sort(
-        (a, b) =>
-          (a.item.position ?? Number.MAX_SAFE_INTEGER) -
-            (b.item.position ?? Number.MAX_SAFE_INTEGER) || a.index - b.index,
-      )
-      .map((entry) => entry.item);
-
-    return {
-      ...section,
-      items: ordered.filter((item) => grantedPermissions.has(item.permission)),
-    };
-  });
+  return composeShell(corePartnerNavigation(partnerId), partnerId, contributed, grantedPermissions);
 }
 
 /**
- * The Dev Dashboard's SKELETON.
- *
- * Two entries, both platform chrome: where the builder works, and the way back
- * to the other half of the split. Everything a builder actually does — apps,
- * catalogs, whatever lands next — arrives as a `surface: 'developer'` manifest
- * contribution, for the same reason the partner rail works that way.
- *
- * This shell was the last one still holding a hardcoded list, which §4.6.2
- * names outright as the anti-pattern: "closed developer rail grown per feature
- * in shell". Adding Apps meant editing `DeveloperShell`, and so would the one
- * after it.
+ * The Dev Dashboard's SKELETON: the stores somebody builds in, and at the foot
+ * the organization and the way back to the partner dashboard. Apps, catalogs
+ * and whatever lands next arrive as `surface: 'developer'` contributions.
  */
 export function coreDeveloperNavigation(orgId: string): NavSection[] {
   return [
@@ -747,67 +714,68 @@ export function coreDeveloperNavigation(orgId: string): NavSection[] {
           path: developerPaths.stores(orgId),
           permission: 'partner.read',
           icon: 'store',
+          position: 20,
+        },
+      ],
+    },
+    {
+      id: 'admin',
+      label: null,
+      items: [
+        {
+          id: 'organization-settings',
+          label: 'Organization settings',
+          labelKey: 'nav.developer.organizationSettings',
+          path: partnerPaths.settings(orgId),
+          permission: 'partner.read',
+          icon: 'settings',
           position: 10,
         },
         {
-          /**
-           * The way back to the other half of the split. Somebody who lands
-           * here needs to know distribution, listings and payouts still exist
-           * and live over there — a Dev Dashboard with no route back reads as
-           * the whole product.
-           */
+          // Sales, themes and payouts live over there; without a way back this
+          // half reads as the whole product.
           id: 'partner-organization',
-          label: 'Partner organization',
+          label: 'Partner dashboard',
           labelKey: 'nav.developer.partnerOrganization',
           path: partnerPaths.root(orgId),
           permission: 'partner.read',
           icon: 'home',
-          position: 90,
+          position: 20,
         },
       ],
     },
   ];
 }
 
-/**
- * The Dev Dashboard rail: skeleton plus every contribution this seat may open.
- *
- * The same merge and the same ordering as the other two shells, deliberately —
- * three rails behaving three ways is how a platform grows three sets of bugs.
- */
+/** The Dev Dashboard rail: skeleton plus every contribution this seat may open. */
 export function composeDeveloperNavigation(
   orgId: string,
   contributed: readonly ContributedNavItem[],
   grantedPermissions: ReadonlySet<string>,
 ): NavSection[] {
-  return coreDeveloperNavigation(orgId).map((section) => {
-    const items = section.items.map((item) => ({ ...item }));
+  return composeShell(coreDeveloperNavigation(orgId), orgId, contributed, grantedPermissions);
+}
 
-    for (const entry of contributed.filter((candidate) => candidate.section === section.id)) {
-      const item = {
-        ...entry.item,
-        position: entry.item.position ?? entry.position,
-        path: entry.item.path.replace(':orgId', orgId),
-      };
-      const at = items.findIndex((existing) => existing.id === item.id);
-      if (at === -1) items.push(item);
-      else items[at] = { ...items[at]!, ...defined(item) };
-    }
-
-    const ordered = items
-      .map((item, index) => ({ item, index }))
-      .sort(
-        (a, b) =>
-          (a.item.position ?? Number.MAX_SAFE_INTEGER) -
-            (b.item.position ?? Number.MAX_SAFE_INTEGER) || a.index - b.index,
-      )
-      .map((entry) => entry.item);
-
-    return {
-      ...section,
-      items: ordered.filter((item) => grantedPermissions.has(item.permission)),
-    };
+/** What stands in the Dev Dashboard's panel while one app is open. */
+export function developerAppNavigation(
+  orgId: string,
+  appId: string,
+  /** The modules known to be switched on; functions go with theirs. */
+  modules: ReadonlySet<string>,
+): readonly NavItem[] {
+  const row = (id: string, label: string, labelKey: string, path: string): NavItem => ({
+    id, label, labelKey, path, permission: 'partner.read',
   });
+  return [
+    row('app-overview', 'Overview', 'nav.developer.app.overview', developerPaths.app(orgId, appId)),
+    row('app-logs', 'Logs', 'app.overview.logs', developerPaths.appLogs(orgId, appId)),
+    row('app-versions', 'Versions', 'app.overview.versions', developerPaths.appVersions(orgId, appId)),
+    row('app-health', 'API health', 'app.overview.apiHealth', developerPaths.appApiHealth(orgId, appId)),
+    row('app-webhooks', 'Webhooks', 'app.overview.webhooks', developerPaths.appWebhookMonitoring(orgId, appId)),
+    ...(modules.has('functions')
+      ? [row('app-functions', 'Functions', 'app.overview.functions', developerPaths.appFunctionMonitoring(orgId, appId))]
+      : []),
+  ];
 }
 
 /**

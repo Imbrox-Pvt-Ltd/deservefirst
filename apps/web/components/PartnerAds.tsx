@@ -28,9 +28,9 @@ import {
   Badge,
   Banner,
   BlockStack,
-  Box,
   Button,
   Card,
+  EmptyState,
   InlineStack,
   Link,
   Page,
@@ -130,104 +130,85 @@ export function PartnerAds({
           </Banner>
         ) : null}
 
-        <Card>
-          <Box padding="400">
-            <BlockStack gap="200">
-              <Text as="h2" variant="headingSm">{t('ads.how.title')}</Text>
-              <Text as="p" tone="subdued">
-                {/*
-                  * The Batch 13 honesty, kept and made specific. Saying what is
-                  * absent beside a working form is what stops the form implying
-                  * a marketplace that does not exist.
-                  */}
-                {t('ads.how.body')}
-              </Text>
-            </BlockStack>
-          </Box>
-        </Card>
-
-        <Card>
-          <Box padding="400">
+        {campaigns.length === 0 ? (
+          <EmptyState
+            art="layout"
+            heading={t('ads.list.empty')}
+            // What is absent, in words: nothing is sold, delivered or charged.
+            description={t('ads.how.body')}
+          />
+        ) : (
+          <Card title={t('ads.list.title')} description={t('ads.how.body')}>
             <BlockStack gap="300">
-              <Text as="h2" variant="headingSm">{t('ads.list.title')}</Text>
+              {campaigns.map((campaign) => (
+                <BlockStack gap="100" key={campaign.id}>
+                  <InlineStack gap="200" blockAlign="center">
+                    <Link url={`/partners/${partnerId}/ads/${campaign.id}`}>
+                      {campaign.name}
+                    </Link>
+                    <Badge tone={STATUS_TONE[campaign.status]}>
+                      {t(`ads.status.${campaign.status}`)}
+                    </Badge>
+                    <Text as="span" tone="subdued" variant="bodySm">
+                      {t(`ads.placement.${campaign.placement}`)}
+                      {campaign.startsOn
+                        ? ` · ${t('ads.from', {
+                            date: new Date(campaign.startsOn).toLocaleDateString(),
+                          })}`
+                        : ''}
+                      {campaign.endsOn
+                        ? ` ${t('ads.to', {
+                            date: new Date(campaign.endsOn).toLocaleDateString(),
+                          })}`
+                        : ''}
+                    </Text>
+                  </InlineStack>
 
-              {campaigns.length === 0 ? (
-                <Text as="p" tone="subdued">{t('ads.list.empty')}</Text>
-              ) : (
-                <BlockStack gap="300">
-                  {campaigns.map((campaign) => (
-                    <BlockStack gap="100" key={campaign.id}>
-                      <InlineStack gap="200" blockAlign="center">
-                        <Link url={`/partners/${partnerId}/ads/${campaign.id}`}>
-                          {campaign.name}
-                        </Link>
-                        <Badge tone={STATUS_TONE[campaign.status]}>
-                          {t(`ads.status.${campaign.status}`)}
-                        </Badge>
-                        <Text as="span" tone="subdued" variant="bodySm">
-                          {t(`ads.placement.${campaign.placement}`)}
-                          {campaign.startsOn
-                            ? ` · ${t('ads.from', {
-                                date: new Date(campaign.startsOn).toLocaleDateString(),
-                              })}`
-                            : ''}
-                          {campaign.endsOn
-                            ? ` ${t('ads.to', {
-                                date: new Date(campaign.endsOn).toLocaleDateString(),
-                              })}`
-                            : ''}
-                        </Text>
-                      </InlineStack>
+                  {campaign.awaiting ? (
+                    <Text as="span" tone="subdued" variant="bodySm">
+                      {t(
+                        campaign.awaiting === 'you'
+                          ? 'ads.awaiting.you'
+                          : 'ads.awaiting.platform',
+                      )}
+                    </Text>
+                  ) : null}
 
-                      {campaign.awaiting ? (
-                        <Text as="span" tone="subdued" variant="bodySm">
-                          {t(
-                            campaign.awaiting === 'you'
-                              ? 'ads.awaiting.you'
-                              : 'ads.awaiting.platform',
-                          )}
-                        </Text>
+                  {campaign.decisionReason ? (
+                    <Text as="span" tone="subdued" variant="bodySm">
+                      {t('ads.said', { reason: campaign.decisionReason })}
+                    </Text>
+                  ) : null}
+
+                  {canManage && (campaign.status === 'draft' || campaign.status === 'submitted') ? (
+                    <InlineStack gap="200">
+                      {campaign.status === 'draft' ? (
+                        <Button
+                          size="slim"
+                          loading={pending}
+                          onClick={() => act(() => submitCampaign(partnerId, campaign.id))}
+                        >
+                          {t('ads.send')}
+                        </Button>
                       ) : null}
-
-                      {campaign.decisionReason ? (
-                        <Text as="span" tone="subdued" variant="bodySm">
-                          {t('ads.said', { reason: campaign.decisionReason })}
-                        </Text>
-                      ) : null}
-
-                      {canManage && (campaign.status === 'draft' || campaign.status === 'submitted') ? (
-                        <InlineStack gap="200">
-                          {campaign.status === 'draft' ? (
-                            <Button
-                              size="slim"
-                              loading={pending}
-                              onClick={() => act(() => submitCampaign(partnerId, campaign.id))}
-                            >
-                              {t('ads.send')}
-                            </Button>
-                          ) : null}
-                          <Button
-                            size="slim"
-                            loading={pending}
-                            onClick={() => act(() => withdrawCampaign(partnerId, campaign.id))}
-                          >
-                            {t('ads.withdraw')}
-                          </Button>
-                        </InlineStack>
-                      ) : null}
-                    </BlockStack>
-                  ))}
+                      <Button
+                        size="slim"
+                        loading={pending}
+                        onClick={() => act(() => withdrawCampaign(partnerId, campaign.id))}
+                      >
+                        {t('ads.withdraw')}
+                      </Button>
+                    </InlineStack>
+                  ) : null}
                 </BlockStack>
-              )}
+              ))}
             </BlockStack>
-          </Box>
-        </Card>
+          </Card>
+        )}
 
         {canManage ? (
-          <Card>
-            <Box padding="400">
+          <Card title={t('ads.create.title')}>
               <BlockStack gap="300">
-                <Text as="h2" variant="headingSm">{t('ads.create.title')}</Text>
 
                 {apps.length === 0 ? (
                   <Text as="p" tone="subdued">
@@ -303,7 +284,6 @@ export function PartnerAds({
                   </>
                 )}
               </BlockStack>
-            </Box>
           </Card>
         ) : null}
       </BlockStack>

@@ -119,6 +119,7 @@ function Illustration({ art }: { art: EmptyStateArt }) {
 export function EmptyState({ heading, description, detail, art, action }: EmptyStateProps) {
   const prose = (
     <div
+      className="df-empty__words"
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -195,6 +196,7 @@ export function EmptyState({ heading, description, detail, art, action }: EmptyS
 
   return (
     <div
+      className="df-empty--art"
       style={{
         display: 'flex',
         alignItems: 'center',

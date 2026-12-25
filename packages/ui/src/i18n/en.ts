@@ -927,14 +927,12 @@ export const EN: Catalogue = {
   'invitation.join': 'Join {name}',
   'invitation.sub.choosePassword': 'Choose a password. Then log in with it.',
   'invitation.sub.accept': 'Accept the invitation to get access.',
-  'page.app.apiHealth.titled': '{name} — API health',
   // The same shape as `apiHealth.titled` above, and English for the same three
   // batches it was: the rule that polices markup titles read `title="…"` and
   // `` title={`…`} `` only when the template had two English words in it, so
   // `` `${appName} — functions` `` — one word, after a value — was invisible
   // (**B82-015**).
   'page.app.functions.titled': '{name} — functions',
-  'page.app.versions.titled': '{name} — versions',
   'page.app.updateAccess': 'Update access',
   'page.app.install': 'Install app',
   'page.app.logs.sub': 'Every call {name} made in the last {days} days',
@@ -1081,18 +1079,13 @@ export const EN: Catalogue = {
    * half-translated screen these packs exist to end. Seventeen of them.
    */
   'page.security.sub': 'How you sign in to your account.',
-  'page.apps.sub': 'What this app is, and what it is doing',
   'page.catalogs.sub':
     'Sets of products this organization offers to the merchants it works with',
   'page.partnerCatalogs.sub':
     'Sets of products the agencies you work with have published to this store',
-  'page.developerStores.sub':
-    'Stores you create to build and test in',
   'page.developerMailbox.sub':
     'Messages the local transport captured instead of sending. Newest first.',
   'page.partnerLeads.sub': 'Merchants you have referred, and what came of them',
-  'page.partnerOverview.sub':
-    'Your stores, and what you can open from here',
   'page.storePicker.sub': 'The stores you can open',
   'auth.emailConfirmed.sub': 'Thanks — we know we can reach you.',
   'auth.resetPassword.sub': 'We will email you a link to set a new one.',
@@ -1329,20 +1322,18 @@ export const EN: Catalogue = {
   'nav.store.urlRedirects': 'URL redirects',
   'nav.section.salesChannels': 'Sales channels',
   'nav.section.apps': 'Apps',
-  'nav.section.admin': 'Admin',
   'nav.partner.overview': 'Home',
-  'nav.partner.stores': 'Stores',
   'nav.partner.apps': 'App distribution',
   'nav.partner.appAds': 'App ads',
   'nav.partner.sales': 'Sales',
   'nav.partner.themes': 'Themes',
   'nav.partner.payouts': 'Payouts',
-  'nav.partner.team': 'Team',
-  'nav.partner.settings': 'Settings',
+  'nav.partner.team': 'Users',
+  'nav.partner.settings': 'Organization',
   'nav.developer.stores': 'Stores',
   'nav.developer.apps': 'Apps',
   'nav.developer.catalogs': 'Catalogs',
-  'nav.developer.partnerOrganization': 'Partner organization',
+  'nav.developer.partnerOrganization': 'Partner dashboard',
   'nav.settings.general': 'General',
   'nav.settings.plan': 'Plan',
   'nav.settings.billing': 'Billing',
@@ -1694,10 +1685,6 @@ export const EN: Catalogue = {
   'organization.invitations.withdraw': 'Withdraw',
   'organization.invitations.invitedBy': 'invited by {name}',
 
-  'organization.missing.title':
-    'Security policy',
-  'organization.missing.body':
-    'Session length, two-factor requirements and IP rules cannot be set for an organization yet.',
 
   // Organization — roles
   'roles.add': 'Add role',
@@ -1826,7 +1813,6 @@ export const EN: Catalogue = {
   'ads.title': 'App ads',
   'ads.subtitle': 'Ask the platform to promote one of your apps',
   'ads.failed': 'That did not work',
-  'ads.how.title': 'How this works today',
   'ads.how.body':
     'Placements are not sold or charged for yet, and nothing is being delivered — there are no impressions or spend to show you, and this page will not invent any. A request tells the platform what you want; somebody answers it here.',
   'ads.list.title': 'Your requests',
@@ -2136,9 +2122,7 @@ export const EN: Catalogue = {
   // for, plus the two ways it gets access: a development store it builds and
   // hands over, or a request a merchant approves. The handover copy carries the
   // consequence, because "hand to client" sounds reversible and is not.
-  'partnerStores.empty.title': 'No client stores yet',
   'partnerStores.empty.title.own': 'You have no stores yet',
-  'partnerStores.builtByYou': 'You built this store',
   'partnerStores.open': 'Open',
   'partnerStores.dev.title': 'Build a development store',
   'partnerStores.dev.body':
@@ -2164,12 +2148,7 @@ export const EN: Catalogue = {
   'partnerApps.empty.title': 'No apps yet',
   'partnerApps.empty.body':
     'An app is software you write that merchants install into their store.',
-  'partnerApps.health': 'API health',
-  'partnerApps.versions': 'Versions',
-  'partnerApps.functions': 'Functions',
   'partnerApps.publish': 'Publish',
-  'partnerApps.register.title': 'Register an app',
-  'partnerApps.register.action': 'Register',
   'partnerApps.register.scopes': 'What it asks merchants for',
   'partnerApps.failed': 'Could not register that',
   'partnerApps.secret.title': 'Copy the client secret now',
@@ -3339,7 +3318,7 @@ export const EN: Catalogue = {
     'Adding one is an administrator’s job, not something this page can do on your behalf — which is why it does not offer to.',
 
   // Partner — Team.
-  'team.title': 'Team',
+  'team.title': 'Users',
   'team.failed': 'Could not complete that',
   'team.column.person': 'Person',
   'team.column.role': 'Role',
@@ -3732,8 +3711,6 @@ export const EN: Catalogue = {
   'catalogs.views.draft': 'Drafts',
   'catalogs.views.published': 'Published',
   'catalogs.views.archived': 'Archived',
-  'developer.stores.tab.dev': 'Dev',
-  'developer.stores.tab.collaborations': 'Collaborations',
   'partner.overview.built': 'Stores you built',
   'partner.overview.apps': 'Apps',
   'app.overview.versions': 'Versions',
@@ -3793,13 +3770,7 @@ export const EN: Catalogue = {
   'app.overview.hint.webhooks': 'The topics this app asked for, and whether we reached it.',
   'partner.overview.hint.built':
     'You can work in them without asking anybody',
-  'partner.overview.hint.stores':
-    'Stores you create to build and test in.',
-  'partner.overview.hint.sales': 'Merchants you have referred, and what came of them.',
   'partner.overview.hint.apps': 'The apps this organization publishes.',
-  'partner.overview.hint.themes': 'Themes you offer to merchants.',
-  'partner.overview.hint.payouts': 'Earnings from referrals, and how they are paid out.',
-  'partner.overview.hint.settings': 'The organization, its people, and API access.',
   'company.hold': 'Put on hold',
   'company.resume': 'Resume trading',
   'company.close': 'Close account',
@@ -5469,7 +5440,6 @@ export const EN: Catalogue = {
   'partner.picker.role.owner': 'You own this account',
   'partner.picker.role.admin': 'You are an administrator',
   'partner.picker.role.member': 'You are a member',
-  'partner.overview.next': 'Where to go next',
   'partnerStores.gone': 'This store no longer exists',
   'partnerStores.status.pending': 'Waiting for the owner',
   'partnerStores.status.active': 'Active',
@@ -5480,8 +5450,6 @@ export const EN: Catalogue = {
   'partnerStores.reach.one': '1 permission',
   'partnerStores.reach.many': '{count} permissions',
   'developer.stores.empty.dev': 'Create one to build and test in.',
-  'developer.stores.empty.collaborations':
-    'Stores of clients you work with appear here.',
   'partner.search.help':
     'Type at least {min} characters. This looks through the stores you work on, the apps you publish and the catalogs you offer.',
   'partner.search.none': 'Nothing matches “{term}”',
@@ -5494,7 +5462,6 @@ export const EN: Catalogue = {
   'partner.search.more': 'Keep typing',
   'partnerApps.secret.body':
     'This is the only time it is shown. If you lose it, register the app again.',
-  'partnerApps.asks': 'Asks for: {scopes}',
   'partnerApps.asksNothing': 'Asks for nothing',
   'partner.leads.empty': 'No leads yet',
   'partner.leads.empty.body':
@@ -5589,4 +5556,73 @@ export const EN: Catalogue = {
   'access.paused.title': 'Your access is paused',
   'access.paused.ask': 'You cannot open {stores} at the moment. {email} can let you back in.',
   'access.paused.owner': 'You cannot open {stores} at the moment. Its owner can let you back in.',
+
+  // The partner dashboard, the Dev dashboard and the organization.
+  'nav.partner.organization': 'Organization',
+  'nav.partner.devDashboard': 'Dev dashboard',
+  'nav.partner.leads': 'Leads',
+  'nav.developer.organizationSettings': 'Organization settings',
+  'nav.developer.app.overview': 'Overview',
+  'chrome.navDeveloper': 'Dev dashboard',
+  'chrome.navOrganization': 'Organization',
+  'partner.list.app': 'app',
+  'partner.list.app.plural': 'apps',
+  'partner.overview.tools.title': 'Build on the Dev dashboard',
+  'partner.overview.tools.body': 'Your stores and what you make for merchants are managed there:',
+  'partner.overview.tool.stores': 'Manage stores',
+  'partner.overview.tool.apps': 'Manage apps',
+  'partner.overview.tool.settings': 'Organization settings',
+  'partner.overview.business': 'Business overview',
+  'partner.overview.leads': 'Recent leads',
+  'partner.leads.submitted': 'Submitted leads',
+  'partnerStores.create': 'Create store',
+  'partnerStores.search': 'Search stores',
+  'partnerStores.column.type': 'Type',
+  'partnerStores.type.dev': 'Development',
+  'partnerStores.type.client': 'Client',
+  'partnerStores.open.named': 'Open {name}',
+  'partnerApps.create': 'Create app',
+  'partnerApps.search': 'Search apps',
+  'partnerApps.column.status': 'Status',
+  'partnerApps.column.asks': 'Asks for',
+  'developer.search.none': 'Nothing found',
+  'developer.search.none.body': 'Try another word.',
+  'developer.app.back': 'All apps',
+  'app.credentials.title': 'Credentials',
+  'app.credentials.id': 'Client ID',
+  'app.credentials.copy': 'Copy the client ID',
+  'app.credentials.copied': 'Client ID copied',
+  'app.credentials.secret': 'The client secret was shown once, when the app was created.',
+  'app.versions.live': 'Everyone installing this app now gets {name}. Merchants on an older version stay there until a wider release asks them again.',
+  'app.versions.none': 'Merchants install against the permissions the app was registered with. Release a version to pin what they agree to.',
+  'app.versions.draft': 'Draft',
+  'app.versions.scopes': 'API access',
+  'app.versions.scopes.count': '{chosen} of {all}',
+  'app.versions.scopes.none': 'Asks for nothing',
+  'app.versions.release': 'Release this version',
+  'app.versions.start': 'Start a new version',
+  'app.versions.start.from': 'It begins as a copy of {name}, so you only change what moved.',
+  'app.versions.start.first': 'It begins with the settings the app was registered with, so you only change what moved.',
+  'app.versions.create': 'Create draft',
+  'app.versions.released': 'Released',
+  'app.versions.released.none': 'No version released yet',
+  'app.versions.current': 'Current',
+  'organization.rename': 'Rename',
+  'organization.entities.new': 'Entity',
+  'organization.entities.none': 'No business entities yet',
+  'organization.entities.active': 'Active',
+  'organization.column.entity': 'Entity',
+  'organization.column.store': 'Store',
+  'organization.column.status': 'Status',
+  'organization.column.type': 'Type',
+  'organization.list.entity': 'business entity',
+  'organization.list.entity.plural': 'business entities',
+  'organization.stores.create': 'Create store',
+  'catalogs.create': 'Create catalog',
+  'catalogs.none': 'No catalogs yet',
+  'catalogs.none.body': 'A catalog is a set of products you put together once and offer to as many merchants as you like.',
+  'catalogs.none.status': 'No catalogs in this state',
+  'catalogs.none.status.body': 'The other tabs may have what you are looking for.',
+  'catalogs.list.one': 'catalog',
+  'catalogs.list.many': 'catalogs',
 };

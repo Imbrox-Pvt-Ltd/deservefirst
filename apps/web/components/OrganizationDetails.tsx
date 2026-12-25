@@ -2,17 +2,10 @@
 
 /**
  * Web · components/OrganizationDetails.tsx
- * The organisation: what it trades as, and what sits under it.
+ * The organization: its name, the companies and stores under it, who works
+ * here and what each role may do.
  *
- * The reference treats this scope as first-class — above the store, owning the
- * legal entities, the users and the store list — and `organizationPaths` has
- * contracted its URLs since the reference map was written with nothing behind
- * any of them. This is the read half.
- *
- * Read-only, and it says so. Renaming an organisation and adding a legal entity
- * are both real operations with consequences past this screen (an entity is
- * what invoices and tax registrations hang off), and a form that looked
- * editable while saving nothing is the defect these batches keep removing.
+ * The number of a tax registration is never served, only that there is one.
  * Layer: web.
  */
 
@@ -22,7 +15,9 @@ import {
   BlockStack,
   Button,
   Card,
+  EmptyState,
   enumLabel,
+  IndexTable,
   InlineStack,
   Link,
   Modal,
@@ -130,6 +125,7 @@ export function OrganizationDetails({
   const readerLocale = useLocale();
   const router = useRouter();
   const [name, setName] = useState(profile.name);
+  const [renaming, setRenaming] = useState(false);
   const [adding, setAdding] = useState(false);
   const [entityName, setEntityName] = useState('');
   const [entityCountry, setEntityCountry] = useState('US');
@@ -148,7 +144,7 @@ export function OrganizationDetails({
 
   const edited = orgRoles.find((role) => role.id === editing);
   useUnsavedChanges(
-    name !== profile.name ||
+    (renaming && name !== profile.name) ||
       (adding && [entityName, entityType, entityTax].some((typed) => typed !== '')) ||
       roleName !== (edited?.name ?? '') ||
       [...rolePermissions].sort().join() !== [...(edited?.permissions ?? [])].sort().join(),
@@ -212,232 +208,183 @@ export function OrganizationDetails({
         setError(result.error ?? t('organization.rename.failed'));
         return;
       }
+      setRenaming(false);
       router.refresh();
     });
 
+  const addEntity = () =>
+    startTransition(async () => {
+      setError(null);
+      const result = await addBusinessEntity(profile.id, {
+        name: entityName,
+        countryCode: entityCountry,
+        companyType: entityType || undefined,
+        taxRegistrationId: entityTax || undefined,
+      });
+      if (!result.ok) {
+        setError(result.error ?? t('organization.entities.failed'));
+        return;
+      }
+      setAdding(false);
+      setEntityName('');
+      setEntityType('');
+      setEntityTax('');
+      router.refresh();
+    });
+
+  const archiveEntity = (entity: OrganizationEntityDto) =>
+    startTransition(async () => {
+      setError(null);
+      const result = await setBusinessEntityArchived(profile.id, entity.id, entity.archivedAt === null);
+      if (!result.ok) setError(result.error ?? t('organization.failed'));
+      else router.refresh();
+    });
+
+  /** In the dialog that is open, or else on the page. */
+  const failure = error ? (
+    <div ref={reason} tabIndex={-1}>
+      <Banner tone="critical" title={t('organization.error.title')} onDismiss={() => setError(null)}>
+        <Text as="p">{error}</Text>
+      </Banner>
+    </div>
+  ) : null;
+  const counts = [
+    profile.stores.length === 1
+      ? t('organization.counts.stores.one')
+      : t('organization.counts.stores.many', { count: profile.stores.length }),
+    profile.memberCount === 1
+      ? t('organization.counts.people.one')
+      : t('organization.counts.people.many', { count: profile.memberCount }),
+  ].join(' · ');
+
   return (
     <Page
-      title={t('organization.title')}
-      subtitle={t('organization.subtitle')}
+      title={profile.name}
+      subtitle={counts}
       backAction={backTo ? { content: t('nav.store.settings'), url: backTo } : undefined}
+      secondaryActions={
+        canManage
+          ? [{
+              content: t('organization.rename'),
+              onAction: () => {
+                setError(null);
+                setName(profile.name);
+                setRenaming(true);
+              },
+            }]
+          : undefined
+      }
     >
-      <BlockStack gap="400">
-        {error ? (
-          <div ref={reason} tabIndex={-1}>
-            <Banner tone="critical" title={t('organization.error.title')} onDismiss={() => setError(null)}>
-              <Text as="p">{error}</Text>
-            </Banner>
-          </div>
-        ) : null}
+      <BlockStack gap="600">
+        {renaming || adding ? null : failure}
+        {canManage ? null : <Text as="p" tone="subdued">{t('organization.readOnly')}</Text>}
 
-        <Card>
-          <BlockStack form gap="300">
-            <Text as="p" tone="subdued">
-              {profile.stores.length === 1
-                ? t('organization.counts.stores.one')
-                : t('organization.counts.stores.many', { count: profile.stores.length })}{' '}
-              ·{' '}
-              {profile.memberCount === 1
-                ? t('organization.counts.people.one')
-                : t('organization.counts.people.many', { count: profile.memberCount })}
-            </Text>
-
-            <TextField
-              label={t('organization.name')}
-              value={name}
-              autoComplete="off"
-              disabled={!canManage || pending}
-              onChange={setName}
-              helpText={t('organization.name.help')}
-            />
-
-            {canManage ? (
-              <InlineStack gap="200">
-                <Button
-                  submit
-                  variant="primary"
-                  loading={pending}
-                  disabled={name.trim() === '' || name === profile.name}
-                  onClick={rename}
-                >{t('organization.save')}</Button>
-              </InlineStack>
-            ) : (
-              <Text as="p" tone="subdued" variant="bodySm">
-                {t('organization.readOnly')}
-              </Text>
-            )}
-          </BlockStack>
-        </Card>
-
-        <Card title={t('organization.entities.title')} description={t('organization.entities.description')}>
-          <BlockStack gap="300">
-            {profile.entities.length === 0 ? (
-              <Text as="p" tone="subdued">
-                {t('organization.entities.empty')}
-              </Text>
-            ) : (
-              <BlockStack gap="200">
-                {profile.entities.map((entity) => (
-                  <InlineStack key={entity.id} gap="200" blockAlign="center" align="space-between">
-                    <InlineStack gap="200" blockAlign="center">
-                      <Text as="span" fontWeight="medium">
-                        {entity.name}
-                      </Text>
-                      <Text as="span" tone="subdued" variant="bodySm">
-                        {[
-                          entity.companyType,
-                          entity.countryName ?? entity.countryCode,
-                          // The number itself is not served — see the repository.
-                          // What a merchant needs here is confirmation that what
-                          // they typed was kept.
-                          entity.hasTaxRegistrationId ? t('organization.entities.taxOnFile') : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </Text>
-                      {entity.archivedAt ? <Badge>{t('organization.entities.archived')}</Badge> : null}
-                    </InlineStack>
-                    {canManageEntities ? (
-                      <Button
-                        size="slim"
-                        disabled={pending}
-                        onClick={() =>
-                          startTransition(async () => {
-                            setError(null);
-                            const result = await setBusinessEntityArchived(
-                              profile.id,
-                              entity.id,
-                              entity.archivedAt === null,
-                            );
-                            if (!result.ok) setError(result.error ?? t('organization.failed'));
-                            else router.refresh();
-                          })
-                        }
-                      >
-                        {entity.archivedAt
-                          ? t('organization.entities.restore')
-                          : t('organization.entities.archive')}
-                      </Button>
-                    ) : null}
-                  </InlineStack>
-                ))}
-              </BlockStack>
-            )}
-
+        <section className="df-section">
+          <div className="df-section__head">
+            <div className="df-section__words">
+              <Text as="h2" variant="headingMd">{t('organization.entities.title')}</Text>
+              <Text as="p" tone="subdued">{t('organization.entities.description')}</Text>
+            </div>
             {canManageEntities ? (
-              adding ? (
-                <BlockStack form gap="300">
-                  <TextField
-                    label={t('organization.entities.name')}
-                    value={entityName}
-                    autoComplete="off"
-                    disabled={pending}
-                    onChange={setEntityName}
-                    helpText={t('organization.entities.invoiceHelp')}
-                  />
-                  <Select
-                    label={t('organization.entities.country')}
-                    options={countries as { label: string; value: string }[]}
-                    value={entityCountry}
-                    disabled={pending}
-                    onChange={setEntityCountry}
-                  />
-                  <TextField
-                    label={t('organization.entities.type')}
-                    value={entityType}
-                    autoComplete="off"
-                    disabled={pending}
-                    onChange={setEntityType}
-                    helpText={t('organization.entities.type.help')}
-                  />
-                  <TextField
-                    label={t('organization.entities.tax')}
-                    value={entityTax}
-                    autoComplete="off"
-                    disabled={pending}
-                    onChange={setEntityTax}
-                    helpText={t('organization.entities.tax.help')}
-                  />
-                  <InlineStack gap="200">
-                    <Button
-                      submit
-                      variant="primary"
-                      loading={pending}
-                      disabled={entityName.trim() === ''}
-                      onClick={() =>
-                        startTransition(async () => {
-                          setError(null);
-                          const result = await addBusinessEntity(profile.id, {
-                            name: entityName,
-                            countryCode: entityCountry,
-                            companyType: entityType || undefined,
-                            taxRegistrationId: entityTax || undefined,
-                          });
-                          if (!result.ok) {
-                            setError(result.error ?? t('organization.entities.failed'));
-                            return;
-                          }
-                          setAdding(false);
-                          setEntityName('');
-                          setEntityType('');
-                          setEntityTax('');
-                          router.refresh();
-                        })
-                      }
-                    >
-                      {t('organization.entities.save')}
-                    </Button>
-                    <Button disabled={pending} onClick={() => setAdding(false)}>
-                      {t('organization.entities.cancel')}
-                    </Button>
-                  </InlineStack>
-                </BlockStack>
-              ) : (
-                <InlineStack gap="200">
-                  <Button onClick={() => setAdding(true)}>{t('organization.entities.add')}</Button>
-                </InlineStack>
-              )
+              <Button
+                icon="plus"
+                onClick={() => {
+                  setError(null);
+                  setAdding(true);
+                }}
+              >
+                {t('organization.entities.new')}
+              </Button>
             ) : null}
-          </BlockStack>
-        </Card>
+          </div>
+          <Card padding="0">
+            {profile.entities.length === 0 ? (
+              <EmptyState heading={t('organization.entities.none')} description={t('organization.entities.empty')} />
+            ) : (
+              <IndexTable
+                resourceName={{ singular: t('organization.list.entity'), plural: t('organization.list.entity.plural') }}
+                itemCount={profile.entities.length}
+                selectable={false}
+                headings={[
+                  { title: t('organization.column.entity') },
+                  { title: t('organization.column.status') },
+                  { title: t('organization.column.type') },
+                  { title: '' },
+                ]}
+              >
+                {profile.entities.map((entity, index) => (
+                  <IndexTable.Row id={entity.id} key={entity.id} position={index}>
+                    <IndexTable.Cell asHeader>
+                      <Text as="span" fontWeight="medium">{entity.name}</Text>
+                      <Text as="p" tone="subdued" variant="bodySm">
+                        {[
+                          entity.countryName ?? entity.countryCode,
+                          entity.hasTaxRegistrationId ? t('organization.entities.taxOnFile') : null,
+                        ].filter(Boolean).join(' · ')}
+                      </Text>
+                    </IndexTable.Cell>
+                    <IndexTable.Cell>
+                      <Badge tone={entity.archivedAt ? undefined : 'success'}>
+                        {t(entity.archivedAt ? 'organization.entities.archived' : 'organization.entities.active')}
+                      </Badge>
+                    </IndexTable.Cell>
+                    <IndexTable.Cell>{entity.companyType ?? '—'}</IndexTable.Cell>
+                    <IndexTable.Cell alignment="end">
+                      {canManageEntities ? (
+                        <Button variant="tertiary" disabled={pending} onClick={() => archiveEntity(entity)}>
+                          {t(entity.archivedAt ? 'organization.entities.restore' : 'organization.entities.archive')}
+                        </Button>
+                      ) : null}
+                    </IndexTable.Cell>
+                  </IndexTable.Row>
+                ))}
+              </IndexTable>
+            )}
+          </Card>
+        </section>
 
-        <Card title={t('organization.stores.title')}>
-          <BlockStack gap="300">
-            <BlockStack gap="200">
-              {profile.stores.map((store) => {
-                const entity = profile.entities.find((item) => item.id === store.businessEntityId);
-                return (
-                  <InlineStack key={store.id} gap="200" blockAlign="center">
-                    {/*
-                      * Through the entry route, like the switcher. A bare
-                      * `/store/{handle}` from here is the same bug in a
-                      * different place: the session stays scoped to whatever
-                      * store it was on, and this store's name appears above
-                      * that store's data (B17-005).
-                      */}
-                    <Link url={`/enter/${store.handle}`} removeUnderline>
-                      <Text as="span" fontWeight="medium">
-                        {store.name}
-                      </Text>
-                    </Link>
-                    <Text as="span" tone="subdued" variant="bodySm">
-                      {store.handle}
-                    </Text>
-                    {store.type ? <Badge>{enumLabel(t, 'stores.type', store.type)}</Badge> : null}
-                    {store.status && store.status !== 'active' ? (
-                      <Badge tone="critical">{enumLabel(t, 'stores.status', store.status)}</Badge>
-                    ) : null}
-                    {entity ? (
-                      <Text as="span" tone="subdued" variant="bodySm">
-                        {entity.name}
-                      </Text>
-                    ) : null}
-                  </InlineStack>
-                );
-              })}
-            </BlockStack>
-          </BlockStack>
-        </Card>
+        <section className="df-section">
+          <div className="df-section__head">
+            <Text as="h2" variant="headingMd">{t('organization.stores.title')}</Text>
+            <Button url="/create-store">{t('organization.stores.create')}</Button>
+          </div>
+          <Card padding="0">
+            <IndexTable
+              resourceName={{ singular: t('partner.list.store'), plural: t('partner.list.store.plural') }}
+              itemCount={profile.stores.length}
+              selectable={false}
+              headings={[
+                { title: t('organization.column.store') },
+                { title: t('organization.column.status') },
+                { title: t('organization.column.type') },
+                { title: t('organization.column.entity') },
+              ]}
+            >
+              {profile.stores.map((store, index) => (
+                <IndexTable.Row id={store.id} key={store.id} position={index}>
+                  <IndexTable.Cell asHeader>
+                    {/* Through the entry route, like the switcher: a bare store
+                        address leaves the session on the store it was on, and
+                        shows that store's data under this name (B17-005). */}
+                    <Link url={`/enter/${store.handle}`} removeUnderline>{store.name}</Link>
+                    <Text as="p" tone="subdued" variant="bodySm">{store.handle}</Text>
+                  </IndexTable.Cell>
+                  <IndexTable.Cell>
+                    {store.status ? (
+                      <Badge tone={store.status === 'active' ? 'success' : 'critical'}>
+                        {enumLabel(t, 'stores.status', store.status)}
+                      </Badge>
+                    ) : '—'}
+                  </IndexTable.Cell>
+                  <IndexTable.Cell>{store.type ? enumLabel(t, 'stores.type', store.type) : '—'}</IndexTable.Cell>
+                  <IndexTable.Cell>
+                    {profile.entities.find((entity) => entity.id === store.businessEntityId)?.name ?? '—'}
+                  </IndexTable.Cell>
+                </IndexTable.Row>
+              ))}
+            </IndexTable>
+          </Card>
+        </section>
 
         {staff ? (
           // No store is open here, so there is no store's clock to take.
@@ -554,15 +501,101 @@ export function OrganizationDetails({
             ) : null}
           </BlockStack>
         </Card>
-
-        <Card title={t('organization.missing.title')}>
-          <BlockStack gap="200">
-            <Text as="p" tone="subdued">
-              {t('organization.missing.body')}
-            </Text>
-          </BlockStack>
-        </Card>
       </BlockStack>
+
+      <Modal
+        open={renaming}
+        title={t('organization.rename')}
+        onClose={() => {
+          if (!pending) setRenaming(false);
+        }}
+        secondaryAction={{ content: t('organization.entities.cancel'), disabled: pending, onAction: () => setRenaming(false) }}
+        primaryAction={{
+          content: t('organization.save'),
+          loading: pending,
+          disabled: pending || name.trim() === '' || name === profile.name,
+          onAction: rename,
+        }}
+      >
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!pending && name.trim() !== '' && name !== profile.name) rename();
+          }}
+        >
+          <BlockStack gap="300">
+            {failure}
+            <TextField
+              label={t('organization.name')}
+              value={name}
+              autoComplete="off"
+              disabled={pending}
+              onChange={setName}
+              helpText={t('organization.name.help')}
+            />
+          </BlockStack>
+        </form>
+      </Modal>
+
+      <Modal
+        open={adding}
+        title={t('organization.entities.add')}
+        onClose={() => {
+          if (!pending) setAdding(false);
+        }}
+        secondaryAction={{ content: t('organization.entities.cancel'), disabled: pending, onAction: () => setAdding(false) }}
+        primaryAction={{
+          content: t('organization.entities.save'),
+          loading: pending,
+          disabled: pending || entityName.trim() === '',
+          onAction: addEntity,
+        }}
+      >
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!pending && entityName.trim() !== '') addEntity();
+          }}
+        >
+          <BlockStack gap="300">
+            {failure}
+            <TextField
+              label={t('organization.entities.name')}
+              value={entityName}
+              autoComplete="off"
+              disabled={pending}
+              onChange={setEntityName}
+              helpText={t('organization.entities.invoiceHelp')}
+            />
+            <Select
+              label={t('organization.entities.country')}
+              options={countries as { label: string; value: string }[]}
+              value={entityCountry}
+              disabled={pending}
+              onChange={setEntityCountry}
+            />
+            <TextField
+              label={t('organization.entities.type')}
+              value={entityType}
+              autoComplete="off"
+              disabled={pending}
+              onChange={setEntityType}
+              helpText={t('organization.entities.type.help')}
+            />
+            <TextField
+              label={t('organization.entities.tax')}
+              value={entityTax}
+              autoComplete="off"
+              disabled={pending}
+              onChange={setEntityTax}
+              helpText={t('organization.entities.tax.help')}
+            />
+            <button type="submit" hidden />
+          </BlockStack>
+        </form>
+      </Modal>
 
       <Modal
         open={deleting !== null}

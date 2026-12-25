@@ -173,8 +173,9 @@ Behaviour is in REFERENCE.md; here only structure. "R3" means its section 3.
 | Settings > Policies | "Written policies": Return, Privacy, Terms of service, Shipping, Legal notice, Contact information. Each opens a rich text editor; "Insert template"; Save publishes | VERIFIED [policies] |
 | Settings > Domains | "Connect existing domain", a dialog for the name, "Next", then "Connect domain"; primary domain first, status per domain | VERIFIED [domain-connect] (read by settings); status words UNVERIFIED |
 | Account; sign in and up; create store | `REQUIREMENT/` captures and PLAN/01 3.1 and 3.2. Outside the admin frame; no evidence that they changed in September | VERIFIED-CAPTURE |
-| Partner | `REQUIREMENT/PARTNER-FLOW/IMAGE-16.png`, batch 05. **Keeps its captured frame**: the announcement speaks of the admin only | VERIFIED-CAPTURE |
-| Dashboard, organization | PLAN/01 3.3 and 3.6. Kit parts take the new look; the frame follows shell's decision for the partner frame | VERIFIED-CAPTURE |
+| Partner | Captured 25 December 2026. Light frame, a 56 px bar over a 240 px rail. Rail: Home, then Sales, App distribution and Themes with their modules; at the foot, without a heading, Organization (with Users and Payouts under it) and Dev dashboard. A row shows what is under it while one of them is open. Pages stand in the middle, 950 px wide, Home 740 | VERIFIED-CAPTURE |
+| Dev dashboard | Captured 25 December 2026. Always dark, whatever the reader chose; no top bar, a rounded 220 px panel at the left: Apps, Stores, Catalogs; at its foot the organization's settings, the way to the partner dashboard and the organization itself. With an app open the panel shows that app's screens. Lists are one table under a search field, without tabs | VERIFIED-CAPTURE |
+| Organization | Captured 25 December 2026. The name is the title; Business entities (Entity, Status, Type) and Stores (Store, Status, Type) are tables in panels, each with its button beside the heading; adding and renaming happen in a dialog. In the settings frame | VERIFIED-CAPTURE |
 | Superadmin | No reference. Follows 5.1 to 5.7 as its own admin | our own |
 
 Words. Where our word and SC's differ and both are in this table, use SC's label for the control. The rail and headings keep

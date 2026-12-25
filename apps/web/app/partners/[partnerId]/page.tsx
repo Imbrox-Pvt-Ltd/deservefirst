@@ -7,7 +7,8 @@
 import { adminScreen } from '../../../lib/admin-screen';
 import { apiFetch } from '../../../lib/api';
 import { PartnerOverview } from '../../../components/PartnerOverview';
-import type { PartnerStoreDto, PartnerSummaryDto } from '../../../lib/types';
+import { partnerModules } from '../../../lib/shell-modules';
+import type { PartnerAppDto, PartnerStoreDto, PartnerSummaryDto } from '../../../lib/types';
 
 export default adminScreen('/partners/:partnerId', async function PartnerOverviewPage({
   params,
@@ -16,12 +17,12 @@ export default adminScreen('/partners/:partnerId', async function PartnerOvervie
 }) {
   const { partnerId } = await params;
 
-  let stores: PartnerStoreDto[] = [];
-  try {
-    stores = (await apiFetch<PartnerStoreDto[]>(`/partners/${partnerId}/stores`)).data;
-  } catch {
-    stores = [];
-  }
+  const [stores, apps, modules] = await Promise.all([
+    apiFetch<PartnerStoreDto[]>(`/partners/${partnerId}/stores`).then(({ data }) => data, () => []),
+    // Refused while apps are switched off, and then there is no figure for them.
+    apiFetch<readonly PartnerAppDto[]>(`/partners/${partnerId}/apps`).then(({ data }) => data.length, () => null),
+    partnerModules(partnerId),
+  ]);
 
   // The heading names the organisation, as the reference's home does. A page
   // called "Overview" tells somebody with two agencies open nothing at all.
@@ -31,12 +32,24 @@ export default adminScreen('/partners/:partnerId', async function PartnerOvervie
   // sees. `PartnerOverview` resolves it, and `t()` returns a real organisation
   // name unchanged (**B67-003**).
   let partnerName = 'partners.overview.unnamed';
+  let permissions: readonly string[] = [];
   try {
     const partners = (await apiFetch<PartnerSummaryDto[]>('/partners')).data;
-    partnerName = partners.find((partner) => partner.id === partnerId)?.name ?? partnerName;
+    const active = partners.find((partner) => partner.id === partnerId);
+    partnerName = active?.name ?? partnerName;
+    permissions = active?.permissions ?? [];
   } catch {
     // The layout already proved membership; a failed read only costs the name.
   }
 
-  return <PartnerOverview partnerId={partnerId} partnerName={partnerName} stores={stores} />;
+  return (
+    <PartnerOverview
+      partnerId={partnerId}
+      partnerName={partnerName}
+      stores={stores}
+      apps={apps}
+      modules={modules.on}
+      permissions={permissions}
+    />
+  );
 });

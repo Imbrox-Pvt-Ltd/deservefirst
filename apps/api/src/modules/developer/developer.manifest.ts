@@ -63,7 +63,22 @@ export const developerManifest: ModuleManifest = {
       path: developerPaths.apps(ORG),
       surface: 'developer',
       section: 'primary',
-      position: 20,
+      position: 10,
+      permission: 'partner.read',
+      icon: 'apps',
+    },
+    {
+      // The partner's row for the same apps. Declared here and not in the
+      // partner skeleton, so it goes with the module that provides them.
+      id: 'apps',
+      label: 'App distribution',
+      labelKey: 'nav.partner.apps',
+      // Straight to the Dev Dashboard, where the list is; the partner's own
+      // address for it only redirects there.
+      path: developerPaths.apps(':orgId'),
+      surface: 'partner',
+      section: 'primary',
+      position: 40,
       permission: 'partner.read',
       icon: 'apps',
     },
