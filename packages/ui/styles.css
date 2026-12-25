@@ -2887,6 +2887,14 @@ a.df-page__crumb:hover {
   overflow-wrap: anywhere;
 }
 
+.dfd-facts,
+.dfd-list,
+.dfd-timeline,
+.dfd-choice {
+  font-size: 13px;
+  line-height: 20px;
+}
+
 .dfd-facts dt {
   color: var(--df-text-secondary);
 }
@@ -2898,6 +2906,10 @@ a.df-page__crumb:hover {
 .dfd-facts .dfd-copy,
 .dfd-copy:has(> a) {
   justify-content: flex-start;
+}
+
+.dfd-list {
+  columns: 2 220px;
 }
 
 .dfd-list,
@@ -2920,7 +2932,7 @@ a.df-page__crumb:hover {
 }
 
 .dfd-choices legend {
-  margin-bottom: 12px;
+  grid-column: 1 / -1;
   padding: 0;
   font-weight: 600;
 }
