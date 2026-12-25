@@ -106,10 +106,10 @@ for (const engine of engines) {
       return page;
     };
 
-    test('are 38 pixels high whatever their names, and the pointer shows the rest of a cut one', async () => {
+    test('are 33 pixels high whatever their names, and the pointer shows the rest of a cut one', async () => {
       const page = await draw(1000);
       const heights = await page.locator('tbody tr').evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
-      assert.deepEqual(heights, [38, 38, 38]);
+      assert.deepEqual(heights, [33, 33, 33]);
       const value = page.locator('tbody th .df-table__value');
       await value.nth(1).hover();
       assert.equal(await value.nth(1).getAttribute('title'), NAMES['a title of many words']);
@@ -121,7 +121,7 @@ for (const engine of engines) {
     test('keep a short column as short, and the name its share', async () => {
       const page = await draw(1000);
       const widths = await page.locator('thead th').evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().width));
-      assert.ok(widths[1] >= 430 && widths[1] <= 470, `the name has ${widths[1]}`);
+      assert.ok(widths[1] >= 330 && widths[1] <= 370, `the name has ${widths[1]}`);
       await page.close();
     });
 
