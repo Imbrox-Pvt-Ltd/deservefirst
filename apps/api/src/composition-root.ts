@@ -76,6 +76,8 @@ import {
   EntryAddressMoves,
   SqlPreferences,
   SqlStorefrontAccess,
+  SqlPixels,
+  SqlVisitorPrivacy,
   storefrontCommentsFor,
 } from './storefront/infrastructure';
 import {
@@ -84,7 +86,9 @@ import {
   EditorService,
   loadLinklists,
   PublishService,
+  PixelService,
   PreferencesService,
+  PrivacyService,
   RedirectService,
   translatedData,
   ThemeInstallService,
@@ -108,6 +112,7 @@ import {
   editorController,
   messagesController,
   preferencesController,
+  privacyController,
   redirectsController,
   StorefrontHandler,
   themeLibraryController,
@@ -2800,6 +2805,30 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       },
     });
 
+  /** What a store asks its visitors about cookies. */
+  const privacyFor = (storeId: string) =>
+    new PrivacyService({
+      read: () => new SqlVisitorPrivacy(executor, dialect, storeId).read(),
+      write: (next) => new SqlVisitorPrivacy(executor, dialect, storeId).write(next),
+      changed: async () => {
+        await events.emit(STOREFRONT_EVENTS.privacyChanged, {});
+      },
+    });
+  const pixelsFor = (storeId: string) => {
+    const pixels = new SqlPixels(executor, dialect, storeId);
+    return new PixelService({
+      newId: () => `pxl_${randomUUID()}`,
+      all: () => pixels.all(),
+      byId: (id) => pixels.byId(id),
+      insert: (pixel) => pixels.insert(pixel),
+      update: (next) => pixels.update(next),
+      remove: (id) => pixels.remove(id),
+      changed: async ({ id, connected }) => {
+        await events.emit(STOREFRONT_EVENTS.pixelChanged, { id, connected });
+      },
+    });
+  };
+
   /** Whether a store is open, and its password. The storefront reads the row itself. */
   const accessFor = (storeId: string) =>
     new AccessService({
@@ -3037,6 +3066,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         refund: (key) => rateLimiter.refund(key, rateLimitBuckets.storefrontPassword),
       },
       preferencesFor: (storeId) => preferencesFor(storeId).get(),
+      privacyFor: async (storeId) => {
+        const [settings, pixels] = await Promise.all([
+          privacyFor(storeId).get(),
+          new SqlPixels(executor, dialect, storeId).connected(),
+        ]);
+        return { settings, pixels };
+      },
+      pixelFor: (storeId, id) => new SqlPixels(executor, dialect, storeId).byId(id),
       submissionLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontSubmission),
       commentLimit: (key) => rateLimiter.check(key, rateLimitBuckets.storefrontComment),
 
@@ -4167,6 +4204,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           ),
       }),
       preferencesController({ preferencesFor }),
+      privacyController({ privacyFor, pixelsFor }),
       accessController({ accessFor }),
       editorController(editorServices as never),
       themeLibraryController({

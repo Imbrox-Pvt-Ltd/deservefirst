@@ -142,6 +142,41 @@ export const storefrontManifest: ModuleManifest = {
     },
     {
       /**
+       * What the store asks visitors about cookies, and where. One row per
+       * store, whose id is the store's. No row means nothing is asked.
+       */
+      name: 'StorefrontPrivacy',
+      tableName: 'storefront_privacy',
+      toolkit: { ...STOREFRONT_TOOLKIT, timeline: false, audit: true },
+      fields: [
+        { name: 'bannerOn', type: 'boolean', required: true },
+        { name: 'bannerRegions', type: 'json' },
+        { name: 'bannerTitle', type: 'string' },
+        { name: 'bannerText', type: 'text' },
+        { name: 'bannerPosition', type: 'string' },
+        { name: 'bannerScheme', type: 'string' },
+        { name: 'optOutOn', type: 'boolean', required: true },
+        { name: 'optOutRegions', type: 'json' },
+        { name: 'optOutText', type: 'text' },
+      ],
+    },
+    {
+      /** A merchant's script that hears visitor events, in a frame of its own. */
+      name: 'StorefrontPixel',
+      tableName: 'storefront_pixels',
+      toolkit: { ...STOREFRONT_TOOLKIT, timeline: false, audit: true },
+      fields: [
+        { name: 'name', type: 'string', required: true },
+        { name: 'code', type: 'text' },
+        { name: 'connected', type: 'boolean', required: true },
+        { name: 'purposes', type: 'json' },
+        { name: 'sellsData', type: 'boolean', required: true },
+      ],
+      // Two people adding one of the same name at once: the second is told.
+      indexes: [{ name: 'name', fields: ['name'], unique: true }],
+    },
+    {
+      /**
        * One published state of a theme, kept forever.
        *
        * The row is the history; the files live in the version store under a
@@ -366,6 +401,20 @@ export const storefrontManifest: ModuleManifest = {
       version: 1,
       label: 'Store access changed',
       description: 'The store was opened, made private, or its password or message changed.',
+      direction: 'emits',
+    },
+    {
+      type: 'storefront.privacy.changed',
+      version: 1,
+      label: 'Customer privacy changed',
+      description: 'The cookie banner or the data sharing opt-out page changed.',
+      direction: 'emits',
+    },
+    {
+      type: 'storefront.pixel.changed',
+      version: 1,
+      label: 'Pixel changed',
+      description: 'A custom pixel was changed, connected, disconnected or deleted.',
       direction: 'emits',
     },
     {
