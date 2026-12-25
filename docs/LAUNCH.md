@@ -649,6 +649,28 @@ COMMIT;
 Users and Apps with them: whoever had access before still has it. A partner
 account is not moved by this.
 
+### When an organization has locked itself out
+
+An organization can require two-step sign-in, and can say which addresses its
+people and apps may come from. Nobody can save a rule that shuts them out
+themselves, but an office gets a new address, or the one administrator loses a
+phone. An operator lets them in again; no organization's rule keeps an operator
+out of the operator pages.
+
+1. Make sure who is asking, by a way you knew before: anybody can write that
+   they are locked out.
+2. Open Stores in the operator pages, and any store of that organization.
+3. Choose "Lift security rules" and give the reason. Two-step sign-in is no
+   longer required and every network policy is off, in all its stores, at once.
+   The policies are kept, for the organization to correct and switch on again.
+
+What was done, by whom and why is in the store's history, and the organization
+sees in its own activity that the platform did it.
+
+Address rules need `TRUSTED_PROXIES` (step 5). Without it everybody seems to come
+from the admin's own server, and no such rule can be switched on. Taken away
+later, it locks people out: every address is then the proxy's.
+
 ## 15. Before you tell anybody
 
 - [ ] `P doctor` has nothing to fix, and you have read each warning.

@@ -515,6 +515,7 @@ export class AuthService {
       lastSeenAt: now,
       expiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL_SECONDS * 1000),
       revokedAt: null,
+      secondStep: flow.secondStep === true,
     };
 
     if (!(await this.flows.openSession(flow, session))) throw alreadyAnswered(flow.rid);

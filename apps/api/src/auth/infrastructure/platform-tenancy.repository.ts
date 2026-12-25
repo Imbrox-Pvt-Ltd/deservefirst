@@ -250,8 +250,18 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
         role: String(entry.role ?? 'alias'),
         status: String(entry.status ?? 'pending'),
       })),
+      organizationRules: await this.rulesOf(String(row.organization_id)),
       storeDecisions: new Set(storeDecisions.map((entry) => String(entry.module_id))),
     };
+  }
+
+  /** Whether its organization has a security rule switched on, which an operator can lift. */
+  private async rulesOf(organizationId: string): Promise<boolean> {
+    const [required, policies] = await Promise.all([
+      this.from('organizations').where('id', organizationId).where('require_secure_sign_in', 1).count(),
+      this.from('network_policies').where('organization_id', organizationId).where('enabled', 1).count(),
+    ]);
+    return required + policies > 0;
   }
 
   /**
@@ -435,6 +445,19 @@ export class SqlPlatformTenancyRepository implements PlatformTenancyRepository {
       .whereNull('deleted_at')
       .update({ status: change.to, updated_at: change.at });
     return moved > 0;
+  }
+
+  /** Something an operator did on a store's record that leaves its status as it is. */
+  async recordStoreAction(
+    tx: Query,
+    entry: { storeId: string; actorId: string; action: string; reason: string; at: Date },
+  ): Promise<void> {
+    await this.from('operator_actions', undefined, tx).insert([
+      {
+        id: randomUUID(), actor_id: entry.actorId, action: entry.action, subject_type: 'store',
+        subject_id: entry.storeId, reason: entry.reason, created_at: entry.at, version: 1,
+      },
+    ]);
   }
 
   private async record(tx: Query, subjectType: 'store' | 'user', change: StatusChange<string>): Promise<void> {

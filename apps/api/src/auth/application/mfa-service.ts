@@ -47,7 +47,8 @@ export interface MfaIdentity {
   /** False when it was already on, so nobody is shown codes that do not work. */
   enableMfa(
     userId: UserId,
-    input: { secret: string; recoveryCodeHashes: readonly string[]; usedStep: number },
+    /** `sessionId`: the session that gave the code, which has proved it from now on. */
+    input: { secret: string; recoveryCodeHashes: readonly string[]; usedStep: number; sessionId?: string },
   ): Promise<boolean>;
   /** The secret, the codes and the last step go together. False when it was off. */
   disableMfa(userId: UserId): Promise<boolean>;
@@ -117,7 +118,7 @@ export class MfaService {
    * Returns the recovery codes ONCE, in plaintext. They are stored hashed, so
    * this is the only moment they can be shown — which the screen has to say.
    */
-  async confirmEnrolment(userId: UserId, code: string): Promise<{ recoveryCodes: readonly string[] }> {
+  async confirmEnrolment(userId: UserId, code: string, sessionId?: string): Promise<{ recoveryCodes: readonly string[] }> {
     const enrolment = this.pending.get(userId);
     if (!enrolment || enrolment.expiresAt.getTime() <= this.ports.now().getTime()) {
       this.pending.delete(userId);
@@ -137,6 +138,7 @@ export class MfaService {
       secret: enrolment.secret,
       recoveryCodeHashes: codes.hashes,
       usedStep,
+      ...(sessionId ? { sessionId } : {}),
     });
     this.pending.delete(userId);
     if (!enabled) throw alreadyOn();

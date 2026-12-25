@@ -787,6 +787,8 @@ export interface SettingsNavRow {
   readonly modules?: readonly string[];
   /** Any one of these opens the section for the person looking. */
   readonly permissions: readonly string[];
+  /** The row it stands under, once that one is open. Its id is what follows `settings/` in the address. */
+  readonly under?: string;
 }
 
 /** The settings rail, in the order the reference product renders it. */
@@ -814,8 +816,10 @@ export const SETTINGS_NAV: readonly SettingsNavRow[] = [
   { id: 'policies', label: 'Policies', labelKey: 'nav.settings.policies', icon: 'policies', modules: ['content'], permissions: ['content.manage'] },
 ];
 
-/** The two organisation-scoped rows the overlay draws above the store's. */
+/** The organisation-scoped rows the overlay draws above the store's. */
 export const SETTINGS_ORG_NAV: readonly SettingsNavRow[] = [
   { id: 'organization-details', label: 'Organization', labelKey: 'nav.settings.organizationDetails', icon: 'organization', permissions: ['organization.read'] },
   { id: 'organization-account', label: 'Users', labelKey: 'nav.settings.organizationAccount', icon: 'team', permissions: ['store.staff.manage', 'store.partners.manage', 'organization.users.read', 'organization.users.manage'] },
+  { id: 'organization-account/security', label: 'Security', labelKey: 'nav.settings.organizationSecurity', icon: 'team', under: 'organization-account', permissions: ['organization.security.manage', 'organization.users.read'] },
+  { id: 'network-policies', label: 'Network policies', labelKey: 'nav.settings.networkPolicies', icon: 'privacy', permissions: ['organization.security.manage'] },
 ];

@@ -20,6 +20,7 @@ const build = (over) => {
   const service = new StaffAccessService({
     ...memory.storage,
     isOrganizationOnly,
+    withImplied: (held) => held,
     endSessions: async (userId) => {
       memory.state.ended.push([userId, 'everywhere']);
       return 1;
@@ -308,4 +309,30 @@ test('a store keeps an administrator, or goes to the owner who takes it back', a
   await fromBerlin('ada');
   assert.deepEqual(org.seatsOf('ada'), ['de', 'in', 'us']);
   assert.deepEqual(org.seatsOf('sam'), ['us']);
+});
+
+test('a manager ends a colleague’s sessions in the stores of this organisation, and nobody above them', async () => {
+  const { state, service } = build();
+  const end = (actorId, userId) => service.endSessions({ organizationId: 'org', actorId, userId });
+  assert.deepEqual(await end('sam', 'gil'), { sessionsEnded: 1 });
+  assert.deepEqual(state.ended, [['gil', 'us']]);
+  await assert.rejects(end('sam', 'ada'), refusedWith('staff.error.storeNotYours'));
+  await assert.rejects(end('gil', 'sam'), refusedWith('staff.error.notHere'));
+  await assert.rejects(end('ada', 'ada'), refusedWith('staff.error.self'));
+  await assert.rejects(end('ada', 'stranger'));
+  assert.equal(state.ended.length, 1);
+  // The letter with a new password goes by the same rule, and to their own address.
+  const addressOf = (actorId, userId) => service.addressOf({ organizationId: 'org', actorId, userId });
+  assert.equal(await addressOf('ada', 'gil'), 'gil@acme.test');
+  await assert.rejects(addressOf('sam', 'ada'), refusedWith('staff.error.storeNotYours'));
+});
+
+test('what somebody can do is told for the stores the reader sees, and no others', async () => {
+  const { service, set } = build();
+  await set('ada', 'gil', { roleId: 'editor', storeIds: ['in'] });
+  const seen = async (reader) =>
+    (await service.overview('org', reader)).people.find(({ userId }) => userId === 'gil').permissions;
+  assert.ok((await seen('ada')).includes('content.publish'));
+  assert.ok(!(await seen('sam')).includes('content.publish'), 'held only in a store sam does not manage');
+  assert.ok((await seen('sam')).includes('content.manage'));
 });

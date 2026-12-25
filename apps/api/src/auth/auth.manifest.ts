@@ -198,6 +198,8 @@ export const authManifest: ModuleManifest = {
         { name: 'lastSeenAt', type: 'datetime', sortable: true },
         { name: 'expiresAt', type: 'datetime', sortable: true, filterable: true },
         { name: 'revokedAt', type: 'datetime', filterable: true },
+        /** A second step was given in this session. An organization can ask for that. */
+        { name: 'secondStep', type: 'boolean', visibility: 'internal' },
       ],
     },
     {
@@ -216,6 +218,7 @@ export const authManifest: ModuleManifest = {
         { name: 'returnPath', type: 'string' },
         { name: 'attempts', type: 'integer' },
         { name: 'expiresAt', type: 'datetime', filterable: true },
+        { name: 'secondStep', type: 'boolean', visibility: 'internal' },
       ],
     },
 
@@ -283,6 +286,34 @@ export const authManifest: ModuleManifest = {
         { name: 'userId', type: 'reference', references: 'User', indexed: true, filterable: true },
         { name: 'roleId', type: 'reference', references: 'Role', indexed: true, filterable: true },
         { name: 'storeId', type: 'reference', references: 'Store', filterable: true },
+      ],
+    },
+
+    /** The addresses an organization lets in, for its apps or its people. */
+    {
+      name: 'NetworkPolicy',
+      tableName: 'network_policies',
+      scope: 'organization',
+      toolkit: { ...IDENTITY_TOOLKIT, softDelete: false },
+      fields: [
+        { name: 'name', type: 'string', required: true },
+        { name: 'allowedAddresses', type: 'json', visibility: 'private' },
+        { name: 'appliesTo', type: 'enum', values: ['apps', 'people', 'everyone'], required: true },
+        { name: 'enabled', type: 'boolean' },
+      ],
+    },
+    /** Who came in and what they changed about access. Append-only, and dropped after 180 days. */
+    {
+      name: 'OrganizationActivity',
+      tableName: 'organization_activity',
+      scope: 'organization',
+      toolkit: { ...IDENTITY_TOOLKIT, timeline: false, softDelete: false },
+      fields: [
+        { name: 'actorId', type: 'reference', references: 'User' },
+        { name: 'action', type: 'string', required: true },
+        { name: 'subject', type: 'string' },
+        { name: 'ipAddress', type: 'string', visibility: 'private' },
+        { name: 'deviceLabel', type: 'string' },
       ],
     },
 

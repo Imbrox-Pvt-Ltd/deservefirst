@@ -77,7 +77,11 @@ import {
 import { bootstrap } from './composition-root';
 import { generateOpenApi } from './describe';
 import { openSessionCookie } from './auth/infrastructure';
-import { AuthController, deviceLabelFor, platformTenancyRoutes, signupPolicyRoutes } from './auth/api';
+import {
+  AuthController, activityOf, deviceLabelFor, isPersonal, organizationRecoveryRoute, organizationSecurityRoutes,
+  platformTenancyRoutes, securityActor, signupPolicyRoutes,
+} from './auth/api';
+import type { OrganizationRefusedError, SecondStep } from './auth/domain';
 import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
 import { partnerPermissionsFor, reasonFor, sentenceFor } from './auth/domain';
 import { FINISH_MS, endsWithin, gracefulStop } from './core/graceful-stop';
@@ -436,10 +440,33 @@ async function start(): Promise<void> {
    * A cookie holding claims would keep a revoked session working until it
    * expired, and "sign out everywhere" has to mean it.
    */
-  const contextFor = async (request: {
-    headers: Record<string, unknown>;
-    id: string;
-  }): Promise<RequestContext> => {
+  type Arriving = { headers: Record<string, unknown>; id: string; ip?: string };
+  /** What was found out about a request beside its context. */
+  interface Known {
+    readonly secondStep: SecondStep;
+    /** The session's store has a rule this request does not meet: it is in no store and holds no right of one. */
+    readonly refused: { readonly error: OrganizationRefusedError; readonly storeId: string | null } | null;
+  }
+  const known = new WeakMap<object, Known>();
+
+  /**
+   * The context, or the refusal of the organization whose store is open.
+   *
+   * Everything that acts for a session or a token comes through here, so its
+   * security rules hold for every route, one added tomorrow included. Only what
+   * is the person's own stays open to somebody refused, and there they are in
+   * no store and hold nothing: `arrivalFor` has taken that away already.
+   */
+  const contextFor = async (request: Arriving): Promise<RequestContext> => {
+    const context = await arrivalFor(request);
+    const refused = known.get(request)?.refused;
+    if (refused && !isPersonal(matchedRoute(request as never), API_VERSION)) throw refused.error;
+    return context;
+  };
+
+  const arrivalFor = async (request: Arriving): Promise<RequestContext> => {
+    // By TRUSTED_PROXIES. An address nobody can tell is let in by no policy.
+    const address = request.ip ?? null;
     const header = (name: string) => {
       const value = request.headers[name];
       return typeof value === 'string' && value.length > 0 ? value : null;
@@ -513,6 +540,7 @@ async function start(): Promise<void> {
        * time per route — is how the check got skipped in the first place.
        */
       (request as { deserveAutomation?: AutomationToken }).deserveAutomation = automation.token;
+      await platform.organizationSecurity.admitApp({ partnerId: automation.token.partnerId }, address, null);
 
       return {
         ...base,
@@ -549,6 +577,7 @@ async function start(): Promise<void> {
       if (caller.personGone) {
         throw new PlatformRuleError('access.denied.permissionMissing', { permission: 'store.read' });
       }
+      await platform.organizationSecurity.admitApp({ storeId: caller.storeId }, address, caller.userId);
 
       const appContext = withCredential({
         ...base,
@@ -579,6 +608,21 @@ async function start(): Promise<void> {
     const opened = header(OPENED_STORE_HEADER);
     if (opened && identity.storeId && opened !== (await platform.tenancy.storeHandle(identity.storeId))) {
       throw new OtherStoreError(opened);
+    }
+
+    const error = identity.organizationId
+      ? await platform.organizationSecurity.refusal(identity.organizationId, {
+          as: 'person', address, secondStep: identity.secondStep,
+        })
+      : null;
+    known.set(request, { secondStep: identity.secondStep, refused: error && { error, storeId: identity.storeId } });
+    if (error) {
+      return withCredential({
+        ...base, userId: identity.userId, organizationId: null, storeId: null, roleKeys: [],
+        // An operator is still one: that is who lets an organization back in.
+        permissions: [...platform.withImplied(identity.platformPermissions)],
+        accessType: identity.accessType,
+      }, { sessionId });
     }
 
     return withCredential({
@@ -1089,6 +1133,16 @@ async function start(): Promise<void> {
     );
   };
 
+  /** Somebody came into an organization, which its activity says. */
+  const entered = async (request: FastifyRequest, organizationId: string, actorId: string, secondStep: SecondStep) => {
+    const address = request.ip ?? null;
+    const refused = await platform.organizationSecurity.refusal(organizationId, { as: 'person', address, secondStep });
+    await platform.organizationSecurity.record({
+      organizationId, actorId, action: refused ? 'refused' : 'signedIn', subject: null, address,
+      device: deviceLabelFor(request.headers['user-agent'] ?? null),
+    });
+  };
+
   app.post(`/${API_VERSION}/auth/login`, async (request, reply) => {
     const context = await contextFor(request as never);
 
@@ -1186,6 +1240,10 @@ async function start(): Promise<void> {
         platform.sealSession(outcome.session.id),
         outcome.session.expiresAt,
       );
+    }
+
+    if (outcome.session?.organizationId) {
+      await entered(request, outcome.session.organizationId, outcome.session.userId, outcome.session.secondStep ? 'proved' : 'off');
     }
 
     return success(
@@ -1542,6 +1600,11 @@ async function start(): Promise<void> {
     return success({ saved: true }, { requestId: context.requestId });
   });
 
+  const refusedStore = (request: FastifyRequest) => {
+    const refused = known.get(request)?.refused;
+    return refused ? { storeId: refused.storeId, reason: refused.error.reason, params: refused.error.params } : null;
+  };
+
   /** Who am I, and which stores may I open. */
   app.get(`/${API_VERSION}/auth/session`, async (request) => {
     const context = await contextFor(request as never);
@@ -1569,6 +1632,8 @@ async function start(): Promise<void> {
           (await platform.identity.findUserById(context.userId as UserId))?.locale ??
           context.locale,
         stores: await platform.storesFor(context.userId),
+        /** The store this session is in and is not let into, and the reason. */
+        refused: refusedStore(request),
       },
       { requestId: context.requestId },
     );
@@ -1609,6 +1674,10 @@ async function start(): Promise<void> {
 
     const body = request.body as Record<string, unknown>;
     await auth.switchStore(sessionId, String(body.storeId ?? '') as StoreId);
+    const now = await platform.resolveSession(sessionId);
+    if (now?.organizationId && now.organizationId !== context.organizationId) {
+      await entered(request, now.organizationId, now.userId, now.secondStep);
+    }
     return success({ storeId: body.storeId }, { requestId: context.requestId });
   });
 
@@ -1714,8 +1783,38 @@ async function start(): Promise<void> {
       reply.status(401).send(notSignedIn(context));
       return null;
     }
+    const { partnerId } = (request.params ?? {}) as { partnerId?: string };
+    // A token was judged by its partner when it was read.
+    if (partnerId && known.has(request)) await admitToPartner(request, partnerId);
+    if (context.organizationId) actors.set(request, { organizationId: context.organizationId, userId: context.userId });
     return context;
   };
+
+  /** A partner's stores and apps belong to its organization, whichever store the session is in. */
+  const admitToPartner = (request: FastifyRequest, partnerId: string): Promise<void> =>
+    platform.organizationSecurity.admitToPartner(partnerId, {
+      as: 'person', address: request.ip ?? null, secondStep: known.get(request)?.secondStep ?? 'off',
+    });
+
+  /** Who asked, for the activity of their organization. Written once it is done. */
+  const actors = new WeakMap<object, { readonly organizationId: string; readonly userId: string }>();
+  const subjects = new WeakMap<object, string>();
+  app.addHook('onResponse', async (request, reply) => {
+    const actor = actors.get(request);
+    if (!actor || reply.statusCode >= 300) return;
+    const done = activityOf({
+      method: request.method, route: matchedRoute(request),
+      body: (request.body ?? {}) as Record<string, unknown>, params: (request.params ?? {}) as Record<string, string>,
+    }, API_VERSION);
+    if (!done) return;
+    const subject = subjects.get(request) ?? ('text' in done.subject
+      ? done.subject.text
+      : (await platform.identity.findUserById(done.subject.userId as UserId))?.email ?? null);
+    await platform.organizationSecurity.record({
+      organizationId: actor.organizationId, actorId: actor.userId, action: done.action, subject,
+      address: request.ip ?? null, device: deviceLabelFor(request.headers['user-agent'] ?? null),
+    });
+  });
 
   /**
    * Two-step authentication, from account settings.
@@ -1750,6 +1849,7 @@ async function start(): Promise<void> {
       platform.mfa.confirmEnrolment(
         context.userId as never,
         String(body.code ?? ''),
+        ownSession(context).sessionId,
       ),
     );
     // The only time these are ever readable. The screen has to say so.
@@ -1881,6 +1981,7 @@ async function start(): Promise<void> {
     let organizationId: OrganizationId | null = null;
     let ownerUserId: UserId | undefined;
     if (partnerId) {
+      await admitToPartner(request, partnerId);
       // The partner's organisation, whoever's the session is in: a partner seat
       // is no permission there. Without a seat that may create, this refuses.
       ({ organizationId, ownerUserId } = await actingAs(context, () =>
@@ -2724,6 +2825,82 @@ async function start(): Promise<void> {
     );
     return success(removed, { requestId: context.requestId });
   });
+
+  /** Out of every store of this organisation, on every device. What they may do stays. */
+  app.post(`/${API_VERSION}/auth/organization/members/:userId/end-sessions`, async (request, reply) => {
+    const context = await requireStaffAccess(request, reply, 'organization.users.manage');
+    if (!context) return reply;
+    const ended = await actingAs(context, () =>
+      platform.staffAccess.endSessions({
+        organizationId: context.organizationId,
+        actorId: context.userId,
+        userId: (request.params as { userId: string }).userId,
+      }),
+    );
+    return success(ended, { requestId: context.requestId });
+  });
+
+  /** The letter "Forgot password" sends, to the person's own address. Whoever asks sees nothing of it. */
+  app.post(`/${API_VERSION}/auth/organization/members/:userId/password-letter`, async (request, reply) => {
+    const context = await requireStaffAccess(request, reply, 'organization.users.manage');
+    if (!context) return reply;
+    const email = await actingAs(context, () =>
+      platform.staffAccess.addressOf({
+        organizationId: context.organizationId,
+        actorId: context.userId,
+        userId: (request.params as { userId: string }).userId,
+      }),
+    );
+    await platform.verification.admitPasswordReset(email);
+    await platform.verification.requestPasswordReset(email);
+    return success({ sent: true }, { requestId: context.requestId });
+  });
+
+  /** What this organisation asks of whoever comes in: declared in auth, judged there. */
+  for (const route of organizationSecurityRoutes(platform.organizationSecurity)) {
+    app.route({
+      method: route.method,
+      url: `/${API_VERSION}/auth/organization${route.path}`,
+      handler: async (request, reply) => {
+        const context = await requireUser(request, reply);
+        if (!context) return reply;
+        if (context.organizationId === null || context.userId === null) {
+          return reply.status(404).send(
+            failure([apiError('not_found', 'Not found', 'No organisation on this session.')], {
+              requestId: context.requestId,
+            }),
+          );
+        }
+        await platform.access.assert({
+          context,
+          permission: route.permissions.find((key) => context.permissions.includes(key)) ?? route.permissions[0]!,
+          moduleId: 'auth',
+        });
+        const query = new URL(request.url, 'http://internal').searchParams;
+        // The page was one organisation's, and another tab has opened a store of another since.
+        const meant = query.get('organization');
+        if (meant !== null && meant !== context.organizationId) {
+          throw Object.assign(new Error('Another organization is open now.'), {
+            status: 409, code: 'conflict', reason: 'orgSecurity.error.otherOrganization',
+          });
+        }
+        const { data, subject } = await actingAs(context, () =>
+          route.handle({
+            actor: securityActor(
+              context as RequestContext & { organizationId: OrganizationId; userId: UserId },
+              request.ip ?? null,
+              known.get(request)?.secondStep ?? 'off',
+            ),
+            params: (request.params ?? {}) as Record<string, string>,
+            body: (request.body ?? {}) as Record<string, unknown>,
+            query,
+          }),
+        );
+        if (subject) subjects.set(request, subject);
+        return success(data, { requestId: context.requestId });
+      },
+    });
+  }
 
   /**
    * Accepting one.
@@ -3653,7 +3830,8 @@ async function start(): Promise<void> {
     reply: { status(code: number): { send(body: unknown): unknown } },
     permission: string,
   ) => {
-    const context = await contextFor(request);
+    // Not `contextFor`: no organization's rule keeps an operator from the platform.
+    const context = await arrivalFor(request);
 
     if (context.actorType === 'app') {
       reply.status(403).send(
@@ -4019,7 +4197,10 @@ async function start(): Promise<void> {
   });
 
   /** Stores and people, declared in auth and mounted behind the same guard. */
-  for (const route of [...platformTenancyRoutes(platform.tenancy), ...signupPolicyRoutes(platform.signupPolicy)]) {
+  for (const route of [
+    ...platformTenancyRoutes(platform.tenancy), ...signupPolicyRoutes(platform.signupPolicy),
+    organizationRecoveryRoute(platform.organizationSecurity),
+  ]) {
     app.route({
       method: route.method,
       url: `/${API_VERSION}/platform${route.path}`,

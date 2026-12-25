@@ -152,6 +152,7 @@ class OrganizationRecords implements StaffRecords {
           as(col('u.first_name'), 'first_name'),
           as(col('u.last_name'), 'last_name'),
           as(col('u.status'), 'account_status'),
+          as(col('u.mfa_enabled'), 'mfa_enabled'),
         )
         .join('users', compare(col('u.id'), '=', col('m.user_id')), 'u')
         .where('m.status', 'active')
@@ -173,6 +174,7 @@ class OrganizationRecords implements StaffRecords {
         storeIds: [],
         roles: roles.filter((role) => role.userId === userId),
         canSignIn: row.account_status !== 'suspended',
+        secondStep: Boolean(Number(row.mfa_enabled ?? 0)),
       };
       const storeId = textOf(row.store_id);
       if (storeId && stores.has(storeId) && !person.storeIds.includes(storeId)) {

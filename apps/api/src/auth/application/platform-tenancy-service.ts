@@ -53,6 +53,8 @@ export interface PlatformStoreRecord extends PlatformStoreRow {
   readonly organizationId: string;
   readonly owner: { readonly id: string; readonly email: string; readonly name: string } | null;
   readonly domains: readonly { readonly host: string; readonly role: string; readonly status: string }[];
+  /** The organization has a security rule on. If it has shut itself out, an operator lifts it. */
+  readonly organizationRules: boolean;
   /** Modules the store has set for itself, either way. */
   readonly storeDecisions: ReadonlySet<string>;
 }

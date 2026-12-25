@@ -32,6 +32,8 @@ import type { InvitationMember, StaffRecords, StaffStorage } from './staff-ports
 
 export interface StaffAccessPorts extends StaffStorage {
   isOrganizationOnly(permission: string): boolean;
+  /** With the narrower permissions the broad ones include. */
+  withImplied(held: readonly string[]): readonly string[];
   /** Every session of theirs, wherever it is. */
   endSessions(userId: string): Promise<number>;
   /** Only the ones that are in these stores now. */
@@ -53,6 +55,10 @@ export interface StaffPerson {
   }[];
   /** Whether the reader may give, change or take away this person's access. */
   readonly canChange: boolean;
+  /** Whether a code is asked of them when they sign in. */
+  readonly secondStep: boolean;
+  /** Everything their roles let them do, in the whole organisation and in the stores listed here. */
+  readonly permissions: readonly string[];
 }
 
 export interface StaffOverview {
@@ -121,6 +127,12 @@ export class StaffAccessService {
           userId: seat.userId,
           email: seat.email,
           name: seat.name,
+          secondStep: seat.secondStep === true,
+          permissions: this.ports.withImplied([...new Set(
+            seat.roles
+              .filter(({ storeId }) => storeId === null || visible.has(storeId))
+              .flatMap(({ permissions }) => permissions),
+          )]),
           organizationRoles: seat.roles.filter((role) => role.storeId === null).map(label),
           stores: seat.storeIds
             .filter((id) => visible.has(id))
@@ -282,6 +294,36 @@ export class StaffAccessService {
       seatsRemoved: target.storeIds.length,
       sessionsEnded: await this.ports.endSessions(input.userId),
     };
+  }
+
+  /**
+   * Signs a colleague out of this organisation's stores, on every device. What
+   * they may do stays, and a session of theirs in another company is not ours.
+   */
+  async endSessions(input: {
+    organizationId: OrganizationId;
+    actorId: string;
+    userId: string;
+  }): Promise<{ sessionsEnded: number }> {
+    const target = await this.changeable(input);
+    return { sessionsEnded: await this.ports.endStoreSessions(target.userId, target.storeIds) };
+  }
+
+  /** The address of a colleague the actor answers for: a letter to it goes nowhere else. */
+  async addressOf(input: { organizationId: OrganizationId; actorId: string; userId: string }): Promise<string> {
+    return (await this.changeable(input)).email;
+  }
+
+  private changeable(input: {
+    organizationId: OrganizationId;
+    actorId: string;
+    userId: string;
+  }): Promise<StaffSeat> {
+    return this.ports.exclusively(input.organizationId, async (records) => {
+      const { actor, target } = await this.pair(records, input.actorId, input.userId);
+      assertMayChange(actor, target, target.storeIds);
+      return target;
+    });
   }
 
   /** A seat in stores that would otherwise have nobody to run them. */

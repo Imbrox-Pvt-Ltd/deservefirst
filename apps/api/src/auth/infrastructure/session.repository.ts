@@ -51,6 +51,7 @@ interface SessionRow extends Record<string, unknown> {
   last_seen_at: Date | string;
   expires_at: Date | string;
   revoked_at: Date | string | null;
+  second_step: number | boolean | null;
 }
 
 const date = (value: Date | string | null): Date | null => (value ? new Date(value) : null);
@@ -92,6 +93,7 @@ export class SqlSessionRepository implements SessionRepository {
       lastSeenAt: date(row.last_seen_at)!,
       expiresAt: date(row.expires_at)!,
       revokedAt: date(row.revoked_at),
+      secondStep: Boolean(Number(row.second_step ?? 0)),
     };
   }
 
@@ -192,6 +194,7 @@ interface FlowRow extends Record<string, unknown> {
   attempts: number;
   created_at: Date | string;
   expires_at: Date | string;
+  second_step: number | boolean | null;
 }
 
 /**
@@ -248,6 +251,7 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
       attempts: Number(row.attempts),
       startedAt: new Date(row.created_at),
       expiresAt: new Date(row.expires_at),
+      secondStep: Boolean(Number(row.second_step ?? 0)),
     };
   }
 
@@ -272,6 +276,8 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
       user_id: to.userId,
       // Never the number that was read: a failure counted meanwhile would be undone.
       ...(paid ? { attempts: add(col('attempts'), -1) } : {}),
+      // Written by the move that weighed the code, and by nothing else.
+      ...(from.step === 'mfa' && to.step === 'store-select' ? { second_step: 1 } : {}),
     });
     return changed > 0;
   }
@@ -371,6 +377,7 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
           last_seen_at: session.lastSeenAt,
           expires_at: session.expiresAt,
           revoked_at: session.revokedAt,
+          second_step: session.secondStep ? 1 : 0,
           version: 1,
         },
       ]);

@@ -28,6 +28,8 @@ export interface Session {
   readonly lastSeenAt: Date;
   readonly expiresAt: Date;
   readonly revokedAt: Date | null;
+  /** Whether a second step was given in this very session, at sign-in or when it was set up. */
+  readonly secondStep?: boolean;
 }
 
 export interface AccessTokenClaims {
@@ -107,6 +109,8 @@ export interface LoginFlow {
   readonly attempts: number;
   readonly startedAt: Date;
   readonly expiresAt: Date;
+  /** A code was given on the way. The session keeps it. */
+  readonly secondStep?: boolean;
 }
 
 export const MAX_LOGIN_ATTEMPTS = 5;

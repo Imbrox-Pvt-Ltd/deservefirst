@@ -23,3 +23,4 @@ export * from './account';
 export * from './signup-policy';
 export * from './store-access';
 export * from './address-proof';
+export * from './organization-security';

@@ -16,7 +16,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { StoreId, UserId } from '@deservefirst/contracts';
 
 import type { EventBus } from '../../core/event-bus/event-bus';
-import type { AccessTokenClaims } from '../domain';
+import type { AccessTokenClaims, SecondStep } from '../domain';
 import type { AuthPorts } from '../application';
 
 export interface AuthPortsOptions {
@@ -136,4 +136,7 @@ export interface SessionIdentity {
    * the session happens to expire.
    */
   readonly accessType: 'member' | 'platform';
+  /** The part of `permissions` that comes from no store: an operator's. */
+  readonly platformPermissions: readonly string[];
+  readonly secondStep: SecondStep;
 }

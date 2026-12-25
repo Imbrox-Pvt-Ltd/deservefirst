@@ -128,7 +128,7 @@ import {
 } from './core/mail';
 import { loopbackAllowed } from './core/net';
 import { platformManifest } from './core/platform.manifest';
-import { AccessEvaluator, AuthService, DeviceService, MfaService, PlatformTenancyService, VerificationService } from './auth/application';
+import { AccessEvaluator, AuthService, DeviceService, MfaService, OrganizationSecurityService, PlatformTenancyService, VerificationService } from './auth/application';
 import {
   SqlIdentityRepository,
   SqlLoginFlowRepository,
@@ -140,6 +140,7 @@ import {
   sealSessionId,
   syncSystemRoles,
   type SessionIdentity,
+  SqlOrganizationSecurity,
 } from './auth/infrastructure';
 import { hashPassword, requiresApproval, verifyPassword } from './auth/domain';
 import { fullName, isStoreGrantable, type FieldOwner, type OrganizationId, type RequestContext, type StoreId } from '@deservefirst/contracts';
@@ -196,7 +197,7 @@ import { AccessReviewService } from './auth/application/access-review-service';
 import { SqlAccessReview } from './auth/infrastructure/access-review.repository';
 import { SqlAddressProof } from './auth/infrastructure/address-proof.repository';
 import { SqlDeviceRecords } from './auth/infrastructure/device.repository';
-import { endSessionsOf } from './auth/infrastructure/end-sessions';
+import { endSessionsIn, endSessionsOf } from './auth/infrastructure/end-sessions';
 import { SqlStaffAccessRepository } from './auth/infrastructure/staff-access.repository';
 import { PartnerService } from './auth/application/partner-service';
 import { nameAuthor } from './modules/content/infrastructure/sql-author-names';
@@ -605,6 +606,8 @@ export interface Platform {
   readonly tenancy: PlatformTenancyService;
   /** Who may create an account: anyone, or invited people. */
   readonly signupPolicy: SqlSignupPolicyRepository;
+  /** What an organization asks of whoever comes in, judged on every request. */
+  readonly organizationSecurity: OrganizationSecurityService;
   /** Partners, their staff, and their grants into client stores. */
   readonly partners: PartnerService;
   /** Third-party apps: registry, install lifecycle and token resolution. */
@@ -3264,10 +3267,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           takingBack: (id, body) => staffRecords.takingBack(id, body),
     invitationOf: (link) => staffRecords.invitationOf(link),
     isOrganizationOnly,
+    withImplied: (held) => registry.withImplied(held),
     // The same revocation a password reset uses: one way to end a session.
     endSessions: (userId) => query.transaction((tx) => endSessionsOf(tx, userId, new Date())),
     endStoreSessions: (userId, storeIds) =>
-      sessions.revokeForStores(userId as never, storeIds, new Date()),
+      query.transaction((tx) => endSessionsIn(tx, userId, storeIds, new Date())),
   });
   const waitingAccess = new SqlAccessReview(query, lastingAccess);
   const accessReview = new AccessReviewService({
@@ -3587,6 +3591,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       },
     }),
     signupPolicy,
+    organizationSecurity: new OrganizationSecurityService({
+      records: new SqlOrganizationSecurity(query, lastingAccess),
+      addressesKnown: config.env !== 'production' || Boolean(process.env.TRUSTED_PROXIES?.trim()),
+      now: () => new Date(),
+      recordLift: (tx, lift) => tenancyRecords.recordStoreAction(tx, { ...lift, action: 'store.organization_rules_lifted' }),
+      audit: (event) => authPorts.audit(event),
+    }),
     tenancy: new PlatformTenancyService({
       repository: tenancyRecords,
       modules: () =>
@@ -3659,7 +3670,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
 
       // Suspending somebody revokes their sessions; this is for the one being
       // created at that same moment, which the revocation could not see.
-      if ((await identity.findUserById(session.userId))?.status !== 'active') return null;
+      const person = await identity.findUserById(session.userId);
+      if (person?.status !== 'active') return null;
 
       const [storePermissions, roleKeys] = session.storeId
         ? await Promise.all([
@@ -3688,6 +3700,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         // stored on the session, so revoking the role takes effect on the next
         // request rather than when the session happens to expire.
         accessType: platformPermissions.length > 0 ? ('platform' as const) : ('member' as const),
+        platformPermissions,
+        secondStep: !person.mfaEnabled ? ('off' as const) : session.secondStep ? ('proved' as const) : ('on' as const),
       };
     },
 
