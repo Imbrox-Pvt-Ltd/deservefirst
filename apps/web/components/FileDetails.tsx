@@ -5,6 +5,9 @@
  * One file, large: its picture, name, alt text, focal point, address and the
  * places it is used.
  *
+ * A dialog where a file is edited in passing, and a window of its own where the
+ * file is what somebody came for.
+ *
  * Neither renaming nor replacing changes the address, so every place that shows
  * the file goes on showing it and neither has to be confirmed.
  * Layer: web.
@@ -40,6 +43,7 @@ import {
 import { uploadFileBytes } from '../lib/upload-file';
 import { CopyLink } from './CopyLink';
 import { UploadButton, UsageList } from './FileParts';
+import { FileWindow, Panel } from './FileWindow';
 import { useStoreTime } from './StoreTime';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 
@@ -54,6 +58,7 @@ export function FileDetails({
   onClose,
   onChanged,
   onDelete,
+  alone = false,
 }: {
   readonly handle: string;
   readonly id: string;
@@ -64,6 +69,8 @@ export function FileDetails({
   readonly onChanged: () => void;
   /** Absent where a file is edited in passing: it is archived and deleted in Files. */
   readonly onDelete?: (id: string) => void;
+  /** The window is this file's: `onClose` leads out of it, and asks about unsaved text itself. */
+  readonly alone?: boolean;
 }) {
   const t = useTranslate();
   const when = useStoreTime();
@@ -155,150 +162,227 @@ export function FileDetails({
   // A server that cannot crop would do nothing with a focal point.
   const picking = canManage && limits.resizesImages && file !== null && isRaster(file.mimeType);
 
+  const close = () => (dirty && !asking ? setAsking(true) : onClose());
+  const saveOff = !dirty || busy !== null || name.trim() === '';
+  const discard = () => {
+    if (!file) return;
+    setName(file.name);
+    setAlt(file.alt);
+    setFocal(file.focalPoint);
+    setError(null);
+  };
+
+  const messages = (
+    <>
+      {error ? <Banner tone="critical">{error}</Banner> : null}
+      {/* Stays in sight: the field somebody just saved may be far below the top. */}
+      <div role="status" style={{ position: 'sticky', top: 0, zIndex: 1 }}>
+        {notice && !dirty && !error ? <Banner tone="success">{notice}</Banner> : null}
+      </div>
+      {mayManage && file?.locked ? (
+        <Banner tone="info" title={t('cms.readOnly.title')}>
+          {t('content.live.file')}
+        </Banner>
+      ) : null}
+      {file?.unchecked ? (
+        <Banner tone="warning" title={t('files.unchecked.title')}>
+          {t('files.unchecked.body')}
+        </Banner>
+      ) : null}
+    </>
+  );
+  const waiting = error ? null : <Spinner accessibilityLabel={t('files.loading')} />;
+  const picture = file ? (
+    <Preview
+      file={file}
+      focal={picking ? focal : null}
+      onPick={picking ? setFocal : undefined}
+      height={alone ? 'max(240px, calc(100dvh - 200px))' : 420}
+    />
+  ) : null;
+  const focalHelp = picking ? (
+    <InlineStack align="space-between" blockAlign="center" gap="200">
+      <Text as="span" variant="bodySm" tone="subdued">
+        {t('files.focal.help')}
+      </Text>
+      {focal ? (
+        <Button variant="tertiary" size="slim" onClick={() => setFocal(null)}>
+          {t('files.focal.remove')}
+        </Button>
+      ) : null}
+    </InlineStack>
+  ) : null;
+  const facts = file ? (
+    <Text as="p" variant="bodySm" tone="subdued">
+      {[
+        file.mimeType,
+        file.width && file.height ? `${file.width} × ${file.height}` : null,
+        sizeText(file.sizeBytes, locale),
+        when(file.createdAt),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+    </Text>
+  ) : null;
+  const links = file ? (
+    <>
+      <CopyLink url={file.url} name={file.name} />
+      <Button url={file.url} external size="slim">
+        {t('files.open')}
+      </Button>
+      <Button url={downloadOf(file)} size="slim" icon="download">
+        {t('files.download')}
+      </Button>
+    </>
+  ) : null;
+  const replacing = file && canManage ? (
+    <UploadButton
+      multiple={false}
+      accept={file.mimeType}
+      disabled={busy !== null || dirty}
+      label={busy !== 'replacing' ? t('files.replace') : held ? t('files.upload.state.held') : `${t('files.replacing')} ${Math.round(progress * 100)}%`}
+      onFiles={(files) => void replace(files[0])}
+    />
+  ) : null;
+  const replaceHelp = canManage ? (
+    <Text as="p" variant="bodySm" tone="subdued">
+      {t('files.replace.help')}
+    </Text>
+  ) : null;
+  const fields = file ? (
+    <>
+      <TextField
+        label={t('files.name')}
+        value={name}
+        onChange={setName}
+        maxLength={255}
+        disabled={!canManage}
+        helpText={t('files.name.help')}
+      />
+      {isPicture(file.mimeType) ? (
+        <TextField
+          label={t('files.alt')}
+          value={alt}
+          onChange={setAlt}
+          multiline={3}
+          maxLength={512}
+          disabled={!canManage}
+          helpText={t('files.alt.help')}
+        />
+      ) : null}
+    </>
+  ) : null;
+  const uses = file ? (
+    <div>
+      <Text as="h3" variant="headingSm">
+        {t('files.used.title')}
+      </Text>
+      {file.usedIn.length > 0 ? (
+        <UsageList handle={handle} usedIn={file.usedIn} />
+      ) : (
+        <Text as="p" tone="subdued">
+          {t('files.used.nowhere')}
+        </Text>
+      )}
+    </div>
+  ) : null;
+  const keeping = file && canManage && onDelete ? (
+    <BlockStack gap="200">
+      <InlineStack gap="200">
+        <Button size="slim" disabled={busy !== null} onClick={() => void toggleArchived()}>
+          {file.status === 'archived' ? t('files.restore') : t('files.archive')}
+        </Button>
+        <Button size="slim" tone="critical" disabled={busy !== null} onClick={() => onDelete(file.id)}>
+          {t('files.delete')}
+        </Button>
+      </InlineStack>
+      <Text as="p" variant="bodySm" tone="subdued">
+        {t('files.archive.note')}
+      </Text>
+    </BlockStack>
+  ) : null;
+
+  if (alone) {
+    return (
+      <FileWindow
+        title={file?.name ?? t('files.details')}
+        onExit={onClose}
+        actions={
+          <>
+            {dirty ? (
+              <Button size="slim" disabled={busy !== null} onClick={discard}>{t('files.discard')}</Button>
+            ) : null}
+            {canManage ? (
+              <Button size="slim" variant="primary" loading={busy === 'saving'} disabled={saveOff} onClick={() => void save()}>
+                {t('files.save')}
+              </Button>
+            ) : null}
+          </>
+        }
+        picture={file === null ? waiting : picture}
+        under={focalHelp}
+      >
+        {messages}
+        {file ? (
+          <>
+            <Panel title={t('files.information')}>
+              <form
+                noValidate
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!saveOff) void save();
+                }}
+              >
+                <BlockStack gap="300">{fields}</BlockStack>
+              </form>
+              {facts}
+              {uses}
+            </Panel>
+            <Panel title={t('files.file')}>
+              <InlineStack gap="200">{links}{replacing}</InlineStack>
+              {replaceHelp}
+              {keeping}
+            </Panel>
+          </>
+        ) : null}
+      </FileWindow>
+    );
+  }
+
   return (
     <Modal
       open
       size="large"
       title={file?.name ?? t('files.details')}
-      onClose={() => (dirty && !asking ? setAsking(true) : onClose())}
-      secondaryAction={{
-        content: asking ? t('files.discard') : t('files.close'),
-        onAction: () => (dirty && !asking ? setAsking(true) : onClose()),
-      }}
+      onClose={close}
+      secondaryAction={{ content: asking ? t('files.discard') : t('files.close'), onAction: close }}
       primaryAction={
         canManage
-          ? {
-              content: t('files.save'),
-              onAction: () => void save(),
-              loading: busy === 'saving',
-              disabled: !dirty || busy !== null || name.trim() === '',
-            }
+          ? { content: t('files.save'), onAction: () => void save(), loading: busy === 'saving', disabled: saveOff }
           : undefined
       }
     >
       <BlockStack gap="300">
-        {error ? <Banner tone="critical">{error}</Banner> : null}
-        {/* Stays in sight: the field somebody just saved may be far below the top. */}
-        <div role="status" style={{ position: 'sticky', top: 0, zIndex: 1 }}>
-          {notice && !dirty && !error ? <Banner tone="success">{notice}</Banner> : null}
-        </div>
-        {mayManage && file?.locked ? (
-          <Banner tone="info" title={t('cms.readOnly.title')}>
-            {t('content.live.file')}
-          </Banner>
-        ) : null}
-        {file?.unchecked ? (
-          <Banner tone="warning" title={t('files.unchecked.title')}>
-            {t('files.unchecked.body')}
-          </Banner>
-        ) : null}
+        {messages}
         {asking && dirty ? <Banner tone="warning">{t('files.discard.body')}</Banner> : null}
 
-        {file === null ? (
-          error ? null : (
-            <Spinner accessibilityLabel={t('files.loading')} />
-          )
-        ) : (
+        {file === null ? waiting : (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 24 }}>
             <div style={{ flex: '1 1 320px', minWidth: 0 }}>
               <BlockStack gap="200">
-                <Preview file={file} focal={picking ? focal : null} onPick={picking ? setFocal : undefined} />
-                {picking ? (
-                  <InlineStack align="space-between" blockAlign="center">
-                    <Text as="span" variant="bodySm" tone="subdued">
-                      {t('files.focal.help')}
-                    </Text>
-                    {focal ? (
-                      <Button variant="tertiary" size="slim" onClick={() => setFocal(null)}>
-                        {t('files.focal.remove')}
-                      </Button>
-                    ) : null}
-                  </InlineStack>
-                ) : null}
-                <Text as="p" variant="bodySm" tone="subdued">
-                  {[
-                    file.mimeType,
-                    file.width && file.height ? `${file.width} × ${file.height}` : null,
-                    sizeText(file.sizeBytes, locale),
-                    when(file.createdAt),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </Text>
-                <InlineStack gap="200">
-                  <CopyLink url={file.url} name={file.name} />
-                  <Button url={file.url} external size="slim">
-                    {t('files.open')}
-                  </Button>
-                  <Button url={downloadOf(file)} size="slim" icon="download">
-                    {t('files.download')}
-                  </Button>
-                  {canManage ? (
-                    <UploadButton
-                      multiple={false}
-                      accept={file.mimeType}
-                      disabled={busy !== null || dirty}
-                      label={busy !== 'replacing' ? t('files.replace') : held ? t('files.upload.state.held') : `${t('files.replacing')} ${Math.round(progress * 100)}%`}
-                      onFiles={(files) => void replace(files[0])}
-                    />
-                  ) : null}
-                </InlineStack>
-                {canManage ? (
-                  <Text as="p" variant="bodySm" tone="subdued">
-                    {t('files.replace.help')}
-                  </Text>
-                ) : null}
+                {picture}
+                {focalHelp}
+                {facts}
+                <InlineStack gap="200">{links}{replacing}</InlineStack>
+                {replaceHelp}
               </BlockStack>
             </div>
 
             <div style={{ flex: '1 1 280px', minWidth: 0 }}>
               <BlockStack gap="300">
-                <TextField
-                  label={t('files.name')}
-                  value={name}
-                  onChange={setName}
-                  maxLength={255}
-                  disabled={!canManage}
-                  helpText={t('files.name.help')}
-                />
-                {isPicture(file.mimeType) ? (
-                  <TextField
-                    label={t('files.alt')}
-                    value={alt}
-                    onChange={setAlt}
-                    multiline={3}
-                    maxLength={512}
-                    disabled={!canManage}
-                    helpText={t('files.alt.help')}
-                  />
-                ) : null}
-                <div>
-                  <Text as="h3" variant="headingSm">
-                    {t('files.used.title')}
-                  </Text>
-                  {file.usedIn.length > 0 ? (
-                    <UsageList handle={handle} usedIn={file.usedIn} />
-                  ) : (
-                    <Text as="p" tone="subdued">
-                      {t('files.used.nowhere')}
-                    </Text>
-                  )}
-                </div>
-                {canManage && onDelete ? (
-                  <BlockStack gap="200">
-                    <InlineStack gap="200">
-                      <Button size="slim" disabled={busy !== null} onClick={() => void toggleArchived()}>
-                        {file.status === 'archived' ? t('files.restore') : t('files.archive')}
-                      </Button>
-                      <Button size="slim" tone="critical" disabled={busy !== null} onClick={() => onDelete(file.id)}>
-                        {t('files.delete')}
-                      </Button>
-                    </InlineStack>
-                    <Text as="p" variant="bodySm" tone="subdued">
-                      {t('files.archive.note')}
-                    </Text>
-                  </BlockStack>
-                ) : null}
+                {fields}
+                {uses}
+                {keeping}
               </BlockStack>
             </div>
           </div>
@@ -320,14 +404,17 @@ function Preview({
   file,
   focal,
   onPick,
+  height,
 }: {
   readonly file: FileDetailDto;
   readonly focal: Point | null;
   readonly onPick?: (point: Point) => void;
+  /** The most it may take. */
+  readonly height: number | string;
 }) {
   const t = useTranslate();
   if (file.mimeType.startsWith('video/')) {
-    return <video src={file.url} controls style={{ width: '100%', maxHeight: 420 }} />;
+    return <video src={file.url} controls style={{ width: '100%', maxHeight: height }} />;
   }
   if (!isPicture(file.mimeType)) return null;
 
@@ -339,7 +426,7 @@ function Preview({
     });
   };
   // eslint-disable-next-line @next/next/no-img-element -- served by the API
-  const picture = <img src={file.url} alt={file.alt} draggable={false} style={{ display: 'block', maxWidth: '100%', maxHeight: 420 }} />;
+  const picture = <img src={file.url} alt={file.alt} draggable={false} style={{ display: 'block', maxWidth: '100%', maxHeight: height }} />;
   if (!onPick) return picture;
 
   return (

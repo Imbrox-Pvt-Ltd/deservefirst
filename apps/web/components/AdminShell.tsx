@@ -43,7 +43,7 @@ import type { StoreNavigation } from '../lib/navigation-read';
 import type { NavigationDto } from '../lib/types';
 import { NotForThisStore } from './NotForThisStore';
 import { UnsavedGuardProvider, useLeave } from './platform/UnsavedGuard';
-import { EditorFrame, isThemeEditor } from './theme-editor/EditorFrame';
+import { EditorFrame, hasWholeWindow } from './theme-editor/EditorFrame';
 import { useAlerts, type Waiting } from './use-alerts';
 
 export interface AdminShellProps {
@@ -185,8 +185,8 @@ function Shell({
     [leave, router],
   );
 
-  // The theme editor has the window to itself, with its own way out.
-  if (!missing && isThemeEditor(pathname)) {
+  // The theme editor and a file have the window to themselves, with their own way out.
+  if (!missing && hasWholeWindow(pathname)) {
     return <EditorFrame brand={branding.platformName} place={storeName}>{children}</EditorFrame>;
   }
 

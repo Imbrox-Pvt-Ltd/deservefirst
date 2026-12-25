@@ -41,7 +41,7 @@ const shared = {
   templates: [], revisions: [], history: [], fields,
 };
 const blogs = [{ id: 'b1', title: 'News' }, { id: 'b2', title: 'Recipes' }];
-const policy = { id: 'p', policyType: 'refund', title: 'Refunds', handle: 'refund', body: '', published: true, purpose: '', version: 1 };
+const policy = { id: 'p', policyType: 'refund', title: 'Refunds', handle: 'refund', body: '', published: false, purpose: '', version: 1 };
 const french = {
   locale: 'fr', locales: ['en', 'fr'], translatable: ['fr'],
   entries: ['title', 'body'].map((field) => ({ field, source: 'Before', value: '', outdated: false, revision: 'r1' })),
@@ -81,8 +81,8 @@ const EDITORS = {
     }),
   },
   'PolicySettings.tsx': {
-    kind: 'policies', record: 'all',
-    draw: () => element(source('components/PolicySettings.tsx').PolicySettings, { handle: 'shop', policies: [policy], canManage: true }),
+    kind: 'policies', record: policy.policyType,
+    draw: () => element(source('components/PolicySettings.tsx').PolicyEditor, { handle: 'shop', policy, canManage: true }),
   },
   'TranslationsEditorPanel.tsx': {
     kind: 'translation', record: 'post:r1:fr',
@@ -190,7 +190,7 @@ for (const [file, editor] of Object.entries(EDITORS)) {
 }
 
 for (const [file, part] of [
-  ['PolicySettings.tsx', 'refund'], ['BlogPostEditor.tsx', 'body'], ['PageEditor.tsx', 'body'], ['TranslationsEditorPanel.tsx', 'body'],
+  ['PolicySettings.tsx', 'body'], ['BlogPostEditor.tsx', 'body'], ['PageEditor.tsx', 'body'], ['TranslationsEditorPanel.tsx', 'body'],
 ]) {
   test(`${file}: a formatted text is copied as text and as formatting, never as its source`, async () => {
     plant(EDITORS[file], { [part]: { was: 'older', now: '<p>Thirty <strong>days</strong></p>' } });

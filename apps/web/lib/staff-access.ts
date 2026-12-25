@@ -125,7 +125,7 @@ export const roleLabels = (t: Translate, roles: readonly RoleLabelDto[]): string
 
 /** Whose list this is: one store's people, and those let in nowhere, who need one. */
 export const peopleOf = (
-  overview: StaffOverviewDto,
+  overview: Pick<StaffOverviewDto, 'people'>,
   storeId: string | null,
 ): readonly StaffPersonDto[] =>
   overview.people.filter(

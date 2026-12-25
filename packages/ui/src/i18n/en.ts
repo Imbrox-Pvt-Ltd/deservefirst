@@ -1928,6 +1928,9 @@ export const EN: Catalogue = {
   'files.empty.archived.body':
     'Archived files are kept and keep working — anything already pointing at one still loads. Nothing here has been archived.',
   'files.empty.readOnly': 'Your seat can look at the library but not add to it.',
+  'files.information': 'Information',
+  'files.file': 'File',
+  'files.exit': 'Back to files',
   'files.close': 'Close',
   'files.alt': 'Alt text',
   'files.alt.help':
@@ -2882,6 +2885,9 @@ export const EN: Catalogue = {
   'staff.subtitle':
     'People with a login for this store. What each can do comes from their roles.',
   'staff.empty': 'Nobody has been given access to this store yet.',
+  'staff.person.account': 'Your account',
+  'staff.person.roles': 'What they can do, and where.',
+  'staff.person.own': 'What you can do, and where. Somebody else has to change it.',
   'staff.noStore':
     'No store access yet',
   'staff.noStore.help':
@@ -3151,6 +3157,12 @@ export const EN: Catalogue = {
     'Add these at your registrar. The first proves the domain is yours; the second is what sends visitors to your store.',
   'domains.record.suffix': '{label} · {type} record',
   'domains.connect': 'Connect domain',
+  'domains.target.title': 'Domain target and type',
+  'domains.target': 'Target',
+  'domains.type': 'Type',
+  'domains.type.primary': 'Primary domain',
+  'domains.type.other': 'Leads to the primary domain',
+  'domains.type.alone': 'Opens your store',
   'domains.primary': 'Primary',
   'domains.check': 'Check DNS',
   'domains.makePrimary': 'Make primary',
@@ -3309,16 +3321,12 @@ export const EN: Catalogue = {
   'settings.policies.help':
     'Your theme can link to these, for example from the footer. A policy you have not written is left out rather than linked to an empty page.',
   'settings.policies.saveFailed': 'That did not save',
+  'settings.policies.kept': 'Unsaved text',
   'settings.policies.published': 'On your storefront',
   'settings.policies.unwritten': 'Not written',
-  'settings.policies.close': 'Close',
-  'settings.policies.edit': 'Edit',
-  'settings.policies.write': 'Write',
-  'settings.policies.read': 'Read',
   'settings.policies.bodyLabel': '{policy} text',
   'settings.policies.body.help':
     'Emptying this removes the policy from your site.',
-  'settings.policies.save': 'Save',
 
   // The two residuals the analyst named.
 

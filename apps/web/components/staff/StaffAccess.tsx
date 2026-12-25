@@ -23,9 +23,11 @@ import {
   Link,
   Modal,
   SettingsCard,
+  SettingsRow,
   SettingsRows,
   Text,
   TextField,
+  toast,
   useTranslate,
 } from '@deservefirst/ui';
 
@@ -68,6 +70,10 @@ export function StaffAccess({
   viewerId,
   storeId = null,
   part,
+  personHref,
+  personId = null,
+  listHref,
+  onGo,
 }: {
   readonly overview: StaffOverviewDto;
   /** Whose session this is: nobody changes their own access. */
@@ -76,6 +82,13 @@ export function StaffAccess({
   readonly storeId?: string | null;
   /** One half of it, where each has a page of its own. */
   readonly part?: 'people' | 'invite';
+  /** Where each person has a page of their own; the list then only leads there. */
+  readonly personHref?: (userId: string) => string;
+  /** Whose page is open, instead of the list. */
+  readonly personId?: string | null;
+  /** Where that page leads back to. */
+  readonly listHref?: string;
+  onGo?(href: string): void;
 }) {
   const t = useTranslate();
   const writeDate = useStoreTime();
@@ -110,6 +123,13 @@ export function StaffAccess({
   const nameOf = (person: { readonly name: string | null; readonly email: string }) =>
     person.name ?? person.email;
 
+  /** Somebody's page is gone with them, so what was done is said on the list. */
+  const leavePage = (said: string) => {
+    if (personId === null || !listHref) return;
+    toast(said);
+    router.replace(listHref);
+  };
+
   const askAccess = (person: StaffPersonDto) => {
     setRefused(null);
     setAccess(
@@ -124,6 +144,7 @@ export function StaffAccess({
   useUnsavedChanges(email.trim() !== '');
 
   const people = peopleOf(overview, storeId);
+  const open = personId === null ? undefined : people.find((person) => person.userId === personId);
   const canGive = overview.roles.length > 0;
   const problem = refused?.error ? (
     <Banner tone="critical">{t(refused.error, refused.params)}</Banner>
@@ -166,10 +187,38 @@ export function StaffAccess({
         </Banner>
       ) : null}
 
-      {part === 'invite' ? null : (
+      {open ? (
+        <PersonPage
+          person={open}
+          mine={open.userId === viewerId}
+          canGive={canGive}
+          pending={pending}
+          onAccess={() => askAccess(open)}
+          onRemove={() => {
+            setRefused(null);
+            setAsking({ kind: 'remove', person: open });
+          }}
+          onRemoveStore={(store) => {
+            setRefused(null);
+            setAsking({ kind: 'removeStore', person: open, store });
+          }}
+        />
+      ) : null}
+
+      {part === 'invite' || open ? null : (
       <SettingsCard title={part === 'people' ? undefined : t('organization.users.title')}>
         <SettingsRows>
-          {people.map((person) => (
+          {people.map((person) => personHref ? (
+            <SettingsRow
+              key={person.userId}
+              href={personHref(person.userId)}
+              onGo={onGo}
+              mark={nameOf(person)}
+              name={nameOf(person)}
+              line={person.name ? person.email : undefined}
+              end={<PersonAccess person={person} storeId={storeId} />}
+            />
+          ) : (
             <li key={person.userId} className="df-setrow">
             <InlineStack align="space-between" blockAlign="start" gap="300">
               <BlockStack gap="50">
@@ -395,16 +444,17 @@ export function StaffAccess({
           onAction: () => {
             if (asking?.kind === 'removeStore') {
               const { person, store } = asking;
+              const said = t('staff.removeStore.done', { name: nameOf(person), store: store.name });
               run(
                 () => removeStaffFromStore(person.userId, store.id),
-                t('staff.removeStore.done', { name: nameOf(person), store: store.name }),
+                said,
+                // One of several stores leaves them in this list, and on their page.
+                store.id === storeId && person.stores.length > 1 ? () => leavePage(said) : undefined,
               );
             } else if (asking?.kind === 'remove') {
               const { person } = asking;
-              run(
-                () => removeStaff(person.userId),
-                t('organization.users.removed.body', { name: nameOf(person) }),
-              );
+              const said = t('organization.users.removed.body', { name: nameOf(person) });
+              run(() => removeStaff(person.userId), said, () => leavePage(said));
             }
           },
         }}
@@ -418,6 +468,109 @@ export function StaffAccess({
         </BlockStack>
       </Modal>
     </BlockStack>
+  );
+}
+
+/** At the end of somebody's row: what they are, here or everywhere. */
+function PersonAccess({ person, storeId }: { readonly person: StaffPersonDto; readonly storeId: string | null }) {
+  const t = useTranslate();
+  if (person.organizationRoles.length > 0) return <span>{roleLabels(t, person.organizationRoles)}</span>;
+  if (person.stores.length === 0) return <Badge tone="attention">{t('staff.noStore')}</Badge>;
+  const here = person.stores.find((store) => store.id === storeId) ?? person.stores[0]!;
+  return <span>{roleLabels(t, here.roles)}</span>;
+}
+
+/** One person: who they are, and everything they were given, to change or take away. */
+function PersonPage({
+  person,
+  mine,
+  canGive,
+  pending,
+  onAccess,
+  onRemove,
+  onRemoveStore,
+}: {
+  readonly person: StaffPersonDto;
+  /** The reader's own page: nobody changes their own access. */
+  readonly mine: boolean;
+  readonly canGive: boolean;
+  readonly pending: boolean;
+  onAccess(): void;
+  onRemove(): void;
+  onRemoveStore(store: StaffPersonDto['stores'][number]): void;
+}) {
+  const t = useTranslate();
+  const name = person.name ?? person.email;
+  const everywhere = person.organizationRoles.length > 0;
+  const may = person.canChange && !mine;
+  const none = person.stores.length === 0;
+
+  return (
+    <>
+      <SettingsCard>
+        <SettingsRows>
+          <SettingsRow
+            mark={name}
+            name={name}
+            line={person.name ? person.email : undefined}
+            end={mine ? <Link url="/account">{t(person.name ? 'staff.person.account' : 'cms.author.addYourName')}</Link> : undefined}
+          />
+        </SettingsRows>
+      </SettingsCard>
+
+      <SettingsCard
+        title={t('organization.roles.title')}
+        description={t(mine ? 'staff.person.own' : 'staff.person.roles')}
+        actions={
+          may && canGive ? (
+            <Button disabled={pending} onClick={onAccess}>{t(none ? 'staff.give' : 'staff.change')}</Button>
+          ) : undefined
+        }
+      >
+        {none && !everywhere ? <Text as="p" tone="subdued">{t('staff.noStore.help')}</Text> : (
+          <SettingsRows>
+            {everywhere ? (
+              <SettingsRow name={roleLabels(t, person.organizationRoles)} line={t('staff.wholeOrganization')} />
+            ) : null}
+            {person.stores.map((store) =>
+              // Somebody with the whole organisation has no role of their own per store.
+              store.roles.length === 0 && everywhere ? null : (
+                <SettingsRow
+                  key={store.id}
+                  name={roleLabels(t, store.roles)}
+                  line={store.name}
+                  end={
+                    store.canChange && !everywhere && !mine ? (
+                      <Button
+                        size="slim"
+                        disabled={pending}
+                        accessibilityLabel={t('staff.removeStore.label', { name, store: store.name })}
+                        onClick={() => onRemoveStore(store)}
+                      >
+                        {t('staff.removeStore')}
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              ),
+            )}
+          </SettingsRows>
+        )}
+      </SettingsCard>
+
+      {may ? (
+        <div>
+          <Button
+            tone="critical"
+            disabled={pending}
+            accessibilityLabel={t('staff.actionFor', { action: t('organization.users.remove'), name })}
+            onClick={onRemove}
+          >
+            {t('organization.users.remove')}
+          </Button>
+        </div>
+      ) : null}
+    </>
   );
 }
 

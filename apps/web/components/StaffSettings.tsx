@@ -15,6 +15,7 @@
  * Layer: web.
  */
 
+import { settingsPaths } from '@deservefirst/contracts';
 import { Badge, enumLabel, SettingsCard, SettingsRow, SettingsRows, Text, useTranslate } from '@deservefirst/ui';
 
 import { roleLabels, type RoleLabelDto, type StaffOverviewDto } from '../lib/staff-access';
@@ -35,6 +36,9 @@ export function StaffSettings({
   viewerId,
   storeId,
   adding = false,
+  handle,
+  personId = null,
+  onGo,
 }: {
   readonly staff: readonly StaffMemberDto[];
   /** Null for somebody who may not manage staff. */
@@ -43,6 +47,10 @@ export function StaffSettings({
   readonly storeId: string;
   /** The page that invites, instead of the list. */
   readonly adding?: boolean;
+  readonly handle: string;
+  /** The page of one person, instead of the list. */
+  readonly personId?: string | null;
+  onGo?(href: string): void;
 }) {
   const t = useTranslate();
   if (overview) {
@@ -52,6 +60,10 @@ export function StaffSettings({
         viewerId={viewerId}
         storeId={storeId}
         part={adding ? 'invite' : 'people'}
+        personHref={(id) => settingsPaths.user(handle, id)}
+        personId={personId}
+        listHref={settingsPaths.users(handle)}
+        onGo={onGo}
       />
     );
   }

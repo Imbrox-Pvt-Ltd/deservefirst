@@ -48,10 +48,11 @@ import type { HiddenFieldDto } from '../../../../../components/custom-fields/Hid
 import type { ContentTypeChoice } from '../../../../../components/custom-fields/FieldDefinitionForm';
 import type { DomainDto } from '../../../../../components/DomainSettings';
 import type { PolicyDto } from '../../../../../components/PolicySettings';
+import { policySlug } from '../../../../../lib/policy-slug';
 import type { LocationSettingsDto } from '../../../../../components/LocationSettings';
 import type { StaffMemberDto } from '../../../../../components/StaffSettings';
 import { roleAt, usersPath, type RolesOverview } from '../../../../../lib/roles';
-import type { StaffOverviewDto } from '../../../../../lib/staff-access';
+import { peopleOf, type StaffOverviewDto } from '../../../../../lib/staff-access';
 import type {
   ResolvedSettingDto,
   SettingDto,
@@ -72,9 +73,12 @@ const CHANGING = [
 const USERS = 'organization-account';
 /** The one page inside General. */
 const CONTACT = 'store-contact-details';
-/** Inside Users and General every page is a screen of its own; the other sections are one each. */
+/** The sections with pages of their own inside; the others are one screen each. */
+const WITH_PAGES = new Set([USERS, 'general', 'domains', 'legal']);
 const screenKey = (section: readonly string[] = []): string =>
-  section[0] === USERS || section[0] === 'general' ? section.join('/') : (section[0] ?? 'general');
+  WITH_PAGES.has(section[0] ?? '') ? section.join('/') : (section[0] ?? 'general');
+/** Whose record the second part of the address names: a person, a domain or a policy. */
+const WITH_RECORDS = new Set([USERS, 'domains', 'policies']);
 
 /** Whether a section has a screen at the rest of the address. */
 const goesOn = (id: string, [first, ...rest]: readonly string[]): boolean =>
@@ -82,7 +86,9 @@ const goesOn = (id: string, [first, ...rest]: readonly string[]): boolean =>
   // It answers for the rest itself.
   id === 'custom_data' ||
   (id === 'general' && first === CONTACT && rest.length === 0) ||
-  (id === USERS && (first === 'roles' || (first === 'new' && rest.length === 0)));
+  (id === USERS && first === 'roles') ||
+  // Security is a page of the reference's we do not have, and nobody's name.
+  (WITH_RECORDS.has(id) && rest.length === 0 && first !== 'security');
 
 export default adminScreen('/store/:handle/settings/*section', keepOpen(async function SettingsPage({
   params,
@@ -359,6 +365,17 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
       .catch(orNone(null)),
   ]);
 
+  const named = section?.[1];
+  const recordId = named && WITH_RECORDS.has(active) && !(active === USERS && ['new', 'roles'].includes(named)) ? named : null;
+  if (recordId && !listUnanswered && !parts.unread.length) {
+    const there =
+      active === 'domains' ? domains.some(({ id }) => id === recordId)
+        : active === 'policies' ? policies.some((policy) => policySlug(policy) === recordId)
+          : peopleOf(staffOverview ?? { people: [] }, store.id).some(({ userId }) => userId === recordId);
+    // Gone, or never there: the list is where to look.
+    if (!there) redirect(settingsPaths.section(handle, active));
+  }
+
   const screen = (
     <StoreSettings
       // Named for `KeepScreen`, which draws it beside its own lines.
@@ -396,6 +413,7 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
       inviting={section?.[0] === USERS && section[1] === 'new' && staffOverview !== null}
       canManageRoles={canManageRoles}
       contactDetails={section?.[0] === 'general' && section[1] === CONTACT}
+      recordId={recordId}
       listFirst={!section?.length}
       viewerId={session.userId}
       locale={session.locale ?? 'en'}

@@ -12,6 +12,7 @@
  */
 
 import {
+  appLink,
   Banner,
   BlockStack,
   Box,
@@ -59,7 +60,6 @@ import {
   type LibraryView,
 } from '../lib/media';
 import { DeleteFiles } from './DeleteFiles';
-import { FileDetails } from './FileDetails';
 import { DeleteFolder, FolderMark, FolderPath, FolderTree, MoveFiles, NameFolder } from './FileFolders';
 import { DropArea, FileThumb, UploadButton, UploadList } from './FileParts';
 import { useLibraryViews } from './use-library-views';
@@ -145,7 +145,6 @@ export function FilesLibrary({
   const t = useTranslate();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [open, setOpen] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<readonly string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The window about folders that is open. */
@@ -210,19 +209,16 @@ export function FilesLibrary({
   ].map((heading, at) => ({ ...heading, fixed: at === 0 || heading.id === 'references', hidden: at > 0 && heading.id !== 'references' && !columnIsVisible(heading.id, view.columns) }));
   const places = useReferences(handle, files.items);
   const when = useStoreTime();
-  const nameButton = (id: string, name: string) => (
-    <button
-      type="button"
-      className="df-rowlink"
-      title={name}
-      aria-label={name}
-      onClick={(event) => {
-        event.stopPropagation();
-        setOpen(id);
-      }}
-    >
+  /** The page of a file. The list's own query rides along, and brings back to the same list. */
+  const fileUrl = (id: string) => {
+    const query = searchOf(view);
+    return `${storePaths.file(handle, id)}${query ? `?${query}` : ''}`;
+  };
+  const openFile = (id: string) => router.push(fileUrl(id));
+  const nameLink = (id: string, name: string) => (
+    <a className="df-rowlink" title={name} aria-label={name} {...appLink(fileUrl(id), () => openFile(id))}>
       <FileName name={name} />
-    </button>
+    </a>
   );
 
   const settled = (words: string) => {
@@ -407,12 +403,12 @@ export function FilesLibrary({
                     position={folders.length + position}
                     selected={selected.includes(file.id)}
                     accessibilityLabel={file.name}
-                    onClick={() => setOpen(file.id)}
+                    onClick={() => openFile(file.id)}
                   >
                     <IndexTable.Cell asHeader>
                       <InlineStack gap="300" blockAlign="center" wrap={false}>
                         <FileThumb file={file} size={36} />
-                        {nameButton(file.id, file.name)}
+                        {nameLink(file.id, file.name)}
                       </InlineStack>
                     </IndexTable.Cell>
                     <IndexTable.Cell>{file.alt}</IndexTable.Cell>
@@ -507,14 +503,13 @@ export function FilesLibrary({
                         background: selected.includes(file.id) ? color('surfaceSelected') : 'transparent',
                       }}
                     >
-                      <button
-                        type="button"
+                      <a
                         aria-label={t('files.openNamed', { name: file.name })}
-                        onClick={() => setOpen(file.id)}
-                        style={{ display: 'block', width: '100%', padding: 0, border: 0, background: 'none', cursor: 'pointer' }}
+                        {...appLink(fileUrl(file.id), () => openFile(file.id))}
+                        style={{ display: 'block' }}
                       >
                         <FileThumb file={file} size="fill" />
-                      </button>
+                      </a>
                       {canManage ? (
                         <Checkbox
                           label={file.name}
@@ -587,22 +582,6 @@ export function FilesLibrary({
       ) : null}
       {asking?.what === 'delete' ? (
         <DeleteFolder handle={handle} folder={asking.folder} onClose={() => setAsking(null)} onDone={() => settled('files.folder.deleted')} />
-      ) : null}
-      {open ? (
-        <FileDetails
-          key={open}
-          handle={handle}
-          id={open}
-          locale={locale}
-          canManage={canManage}
-          limits={limits}
-          onClose={() => setOpen(null)}
-          onChanged={refresh}
-          onDelete={(id) => {
-            setOpen(null);
-            setDeleting([id]);
-          }}
-        />
       ) : null}
       {deleting ? (
         <DeleteFiles

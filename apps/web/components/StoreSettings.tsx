@@ -35,8 +35,8 @@ import {
 import { NotificationSettings } from './NotificationSettings';
 import { LanguageSettings } from './LanguageSettings';
 import { StoreContactDetails, StoreProfileSettings } from './StoreProfileSettings';
-import { DomainSettings, type DomainDto } from './DomainSettings';
-import { PolicySettings, UnreadPolicies, type PolicyDto } from './PolicySettings';
+import { DomainBadges, DomainSettings, type DomainDto } from './DomainSettings';
+import { PolicyBadge, PolicyEditor, PolicySettings, UnreadPolicies, type PolicyDto } from './PolicySettings';
 import { LocationSettings, type LocationSettingsDto } from './LocationSettings';
 import { CustomDataSettings, customDataHead, type CustomData } from './CustomDataSettings';
 import type { StaffOverviewDto } from '../lib/staff-access';
@@ -66,7 +66,8 @@ import {
 import type { Translator } from '@deservefirst/ui';
 import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
-import { settingGroup, settingWords } from '../lib/declared-words';
+import { policySlug } from '../lib/policy-slug';
+import { policyWords, settingGroup, settingWords } from '../lib/declared-words';
 
 /** From here up the settings list stands beside the section, as in the kit's `df-settings`. */
 const BESIDE_THE_LIST = '(min-width: 1101px)';
@@ -108,6 +109,8 @@ export interface StoreSettingsProps {
   readonly canManageRoles?: boolean;
   /** The contact details, a page inside General. */
   readonly contactDetails?: boolean;
+  /** The one record of the section that has the page, as the address names it: a person, a domain, a policy. */
+  readonly recordId?: string | null;
   /** No section was asked for. */
   readonly listFirst?: boolean;
   readonly viewerId: string;
@@ -191,6 +194,7 @@ export function StoreSettings({
   roleView,
   canManageRoles = false,
   contactDetails = false,
+  recordId = null,
   listFirst = false,
   viewerId,
   locale,
@@ -298,7 +302,15 @@ export function StoreSettings({
   const role = roleView?.role;
   const own = customData ? customDataHead(t, handle, customData) : null;
   const contact = contactDetails && section === 'general';
-  const title = own ? own.title : contact ? t('settings.general.contact') : inviting
+  const domain = section === 'domains' ? domains.find(({ id }) => id === recordId) : undefined;
+  const policy = section === 'policies' ? policies.find((entry) => policySlug(entry) === recordId) : undefined;
+  const person = section === 'organization-account' && recordId
+    ? staffOverview?.people.find(({ userId }) => userId === recordId)
+    : undefined;
+  const record = domain ? domain.host
+    : policy ? policyWords(t, policy).title
+      : person ? (person.name ?? person.email) : null;
+  const title = record ? record : own ? own.title : contact ? t('settings.general.contact') : inviting
     ? t('staff.addUsers')
     : !roleView
       ? sectionTitle(t, section)
@@ -319,8 +331,12 @@ export function StoreSettings({
       listFirst={listFirst}
       listHref={settingsPaths.root(handle)}
       onList={() => go(settingsPaths.root(handle))}
-      parent={own ? { ...own.parent, onGo: go } : contact ? { title: sectionTitle(t, section), href: settingsPaths.general(handle), onGo: go } : inside ? { title: sectionTitle(t, section), href: usersHref, onGo: go } : undefined}
-      titleMetadata={role?.system ? <Badge>{t('organization.roles.builtIn')}</Badge> : undefined}
+      parent={record ? { title: sectionTitle(t, section), href: settingsPaths.section(handle, section), onGo: go } : own ? { ...own.parent, onGo: go } : contact ? { title: sectionTitle(t, section), href: settingsPaths.general(handle), onGo: go } : inside ? { title: sectionTitle(t, section), href: usersHref, onGo: go } : undefined}
+      titleMetadata={
+        domain ? <DomainBadges domain={domain} />
+          : policy ? <PolicyBadge policy={policy} />
+            : role?.system ? <Badge>{t('organization.roles.builtIn')}</Badge> : undefined
+      }
       actions={
         role && canManageRoles ? (
           <Button
@@ -329,7 +345,9 @@ export function StoreSettings({
           >
             {t('roles.duplicate')}
           </Button>
-        ) : section === 'organization-account' && !inside && staffOverview?.roles.length ? (
+        ) : domain?.status === 'verified' ? (
+          <Button url={`https://${domain.host}`} external>{t('cms.view')}</Button>
+        ) : section === 'organization-account' && !inside && !person && staffOverview?.roles.length ? (
           <Button variant="primary" url={`${usersHref}/new`} onClick={() => go(`${usersHref}/new`)}>
             {t('staff.addUsers')}
           </Button>
@@ -398,6 +416,8 @@ export function StoreSettings({
 
       {section === 'policies' && policiesUnread ? (
         <UnreadPolicies />
+      ) : policy ? (
+        <PolicyEditor key={policy.policyType} handle={handle} policy={policy} canManage={canPublishContent} />
       ) : section === 'policies' ? (
         <PolicySettings
           handle={handle}
@@ -406,11 +426,12 @@ export function StoreSettings({
             (policy) => sells || policy.published || !SELLING_POLICIES.has(policy.policyType),
           )}
           canManage={canPublishContent}
+          onGo={go}
         />
       ) : null}
 
       {section === 'domains' ? (
-        <DomainSettings handle={handle} domains={domains} platformHost={platformHost} setUp={domainsSetUp} />
+        <DomainSettings handle={handle} domains={domains} platformHost={platformHost} setUp={domainsSetUp} open={domain} onGo={go} />
       ) : null}
 
       {section === 'notifications' ? (
@@ -447,6 +468,9 @@ export function StoreSettings({
           viewerId={viewerId}
           storeId={storeId}
           adding={inviting}
+          handle={handle}
+          personId={person?.userId}
+          onGo={go}
         />
       ) : null}
 
@@ -460,11 +484,11 @@ export function StoreSettings({
         />
       ) : null}
 
-      {roles && section === 'organization-account' && !inside ? (
+      {roles && section === 'organization-account' && !inside && !person ? (
         <RolesList handle={handle} overview={roles} canManage={canManageRoles} />
       ) : null}
 
-      {section === 'organization-account' && !inside ? (
+      {section === 'organization-account' && !inside && !person ? (
         <PartnerAccessSettings
           handle={handle}
           access={partnerAccess}
@@ -472,7 +496,7 @@ export function StoreSettings({
         />
       ) : null}
 
-      {contact ? null : [...bySection.entries()]
+      {contact || record ? null : [...bySection.entries()]
           // Already rendered inside the store's own defaults card above.
           .filter(([group]) => !(section === 'general' && profile && group === SHARED_DEFAULTS_GROUP))
           .map(([group, groupFields]) => (

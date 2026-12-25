@@ -1538,6 +1538,9 @@ export const FR: Catalogue = {
   'files.empty.archived.body':
     'Les fichiers archivés sont conservés et continuent de fonctionner — tout ce qui pointe déjà vers l’un d’eux se charge encore. Rien n’a été archivé ici.',
   'files.empty.readOnly': 'Votre accès permet de consulter la bibliothèque mais pas d’y ajouter.',
+  'files.information': 'Informations',
+  'files.file': 'Fichier',
+  'files.exit': 'Retour aux fichiers',
   'files.close': 'Fermer',
   'files.alt': 'Texte alternatif',
   'files.alt.help':
@@ -2470,6 +2473,9 @@ export const FR: Catalogue = {
   'staff.subtitle':
     'Les personnes disposant d’un identifiant pour cette boutique. Ce que chacune peut faire découle de ses rôles.',
   'staff.empty': 'Personne n’a encore reçu l’accès à cette boutique.',
+  'staff.person.account': 'Votre compte',
+  'staff.person.roles': 'Ce que cette personne peut faire, et où.',
+  'staff.person.own': 'Ce que vous pouvez faire, et où. Seule une autre personne peut le modifier.',
   'staff.noStore':
     'Aucun accès à une boutique',
   'staff.noStore.help':
@@ -2730,6 +2736,12 @@ export const FR: Catalogue = {
     'Ajoutez-les chez votre registrar. Le premier prouve que le domaine est le vôtre ; le second dirige les visiteurs vers votre boutique.',
   'domains.record.suffix': 'Enregistrement {label} · {type}',
   'domains.connect': 'Connecter le domaine',
+  'domains.target.title': 'Cible et type du domaine',
+  'domains.target': 'Cible',
+  'domains.type': 'Type',
+  'domains.type.primary': 'Domaine principal',
+  'domains.type.other': 'Mène au domaine principal',
+  'domains.type.alone': 'Ouvre votre boutique',
   'domains.primary': 'Principal',
   'domains.check': 'Vérifier le DNS',
   'domains.makePrimary': 'Définir comme principal',
@@ -2870,16 +2882,12 @@ export const FR: Catalogue = {
   'settings.policies.help':
     'Votre thème peut y renvoyer, par exemple depuis le pied de page. Une politique que vous n’avez pas rédigée est omise plutôt que liée à une page vide.',
   'settings.policies.saveFailed': 'Cela n’a pas été enregistré',
+  'settings.policies.kept': 'Texte non enregistré',
   'settings.policies.published': 'Sur votre boutique en ligne',
   'settings.policies.unwritten': 'Non rédigée',
-  'settings.policies.close': 'Fermer',
-  'settings.policies.edit': 'Modifier',
-  'settings.policies.write': 'Rédiger',
-  'settings.policies.read': 'Lire',
   'settings.policies.bodyLabel': 'Texte : {policy}',
   'settings.policies.body.help':
     'Vider ce champ retire la politique de votre site.',
-  'settings.policies.save': 'Enregistrer',
 
 
   // Partenaire — Versements

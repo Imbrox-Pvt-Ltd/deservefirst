@@ -12,7 +12,7 @@ import { act, all, api, element, mount, one, source, toasts, window } from './mo
 
 const { DraftsOf } = source('components/platform/DeviceDraft.tsx');
 const { UnsavedGuardProvider } = source('components/platform/UnsavedGuard.tsx');
-const { PolicySettings } = source('components/PolicySettings.tsx');
+const { PolicyEditor } = source('components/PolicySettings.tsx');
 const { sortDraft, markOf } = source('lib/device-drafts.ts');
 
 const policy = (policyType, body = '<p>Before</p>', version = 1) => ({
@@ -21,6 +21,7 @@ const policy = (policyType, body = '<p>Before</p>', version = 1) => ({
 const label = (kind) => `settings.policies.bodyLabel {"policy":"${kind}"}`;
 const editor = (kind) => one('RichTextEditor', (props) => props.label === label(kind));
 const press = (words, at = 0) => act(() => all('Button', (props) => props.children === words && !props.disabled).at(at).onClick());
+const save = () => act(() => one('ContextualSaveBar').saveAction.onAction());
 const titles = () => all('Banner').map((props) => props.title);
 
 let kept;
@@ -30,9 +31,9 @@ let reloads;
 let unmount = async () => {};
 const keptFetch = globalThis.fetch;
 
-const open = async (...policies) => {
+const open = async (policy) => {
   unmount = await mount(element(UnsavedGuardProvider, null, element(DraftsOf, { person: 'ann', store: 's1' },
-    element(PolicySettings, { handle: 'shop', policies, canManage: true }))));
+    element(PolicyEditor, { handle: 'shop', policy, canManage: true }))));
   await act(() => {});
 };
 const settled = () => act(() => new Promise((done) => setTimeout(done, 20)));
@@ -64,26 +65,23 @@ afterEach(async () => {
 
 test('a save names the version the text was written over', async () => {
   await open(policy('refund', '<p>Before</p>', 4));
-  await press('settings.policies.write');
   await act(() => editor('refund').onChange('<p>Mine</p>'));
   answer = { ok: true, data: { title: 'refund', body: '<p>Mine</p>', version: 5 } };
-  await press('settings.policies.save');
+  await save();
   await settled();
   assert.deepEqual(sent[0], { save: 'policy', args: ['refund', { version: 4, body: '<p>Mine</p>' }] });
   // Before the screen has been read again, the next save already names the new one.
-  await press('settings.policies.edit');
   await act(() => editor('refund').onChange('<p>More</p>'));
-  await press('settings.policies.save');
+  await save();
   await settled();
   assert.equal(sent[1].args[1].version, 5);
 });
 
 test('refused: the typing stays, Reload keeps it, and it is offered as the older one', async () => {
   await open(policy('refund'));
-  await press('settings.policies.write');
   await act(() => editor('refund').onChange('<p>Mine</p>'));
   answer = { ok: false, conflict: true, reason: 'state.staleWrite' };
-  await press('settings.policies.save');
+  await save();
   await settled();
   assert.ok(titles().includes('cms.conflict.title'), titles().join());
   assert.equal(editor('refund').value, '<p>Mine</p>');
@@ -103,7 +101,7 @@ test('refused: the typing stays, Reload keeps it, and it is offered as the older
   assert.equal(editor('refund').value, '<p>Mine</p>');
   assert.equal(sent.length, 1, 'putting it back saves nothing');
   answer = { ok: true, data: { title: 'refund', body: '<p>Mine</p>', version: 3 } };
-  await press('settings.policies.save');
+  await save();
   await settled();
   assert.equal(sent[1].args[1].version, 2, 'and the save names what is there now');
 });
@@ -120,14 +118,13 @@ test('after a reload everything may go back, except over new typing or by a read
 test('a saved policy is said once it is saved, and not when it was refused', async () => {
   toasts.length = 0;
   await open(policy('refund'));
-  await press('settings.policies.write');
   await act(() => editor('refund').onChange('<p>Mine</p>'));
   answer = { ok: false, conflict: true, reason: 'state.staleWrite' };
-  await press('settings.policies.save');
+  await save();
   await settled();
   assert.deepEqual(toasts, []);
   answer = { ok: true, data: { title: 'refund', body: '<p>Mine</p>', version: 2 } };
-  await press('settings.policies.save');
+  await save();
   await settled();
   assert.deepEqual(toasts, ['state.saved']);
 });
@@ -136,16 +133,15 @@ test('a colleague’s version read again beside my typing does not become the on
   const { useState } = await import('react');
   let turn;
   function Screen() {
-    const [policies, set] = useState([policy('refund'), policy('privacy')]);
+    const [now, set] = useState(policy('refund'));
     turn = set;
-    return element(PolicySettings, { handle: 'shop', policies, canManage: true });
+    return element(PolicyEditor, { handle: 'shop', policy: now, canManage: true });
   }
   unmount = await mount(element(UnsavedGuardProvider, null, element(Screen)));
-  await press('settings.policies.write');
   await act(() => editor('refund').onChange('<p>Mine</p>'));
-  await act(() => turn([policy('refund', '<p>Theirs</p>', 2), policy('privacy')]));
+  await act(() => turn(policy('refund', '<p>Theirs</p>', 2)));
   answer = { ok: false, conflict: true };
-  await press('settings.policies.save');
+  await save();
   await settled();
   assert.deepEqual(sent[0].args[1], { version: 1, body: '<p>Mine</p>' });
 });
@@ -159,7 +155,6 @@ test('a saved version can be put back, but not over something typed', async () =
     return path.endsWith('/revisions') ? [revision] : null;
   });
   await open(policy('refund', '<p>Now</p>', 2));
-  await press('settings.policies.write');
   await settled();
   await act(() => editor('refund').onChange('<p>Mine</p>'));
   assert.equal(all('Button', (props) => props.children === 'page.versions.restore').length, 0);
@@ -177,18 +172,14 @@ test('after a save the list from before it offers nothing to restore', async () 
   const saved = { title: 'refund', body: '<p>Mine</p>', version: 3 };
   api(({ path, method }) => (path.endsWith('/revisions') ? list : method === 'PATCH' ? saved : null));
   await open(policy('refund', '<p>Now</p>', 2));
-  await press('settings.policies.write');
   await settled();
   assert.equal(restores(), 1);
   await act(() => editor('refund').onChange('<p>Mine</p>'));
-  await press('settings.policies.save');
-  await settled();
-
-  // The new list has not come yet when the policy is opened again.
+  // The new list is slow to come.
   const before = list;
   let come;
   list = new Promise((done) => { come = done; });
-  await press('settings.policies.edit');
+  await save();
   await settled();
   assert.equal(restores(), 0);
   await act(() => come([revision('v2', '<p>Now</p>'), ...before]));

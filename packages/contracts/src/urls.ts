@@ -189,6 +189,7 @@ export const storePaths = {
   pageNew: (h: string) => `${store(h)}/pages/new`,
   page: (h: string, id: string) => `${store(h)}/pages/${id}`,
   files: (h: string) => `${store(h)}/content/files`,
+  file: (h: string, id: string) => `${store(h)}/content/files/${id}/edit`,
   /**
    * Blog posts and menus live under `content/`, matching the reference admin.
    *
@@ -302,6 +303,7 @@ export const settingsPaths = {
   salesChannels: (h: string) => `${settings(h)}/sales_channels`,
 
   domains: (h: string) => `${settings(h)}/domains`,
+  domain: (h: string, id: string) => `${settings(h)}/domains/${id}`,
   connectDomain: (h: string) => `${settings(h)}/domains/connect`,
   domainVerification: (h: string, id: string) => `${settings(h)}/domains/verifications/${id}`,
 
@@ -325,6 +327,8 @@ export const settingsPaths = {
   languages: (h: string) => `${settings(h)}/languages`,
   privacy: (h: string) => `${settings(h)}/privacy`,
   policies: (h: string) => `${settings(h)}/legal`,
+  /** `policy` is its handle without `-policy`, as `refund` or `terms-of-service`. */
+  policy: (h: string, policy: string) => `${settings(h)}/legal/${policy}`,
   cancelReturnRules: (h: string, id: string) => `${settings(h)}/legal/cancel-return-rules/${id}`,
 
   users: (h: string) => `${settings(h)}/organization-account`,

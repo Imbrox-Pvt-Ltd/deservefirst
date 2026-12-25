@@ -69,6 +69,10 @@ async function opens(path) {
   api(({ path: asked }) => {
     if (asked === '/auth/store-profile') throw refuse(403);
     if (asked === '/auth/organization/roles') return ROLES;
+    // One of each record that has a page inside Settings.
+    if (asked === '/auth/organization/users') return { people: [{ userId: 'a', stores: [] }], invitations: [], roles: [], stores: [] };
+    if (asked === '/storefront/domains') return { domains: [{ id: 'a', host: 'a.test' }], setUp: true };
+    if (asked === '/content/policies') return [{ policyType: 'a', handle: 'a-policy' }];
     return asked === '/auth/session' ? SESSION : asked === '/auth/organization' ? { id: 'a' } : [];
   });
   const section = path.split('/').slice(file === SETTINGS ? 4 : 3);
@@ -257,6 +261,7 @@ async function follow(address, session) {
     if (path === '/auth/session') return scoped;
     if (path === '/auth/session/store' || (method === 'POST' && body?.storeId)) scoped = { ...scoped, storeId: body.storeId };
     if (path === '/auth/organization') return { id: 'o1' };
+    if (path === '/auth/organization/users') return { people: [{ userId: 'a', stores: [] }], invitations: [], roles: [], stores: [] };
     if (path === '/auth/organization/roles') return ROLES;
     if (path === '/partners/o1/stores') return ['a', 'b'].map((handle) => ({ id: `r-${handle}`, storeId: `id-${handle}`, storeHandle: handle }));
     if (path.startsWith('/partners/') || path === '/auth/store-profile') throw refuse(403);

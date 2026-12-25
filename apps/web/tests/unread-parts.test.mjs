@@ -235,10 +235,10 @@ test('a menu whose translations could not be read says so, and saving it sends n
 });
 
 test('policies that could not be read are not an empty list, and their kept text is named', async () => {
-  const { PolicySettings, UnreadPolicies } = source('components/PolicySettings.tsx');
-  const policy = { policyType: 'refund_policy', title: 'Refunds', body: '<p>Stored</p>', handle: 'refund-policy', published: false, version: 1 };
-  await show(element(PolicySettings, { handle: 'shop', policies: [policy], canManage: true }));
-  await act(() => button('settings.policies.write').onClick());
+  const { PolicyEditor, UnreadPolicies } = source('components/PolicySettings.tsx');
+  const policy = { policyType: 'refund', title: 'Refunds', body: '<p>Stored</p>', handle: 'refund-policy', published: false, version: 1 };
+  await show(element(PolicyEditor, { handle: 'shop', policy, canManage: true }));
+  await act(() => {});
   await act(() => one('RichTextEditor').onChange('<p>Typed</p>'));
   await here.crash(leave);
   await show(element(UnreadPolicies));
@@ -249,11 +249,11 @@ test('policies that could not be read are not an empty list, and their kept text
 });
 
 test('a written policy whose translations could not be read says so', async () => {
-  const { PolicySettings } = source('components/PolicySettings.tsx');
-  const policy = { policyType: 'refund_policy', title: 'Refunds', body: '<p>Stored</p>', handle: 'refund-policy', published: true, version: 1 };
+  const { PolicyEditor } = source('components/PolicySettings.tsx');
+  const policy = { policyType: 'refund', title: 'Refunds', body: '<p>Stored</p>', handle: 'refund-policy', published: true, version: 1 };
   busy = ['/translations'];
-  await show(element(PolicySettings, { handle: 'shop', policies: [policy], canManage: true }));
-  await act(() => button('settings.policies.edit').onClick());
+  await show(element(PolicyEditor, { handle: 'shop', policy, canManage: true }));
+  await act(() => {});
   assert.match(text(), /product\.translations\.title.*part\.unread/s);
   busy = [];
   await again();

@@ -16,8 +16,9 @@ const domain = (over) => ({
   records: { ownership: record, connectivity: record }, ...over,
 });
 const open = async (over) => {
+  const shown = domain(over);
   const leave = await mount(
-    element(DomainSettings, { handle: 'shop', domains: [domain(over)], platformHost: 'shop.stores.test' }),
+    element(DomainSettings, { handle: 'shop', domains: [shown], open: shown, platformHost: 'shop.stores.test' }),
   );
   await act(() => one('Button', (props) => props.children === 'domains.disconnect').onClick());
   return leave;

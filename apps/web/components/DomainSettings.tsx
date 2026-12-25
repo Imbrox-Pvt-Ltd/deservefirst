@@ -18,6 +18,8 @@
  * Layer: web.
  */
 
+import { settingsPaths } from '@deservefirst/contracts';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import {
@@ -26,7 +28,6 @@ import {
   BlockStack,
   Box,
   Button,
-  ButtonGroup,
   InlineStack,
   Modal,
   SettingsCard,
@@ -64,9 +65,13 @@ export interface DomainSettingsProps {
   readonly platformHost: string | null;
   /** False where the people who run the platform have not said where a domain points. */
   readonly setUp?: boolean;
+  /** The one whose page is open, instead of the list. */
+  readonly open?: DomainDto;
+  onGo?(href: string): void;
 }
 
-export function DomainSettings({ handle, domains, platformHost, setUp = true }: DomainSettingsProps) {
+export function DomainSettings({ handle, domains, platformHost, setUp = true, open, onGo }: DomainSettingsProps) {
+  const router = useRouter();
   const [connecting, setConnecting] = useState(false);
   const [host, setHost] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -116,6 +121,17 @@ export function DomainSettings({ handle, domains, platformHost, setUp = true }: 
     <BlockStack gap="600">
       {connecting ? null : problem}
 
+      {open ? (
+        <DomainPage
+          domain={open}
+          leads={primary !== undefined}
+          finding={findings[open.id]}
+          pending={pending}
+          onVerify={() => run(() => checkDomain(handle, open.id), open.id)}
+          onPrimary={() => run(() => makeDomainPrimary(handle, open.id))}
+          onDisconnect={() => setLeaving(open)}
+        />
+      ) : (
       <SettingsCard
         title={t('domains.list')}
         description={t(setUp ? 'domains.subtitle' : 'domains.error.notSetUp')}
@@ -134,18 +150,17 @@ export function DomainSettings({ handle, domains, platformHost, setUp = true }: 
           ) : null}
           {/* The primary first: it is the address people see. */}
           {[...domains].sort((a, b) => Number(b.role === 'primary') - Number(a.role === 'primary')).map((domain) => (
-            <DomainRow
+            <SettingsRow
               key={domain.id}
-              domain={domain}
-              finding={findings[domain.id]}
-              pending={pending}
-              onVerify={() => run(() => checkDomain(handle, domain.id), domain.id)}
-              onPrimary={() => run(() => makeDomainPrimary(handle, domain.id))}
-              onDisconnect={() => setLeaving(domain)}
+              href={settingsPaths.domain(handle, domain.id)}
+              onGo={onGo}
+              name={domain.host}
+              end={<DomainBadges domain={domain} />}
             />
           ))}
         </SettingsRows>
       </SettingsCard>
+      )}
 
       {/* Closing it keeps what was typed: a refusal is often looked up elsewhere first. */}
       <Modal
@@ -186,6 +201,8 @@ export function DomainSettings({ handle, domains, platformHost, setUp = true }: 
               const result = await disconnectDomain(handle, id);
               // Closed either way: a refusal is said at the top of the screen.
               setLeaving(null);
+              // Its page is gone with it.
+              if (result.ok && open) router.replace(settingsPaths.domains(handle));
               return result;
             });
           },
@@ -207,91 +224,84 @@ function effectOf(domain: DomainDto | null): string {
   return domain.role === 'primary' ? 'domains.disconnect.primary' : 'domains.disconnect.verified';
 }
 
-function DomainRow({
+/** Which one people see, and whether it works. Also beside the title of its page. */
+export function DomainBadges({ domain }: { readonly domain: DomainDto }) {
+  const t = useTranslate();
+  const verified = domain.status === 'verified';
+  return (
+    <>
+      {domain.role === 'primary' ? <Badge tone="info">{t('domains.primary')}</Badge> : null}
+      <Badge tone={verified ? 'success' : 'attention'}>{t(verified ? 'domains.verified' : 'domains.waiting')}</Badge>
+    </>
+  );
+}
+
+function DomainPage({
   domain,
+  leads,
   finding,
   pending,
   onVerify,
   onPrimary,
   onDisconnect,
 }: {
-  domain: DomainDto;
-  finding?: DomainFinding;
-  pending: boolean;
-  onVerify: () => void;
-  onPrimary: () => void;
-  onDisconnect: () => void;
+  readonly domain: DomainDto;
+  /** There is a primary domain, and every other one redirects to it. */
+  readonly leads: boolean;
+  readonly finding?: DomainFinding;
+  readonly pending: boolean;
+  onVerify(): void;
+  onPrimary(): void;
+  onDisconnect(): void;
 }) {
   const t = useTranslate();
   const verified = domain.status === 'verified';
+  const primary = domain.role === 'primary';
 
   return (
-    <li className="df-setrow">
-      <div className="df-setrow__main">
-      <BlockStack gap="300">
-        <InlineStack align="space-between" blockAlign="center">
-          <InlineStack gap="200" blockAlign="center">
-            <Text as="h3" variant="headingSm">
-              {domain.host}
-            </Text>
-            {domain.role === 'primary' && <Badge tone="info">{t('domains.primary')}</Badge>}
-            <Badge tone={verified ? 'success' : 'attention'}>
-              {verified ? t('domains.verified') : t('domains.waiting')}
-            </Badge>
-          </InlineStack>
+    <>
+      <SettingsCard
+        title={t('domains.target.title')}
+        actions={
+          /*
+           * Offered only once a domain is verified. An unverified primary would
+           * redirect the whole storefront to a hostname that does not reach us.
+           */
+          verified && !primary ? (
+            <Button loading={pending} onClick={onPrimary}>{t('domains.makePrimary')}</Button>
+          ) : undefined
+        }
+      >
+        <SettingsRows>
+          <SettingsRow icon="online-store" name={t('domains.target')} line={t('nav.store.onlineStore')} />
+          <SettingsRow icon="markets" name={t('domains.type')} line={t(primary ? 'domains.type.primary' : leads ? 'domains.type.other' : 'domains.type.alone')} />
+        </SettingsRows>
+      </SettingsCard>
 
-          <ButtonGroup>
-            <Button loading={pending} onClick={onVerify}>
-              {t('domains.check')}
-            </Button>
-            {/**
-             * Offered only once a domain is verified. An unverified primary
-             * would redirect the whole storefront to a hostname that does not
-             * reach us — the shop would go dark, from one click.
-             */}
-            {verified && domain.role !== 'primary' && (
-              <Button loading={pending} onClick={onPrimary}>
-                {t('domains.makePrimary')}
-              </Button>
-            )}
-            <Button tone="critical" variant="tertiary" loading={pending} onClick={onDisconnect}>
-              {t('domains.disconnect')}
-            </Button>
-          </ButtonGroup>
-        </InlineStack>
-
-        {finding && (
+      {/*
+        * The records stay visible after verification: somebody moving to another
+        * registrar has to write them there again.
+        */}
+      <SettingsCard
+        title={t('domains.records')}
+        description={domain.records.connectivity ? t('domains.records.lead') : undefined}
+        actions={<Button loading={pending} onClick={onVerify}>{t('domains.check')}</Button>}
+      >
+        {finding ? (
           <Banner tone={verified ? 'success' : 'info'}>{t(finding.reason, finding.params)}</Banner>
+        ) : null}
+        <RecordRow label={t('domains.ownership')} record={domain.records.ownership} />
+        {domain.records.connectivity ? (
+          <RecordRow label={t('domains.traffic')} record={domain.records.connectivity} />
+        ) : verified ? null : (
+          <Text as="p" variant="bodySm">{t('domains.error.notSetUp')}</Text>
         )}
+      </SettingsCard>
 
-        {/**
-         * The records stay visible after verification rather than disappearing.
-         *
-         * A merchant migrating registrars needs to reproduce them, and a domain
-         * that verified once and shows nothing is impossible to re-create
-         * without asking us what it used to say.
-         */}
-        <details open={!verified}>
-        <summary>{t('domains.records')}</summary>
-        <BlockStack gap="200">
-          {domain.records.connectivity ? (
-            <Text as="p" variant="bodySm" tone="subdued">
-              {t('domains.records.lead')}
-            </Text>
-          ) : null}
-          <RecordRow label={t('domains.ownership')} record={domain.records.ownership} />
-          {domain.records.connectivity ? (
-            <RecordRow label={t('domains.traffic')} record={domain.records.connectivity} />
-          ) : verified ? null : (
-            <Text as="p" variant="bodySm">
-              {t('domains.error.notSetUp')}
-            </Text>
-          )}
-        </BlockStack>
-        </details>
-      </BlockStack>
+      <div>
+        <Button tone="critical" loading={pending} onClick={onDisconnect}>{t('domains.disconnect')}</Button>
       </div>
-    </li>
+    </>
   );
 }
 

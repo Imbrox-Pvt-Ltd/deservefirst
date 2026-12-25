@@ -59,6 +59,7 @@ export const SCREENS = {
   '/store/:handle/content/comments': right('content.read'),
   '/store/:handle/content/comments/:id': right('content.read'),
   '/store/:handle/content/files': right('files.read'),
+  '/store/:handle/content/files/:id/edit': right('files.read'),
   '/store/:handle/content/menus': right('content.read'),
   '/store/:handle/content/menus/new': right('content.publish'),
   '/store/:handle/content/menus/:id': right('content.read'),

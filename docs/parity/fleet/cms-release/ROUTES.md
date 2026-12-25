@@ -49,7 +49,7 @@ A missing address is not found; under a module that is off, the page says instea
 | `/store/{store}/content/metaobjects/entries?savedViewId=…` | `/store/{store}/content/metaobjects/entries/{type}` | A view on Content types | – | 308 from the address with the id | different: we list the entries of one type at a time |
 | `/store/{store}/content/metaobjects/entries/{type}/{id}` | `/store/{store}/content/metaobjects/entries/{type}/{id}` | A row of the entries | – | 308 from the address with the id | same |
 | `/store/{store}/content/files` | `/store/{store}/content/files` | Side navigation | – | – | same |
-| `/store/{store}/content/files/{id}/edit` | – | A row of Files | – | – | missing: a file opens in a dialog without an address |
+| `/store/{store}/content/files/{id}/edit` | `/store/{store}/content/files/{id}/edit` | A row of Files | – | – | same |
 | `/store/{store}/content/menus` | `/store/{store}/content/menus` | Side navigation | – | – | same |
 | `/store/{store}/content/menus/new` | `/store/{store}/content/menus/new` | Menus | – | – | same |
 | `/store/{store}/content/menus/{id}` | `/store/{store}/content/menus/{id}` | A row of Menus | – | – | same |
@@ -121,7 +121,7 @@ A missing address is not found; under a module that is off, the page says instea
 | `/store/{store}/settings/partner-payouts` | – | Settings list | – | – | missing |
 | `/store/{store}/settings/partner-billing` | – | Settings list | – | – | missing |
 | `/store/{store}/settings/organization-details/business-details/{id}` | – | Organization | – | – | missing |
-| `/store/{store}/settings/organization-account/{id}` | – | A row of Users | – | – | missing |
+| `/store/{store}/settings/organization-account/{id}` | `/store/{store}/settings/organization-account/{id}` | A row of Users | – | – | same |
 | `/store/{store}/settings/organization-account/security` | – | Users | – | – | missing |
 | `/store/{store}/settings/organization-billing/invoice/{id}` | – | Billing | – | – | missing |
 | `/store/{store}/settings/payments/customizations` | – | Payments | – | – | missing |
@@ -131,11 +131,11 @@ A missing address is not found; under a module that is off, the page says instea
 | `/store/{store}/settings/shipping/pickup_in_store` | – | Shipping | – | – | missing |
 | `/store/{store}/settings/shipping/templates/{id}` | – | Shipping | – | – | missing |
 | `/store/{store}/settings/locations/{id}` | – | Locations | – | – | missing |
-| `/store/{store}/settings/domains/{id}` | – | Domains | – | – | missing |
+| `/store/{store}/settings/domains/{id}` | `/store/{store}/settings/domains/{id}` | Domains | – | – | same |
 | `/store/{store}/settings/notifications/customer` | – | Notifications | – | – | missing |
 | `/store/{store}/settings/notifications/staff` | – | Notifications | – | – | missing |
 | `/store/{store}/settings/notifications/webhooks` | – | Notifications | – | – | missing |
-| `/store/{store}/settings/legal/{policy}` | – | Policies | – | – | missing |
+| `/store/{store}/settings/legal/{policy}` | `/store/{store}/settings/legal/{policy}` | Policies | – | – | same |
 | `/store/{store}/settings/legal/cancel-return-rules/{id}` | – | Policies | – | – | missing |
 | `/store/{store}/settings/privacy/consent-banner` | – | Customer privacy | – | – | missing |
 | `/store/{store}/settings/privacy/dns` | – | Customer privacy | – | – | missing |

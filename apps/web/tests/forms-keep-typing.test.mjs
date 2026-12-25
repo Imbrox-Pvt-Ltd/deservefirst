@@ -62,9 +62,8 @@ const forms = {
     field: 'settings.general.address.line1', save: 'settings.general.save', actions: 'store-identity',
   },
   policies: {
-    file: 'PolicySettings', props: { policies: [policy('refund')], canManage: true },
-    before: () => press('settings.policies.write'),
-    field: 'settings.policies.bodyLabel {"policy":"refund"}', save: 'settings.policies.save', actions: 'policies',
+    file: 'PolicySettings', name: 'PolicyEditor', props: { policy: policy('refund'), canManage: true },
+    field: 'settings.policies.bodyLabel {"policy":"refund"}', save: 'bar', actions: 'policies',
   },
   'metaobject definition': {
     file: 'MetaobjectDefinitionDetail', props: { definition, total: 0, contentTypes: [], canDefine: true, canPublish: true, reach: 'live' },
@@ -249,15 +248,6 @@ test('who may only read sees the address and no way to change it', async () => {
   await open({ ...forms['store address'], props: { profile, canManage: false } });
   assert.equal(field('settings.general.address.line1').disabled, true);
   assert.equal(one('Modal', (props) => props.title === 'settings.general.address').primaryAction, undefined);
-});
-
-test('closing a policy and opening another keeps both texts, and leaving still asks', async () => {
-  await open({ ...forms.policies, props: { policies: [policy('refund'), policy('privacy')], canManage: true } });
-  const refund = 'settings.policies.bodyLabel {"policy":"refund"}';
-  await act(() => field(refund).onChange('Typed'));
-  await press('settings.policies.write');
-  assert.equal(field(refund).value, 'Typed');
-  assert.equal(window.emit('beforeunload').event.defaultPrevented, true);
 });
 
 test('translations: another language can be read without losing the first', async () => {
