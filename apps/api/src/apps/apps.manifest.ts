@@ -60,6 +60,33 @@ export const appsManifest: ModuleManifest = {
         // Shown to the merchants who installed it, so "it stopped working" has
         // an answer without a support ticket each.
         { name: 'suspendedReason', type: 'text' },
+        // One small drawing, rebuilt on the way in: a merchant's browser draws it.
+        { name: 'navigationIcon', type: 'text', visibility: 'internal' },
+      ],
+    },
+    {
+      /**
+       * What happened to an app, a row at a time and never changed.
+       *
+       * An installation says how things are now: installed again, it forgets the
+       * first time. Its author asks what happened, and that has to be written
+       * down as it does.
+       */
+      name: 'AppHistoryEvent',
+      tableName: 'app_history',
+      scope: 'platform',
+      derived: true,
+      toolkit: { ...APP_TOOLKIT, timeline: false, softDelete: false, audit: false },
+      fields: [
+        { name: 'appId', type: 'reference', references: 'App', required: true },
+        // Empty for what happens to the app itself and not on a store.
+        { name: 'storeId', type: 'reference', references: 'Store' },
+        { name: 'kind', type: 'string', required: true },
+        // The name of a version, or why an app was suspended.
+        { name: 'detail', type: 'text' },
+      ],
+      indexes: [
+        { name: 'app', fields: ['appId', 'createdAt', 'id'] },
       ],
     },
     {

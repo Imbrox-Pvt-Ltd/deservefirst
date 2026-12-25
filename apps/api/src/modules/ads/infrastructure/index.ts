@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 
 import { Query, add, as, col, compare, now, star } from '../../../core/query';
 import type { QueryExecutor } from '../../../core/list-engine';
+import { inWindow, type MergeWindow } from '../../../core/list-engine/merged-page';
 import { postgresDialect, type SqlDialect } from '../../../core/list-engine/dialect';
 import type { AdCampaign, CampaignStatus, Placement } from '../domain';
 
@@ -69,6 +70,26 @@ export class SqlAdCampaignRepository {
       .orderBy('created_at', 'DESC')
       .get();
     return rows.map((row) => this.toDomain(row));
+  }
+
+  /** The answered ones, for the organisation's notifications. */
+  async answersFor(organizationId: string, window: MergeWindow) {
+    const rows = await inWindow(
+      this.campaigns('c')
+        .select(as(col('c.id'), 'id'), as(col('c.decided_at'), 'decided_at'), as(col('c.status'), 'status'), as(col('c.name'), 'name'), as(col('c.decision_reason'), 'decision_reason'))
+        .where('c.organization_id', organizationId)
+        .whereNull('c.deleted_at')
+        .whereNotNull('c.decided_at')
+        .whereIn('c.status', ['accepted', 'declined']),
+      'c.decided_at', 'c.id', window,
+    ).get();
+    return rows.map((row) => ({
+      id: String(row.id),
+      at: new Date(row.decided_at as Date),
+      accepted: row.status === 'accepted',
+      name: String(row.name),
+      reason: row.decision_reason === null ? null : String(row.decision_reason),
+    }));
   }
 
   async find(organizationId: string, id: string): Promise<AdCampaign | null> {

@@ -30,6 +30,7 @@ interface PartnerRow extends Record<string, unknown> {
   status: string;
   payout_currency: string | null;
   website_url: string | null;
+  organization_id: string | null;
   version: number;
 }
 
@@ -116,7 +117,9 @@ function toLink(row: LinkRow): PartnerStoreLink {
   return Number(row.owned ?? 0) > 0 ? asOwned(link) : link;
 }
 
-import { add, as, col, compare, count, isNull, now, scalar, star, type Query } from '../../core/query';
+import { keysetPage, type KeysetRequest } from '../../core/list-engine/keyset-page';
+import { inWindow, type MergeWindow } from '../../core/list-engine/merged-page';
+import { add, and, as, col, compare, count, isNotNull, isNull, now, or, scalar, star, type Query } from '../../core/query';
 
 async function organizationOn(query: Query, id: PartnerId): Promise<OrganizationId | null> {
   const row = await query
@@ -324,7 +327,9 @@ export class SqlPartnerRepository {
    * Drives the partner picker and, more importantly, session resolution: it is
    * how a request learns it is being made by partner staff at all.
    */
-  async partnersFor(userId: UserId): Promise<readonly { partner: Partner; member: PartnerStaff }[]> {
+  async partnersFor(
+    userId: UserId,
+  ): Promise<readonly { partner: Partner; organizationId: string | null; member: PartnerStaff }[]> {
     const rows = await this.query
       .table<PartnerRow & StaffRow>('partner_staff', { scope: 'none', alias: 's' })
       .select(
@@ -342,6 +347,7 @@ export class SqlPartnerRepository {
 
     return rows.map((row: PartnerRow & StaffRow) => ({
       partner: toPartner(row),
+      organizationId: row.organization_id,
       member: {
         id: String(row.staff_id),
         userId: userId,
@@ -483,15 +489,81 @@ export class SqlPartnerRepository {
     return this.moveLink(tx, link, from);
   }
 
+  /** The stores a partner opened here, those it handed over included. */
+  private opened(partnerId: PartnerId) {
+    return this.query
+      .table<Record<string, unknown>>('partner_store_links', { scope: 'none', alias: 'l' })
+      .leftJoin('stores', and(compare(col('s.id'), '=', col('l.store_id')), isNull(col('s.deleted_at'))), 's')
+      .where('l.partner_id', partnerId)
+      .whereCondition(or(compare(col('l.created_by_partner'), '=', true), isNotNull(col('l.transferred_at'))));
+  }
+
+  async referralsFor(partnerId: PartnerId, request: KeysetRequest) {
+    const page = await keysetPage(
+      this.opened(partnerId).select(
+        as(col('l.id'), 'id'),
+        as(col('l.created_at'), 'created_at'),
+        as(col('l.transferred_at'), 'transferred_at'),
+        as(col('s.name'), 'store_name'),
+        as(col('s.handle'), 'store_handle'),
+        as(col('s.status'), 'store_status'),
+      ),
+      'l', 'created_at', request,
+    );
+    const text = (value: unknown) => (value === null || value === undefined ? null : String(value));
+    return {
+      ...page,
+      nodes: page.nodes.map((row) => ({
+        id: String(row.id),
+        storeName: text(row.store_name),
+        storeHandle: text(row.store_handle),
+        storeStatus: text(row.store_status),
+        referredAt: new Date(row.created_at as Date),
+        transferredAt: row.transferred_at ? new Date(row.transferred_at as Date) : null,
+      })),
+    };
+  }
+
+  async referralCounts(partnerId: PartnerId, since: Date) {
+    const open = () => this.opened(partnerId).where('s.status', 'active');
+    const [active, recent] = await Promise.all([open().count(), open().where('l.created_at', '>=', since).count()]);
+    return { active, since: recent };
+  }
+
+  /** What stores answered when this partner asked to work in them, for its notifications. */
+  async answersFor(partnerId: PartnerId, window: MergeWindow) {
+    const rows = await inWindow(
+      this.query
+        .table<Record<string, unknown>>('partner_store_links', { scope: 'none', alias: 'l' })
+        .select(as(col('l.id'), 'id'), as(col('l.decided_at'), 'decided_at'), as(col('l.status'), 'status'), as(col('l.revoked_reason'), 'revoked_reason'), as(col('s.name'), 'store_name'))
+        .join('stores', compare(col('s.id'), '=', col('l.store_id')), 's')
+        .where('l.partner_id', partnerId)
+        .where('l.created_by_partner', false)
+        .whereIn('l.status', ['active', 'revoked'])
+        .whereNotNull('l.decided_at')
+        .whereNull('l.deleted_at'),
+      'l.decided_at', 'l.id', window,
+    ).get();
+    return rows.map((row) => ({
+      id: String(row.id),
+      at: new Date(row.decided_at as Date),
+      approved: row.status === 'active',
+      storeName: String(row.store_name),
+      reason: row.revoked_reason === null ? null : String(row.revoked_reason),
+    }));
+  }
+
   /** Handed over: the partner asks again from here, whatever the link said. */
   handOverLink(link: PartnerStoreLink, from: PartnerStoreLink['status']): Promise<boolean> {
-    return this.moveLink(this.query, { ...link, status: 'pending' }, from);
+    // Kept from here on: the link itself forgets that they made the store.
+    return this.moveLink(this.query, { ...link, status: 'pending' }, from, { transferred_at: link.requestedAt });
   }
 
   private async moveLink(
     query: Query,
     link: PartnerStoreLink,
     from: PartnerStoreLink['status'],
+    also: Readonly<Record<string, Date>> = {},
   ): Promise<boolean> {
     const changed = await query
       .table('partner_store_links', { scope: 'none' })
@@ -507,6 +579,7 @@ export class SqlPartnerRepository {
         requested_at: link.requestedAt,
         decided_at: link.decidedAt,
         revoked_reason: link.revokedReason,
+        ...also,
       });
     return changed > 0;
   }

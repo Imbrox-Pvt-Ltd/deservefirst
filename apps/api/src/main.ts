@@ -77,6 +77,7 @@ import {
 import { bootstrap } from './composition-root';
 import { generateOpenApi } from './describe';
 import { openSessionCookie } from './auth/infrastructure';
+import { platformLeadRoutes } from './modules/distribution/api';
 import { AuthController, deviceLabelFor, platformTenancyRoutes, signupPolicyRoutes } from './auth/api';
 import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
 import { partnerPermissionsFor, reasonFor, sentenceFor } from './auth/domain';
@@ -1970,10 +1971,11 @@ async function start(): Promise<void> {
       .map((entry) => entry.item.key);
 
     return success(
-      entries.map(({ partner, member }) => ({
+      entries.map(({ partner, organizationId, member }) => ({
         id: partner.id,
         name: partner.name,
         status: partner.status,
+        organizationId,
         role: member.role,
         // Sent so the shell draws only what this seat can open. The client is
         // never the one deciding — this is the server's answer, and the service
@@ -4018,8 +4020,8 @@ async function start(): Promise<void> {
     );
   });
 
-  /** Stores and people, declared in auth and mounted behind the same guard. */
-  for (const route of [...platformTenancyRoutes(platform.tenancy), ...signupPolicyRoutes(platform.signupPolicy)]) {
+  /** Stores, people and partners' leads, declared by their modules and mounted behind the same guard. */
+  for (const route of [...platformTenancyRoutes(platform.tenancy), ...signupPolicyRoutes(platform.signupPolicy), ...platformLeadRoutes(platform.partnerLeads)]) {
     app.route({
       method: route.method,
       url: `/${API_VERSION}/platform${route.path}`,
@@ -4514,6 +4516,7 @@ async function start(): Promise<void> {
             query: new URL(request.url, 'http://internal').searchParams,
             context,
             organizationId: partnerId,
+            held,
           });
 
           const body = success(payload, { requestId: context.requestId });

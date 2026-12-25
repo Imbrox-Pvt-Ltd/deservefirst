@@ -339,6 +339,8 @@ export const authManifest: ModuleManifest = {
         { name: 'createdByPartner', type: 'boolean', filterable: true },
         { name: 'requestedAt', type: 'datetime', sortable: true },
         { name: 'decidedAt', type: 'datetime', sortable: true },
+        // When the partner handed it over. After that nothing else here says they made it.
+        { name: 'transferredAt', type: 'datetime' },
         { name: 'revokedReason', type: 'text' },
       ],
     },

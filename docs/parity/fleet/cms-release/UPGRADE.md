@@ -54,7 +54,7 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0045; some numbers in between do not exist
+P migrate            # applies 0003 to 0050; some numbers in between do not exist
 P migrate:status     # forty-two applied, none changed or missing
 ```
 
@@ -86,6 +86,12 @@ of the library, and no address changes.
 **Posts and pages come in the order they were changed.** What was changed last is
 first, until somebody chooses another order. 0045 adds an index to `blog_posts`
 and one to `pages` for it.
+
+**Partners can submit leads, and an app has a history.** 0050 adds a table for
+each. Leads start empty. An app's history starts with what its installations and
+released versions still say, and grows from there. An operator who may manage
+people may also answer leads (`platform.leads.manage`); add the right to any
+other operator role that should.
 
 **Deleted pages give their address back.** 0031 does it for the ones already
 deleted, so a new page may take the address an old one had.
@@ -290,7 +296,7 @@ To go back to reporting, set `DF_CSP_ENFORCE=false` and restart the API.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0045 on an empty database
+P migrate            # applies 0001 to 0050 on an empty database
 ```
 
 For a whole server, from nginx to backups, follow [LAUNCH.md](../../../LAUNCH.md).

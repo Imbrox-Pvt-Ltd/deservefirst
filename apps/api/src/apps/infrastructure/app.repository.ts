@@ -10,14 +10,16 @@
  * Layer: infrastructure.
  */
 
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
-import type { StoreId } from '@deservefirst/contracts';
+import type { AppHistoryKind, StoreId } from '@deservefirst/contracts';
 
 import type { Allowed } from '../../core/lasting-access';
 import type { QueryExecutor } from '../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
-import { Query, add, as, col, compare, count, scalar, star } from '../../core/query';
+import { keysetPage, type KeysetPage, type KeysetRequest } from '../../core/list-engine/keyset-page';
+import { inWindow, type MergeWindow } from '../../core/list-engine/merged-page';
+import { Query, add, as, col, compare, contains, count, escapeLikeTerm, inList, or, scalar, star } from '../../core/query';
 import type { App, AppInstallation, AppToken, AuthorizationCode } from '../domain/app';
 import type { AppVersion } from '../domain/version';
 import type { AutomationToken } from '../domain/automation-token';
@@ -49,6 +51,7 @@ interface AppRow extends Record<string, unknown> {
   webhook_url: string | null;
   webhook_secret: string | null;
   suspended_reason: string | null;
+  navigation_icon: string | null;
   version: number;
 }
 
@@ -182,6 +185,31 @@ function toToken(row: TokenRow): AppToken {
   };
 }
 
+/** One line of an app's history. */
+export interface AppHappening {
+  readonly appId: string;
+  /** Null for what happened to the app itself. */
+  readonly storeId: string | null;
+  readonly kind: AppHistoryKind;
+  readonly detail: string | null;
+  readonly at: Date;
+}
+
+async function recordOn(query: Query, { appId, storeId, kind, detail, at }: AppHappening): Promise<void> {
+  await query.table('app_history', { scope: 'none' }).insert([
+    { id: randomUUID(), app_id: appId, store_id: storeId, kind, detail, created_at: at },
+  ]);
+}
+
+const decisionOn = (row: Record<string, unknown>) => ({
+  id: String(row.id),
+  at: new Date(row.at as Date),
+  kind: String(row.kind),
+  detail: row.detail === null ? null : String(row.detail),
+  appId: String(row.app_id),
+  appName: String(row.app_name),
+});
+
 export class SqlAppRepository {
   constructor(
     private readonly executor: QueryExecutor,
@@ -262,8 +290,17 @@ export class SqlAppRepository {
    * The version is the optimistic lock, in the WHERE — a stale write touches
    * nothing and `false` says so.
    */
-  async updateApp(app: App): Promise<boolean> {
-    const affected = await this.table('apps')
+  async updateApp(app: App, happened?: Pick<AppHappening, 'kind' | 'detail'>): Promise<boolean> {
+    if (!happened) return this.saveApp(this.query, app);
+    return this.query.transaction(async (tx) => {
+      if (!(await this.saveApp(tx, app))) return false;
+      await recordOn(tx, { ...happened, appId: app.id, storeId: null, at: new Date() });
+      return true;
+    });
+  }
+
+  private async saveApp(query: Query, app: App): Promise<boolean> {
+    const affected = await query.table('apps', { scope: 'none' })
       .where('id', app.id)
       .where('version', app.version)
       .update({
@@ -326,6 +363,7 @@ export class SqlAppRepository {
       appHandle: string;
       appStatus: string;
       suspendedReason: string | null;
+      navigationIcon: string | null;
     }[]
   > {
     const rows = await this.table<
@@ -334,6 +372,7 @@ export class SqlAppRepository {
         app_handle: string;
         app_status: string;
         suspended_reason: string | null;
+        navigation_icon: string | null;
       }
     >('app_installations', 'i')
       .select(
@@ -342,6 +381,7 @@ export class SqlAppRepository {
         as(col('a.handle'), 'app_handle'),
         as(col('a.status'), 'app_status'),
         as(col('a.suspended_reason'), 'suspended_reason'),
+        as(col('a.navigation_icon'), 'navigation_icon'),
       )
       .join('apps', compare(col('a.id'), '=', col('i.app_id')), 'a')
       .where('i.store_id', storeId)
@@ -354,6 +394,7 @@ export class SqlAppRepository {
       appHandle: row.app_handle,
       appStatus: row.app_status,
       suspendedReason: row.suspended_reason,
+      navigationIcon: row.navigation_icon,
     }));
   }
 
@@ -392,12 +433,121 @@ export class SqlAppRepository {
   }
 
   /** Ends it, whether it was installed or paused. False when somebody already did. */
-  async endInstallation(id: string, at: Date): Promise<boolean> {
-    const changed = await this.table('app_installations')
-      .where('id', id)
-      .where('status', '<>', 'uninstalled')
-      .update({ status: 'uninstalled', uninstalled_at: at });
-    return changed > 0;
+  async endInstallation({ id, appId, storeId }: AppInstallation, at: Date): Promise<boolean> {
+    return this.query.transaction(async (tx) => {
+      const changed = await tx.table('app_installations', { scope: 'none' })
+        .where('id', id)
+        .where('status', '<>', 'uninstalled')
+        .update({ status: 'uninstalled', uninstalled_at: at });
+      if (changed === 0) return false;
+      await recordOn(tx, { appId, storeId, kind: 'uninstalled', detail: null, at });
+      return true;
+    });
+  }
+
+  // --- history ---------------------------------------------------------------
+
+  /** Inside the consent it belongs to, so that neither is kept without the other. */
+  recordHappening({ tx }: Allowed, happening: AppHappening): Promise<void> {
+    return recordOn(tx, happening);
+  }
+
+  /**
+   * What happened to one app, newest first.
+   *
+   * The caller has already found this app to be the asker's: nothing here
+   * knows whose it is. A store is named by what anybody can see of it, and not
+   * by who owns it.
+   */
+  async historyOf(
+    appId: string,
+    request: KeysetRequest & { readonly text: string; readonly kind: AppHistoryKind | null },
+  ): Promise<KeysetPage<AppHappening & { id: string; storeName: string | null; storeHandle: string | null }>> {
+    const statement = this.table('app_history', 'h')
+      .select(star('h'), as(col('s.name'), 'store_name'), as(col('s.handle'), 'store_handle'))
+      .leftJoin('stores', compare(col('s.id'), '=', col('h.store_id')), 's')
+      .where('h.app_id', appId);
+    if (request.kind) statement.where('h.kind', request.kind);
+    if (request.text) {
+      const term = escapeLikeTerm(request.text);
+      const byDomain = await this.storesOnDomain(await this.storesWithApp(appId), request.text);
+      statement.whereCondition(or(
+        contains('s.name', term),
+        contains('s.handle', term),
+        ...(byDomain.length > 0 ? [inList(col('h.store_id'), byDomain)] : []),
+      ));
+    }
+    const page = await keysetPage(statement, 'h', 'created_at', request);
+    return {
+      ...page,
+      nodes: page.nodes.map((row) => ({
+        id: String(row.id),
+        appId: String(row.app_id),
+        storeId: row.store_id ? String(row.store_id) : null,
+        kind: String(row.kind) as AppHistoryKind,
+        detail: row.detail === null ? null : String(row.detail),
+        at: new Date(row.created_at as Date),
+        storeName: row.store_name === null ? null : String(row.store_name),
+        storeHandle: row.store_handle === null ? null : String(row.store_handle),
+      })),
+    };
+  }
+
+  /** Of these stores, the ones whose own domain has this in it. The stores are named, as every read of theirs is. */
+  private async storesOnDomain(stores: readonly string[], text: string): Promise<readonly string[]> {
+    if (stores.length === 0) return [];
+    const rows = await this.table<{ store_id: string }>('store_domains')
+      .distinct()
+      .select('store_id')
+      .whereIn('store_id', stores)
+      .whereContains('host', escapeLikeTerm(text))
+      .whereNull('deleted_at')
+      .get();
+    return rows.map((row) => String(row.store_id));
+  }
+
+  /** The decisions somebody else made about this partner's apps, for their notifications. */
+  async stopsFor(partnerId: string, window: MergeWindow) {
+    const rows = await inWindow(
+      this.table('app_history', 'h')
+        .select(as(col('h.id'), 'id'), as(col('h.created_at'), 'at'), as(col('h.kind'), 'kind'), as(col('h.detail'), 'detail'), as(col('a.id'), 'app_id'), as(col('a.name'), 'app_name'))
+        .join('apps', compare(col('a.id'), '=', col('h.app_id')), 'a')
+        .where('a.partner_id', partnerId)
+        .whereNull('a.deleted_at')
+        .whereIn('h.kind', ['suspended', 'reactivated']),
+      'h.created_at', 'h.id', window,
+    ).get();
+    return rows.map(decisionOn);
+  }
+
+  async scopeAnswersFor(partnerId: string, window: MergeWindow) {
+    const rows = await inWindow(
+      this.table('app_scope_approvals', 'd')
+        .select(as(col('d.id'), 'id'), as(col('d.decided_at'), 'at'), as(col('d.status'), 'kind'), as(col('d.reason'), 'detail'), as(col('d.scope'), 'scope'), as(col('a.id'), 'app_id'), as(col('a.name'), 'app_name'))
+        .join('apps', compare(col('a.id'), '=', col('d.app_id')), 'a')
+        .where('a.partner_id', partnerId)
+        .whereNull('a.deleted_at')
+        .whereNull('d.deleted_at')
+        .whereNotNull('d.decided_at'),
+      'd.decided_at', 'd.id', window,
+    ).get();
+    return rows.map((row) => ({ ...decisionOn(row), scope: String(row.scope) }));
+  }
+
+  // --- the icon ---------------------------------------------------------------
+
+  async iconOf(appId: string): Promise<string | null> {
+    const row = await this.table<{ navigation_icon: string | null }>('apps')
+      .select('navigation_icon').where('id', appId).whereNull('deleted_at').first();
+    return row?.navigation_icon ?? null;
+  }
+
+  /** The partner stands in the WHERE: an app is changed by its own organization or not at all. */
+  async saveIcon(appId: string, partnerId: string, icon: string | null): Promise<boolean> {
+    const own = () => this.table('apps').where('id', appId).where('partner_id', partnerId).whereNull('deleted_at');
+    await own().update({ navigation_icon: icon });
+    // The same icon again changes no row and is not a refusal.
+    return (await own().select('id').first()) !== null;
   }
 
   // --- authorization codes ---------------------------------------------------
@@ -568,11 +718,19 @@ export class SqlAppRepository {
 
   /** Not a released one: a version released meanwhile is what merchants consented to, and stays. */
   async saveUnreleased(version: AppVersion): Promise<boolean> {
-    const changed = await this.table('app_versions')
-      .where('id', version.id)
-      .where('status', '<>', 'released')
-      .update(versionColumns(version));
-    return changed > 0;
+    return this.query.transaction(async (tx) => {
+      const changed = await tx.table('app_versions', { scope: 'none' })
+        .where('id', version.id)
+        .where('status', '<>', 'released')
+        .update(versionColumns(version));
+      if (changed > 0 && version.status === 'released') {
+        await recordOn(tx, {
+          appId: version.appId, storeId: null, kind: 'version-released', detail: version.name,
+          at: version.releasedAt ?? new Date(),
+        });
+      }
+      return changed > 0;
+    });
   }
 
   // --- request logs ----------------------------------------------------------

@@ -20,6 +20,7 @@ const ROOT = new URL('../../../../../../', import.meta.url).pathname;
 /** Who reads each of these across stores, and what confines the read instead. */
 const EXPLAINED = {
   app_authorization_codes: 'Exchanged by an app that is not signed in to a store: found by the one-time code, which names the store.',
+  app_history: 'An app’s author reads what happened to their app on every store. Confined by the app, whose owner is asked first.',
   app_installations: 'An app’s author and the operator count installs across stores. A store’s own is asked for by app and store.',
   app_request_logs: 'An app’s author reads their app’s calls on every store. No store screen reads it.',
   app_tokens: 'Found by the token’s hash before any store is known: the row is what says which store it opens.',

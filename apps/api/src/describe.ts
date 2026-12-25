@@ -49,6 +49,9 @@ import { partnerController } from './auth/api/partner.controller';
 import { storeProfileController } from './auth/api/store-profile.controller';
 import { appsController } from './apps/api/apps.controller';
 import { appMonitoringController } from './apps/api/monitoring.controller';
+import { partnerAppsController } from './apps/api/partner-apps.controller';
+import { partnerNoticesController } from './auth/api/partner-notices.controller';
+import { distributionController } from './modules/distribution/api';
 import { appsManifest } from './apps/apps.manifest';
 import { billingManifest } from './billing/billing.manifest';
 import {
@@ -122,6 +125,9 @@ export function describePlatform(): {
       adsController(unused),
       catalogsController(unused),
       appMonitoringController(unused),
+      partnerAppsController(unused),
+      distributionController(unused),
+      partnerNoticesController(unused),
     ],
     controllers: [
       discountsController(unused),

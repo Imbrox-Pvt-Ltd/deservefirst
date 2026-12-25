@@ -134,6 +134,8 @@ export interface PartnerRouteRequest {
   readonly context: RequestContext;
   /** Guaranteed: the caller has been proven to work at this organisation. */
   readonly organizationId: string;
+  /** What their seat may do there, for an answer that gathers from several records. */
+  readonly held: readonly string[];
 }
 
 export interface PartnerRouteDefinition {

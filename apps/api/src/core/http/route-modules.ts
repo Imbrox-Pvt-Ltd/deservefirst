@@ -9,7 +9,6 @@
  *
  * A partner's app routes answer for two modules: `apps` holds the records and
  * `developer` is the dashboard they are built from, so either switch closes them.
- * `distribution` has no route of its own, only screens.
  * Layer: core.
  */
 
