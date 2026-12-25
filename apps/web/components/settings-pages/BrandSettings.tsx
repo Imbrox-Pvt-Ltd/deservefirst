@@ -96,10 +96,10 @@ export function BrandSettings({ page, canManage }: {
       }}
     />
   );
-  const colorField = (key: BrandColor) => (
+  const colorField = (key: BrandColor, name = t(`settings.brand.color.${key}`)) => (
     <TextField
       key={key}
-      label={t(`settings.brand.color.${key}`)}
+      label={name}
       value={form.colors[key]}
       monospaced
       maxLength={7}
@@ -111,7 +111,7 @@ export function BrandSettings({ page, canManage }: {
       connectedRight={
         <input
           type="color"
-          aria-label={t('customField.color.pick', { name: t(`settings.brand.color.${key}`) })}
+          aria-label={t('customField.color.pick', { name })}
           // It always shows a colour; white looks the least like one was chosen.
           value={brandColorFrom(form.colors[key]) ?? '#ffffff'}
           disabled={locked}
@@ -158,7 +158,7 @@ export function BrandSettings({ page, canManage }: {
 
         <SettingsCard title={t('settings.brand.colors')} description={t('settings.brand.colors.help')}>
           <div id={anchor('colors')}>
-            <InlineGrid columns={{ xs: 1, sm: 2 }} gap="300">{BRAND_COLORS.map(colorField)}</InlineGrid>
+            <InlineGrid columns={{ xs: 1, sm: 2 }} gap="300">{BRAND_COLORS.map((key) => colorField(key))}</InlineGrid>
           </div>
         </SettingsCard>
 

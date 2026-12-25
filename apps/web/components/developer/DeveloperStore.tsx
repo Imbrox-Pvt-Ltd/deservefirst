@@ -24,9 +24,11 @@ import { CopyIcon } from '../CopyLink';
 import { useFormWork } from '../platform/use-form-work';
 import { Copied, Facts } from './Facts';
 
-export function DeveloperStore({ orgId, store, words, canAsk }: {
+export function DeveloperStore({ orgId, store, country, words, canAsk }: {
   readonly orgId: string;
   readonly store: PartnerStoreDetailDto;
+  /** In the reader's language, named by the server so that both drawings agree. */
+  readonly country: string | null;
   readonly words: readonly PermissionDto[];
   /** Members may look; asking and giving up is an admin's call. */
   readonly canAsk: boolean;
@@ -41,7 +43,6 @@ export function DeveloperStore({ orgId, store, words, canAsk }: {
   const mayLeave = canAsk && !store.createdByPartner && store.status !== 'revoked';
   const leave = t(waiting ? 'developer.store.withdraw' : 'developer.store.leave');
   const day = (at: string) => formatMerchantDate(at, locale, { timeZone: 'UTC' }) ?? '';
-  const country = (code: string) => new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? code;
   const given = words.filter(({ key }) => store.permissions.includes(key));
 
   const goAway = () =>
@@ -78,7 +79,7 @@ export function DeveloperStore({ orgId, store, words, canAsk }: {
                 rows={[
                   [t('developer.store.address'), <Link key="a" url={store.address} external>{store.address.replace(/^https?:\/\//, '')}</Link>],
                   [t('partnerStores.column.type'), t(store.createdByPartner ? 'partnerStores.type.dev' : 'partnerStores.type.client')],
-                  ...(store.country ? [[t('developer.store.country'), country(store.country)] as const] : []),
+                  ...(country ? [[t('developer.store.country'), country] as const] : []),
                   [t('developer.store.id'), <Copied key="id" value={store.storeId} label={t('developer.store.id.copy')} />],
                 ]}
               />

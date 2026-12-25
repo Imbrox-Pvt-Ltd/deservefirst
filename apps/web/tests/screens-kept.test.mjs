@@ -32,7 +32,7 @@ const NEVER_THROWS = /^(params|searchParams|readSession|readerLocale|headers|coo
 /** These throw only when the session could not be read, so not after that was seen to. */
 const AFTER_SESSION = /^(currentSession|contentRights|storeClock)\b/;
 /** An answer, and no failure: what was open is rightly replaced. */
-const ANSWER = /^<(ErrorState|SectionNotAvailable|StoreSuspended|StoreNotOpened)\b(?![\s\S]*(\brefusal\(|\berror=))/;
+const ANSWER = /^<(ErrorState|SectionNotAvailable|StoreSuspended|StoreNotOpened|OrganizationRefused)\b(?![\s\S]*(\brefusal\(|\berror=))/;
 
 const read = (file) => readFileSync(join(WEB, file), 'utf8');
 

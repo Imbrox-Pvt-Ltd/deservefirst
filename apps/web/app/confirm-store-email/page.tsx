@@ -10,7 +10,7 @@
 import { AuthNoAnswer } from '../../components/auth/AuthNoAnswer';
 import { ConfirmStoreEmail } from '../../components/auth/ConfirmStoreEmail';
 import { platformName } from '../../lib/brand';
-import { storeEmailLink } from '../actions/store-email';
+import { storeEmailLink } from '../actions/confirm-store-email';
 
 export default async function ConfirmStoreEmailPage({
   searchParams,

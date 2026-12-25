@@ -9,11 +9,12 @@ import { PlatformLeads } from '../../../components/platform/PlatformLeads';
 import { adminScreen } from '../../../lib/admin-screen';
 import { apiFetch, refusal, withSearch } from '../../../lib/api';
 import { countriesByName } from '../../../lib/partner-profile';
+import { keepOpen } from '../../../lib/keep-open';
 import type { PlatformLeadDto } from '../../../lib/partner-records';
 import { connectionOf } from '../../../lib/platform-tenancy';
 import { listQueryFrom } from '../../../lib/stores';
 
-export default adminScreen('/platform/partner-leads', async function PlatformLeadsPage({
+export default adminScreen('/platform/partner-leads', keepOpen(async function PlatformLeadsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -35,4 +36,4 @@ export default adminScreen('/platform/partner-leads', async function PlatformLea
       />
     );
   }
-});
+}));

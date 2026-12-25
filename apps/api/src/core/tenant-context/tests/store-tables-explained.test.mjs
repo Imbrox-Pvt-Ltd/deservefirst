@@ -30,6 +30,7 @@ const EXPLAINED = {
   platform_module_stores: 'The operator’s: which stores a module is released to. A store reads only its own handles.',
   role_assignments: 'Read with the memberships, before a store is chosen. Confined by person or organisation.',
   roles: 'An organisation’s, or the platform’s. The store narrows a role and does not own it.',
+  stores_metafields: 'The fields of the shop itself, and the shop is not one of a store’s records. Each reader names the store.',
   sessions: 'Found by the session’s own secret: the row is what says which store is open.',
 };
 

@@ -126,7 +126,7 @@ test('only a plain click is the application’s; the rest are the browser’s', 
 
 test('a row that names nobody to follow its link leaves it to the browser, as the store list does', () => {
   const click = (props) => {
-    const link = SettingsRow({ href: '/enter/shop', name: 'Shop', ...props }).props.children;
+    const link = SettingsRow({ href: '/enter/shop', name: 'Shop', ...props }).props.children[0];
     let kept = false;
     link.props.onClick({ button: 0, stopPropagation() {}, preventDefault() { kept = true; } });
     return [link.props.href, kept];

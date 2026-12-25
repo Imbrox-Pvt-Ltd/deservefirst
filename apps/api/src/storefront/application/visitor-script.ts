@@ -155,6 +155,7 @@ function browserSide(zones: Record<string, string>): void {
       return zone.startsWith(area.slice(0, cut + 1)) && area.slice(cut + 1).split(',').includes(zone.slice(cut + 1));
     }));
 
+  // pattern-from: the name of our own cookie.
   const kept = new RegExp(`(?:^|; )${cookie}=1-([01]{3}|x)-([01])(?:;|$)`).exec(document.cookie);
   let choice: string | null = kept && kept[1] !== 'x' ? kept[1] ?? null : null;
   let out = kept?.[2] === '1';

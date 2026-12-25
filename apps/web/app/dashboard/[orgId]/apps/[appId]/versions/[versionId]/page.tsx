@@ -12,9 +12,10 @@ import { AppVersionView } from '../../../../../../../components/developer/AppVer
 import { adminScreen } from '../../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../../../lib/api';
 import { developerApp } from '../../../../../../../lib/developer-seat';
+import { keepOpen } from '../../../../../../../lib/keep-open';
 import type { AppScopeDto } from '../../../../../../../lib/types';
 
-export default adminScreen('/dashboard/:orgId/apps/:appId/versions/:versionId', async function AppVersionPage({
+export default adminScreen('/dashboard/:orgId/apps/:appId/versions/:versionId', keepOpen(async function AppVersionPage({
   params,
 }: {
   params: Promise<{ orgId: string; appId: string; versionId: string }>;
@@ -41,4 +42,4 @@ export default adminScreen('/dashboard/:orgId/apps/:appId/versions/:versionId', 
       />
     );
   }
-});
+}));

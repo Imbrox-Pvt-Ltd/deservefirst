@@ -14,7 +14,7 @@ export const canBeInstalled = (app: Pick<AppDetailDto, 'status' | 'distribution'
 
 /** A handle, from a handle or from the address it begins. */
 export function storeHandleIn(typed: string): string | null {
-  const host = typed.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#:].*$/, '');
+  const host = typed.trim().toLowerCase().replace(/^https?:\/\//, '').split(/[/?#:]/, 1)[0] ?? '';
   const handle = host.split('.')[0] ?? '';
   return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(handle) ? handle : null;
 }

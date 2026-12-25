@@ -9,7 +9,7 @@
 import { AuthShell, Banner, BlockStack, Button, Text, useTranslate } from '@deservefirst/ui';
 import { useState } from 'react';
 
-import { storeEmailLink, type StoreEmailFound, type StoreEmailLink } from '../../app/actions/store-email';
+import { storeEmailLink, type StoreEmailFound, type StoreEmailLink } from '../../app/actions/confirm-store-email';
 import { useFormWork } from '../platform/use-form-work';
 
 export function ConfirmStoreEmail({ brandName, link, found }: {

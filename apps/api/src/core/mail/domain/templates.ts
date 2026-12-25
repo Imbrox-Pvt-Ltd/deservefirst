@@ -138,6 +138,7 @@ export function ownWordsTemplate(input: {
 }): MailTemplate {
   const writer = WRITTEN_BY[input.language](headerText(input.storeName), input.brand);
   const styled = input.clean
+    // slow-pattern: the sanitiser closed every tag it left and wrote other angle brackets as entities.
     .replace(/<(h[123]|p|blockquote|img)( [^>]*)?>/g, (whole, tag: string, rest = '') =>
       / style="/.test(rest)
         ? whole.replace(' style="', ` style="${PART_STYLE[tag]}`)

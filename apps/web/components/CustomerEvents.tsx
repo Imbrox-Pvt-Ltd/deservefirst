@@ -135,6 +135,7 @@ export function PixelEditor({ handle, pixel: given, banner, canChange, onGo }: {
   onGo?(href: string): void;
 }) {
   const t = useTranslate();
+  const purposes = PURPOSES.map((purpose) => [purpose, t(`pixel.purpose.${purpose}`)] as const);
   const router = useRouter();
   const [saved, setSaved] = useState(given);
   const [draft, setDraft] = useState(() => draftOf(given));
@@ -213,10 +214,10 @@ export function PixelEditor({ handle, pixel: given, banner, canChange, onGo }: {
           />
           {draft.purposes.length > 0 ? (
             <div role="group" aria-label={t('pixel.purposes')} style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-              {PURPOSES.map((purpose) => (
+              {purposes.map(([purpose, name]) => (
                 <Checkbox
                   key={purpose}
-                  label={t(`pixel.purpose.${purpose}`)}
+                  label={name}
                   checked={draft.purposes.includes(purpose)}
                   // The last one is given up with "not required", which says what that means.
                   disabled={locked || (draft.purposes.length === 1 && draft.purposes[0] === purpose)}

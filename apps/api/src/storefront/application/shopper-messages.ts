@@ -441,7 +441,7 @@ const FR: Catalogue = {
   'privacy.preferences.help': 'Mémorisent ce que vous avez choisi ici.',
   'privacy.analytics': 'Mesure d’audience',
   'privacy.analytics.help': 'Nous montrent comment le site est utilisé.',
-  'privacy.marketing': 'Marketing',
+  'privacy.marketing': 'Publicité',
   'privacy.marketing.help': 'Servent à la publicité, ainsi qu’aux vidéos et aux cartes d’autres sites.',
   'privacy.embed': 'Ce contenu vient d’un autre site, qui peut déposer des cookies marketing.',
   'privacy.embed.open': 'Modifier les préférences de cookies',

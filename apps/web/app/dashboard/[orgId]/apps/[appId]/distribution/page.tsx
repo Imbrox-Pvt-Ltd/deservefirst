@@ -11,8 +11,9 @@ import { AppDistribution } from '../../../../../../components/developer/AppDistr
 import { adminScreen } from '../../../../../../lib/admin-screen';
 import { isNotFound, refusal } from '../../../../../../lib/api';
 import { developerApp } from '../../../../../../lib/developer-seat';
+import { keepOpen } from '../../../../../../lib/keep-open';
 
-export default adminScreen('/dashboard/:orgId/apps/:appId/distribution', async function AppDistributionPage({
+export default adminScreen('/dashboard/:orgId/apps/:appId/distribution', keepOpen(async function AppDistributionPage({
   params,
 }: {
   params: Promise<{ orgId: string; appId: string }>;
@@ -33,4 +34,4 @@ export default adminScreen('/dashboard/:orgId/apps/:appId/distribution', async f
       />
     );
   }
-});
+}));

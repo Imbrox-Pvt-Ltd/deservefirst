@@ -13,9 +13,10 @@ import { StoreAccessRequest } from '../../../../../../components/developer/Store
 import { adminScreen } from '../../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../../lib/api';
 import { seatMay } from '../../../../../../lib/developer-seat';
+import { keepOpen } from '../../../../../../lib/keep-open';
 import type { PermissionDto } from '../../../../../../lib/types';
 
-export default adminScreen('/dashboard/:orgId/stores/collaborations/new', async function RequestStoreAccessPage({
+export default adminScreen('/dashboard/:orgId/stores/collaborations/new', keepOpen(async function RequestStoreAccessPage({
   params,
 }: {
   params: Promise<{ orgId: string }>;
@@ -38,4 +39,4 @@ export default adminScreen('/dashboard/:orgId/stores/collaborations/new', async 
       />
     );
   }
-});
+}));

@@ -425,7 +425,7 @@ export class PartnerService {
     storeHandle?: string;
   }): Promise<StoreId> {
     // A whole address too: "https://shop.example.com/blog" names the same store.
-    const host = input.storeHandle?.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#:].*$/, '');
+    const host = input.storeHandle?.trim().toLowerCase().replace(/^https?:\/\//, '').split(/[/?#:]/, 1)[0];
     if (host) {
       const own = this.ports.storeDomain ? `.${this.ports.storeDomain}` : '';
       const handle = own && host.endsWith(own) ? host.slice(0, -own.length) : host;

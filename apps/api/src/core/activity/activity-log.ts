@@ -91,7 +91,8 @@ const ACTIONS: readonly (readonly [RegExp, ActivityAction])[] = [
 export function activityActionOf(message: string): ActivityAction {
   // It names two titles, with the act between them.
   if (/["”] duplicated from ["“]/.test(message)) return 'duplicated';
-  const said = message.replace(/["“].*["”]/gs, ' ').toLowerCase();
+  const [from, to] = [message.search(/["“]/), Math.max(message.lastIndexOf('"'), message.lastIndexOf('”'))];
+  const said = (from >= 0 && to > from ? `${message.slice(0, from)} ${message.slice(to + 1)}` : message).toLowerCase();
   return ACTIONS.find(([pattern]) => pattern.test(said))?.[1] ?? 'updated';
 }
 

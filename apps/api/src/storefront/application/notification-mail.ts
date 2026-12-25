@@ -38,6 +38,7 @@ function scopeOf(names: readonly string[], values: NotificationValues, write: (t
 }
 
 /** Frames and players: no mail program shows them. */
+// slow-pattern: the sanitiser closed every tag it left and wrote other angle brackets as entities.
 const PLAYERS = /<\/?(?:iframe|video|source)\b[^>]*>/gi;
 const NEXT_LINE = /<br>|<\/(?:li|tr)>/g;
 const NEXT_PART = /<hr>|<\/(?:p|div|h[1-6]|ul|ol|table|blockquote|pre|figure)>/g;
@@ -60,6 +61,7 @@ function textOf(clean: string): string {
 /** Only pictures at an https address: no other loads in a mail program, or it loads for all to see. */
 function withSafePictures(html: string): { clean: string; dropped: boolean } {
   let dropped = false;
+  // slow-pattern: as above, every tag is closed.
   const clean = html.replace(/<img\b[^>]*>/gi, (tag) => {
     if (/ src="https:\/\/[^"]+"/i.test(tag) && !/ srcset=/i.test(tag)) return tag;
     dropped = true;

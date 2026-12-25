@@ -12,6 +12,7 @@ import { DeveloperStore } from '../../../../../components/developer/DeveloperSto
 import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
 import { seatMay } from '../../../../../lib/developer-seat';
+import { countriesByName } from '../../../../../lib/partner-profile';
 import type { PartnerStoreDetailDto, PermissionDto } from '../../../../../lib/types';
 
 export default adminScreen('/dashboard/:orgId/stores/:storeId', async function DeveloperStorePage({
@@ -23,12 +24,14 @@ export default adminScreen('/dashboard/:orgId/stores/:storeId', async function D
 
   try {
     const organization = `/partners/${encodeURIComponent(orgId)}`;
-    const [{ data: store }, { data: words }, canAsk] = await Promise.all([
+    const [{ data: store }, { data: words }, canAsk, countries] = await Promise.all([
       apiFetch<PartnerStoreDetailDto>(`${organization}/stores/${encodeURIComponent(storeId)}`),
       apiFetch<PermissionDto[]>(`${organization}/requestable-permissions`),
       seatMay(orgId, 'partner.stores.request'),
+      countriesByName(),
     ]);
-    return <DeveloperStore orgId={orgId} store={store} words={words} canAsk={canAsk} />;
+    const country = countries.find(({ value }) => value === store.country)?.label ?? store.country;
+    return <DeveloperStore orgId={orgId} store={store} country={country} words={words} canAsk={canAsk} />;
   } catch (error) {
     if (isNotFound(error)) notFound();
     return (

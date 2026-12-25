@@ -112,6 +112,7 @@ const NOT_A_WAY_IN = {
   payment_providers: 'the store’s own key to somebody else’s service',
   storefront_access: 'the password of the shop window, a setting like any other',
   store_domains: 'looked for in the DNS of the domain',
+  store_email_confirmations: 'says that a mailbox was reached; no page opens with it',
 };
 
 const sources = (dir = SRC) =>

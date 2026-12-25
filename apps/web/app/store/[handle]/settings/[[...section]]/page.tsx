@@ -294,7 +294,7 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
       securityView = await readSecurityView(securityPart, rest, async (path) => (await apiFetch<never>(path)).data);
     } catch (error) {
       if (!isNoAnswer(error)) throw error;
-      return unread(error);
+      return <KeepScreen key={key} instead={<SessionUnreadable error={error} />} />;
     }
     // Gone, or never there: the list is where to look.
     if (!securityView) redirect(places.policies);

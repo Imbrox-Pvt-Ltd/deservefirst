@@ -67,6 +67,8 @@ export function PartnerLeadForm({ partnerId, kind, countries }: {
     error: errorAt(name),
     onChange: (value: string) => change({ [name]: value || null }),
   });
+  const [title, question] = [t(`partner.lead.new.${kind}`), t(`partner.lead.opportunity.${kind}`)];
+  const country = label('countryCode', 'createOrg.country');
   const choose = { value: '', label: t('partner.profile.choose') };
   const regions = regionsOf(lead.countryCode, locale);
   const list = partnerPaths.leads(partnerId);
@@ -96,7 +98,7 @@ export function PartnerLeadForm({ partnerId, kind, countries }: {
   return (
     <Page
       narrowWidth
-      title={t(`partner.lead.new.${kind}`)}
+      title={title}
       backAction={{ content: t('nav.partner.leads'), url: list }}
     >
       <BlockStack form={FORM} gap="400">
@@ -148,7 +150,7 @@ export function PartnerLeadForm({ partnerId, kind, countries }: {
                   helpText={kind === 'pos' ? t('partner.lead.website.help') : undefined}
                 />
                 <Select
-                  label={label('countryCode', 'createOrg.country')}
+                  label={country}
                   options={[choose, ...countries]}
                   value={lead.countryCode ?? ''}
                   disabled={pending}
@@ -174,7 +176,7 @@ export function PartnerLeadForm({ partnerId, kind, countries }: {
             <Card title={t('partner.lead.opportunity')}>
               <BlockStack gap="400">
                 <Select
-                  label={t(`partner.lead.opportunity.${kind}`)}
+                  label={question}
                   options={[choose, ...PARTNER_LEAD_OPPORTUNITIES[kind].map((value) => ({
                     value, label: enumLabel(t, 'partner.lead.answer', value),
                   }))]}

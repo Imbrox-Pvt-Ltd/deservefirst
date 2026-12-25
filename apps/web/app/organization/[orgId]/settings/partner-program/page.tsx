@@ -18,11 +18,12 @@ import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, isNotFound, refusal } from '../../../../../lib/api';
 import { signInUrl } from '../../../../../lib/auth-entry';
 import { underPartner } from '../../../../../lib/partner-read';
+import { keepOpen } from '../../../../../lib/keep-open';
 import type { PartnerFiguresDto } from '../../../../../lib/partner-records';
 import { readSession } from '../../../../../lib/stores';
 import type { PartnerSummaryDto } from '../../../../../lib/types';
 
-export default adminScreen('/organization/:orgId/settings/partner-program', async function PartnerProgramPage({
+export default adminScreen('/organization/:orgId/settings/partner-program', keepOpen(async function PartnerProgramPage({
   params,
 }: {
   params: Promise<{ orgId: string }>;
@@ -59,4 +60,4 @@ export default adminScreen('/organization/:orgId/settings/partner-program', asyn
       />
     </StandaloneMain>
   );
-});
+}));
