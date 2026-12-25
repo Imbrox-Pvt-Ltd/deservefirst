@@ -3992,12 +3992,17 @@ fieldset > legend + * {
   border-radius: inherit;
 }
 
-/* Dark enough at the words for white on any picture. */
-.df-theme__picture::after {
+/* Behind the words: dark and blurred, so that white is read on any picture. */
+.df-theme__about::before {
   content: '';
   position: absolute;
-  inset: 0;
-  background: linear-gradient(to bottom, rgb(0 0 0 / 0%) 35%, rgb(0 0 0 / 72%) 78%, rgb(0 0 0 / 80%));
+  z-index: -1;
+  inset: -96px 0 0;
+  border-radius: 0 0 20px 20px;
+  background: linear-gradient(to bottom, rgb(28 28 28 / 0%), rgb(28 28 28 / 84%) 96px);
+  backdrop-filter: blur(10px);
+  mask-image: linear-gradient(to bottom, transparent, #000000 96px);
+  pointer-events: none;
 }
 
 .df-theme__about {
@@ -4010,10 +4015,19 @@ fieldset > legend + * {
   min-width: 0;
   padding: 24px;
   color: #ffffff;
+  /* Over what follows the picture, for the open menu. */
+  z-index: 1;
 }
 
 .df-theme__words {
   min-width: 0;
+}
+
+.df-theme__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
 }
 
 .df-theme__name {
@@ -4043,6 +4057,8 @@ fieldset > legend + * {
 @media (max-width: 600px) {
   .df-theme { aspect-ratio: auto; height: 420px; }
   .df-theme__about { flex-direction: column; align-items: stretch; padding: 16px; }
+  /* The menu at the end of the row, so that its list has room. */
+  .df-theme__actions { justify-content: space-between; }
 }
 
 /* --- a screen on its way ---------------------------------------------------------- */

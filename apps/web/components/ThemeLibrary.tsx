@@ -265,10 +265,10 @@ export function ThemeLibrary({ handle, themes, problems = [], storeUrl, audience
             {[storeUrl ? theme.name : null, t('themes.live'), saved(theme)].filter(Boolean).join(' · ')}
           </p>
         </div>
-        <InlineStack gap="200" blockAlign="center" wrap={false}>
+        <div className="df-theme__actions">
           {edit(theme)}
           {more(theme)}
-        </InlineStack>
+        </div>
       </div>
     </section>
   );
