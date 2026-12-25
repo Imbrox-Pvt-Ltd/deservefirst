@@ -576,8 +576,23 @@ export interface DashboardWidgetDto {
   readonly value: number | null;
   /** Set when the value could not be produced — the card says so rather than lying. */
   readonly unavailable: string | null;
-  readonly kind?: 'metric' | 'checklist';
+  readonly kind?: 'metric' | 'checklist' | 'list' | 'waiting' | 'action';
   readonly steps?: readonly SetupStepDto[] | null;
+  /** The records of a `list` card. */
+  readonly rows?: readonly DashboardRowDto[] | null;
+  /** The glyph of an `action`, by name. */
+  readonly icon?: string | null;
+  /** The address of an `action` leaves the admin. */
+  readonly external?: boolean;
+}
+
+/** One record of a `list` card. The title is somebody's own words; the status is a catalogue key. */
+export interface DashboardRowDto {
+  readonly id: string;
+  readonly title: string;
+  readonly status: { readonly label: string; readonly tone: 'success' | 'info' | 'attention' } | null;
+  readonly at: string | null;
+  readonly href: string;
 }
 
 /** One step of the set-up guide, answered from real state on every render. */
@@ -587,6 +602,10 @@ export interface SetupStepDto {
   readonly description: string | null;
   readonly done: boolean;
   readonly href: string | null;
+  /** The words of its button, as a catalogue key. */
+  readonly action?: string;
+  /** Which drawing goes with it, by name. */
+  readonly art?: string;
 }
 
 export interface SegmentConditionDto {

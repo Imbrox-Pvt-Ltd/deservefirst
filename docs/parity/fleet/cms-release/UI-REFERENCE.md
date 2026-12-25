@@ -91,7 +91,7 @@ admin's own frame was not measured. **Where a size here differs from one in sect
 | Dialog | 620 px wide, 24 px round corners; round white close button at the top right; actions at the bottom right |
 | Badge | 20 px high, 8 px round corners, 12 px text, weight 500, 6 px at the sides |
 | Banner | 20 px round corners, tinted, no border; its buttons keep the tint |
-| Table | head row 31 px, light grey with 10 px round ends, 12 px grey text, weight 500; text row 32 px, row with a 40 px picture 52 px; **no lines between rows** |
+| Table | head row 31 px, light grey with 10 px round ends, 12 px grey text, weight 500; text row 33 px, row with a 36 px picture 49 px; a faint line between rows and no frame around a list that is its page (measured again 2026-12-25) |
 | Switch | 32 x 16 px |
 | Record page | columns 760 and 276 px with 48 px between them; settings page 784 px |
 | Table on a phone | each row a block between lines: title bold, status at the top right, below it "name of the column ... value" |

@@ -14,6 +14,8 @@ import { currentSession, listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
   { field: 'title', label: 'menus.column.title', defaultVisible: true },
+  // What tells one menu from another is where it leads.
+  { field: 'items', label: 'menus.column.items', defaultVisible: true, grows: true },
   { field: 'handle', label: 'menus.column.handle', defaultVisible: true },
 ];
 
@@ -40,7 +42,10 @@ export default adminScreen('/store/:handle/content/menus', async function MenusP
     );
 
     const connection = {
-      nodes: response.data as ({ id: string } & Record<string, unknown>)[],
+      nodes: response.data.map((menu) => ({
+        ...(menu as { id: string } & Record<string, unknown>),
+        items: ((menu.items ?? []) as { title: string }[]).map(({ title }) => title).join(', '),
+      })),
       totalCount: response.meta.pagination?.totalCount,
       pageInfo: response.meta.pagination ?? {
         hasNextPage: false,

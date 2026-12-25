@@ -9,6 +9,7 @@
 export * from './primitives';
 export * from './navigation';
 export * from './components/icons';
+export { appLink } from './components/app-link';
 export { WindowPlaceContext, useWindowTitle } from './components/window-title';
 export { StoreAvatar } from './components/StoreMenu';
 export type { FrameAlert } from './components/AlertsPanel';

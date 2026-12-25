@@ -52,6 +52,10 @@ export interface ListColumn<T> {
   readonly sortable?: boolean;
   /** This column names the row: it is what leads to it. The first one, unless another says so. */
   readonly names?: boolean;
+  /** Takes the room the others leave. The naming column does, unless another says so. */
+  readonly grows?: boolean;
+  /** How much of a long value is drawn. See `IndexTable.Cell`; a name takes one line. */
+  readonly lines?: 1 | 2 | 'all';
 }
 
 export interface BulkAction {
@@ -145,6 +149,7 @@ export function ListScreen<T extends { id: string }>({
    */
   const visibleColumns = columnsForToken(columns, state.query.columns);
   const nameAt = Math.max(0, visibleColumns.findIndex((column) => column.names));
+  const growsAt = visibleColumns.some((column) => column.grows) ? -1 : nameAt;
 
   /**
    * The chip says what the chooser said, not the token the URL stores.
@@ -175,6 +180,7 @@ export function ListScreen<T extends { id: string }>({
   const narrowed = listIsNarrowed(state.query, views);
   const defaultEmptyState = narrowed ? (
     <EmptySearchResult
+      art="search"
       title={t('list.empty.filtered', { plural: resourceName.plural })}
       description={t('list.empty.search.description')}
       // Words typed over a tab go first; an empty tab leads back to the whole list.
@@ -182,6 +188,7 @@ export function ListScreen<T extends { id: string }>({
     />
   ) : (
     <EmptySearchResult
+      art="empty"
       title={t('list.empty', { plural: resourceName.plural })}
       description={t('list.empty.description', { plural: resourceName.plural })}
       action={primaryAction ? { ...primaryAction, primary: true } : undefined}
@@ -256,8 +263,9 @@ export function ListScreen<T extends { id: string }>({
             selectedItemsCount={selectedResources.length}
             allSelected={allResourcesSelected}
             onSelectionChange={handleSelectionChange}
-            headings={visibleColumns.map((column) => ({
+            headings={visibleColumns.map((column, at) => ({
               title: column.title,
+              grows: column.grows ?? at === growsAt,
               /**
                * Sort lives on the heading, and only when the column asked
                * for it. `sortable` was declared on `ListColumn` and read by
@@ -311,7 +319,7 @@ export function ListScreen<T extends { id: string }>({
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
               >
                 {visibleColumns.map((column, at) => (
-                  <IndexTable.Cell key={column.id} asHeader={at === nameAt}>
+                  <IndexTable.Cell key={column.id} asHeader={at === nameAt} lines={column.lines ?? (at === nameAt ? 1 : undefined)}>
                     {at === nameAt && rowHref ? (
                       <a className="df-rowlink" {...appLink(rowHref(row), onRowClick && (() => onRowClick(row)))}>
                         {column.render(row) || nameOfRow(row)}
@@ -326,15 +334,24 @@ export function ListScreen<T extends { id: string }>({
           </IndexTable>
           {rows.length > 0 ? (
             <div className="df-list__foot">
-              {/* Cursor pagination — never page numbers, which cannot be stable. */}
-              <Pagination
-                hasPrevious={connection.pageInfo.hasPreviousPage}
-                hasNext={connection.pageInfo.hasNextPage}
-                onPrevious={() =>
-                  connection.pageInfo.startCursor && state.previousPage(connection.pageInfo.startCursor)
-                }
-                onNext={() => connection.pageInfo.endCursor && state.nextPage(connection.pageInfo.endCursor)}
-              />
+              <Text as="span" variant="bodySm" tone="subdued">
+                {t('list.count', {
+                  count: listCount(connection),
+                  items: listCount(connection) === '1' ? resourceName.singular : resourceName.plural,
+                })}
+              </Text>
+              {/* Cursor pagination — never page numbers, which cannot be stable.
+                  One page needs no arrows. */}
+              {connection.pageInfo.hasPreviousPage || connection.pageInfo.hasNextPage ? (
+                <Pagination
+                  hasPrevious={connection.pageInfo.hasPreviousPage}
+                  hasNext={connection.pageInfo.hasNextPage}
+                  onPrevious={() =>
+                    connection.pageInfo.startCursor && state.previousPage(connection.pageInfo.startCursor)
+                  }
+                  onNext={() => connection.pageInfo.endCursor && state.nextPage(connection.pageInfo.endCursor)}
+                />
+              ) : null}
             </div>
           ) : null}
         </Card>

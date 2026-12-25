@@ -35,6 +35,20 @@ export interface SetupStep {
   readonly href: string | null;
   /** What doing it takes. Somebody without it is not shown the step. */
   readonly permission?: string;
+  /** The words of its button, as a catalogue key. */
+  readonly action?: string;
+  /** Which drawing goes with it, by name. The admin has a plain one for a name it does not know. */
+  readonly art?: string;
+}
+
+/** One record of a `list` widget: enough to recognise it and to open it. */
+export interface DashboardRow {
+  readonly id: string;
+  /** Somebody's own words, never translated. */
+  readonly title: string;
+  readonly status: { readonly label: string; readonly tone: 'success' | 'info' | 'attention' } | null;
+  readonly at: string | null;
+  readonly href: string;
 }
 
 /** What a module supplies to answer its own widgets. */
@@ -44,6 +58,10 @@ export interface MetricProvider {
   readonly metrics: Readonly<Record<string, () => Promise<number>>>;
   /** Checklist key → its steps, for widgets declared as `kind: 'checklist'`. */
   readonly checklists?: Readonly<Record<string, () => Promise<readonly SetupStep[]>>>;
+  /** Rows key → its records, for widgets declared as `kind: 'list'`. */
+  readonly lists?: Readonly<Record<string, () => Promise<readonly DashboardRow[]>>>;
+  /** Link key → an address outside the admin, for widgets declared as `kind: 'action'`. */
+  readonly links?: Readonly<Record<string, () => Promise<string | null>>>;
 }
 
 export interface ResolvedWidget {
@@ -58,9 +76,14 @@ export interface ResolvedWidget {
   readonly value: number | null;
   /** Set when the value is null, so the card can say why rather than show a gap. */
   readonly unavailable: string | null;
-  readonly kind: 'metric' | 'checklist';
+  readonly kind: NonNullable<DashboardWidgetDeclaration['kind']>;
   /** Present only on a checklist widget. */
   readonly steps: readonly SetupStep[] | null;
+  /** Present only on a list widget. */
+  readonly rows: readonly DashboardRow[] | null;
+  readonly icon: string | null;
+  /** The address leaves the admin. */
+  readonly external: boolean;
 }
 
 export interface DashboardOptions {
@@ -93,13 +116,16 @@ export class DashboardService {
     const resolved: ResolvedWidget[] = [];
 
     for (const entry of declared) {
-      if (!permissions.has(entry.item.permission)) continue;
+      const needs = [entry.item.permission, ...(entry.item.alsoNeeds ?? [])];
+      if (!needs.every((permission) => permissions.has(permission))) continue;
       if (!(await this.options.isModuleAvailable(storeId, entry.moduleId))) continue;
 
       const widget = await this.resolve(entry.moduleId, entry.item, byModule.get(entry.moduleId));
       const steps = widget.steps?.filter((step) => !step.permission || permissions.has(step.permission));
       // A guide with no step left for this person is no card.
       if (steps && steps.length === 0 && widget.steps!.length > 0) continue;
+      // A way to nowhere is not offered.
+      if (widget.kind === 'action' && !widget.href) continue;
       resolved.push(steps ? { ...widget, steps } : widget);
     }
 
@@ -123,7 +149,32 @@ export class DashboardService {
       href: widget.href ?? null,
       kind: widget.kind ?? ('metric' as const),
       steps: null,
+      rows: null,
+      icon: widget.icon ?? null,
+      external: Boolean(widget.link),
     };
+
+    if (base.kind === 'action') {
+      // One address that cannot be read costs its own button and nothing else.
+      const link = widget.link ? await provider?.links?.[widget.link]?.().catch(() => null) : null;
+      return { ...base, href: link ?? base.href, value: null, unavailable: null };
+    }
+
+    if (base.kind === 'list') {
+      const rows = widget.rows ? provider?.lists?.[widget.rows] : undefined;
+      if (!rows) {
+        return {
+          ...base,
+          value: null,
+          unavailable: `The ${moduleId} module declares this list but supplies no "${widget.rows}" rows.`,
+        };
+      }
+      try {
+        return { ...base, value: null, unavailable: null, rows: await rows() };
+      } catch (error) {
+        return { ...base, value: null, unavailable: error instanceof Error ? error.message : 'Could not be read.' };
+      }
+    }
 
     if (base.kind === 'checklist') {
       const steps = widget.steps ? provider?.checklists?.[widget.steps] : undefined;

@@ -40,6 +40,7 @@ export function FileThumb({
 }) {
   const box = {
     display: 'flex',
+    boxSizing: 'border-box',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',

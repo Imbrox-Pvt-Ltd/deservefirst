@@ -83,6 +83,7 @@ export function PlatformUsers({
             id: 'email',
             title: t('platform.column.user'),
             sortable: true,
+            lines: 'all',
             render: (row) => (
               <BlockStack gap="100">
                 <InlineStack gap="200">

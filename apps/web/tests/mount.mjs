@@ -146,6 +146,8 @@ const kit = {
   composeNavigation: () => [],
   themeMeta: { platformName: 'Platform' },
   color: (token) => token,
+  appLink: (href, follow) => ({ href, onClick: follow }),
+  isIconName: () => true,
   Layout: Object.assign(recorder('Layout'), { Section: recorder('Section') }),
   IndexTable: Object.assign(recorder('IndexTable'), { Row: recorder('Row'), Cell: recorder('Cell') }),
 };

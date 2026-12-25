@@ -20,7 +20,7 @@
  * Layer: ui.
  */
 
-import { Children, createContext, useContext, type ReactNode } from 'react';
+import { Children, createContext, useContext, type MouseEvent, type ReactNode } from 'react';
 
 import { Icon } from '../components/icons';
 import { useTranslate } from '../i18n/provider';
@@ -33,6 +33,11 @@ export interface IndexTableHeading {
   readonly title: string;
   /** Right-aligns the column. For money and counts, which read from the right. */
   readonly alignment?: 'start' | 'end';
+  /**
+   * This column takes the room the others leave. They are as wide as what is in
+   * them, so a day or a state does not float in the middle of an empty column.
+   */
+  readonly grows?: boolean;
   /**
    * Makes the heading a sort control. Drawn only when `onSort` is also given —
    * a heading that looks sortable and does nothing is the dead-control shape
@@ -96,8 +101,10 @@ interface SelectionContext {
 
 const Selection = createContext<SelectionContext>({ selectable: false });
 /** The names of the columns, and the one a cell stands in. */
-const Titles = createContext<readonly string[]>([]);
-const Title = createContext('');
+type Column = Pick<IndexTableHeading, 'title' | 'grows'>;
+const Columns = createContext<readonly Column[]>([]);
+const NO_COLUMN: Column = { title: '' };
+const InColumn = createContext<Column>(NO_COLUMN);
 
 /**
  * The widest one value may be, so a long title or an address with no spaces
@@ -229,6 +236,7 @@ export function IndexTable({
                     scope="col"
                     role="columnheader"
                     aria-sort={ariaSort}
+                    className={heading.grows ? 'df-table__grows' : undefined}
                     style={{ textAlign: heading.alignment === 'end' ? 'end' : 'start' }}
                   >
                     {sortable ? (
@@ -253,7 +261,7 @@ export function IndexTable({
 
           <tbody role="rowgroup">
             <Selection.Provider value={{ selectable, onSelectionChange }}>
-              <Titles.Provider value={headings.map((heading) => heading.title)}>{children}</Titles.Provider>
+              <Columns.Provider value={headings}>{children}</Columns.Provider>
             </Selection.Provider>
           </tbody>
         </table>
@@ -282,7 +290,7 @@ function Row({
   // From the table, so a row can never disagree with the header about how many
   // columns there are.
   const { selectable, onSelectionChange } = useContext(Selection);
-  const titles = useContext(Titles);
+  const columns = useContext(Columns);
   const t = useTranslate();
 
   return (
@@ -317,7 +325,9 @@ function Row({
           />
         </td>
       ) : null}
-      {Children.map(Children.toArray(children), (cell, at) => <Title.Provider value={titles[at] ?? ''}>{cell}</Title.Provider>)}
+      {Children.map(Children.toArray(children), (cell, at) => (
+        <InColumn.Provider value={columns[at] ?? NO_COLUMN}>{cell}</InColumn.Provider>
+      ))}
     </tr>
   );
 }
@@ -328,16 +338,37 @@ export interface IndexTableCellProps {
   readonly asHeader?: boolean;
   /** False where the name of the column does not fit what is in this row's cell, so a phone does not print it. */
   readonly named?: boolean;
+  /**
+   * How much of a long value is drawn beside other columns; the pointer shows
+   * the rest. Plain words take one line, so that every row is as high as the
+   * next. `all` is for a cell with parts of its own. A phone always shows it whole.
+   */
+  readonly lines?: 1 | 2 | 'all';
   readonly children: ReactNode;
 }
 
-function Cell({ alignment, asHeader, named = true, children }: IndexTableCellProps) {
-  const title = useContext(Title);
+/** The whole value on the pointer, and only where some of it is cut off. */
+function showCut({ currentTarget: value }: MouseEvent<HTMLElement>) {
+  const cut = value.scrollWidth > value.clientWidth || value.scrollHeight > value.clientHeight;
+  value.title = cut ? (value.textContent ?? '') : '';
+}
+
+function Cell({ alignment, asHeader, named = true, lines, children }: IndexTableCellProps) {
+  const { title, grows } = useContext(InColumn);
+  const shown = lines ?? (typeof children === 'string' || typeof children === 'number' ? 1 : 'all');
   const atEnd = alignment === 'end';
   const style = { textAlign: atEnd ? ('end' as const) : ('start' as const) };
   // On an element inside the cell: a table cell does not have to obey max-width.
   const value = (
-    <div className="df-table__value" style={{ maxWidth: asHeader ? NAME_WIDTH : VALUE_WIDTH, overflowWrap: 'break-word', marginInlineStart: atEnd ? 'auto' : undefined }}>
+    <div
+      className={[
+        'df-table__value',
+        grows ? 'df-table__value--fills' : '',
+        shown === 'all' ? '' : `df-table__value--${shown === 1 ? 'line' : 'lines'}`,
+      ].filter(Boolean).join(' ')}
+      onMouseEnter={shown === 'all' ? undefined : showCut}
+      style={{ maxWidth: grows ? undefined : asHeader ? NAME_WIDTH : VALUE_WIDTH, overflowWrap: 'break-word', marginInlineStart: atEnd ? 'auto' : undefined }}
+    >
       {children}
     </div>
   );

@@ -52,6 +52,8 @@ export interface DeclaredColumn {
   readonly defaultVisible: boolean;
   /** Offers the heading as a sort. Only where the resource declares it sortable. */
   readonly sortable?: boolean;
+  /** Takes the room the others leave, instead of the column that names the row. */
+  readonly grows?: boolean;
 }
 
 /**
@@ -184,6 +186,17 @@ const STATUS_TONE: Record<string, 'success' | 'info' | 'attention' | undefined> 
 };
 
 /**
+ * States that are also ordinary words, so they are a pill only in a column that
+ * says it speaks a vocabulary. Elsewhere `new` may be what somebody typed.
+ */
+const NAMED_STATUS_TONE: typeof STATUS_TONE = {
+  new: 'attention',
+  read: undefined,
+  replied: 'success',
+  spam: undefined,
+};
+
+/**
  * The default renderer, chosen from the value's own shape. It handles the four
  * cases that cover almost every column — status-like strings, money, booleans
  * and plain values — so a resource only supplies a renderer when it genuinely
@@ -223,9 +236,10 @@ function renderValue(value: unknown, t: Translator, namespace?: string): ReactNo
   if (typeof value === 'boolean') return value ? t('common.yes') : t('common.no');
 
   const text = String(value);
-  if (Object.prototype.hasOwnProperty.call(STATUS_TONE, text)) {
+  const tones = namespace ? { ...STATUS_TONE, ...NAMED_STATUS_TONE } : STATUS_TONE;
+  if (Object.prototype.hasOwnProperty.call(tones, text)) {
     return (
-      <Badge tone={STATUS_TONE[text]}>
+      <Badge tone={tones[text]}>
         {namespace ? enumLabel(t, namespace, text) : text.replace(/-/g, ' ')}
       </Badge>
     );
@@ -290,6 +304,7 @@ export function EntityList<T extends { id: string }>({
       columns.map((column) => ({
         id: column.field,
         sortable: column.sortable,
+        grows: column.grows,
         // A picture before the title does not name anything.
         names: column.field !== 'image',
         /**

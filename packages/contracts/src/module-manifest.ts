@@ -359,13 +359,28 @@ export interface DashboardWidgetDeclaration {
    * checklist. A checklist is not a metric with extra fields — its steps are
    * separate questions with separate answers and separate destinations — so it
    * is named rather than inferred from which optional fields happen to be set.
+   *
+   * The other three are what a home is made of once the store is set up:
+   *
+   * - `list`: the few records worked on last, answered by `rows`.
+   * - `waiting`: a metric that asks for something, shown as a line with its count.
+   * - `action`: a way to start something. It has a `href`, or a `link` answered
+   *   by the module when the address depends on the store.
    */
-  readonly kind?: 'metric' | 'checklist';
+  readonly kind?: 'metric' | 'checklist' | 'list' | 'waiting' | 'action';
   /**
    * For a checklist: the key the declaring module answers with its steps, the
    * same way `metric` names a number. Keeps the declaration free of queries.
    */
   readonly steps?: string;
+  /** For a list: the key the declaring module answers with its rows. */
+  readonly rows?: string;
+  /** For an action: the key the declaring module answers with an address outside the admin. */
+  readonly link?: string;
+  /** For an action: a glyph by name, as in the navigation. */
+  readonly icon?: string;
+  /** What the viewer must hold besides `permission`, where one right is not enough to use the card. */
+  readonly alsoNeeds?: readonly string[];
   readonly format?: 'number' | 'money' | 'percent' | 'duration';
   /** Where clicking through goes, usually the list this counts. */
   readonly href?: string;

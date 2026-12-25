@@ -19,6 +19,7 @@
 
 import type { ReactNode } from 'react';
 
+import { appLink } from '../components/app-link';
 import { Icon, type IconName } from '../components/icons';
 import type { ControlSize } from '../system/scales';
 
@@ -159,6 +160,8 @@ export function Button({
         aria-disabled={inert || undefined}
         aria-label={accessibilityLabel}
         {...look}
+        // With both, the application follows a plain click and the browser the rest.
+        onClick={onClick && !external && !inert ? appLink(url, onClick).onClick : undefined}
       >
         {content}
       </a>

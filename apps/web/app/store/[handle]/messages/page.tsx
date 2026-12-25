@@ -29,7 +29,7 @@ const COLUMNS = [
   { field: 'email', label: 'messages.column.from', defaultVisible: true },
   // The message is a column rather than something behind a click: the decision
   // "does this need an answer" is made by reading the first line.
-  { field: 'body', label: 'messages.column.body', defaultVisible: true },
+  { field: 'body', label: 'messages.column.body', defaultVisible: true, grows: true },
   { field: 'status', label: 'messages.column.status', defaultVisible: true },
   { field: 'createdAt', label: 'messages.column.received', defaultVisible: true },
 ];

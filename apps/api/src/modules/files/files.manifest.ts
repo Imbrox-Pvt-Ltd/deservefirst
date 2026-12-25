@@ -105,7 +105,7 @@ export const filesManifest: ModuleManifest = {
     { module: 'auth', type: 'required' },
   ],
 
-  capabilities: ['entities', 'resources', 'routes', 'navigation', 'permissions', 'events', 'jobs'],
+  capabilities: ['entities', 'resources', 'routes', 'navigation', 'permissions', 'events', 'jobs', 'dashboards'],
 
   entities: [
     {
@@ -200,6 +200,21 @@ export const filesManifest: ModuleManifest = {
       schedule: '* * * * *',
       tenantScoped: true,
       maxAttempts: 10,
+    },
+  ],
+
+  dashboards: [
+    {
+      id: 'files.upload',
+      label: 'Upload files',
+      slot: 'home',
+      permission: 'files.write',
+      alsoNeeds: ['files.read'],
+      size: 'small',
+      kind: 'action',
+      icon: 'upload',
+      href: storePaths.files(':handle'),
+      position: 30,
     },
   ],
 

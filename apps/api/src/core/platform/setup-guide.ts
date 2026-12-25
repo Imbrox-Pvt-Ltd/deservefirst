@@ -23,7 +23,7 @@
 import type { SetupStep } from '../dashboard';
 import type { QueryExecutor } from '../list-engine';
 import type { SqlDialect } from '../list-engine/dialect';
-import { Query } from '../query';
+import { col, compare, inList, not, or, type Condition, Query } from '../query';
 import { requireStoreContext } from '../tenant-context';
 
 /**
@@ -40,6 +40,7 @@ async function countFor(
   dialect: SqlDialect,
   table: string,
   where: Readonly<Record<string, string>> = {},
+  condition?: Condition,
 ): Promise<number | null> {
   requireStoreContext(`platform.setup.${table}`);
 
@@ -47,6 +48,7 @@ async function countFor(
     .table(table)
     .whereNull('deleted_at');
   for (const [column, value] of Object.entries(where)) counting.where(column, value);
+  if (condition) counting.whereCondition(condition);
 
   try {
     return await counting.count();
@@ -85,6 +87,9 @@ async function storeRow(
   );
 }
 
+/** The menus the platform makes with every store. */
+const FIRST_MENUS = ['main-menu', 'footer'];
+
 export async function setupSteps(
   executor: QueryExecutor,
   dialect: SqlDialect,
@@ -94,10 +99,16 @@ export async function setupSteps(
 ): Promise<readonly SetupStep[]> {
   const store = await storeRow(executor, dialect);
 
-  const count = async (moduleId: string, table: string, where?: Readonly<Record<string, string>>) =>
-    (await has(moduleId)) ? countFor(executor, dialect, table, where) : null;
+  const count = async (
+    moduleId: string,
+    table: string,
+    where?: Readonly<Record<string, string>>,
+    condition?: Condition,
+  ) => ((await has(moduleId)) ? countFor(executor, dialect, table, where, condition) : null);
+  // Every store starts with a theme and two menus. A later version is somebody's own work on one.
+  const changed = compare(col('version'), '>', 1);
 
-  const [products, posts, pages, domains, providers, opened] = await Promise.all([
+  const [products, posts, pages, domains, providers, opened, themes, touchedThemes, ownMenus] = await Promise.all([
     count('catalog', 'products'),
     count('content', 'blog_posts'),
     count('content', 'pages'),
@@ -108,6 +119,9 @@ export async function setupSteps(
     // designed to make visible rather than to hide.
     count('payments', 'payment_providers', { active: '1' }),
     count('storefront', 'storefront_access', { state: 'open' }),
+    count('storefront', 'themes'),
+    count('storefront', 'themes', {}, changed),
+    count('content', 'menus', {}, or(changed, not(inList(col('handle'), FIRST_MENUS)))),
   ]);
 
   const base = `/store/${handle}`;
@@ -128,6 +142,8 @@ export async function setupSteps(
       description: 'setup.addProduct.description',
       href: `${base}/products/new`,
       permission: 'catalog.write',
+      action: 'setup.addProduct.action',
+      art: 'product',
     }),
     // A shop starts with a product; a site without one starts with a post.
     products === null
@@ -137,8 +153,20 @@ export async function setupSteps(
           description: 'setup.writePost.description',
           href: `${base}/content/articles/new`,
           permission: 'content.manage',
+          action: 'setup.writePost.action',
+          art: 'writing',
         })
       : null,
+    // A second theme, or work on the first, is a choice. The one a store starts with is not.
+    step(themes === null || touchedThemes === null ? null : Math.max(themes - 1, 0) + touchedThemes, {
+      id: 'choose-design',
+      label: 'setup.design.label',
+      description: 'setup.design.description',
+      href: `${base}/themes`,
+      permission: 'store.themes.manage',
+      action: 'setup.design.action',
+      art: 'design',
+    }),
     {
       id: 'name-store',
       label: 'setup.nameStore.label',
@@ -151,6 +179,8 @@ export async function setupSteps(
       done: typeof store?.name === 'string' && store.name.trim() !== '' && store.name !== handle,
       href: `${base}/settings/general`,
       permission: 'store.settings.manage',
+      action: 'setup.nameStore.action',
+      art: 'name',
     },
     step(providers, {
       id: 'set-up-payments',
@@ -158,6 +188,17 @@ export async function setupSteps(
       description: 'setup.payments.description',
       href: `${base}/settings/payments`,
       permission: 'payments.write',
+      action: 'setup.payments.action',
+      art: 'payments',
+    }),
+    step(ownMenus, {
+      id: 'add-menu',
+      label: 'setup.menu.label',
+      description: 'setup.menu.description',
+      href: `${base}/content/menus`,
+      permission: 'content.publish',
+      action: 'setup.menu.action',
+      art: 'menu',
     }),
     step(domains, {
       id: 'add-domain',
@@ -165,6 +206,8 @@ export async function setupSteps(
       description: 'setup.domain.description',
       href: `${base}/settings/domains`,
       permission: 'store.domains.manage',
+      action: 'setup.domain.action',
+      art: 'domain',
     }),
     step(pages, {
       id: 'write-page',
@@ -172,6 +215,8 @@ export async function setupSteps(
       description: 'setup.writePage.description',
       href: `${base}/pages/new`,
       permission: 'content.manage',
+      action: 'setup.writePage.action',
+      art: 'page',
     }),
     // Last, because it shows everybody what the steps before it made.
     step(opened, {
@@ -179,6 +224,9 @@ export async function setupSteps(
       label: 'setup.openStore.label',
       description: 'setup.openStore.description',
       href: `${base}/preferences#store-access`,
+      permission: 'store.preferences.manage',
+      action: 'setup.openStore.action',
+      art: 'open',
     }),
   ].filter((entry): entry is SetupStep => entry !== null);
 }
