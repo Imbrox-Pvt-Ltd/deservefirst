@@ -117,12 +117,12 @@ A missing address is not found; under a module that is off, the page says instea
 | `/store/{store}/settings/general/metafields` | – | General | – | – | missing |
 | `/store/{store}/settings/general/branding` | – | General | – | – | missing |
 | `/store/{store}/settings/general/audit` | – | General | – | – | missing |
-| `/store/{store}/settings/network-policies` | – | Settings list | – | – | missing |
+| `/store/{store}/settings/network-policies` | `/store/{store}/settings/network-policies` | Settings list | – | – | same |
 | `/store/{store}/settings/partner-payouts` | – | Settings list | – | – | missing |
 | `/store/{store}/settings/partner-billing` | – | Settings list | – | – | missing |
 | `/store/{store}/settings/organization-details/business-details/{id}` | – | Organization | – | – | missing |
 | `/store/{store}/settings/organization-account/{id}` | `/store/{store}/settings/organization-account/{id}` | A row of Users | – | – | same |
-| `/store/{store}/settings/organization-account/security` | – | Users | – | – | missing |
+| `/store/{store}/settings/organization-account/security` | `/store/{store}/settings/organization-account/security` | Users | – | – | same |
 | `/store/{store}/settings/organization-billing/invoice/{id}` | – | Billing | – | – | missing |
 | `/store/{store}/settings/payments/customizations` | – | Payments | – | – | missing |
 | `/store/{store}/settings/customer_accounts/authentication` | – | Customer accounts | – | – | missing |
@@ -149,8 +149,8 @@ A missing address is not found; under a module that is off, the page says instea
 | `/organization/{org}/settings/organization-account/{id}` | – | A row of Users | – | – | missing: people, roles and companies are parts of our Organization screen |
 | `/organization/{org}/settings/organization-account/roles` | – | Users | – | – | missing: people, roles and companies are parts of our Organization screen |
 | `/organization/{org}/settings/organization-account/roles/{id}` | – | A row of Roles | – | – | missing: people, roles and companies are parts of our Organization screen |
-| `/organization/{org}/settings/organization-account/security` | – | Users | – | – | missing: people, roles and companies are parts of our Organization screen |
-| `/organization/{org}/settings/network-policies` | – | Side navigation | – | – | missing |
+| `/organization/{org}/settings/organization-account/security` | `/organization/{org}/settings/organization-account/security` | Users | – | – | same |
+| `/organization/{org}/settings/network-policies` | `/organization/{org}/settings/network-policies` | Side navigation | – | – | same |
 | `/organization/{org}/settings/partner-program` | `/organization/{org}/settings/partner-program` | Side navigation | – | – | same |
 | `/organization/{org}/settings/partner-payouts` | – | Side navigation | – | – | missing |
 | `/organization/{org}/settings/partner-billing` | – | Side navigation | – | – | missing |

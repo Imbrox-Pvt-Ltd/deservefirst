@@ -19,6 +19,7 @@ import type { ReactNode } from 'react';
 
 import { unavailableScreen } from '@deservefirst/contracts';
 
+import { OrganizationRefused } from '../components/security/OrganizationRefused';
 import { ScreenRefused, ScreenSwitchedOff } from '../components/ScreenRefused';
 import { signInUrl, storePickerUrl } from './auth-entry';
 import { readModuleAccess } from './module-access';
@@ -45,6 +46,7 @@ async function refused(address: ScreenAddress, props: Asked): Promise<ReactNode 
     const handle = String((await props.params)?.handle ?? '');
     const store = session.stores.find((entry) => entry.handle === handle);
     if (!store) redirect(storePickerUrl(`/store/${handle}`));
+    if (session.refused?.storeId === store.id) return shutOut(session);
     if (session.storeId !== store.id) return null;
     const off = await switchedOff(address, handle);
     if (off) return off;
@@ -52,8 +54,19 @@ async function refused(address: ScreenAddress, props: Asked): Promise<ReactNode 
   return withoutRight(address, session);
 }
 
+/** A rule of the organization, met by no right: the way past it is said instead. */
+function shutOut(session: SessionSummary): ReactNode | null {
+  const { refused: rule, stores } = session;
+  if (!rule) return null;
+  const name = stores.find(({ id }) => id === rule.storeId)?.name ?? '';
+  return <OrganizationRefused name={name} refused={rule} hasOthers={stores.length > 1} />;
+}
+
 function withoutRight(address: ScreenAddress, session: SessionSummary): ReactNode | null {
-  const missing = missingRight(SCREENS[address], session.permissions);
+  const rule = SCREENS[address];
+  // The organization's own screens. A partner's are judged by the API, by their address.
+  if (rule === 'organization' && address.startsWith('/organization/') && session.refused) return shutOut(session);
+  const missing = missingRight(rule, session.permissions);
   if (!missing) return null;
   // Whoever is no operator is not told what the operator's screens are.
   if (address.startsWith('/platform') && missingRight('operator', session.permissions)) redirect('/');

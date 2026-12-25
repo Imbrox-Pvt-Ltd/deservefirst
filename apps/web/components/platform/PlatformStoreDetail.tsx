@@ -5,8 +5,9 @@
  * One store as an operator needs it: whose it is, where it answers, what it can
  * use and who said so, and everything an operator has done to it.
  *
- * Two things change here: the suspension, and whether this store is on the list
- * of a module released to selected stores. Everything else is read-only.
+ * Three things change here: the suspension, whether this store is on the list of
+ * a module released to selected stores, and the security rules its organization
+ * may have shut itself out with. Everything else is read-only.
  * Layer: web.
  */
 
@@ -18,6 +19,7 @@ import {
 } from '@deservefirst/ui';
 
 import type { PlatformStoreDetailDto } from '../../lib/platform-tenancy';
+import { LiftRulesDialog } from './LiftRulesDialog';
 import { STORE_TONE } from './PlatformStores';
 import { StoreModules } from './StoreModules';
 import { SuspensionDialog } from './SuspensionDialog';
@@ -44,6 +46,7 @@ export function PlatformStoreDetail({
   const t = useTranslate();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [lifting, setLifting] = useState(false);
 
   const suspended = store.status === 'paused';
   const latest = store.history[0];
@@ -58,15 +61,18 @@ export function PlatformStoreDetail({
         dirty={false}
         onSave={() => {}}
         onDiscard={() => {}}
-        secondaryActions={
-          canManage && store.status !== 'closed'
+        secondaryActions={[
+          ...(canManage && store.organizationRules
+            ? [{ label: t('platform.rules.lift'), onAction: () => setLifting(true) }]
+            : []),
+          ...(canManage && store.status !== 'closed'
             ? [{
                 label: suspended ? t('platform.reactivate') : t('platform.suspend'),
                 destructive: !suspended,
                 onAction: () => setOpen(true),
               }]
-            : []
-        }
+            : []),
+        ]}
         slotContent={{
           header: suspended ? (
             <Banner tone="critical" title={t('platform.stores.suspendedBanner')}>
@@ -119,6 +125,9 @@ export function PlatformStoreDetail({
                   </Badge>
                 </div>
                 <Fact label={t('platform.column.organization')}>{store.organizationName ?? '—'}</Fact>
+                <Fact label={t('platform.rules')}>
+                  {t(store.organizationRules ? 'platform.rules.on' : 'platform.rules.none')}
+                </Fact>
                 <Fact label={t('platform.stores.owner')}>
                   {store.owner
                     ? [store.owner.name, store.owner.email].filter(Boolean).join(' · ')
@@ -152,6 +161,9 @@ export function PlatformStoreDetail({
           },
         ]}
       />
+      {lifting ? (
+        <LiftRulesDialog storeId={store.id} organization={store.organizationName ?? store.name} onClose={() => setLifting(false)} />
+      ) : null}
       {open ? (
         <SuspensionDialog
           target={{ subject: 'stores', id: store.id, name: store.name, suspend: !suspended }}

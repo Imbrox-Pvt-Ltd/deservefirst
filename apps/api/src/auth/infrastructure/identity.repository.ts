@@ -285,7 +285,7 @@ export class SqlIdentityRepository implements IdentityRepository {
   async enableMfa(
     { tx }: Allowed,
     userId: UserId,
-    input: { secret: string; recoveryCodeHashes: readonly string[]; usedStep: number },
+    input: { secret: string; recoveryCodeHashes: readonly string[]; usedStep: number; sessionId?: string },
   ): Promise<boolean> {
     const changed = await tx.table('users', { scope: 'none' })
       .where('id', userId)
@@ -297,6 +297,11 @@ export class SqlIdentityRepository implements IdentityRepository {
         mfa_last_step: input.usedStep,
         ...NO_WRONG_CODES_YET,
       });
+    // This session has just given a code. The person's others have not.
+    if (changed > 0 && input.sessionId) {
+      await tx.table('sessions', { scope: 'none' })
+        .where('id', input.sessionId).where('user_id', userId).update({ second_step: 1 });
+    }
     return changed > 0;
   }
 
@@ -311,6 +316,10 @@ export class SqlIdentityRepository implements IdentityRepository {
         mfa_last_step: null,
         ...NO_WRONG_CODES_YET,
       });
+    // What was proved is gone: with a new authenticator each session proves it again.
+    if (changed > 0) {
+      await tx.table('sessions', { scope: 'none' }).where('user_id', userId).update({ second_step: 0 });
+    }
     return changed > 0;
   }
 

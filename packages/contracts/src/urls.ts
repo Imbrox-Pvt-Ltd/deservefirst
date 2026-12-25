@@ -92,6 +92,7 @@ export const organizationPaths = {
   role: (orgId: string, roleId: string) =>
     `/organization/${orgId}/settings/organization-account/roles/${roleId}`,
   security: (orgId: string) => `/organization/${orgId}/settings/organization-account/security`,
+  networkPolicies: (orgId: string) => `/organization/${orgId}/settings/network-policies`,
   businessEntities: (orgId: string) => `/organization/${orgId}/settings/business-entities`,
   businessEntity: (orgId: string, entityId: string) =>
     `/organization/${orgId}/settings/business-entities/${entityId}`,
@@ -342,6 +343,8 @@ export const settingsPaths = {
   inviteUser: (h: string) => `${settings(h)}/organization-account/new`,
   user: (h: string, id: string) => `${settings(h)}/organization-account/${id}`,
   roles: (h: string) => `${settings(h)}/organization-account/roles`,
+  security: (h: string) => `${settings(h)}/organization-account/security`,
+  networkPolicies: (h: string) => `${settings(h)}/network-policies`,
   role: (h: string, id: string) => `${settings(h)}/organization-account/roles/${id}`,
 
   developer: (h: string) => `${settings(h)}/developer`,

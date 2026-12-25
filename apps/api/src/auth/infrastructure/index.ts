@@ -17,3 +17,4 @@ export * from './staff.repository';
 export * from './organization.repository';
 export * from './platform-tenancy.repository';
 export * from './signup-policy.repository';
+export * from './organization-security.repository';

@@ -35,11 +35,27 @@ test('people: the list leads to each, and only a manager’s list does', async (
   assert.deepEqual(rows(), []);
 });
 
-test('a person’s page changes and removes them, and leads back once they are gone', async () => {
+test('a person’s page changes them, and its menu acts only once it was asked', async () => {
   api(() => ({ changed: true }));
   await show(staff({ personId: 'ann' }));
   assert.equal(all('SettingsCard', ({ actions }) => actions?.props.children === 'staff.change').length, 1);
-  await act(() => button('organization.users.remove').onClick());
+  await leave();
+
+  const { PersonActions } = source('components/staff/PersonActions.tsx');
+  const person = overview.people.find(({ userId }) => userId === 'ann');
+  await show(element(PersonActions, { person, listHref: '/store/shop/settings/organization-account' }));
+  const choose = (content) => act(() => one('Menu').items.find((item) => item.content === content).onAction());
+  for (const [content, path] of [['staff.signOut', 'end-sessions'], ['staff.password', 'password-letter']]) {
+    asked.length = 0;
+    await choose(content);
+    assert.equal(asked.length, 0, 'asked first');
+    await act(() => one('Modal', ({ open }) => open).primaryAction.onAction());
+    await settle();
+    assert.ok(asked.some((call) => call.path === `/auth/organization/members/ann/${path}`), JSON.stringify(asked));
+    assert.equal(all('Modal', ({ open }) => open).length, 0);
+  }
+  asked.length = 0;
+  await choose('organization.users.remove');
   assert.equal(asked.length, 0, 'asked first');
   await act(() => one('Modal', ({ open }) => open).primaryAction.onAction());
   await settle();
@@ -102,7 +118,10 @@ test('a record that is not there leads to its list, and a page nobody has is not
   assert.equal(await go('organization-account', 'gone'), '/store/shop/settings/organization-account');
   assert.equal(await go('domains', 'gone'), '/store/shop/settings/domains');
   assert.equal(await go('legal', 'gone'), '/store/shop/settings/legal');
-  assert.equal(await go('organization-account', 'security'), 'notFound');
+  // Nobody's name, and closed to somebody without the right to it.
+  assert.equal(await go('organization-account', 'security'), 'opened');
+  assert.equal(await go('organization-account', 'security', 'nothing'), 'notFound');
+  assert.equal(await go('network-policies'), '/store/shop/settings/general');
   assert.equal(await go('domains', 'a', 'b'), 'notFound');
 });
 

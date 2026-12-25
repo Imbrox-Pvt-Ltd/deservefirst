@@ -14,3 +14,4 @@ export * from './mfa-service';
 export * from './device-service';
 export * from './partner-search';
 export * from './platform-tenancy-service';
+export * from './organization-security-service';

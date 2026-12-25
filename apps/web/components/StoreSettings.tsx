@@ -44,10 +44,14 @@ import { visitorHead, type VisitorSettings as VisitorSettingsData } from '../lib
 import { CustomDataSettings, customDataHead, type CustomData } from './CustomDataSettings';
 import type { StaffOverviewDto } from '../lib/staff-access';
 import { StaffSettings, type StaffMemberDto } from './StaffSettings';
+import { PermissionSummary } from './staff/PermissionSummary';
+import { PersonActions } from './staff/PersonActions';
 import { RoleEditor } from './staff/RoleEditor';
 import { RolesList } from './staff/RolesList';
 import { usersPath, type RolesOverview, type RoleView } from '../lib/roles';
 import { roleLabel } from '../lib/staff-access';
+import type { SecurityPlaces, SecurityView } from '../lib/organization-security';
+import { SecurityPages, securityHead } from './security/SecurityPages';
 import { PartnerAccessSettings } from './PartnerAccessSettings';
 import { InstalledApps } from './InstalledApps';
 import { AppCharges } from './AppCharges';
@@ -118,6 +122,8 @@ export interface StoreSettingsProps {
   readonly contactDetails?: boolean;
   /** The one record of the section that has the page, as the address names it: a person, a domain, a policy. */
   readonly recordId?: string | null;
+  /** A page about the organization's security, instead of the people. */
+  readonly security?: { readonly view: SecurityView; readonly places: SecurityPlaces };
   /** No section was asked for. */
   readonly listFirst?: boolean;
   readonly viewerId: string;
@@ -206,6 +212,7 @@ export function StoreSettings({
   canManageRoles = false,
   contactDetails = false,
   recordId = null,
+  security,
   listFirst = false,
   viewerId,
   locale,
@@ -310,7 +317,8 @@ export function StoreSettings({
   }, [first, router]);
 
   const usersHref = usersPath(handle);
-  const inside = inviting || roleView !== undefined;
+  const inside = inviting || roleView !== undefined || security !== undefined;
+  const safe = security && securityHead(t, security.view, security.places);
   const role = roleView?.role;
   const own = customData ? customDataHead(t, handle, customData) : visitors ? visitorHead(t, handle, visitors) : null;
   const contact = contactDetails && section === 'general';
@@ -323,7 +331,7 @@ export function StoreSettings({
     : policy ? policyWords(t, policy).title
       : person ? (person.name ?? person.email) : null;
   const notice = section === 'notifications' ? notifications?.page : null;
-  const title = record ? record : notice ? notificationTitle(t, notice) : own ? own.title : contact ? t('settings.general.contact') : inviting
+  const title = safe ? safe.title : record ? record : notice ? notificationTitle(t, notice) : own ? own.title : contact ? t('settings.general.contact') : inviting
     ? t('staff.addUsers')
     : !roleView
       ? sectionTitle(t, section)
@@ -333,7 +341,7 @@ export function StoreSettings({
 
   return (
     <SettingsScreen
-      activeSection={section}
+      activeSection={security && section === 'organization-account' ? 'organization-account/security' : section}
       title={title}
       storeHeading={section === 'general' && !contact}
       storeName={storeName}
@@ -344,14 +352,18 @@ export function StoreSettings({
       listFirst={listFirst}
       listHref={settingsPaths.root(handle)}
       onList={() => go(settingsPaths.root(handle))}
-      parent={record || notice ? { title: sectionTitle(t, section), href: settingsPaths.section(handle, section), onGo: go } : own ? { ...own.parent, onGo: go } : contact ? { title: sectionTitle(t, section), href: settingsPaths.general(handle), onGo: go } : inside ? { title: sectionTitle(t, section), href: usersHref, onGo: go } : undefined}
+      parent={safe?.parent ? { ...safe.parent, onGo: go } : record || notice ? { title: sectionTitle(t, section), href: settingsPaths.section(handle, section), onGo: go } : own ? { ...own.parent, onGo: go } : contact ? { title: sectionTitle(t, section), href: settingsPaths.general(handle), onGo: go } : inside ? { title: sectionTitle(t, section), href: usersHref, onGo: go } : undefined}
       titleMetadata={
         domain ? <DomainBadges domain={domain} />
           : policy ? <PolicyBadge policy={policy} />
             : role?.system ? <Badge>{t('organization.roles.builtIn')}</Badge> : undefined
       }
       actions={
-        role && canManageRoles ? (
+        safe?.action ? (
+          <Button variant="primary" icon="plus" url={safe.action.url} onClick={() => go(safe.action!.url)}>{safe.action.content}</Button>
+        ) : person?.canChange && person.userId !== viewerId ? (
+          <PersonActions person={person} listHref={usersHref} />
+        ) : role && canManageRoles ? (
           <Button
             url={`${settingsPaths.role(handle, 'new')}/${role.id}`}
             onClick={() => go(`${settingsPaths.role(handle, 'new')}/${role.id}`)}
@@ -481,7 +493,9 @@ export function StoreSettings({
         <InstalledApps handle={handle} installed={installedApps} canManage={canManageApps} />
       ) : null}
 
-      {section === 'organization-account' && !roleView ? (
+      {security ? <SecurityPages view={security.view} places={security.places} onGo={go} /> : null}
+
+      {section === 'organization-account' && !roleView && !security ? (
         <StaffSettings
           staff={staff}
           overview={staffOverview}
@@ -493,6 +507,8 @@ export function StoreSettings({
           onGo={go}
         />
       ) : null}
+
+      {person && roles ? <PermissionSummary offered={roles.grantable} held={person.permissions} own={person.userId === viewerId} /> : null}
 
       {roles && roleView ? (
         <RoleEditor

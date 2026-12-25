@@ -45,6 +45,8 @@ export interface StaffSeat {
   readonly roles: readonly HeldRole[];
   /** False while the account is suspended: a seat nobody can sit in. */
   readonly canSignIn: boolean;
+  /** A code is asked of them when they sign in. */
+  readonly secondStep?: boolean;
 }
 
 export interface StaffRole {

@@ -117,6 +117,27 @@ ADDRESS has to treat an unconfirmed one as nobody; anything that changes an
 address has to leave it unconfirmed until its own link is followed. There is no
 such feature today: an address cannot be changed.
 
+## What an organization asks of whoever comes in
+
+Two rules, in `domain/organization-security.ts`: a second step at sign-in, and
+an address one of its network policies allows. The transport judges both on every
+request, where a session or a token becomes a context (`arrivalFor` in
+`main.ts`), so a new route is covered without a line of its own.
+
+- A session proves the second step itself (`sessions.second_step`). One opened
+  with a password before the account had it does not pass.
+- Somebody refused is in no store and holds no right of one. Only the routes in
+  `isPersonal` still answer, so that they can set up what is missing.
+- An app's token is judged by the store it is for, a build server's by its
+  partner's organization, a person at a partner by that partner's.
+- The address is `request.ip`, which `TRUSTED_PROXIES` decides. One nobody can
+  tell is refused.
+- Whoever saves a rule has to pass it. An operator can lift the rules of an
+  organization that has shut itself out: docs/LAUNCH.md, step 14.
+
+Not covered: what shoppers and visitors see, and an app's function, which runs
+here and comes from no address.
+
 ## Not yet built
 
 Changing an email address, remembered devices, passkeys/WebAuthn, SSO/OAuth providers, the partner actor, and the

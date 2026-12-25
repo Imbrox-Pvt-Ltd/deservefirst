@@ -27,6 +27,7 @@ import { EnterAgain, StoreNotOpened } from '../../../components/EnterAgain';
 import { KeepScreen } from '../../../components/KeepScreen';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { StoreSuspended } from '../../../components/platform/StoreSuspended';
+import { OrganizationRefused } from '../../../components/security/OrganizationRefused';
 import { AccountNotices, signedInPerson } from '../../../components/account/AccountNotices';
 import { apiFetch } from '../../../lib/api';
 import { storeNavigation, type StoreNavigation } from '../../../lib/navigation-read';
@@ -69,6 +70,12 @@ export default async function StoreLayout({
   // of a frame around a screenful of refusals.
   if (store.status === 'paused') {
     return <StoreSuspended name={store.name} support={publicContact(process.env).support} hasOthers={session.stores.length > 1} />;
+  }
+
+  // A rule of its organization this visit does not meet. The API refuses every
+  // call; without this the store would be entered again and again.
+  if (session.refused?.storeId === store.id) {
+    return <OrganizationRefused name={store.name} refused={session.refused} hasOthers={session.stores.length > 1} />;
   }
 
   /**

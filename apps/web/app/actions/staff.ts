@@ -47,3 +47,9 @@ export const removeStaffFromStore = async (userId: string, storeId: string) =>
   post(`members/${id(userId)}/stores/${id(storeId)}/remove`);
 
 export const removeStaff = async (userId: string) => post(`members/${id(userId)}/remove`);
+
+/** Out of every store of this organisation, on every device. What they may do stays. */
+export const endStaffSessions = async (userId: string) => post(`members/${id(userId)}/end-sessions`);
+
+/** The letter "Forgot password" sends, to their own address. */
+export const sendPasswordLetter = async (userId: string) => post(`members/${id(userId)}/password-letter`);

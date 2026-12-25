@@ -16,7 +16,7 @@ import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { PartnerId, StoreId, UserId } from '@deservefirst/contracts';
 
 import type { EventBus } from '../../core/event-bus/event-bus';
-import type { AccessTokenClaims } from '../domain';
+import type { AccessTokenClaims, SecondStep } from '../domain';
 import type { AuthPorts } from '../application';
 
 export interface AuthPortsOptions {
@@ -138,4 +138,7 @@ export interface SessionIdentity {
   readonly accessType: 'member' | 'platform' | 'partner';
   /** The partner this person is here for, when only that lets them in. */
   readonly partnerId: PartnerId | null;
+  /** The part of `permissions` that comes from no store: an operator's. */
+  readonly platformPermissions: readonly string[];
+  readonly secondStep: SecondStep;
 }

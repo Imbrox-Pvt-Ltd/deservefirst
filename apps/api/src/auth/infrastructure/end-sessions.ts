@@ -29,9 +29,23 @@ export async function endSessionsOf(tx: Query, userId: string, at: Date, keep?: 
  * of the store itself name nobody, and stay. Codes first: one being exchanged
  * now is a token below, or never.
  */
-export async function endAppsActingAs(tx: Query, userId: string, at: Date): Promise<void> {
-  await tx.table('app_authorization_codes', { scope: 'none' })
-    .where('user_id', userId).whereNull('used_at').update({ used_at: at });
-  await tx.table('app_tokens', { scope: 'none' })
-    .where('user_id', userId).whereNull('revoked_at').update({ revoked_at: at });
+export async function endAppsActingAs(
+  tx: Query,
+  userId: string,
+  at: Date,
+  /** Only the ones in these stores. */
+  storeIds?: readonly string[],
+): Promise<void> {
+  const codes = tx.table('app_authorization_codes', { scope: 'none' }).where('user_id', userId).whereNull('used_at');
+  const tokens = tx.table('app_tokens', { scope: 'none' }).where('user_id', userId).whereNull('revoked_at');
+  await (storeIds ? codes.whereIn('store_id', [...storeIds]) : codes).update({ used_at: at });
+  await (storeIds ? tokens.whereIn('store_id', [...storeIds]) : tokens).update({ revoked_at: at });
+}
+
+/** Out of these stores alone, with the apps opened there. The other sessions go on. */
+export async function endSessionsIn(tx: Query, userId: string, storeIds: readonly string[], at: Date): Promise<number> {
+  if (storeIds.length === 0) return 0;
+  const ended = await new SqlSessionRepository(tx).revokeForStores(userId as UserId, storeIds, at);
+  await endAppsActingAs(tx, userId, at, storeIds);
+  return ended;
 }
