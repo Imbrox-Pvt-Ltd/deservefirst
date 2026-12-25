@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Web · app/store/[handle]/[...section]/page.tsx
  * Catches store paths that no module provides a screen for.
@@ -11,17 +9,15 @@
  * different and more alarming claim than "this part is not installed".
  *
  * More specific routes always win in the App Router, so this only ever renders
- * for paths nothing else claimed. It is a client component because the design
- * system it renders through is one, and pulling that barrel into a server
- * component evaluates the component library outside the browser.
+ * for paths nothing else claimed.
  * Layer: web.
  */
 
 import { notFound } from 'next/navigation';
-import { use } from 'react';
 
-import { coreNavigation, UnavailableSection, type NavItem } from '@deservefirst/ui';
+import { coreNavigation, type NavItem } from '@deservefirst/contracts';
 
+import { UnbuiltSection } from '../../../../components/UnbuiltSection';
 import { adminScreen } from '../../../../lib/admin-screen';
 
 /**
@@ -69,12 +65,12 @@ function matches(candidate: string, pathname: string): boolean {
   return base === pathname || pathname.startsWith(`${base}/`);
 }
 
-export default adminScreen('/store/:handle/*section', function UnbuiltSection({
+export default adminScreen('/store/:handle/*section', async function UnbuiltSectionPage({
   params,
 }: {
   params: Promise<{ handle: string; section: string[] }>;
 }) {
-  const { handle, section } = use(params);
+  const { handle, section } = await params;
   const pathname = `/store/${handle}/${section.join('/')}`;
   const entry = findEntry(handle, pathname);
 
@@ -83,5 +79,5 @@ export default adminScreen('/store/:handle/*section', function UnbuiltSection({
   // reassured that nothing is wrong.
   if (!entry) notFound();
 
-  return <UnavailableSection title={entry.label} />;
+  return <UnbuiltSection title={entry.label} />;
 });

@@ -4,4 +4,4 @@
  * Layer: web.
  */
 
-export { SkeletonPage as default } from '@deservefirst/ui';
+export { ScreenLoading as default } from '../../../components/ScreenLoading';
