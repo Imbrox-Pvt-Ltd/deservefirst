@@ -15,6 +15,7 @@
  * Layer: engine (infrastructure).
  */
 
+import { lineFinder } from '../domain/line-at';
 import { missingFile, readThemeProblem, type ThemeProblem } from '../domain/theme-problem';
 import { Liquid } from 'liquidjs';
 
@@ -24,6 +25,7 @@ import type { RenderContext } from './context';
 import { aliasFilters } from './compat';
 import { allFilters } from './filters';
 import { allTags, type BlockOpening, type TagContext } from './tags';
+import { parseTokensInOrder } from './token-queue';
 import type { FilterArgs, TemplateUsage, ThemeEngine } from './types';
 
 /**
@@ -598,6 +600,7 @@ class ThemeEngineCore {
       trimTagLeft: false,
       trimTagRight: false,
     });
+    parseTokensInOrder(this.liquid.parser);
 
     const registered = options.compatibility
       ? [...allFilters(), ...aliasFilters(allFilters())]
@@ -799,6 +802,7 @@ class ThemeEngineCore {
       return [problemOf(error, file)];
     }
     const missing = new Map<string, ThemeProblem>();
+    const lineAt = lineFinder(source);
     const walk = (nodes: readonly unknown[]): void => {
       for (const node of nodes) {
         const { token, file: asked } = node as { token?: { name?: string; begin?: number }; file?: unknown };
@@ -806,7 +810,7 @@ class ThemeEngineCore {
         if ((token?.name === 'render' || token?.name === 'include') && typeof asked === 'string') {
           const path = themeFileOf(asked, '.liquid');
           if (!has(path) && !missing.has(path)) {
-            missing.set(path, missingFile(path, file, source.slice(0, token.begin ?? 0).split('\n').length));
+            missing.set(path, missingFile(path, file, lineAt(token.begin ?? 0)));
           }
         }
         bodiesOf(node).forEach(walk);
@@ -836,7 +840,7 @@ class ThemeEngineCore {
     const objects: { name: string; file: string; line: number }[] = [];
     const bound = new Set<string>();
 
-    const lineAt = (offset: number): number => source.slice(0, offset).split('\n').length;
+    const lineAt = lineFinder(source);
 
     /** Pulls filters and the root object out of one expression. */
     const readExpression = (expression: string, line: number): void => {
