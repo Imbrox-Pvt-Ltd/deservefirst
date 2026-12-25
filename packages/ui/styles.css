@@ -2602,7 +2602,7 @@ a.df-page__crumb:hover {
 
 .dfp-figures {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
 
 .dfp-figures > div {
