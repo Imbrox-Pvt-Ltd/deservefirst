@@ -296,7 +296,7 @@ export const authManifest: ModuleManifest = {
       name: 'NetworkPolicy',
       tableName: 'network_policies',
       scope: 'organization',
-      toolkit: { ...IDENTITY_TOOLKIT, softDelete: false },
+      toolkit: { ...IDENTITY_TOOLKIT, timeline: false, softDelete: false },
       fields: [
         { name: 'name', type: 'string', required: true },
         { name: 'allowedAddresses', type: 'json', visibility: 'private' },
