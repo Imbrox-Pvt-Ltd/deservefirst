@@ -20,7 +20,7 @@ test('a copied entry says so', async () => {
   const { MetaobjectEntryForm } = source('components/MetaobjectEntryForm.tsx');
   api(({ path }) => (/duplicate/.test(path) ? { ...entry, id: 'copy' } : entry));
   leave = await mount(element(MetaobjectEntryForm, { ...props, definition, rights: { manage: true, publish: true }, entry }));
-  const copy = one('Page').moreActions.find(({ content }) => content === 'page.duplicate');
+  const copy = one('Page').secondaryActions.find(({ content }) => content === 'page.duplicate');
   await act(() => copy.onAction());
   await settle();
   assert.deepEqual(toasts, ['cms.duplicated.entry']);
