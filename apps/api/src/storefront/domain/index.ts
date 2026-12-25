@@ -31,6 +31,7 @@ export * from './storefront-access';
 export * from './visitor-regions';
 export * from './visitor-privacy';
 export * from './pixels';
+export * from './held-frames';
 export * from './structured-data';
 export * from './entry-structured-data';
 export * from './editor';

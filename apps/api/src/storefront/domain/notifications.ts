@@ -71,14 +71,14 @@ export const NOTIFICATIONS = {
       en: {
         subject: 'Many messages for {{ shop.name }}, {{ messages.received_at }}',
         body: `<h2>Many messages for {{ shop.name }}</h2>
-<p>More than {{ messages.limit }} messages arrived within an hour, so we have stopped emailing you each one. Every message is kept in your admin.</p>
+<p>We email at most {{ messages.limit }} messages one by one within an hour, and that number is reached. Every message is kept in your admin.</p>
 <p>These emails start again when fewer messages arrive.</p>
 <p><a href="{{ messages.url }}">Open messages</a></p>`,
       },
       fr: {
         subject: 'Beaucoup de messages pour {{ shop.name }}, {{ messages.received_at }}',
         body: `<h2>Beaucoup de messages pour {{ shop.name }}</h2>
-<p>Plus de {{ messages.limit }} messages sont arrivés en une heure : nous ne vous envoyons donc plus un e-mail pour chacun. Tous les messages sont conservés dans votre administration.</p>
+<p>Nous envoyons au plus {{ messages.limit }} messages un par un en une heure, et ce nombre est atteint. Tous les messages sont conservés dans votre administration.</p>
 <p>Ces e-mails reprendront quand les messages seront moins nombreux.</p>
 <p><a href="{{ messages.url }}">Ouvrir les messages</a></p>`,
       },
@@ -124,15 +124,29 @@ export interface UsedIn {
   readonly filters: readonly { readonly name: string }[];
 }
 
+/**
+ * `(1..5000000)` is a list of five million, whatever little is written. Two dots
+ * inside quotes are text; where the quotes do not add up, all that follows counts,
+ * and with a backslash, which can put a quote inside a text, so does every one.
+ */
+function hasRange(source: string, at: number, close: string): boolean {
+  const end = source.indexOf(close, at);
+  const inside = end === -1 ? source.slice(at) : source.slice(at, end);
+  if (!inside.includes('..') && !/["']/.test(inside)) return false;
+  const bare = inside.includes('\\') ? inside : inside.replace(/"[^"]*"|'[^']*'/g, ' ');
+  return bare.includes('..') || (/["']/.test(bare) && source.includes('..', at));
+}
+
 const quoted = (text: string): string => text.replace(/\s+/g, ' ').trim().slice(0, 60);
 
 /**
  * Refuses what is not in the small part of Liquid a notification has.
  *
  * Every place a tag could begin is looked at, also one the parser would read as
- * text. That may refuse a harmless oddity, and never lets a loop through.
+ * text. That may refuse a harmless oddity, and never lets a loop through. `used`
+ * is asked last: reading a text costs more than its length allows for.
  */
-export function assertTemplateAllowed(field: TemplateField, source: string, known: readonly string[], used: UsedIn): void {
+export function assertTemplateAllowed(field: TemplateField, source: string, known: readonly string[], used: () => UsedIn): void {
   const max = field === 'subject' ? SUBJECT_MAX : BODY_MAX;
   if (source.trim() === '') throw new NotificationRefused(`notifications.error.${field}.empty`, field);
   if (source.length > max) throw new NotificationRefused('notifications.error.tooLong', field, { max });
@@ -142,6 +156,7 @@ export function assertTemplateAllowed(field: TemplateField, source: string, know
     const inside = source.slice(at + 2, end === -1 ? undefined : end);
     const tag = /^-?\s*([^\s-]*)/.exec(inside.slice(0, 100))?.[1] ?? '';
     if (!TAGS.has(tag)) throw new NotificationRefused('notifications.error.tag', field, { tag: quoted(tag) });
+    if (hasRange(source, at, '%}')) throw new NotificationRefused('notifications.error.range', field);
     if (inside.includes('|')) throw new NotificationRefused('notifications.error.tagFilter', field, { tag: quoted(tag) });
   }
 
@@ -152,9 +167,10 @@ export function assertTemplateAllowed(field: TemplateField, source: string, know
     if (name !== undefined && !known.includes(name)) {
       throw new NotificationRefused('notifications.error.value', field, { value: quoted(name) });
     }
+    if (values <= MAX_VALUES && hasRange(source, at, '}}')) throw new NotificationRefused('notifications.error.range', field);
   }
   if (values > MAX_VALUES) throw new NotificationRefused('notifications.error.tooManyValues', field, { max: MAX_VALUES });
 
-  const unknown = used.filters.find(({ name }) => !FILTERS.has(name));
+  const unknown = used().filters.find(({ name }) => !FILTERS.has(name));
   if (unknown) throw new NotificationRefused('notifications.error.filter', field, { filter: quoted(unknown.name) });
 }

@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import { developerPaths } from '@deservefirst/contracts';
 import { Badge, Banner, BlockStack, Card, Link, Modal, Page, Text, toast, useLocale, useTranslate } from '@deservefirst/ui';
 
+import { mailto } from '../../lib/mailto';
 import { leaveClientStore } from '../../app/actions/developer';
 import { formatMerchantDate } from '../../app/format-merchant-date';
 import { attempt } from '../../lib/content-attempt';
@@ -94,7 +95,7 @@ export function DeveloperStore({ orgId, store, country, words, canAsk }: {
                   rows={[
                     ...(store.email ? [[t('developer.store.email'), (
                       <span className="dfd-copy" key="m">
-                        <a href={`mailto:${store.email}`}>{store.email}</a>
+                        <a href={mailto(store.email)}>{store.email}</a>
                         <CopyIcon value={store.email} label={t('developer.store.email.copy')} />
                       </span>
                     )] as const] : []),

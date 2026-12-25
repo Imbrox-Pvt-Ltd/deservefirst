@@ -22,11 +22,6 @@ export class SqlMessageStatus {
     return this.query.table('contact_messages').where('status', 'new').whereNull('deleted_at').count();
   }
 
-  /** Messages stored since a moment, whatever became of them. */
-  storedSince(at: Date): Promise<number> {
-    return this.query.table('contact_messages').where('created_at', '>=', at).where('status', '<>', 'subscribed').count();
-  }
-
   /**
    * The row goes, not a flag on it: this is what a person wrote, with their
    * address. Looked up first, so an id from another store cannot take back its

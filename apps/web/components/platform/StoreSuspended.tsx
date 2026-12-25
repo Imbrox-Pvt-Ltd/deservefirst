@@ -11,6 +11,8 @@
 
 import { BlockStack, Box, Button, Card, Link, Text, useTranslate } from '@deservefirst/ui';
 
+import { mailto } from '../../lib/mailto';
+
 export function StoreSuspended({ name, support, hasOthers }: { name: string; support: string | null; hasOthers: boolean }) {
   const t = useTranslate();
   return (
@@ -20,7 +22,7 @@ export function StoreSuspended({ name, support, hasOthers }: { name: string; sup
           <BlockStack gap="500">
             <Text as="h1" variant="headingXl">{t('store.suspended.title', { name })}</Text>
             <Text as="p">{t(support ? 'store.suspended.body' : 'store.suspended.bodyNoAddress')}</Text>
-            {support ? <Link url={`mailto:${support}`}>{support}</Link> : null}
+            {support ? <Link url={mailto(support)}>{support}</Link> : null}
             {hasOthers ? <Button url="/">{t('store.suspended.others')}</Button> : null}
           </BlockStack>
         </Card>

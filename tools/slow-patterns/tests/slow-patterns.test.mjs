@@ -120,6 +120,8 @@ test('text comes in only where it is counted', () => {
     },
     // A theme archive, counted as it arrives.
     'apps/api/src/storefront/api/editor.controller.ts': { 'bodyLimit: Number.MAX_SAFE_INTEGER': 1 },
+    // An email template: its length, 20,000 characters, is asked before anything else reads it.
+    'apps/api/src/storefront/api/notifications.controller.ts': { 'bodyLimit: TEMPLATE_BYTES': 2 },
     'apps/api/src/storefront/api/redirects.controller.ts': { 'bodyLimit: 1024 * 1024': 1 },
     'apps/web/app/store/[handle]/save/route.ts': { 'request.body?.getReader': 1 },
   }, 'A new way in, or a larger one: count what arrives there, then add it here.');

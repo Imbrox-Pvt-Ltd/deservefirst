@@ -92,7 +92,12 @@ for the activity log. 0047 adds an organization's sign-in rule and its network
 policies; none is on until somebody saves one, and a policy needs
 `TRUSTED_PROXIES`. 0048 adds the store's own email texts, who else gets its
 emails, and the confirmed store address: until that address is confirmed, the
-emails sent there keep the platform's words. 0049 adds the consent banner and
+emails sent there only say that a message is waiting and link to it. The visitor's
+words, name and address are no longer in them, so tell stores to confirm the
+address under Settings, Notifications. The same holds for the owner and staff
+whose own account is not confirmed. Every message is under Messages as before.
+At most ten of these emails go out in a burst, then one every six minutes, for
+each store and for each address; a notice once an hour stands for the rest. 0049 adds the consent banner and
 custom pixels, both off.
 
 **Partners can work in a client's store again.** 0051 adds who confirmed an
@@ -205,8 +210,9 @@ about since is public again, and one an operator switched off stays off.
 - **Authors.** 0013 takes every email address out of the author of posts and
   revisions. A person without a name is credited as the store until they add one
   under their name in the top bar, Your account.
-- **Messages.** What visitors write is now emailed to the store's contact
-  address, or to its owner, and read under Messages. Addresses left in a
+- **Messages.** What visitors write is read under Messages, and emailed to the
+  store's contact address, or to its owner, once that address is confirmed.
+  Until then the email only says that a message is waiting. Addresses left in a
   sign-up form move to Subscribers there. Deleting a message and exporting
   subscribers need a new permission, `store.messages.manage`. Roles that manage
   staff get it; any other role that reads messages now only reads them.

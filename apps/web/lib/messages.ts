@@ -50,13 +50,3 @@ export function messageStart(body: string): string {
   const letters = [...line];
   return letters.length > LIST_LENGTH ? `${letters.slice(0, LIST_LENGTH - 1).join('')}…` : line;
 }
-
-/**
- * Opens the reader's own mail program, addressed to the visitor.
- *
- * The address is a stranger's, so everything in it is encoded: `a@b.co?bcc=…`
- * must stay part of the address and not become an instruction.
- */
-export function replyLink(email: string, subject: string): string {
-  return `mailto:${encodeURIComponent(email).replace(/%40/g, '@')}?subject=${encodeURIComponent(subject)}`;
-}

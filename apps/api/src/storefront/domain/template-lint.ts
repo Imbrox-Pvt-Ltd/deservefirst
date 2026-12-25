@@ -21,6 +21,8 @@
  * Layer: domain (pure).
  */
 
+import { lineFinder } from './line-at';
+
 export interface TemplateFinding {
   readonly file: string;
   readonly line: number;
@@ -50,9 +52,6 @@ function* liquidTags(source: string): Generator<{ body: string; index: number }>
   }
 }
 
-const lineAt = (source: string, index: number): number =>
-  source.slice(0, index).split('\n').length;
-
 /**
  * Strips quoted strings before a rule looks for punctuation.
  *
@@ -62,6 +61,8 @@ const lineAt = (source: string, index: number): number =>
 function withoutStrings(body: string): string {
   return body.replace(/'[^']*'/g, "''").replace(/"[^"]*"/g, '""');
 }
+
+type LineAt = (index: number) => number;
 
 type Rule = (body: string, bare: string) => Omit<TemplateFinding, 'file' | 'line'> | null;
 
@@ -139,7 +140,7 @@ const ESCAPES = /\|\s*(?:escape|escape_once|h|url_encode|url_escape|url_param_es
 /** Objects whose fields the platform or the theme itself writes. */
 const OURS = /^(?:template|request\.page|routes|paginate|part|forloop|section|block)\b(?!\.settings)/;
 
-function unescapedText(source: string): readonly Omit<TemplateFinding, 'file'>[] {
+function unescapedText(source: string, lineAt: LineAt): readonly Omit<TemplateFinding, 'file'>[] {
   const findings: Omit<TemplateFinding, 'file'>[] = [];
   // Inside a capture the text is still being built; what prints it is what must escape.
   // slow-pattern: a theme file, read on a render thread that is stopped when it takes too long.
@@ -153,7 +154,7 @@ function unescapedText(source: string): readonly Omit<TemplateFinding, 'file'>[]
     if (!PLAIN_TEXT.test(value) || !value.includes('.') || OURS.test(value)) continue;
     if (ESCAPES.test(withoutStrings(output))) continue;
     findings.push({
-      line: lineAt(source, match.index),
+      line: lineAt(match.index),
       rule: 'unescaped-text',
       severity: 'warning',
       message: `"${value}" holds text somebody typed, and it is printed as markup: a script in it would run.`,
@@ -173,8 +174,8 @@ function unescapedText(source: string): readonly Omit<TemplateFinding, 'file'>[]
  * Reported by `theme:check` rather than left for a merchant to discover, with
  * the fix in the message. The reference theme has thirteen of these.
  */
-const CSP_RULES: readonly ((source: string) => readonly Omit<TemplateFinding, 'file'>[])[] = [
-  (source) => {
+const CSP_RULES: readonly ((source: string, lineAt: LineAt) => readonly Omit<TemplateFinding, 'file'>[])[] = [
+  (source, lineAt) => {
     const findings: Omit<TemplateFinding, 'file'>[] = [];
 
     // slow-pattern: a theme file, read on a render thread that is stopped when it takes too long.
@@ -184,7 +185,7 @@ const CSP_RULES: readonly ((source: string) => readonly Omit<TemplateFinding, 'f
       if (/\bnonce\b/.test(attributes)) continue;
 
       findings.push({
-        line: source.slice(0, match.index).split('\n').length,
+        line: lineAt(match.index),
         rule: 'inline-script-needs-nonce',
         severity: 'warning',
         message:
@@ -211,6 +212,7 @@ const CSP_RULES: readonly ((source: string) => readonly Omit<TemplateFinding, 'f
 type ContextualRule = (
   tags: readonly { body: string; bare: string; index: number; forDepth: number }[],
   source: string,
+  lineAt: LineAt,
 ) => readonly Omit<TemplateFinding, 'file'>[];
 
 const CONTEXTUAL_RULES: readonly ContextualRule[] = [
@@ -226,11 +228,11 @@ const CONTEXTUAL_RULES: readonly ContextualRule[] = [
    * reported 64 findings on the reference theme, every one of them a correct
    * use inside a loop.
    */
-  (tags, source) =>
+  (tags, source, lineAt) =>
     tags
       .filter((tag) => tag.forDepth === 0 && /\bforloop\s*\./.test(tag.bare))
       .map((tag) => ({
-        line: lineAt(source, tag.index),
+        line: lineAt(tag.index),
         rule: 'forloop-outside-loop',
         severity: 'warning' as const,
         message: 'forloop only exists inside a for block; here it reads as nothing.',
@@ -249,8 +251,10 @@ const CONTEXTUAL_RULES: readonly ContextualRule[] = [
    * where appending to build a class list or a URL — never split — is ordinary
    * and correct.
    */
-  (tags, source) => {
+  (tags, source, lineAt) => {
     const findings: Omit<TemplateFinding, 'file'>[] = [];
+    /** Read once: looked for anew at every tag, a long file took minutes. */
+    let split: Set<string> | null = null;
 
     for (const tag of tags) {
       const match = /^\s*assign\s+(\w+)\s*=\s*\1\s*\|\s*append:/.exec(tag.bare);
@@ -258,16 +262,15 @@ const CONTEXTUAL_RULES: readonly ContextualRule[] = [
 
       const variable = match[1] as string;
       // Only a problem if something later splits this same variable.
-      // pattern-from: a variable name, letters only.
-      const split = new RegExp(`\\b${variable}\\s*\\|\\s*split:`);
-      if (!split.test(source)) continue;
+      split ??= new Set([...source.matchAll(/\b(\w+)\s*\|\s*split:/g)].map(([, name]) => name!));
+      if (!split.has(variable)) continue;
 
       // And only if no separator is appended — a short literal at the end of
       // the chain is the separator, which is the correct form of this idiom.
       if (/\|\s*append:\s*['"][^'"]{0,3}['"]\s*$/.test(tag.body.trim())) continue;
 
       findings.push({
-        line: lineAt(source, tag.index),
+        line: lineAt(tag.index),
         rule: 'append-without-separator',
         severity: 'warning',
         message:
@@ -291,6 +294,7 @@ const CONTEXTUAL_RULES: readonly ContextualRule[] = [
  */
 export function lintTemplate(file: string, source: string): readonly TemplateFinding[] {
   const findings: TemplateFinding[] = [];
+  const lineAt = lineFinder(source);
 
   /**
    * Flattened statements, each carrying how many `for` blocks enclose it.
@@ -331,22 +335,22 @@ export function lintTemplate(file: string, source: string): readonly TemplateFin
       for (const rule of RULES) {
         const found = rule(trimmed, bareLine);
         if (!found) continue;
-        findings.push({ file, line: lineAt(source, index), ...found });
+        findings.push({ file, line: lineAt(index), ...found });
       }
     }
   }
 
   for (const rule of CONTEXTUAL_RULES) {
-    for (const found of rule(statements, source)) {
+    for (const found of rule(statements, source, lineAt)) {
       findings.push({ file, ...found });
     }
   }
 
-  findings.push(...unescapedText(source).map((found) => ({ file, ...found })));
+  findings.push(...unescapedText(source, lineAt).map((found) => ({ file, ...found })));
 
   // Markup rules, which look at the file rather than at its Liquid.
   for (const rule of CSP_RULES) {
-    for (const found of rule(source)) findings.push({ file, ...found });
+    for (const found of rule(source, lineAt)) findings.push({ file, ...found });
   }
 
   return findings;

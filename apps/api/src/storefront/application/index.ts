@@ -36,6 +36,7 @@ export * from './render-limit-page';
 export * from './theme-checks';
 export * from './foreign-names';
 export * from './contact-notice';
+export * from './notice-room';
 export * from './shared-drawings';
 export * from './notification-mail';
 export * from './notification-service';

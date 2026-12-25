@@ -13,6 +13,8 @@ import type { NotificationService } from '../application/notification-service';
 
 const READ = 'store.settings.read';
 const MANAGE = 'store.settings.manage';
+/** The longest text allowed, in the characters that take the most bytes. */
+const TEMPLATE_BYTES = 128 * 1024;
 
 export interface NotificationServices {
   notificationsFor(storeId: string): NotificationService;
@@ -56,7 +58,7 @@ export function notificationsController(services: NotificationServices): ModuleC
       handle: (request) => of(request).setEnabled(name(request), request.body.enabled),
     },
     { method: 'GET', path: '/notifications/:name/template', permission: READ, handle: (request) => of(request).template(name(request)) },
-    { method: 'PUT', path: '/notifications/:name/template', permission: MANAGE, handle: (request) => of(request).save(name(request), request.body) },
+    { method: 'PUT', path: '/notifications/:name/template', permission: MANAGE, bodyLimit: TEMPLATE_BYTES, handle: (request) => of(request).save(name(request), request.body) },
     {
       // Puts the platform's words back. Not a DELETE, because it says over which version.
       method: 'POST',
@@ -68,6 +70,7 @@ export function notificationsController(services: NotificationServices): ModuleC
       method: 'POST',
       path: '/notifications/:name/template/preview',
       permission: MANAGE,
+      bodyLimit: TEMPLATE_BYTES,
       handle: (request) => of(request).preview(name(request), request.body),
     },
   ]);

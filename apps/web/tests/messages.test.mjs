@@ -12,7 +12,8 @@ import { afterEach, test } from 'node:test';
 import { act, all, api, asked, element, mount, navigations, one, refuse, source, text, toasts } from './mount.mjs';
 
 const { MessageDetail } = source('components/MessageDetail.tsx');
-const { messageStart, messageTime, replyLink } = source('lib/messages.ts');
+const { messageStart, messageTime } = source('lib/messages.ts');
+const { mailto } = source('lib/mailto.ts');
 
 const message = {
   id: 'm1', email: 'ada@visitor.test', name: 'Ada', body: 'Hello\n<b>there</b>', status: 'new',
@@ -87,9 +88,11 @@ test('somebody who may only read is offered no way to delete', async () => {
 });
 
 test('an answer goes to the visitor, whatever their address holds', () => {
-  assert.equal(replyLink('ada@visitor.test', 'Re: hi & you'), 'mailto:ada@visitor.test?subject=Re%3A%20hi%20%26%20you');
-  const sly = new URL(replyLink('a@b.test?bcc=victim@x.test&body=x', 's'));
+  assert.equal(mailto('ada@visitor.test', 'Re: hi & you'), 'mailto:ada@visitor.test?subject=Re%3A%20hi%20%26%20you');
+  const sly = new URL(mailto('a@b.test?bcc=victim@x.test&body=x', 's'));
   assert.deepEqual([...sly.searchParams.keys()], ['subject']);
+  assert.equal(mailto('a%40b.test'), 'mailto:a%2540b.test');
+  assert.equal(mailto('a@b.test?bcc=v@x.test'), 'mailto:a%40b.test%3Fbcc%3Dv@x.test');
 });
 
 test('times are the store’s and long messages are cut in the list only', () => {

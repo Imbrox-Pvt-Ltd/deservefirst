@@ -5,9 +5,14 @@
  * The message is stored before this runs, and nothing here can lose it: with
  * email off, or no address to send to, it is still in the admin.
  *
- * ONE FLOOD IS NOT A HUNDRED EMAILS. The first few messages in any sixty
- * minutes are emailed one by one. Past that a single notice says so, at most
- * one in each clock hour, and single emails begin again once it is quiet.
+ * ONE FLOOD IS NOT A HUNDRED EMAILS. A few messages are emailed one by one, and
+ * a few more as the hour goes by. Past that a single notice says so, at most one
+ * an hour. What is counted is what was sent, for the store and for each address,
+ * so deleting messages or opening more stores buys nobody another letter.
+ *
+ * WHO SEES THE MESSAGE. The store's address is whatever somebody typed. Until
+ * its holder confirms it, it is told that a message waits and nothing of what
+ * the visitor wrote, or a form would carry anybody's words to a stranger.
  *
  * The email carries the message's own id, so deleting the message takes back an
  * email still waiting; the copies to colleagues have ids made from it. Nothing
@@ -20,6 +25,7 @@ import { createHash } from 'node:crypto';
 import {
   contactFloodTemplate,
   contactMessageTemplate,
+  contactWaitingTemplate,
   mailbox,
   MailDisabledError,
   mailLanguage,
@@ -55,17 +61,20 @@ export interface NoticeSettings {
   readonly enabled: boolean;
   /** Colleagues told besides the store's own address. */
   recipients(): Promise<readonly string[]>;
-  /** Addresses whose holder confirmed them, in small letters. Only these get the store's words. */
+  /** Addresses whose holder confirmed them, in small letters. Only these get the message, and the store's words. */
   confirmed(): Promise<ReadonlySet<string>>;
   /** The email in the store's words, or null for the platform's. */
   words(name: NotificationName, values: NotificationValues, language: MailLanguage): Promise<MailTemplate | null>;
 }
 
 export interface ContactNoticePorts {
-  /** Without it every message is emailed, to the store alone, in the platform's words. */
-  settings?(): Promise<NoticeSettings>;
-  /** Messages this store has stored since then, the new one included. */
-  storedSince(at: Date): Promise<number>;
+  settings(): Promise<NoticeSettings>;
+  /** Each counts what it lets through: a message for this store, or a letter to an address. */
+  readonly room: {
+    message(): Promise<boolean>;
+    letter(address: string): Promise<boolean>;
+    summary(address: string): Promise<boolean>;
+  };
   store(): Promise<ContactNoticeStore | null>;
   send(mail: SendMailInput): Promise<unknown>;
   brandName(): string;
@@ -81,13 +90,12 @@ export async function sendContactNotice(
   ports: ContactNoticePorts,
 ): Promise<void> {
   try {
-    const settings = await ports.settings?.();
-    if (settings && !settings.enabled) return;
-    const stored = await ports.storedSince(new Date(message.at.getTime() - HOUR_MS));
+    const settings = await ports.settings();
+    if (!settings.enabled) return;
     const store = await ports.store();
     const first = mailbox(store?.contactEmail ?? '') ?? mailbox(store?.ownerEmail ?? '');
     // Colleagues who cannot be looked up are no reason for the store to hear nothing.
-    const colleagues = store && settings ? await settings.recipients().catch((error: unknown) => {
+    const colleagues = store ? await settings.recipients().catch((error: unknown) => {
       ports.warn(`the colleagues to email about message ${message.id} could not be read (${nameOf(error)})`);
       return [];
     }) : [];
@@ -103,45 +111,70 @@ export async function sendContactNotice(
     const shared = { language, brand: ports.brandName(), storeName: store.name, receivedAt };
     const urls = contactUrls(ports.adminUrl(), store.handle);
 
-    if (stored > CONTACT_EMAILS_PER_HOUR) {
-      const own = await ownWords(settings, ports, () => settings!.words('contact_messages_summary', {
+    // The place in `to` makes the letter's id, whoever else is left out.
+    const letters = to.map((address, at) => ({ address, at }));
+    const room = (await ports.room.message())
+      ? await Promise.all(letters.map(({ address }) => ports.room.letter(address)))
+      : letters.map(() => false);
+    const confirmed = await settings.confirmed().catch((error: unknown) => {
+      ports.warn(`which addresses are confirmed could not be read (${nameOf(error)}); nobody was sent the message itself`);
+      return new Set<string>();
+    });
+    const single = letters.filter((_letter, at) => room[at]);
+    const late = letters.filter((_letter, at) => !room[at]);
+    const isConfirmed = ({ address }: Letter) => confirmed.has(address);
+
+    // Both are tried: what one address refuses is not a reason to forget the rest.
+    const done = await Promise.allSettled([
+      (async () => {
+        if (single.length === 0) return;
+        const url = urls.message(message.id);
+        const waiting = contactWaitingTemplate({ ...shared, url });
+        // An address the mail headers cannot hold is still shown in the email.
+        const replyTo = mailbox(message.email);
+        const whole = !single.some(isConfirmed) ? null : (await settings.words('contact_message', {
+          'shop.name': store.name,
+          'message.received_at': receivedAt,
+          'message.body': message.body,
+          'message.page': message.sourcePath,
+          'message.url': url,
+          'message.can_reply': replyTo !== null,
+          'sender.name': message.name,
+          'sender.email': message.email,
+        }, language)) ?? contactMessageTemplate({
+          ...shared,
+          url,
+          from: { name: message.name, email: message.email },
+          canReply: replyTo !== null,
+          page: message.sourcePath,
+          body: message.body,
+        });
+        await sendEach(single, message.id, (mail, letter) =>
+          ports.send({
+            ...mail,
+            ...(whole && isConfirmed(letter) ? { ...whole, ...(replyTo ? { replyTo } : {}) } : waiting),
+            metadata: { kind: 'contact-message', storeId },
+          }));
+      })(),
+      (async () => {
+        const may = await Promise.all(late.map(({ address }) => ports.room.summary(address)));
+        const told = late.filter((_letter, at) => may[at]);
+        if (told.length === 0) return;
+        const standard = contactFloodTemplate({ ...shared, url: urls.list, limit: CONTACT_EMAILS_PER_HOUR });
+        const own = !told.some(isConfirmed) ? null : await settings.words('contact_messages_summary', {
           'shop.name': store.name,
           'messages.limit': String(CONTACT_EMAILS_PER_HOUR),
           'messages.received_at': receivedAt,
           'messages.url': urls.list,
-        }, language));
-      const standard = contactFloodTemplate({ ...shared, url: urls.list, limit: CONTACT_EMAILS_PER_HOUR });
-      await sendEach(to, floodId(storeId, message.at), (mail) =>
-        ports.send({ ...mail, ...(own.for(mail.to) ?? standard), metadata: { kind: 'contact-flood', storeId } }).catch((error: unknown) => {
-          // Said already this hour, which is the point of the shared id.
-          if (!isDuplicate(error)) throw error;
-        }));
-      return;
-    }
-
-    // An address the mail headers cannot hold is still shown in the email.
-    const replyTo = mailbox(message.email);
-    const url = urls.message(message.id);
-    const own = await ownWords(settings, ports, () => settings!.words('contact_message', {
-        'shop.name': store.name,
-        'message.received_at': receivedAt,
-        'message.body': message.body,
-        'message.page': message.sourcePath,
-        'message.url': url,
-        'message.can_reply': replyTo !== null,
-        'sender.name': message.name,
-        'sender.email': message.email,
-      }, language));
-    const standard = contactMessageTemplate({
-      ...shared,
-      url,
-      from: { name: message.name, email: message.email },
-      canReply: replyTo !== null,
-      page: message.sourcePath,
-      body: message.body,
-    });
-    await sendEach(to, message.id, (mail) =>
-      ports.send({ ...mail, ...(own.for(mail.to) ?? standard), ...(replyTo ? { replyTo } : {}), metadata: { kind: 'contact-message', storeId } }));
+        }, language);
+        await sendEach(told, floodId(storeId, message.at), (mail, letter) =>
+          ports.send({ ...mail, ...(own && isConfirmed(letter) ? own : standard), metadata: { kind: 'contact-flood', storeId } }).catch((error: unknown) => {
+            // Said already this hour, which is the point of the shared id.
+            if (!isDuplicate(error)) throw error;
+          }));
+      })(),
+    ]);
+    for (const one of done) if (one.status === 'rejected') throw one.reason;
   } catch (error) {
     // Turned off is a choice somebody made, and the start-up log says so.
     if (error instanceof MailDisabledError) return;
@@ -151,32 +184,19 @@ export async function sendContactNotice(
   }
 }
 
-/**
- * The store's words, for the addresses that may get them. An address nobody has
- * confirmed gets the platform's text, and so does everybody when that cannot be asked.
- */
-async function ownWords(
-  settings: NoticeSettings | undefined,
-  ports: ContactNoticePorts,
-  write: () => Promise<MailTemplate | null>,
-): Promise<{ for(address: string): MailTemplate | null }> {
-  const words = settings ? await write() : null;
-  const confirmed = words && settings
-    ? await settings.confirmed().catch((error: unknown) => {
-        ports.warn(`which addresses are confirmed could not be read (${nameOf(error)}); the standard email was sent`);
-        return new Set<string>();
-      })
-    : null;
-  return { for: (address) => (confirmed?.has(address) ? words : null) };
+interface Letter {
+  readonly address: string;
+  /** Its place among everybody who could be told. */
+  readonly at: number;
 }
 
 /** Everybody gets theirs, whatever became of somebody else's. The first failure is told after that. */
 async function sendEach(
-  to: readonly string[],
+  letters: readonly Letter[],
   id: string,
-  send: (mail: { readonly id: string; readonly to: string }) => Promise<unknown>,
+  send: (mail: { readonly id: string; readonly to: string }, letter: Letter) => Promise<unknown>,
 ): Promise<void> {
-  const sent = await Promise.allSettled(to.map((address, at) => send({ id: copyId(id, at), to: address })));
+  const sent = await Promise.allSettled(letters.map((letter) => send({ id: copyId(id, letter.at), to: letter.address }, letter)));
   for (const one of sent) if (one.status === 'rejected') throw one.reason;
 }
 

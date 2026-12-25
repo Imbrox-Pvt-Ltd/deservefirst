@@ -19,6 +19,7 @@ import {
 } from '@deservefirst/ui';
 import { useRouter } from 'next/navigation';
 
+import { mailto } from '../../lib/mailto';
 import { answerPartnerLead } from '../../app/actions/partner-records';
 import { formatMerchantDate } from '../../app/format-merchant-date';
 import { attempt } from '../../lib/content-attempt';
@@ -59,7 +60,7 @@ function LeadDialog({ lead, countries, onClose }: {
     [t('platform.leads.partner'), lead.partnerName],
     [t('partner.lead.column.kind'), t(`partner.leads.kind.${lead.kind}`)],
     [t('partner.lead.contact'), [lead.firstName, lead.lastName].filter(Boolean).join(' ')],
-    [t('partner.lead.email'), lead.email ? <Link url={`mailto:${lead.email}`}>{lead.email}</Link> : null],
+    [t('partner.lead.email'), lead.email ? <Link url={mailto(lead.email)}>{lead.email}</Link> : null],
     [t('partner.profile.phone'), lead.phone],
     [t('createOrg.website'), lead.website],
     [t('createOrg.country'), [region, country].filter(Boolean).join(', ')],

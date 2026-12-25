@@ -13,6 +13,8 @@
  * Layer: domain (pure).
  */
 
+import { lineFinder } from './line-at';
+
 export interface CompatMap {
   /** `foreign filter name -> ours` */
   /**
@@ -158,7 +160,7 @@ export function findForeignNames(
 ): readonly CompatFinding[] {
   const findings: CompatFinding[] = [];
 
-  const lineAt = (index: number): number => source.slice(0, index).split('\n').length;
+  const lineAt = lineFinder(source);
 
   // slow-pattern: a theme file, read on a render thread that is stopped when it takes too long.
   for (const tag of source.matchAll(/\{[{%]([\s\S]*?)[%}]\}/g)) {

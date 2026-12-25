@@ -77,7 +77,7 @@ export interface RenderedNotification {
 }
 
 function checked(field: TemplateField, source: string, known: readonly string[]): void {
-  assertTemplateAllowed(field, source, known, engine.analyse(field, source));
+  assertTemplateAllowed(field, source, known, () => engine.analyse(field, source));
   const [problem] = engine.problemsIn(field, source, () => false);
   if (problem) throw new NotificationRefused(problem.key, field, problem.params);
 }
