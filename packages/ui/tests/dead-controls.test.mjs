@@ -105,11 +105,11 @@ test('every button the chrome draws can be pressed', () => {
   assert.deepEqual(dead, [], `a button with no handler is a control that cannot be used:\n${dead.join('\n')}`);
 });
 
-test('a navigation section heading is not a control', () => {
+test('a navigation section heading is a heading, and what is pressed in it says its state', () => {
   /**
-   * The heading names the rows beneath it. It was a `<button>` with a chevron
-   * and no handler — a promise of a disclosure this rail does not have, since
-   * nothing anywhere holds a collapsed/expanded state for a SECTION.
+   * The heading names the rows beneath it. It was once a `<button>` with a
+   * chevron and no handler. The store rail's now puts its rows away, so it
+   * holds a real button; the heading around it stays a heading either way.
    */
   for (const [file, src] of Object.entries(FRAMES)) {
     const prefix = file === 'AdminFrame.tsx' ? 'df' : 'dfp';
@@ -123,20 +123,15 @@ test('a navigation section heading is not a control', () => {
         );
       }
     }
-    assert.ok(
-      !new RegExp(`role\\s*=\\s*["']button["'][^>]*${title}`).test(src),
-      `${file} must not give the heading a button role either`,
-    );
-
     const headings = openingTags(src, 'h2').filter((tag) => tag.attrs.includes(title));
     assert.equal(headings.length, 1, `${file} draws the section heading as exactly one <h2>`);
   }
 
-  // And no chevron: the glyph is what promised the disclosure.
-  assert.ok(
-    !/chevron-right/.test(FRAMES['AdminFrame.tsx']),
-    'the rail draws no chevron, because there is nothing for one to disclose',
-  );
+  const toggles = openingTags(FRAMES['AdminFrame.tsx'], 'button').filter((tag) => tag.attrs.includes('df-nav__toggle'));
+  assert.equal(toggles.length, 1);
+  assert.match(toggles[0].attrs, /aria-expanded=/);
+  assert.match(toggles[0].attrs, /onClick=/);
+  assert.ok(!/chevron-right/.test(FRAMES['PartnerFrame.tsx']), 'a chevron there would promise what that rail has not');
 });
 
 test('a named section points at its heading, through one id', () => {

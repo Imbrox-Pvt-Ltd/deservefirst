@@ -46,6 +46,8 @@ export interface ModalProps {
    * One flag, because the two always belong together.
    */
   readonly destructive?: boolean;
+  /** It is typed in: a stray click beside it does not close it either. */
+  readonly holdsWork?: boolean;
   /** Room for pictures side by side. The default suits a question. */
   readonly size?: 'default' | 'large';
   readonly children?: ReactNode;
@@ -58,6 +60,7 @@ export function Modal({
   primaryAction,
   secondaryAction,
   destructive,
+  holdsWork,
   size = 'default',
   children,
 }: ModalProps) {
@@ -120,7 +123,7 @@ export function Modal({
       onClick={(event) => {
         // The backdrop is the dialog element itself; a click on the panel
         // stops at the panel. Never for a destructive confirmation.
-        if (destructive) return;
+        if (destructive || holdsWork) return;
         if (event.target === ref.current) onClose();
       }}
       className={`df-modal${size === 'large' ? ' df-modal--large' : ''}`}

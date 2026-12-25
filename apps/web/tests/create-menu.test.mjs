@@ -1,15 +1,13 @@
 /**
  * Web · tests/create-menu.test.mjs
- * The Add menu offers what exists, in the reader's language, and nothing else.
+ * What the search offers to create exists, in the reader's language, and nothing else.
  *
- * The reference admin pins a global create affordance above Settings; this one
- * did not have it, which was the last structural gap in the rail. The risk in
- * building it is not that it looks wrong — it is that a create menu is the
- * easiest place in a product to offer something that cannot be created, which
- * is the shape of B11-003 (a Policy entity declared and served by nothing) and
- * of the `Add app` row in this very footer that still navigates to `/`.
+ * The side navigation has no Add row, as the reference has none: a new record is
+ * made on its list, or found by typing in the search. A list of things to create
+ * is the easiest place in a product to offer something that cannot be created,
+ * which is the shape of B11-003 (a Policy entity declared and served by nothing).
  *
- * So what is pinned here is not the markup. It is that every row in the menu
+ * So what is pinned here is not the markup. It is that every one of them
  * resolves to a route that exists ON DISK, and says its words in both
  * catalogues. A screenshot cannot show either.
  * Layer: tests.
@@ -37,7 +35,7 @@ test('every creatable kind declares a key, a permission and a create path', () =
   }
 });
 
-test('every Add row says its words in both catalogues', () => {
+test('everything to create says its words in both catalogues', () => {
   for (const [kind, spec] of kinds) {
     assert.ok(Object.hasOwn(EN, spec.labelKey), `${kind}: ${spec.labelKey} absent from en`);
     assert.ok(Object.hasOwn(FR, spec.labelKey), `${kind}: ${spec.labelKey} absent from fr`);
@@ -49,14 +47,14 @@ test('every Add row says its words in both catalogues', () => {
  * 404s, and nothing else in the suite would notice — the path is built from the
  * URL grammar, so it is always a plausible-looking string.
  */
-test('every Add row resolves to a route that exists on disk', () => {
+test('everything to create resolves to a route that exists on disk', () => {
   for (const [kind, spec] of kinds) {
     const path = spec.newPath('any-handle');
     const route = path.replace('/store/any-handle/', '');
     const dir = join(webRoot, 'app', 'store', '[handle]', route);
     assert.ok(
       existsSync(join(dir, 'page.tsx')),
-      `${kind}: Add offers ${path}, but no page exists at app/store/[handle]/${route}`,
+      `${kind}: the search offers ${path}, but no page exists at app/store/[handle]/${route}`,
     );
   }
 });
@@ -90,7 +88,7 @@ test('every create permission is one the API actually declares', () => {
   for (const [kind, spec] of kinds) {
     assert.ok(
       declared.has(spec.permission),
-      `${kind}: no route declares "${spec.permission}" — the Add row would never appear for anyone`,
+      `${kind}: no route declares "${spec.permission}" — it would never be offered for anyone`,
     );
   }
 });

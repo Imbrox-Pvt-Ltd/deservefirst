@@ -16,6 +16,8 @@ import { AccessPausedNotice, type PausedSeatDto } from './AccessPausedNotice';
 import { VerifyEmailNotice } from './VerifyEmailNotice';
 
 interface Me {
+  readonly firstName?: string | null;
+  readonly lastName?: string | null;
   readonly email: string;
   readonly emailVerified: boolean;
   readonly accessToReview?: boolean;
@@ -24,6 +26,12 @@ interface Me {
 
 // An unreachable answer means no notice: these are reminders, not gates.
 const readMe = cache(() => apiFetch<Me>('/auth/me').then((answer) => answer.data, () => null));
+
+/** Who is signed in, for the foot of the settings. */
+export async function signedInPerson(): Promise<{ name: string; email: string } | null> {
+  const me = await readMe();
+  return me && { name: [me.firstName, me.lastName].filter(Boolean).join(' '), email: me.email };
+}
 
 /** Whether a store this person works in waits for its owner to let them back. */
 export const hasPausedAccess = async () => ((await readMe())?.accessPaused ?? []).length > 0;

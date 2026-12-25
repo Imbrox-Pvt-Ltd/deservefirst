@@ -5,11 +5,15 @@
  * The admin's frame: a dark side navigation and the page as a white sheet in it.
  *
  * There is no top bar. From its top the navigation holds the mark, the search,
- * the rows with the ones under the open section, and at its foot what the
- * person can create, Settings, their store and its alerts. It folds to a column
- * of icons, and the device remembers that. A phone gets the page alone, a bar
- * under it with Home, Search and the menu, and the store with its alerts at the
- * head of Home.
+ * the rows with the ones under the open section, and at its foot Settings, the
+ * store and its alerts. It folds to a column of icons, and the device remembers
+ * that. A phone gets the page alone, a bar under it with Home, Search and the
+ * menu, and the store with its alerts at the head of Home.
+ *
+ * In Settings the navigation is folded whatever the device remembers, and a
+ * second dark column stands beside it: the way back out, the list of sections
+ * and the person signed in. The list is the settings screen's own
+ * (`SettingsScreen`), because only that screen knows which sections there are.
  *
  * The chrome is drawn here once so no screen can drift from it. Everything on
  * the sheet is the kit's.
@@ -24,11 +28,10 @@ import { Icon, isIconName } from './icons';
 import { navSectionTitleId, railSections } from './rail-sections';
 import { SearchDialog, type SearchDialogProps } from './SearchDialog';
 import { SectionIcon } from './section-icon';
-import { StoreMenu, type FrameStore } from './StoreMenu';
+import { initialsOf, StoreMenu, type FrameStore } from './StoreMenu';
 import { StreamedContent } from './StreamedContent';
 import { WindowPlaceContext } from './window-title';
 import { CONTENT_ID, SkipLink } from './SkipLink';
-import { useMenu } from './use-menu';
 import { ToastHost } from '../kit/Toast';
 import { useTranslate } from '../i18n/provider';
 import type { NavSection } from '../navigation';
@@ -36,7 +39,7 @@ import type { NavSection } from '../navigation';
 export type AdminFrameStore = FrameStore;
 
 /**
- * One creatable record in the Add menu.
+ * One record somebody can create, found by typing in the search.
  *
  * The frame is handed a resolved list rather than reading one: what a store can
  * create is `apps/web`'s `CREATE_FORMS` table, and the kit cannot import from an
@@ -52,6 +55,14 @@ export interface AdminFrameCreateOption {
   readonly path: string;
 }
 
+/** Who is signed in, at the foot of the settings column. */
+export interface AdminFramePerson {
+  readonly name: string;
+  readonly email: string;
+  /** Their own account. */
+  readonly path: string;
+}
+
 export interface AdminFrameProps {
   readonly brandName: string;
   readonly sections: readonly NavSection[];
@@ -62,12 +73,8 @@ export interface AdminFrameProps {
   /** Where Settings goes. Absent draws no row: a shell without any has no such place. */
   readonly settingsPath?: string;
   readonly settingsSelected?: boolean;
-  /**
-   * What the Add row offers. Empty or absent renders no row at all — the
-   * reference pins Add above Settings, but a create menu with nothing in it is
-   * worse than no menu, and that is the one case where matching the reference
-   * layout would mean shipping a dead control.
-   */
+  readonly person?: AdminFramePerson;
+  /** What the search offers to create, beside the screens it finds. */
   readonly createOptions?: readonly AdminFrameCreateOption[];
   readonly pathname: string;
   /** Where the brand goes. The store's own root unless a shell has no store. */
@@ -91,6 +98,8 @@ export interface AdminFrameProps {
 
 /** Where this device remembers a folded navigation. */
 const FOLDED_KEY = 'df.rail.folded';
+/** And the headings whose rows are put away. */
+const CLOSED_KEY = 'df.rail.closed';
 
 export function AdminFrame({
   brandName,
@@ -99,6 +108,7 @@ export function AdminFrame({
   navNotice,
   settingsPath,
   settingsSelected = false,
+  person,
   createOptions = [],
   pathname,
   homePath,
@@ -115,13 +125,13 @@ export function AdminFrame({
   onSignOut,
   children,
 }: AdminFrameProps) {
-  const [addMenuOpen, setAddMenuOpen] = useState(false);
-  const addMenu = useMenu(addMenuOpen, () => setAddMenuOpen(false));
   // On a narrow screen the rail is a drawer; on a wide one this changes nothing.
   const [railOpen, setRailOpen] = useState(false);
   const railRef = useRef<HTMLElement>(null);
   const railButtonRef = useRef<HTMLButtonElement>(null);
-  const [folded, setFolded] = useState(false);
+  const [foldedByHand, setFolded] = useState(false);
+  const folded = foldedByHand || settingsSelected;
+  const [closed, setClosed] = useState<readonly string[]>([]);
   const [searching, setSearching] = useState(false);
   /** The name of the folded row under the pointer or the keyboard. */
   const [tip, setTip] = useState<{ readonly words: string; readonly top: number } | null>(null);
@@ -144,6 +154,7 @@ export function AdminFrame({
   useEffect(() => {
     try {
       if (localStorage.getItem(FOLDED_KEY) === '1') setFolded(true);
+      setClosed((localStorage.getItem(CLOSED_KEY) ?? '').split(' ').filter(Boolean));
     } catch {
       // A private window remembers nothing.
     }
@@ -153,6 +164,16 @@ export function AdminFrame({
     setTip(null);
     try {
       localStorage.setItem(FOLDED_KEY, next ? '1' : '0');
+    } catch {
+      // As above.
+    }
+  };
+
+  const toggle = (id: string) => {
+    const next = closed.includes(id) ? closed.filter((other) => other !== id) : [...closed, id];
+    setClosed(next);
+    try {
+      localStorage.setItem(CLOSED_KEY, next.join(' '));
     } catch {
       // As above.
     }
@@ -187,6 +208,13 @@ export function AdminFrame({
 
   const storeRoot = homePath ?? `/store/${store.handle}`;
 
+  /** The screen somebody opened Settings from is where its back arrow leads. */
+  const [before, setBefore] = useState<string | null>(null);
+  useEffect(() => {
+    if (!settingsSelected) setBefore(pathname);
+  }, [settingsSelected, pathname]);
+  const wayOut = before && (before === storeRoot || before.startsWith(`${storeRoot}/`)) ? before : storeRoot;
+
   const isWithin = useCallback(
     (path: string) => {
       const base = stripQuery(path);
@@ -219,14 +247,20 @@ export function AdminFrame({
   const sectionIcon = settingsSelected ? 'settings' : isIconName(here) ? here : null;
 
   const screens = useMemo(
-    () =>
-      sections.flatMap((section) =>
+    () => [
+      ...sections.flatMap((section) =>
         section.items
           .flatMap((item) => [item, ...(item.children ?? [])])
           .filter((item) => !item.unavailable)
           .map((item) => ({ id: `screen-${item.id}`, title: item.labelKey ? t(item.labelKey) : item.label, path: item.path })),
       ),
-    [sections, t],
+      ...createOptions.map((option) => ({
+        id: `create-${option.id}`,
+        title: option.labelKey ? t(option.labelKey) : option.label,
+        path: option.path,
+      })),
+    ],
+    [sections, createOptions, t],
   );
 
   /** Names a folded row beside it. The list scrolls and would cut off a name drawn inside it. */
@@ -253,7 +287,7 @@ export function AdminFrame({
     alerts ? <AlertsPanel alerts={alerts} below={below} onRead={onAlertsRead ?? (() => {})} onNavigate={onNavigate} /> : null;
 
   return (
-    <div className={folded ? 'df-shell df-shell--folded' : 'df-shell'}>
+    <div className={`df-shell${folded ? ' df-shell--folded' : ''}${settingsSelected ? ' df-shell--settings' : ''}`}>
       <SkipLink />
       <ToastHost />
       {searching ? (
@@ -287,14 +321,14 @@ export function AdminFrame({
               <span className="df-brand__mark" aria-hidden="true">
                 {brandName.slice(0, 1).toUpperCase()}
               </span>
-              <span className="df-brand__name">{brandName}</span>
+              <span className="df-visually-hidden">{brandName}</span>
             </a>
             <button
               type="button"
               className="df-nav__fold"
               aria-label={t(folded ? 'chrome.unfold' : 'chrome.fold')}
               title={t(folded ? 'chrome.unfold' : 'chrome.fold')}
-              onClick={() => fold(!folded)}
+              onClick={() => fold(!foldedByHand)}
             >
               <Icon name="sidebar" size={18} />
             </button>
@@ -311,7 +345,7 @@ export function AdminFrame({
             </button>
           </div>
           <button type="button" className="df-find-button" onClick={() => setSearching(true)}>
-            <Icon name="search" size={18} outline />
+            <Icon name="search" size={16} outline />
             <span className="df-find-button__words">{t('chrome.search')}</span>
             <kbd aria-hidden="true">⌘K</kbd>
           </button>
@@ -340,26 +374,23 @@ export function AdminFrame({
               >
                 {section.label ? (
                   /**
-                   * A heading, not a button (**B82-016**).
-                   *
-                   * This was `<button type="button">` carrying a chevron and no
-                   * `onClick`: focusable, announced as "Sales channels, button",
-                   * and inert on Enter and Space. The chevron promised a
-                   * disclosure, and there is none to promise — section collapse
-                   * does not exist anywhere in this rail. `open` is derived per
-                   * ITEM from the pathname, so there is no section state to
-                   * disclose; inventing one would mean deciding what happens
-                   * when the selected row sits inside a collapsed section, and
-                   * hiding the row that says where you are is the cue this rail
-                   * exists to give. That is a feature, not a fix.
-                   *
-                   * So the chevron goes and the element becomes what it always
-                   * was: the name of the group beneath it. `PartnerFrame` drew
-                   * the same heading as a non-control already — the two frames
-                   * disagreed, and this is the half that was lying.
+                   * The heading names the group, and the button in it puts the
+                   * group's rows away (**B82-016** is why both are said). The
+                   * row of where somebody is stays, and so does a folded
+                   * navigation's: there the heading is a line, not a control.
                    */
                   <h2 className="df-nav__title" id={navSectionTitleId(section.id)}>
-                    {words({ label: section.label, labelKey: section.labelKey })}
+                    {folded ? words({ label: section.label, labelKey: section.labelKey }) : (
+                      <button
+                        type="button"
+                        className="df-nav__toggle"
+                        aria-expanded={!closed.includes(section.id)}
+                        onClick={() => toggle(section.id)}
+                      >
+                        {words({ label: section.label, labelKey: section.labelKey })}
+                        <Icon name="chevron-right" size={14} />
+                      </button>
+                    )}
                   </h2>
                 ) : null}
 
@@ -373,6 +404,7 @@ export function AdminFrame({
                   const childActive = nearest !== null;
                   const open = isWithin(item.path) || childActive;
                   const selected = isSelected(item.path) && !childActive;
+                  if (section.label && !folded && !open && closed.includes(section.id)) return null;
 
                   return (
                     <div key={item.id}>
@@ -410,69 +442,11 @@ export function AdminFrame({
                     </div>
                   );
                 })}
-
-                {/**
-                  * There was an "Add" row pinned under the Apps heading here,
-                  * navigating to `/` (**B82-006**).
-                  *
-                  * `/` is the store picker — a real route, borrowed from the
-                  * "All stores" item in the store menu twenty lines up, which
-                  * is how the row passed for alive. What it offered was not:
-                  * there is no app store, no marketplace and no in-admin
-                  * install route in this install. An app is installed by the
-                  * app, through the OAuth consent screen at
-                  * `/store/{handle}/oauth/authorize`, which a merchant cannot
-                  * start from a rail. So the row named a capability that does
-                  * not exist and then took whoever pressed it out of their
-                  * store — R5, and the worse half of R5, because the
-                  * destination resolved and nothing 404'd to give it away.
-                  *
-                  * Removed rather than repointed. The nearest real surface is
-                  * Settings → Apps (`/store/{handle}/settings/apps`), which
-                  * lists what is installed and can remove it — it is already a
-                  * row in the settings rail, so nothing became unreachable,
-                  * and labelling a list-and-uninstall screen "Add" would have
-                  * swapped a dead control for a lying one.
-                  *
-                  * `nav.store.addApp` was an unused catalogue key and an exact
-                  * duplicate of `nav.store.add` in both locales. Deleted at
-                  * integration, once the catalogues were no longer another
-                  * pod's open file.
-                  */}
               </div>
             ))}
           </div>
 
           <div className="df-nav__footer">
-            {createOptions.length > 0 ? (
-              <div className="df-addmenu" ref={addMenu}>
-                <NavRow
-                  label={t('nav.store.add')}
-                  icon="add"
-                  open={addMenuOpen}
-                  menu
-                  onClick={() => setAddMenuOpen((open) => !open)}
-                />
-                {addMenuOpen ? (
-                    <div className="df-addmenu__list" role="menu">
-                      {createOptions.map((option) => (
-                        <button
-                          key={option.id}
-                          type="button"
-                          role="menuitem"
-                          className="df-addmenu__item"
-                          onClick={() => {
-                            setAddMenuOpen(false);
-                            onNavigate(option.path);
-                          }}
-                        >
-                          {option.labelKey ? t(option.labelKey) : option.label}
-                        </button>
-                      ))}
-                    </div>
-                ) : null}
-              </div>
-            ) : null}
             {settingsPath ? (
               <NavRow
                 // The last two rows of this rail are the frame's own rather than
@@ -493,6 +467,26 @@ export function AdminFrame({
           </div>
           {tip ? <span className="df-nav__tip" aria-hidden="true" style={{ insetBlockStart: tip.top }}>{tip.words}</span> : null}
         </nav>
+
+        {settingsSelected ? (
+          <div className="df-setcol">
+            <div className="df-setcol__head">
+              <a className="df-setcol__back" aria-label={t('chrome.leaveSettings')} {...appLink(wayOut, () => onNavigate(wayOut))}>
+                <Icon name="chevron-left" size={16} />
+              </a>
+              <span aria-hidden="true">{t('nav.store.settings')}</span>
+            </div>
+            {person ? (
+              <a className="df-setcol__person" {...appLink(person.path, () => onNavigate(person.path))}>
+                <span className="df-setcol__face" aria-hidden="true">{initialsOf(person.name || person.email)}</span>
+                <span className="df-setcol__who">
+                  <strong>{person.name || person.email}</strong>
+                  {person.name ? <small>{person.email}</small> : null}
+                </span>
+              </a>
+            ) : null}
+          </div>
+        ) : null}
 
         <main className="df-main" id={CONTENT_ID} tabIndex={-1}>
           {pathname === storeRoot ? (
@@ -541,7 +535,6 @@ function NavRow({
   open = false,
   child = false,
   unavailable = false,
-  menu = false,
   href,
   onClick,
 }: {
@@ -553,10 +546,7 @@ function NavRow({
   open?: boolean;
   child?: boolean;
   unavailable?: boolean;
-  /** Opens a menu rather than going anywhere; `open` says whether it is. */
-  menu?: boolean;
-  /** Where the row goes. Absent for the one row that acts instead. */
-  href?: string;
+  href: string;
   onClick: () => void;
 }) {
   const classes = [
@@ -579,7 +569,7 @@ function NavRow({
   const content = (
     <>
       {child ? null : (
-        <span className="df-navrow__icon">{isIconName(icon) ? <Icon name={icon} size={18} outline /> : null}</span>
+        <span className="df-navrow__icon">{isIconName(icon) ? <Icon name={icon} size={16} outline /> : null}</span>
       )}
       <span className="df-navrow__label">{label}</span>
       {count > 0 ? (
@@ -592,19 +582,10 @@ function NavRow({
     </>
   );
 
-  return href ? (
+  return (
     <a className={classes} aria-current={selected ? 'page' : undefined} {...appLink(href, onClick)}>
       {content}
     </a>
-  ) : (
-    <button
-      type="button"
-      className={classes}
-      onClick={onClick}
-      {...(menu ? { 'aria-haspopup': 'menu' as const, 'aria-expanded': open } : {})}
-    >
-      {content}
-    </button>
   );
 }
 

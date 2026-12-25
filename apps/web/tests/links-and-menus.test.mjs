@@ -1,6 +1,7 @@
 /**
  * Web · tests/links-and-menus.test.mjs
- * What leads somewhere is a link, and an open menu can be left.
+ * What leads somewhere is a link, an open menu can be left, and Settings has a
+ * frame of its own.
  *
  * The frame, the list and the settings rail here are the kit's own, drawn to
  * markup for the links and mounted for the menu.
@@ -142,6 +143,7 @@ const proto = Object.getPrototypeOf(document.createElement('div'));
 const under = (node) => node.childNodes.flatMap((child) => [child, ...under(child)]);
 const reactProps = (node) => node[Object.keys(node).find((key) => key.startsWith('__reactProps'))] ?? {};
 const matches = (node, selector) => {
+  if (/^\w+$/.test(selector)) return node.nodeName === selector.toUpperCase();
   const [, name, how, value] = /^\[([\w-]+)(\^?=)"(.+)"\]$/.exec(selector);
   const own = String(reactProps(node)[name] ?? '');
   return how === '=' ? own === value : own.startsWith(value);
@@ -151,33 +153,84 @@ Object.assign(proto, {
   querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; },
   contains(node) { return node === this || under(this).includes(node); },
   focus() { document.activeElement = this; },
+  showModal() { this.open = true; },
+  close() { this.open = false; },
+  select() {},
 });
 
 let unmount = async () => {};
 afterEach(() => unmount());
-const add = () =>
-  under(document.body).find((node) => reactProps(node)['aria-haspopup'] === 'menu' && node.textContent.includes('Add'));
-const openAdd = async () => {
+const className = (node) => String(reactProps(node).className ?? '');
+const storeButton = () => under(document.body).find((node) => className(node) === 'df-store');
+const openStores = async () => {
   unmount = await mount(frame());
-  await act(() => reactProps(add()).onClick());
-  assert.ok(text().includes('New page'));
+  await act(() => reactProps(storeButton()).onClick());
+  assert.ok(text().includes('All stores'));
 };
 
-test('Escape closes the Add menu and gives the focus back to its button', async () => {
-  await openAdd();
-  assert.equal(document.activeElement.textContent, 'New page', 'the menu took the focus');
+test('Escape closes the store menu and gives the focus back to its button', async () => {
+  await openStores();
+  assert.equal(reactProps(document.activeElement).role, 'menuitem', 'the menu took the focus');
   await act(() => document.emit('keydown', { key: 'Escape' }));
-  assert.ok(!text().includes('New page'));
-  assert.equal(document.activeElement, add());
+  assert.ok(!text().includes('All stores'));
+  assert.equal(document.activeElement, storeButton());
 });
 
-test('a press outside closes it, one inside does not, and nothing covers the page', async () => {
-  await openAdd();
-  assert.ok(!under(document.body).some((node) => String(reactProps(node).className).includes('addmenu__scrim')));
+test('a press outside closes it, and one inside does not', async () => {
+  await openStores();
   await act(() => document.emit('pointerdown', { target: document.activeElement }));
-  assert.ok(text().includes('New page'));
+  assert.ok(text().includes('All stores'));
   await act(() => document.emit('pointerdown', { target: document.body }));
-  assert.ok(!text().includes('New page'));
+  assert.ok(!text().includes('All stores'));
+});
+
+test('a heading puts its rows away, except the one somebody is on', async () => {
+  const items = ['one', 'two'].map((id) => ({ id, label: `Row ${id}`, path: `/store/shop/${id}` }));
+  const at = (pathname) => element(AdminFrame, {
+    ...frame().props, pathname, sections: [{ id: 'channels', label: 'Channels', items }],
+  });
+  unmount = await mount(at('/store/shop/two'));
+  const heading = () => under(document.body).find((node) => className(node) === 'df-nav__toggle');
+  assert.equal(reactProps(heading())['aria-expanded'], true);
+  await act(() => reactProps(heading()).onClick());
+  assert.equal(reactProps(heading())['aria-expanded'], false);
+  assert.ok(!text().includes('Row one'));
+  assert.ok(text().includes('Row two'), 'where they are stays in sight');
+  await act(() => reactProps(heading()).onClick());
+  assert.ok(text().includes('Row one'));
+});
+
+// --- Settings in the frame -----------------------------------------------------
+
+test('Settings folds the navigation and opens a column with a way out and the person', () => {
+  const person = { name: 'Ada Example', email: 'ada@shop.test', path: '/account' };
+  const inside = renderToStaticMarkup(element(AdminFrame, { ...frame().props, settingsSelected: true, pathname: '/store/shop/settings/general', person }));
+  assert.match(inside, /^<div class="df-shell df-shell--folded df-shell--settings">/);
+  const column = inside.slice(inside.indexOf('df-setcol'), inside.indexOf('<main'));
+  assert.deepEqual(hrefs(column), ['/store/shop', '/account']);
+  assert.match(column, /Ada Example.*ada@shop\.test/);
+  assert.ok(!renderToStaticMarkup(frame()).includes('df-setcol'));
+});
+
+test('General is headed by the store itself; a page inside a section leads back to that section', () => {
+  const draw = (more) => renderToStaticMarkup(element(SettingsScreen, {
+    activeSection: 'general', title: 'General', storeName: 'Shop', storeCount: 1, organizationName: 'Org',
+    sectionHref: (id) => `/settings/${id}`, listHref: '/settings', onNavigate() {}, onList() {}, ...more,
+  }));
+  assert.match(draw({ storeHeading: true }), /<h1 class="df-settings__title">Shop<\/h1>/);
+  assert.match(
+    draw({ title: 'Contact', parent: { title: 'General', href: '/settings/general', onGo() {} } }),
+    /<a (?=[^>]*class="df-settings__up")[^>]*href="\/settings\/general".*<h1 class="df-settings__title">Contact/,
+  );
+});
+
+test('what can be created is found in the search', async () => {
+  unmount = await mount(frame());
+  const at = (match) => under(document.body).find((node) => className(node).split(' ').includes(match) || node.nodeName === match);
+  await act(() => reactProps(at('df-find-button')).onClick());
+  const input = under(document.body).find((node) => node.nodeName === 'INPUT');
+  await act(() => reactProps(input).onChange({ target: { value: 'new pa' }, currentTarget: { value: 'new pa' } }));
+  assert.ok(text().includes('New page'), text());
 });
 
 test('of two rows one inside the other, only the nearer is current', async () => {

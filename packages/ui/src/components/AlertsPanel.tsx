@@ -76,7 +76,7 @@ export function AlertsPanel({ alerts, below = false, onRead, onNavigate }: {
         aria-expanded={open}
         onClick={() => setOpen((now) => !now)}
       >
-        <Icon name="bell" size={18} outline />
+        <Icon name="bell" size={16} outline />
         {unread.length > 0 ? <span className="df-bell__count" aria-hidden="true">{unread.length > 9 ? '9+' : unread.length}</span> : null}
       </button>
 
