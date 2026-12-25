@@ -21,7 +21,7 @@ const open = async (rights, more = {}) => {
   leave = await mount(element(MetaobjectEntryForm, { ...props, definition, rights, entry: { ...entry, ...more } }));
   return {
     actions: [...one('Page').secondaryActions, ...one('Page').moreActions].map(({ content }) => content),
-    shows: !all('Button', ({ children }) => /^cms\.schedule\.(set|edit)$/.test(children))[0].disabled,
+    shows: !all('Button', ({ accessibilityLabel }) => /^cms\.schedule\.(set|edit)$/.test(accessibilityLabel))[0].disabled,
     types: all('TextField', ({ label }) => /Name/.test(label)).every(({ disabled }) => !disabled),
     told: all('Banner', ({ title }) => title === 'cms.readOnly.title').length === 1,
   };

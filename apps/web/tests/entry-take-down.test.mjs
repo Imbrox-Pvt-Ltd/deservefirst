@@ -31,7 +31,8 @@ const writes = () => asked.filter(({ method }) => method === 'PATCH');
 test('an entry a post shows is a draft again only after the post is named', async () => {
   await open([post]);
   assert.equal(writes().length, 0);
-  assert.equal(all('Link', (link) => link.children === 'A post').length, 2);
+  assert.equal(all('Link', (link) => link.children === 'A post').length, 1, 'in the question');
+  assert.equal(all('SettingsRow', ({ name }) => name === 'A post').length, 1, 'under References');
   await act(() => dialog()[0].primaryAction.onAction());
   assert.deepEqual(writes()[0].body, { version: 3, status: 'draft' });
 });

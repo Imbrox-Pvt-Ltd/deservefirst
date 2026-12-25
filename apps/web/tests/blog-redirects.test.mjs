@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-import { act, all, api, asked, element, mount, one, source } from './mount.mjs';
+import { act, all, api, asked, called, element, mount, one, source } from './mount.mjs';
 
 const seo = { title: null, description: null, canonicalUrl: null, noIndex: false, noFollow: false };
 const blog = { id: 'b1', version: 1, title: 'News', handle: 'news', commentPolicy: 'disabled', templateSuffix: null, seo };
@@ -22,7 +22,7 @@ const answer = ({ method, body }) => (method === 'PATCH' ? { ...blog, ...body, v
 
 const moveTo = async (handle) => {
   if (all('TextField').every(({ label }) => label !== 'page.field.handle')) {
-    await act(() => one('Button', ({ children }) => children === 'cms.listing.edit').onClick());
+    await act(() => one('Button', called('cms.listing.edit')).onClick());
   }
   await act(() => one('TextField', ({ label }) => label === 'page.field.handle').onChange(handle));
 };

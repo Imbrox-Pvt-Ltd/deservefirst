@@ -18,7 +18,7 @@ import { useMemo, useState, useTransition } from 'react';
 
 import { entryPath, entryTranslationKey, publishesPages, storePaths } from '@deservefirst/contracts';
 import {
-  Badge, Banner, BlockStack, Box, Card, Layout, Modal, Page, Text, TextField, toast, useTranslate,
+  Banner, BlockStack, Card, Menu, Modal, Page, Text, TextField, toast, useTranslate,
 } from '@deservefirst/ui';
 
 import {
@@ -48,9 +48,10 @@ import { TemplateCard } from './content/TemplateCard';
 import { useAfterSave } from './content/use-after-save';
 import { contentWasEdited } from './content/use-fresh-list';
 import { VersionsCard } from './content/VersionsCard';
-import { EntryStatusCard, entryStatusOf } from './content-types/EntryStatusCard';
-import { FieldInput } from './custom-fields/FieldInput';
-import { UsageList } from './FileParts';
+import { EntryFieldRow } from './content-types/EntryFieldRow';
+import { EntryStatusCard } from './content-types/EntryStatusCard';
+import { CopyIcon } from './CopyLink';
+import { UsageList, UsageRows } from './FileParts';
 import { DraftOffersPlace, useDeviceDraft } from './platform/DeviceDraft';
 import { useLeave } from './platform/UnsavedGuard';
 import { useStoreTime } from './StoreTime';
@@ -146,6 +147,8 @@ export function MetaobjectEntryForm({
   /** Something put back is shown without its name until the API has said it. */
   const [unnamed, setUnnamed] = useState(false);
   const [redirect, setRedirect] = useState(true);
+  /** Counts what closes the opened fields: a save, a discard, a restore. */
+  const [round, setRound] = useState(0);
   const [hiding, setHiding] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -241,6 +244,7 @@ export function MetaobjectEntryForm({
       const saved = formOf(result.data, form.listing, clock.timeZone);
       setRefusal(null);
       setKept([]);
+      setRound((n) => n + 1);
       setRedirect(true);
       setBase(saved);
       setForm(saved);
@@ -273,6 +277,7 @@ export function MetaobjectEntryForm({
 
   const discard = () => {
     setForm(base);
+    setRound((n) => n + 1);
     setRefusal(null);
     setRedirect(true);
   };
@@ -296,6 +301,7 @@ export function MetaobjectEntryForm({
         setRecord(result.data);
         setRefusal(null);
         setKept(result.data.fieldsKept);
+        setRound((n) => n + 1);
         setBase(saved);
         setForm(saved);
         contentWasEdited();
@@ -305,41 +311,129 @@ export function MetaobjectEntryForm({
       }),
     );
 
+  const words = {
+    yes: t('customField.yes'), no: t('customField.no'), missing: t('customField.entry.gone'),
+    moment: (iso: string) => moment(iso, { withTime: true }),
+  };
   const linesOf = (version: SavedRevision) =>
     fieldLines(
       { ...names, definitions: definition.fields.map((field) => ({ ...field, namespace: 'values' })) },
       Object.fromEntries(Object.entries(version.fields ?? {}).map(([key, value]) => [`values.${key}`, value])),
-      { yes: t('customField.yes'), no: t('customField.no'), missing: t('customField.entry.gone'),
-        moment: (iso) => moment(iso, { withTime: true }) },
+      words,
     );
+  /** What one field holds now, in a line of words. */
+  const sayValue = (field: MetaobjectDefinitionDto['fields'][number]): string => {
+    const value = form.values[field.key];
+    if (field.type === 'rich_text' && typeof value === 'string') return plainText(value) || t('entryEditor.field.formatted');
+    const [line = ''] = fieldLines(
+      { ...names, definitions: [{ ...field, namespace: 'values' }] }, { [`values.${field.key}`]: value }, words,
+    );
+    return line.slice(field.name.length + 2);
+  };
 
   const translated = (name: string) => definition.fields.find(({ key }) => entryTranslationKey(key) === name);
   const link = after.shown.previewUrl;
-  const previewPath = record && `${storePaths.metaobjectEntry(handle, definition.id, record.id)}/preview`;
+  /** Where the entry can be looked at: on the store, or as it was last saved. */
+  const look = !record || pages === null
+    ? undefined
+    : link
+      ? { content: t('cms.view'), url: link }
+      : { content: t(dirty ? 'cms.preview.saved' : 'cms.preview'), url: `${storePaths.metaobjectEntry(handle, definition.id, record.id)}/preview` };
 
   return (
     <Page
       title={record ? record.displayName : t('page.newOfType', { name: definition.name.toLowerCase() })}
-      titleMetadata={
-        record ? <Badge tone={live ? 'success' : 'info'}>{t(`metaobject.status.${entryStatusOf(base.visibility)}`)}</Badge> : undefined
-      }
-      backAction={{ content: definition.name, url: storePaths.metaobjectEntries(handle, definition.id) }}
-      secondaryActions={
-        record && pages !== null
-          ? [link
-              ? { content: t('page.viewOnStore'), url: link, external: true }
-              : { content: t(dirty ? 'cms.preview.saved' : 'cms.preview'), url: previewPath!, external: true }]
+      subtitle={record && usedIn && usedIn.length > 0 ? t(usedIn.length === 1 ? 'entryEditor.references.one' : 'entryEditor.references.many', { count: usedIn.length }) : undefined}
+      backAction={{
+        content: t('entryEditor.entries'),
+        url: storePaths.metaobjectEntries(handle, definition.id),
+        above: { content: t('nav.store.metaobjects'), url: storePaths.metaobjects(handle) },
+      }}
+      secondaryActions={[
+        ...(look ? [{ ...look, external: true }] : []),
+        // Copying changes nothing readers see, so it is offered whatever this one is.
+        ...(record && rights.manage ? [{ content: t('page.duplicate'), onAction: duplicate, disabled: pending }] : []),
+      ]}
+      moreActions={
+        record && may.manage
+          ? [{ content: t('metaobject.entry.delete'), icon: 'delete', destructive: true, onAction: () => setDeleting(true), disabled: pending }]
           : []
       }
-      moreActions={[
-        // Copying changes nothing readers see, so it is offered whatever this one is.
-        ...(record && rights.manage
-          ? [{ content: t('page.duplicate'), icon: 'duplicate' as const, onAction: duplicate, disabled: pending }]
-          : []),
-        ...(record && may.manage
-          ? [{ content: t('metaobject.entry.delete'), icon: 'delete' as const, destructive: true, onAction: () => setDeleting(true), disabled: pending }]
-          : []),
-      ]}
+      aside={(
+        <BlockStack gap="400">
+          <Card
+            title={definition.name}
+            actions={(
+              <Menu
+                label={t('entryEditor.type.more', { name: definition.name })}
+                icon="more"
+                iconOnly
+                variant="tertiary"
+                align="end"
+                items={[
+                  { content: t('entryEditor.type.open'), url: storePaths.metaobject(handle, definition.id) },
+                  { content: t('entryEditor.type.entries'), url: storePaths.metaobjectEntries(handle, definition.id) },
+                ]}
+              />
+            )}
+          >
+            {definition.description ? <Text as="p" tone="subdued" variant="bodySm">{definition.description}</Text> : null}
+          </Card>
+          <EntryStatusCard
+            settings={settings}
+            value={form.visibility}
+            onChange={(visibility) => set({ visibility })}
+            clock={clock}
+            disabled={locked || !may.publish}
+            error={errorFor('visibility')}
+          />
+
+          {pages === null ? null : (
+            <TemplateCard
+              value={form.templateSuffix}
+              onChange={(templateSuffix) => set({ templateSuffix })}
+              options={templates}
+              of="entry"
+              preview={look}
+              disabled={locked}
+              error={errorFor('templateSuffix')}
+            />
+          )}
+
+          {pages === null ? (
+            <Card
+              title={t('article.field.handle')}
+              actions={<CopyIcon value={form.handle} label={t('entryEditor.handle.copy')} />}
+            >
+              <TextField
+                label={t('article.field.handle')}
+                labelHidden
+                value={form.handle}
+                autoComplete="off"
+                disabled={locked}
+                onChange={(next) => set({ handle: next.replace(/\s+/g, '-') })}
+                helpText={t('entryEditor.handle.help')}
+                error={errorFor('handle')}
+              />
+            </Card>
+          ) : null}
+
+          {record ? (
+            <VersionsCard
+              missing={after.missing.includes('revisions')}
+              read={() => readAfterSave('metaobjects', record.id, false)}
+              onRead={after.take}
+              current={{ fields: base.values }}
+              versions={after.shown.revisions ?? []}
+              note={t('entryEditor.versions.note')}
+              clock={clock}
+              pending={pending}
+              onRestore={may.manage ? restore : undefined}
+              fieldLines={linesOf}
+            />
+          ) : null}
+        </BlockStack>
+      )}
     >
       <SaveFrame
         dirty={dirty}
@@ -357,157 +451,105 @@ export function MetaobjectEntryForm({
       >
         {offer}
         <DraftOffersPlace />
-        <Layout>
-          <Layout.Section>
-            <BlockStack gap="400">
-              {kept.length > 0 ? (
-                <Banner tone="warning" title={t('customField.kept.title')}>
-                  <Text as="p">{t('customField.kept.body', { fields: kept.join(', ') })}</Text>
-                </Banner>
-              ) : null}
-              <Card>
-                <BlockStack gap="400">
-                  {definition.fields.map((field) => (
-                    <FieldInput
-                      key={field.key}
-                      handle={handle}
-                      field={{
-                        ...field,
-                        name: field.required ? t('field.required', { label: field.name }) : field.name,
-                        contentTypeId: field.contentTypeId ?? null,
-                      }}
-                      value={form.values[field.key]}
-                      entries={entryNames}
-                      files={fileNames}
-                      disabled={locked}
-                      error={errorFor(`values.${field.key}`)}
-                      onPicked={({ entry: chosen, file }) =>
-                        setNames((current) => ({
-                          ...current,
-                          entries: chosen ? [...current.entries, chosen] : current.entries,
-                          files: file ? [...current.files, file] : current.files,
-                        }))
-                      }
-                      onChange={(value) =>
-                        setForm((current) => ({ ...current, values: withField(current.values, field.key, value) }))
-                      }
-                    />
-                  ))}
-                </BlockStack>
-              </Card>
-
-              {pages === null ? (
-                <Card>
-                  <TextField
-                    label={t('article.field.handle')}
-                    value={form.handle}
-                    autoComplete="off"
-                    disabled={locked}
-                    onChange={(next) => set({ handle: next.replace(/\s+/g, '-') })}
-                    helpText={t('entryEditor.handle.help')}
-                    error={errorFor('handle')}
-                  />
-                </Card>
-              ) : !listing.known ? (
-                <UnreadPart title={t('page.seo.title')} kept={held} read={() => readListing('metaobjects', record!.id)} onRead={listing.take} />
-              ) : (
-                <SearchListingCard
-                  value={form.listing}
-                  onChange={(listing) => set({ listing })}
-                  address={form.handle}
-                  onAddress={(next) => set({ handle: next })}
-                  savedAddress={record ? base.handle : ''}
-                  wasLive={live}
-                  path={pages}
-                  fallbackTitle={title}
-                  fallbackDescription={wordsOf(settings.seoDescriptionKey)}
-                  descriptionAdvice={DESCRIPTION_ADVICE}
-                  redirects={[{ labelKey: 'cms.redirect.one', checked: redirect, onChange: setRedirect }]}
+        <BlockStack gap="400">
+          {kept.length > 0 ? (
+            <Banner tone="warning" title={t('customField.kept.title')}>
+              <Text as="p">{t('customField.kept.body', { fields: kept.join(', ') })}</Text>
+            </Banner>
+          ) : null}
+          <Card>
+            <div className="df-record">
+              {definition.fields.map((field) => (
+                <EntryFieldRow
+                  key={field.key}
+                  handle={handle}
+                  name={field.name}
+                  required={field.required}
+                  said={sayValue(field)}
+                  startsOpen={record === undefined}
+                  round={round}
+                  field={{
+                    ...field,
+                    name: field.required ? t('field.required', { label: field.name }) : field.name,
+                    contentTypeId: field.contentTypeId ?? null,
+                  }}
+                  value={form.values[field.key]}
+                  entries={entryNames}
+                  files={fileNames}
                   disabled={locked}
-                  readOnly={!may.manage}
-                  errorFor={errorFor}
-                />
-              )}
-
-              {record && translations && (translations.locale === null || translations.entries.length > 0) ? (
-                <TranslationsEditorPanel
-                  translations={translations}
-                  emptyKey="entryEditor.translations.none"
-                  readOnly={!may.manage}
-                  changedOnly
-                  keep={`entry:${record.id}`}
-                  revision={record.version}
-                  labelFor={(name) => translated(name)?.name ?? t('article.field.handle')}
-                  kindOf={(name) => KIND_OF_INPUT[translated(name)?.type ?? ''] ?? 'line'}
-                  read={(locale) => attempt(() => readTranslations('metaobjects', record.id, locale))}
-                  save={(locale, values, revisions) =>
-                    attempt(() => saveLongText(handle, 'translations', 'metaobjects', record.id, locale, values, revisions))
+                  error={errorFor(`values.${field.key}`)}
+                  onPicked={({ entry: chosen, file }) =>
+                    setNames((current) => ({
+                      ...current,
+                      entries: chosen ? [...current.entries, chosen] : current.entries,
+                      files: file ? [...current.files, file] : current.files,
+                    }))
+                  }
+                  onChange={(value) =>
+                    setForm((current) => ({ ...current, values: withField(current.values, field.key, value) }))
                   }
                 />
-              ) : unread.includes('translations') && record ? (
-                <UnreadPart
-                  title={t('product.translations.title')}
-                  keep={`entry:${record.id}`}
-                  read={() => readTranslations('metaobjects', record.id)}
-                  onRead={setTranslations}
-                />
-              ) : null}
-            </BlockStack>
-          </Layout.Section>
+              ))}
+            </div>
+          </Card>
 
-          <Layout.Section variant="oneThird">
-            <BlockStack gap="400">
-              <EntryStatusCard
-                settings={settings}
-                value={form.visibility}
-                onChange={(visibility) => set({ visibility })}
-                clock={clock}
-                disabled={locked || !may.publish}
-                error={errorFor('visibility')}
-              />
-
-              {pages === null ? null : (
-                <TemplateCard
-                  value={form.templateSuffix}
-                  onChange={(templateSuffix) => set({ templateSuffix })}
-                  options={templates}
-                  disabled={locked}
-                  error={errorFor('templateSuffix')}
-                />
+          {record ? (
+            <Card title={t('entryEditor.references')}>
+              {usedIn === null ? (
+                <Text as="p">{t('metaobject.used.unread')}</Text>
+              ) : usedIn.length === 0 ? (
+                <Text as="p">{t('files.used.nowhere')}</Text>
+              ) : (
+                <UsageRows handle={handle} usedIn={usedIn} />
               )}
+            </Card>
+          ) : null}
 
-              {record ? (
-                <Card title={t('files.used.title')}>
-                  <BlockStack gap="200">
-                    {usedIn === null ? (
-                      <Text as="p">{t('metaobject.used.unread')}</Text>
-                    ) : usedIn.length === 0 ? (
-                      <Text as="p">{t('files.used.nowhere')}</Text>
-                    ) : (
-                      <UsageList handle={handle} usedIn={usedIn} />
-                    )}
-                  </BlockStack>
-                </Card>
-              ) : null}
+          {pages === null ? null : !listing.known ? (
+            <UnreadPart title={t('page.seo.title')} kept={held} read={() => readListing('metaobjects', record!.id)} onRead={listing.take} />
+          ) : (
+            <SearchListingCard
+              value={form.listing}
+              onChange={(listing) => set({ listing })}
+              address={form.handle}
+              onAddress={(next) => set({ handle: next })}
+              savedAddress={record ? base.handle : ''}
+              wasLive={live}
+              path={pages}
+              fallbackTitle={title}
+              fallbackDescription={wordsOf(settings.seoDescriptionKey)}
+              descriptionAdvice={DESCRIPTION_ADVICE}
+              redirects={[{ labelKey: 'cms.redirect.one', checked: redirect, onChange: setRedirect }]}
+              disabled={locked}
+              readOnly={!may.manage}
+              errorFor={errorFor}
+            />
+          )}
 
-              {record ? (
-                <VersionsCard
-                  missing={after.missing.includes('revisions')}
-                  read={() => readAfterSave('metaobjects', record.id, false)}
-                  onRead={after.take}
-                  current={{ fields: base.values }}
-                  versions={after.shown.revisions ?? []}
-                  note={t('entryEditor.versions.note')}
-                  clock={clock}
-                  pending={pending}
-                  onRestore={may.manage ? restore : undefined}
-                  fieldLines={linesOf}
-                />
-              ) : null}
-            </BlockStack>
-          </Layout.Section>
-        </Layout>
-        <Box paddingBlockStart="400" />
+          {record && translations && (translations.locale === null || translations.entries.length > 0) ? (
+            <TranslationsEditorPanel
+              translations={translations}
+              emptyKey="entryEditor.translations.none"
+              readOnly={!may.manage}
+              changedOnly
+              keep={`entry:${record.id}`}
+              revision={record.version}
+              labelFor={(name) => translated(name)?.name ?? t('article.field.handle')}
+              kindOf={(name) => KIND_OF_INPUT[translated(name)?.type ?? ''] ?? 'line'}
+              read={(locale) => attempt(() => readTranslations('metaobjects', record.id, locale))}
+              save={(locale, values, revisions) =>
+                attempt(() => saveLongText(handle, 'translations', 'metaobjects', record.id, locale, values, revisions))
+              }
+            />
+          ) : unread.includes('translations') && record ? (
+            <UnreadPart
+              title={t('product.translations.title')}
+              keep={`entry:${record.id}`}
+              read={() => readTranslations('metaobjects', record.id)}
+              onRead={setTranslations}
+            />
+          ) : null}
+        </BlockStack>
       </SaveFrame>
 
       <Modal

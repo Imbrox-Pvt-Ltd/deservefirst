@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 
 import { device } from './device.mjs';
-import { act, all, api, asked, element, mount, one, source, text } from './mount.mjs';
+import { act, all, api, asked, called, element, given, mount, one, source, text } from './mount.mjs';
 
 const { MenuEditor } = source('components/MenuEditor.tsx');
 const { DraftsOf } = source('components/platform/DeviceDraft.tsx');
@@ -33,9 +33,9 @@ const open = async (menu = MENU, rest = {}) => {
 };
 const crash = async () => { await here.crash(leave); leave = null; };
 const field = (label) => one('TextField', (props) => props.label === label);
-const button = (words) => all('Button', (props) => props.children === words);
+const button = (words) => all('Button', called(words));
 const add = async (title) => {
-  await act(() => button('menu.item.add')[0].onClick());
+  await act(() => given((props) => props.className === 'df-menutree__add').onClick());
   await act(() => field('menu.field.label').onChange(title));
   await act(() => field('menu.field.link').onChange('https://example.com/contact'));
   await act(() => one('Modal', (props) => props.open && props.title === 'menu.item.add').primaryAction.onAction());
