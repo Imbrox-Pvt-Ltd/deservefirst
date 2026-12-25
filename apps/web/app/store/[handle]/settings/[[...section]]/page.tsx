@@ -51,6 +51,7 @@ import type { PolicyDto } from '../../../../../components/PolicySettings';
 import { policySlug } from '../../../../../lib/policy-slug';
 import type { LocationSettingsDto } from '../../../../../components/LocationSettings';
 import type { StaffMemberDto } from '../../../../../components/StaffSettings';
+import { readSecurityView, type SecurityView } from '../../../../../lib/organization-security';
 import { roleAt, usersPath, type RolesOverview } from '../../../../../lib/roles';
 import { peopleOf, type StaffOverviewDto } from '../../../../../lib/staff-access';
 import type {
@@ -71,10 +72,12 @@ const CHANGING = [
 ] as const;
 
 const USERS = 'organization-account';
+/** The addresses the organization lets in. Its records are read with it. */
+const NETWORK = 'network-policies';
 /** The one page inside General. */
 const CONTACT = 'store-contact-details';
 /** The sections with pages of their own inside; the others are one screen each. */
-const WITH_PAGES = new Set([USERS, 'general', 'domains', 'legal']);
+const WITH_PAGES = new Set([USERS, 'general', 'domains', 'legal', NETWORK]);
 const screenKey = (section: readonly string[] = []): string =>
   WITH_PAGES.has(section[0] ?? '') ? section.join('/') : (section[0] ?? 'general');
 /** Whose record the second part of the address names: a person, a domain or a policy. */
@@ -87,8 +90,9 @@ const goesOn = (id: string, [first, ...rest]: readonly string[]): boolean =>
   id === 'custom_data' ||
   (id === 'general' && first === CONTACT && rest.length === 0) ||
   (id === USERS && first === 'roles') ||
-  // Security is a page of the reference's we do not have, and nobody's name.
-  (WITH_RECORDS.has(id) && rest.length === 0 && first !== 'security');
+  (id === USERS && first === 'security' && (rest.length === 0 || (rest.length === 1 && rest[0] === 'activity'))) ||
+  (id === NETWORK && rest.length === 0) ||
+  (WITH_RECORDS.has(id) && rest.length === 0);
 
 export default adminScreen('/store/:handle/settings/*section', keepOpen(async function SettingsPage({
   params,
@@ -153,9 +157,12 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
   const access = await readModuleAccess().catch(orNone(null));
   const available = availableModuleIds(access ?? []);
   const closed = closedSettings(session.permissions);
+  /** The pages about security, which ask for less than the lists around them. */
+  const securityPart = active === NETWORK ? NETWORK : active === USERS && section?.[1] === 'security' ? 'security' : null;
+  const opened = securityPart === 'security' ? `${USERS}/security` : active;
   // An address of a section this person cannot use leads to one they can. The
   // session has said so, whatever else got no answer (F19).
-  if (closed.includes(active)) {
+  if (closed.includes(opened)) {
     redirect(settingsEntry(handle, session.permissions, available) ?? storePaths.root(handle));
   }
   let contributed: SettingDto[] = [];
@@ -188,7 +195,7 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
     redirect(organizationPaths.details(organizationId));
   }
   const hiddenSections = [...closed, ...hiddenSettingsSections(contributed, available, organizationId)];
-  if (!isSettingsSection(active, hiddenSections)) {
+  if (!isSettingsSection(opened, hiddenSections)) {
     // "It is not there" was not said, so nobody is sent away from it. A module
     // that is switched off was said, by the list of modules.
     const modules = SETTINGS_NAV.find((row) => row.id === active)?.modules;
@@ -222,12 +229,29 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
     }
   }
 
+  const places = organizationId === null ? null : {
+    organizationId, security: settingsPaths.security(handle), policies: settingsPaths.networkPolicies(handle),
+  };
+  let securityView: SecurityView | undefined;
+  if (securityPart && places) {
+    const rest = section?.slice(securityPart === 'security' ? 2 : 1) ?? [];
+    try {
+      securityView = await readSecurityView(securityPart, rest, async (path) => (await apiFetch<never>(path)).data);
+    } catch (error) {
+      if (!isNoAnswer(error)) throw error;
+      return unread(error);
+    }
+    // Gone, or never there: the list is where to look.
+    if (!securityView) redirect(places.policies);
+  }
+
+  const people = active === USERS && securityPart === null;
   // Same reasoning as the webhook reads: fetched only for the section that
   // shows them, so eighteen other sections do not pay for it.
   let partnerAccess: PartnerAccessDto[] = [];
   let staff: StaffMemberDto[] = [];
   let staffOverview: StaffOverviewDto | null = null;
-  if (active === 'organization-account') {
+  if (people) {
     // A 403 is an answer: this person may read names and change nothing.
     staffOverview = await apiFetch<StaffOverviewDto>('/auth/organization/users')
       .then(({ data }) => data)
@@ -236,7 +260,7 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
         throw error;
       });
   }
-  if (active === 'organization-account' && !staffOverview && !listUnanswered) {
+  if (people && !staffOverview && !listUnanswered) {
     try {
       staff = (await apiFetch<StaffMemberDto[]>('/auth/staff')).data;
     } catch (error) {
@@ -246,8 +270,8 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
 
   /** The roles, for somebody who may read the organisation's people; a refusal leaves them out. */
   let roles: RolesOverview | null = null;
-  const inRoles = active === USERS && section?.[1] === 'roles' && section.length > 2;
-  if (active === 'organization-account' && session.permissions.includes('organization.users.read')) {
+  const inRoles = people && section?.[1] === 'roles' && section.length > 2;
+  if (people && session.permissions.includes('organization.users.read')) {
     roles = await apiFetch<RolesOverview>('/auth/organization/roles').then(({ data }) => data, orNoList(null));
   }
   const roleView = inRoles && roles ? roleAt(section?.slice(2) ?? [], roles.roles) : undefined;
@@ -257,7 +281,7 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
     redirect(usersPath(handle));
   }
 
-  if (active === 'organization-account') {
+  if (people) {
     try {
       partnerAccess = (await apiFetch<PartnerAccessDto[]>('/auth/partner-access')).data;
     } catch (error) {
@@ -366,7 +390,7 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
   ]);
 
   const named = section?.[1];
-  const recordId = named && WITH_RECORDS.has(active) && !(active === USERS && ['new', 'roles'].includes(named)) ? named : null;
+  const recordId = named && WITH_RECORDS.has(active) && !(active === USERS && ['new', 'roles', 'security'].includes(named)) ? named : null;
   if (recordId && !listUnanswered && !parts.unread.length) {
     const there =
       active === 'domains' ? domains.some(({ id }) => id === recordId)
@@ -414,6 +438,7 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
       canManageRoles={canManageRoles}
       contactDetails={section?.[0] === 'general' && section[1] === CONTACT}
       recordId={recordId}
+      security={securityView && places ? { view: securityView, places } : undefined}
       listFirst={!section?.length}
       viewerId={session.userId}
       locale={session.locale ?? 'en'}

@@ -30,6 +30,14 @@ export interface StoreSummary {
  * obviously a stub and became a lie the moment there was a real tenant: it
  * would have shown every operator the same two stores regardless of membership.
  */
+/** The store a session is in and is not let into, by a rule of its organization. */
+export interface RefusedStore {
+  readonly storeId: string;
+  /** Catalogue key, with its values. */
+  readonly reason: string;
+  readonly params?: Readonly<Record<string, string>>;
+}
+
 export interface SessionSummary {
   readonly userId: string;
   readonly storeId: string | null;
@@ -37,6 +45,8 @@ export interface SessionSummary {
   /** The admin's language for this person — drives the translation chain. */
   readonly locale?: string;
   readonly stores: readonly StoreSummary[];
+  /** Set: `storeId` is null then, and the permissions are not those of a store. */
+  readonly refused?: RefusedStore | null;
 }
 
 /**

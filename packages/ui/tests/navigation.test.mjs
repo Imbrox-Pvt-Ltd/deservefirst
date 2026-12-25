@@ -155,13 +155,15 @@ test('the declared order and the rendered order are the same order', () => {
  * product puts them — the organisation before the store inside it. Same rule as
  * above: a literal here, never a derivation.
  */
-test('the settings rail is these twenty-one rows, in this order', () => {
+test('the settings rail is these twenty-three rows, in this order', () => {
   const rail = [...SETTINGS_ORG_NAV, ...SETTINGS_NAV];
 
-  assert.equal(rail.length, 21);
+  assert.equal(rail.length, 23);
   assert.deepEqual(rowsOf(rail), [
     ['organization-details', 'Organization'],
     ['organization-account', 'Users'],
+    ['organization-account/security', 'Security'],
+    ['network-policies', 'Network policies'],
     ['general', 'General'],
     ['plan', 'Plan'],
     ['billing', 'Billing'],

@@ -27,6 +27,8 @@ export interface PlatformStoreDetailDto extends PlatformStoreDto {
   readonly owner: { readonly id: string; readonly email: string; readonly name: string } | null;
   readonly domains: readonly { readonly host: string; readonly role: string; readonly status: string }[];
   readonly plan: string | null;
+  /** Its organization has a security rule on, which can be lifted for it. */
+  readonly organizationRules: boolean;
   readonly modules: readonly {
     readonly moduleId: string;
     readonly label: string;

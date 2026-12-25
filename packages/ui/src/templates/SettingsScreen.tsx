@@ -167,7 +167,9 @@ export function SettingsList({
    */
   const words = (row: SettingsNavRow) => (row.labelKey ? t(row.labelKey) : row.label);
   const matches = (label: string) => term === '' || label.toLowerCase().includes(term);
-  const shown = (row: SettingsNavRow) => !hiddenSections.includes(row.id) && matches(words(row));
+  /** A row under another stands there while that one, or it itself, is open. A search finds it too. */
+  const inPlace = ({ under }: SettingsNavRow) => !under || term !== '' || activeSection.split('/')[0] === under;
+  const shown = (row: SettingsNavRow) => !hiddenSections.includes(row.id) && inPlace(row) && matches(words(row));
   const sections = SETTINGS_NAV.filter(shown);
   const organizationRows = SETTINGS_ORG_NAV.filter(shown);
 
@@ -175,7 +177,8 @@ export function SettingsList({
     <SettingsNavItem
       key={entry.id}
       label={words(entry)}
-      icon={entry.icon}
+      icon={entry.under ? undefined : entry.icon}
+      under={Boolean(entry.under)}
       active={activeSection === entry.id}
       href={sectionHref(entry.id)}
       onClick={() => onNavigate(entry.id)}
@@ -267,11 +270,13 @@ function RailHeading({ name, line, mark }: { name: string; line?: string; mark: 
 function SettingsNavItem({
   label,
   icon,
+  under,
   active,
   href,
   onClick,
 }: {
   label: string;
+  under: boolean;
   /** Named from the kit's own set; an unknown name draws nothing. */
   icon?: string;
   active: boolean;
@@ -281,7 +286,7 @@ function SettingsNavItem({
   return (
     <a
       {...appLink(href, onClick)}
-      className="df-settings__row"
+      className={under ? 'df-settings__row df-settings__row--under' : 'df-settings__row'}
       /* Said, not only coloured: nineteen links otherwise sound the same. */
       aria-current={active ? 'page' : undefined}
     >

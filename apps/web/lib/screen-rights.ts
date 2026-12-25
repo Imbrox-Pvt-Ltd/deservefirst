@@ -132,6 +132,8 @@ export const SCREENS = {
 
   // An organization, a partner or a developer.
   '/store-create/organization/:orgId': 'organization',
+  '/organization/:orgId/settings/network-policies/*policy': 'organization',
+  '/organization/:orgId/settings/organization-account/security/*part': 'organization',
   '/organization/:orgId/settings/organization-details': 'organization',
   '/partners/:partnerId': 'organization',
   '/partners/:partnerId/ads': 'organization',

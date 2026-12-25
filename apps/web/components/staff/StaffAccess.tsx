@@ -194,10 +194,6 @@ export function StaffAccess({
           canGive={canGive}
           pending={pending}
           onAccess={() => askAccess(open)}
-          onRemove={() => {
-            setRefused(null);
-            setAsking({ kind: 'remove', person: open });
-          }}
           onRemoveStore={(store) => {
             setRefused(null);
             setAsking({ kind: 'removeStore', person: open, store });
@@ -487,7 +483,6 @@ function PersonPage({
   canGive,
   pending,
   onAccess,
-  onRemove,
   onRemoveStore,
 }: {
   readonly person: StaffPersonDto;
@@ -496,7 +491,6 @@ function PersonPage({
   readonly canGive: boolean;
   readonly pending: boolean;
   onAccess(): void;
-  onRemove(): void;
   onRemoveStore(store: StaffPersonDto['stores'][number]): void;
 }) {
   const t = useTranslate();
@@ -514,6 +508,17 @@ function PersonPage({
             name={name}
             line={person.name ? person.email : undefined}
             end={mine ? <Link url="/account">{t(person.name ? 'staff.person.account' : 'cms.author.addYourName')}</Link> : undefined}
+          />
+        </SettingsRows>
+      </SettingsCard>
+
+      <SettingsCard title={t('staff.person.signIn')}>
+        <SettingsRows>
+          <SettingsRow
+            icon="privacy"
+            name={t(person.secondStep ? 'staff.person.signIn.two' : 'staff.person.signIn.one')}
+            line={t(person.secondStep ? 'staff.person.signIn.two.help' : 'staff.person.signIn.one.help')}
+            end={mine ? <Link url="/account/security">{t('staff.person.signIn.yours')}</Link> : undefined}
           />
         </SettingsRows>
       </SettingsCard>
@@ -557,19 +562,6 @@ function PersonPage({
           </SettingsRows>
         )}
       </SettingsCard>
-
-      {may ? (
-        <div>
-          <Button
-            tone="critical"
-            disabled={pending}
-            accessibilityLabel={t('staff.actionFor', { action: t('organization.users.remove'), name })}
-            onClick={onRemove}
-          >
-            {t('organization.users.remove')}
-          </Button>
-        </div>
-      ) : null}
     </>
   );
 }

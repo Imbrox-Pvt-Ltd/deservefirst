@@ -26,6 +26,10 @@ export interface StaffPersonDto {
     readonly canChange: boolean;
   }[];
   readonly canChange: boolean;
+  /** Whether a code is asked of them when they sign in. */
+  readonly secondStep: boolean;
+  /** Everything their roles let them do, where the reader can see it. */
+  readonly permissions: readonly string[];
 }
 
 export interface GivenRoleDto extends RoleLabelDto {

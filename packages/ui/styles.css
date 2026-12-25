@@ -5012,6 +5012,7 @@ fieldset > legend + * {
     content: ''; position: absolute; inset: 0 11px auto 2px; border-block-start: 1px solid #252525;
   }
   .df-settings__row { min-height: 28px; margin-block-end: 2px; padding: 4px 4px 4px 8px; }
+  .df-settings__row--under { padding-inline-start: 32px; }
   .df-settings__row > svg { color: var(--df-bar-icon); }
   .df-settings__row:hover { background: var(--df-bar-raised); }
   .df-settings__row[aria-current] { background: var(--df-bar-selected); box-shadow: var(--df-bar-glow); color: #ffffff; font-weight: 500; }
@@ -5030,6 +5031,7 @@ fieldset > legend + * {
   .df-settings__group + .df-settings__group { padding-block-start: 20px; border-block-start: 1px solid var(--df-border); }
   .df-settings__whose { padding: 0 8px 8px; }
   .df-settings__row { min-height: 44px; padding: 6px 8px; font-size: 15px; }
+  .df-settings__row--under { padding-inline-start: 32px; }
   .df-settings__row:hover { background: var(--df-surface-secondary); }
   .df-settings__up--narrow { display: inline-flex; }
   .df-settings__head { margin-block-end: 24px; }
@@ -5085,6 +5087,13 @@ button.df-setrow { box-sizing: border-box; width: 100%; border-inline: 0; border
 .df-permissions__title { flex: 1 1 auto; min-width: 0; color: var(--df-text); font-size: 13px; font-weight: 500; line-height: 20px; }
 .df-permissions__count { color: var(--df-text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
 .df-permissions__rows { display: grid; gap: 10px; padding: 4px 16px 16px 42px; }
+/* The same to read: no boxes, and a sign before each line. */
+.df-permissions--read .df-permissions__group > :first-child { position: static; min-height: 0; }
+.df-permissions--read summary { padding-inline-start: 16px; }
+.df-permissions--read .df-permissions__rows { margin: 0; padding-inline-start: 16px; list-style: none; }
+.df-permissions--read .df-permissions__rows > li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 20px; }
+.df-permissions--read .df-permissions__rows svg { flex: none; margin-block-start: 2px; color: var(--df-text-secondary); }
+.df-permissions__no { color: var(--df-text-secondary); }
 /* The stores to choose from: full rows in the sign-in card, scrolling when there are many. */
 /* A person's own pages, on the same white as a page in the admin. */
 .df-account { min-height: 100dvh; background: var(--df-surface); }

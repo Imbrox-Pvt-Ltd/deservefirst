@@ -8,7 +8,7 @@
  * Layer: web/lib.
  */
 
-import { SETTINGS_NAV } from '@deservefirst/contracts';
+import { SETTINGS_NAV, SETTINGS_ORG_NAV } from '@deservefirst/contracts';
 
 import type { SettingDto } from './types';
 
@@ -37,10 +37,10 @@ export function hiddenSettingsSections(
       (row.modules && !row.modules.some((id) => available.has(id))) ||
       !(WITH_A_SCREEN.has(row.id) || filled.has(row.id)),
   ).map((row) => row.id);
-  return organizationId ? hidden : [...hidden, 'organization-details'];
+  return organizationId ? hidden : [...hidden, 'organization-details', 'organization-account/security', 'network-policies'];
 }
 
 /** Whether an address under settings names a section this store has. */
 export const isSettingsSection = (section: string, hidden: readonly string[]): boolean =>
   !hidden.includes(section) &&
-  (section === 'organization-account' || SETTINGS_NAV.some((row) => row.id === section));
+  (SETTINGS_ORG_NAV.some((row) => row.id === section && row.id !== 'organization-details') || SETTINGS_NAV.some((row) => row.id === section));

@@ -34,3 +34,17 @@ export async function setTenancySuspension(
     return { ok: false, ...refusal(error) };
   }
 }
+
+/** Switches off the rules an organization has shut itself out with. Named by one of its stores. */
+export async function liftOrganizationRules(storeId: string, reason: string): Promise<SuspensionResult> {
+  try {
+    await apiFetch(`/platform/stores/${encodeURIComponent(storeId)}/lift-organization-rules`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+    revalidatePath('/platform/stores', 'layout');
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, ...refusal(error) };
+  }
+}
