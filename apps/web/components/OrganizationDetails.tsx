@@ -260,6 +260,9 @@ export function OrganizationDetails({
   return (
     <Page
       title={profile.name}
+      // The words the page around this one gives the tab: two different ones would
+      // each put their own back, without end.
+      windowTitle={t('organization.title')}
       subtitle={counts}
       backAction={backTo ? { content: t('nav.store.settings'), url: backTo } : undefined}
       secondaryActions={

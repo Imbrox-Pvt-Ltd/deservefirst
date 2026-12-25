@@ -2087,7 +2087,7 @@ html.df-scheme-dark .dfp-main .df-card {
 }
 
 .dfp-tools a {
-  color: inherit;
+  color: inherit !important;
 }
 
 .dfp-tools h2,
@@ -2121,6 +2121,13 @@ html.df-scheme-dark .dfp-main .df-card {
 
 .dfp-figures > div + div {
   border-inline-start: 1px solid var(--df-border);
+}
+
+@media (max-width: 600px) {
+  .dfp-figures > div + div {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--df-border);
+  }
 }
 
 .dfp-lead {
@@ -2401,7 +2408,7 @@ html.df-scheme-dark .dfp-main .df-card {
 }
 
 .dfd-main :is(.df-table, .dfd-row) a {
-  color: inherit;
+  color: inherit !important;
 }
 
 .dfd-main .df-card {

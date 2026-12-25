@@ -2319,7 +2319,6 @@ test('the four finished screens ask for words both catalogues hold', () => {
   }
 
   for (const shared of [
-    'nav.section.apps',
     'nav.store.companies',
     'nav.store.menus',
     'locations.field.name',

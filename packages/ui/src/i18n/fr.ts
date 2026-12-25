@@ -866,7 +866,6 @@ export const FR: Catalogue = {
   'invitation.sub.choosePassword': 'Choisissez un mot de passe, puis connectez-vous avec celui-ci.',
   'invitation.sub.accept': 'Acceptez l’invitation pour obtenir l’accès.',
   // Même forme que `apiHealth.titled` ci-dessus (**B82-015**).
-  'page.app.functions.titled': '{name} — Fonctions',
   // L’infinitif, comme « Choisir une boutique » et « Créer un catalogue ».
   'page.app.updateAccess': 'Mettre à jour les accès',
   'page.app.install': 'Installer l’application',
@@ -5380,7 +5379,7 @@ export const FR: Catalogue = {
   'partner.list.app': 'application',
   'partner.list.app.plural': 'applications',
   'partner.overview.tools.title': 'Créez dans l’espace développeur',
-  'partner.overview.tools.body': 'Vos boutiques et ce que vous créez pour les marchands s’y gèrent :',
+  'partner.overview.tools.body': 'Vos boutiques et ce que vous créez pour les marchands s’y gèrent :',
   'partner.overview.tool.stores': 'Gérer les boutiques',
   'partner.overview.tool.apps': 'Gérer les applications',
   'partner.overview.tool.settings': 'Paramètres de l’organisation',
@@ -5413,8 +5412,8 @@ export const FR: Catalogue = {
   'app.versions.scopes.none': 'Ne demande rien',
   'app.versions.release': 'Publier cette version',
   'app.versions.start': 'Commencer une nouvelle version',
-  'app.versions.start.from': 'Elle commence comme une copie de {name} : vous ne changez que ce qui a bougé.',
-  'app.versions.start.first': 'Elle commence avec les réglages de l’enregistrement : vous ne changez que ce qui a bougé.',
+  'app.versions.start.from': 'Elle commence comme une copie de {name} : vous ne changez que ce qui a bougé.',
+  'app.versions.start.first': 'Elle commence avec les réglages de l’enregistrement : vous ne changez que ce qui a bougé.',
   'app.versions.create': 'Créer un brouillon',
   'app.versions.released': 'Publiées',
   'app.versions.released.none': 'Aucune version publiée',

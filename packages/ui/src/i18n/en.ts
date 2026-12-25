@@ -932,7 +932,6 @@ export const EN: Catalogue = {
   // `` title={`…`} `` only when the template had two English words in it, so
   // `` `${appName} — functions` `` — one word, after a value — was invisible
   // (**B82-015**).
-  'page.app.functions.titled': '{name} — functions',
   'page.app.updateAccess': 'Update access',
   'page.app.install': 'Install app',
   'page.app.logs.sub': 'Every call {name} made in the last {days} days',
