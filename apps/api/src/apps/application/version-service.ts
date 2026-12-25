@@ -11,6 +11,7 @@ import {
   assertAppUrlValid,
   assertAppValid,
   assertPublishable,
+  scopesAwaitingApproval,
   type App,
 } from '../domain/app';
 import {
@@ -29,6 +30,12 @@ export const DEFAULT_WEBHOOK_API_VERSION = '2026-01';
 export const WEBHOOK_API_VERSIONS: readonly string[] = [DEFAULT_WEBHOOK_API_VERSION];
 
 const NAME_MAX = 100;
+
+/**
+ * Drafts since the last release. Counted from there because nothing removes a
+ * draft, and a build server makes one for each build: a release clears the way.
+ */
+export const UNRELEASED_MAX = 100;
 
 export interface VersionInput {
   readonly appName?: string;
@@ -131,7 +138,11 @@ export class AppVersionService {
     );
     this.assertInput(app, version);
 
-    await this.apps.insertVersion(version);
+    if (!(await this.apps.insertVersion(version, UNRELEASED_MAX))) {
+      throw new AppRuleError('versionId', `at most ${UNRELEASED_MAX} versions wait for a release`, 'app.error.versionsMany', {
+        max: String(UNRELEASED_MAX),
+      });
+    }
     return version;
   }
 
@@ -155,7 +166,8 @@ export class AppVersionService {
    *
    * The app takes the version's name, addresses and any scope it did not ask
    * for before. On a published app a restricted scope waits for the platform's
-   * approval first, exactly as it does when an app is published.
+   * approval first, exactly as it does when an app is published. One the app
+   * still waits for, and this version does without, is no longer asked for.
    *
    * Existing installs are NOT moved. They stay on the version they consented
    * to until the merchant is asked again — which is the entire reason versions
@@ -167,12 +179,17 @@ export class AppVersionService {
     const app = await this.assertOwned(version.appId, partnerId);
     this.assertInput(app, version);
 
+    const waiting = app.status === 'published'
+      ? scopesAwaitingApproval(app.requestedScopes, this.isRestricted, await this.ports.approvedScopesFor(app.id))
+      : [];
     const next: App = {
       ...app,
       name: version.appName ?? app.name,
       appUrl: version.appUrl,
       redirectUris: version.redirectUris,
-      requestedScopes: [...new Set([...app.requestedScopes, ...version.scopes])],
+      requestedScopes: [...new Set([
+        ...app.requestedScopes.filter((scope) => !waiting.includes(scope)), ...version.scopes,
+      ])],
     };
     assertReleasable(version, next.requestedScopes);
     if (app.status === 'published') await this.assertApproved(app, next, version);
@@ -186,15 +203,16 @@ export class AppVersionService {
     return released;
   }
 
+  private readonly isRestricted = (key: string): boolean => this.ports.scope(key)?.restricted === true;
+
   /**
    * A refused scope is put before the reviewers by being asked for. Merchants
    * are offered the released version, so asking opens nothing; an app that has
    * never released one offers its own list, and there it is not written down.
    */
   private async assertApproved(app: App, next: App, version: AppVersion): Promise<void> {
-    const restricted = (key: string) => this.ports.scope(key)?.restricted === true;
     try {
-      assertPublishable({ ...app, requestedScopes: version.scopes }, restricted, await this.ports.approvedScopesFor(app.id));
+      assertPublishable(next, this.isRestricted, await this.ports.approvedScopesFor(app.id), version);
     } catch (error) {
       if (currentVersion(await this.apps.versionsFor(app.id))) {
         await this.apps.updateApp({ ...app, requestedScopes: next.requestedScopes });

@@ -109,13 +109,25 @@ export class SqlPixels extends OfStore {
   private static readonly CARD = ['id', 'purposes', 'sells_data', 'version'] as const;
 
   async all(): Promise<readonly Pixel[]> {
-    const rows = await this.rows(PIXELS).select(...SqlPixels.CARD, 'name', 'code', 'connected').orderBy('created_at', 'ASC').orderBy('id', 'ASC').get();
+    const rows = await this.rows(PIXELS).select(...SqlPixels.CARD, 'name', 'code', 'connected', 'partner_ids').orderBy('created_at', 'ASC').orderBy('id', 'ASC').get();
     return rows.map(pixel);
   }
 
   async byId(id: string): Promise<Pixel | null> {
-    const row = await this.rows(PIXELS).select(...SqlPixels.CARD, 'name', 'code', 'connected').where('id', id).first();
+    const row = await this.rows(PIXELS).select(...SqlPixels.CARD, 'name', 'code', 'connected', 'partner_ids').where('id', id).first();
     return row ? pixel(row) : null;
+  }
+
+  /** Which ones each partner added or changed. */
+  async byPartner(): Promise<ReadonlyMap<string, readonly Pick<Pixel, 'id' | 'name' | 'connected'>[]>> {
+    const rows = await this.rows(PIXELS).select('id', 'name', 'connected', 'partner_ids').whereNotNull('partner_ids').orderBy('name', 'ASC').get();
+    const found = new Map<string, Pick<Pixel, 'id' | 'name' | 'connected'>[]>();
+    for (const row of rows) {
+      for (const partnerId of partnersIn(row)) {
+        found.set(partnerId, [...(found.get(partnerId) ?? []), { id: String(row.id), name: String(row.name), connected: isOn(row.connected) }]);
+      }
+    }
+    return found;
   }
 
   /** What a page has to know, without the code. */
@@ -144,9 +156,15 @@ const columns = (next: Pixel) => ({
   connected: next.connected,
   purposes: JSON.stringify(next.purposes),
   sells_data: next.sellsData,
+  partner_ids: next.partnerIds?.length ? JSON.stringify(next.partnerIds) : null,
   version: next.version,
   updated_at: now(),
 });
+
+const partnersIn = (row: Row): readonly string[] => {
+  const ids = json(row.partner_ids);
+  return Array.isArray(ids) ? ids.map(String) : [];
+};
 
 const card = (row: Row): PixelCard => ({
   id: String(row.id),
@@ -161,4 +179,5 @@ const pixel = (row: Row): Pixel => ({
   name: String(row.name),
   code: text(row.code) ?? '',
   connected: isOn(row.connected),
+  partnerIds: partnersIn(row),
 });

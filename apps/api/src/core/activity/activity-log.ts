@@ -189,7 +189,7 @@ export class ActivityLog {
     ]);
     return found.map(({ source, row, at }) => {
       const actor = row.actor_id ? (actors.get(String(row.actor_id)) ?? null) : null;
-      const actorType: ActivityActorType = !row.actor_id ? 'system' : actor === null ? 'other' : 'staff';
+      const actorType: ActivityActorType = !row.actor_id ? 'system' : actors.has(String(row.actor_id)) ? 'staff' : 'other';
       const record = records.get(`${source.kind} ${row.owner_id}`);
       return {
         id: String(row.id),
@@ -209,8 +209,10 @@ export class ActivityLog {
   }
 
   /** Names of those who have, or had, a seat in this organization. Nobody else's is given. */
-  private async members(ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
-    const { organizationId } = requireStoreContext('activity.actors');
+  private async members(ids: readonly string[]): Promise<ReadonlyMap<string, string | null>> {
+    const { organizationId, accessType } = requireStoreContext('activity.actors');
+    // Somebody without a name is their address, which is not for a partner.
+    const unnamed = (row: Record<string, unknown>) => (accessType === 'partner' ? null : String(row.email));
     if (ids.length === 0 || !organizationId) return new Map();
     const rows = await this.query
       .table<Record<string, unknown>>('users', { scope: 'none', alias: 'u' })
@@ -226,7 +228,7 @@ export class ActivityLog {
     return new Map(
       rows.map((row) => [
         String(row.id),
-        [row.first_name, row.last_name].filter(Boolean).join(' ').trim() || String(row.email),
+        [row.first_name, row.last_name].filter(Boolean).join(' ').trim() || unnamed(row),
       ]),
     );
   }

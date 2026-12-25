@@ -33,6 +33,9 @@ const build = (over) => {
       memory.state.ended.push([userId, `out of ${organizationId}`, ...storeIds]);
       return 1;
     },
+    partnersEnded: async (links) => {
+      memory.state.ended.push(['partners', ...links.map(({ linkId }) => linkId)]);
+    },
   });
   const set = (actorId, userId, choice) =>
     service.setAccess({
@@ -339,4 +342,36 @@ test('what somebody can do is told for the stores the reader sees, and no others
   assert.ok((await seen('ada')).includes('content.publish'));
   assert.ok(!(await seen('sam')).includes('content.publish'), 'held only in a store sam does not manage');
   assert.ok((await seen('sam')).includes('content.manage'));
+});
+
+test('a partner somebody let in and works for goes with them, and with each store they lose', async () => {
+  const link = (linkId, storeId, worksThere, confirmedBy = 'gil') =>
+    ({ linkId, partnerId: `p-${linkId}`, partnerName: linkId, storeId, storeName: storeId, confirmedBy, worksThere });
+  const partners = () => [
+    link('own-us', 'us', true), link('own-in', 'in', true), link('other', 'us', false), link('sams', 'us', true, 'sam'),
+  ];
+  const left = (state) => state.partners.filter(({ ended }) => !ended).map(({ linkId }) => linkId);
+
+  const one = build({ partners: partners() });
+  await one.set('ada', 'gil', { roleId: 'author', storeIds: ['in'] });
+  const removed = await one.service.removeFromStore({ organizationId: 'org', actorId: 'ada', userId: 'gil', storeId: 'us' });
+  assert.deepEqual(removed.partners.map(({ partnerName, ends }) => [partnerName, ends]), [['own-us', true], ['other', false]]);
+  assert.deepEqual(left(one.state), ['own-in', 'other', 'sams']);
+
+  // Their last store: nothing of the company is theirs any more.
+  const last = build({ partners: partners() });
+  await last.service.removeFromStore({ organizationId: 'org', actorId: 'ada', userId: 'gil', storeId: 'us' });
+  assert.deepEqual(left(last.state), ['other', 'sams']);
+
+  const all = build({ partners: partners() });
+  const { people } = await all.service.overview('org', 'ada');
+  assert.deepEqual(people.find(({ userId }) => userId === 'gil').partnersLetIn.map(({ ends }) => ends), [true, true, false]);
+  await all.service.remove({ organizationId: 'org', actorId: 'ada', userId: 'gil' });
+  assert.deepEqual(left(all.state), ['other', 'sams']);
+  assert.deepEqual(all.state.ended.find(([what]) => what === 'partners'), ['partners', 'own-us', 'own-in']);
+
+  // Named to be left in a change of access is a store lost as well.
+  const moved = build({ partners: partners() });
+  await moved.set('ada', 'gil', { roleId: 'author', storeIds: ['in'], leaveStoreIds: ['us'] });
+  assert.deepEqual(left(moved.state), ['own-in', 'other', 'sams']);
 });

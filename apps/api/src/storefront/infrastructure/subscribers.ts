@@ -11,7 +11,7 @@
  * Layer: infrastructure.
  */
 
-import type { RequestContext } from '@deservefirst/contracts';
+import { fullName, type RequestContext } from '@deservefirst/contracts';
 
 import { csvCell, type ToolkitPorts } from '../../core/entity-toolkit';
 import { and, as, col, compare, or, type Query } from '../../core/query';
@@ -46,11 +46,15 @@ export class SqlSubscribers {
     private readonly history: Pick<ToolkitPorts, 'recordTimeline'>,
   ) {}
 
-  async lastExport(storeId: string): Promise<LastExport | null> {
+  /** A partner is told a name, and no colleague's address. */
+  async lastExport(storeId: string, forPartner = false): Promise<LastExport | null> {
     const row = await this.query
       // The store's own record is not one of a store's rows, so nor is its history.
       .table('stores_timeline', { scope: 'none', alias: 't' })
-      .select(as(col('t.created_at'), 'at'), as(col('u.email'), 'by'))
+      .select(
+        as(col('t.created_at'), 'at'), as(col('u.email'), 'by'),
+        as(col('u.first_name'), 'first_name'), as(col('u.last_name'), 'last_name'),
+      )
       .leftJoin('users', compare(col('u.id'), '=', col('t.actor_id')), 'u')
       .where('t.store_id', storeId)
       .where('t.owner_id', storeId)
@@ -58,7 +62,9 @@ export class SqlSubscribers {
       .where('t.message', EXPORTED)
       .orderBy('t.created_at', 'DESC')
       .first();
-    return row ? { at: new Date(row.at as string).toISOString(), by: row.by ? String(row.by) : null } : null;
+    if (!row) return null;
+    const by = forPartner ? fullName({ firstName: row.first_name, lastName: row.last_name }) : row.by;
+    return { at: new Date(row.at as string).toISOString(), by: by ? String(by) : null };
   }
 
   /** The file, in pieces. Refused before the first one if it cannot be recorded. */

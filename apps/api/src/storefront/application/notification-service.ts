@@ -69,10 +69,13 @@ const named = (name: string): NotificationName => {
 export class NotificationService {
   constructor(private readonly ports: NotificationPorts) {}
 
-  async overview(mayManage: boolean) {
+  /** A partner is told names, and no colleague's address. */
+  async overview(mayManage: boolean, forPartner = false) {
     const [stored, told] = await Promise.all([this.ports.all(), this.told()]);
     const { main, recipients, readers, confirmed } = told;
-    const mark = (person: NoticePerson) => ({ ...person, confirmed: confirmed.has(person.email.toLowerCase()) });
+    const mark = (person: NoticePerson) => ({
+      ...person, email: forPartner ? null : person.email, confirmed: confirmed.has(person.email.toLowerCase()),
+    });
     return {
       notifications: (Object.keys(NOTIFICATIONS) as NotificationName[]).map((name) => {
         const row = stored.find((entry) => entry.name === name);
@@ -83,9 +86,14 @@ export class NotificationService {
           changed: Boolean(row?.source),
         };
       }),
-      mainRecipient: main && { ...main, confirmed: confirmed.has(main.email.toLowerCase()) },
+      mainRecipient: main && {
+        ...main,
+        email: forPartner && main.from === 'owner' ? null : main.email,
+        confirmed: confirmed.has(main.email.toLowerCase()),
+      },
       recipients: recipients.map(mark),
-      candidates: mayManage ? readers.filter((reader) => !recipients.includes(reader)).map(mark) : [],
+      mayChoose: mayManage && !forPartner,
+      candidates: mayManage && !forPartner ? readers.filter((reader) => !recipients.includes(reader)).map(mark) : [],
       maxRecipients: MAX_RECIPIENTS,
     };
   }
@@ -96,7 +104,7 @@ export class NotificationService {
     return { name, enabled };
   }
 
-  async template(name: string) {
+  async template(name: string, forPartner = false) {
     const known = named(name);
     const store = await this.ownStore();
     const row = await this.ports.find(known);
@@ -111,7 +119,7 @@ export class NotificationService {
       body: source.body,
       changed: Boolean(row?.source),
       // These get the platform's words whatever the store has written.
-      unconfirmed: told.filter((email) => !confirmed.has(email)),
+      unconfirmed: told.filter((email) => !confirmed.has(email) && (!forPartner || (main?.from === 'store' && email === main.email.toLowerCase()))),
       version: row?.version ?? 0,
       subjectValues: kind.subjectValues,
       values: kind.values,
@@ -126,19 +134,23 @@ export class NotificationService {
   }
 
   /** Stored only when it renders. */
-  async save(name: string, given: { readonly subject?: unknown; readonly body?: unknown; readonly version?: unknown }) {
+  async save(
+    name: string,
+    given: { readonly subject?: unknown; readonly body?: unknown; readonly version?: unknown },
+    forPartner = false,
+  ) {
     const known = named(name);
     const source = sourceFrom(given);
     await this.drawn(known, source, await this.ownStore());
     await this.write(known, source, given.version);
-    return this.template(known);
+    return this.template(known, forPartner);
   }
 
   /** Back to the platform's words, also those it will have later. */
-  async revert(name: string, version: unknown) {
+  async revert(name: string, version: unknown, forPartner = false) {
     const known = named(name);
     if ((await this.ports.find(known))?.source) await this.write(known, null, version);
-    return this.template(known);
+    return this.template(known, forPartner);
   }
 
   async addRecipient(userId: unknown): Promise<NoticePerson> {

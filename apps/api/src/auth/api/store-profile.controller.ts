@@ -33,6 +33,9 @@ export interface StaffServices {
   forStore(storeId: string): Promise<readonly unknown[]>;
 }
 
+/** Who hears from the store is for its own people: it would go on after a partner has left. */
+const isPartner = (request: RouteRequest): boolean => request.context.accessType === 'partner';
+
 const notFound = () =>
   Object.assign(new Error('This store is no longer here.'), { status: 404, code: 'not_found' });
 
@@ -69,8 +72,15 @@ export function storeProfileController(
       method: 'GET',
       path: '/staff',
       permission: 'store.settings.read',
-      handle: async (request: RouteRequest) =>
-        staff ? staff.forStore(request.storeId as string) : [],
+      handle: async (request: RouteRequest) => {
+        // Their addresses and roles are for the store's own people.
+        if (isPartner(request)) {
+          throw Object.assign(new Error('A partner does not see who works in this store.'), {
+            status: 403, code: 'forbidden', reason: 'partner.error.notStaff',
+          });
+        }
+        return staff ? staff.forStore(request.storeId as string) : [];
+      },
     },
     {
       method: 'GET',
@@ -79,7 +89,7 @@ export function storeProfileController(
       handle: async (request: RouteRequest) => {
         const profile = await services.get(request.storeId as string);
         if (!profile) throw notFound();
-        return { ...profile, choices: CHOICES };
+        return { ...profile, choices: CHOICES, emailLocked: isPartner(request) };
       },
     },
     {
@@ -148,6 +158,12 @@ export function storeProfileController(
             : undefined,
         });
 
+        if (isPartner(request) && next.contactEmail !== current.contactEmail) {
+          throw Object.assign(new Error('A partner cannot change where the store is written to.'), {
+            status: 403, code: 'forbidden', pointer: 'contactEmail', reason: 'partner.error.storeEmail',
+          });
+        }
+
         try {
           /**
            * Validated against what is already stored (**B52-003**).
@@ -176,7 +192,7 @@ export function storeProfileController(
           (key) => JSON.stringify(next[key]) !== JSON.stringify(current[key]),
         );
         if (changed.length > 0) await record?.(request.storeId as string, changed);
-        return { ...next, choices: CHOICES };
+        return { ...next, choices: CHOICES, emailLocked: isPartner(request) };
       },
     },
   ]);

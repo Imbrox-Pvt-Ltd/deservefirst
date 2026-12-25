@@ -55,6 +55,7 @@ import {
 import { useUnsavedChanges } from '../platform/UnsavedGuard';
 import { useStoreTime } from '../StoreTime';
 import { AccessChooser, isComplete, startingChoice } from './AccessChooser';
+import { PartnersLetIn } from './PartnersLetIn';
 
 type Asking =
   | { readonly kind: 'access'; readonly person: StaffPersonDto }
@@ -461,6 +462,8 @@ export function StaffAccess({
           <Text as="p">
             {t(asking?.kind === 'removeStore' ? 'staff.removeStore.body' : 'staff.remove.body')}
           </Text>
+          {asking?.kind === 'removeStore' ? <PartnersLetIn person={asking.person} storeId={asking.store.id} /> : null}
+          {asking?.kind === 'remove' ? <PartnersLetIn person={asking.person} /> : null}
         </BlockStack>
       </Modal>
     </BlockStack>

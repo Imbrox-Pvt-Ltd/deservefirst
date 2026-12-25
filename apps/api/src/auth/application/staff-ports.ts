@@ -55,6 +55,18 @@ export interface ProvenAccount {
   readonly toReview: boolean;
 }
 
+/** A partner somebody let into a store of this organisation, still let in. */
+export interface PartnerLetIn {
+  readonly linkId: string;
+  readonly partnerId: string;
+  readonly partnerName: string;
+  readonly storeId: string;
+  readonly storeName: string;
+  readonly confirmedBy: string;
+  /** Whoever let it in also works for it, or was invited to. */
+  readonly worksThere: boolean;
+}
+
 export interface StaffRecords {
   stores(): Promise<readonly StaffStore[]>;
   seats(): Promise<readonly StaffSeat[]>;
@@ -70,6 +82,9 @@ export interface StaffRecords {
     seat: { status: 'active' | 'pending'; invitedBy: string | null; invitationId: string | null },
   ): Promise<readonly string[]>;
   endSeats(userId: string, which: 'everywhere' | 'storeless' | readonly string[]): Promise<void>;
+
+  partnersLetIn(confirmedBy?: string): Promise<readonly PartnerLetIn[]>;
+  endPartners(linkIds: readonly string[]): Promise<void>;
 
   accountFor(email: string): Promise<{ id: string; name: string | null } | null>;
   createAccount(email: string): Promise<{ id: string }>;
