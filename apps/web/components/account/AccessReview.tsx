@@ -25,6 +25,8 @@ export interface WaitingAccessDto {
   readonly email: string | null;
   readonly roles: readonly { readonly name: string; readonly preset: string | null; readonly system: boolean }[];
   readonly storeNames: readonly string[];
+  /** A partner the reader works for. Somebody else lets it back in. */
+  readonly readerWorksThere?: boolean;
 }
 
 const KINDS = ['person', 'partner', 'app', 'address'] as const;
@@ -47,6 +49,7 @@ export function AccessReview({ waiting }: { readonly waiting: readonly WaitingAc
       router.refresh();
     });
 
+  const offered = waiting.filter((entry) => !entry.readerWorksThere);
   const problem = refused?.error ? (
     <Banner tone="critical">{t(refused.error, refused.params)}</Banner>
   ) : null;
@@ -64,11 +67,13 @@ export function AccessReview({ waiting }: { readonly waiting: readonly WaitingAc
         ) : (
           <>
             <Text as="p">{t('access.review.intro')}</Text>
-            <div>
-              <Button variant="primary" loading={pending} onClick={() => decide(waiting, true)}>
-                {t('access.review.allowAll')}
-              </Button>
-            </div>
+            {offered.length > 0 ? (
+              <div>
+                <Button variant="primary" loading={pending} onClick={() => decide(offered, true)}>
+                  {t('access.review.allowAll')}
+                </Button>
+              </div>
+            ) : null}
           </>
         )}
         {KINDS.map((kind) => {
@@ -93,15 +98,20 @@ export function AccessReview({ waiting }: { readonly waiting: readonly WaitingAc
                       <Text as="p" tone="subdued" variant="bodySm">
                         {[...(entry.kind === 'person' ? [roleLabels(t, entry.roles)] : []), ...entry.storeNames].join(' · ')}
                       </Text>
+                      {entry.readerWorksThere ? (
+                        <Text as="p" tone="subdued" variant="bodySm">{t('partnerAccess.yourOwn')}</Text>
+                      ) : null}
                     </BlockStack>
                     <InlineStack gap="200">
-                      <Button
-                        disabled={pending}
-                        accessibilityLabel={t('staff.actionFor', { action: t('access.review.allow'), name: entry.name })}
-                        onClick={() => decide([entry], true)}
-                      >
-                        {t('access.review.allow')}
-                      </Button>
+                      {entry.readerWorksThere ? null : (
+                        <Button
+                          disabled={pending}
+                          accessibilityLabel={t('staff.actionFor', { action: t('access.review.allow'), name: entry.name })}
+                          onClick={() => decide([entry], true)}
+                        >
+                          {t('access.review.allow')}
+                        </Button>
+                      )}
                       <Button
                         tone="critical"
                         disabled={pending}
