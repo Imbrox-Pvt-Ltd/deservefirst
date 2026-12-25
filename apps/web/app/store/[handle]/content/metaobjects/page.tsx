@@ -26,7 +26,7 @@ import { currentSession, listQueryFrom } from '../../../../../lib/stores';
 const COLUMNS = [
   { field: 'name', label: 'metaobjects.column.name', defaultVisible: true },
   { field: 'type', label: 'metaobjects.column.type', defaultVisible: true },
-  { field: 'description', label: 'metaobjects.column.description', defaultVisible: true },
+  { field: 'description', label: 'metaobjects.column.description', defaultVisible: true, grows: true },
 ];
 
 const VIEWS: SavedView[] = [

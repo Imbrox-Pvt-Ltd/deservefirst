@@ -17,7 +17,7 @@ import {
   Box,
   Button,
   Card,
-  EmptyState,
+  EmptySearchResult,
   IndexFilters,
   IndexTable,
   InlineStack,
@@ -171,9 +171,17 @@ export function FilesLibrary({
   });
   const when = useStoreTime();
   const nameButton = (id: string, name: string) => (
-    <Button variant="tertiary" size="slim" textAlign="left" onClick={() => setOpen(id)}>
+    <button
+      type="button"
+      className="df-rowlink"
+      title={name}
+      onClick={(event) => {
+        event.stopPropagation();
+        setOpen(id);
+      }}
+    >
       {name}
-    </Button>
+    </button>
   );
 
   const settled = (words: string) => {
@@ -295,14 +303,13 @@ export function FilesLibrary({
             </Box>
 
             {files.items.length + folders.length === 0 ? (
-              <BlockStack inlineAlign="center">
-                <EmptyState heading={empty.heading} description={empty.description} />
-                {canManage && !narrowed && view.status !== 'archived' ? (
-                  <Box paddingBlockEnd="800">
+              <div className="df-list__empty">
+                <EmptySearchResult art={narrowed ? 'search' : 'empty'} title={empty.heading} description={empty.description}>
+                  {canManage && !narrowed && view.status !== 'archived' ? (
                     <UploadButton variant="primary" label={t('files.upload')} onFiles={queue.add} />
-                  </Box>
-                ) : null}
-              </BlockStack>
+                  ) : null}
+                </EmptySearchResult>
+              </div>
             ) : view.layout === 'list' ? (
               <IndexTable
                 resourceName={{ singular: t('files.one'), plural: t('files.many') }}
@@ -315,7 +322,7 @@ export function FilesLibrary({
                 onSelectionChange={selection.handleSelectionChange}
                 promotedBulkActions={bulkActions}
                 headings={[
-                  sortHeading(t('files.name'), 'name', 'name-desc'),
+                  { ...sortHeading(t('files.name'), 'name', 'name-desc'), grows: true },
                   { title: t('files.alt') },
                   sortHeading(t('files.column.date'), 'oldest', 'newest'),
                   sortHeading(t('files.column.size'), 'smallest', 'largest'),
@@ -333,12 +340,12 @@ export function FilesLibrary({
                   >
                     <IndexTable.Cell asHeader>
                       <InlineStack gap="300" blockAlign="center" wrap={false}>
-                        <FolderMark size={40} />
-                        <div style={{ minWidth: 0 }}>
-                          <Button variant="tertiary" size="slim" textAlign="left">
+                        <FolderMark size={36} />
+                        <div className="df-table__two">
+                          <button type="button" className="df-rowlink" title={folder.name}>
                             {folder.name}
-                          </Button>
-                          <div style={{ paddingInlineStart: 11 }}>
+                          </button>
+                          <div>
                             <Text as="span" variant="bodySm" tone="subdued">
                               {inside(folder)}
                             </Text>
@@ -365,10 +372,10 @@ export function FilesLibrary({
                   >
                     <IndexTable.Cell asHeader>
                       <InlineStack gap="300" blockAlign="center" wrap={false}>
-                        <FileThumb file={file} size={40} />
-                        <div style={{ minWidth: 0 }}>
+                        <FileThumb file={file} size={36} />
+                        <div className="df-table__two">
                           {nameButton(file.id, file.name)}
-                          <div style={{ paddingInlineStart: 11 }}>
+                          <div>
                             <Text as="span" variant="bodySm" tone="subdued">
                               {formatOf(file.mimeType)}
                             </Text>

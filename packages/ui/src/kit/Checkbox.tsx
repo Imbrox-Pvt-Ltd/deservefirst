@@ -78,6 +78,8 @@ export function Checkbox({
             width: 16,
             height: 16,
             marginTop: 2,
+            // The browser gives it 3 below, which made every row of a list a pixel too high.
+            marginBottom: 0,
             flexShrink: 0,
             accentColor: color('primary'),
             cursor: disabled ? 'default' : 'pointer',

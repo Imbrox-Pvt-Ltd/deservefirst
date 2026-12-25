@@ -73,3 +73,64 @@ for (const engine of engines) {
     }
   });
 }
+
+const rowsScript = driver && bundle(`
+  var React = require('react'), client = require('react-dom/client');
+  var Table = require('./kit/IndexTable').IndexTable;
+  var h = React.createElement;
+  window.start = function (names) {
+    client.createRoot(document.getElementById('app')).render(h(Table, {
+      resourceName: { singular: 'post', plural: 'posts' }, itemCount: names.length, selectable: true,
+      headings: [{ title: 'Title', grows: true }, { title: 'Author' }, { title: 'Updated' }],
+    }, names.map(function (name, at) {
+      return h(Table.Row, { key: at, id: String(at), position: at },
+        h(Table.Cell, { asHeader: true, lines: 1 }, h('a', { href: '#' }, name)),
+        h(Table.Cell, null, 'Maya Rao'), h(Table.Cell, null, 'Dec 23, 2026'));
+    })));
+  };
+`);
+
+for (const engine of engines) {
+  describe(`the rows of a list in ${engine}`, { skip: driver ? false : 'DF_PLAYWRIGHT is not set' }, () => {
+    let browser;
+    before(async () => { browser = await launch(engine); });
+    after(() => browser?.close());
+
+    const draw = async (width) => {
+      const page = await browser.newPage({ viewport: { width, height: 800 } });
+      await page.setContent('<!doctype html><style>*{box-sizing:border-box}body{margin:0}</style><div class="df-main"><div id="app"></div></div>');
+      await page.addStyleTag({ content: styles });
+      await page.addScriptTag({ content: rowsScript });
+      await page.evaluate((names) => window.start(names), ['Letters', ...Object.values(NAMES)]);
+      await page.locator('table').waitFor();
+      return page;
+    };
+
+    test('are 38 pixels high whatever their names, and the pointer shows the rest of a cut one', async () => {
+      const page = await draw(1000);
+      const heights = await page.locator('tbody tr').evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+      assert.deepEqual(heights, [38, 38, 38]);
+      const value = page.locator('tbody th .df-table__value');
+      await value.nth(1).hover();
+      assert.equal(await value.nth(1).getAttribute('title'), NAMES['a title of many words']);
+      await value.nth(0).hover();
+      assert.equal(await value.nth(0).getAttribute('title') || '', '', 'a whole one says it once');
+      await page.close();
+    });
+
+    test('keep a short column as short, and the name its share', async () => {
+      const page = await draw(1000);
+      const widths = await page.locator('thead th').evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().width));
+      assert.ok(widths[1] >= 430 && widths[1] <= 470, `the name has ${widths[1]}`);
+      await page.close();
+    });
+
+    test('show the whole name on a phone', async () => {
+      const page = await draw(390);
+      const cut = await page.locator('tbody th .df-table__value').evaluateAll((values) => values.map((value) => value.scrollWidth > value.clientWidth + 1));
+      assert.deepEqual(cut, [false, false, false]);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.close();
+    });
+  });
+}

@@ -31,6 +31,17 @@ new Function('window', 'MessageChannel', bundle(`
     }
     return draw(h(List));
   };
+  window.rows = function (page, total, second) {
+    function List() {
+      var state = useListState({ searchParams: new URLSearchParams(), pathname: '/list', navigate: function () {} }, views);
+      return h(ListScreen, {
+        title: 'Blogs', resourceName: { singular: 'blog', plural: 'blogs' }, views: views, state: state,
+        columns: [{ id: 'name', title: 'Name', render: function (row) { return row.id; } }, { id: 'about', title: 'About', grows: second, render: function () { return 'words'; } }],
+        connection: { nodes: [{ id: 'a' }, { id: 'b' }], totalCount: total, pageInfo: page },
+      });
+    }
+    return draw(h(List));
+  };
   window.record = function () {
     return draw(h(Page, { title: 'A letter', backAction: { content: 'Posts', url: '/posts' } }, 'cards'));
   };
@@ -61,4 +72,23 @@ test('an empty tab says nothing matches, and offers the way out of it', () => {
   const markup = empty(world.list('savedViewId=hidden', true));
   assert.match(markup, /No blogs match these filters\.[\s\S]*Clear filters/);
   assert.doesNotMatch(markup, /Add blog/);
+});
+
+test('one page of a list says how many there are, and offers no arrows', () => {
+  const foot = (page, total) => {
+    const markup = world.rows(page, total);
+    return markup.slice(markup.indexOf('df-list__foot'));
+  };
+  const one = foot({ hasNextPage: false, hasPreviousPage: false }, 2);
+  assert.match(one, />2 blogs</);
+  assert.doesNotMatch(one, /<button/);
+  assert.match(foot({ hasNextPage: false, hasPreviousPage: false }, 1), />1 blog</);
+  assert.equal(foot({ hasNextPage: true, hasPreviousPage: false }, 80).match(/<button/g).length, 2);
+});
+
+test('the naming column takes the room that is left, unless another asks for it', () => {
+  const growing = (markup) => [...markup.matchAll(/<th[^>]*columnheader[^>]*>/g)].map(([tag]) => tag.includes('df-table__grows'));
+  const still = { hasNextPage: false, hasPreviousPage: false };
+  assert.deepEqual(growing(world.rows(still, 2)), [true, false]);
+  assert.deepEqual(growing(world.rows(still, 2, true)), [false, true]);
 });

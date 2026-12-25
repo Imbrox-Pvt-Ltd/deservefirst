@@ -967,6 +967,18 @@ input:is([type='radio'], [type='range']) {
   text-decoration: none;
 }
 
+/* Where it opens a window instead of a page. */
+button.df-rowlink {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
 .df-rowlink:hover,
 .df-rowlink:focus-visible {
   text-decoration: underline;
@@ -1137,6 +1149,225 @@ input:is([type='radio'], [type='range']) {
   background: #303030;
   border-color: #303030;
   color: #ffffff;
+}
+
+/* --- a store's home --------------------------------------------------------- */
+
+.df-home {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 934px;
+  margin-inline: auto;
+  padding-block-start: 16px;
+}
+
+.df-home__hello {
+  padding-block: 40px 16px;
+  text-align: center;
+}
+
+/* A greeting is not the name of a list, which the frame draws small. */
+.df-home__hello .df-text--headingXl {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 33.6px;
+}
+
+/* Beside each other, so that they do not push the first steps off the screen. */
+.df-home__notice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 12px;
+}
+
+.df-home__notice:empty {
+  display: none;
+}
+
+.df-home__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding-block-start: 24px;
+}
+
+:is(.df-home__actions, .df-start) .df-button--secondary {
+  border-color: var(--df-border);
+  background: var(--df-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+:is(.df-home__actions, .df-start) .df-button--secondary:hover {
+  background: var(--df-surface-hover);
+}
+
+.df-home__news {
+  display: grid;
+  gap: 24px;
+  align-items: start;
+}
+
+.df-home__news--two {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.df-home__column,
+.df-home__left {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* As high with a button at its end as without, so the cards side by side start level. */
+.df-home__news .df-section__head {
+  min-height: 28px;
+}
+
+.df-home__lines {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+
+.df-home__line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 24px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  color: var(--df-text);
+  font-size: 13px;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.df-home__line--quiet {
+  margin: 0;
+  color: var(--df-text-secondary);
+}
+
+a.df-home__line:hover {
+  background: var(--df-surface-hover);
+}
+
+a.df-home__line:focus-visible {
+  outline: 2px solid var(--df-focus-ring);
+  outline-offset: -2px;
+}
+
+.df-home__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.df-home__when {
+  flex: 0 0 auto;
+  min-width: 84px;
+  color: var(--df-text-secondary);
+  text-align: end;
+}
+
+/* Rows of six parts: two cards of three, three of two, or one of all six. */
+.df-starts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.df-start {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-height: 345px;
+  padding: 7px;
+  border: 1px solid var(--df-border);
+  border-radius: 20px;
+  background: var(--df-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+
+.df-start__art {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: 140px;
+  padding: 10px;
+  border-radius: 13px;
+  background: var(--df-surface-secondary);
+}
+
+.df-startart {
+  display: block;
+  width: 100%;
+  max-width: 230px;
+  height: 100%;
+}
+
+.df-start__words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 12px 16px;
+}
+
+.df-start__go {
+  padding: 0 11px 11px;
+}
+
+@media (max-width: 1000px) {
+  .df-starts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .df-home__news--two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+}
+
+@media (max-width: 600px) {
+  .df-starts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .df-start {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .df-home {
+    padding-block-start: 0;
+  }
+
+  .df-home__hello {
+    padding-block: 20px 4px;
+  }
+
+  .df-home__hello .df-text--headingXl {
+    font-size: 22px;
+    line-height: 30px;
+  }
+
+  .df-home__actions {
+    padding-block-start: 16px;
+  }
 }
 
 /* The travelling bar in TopProgress. Kept here rather than inline because a
@@ -1883,8 +2114,9 @@ html.df-scheme-dark .dfp-main .df-card {
   max-width: 784px;
 }
 
+/* A table wider than this is read with a ruler. */
 .df-page--full .df-page__body {
-  max-width: none;
+  max-width: 1360px;
 }
 
 /* Outside a frame there is no sheet whose edges the row could follow. */
@@ -2760,8 +2992,7 @@ select.df-input {
   border-spacing: 0;
 }
 
-/* Rows are told apart by their height and by what the pointer is on: 32px for
-   words, 52px around a picture of 40px. */
+/* A faint line stands between rows: 38px for words, 49px around a picture of 36px. */
 .df-table :is(th, td) {
   height: 20px;
   padding: 6px 12px;
@@ -2782,16 +3013,115 @@ select.df-input {
   white-space: nowrap;
 }
 
-.df-table thead th:first-child,
-.df-table tbody tr > :first-child {
+.df-table thead th:first-child {
   border-start-start-radius: 10px;
   border-end-start-radius: 10px;
 }
 
-.df-table thead th:last-child,
-.df-table tbody tr > :last-child {
+.df-table thead th:last-child {
   border-start-end-radius: 10px;
   border-end-end-radius: 10px;
+}
+
+/* A state is as high as the words beside it, so it does not push its row apart. */
+.df-table .df-status {
+  vertical-align: top;
+}
+
+/* Beside other columns every row is as high as the next: a long value ends in
+   dots. On a phone the value has the whole width and is shown whole. */
+@media (min-width: 601px) {
+  /* The least a row may be; a picture makes its row higher. */
+  .df-table tbody tr {
+    height: 38px;
+  }
+
+  .df-table tbody tr:not(:last-child) > * {
+    border-block-end: 1px solid var(--df-surface-secondary);
+  }
+
+  /* A list that is its whole page has no frame: the page is its sheet. */
+  .df-page--full .df-card:has(> :is(.df-list, .df-filters), > * > :is(.df-list, .df-filters)) {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+    overflow: visible;
+  }
+
+  .df-page--full .df-list {
+    padding: 0;
+  }
+
+  .df-page--full .df-list__bulk {
+    inset: 0 0 auto 44px;
+  }
+
+  .df-page--full .df-list__foot {
+    padding-inline: 12px;
+    border-block-start: 0;
+  }
+
+  /* A share of the table, and never less than a name needs. */
+  .df-table__grows {
+    width: 45%;
+  }
+
+  .df-table__grows::after {
+    content: '';
+    display: block;
+    width: 180px;
+  }
+
+  /* Asks for no room of its own, and fills what the column gets. */
+  .df-table__value--fills {
+    width: 0;
+    min-width: 100%;
+  }
+
+  /* The room around it is for the ring of a link that has the focus. */
+  .df-table__value:is(.df-table__value--line, .df-table__value--lines) {
+    box-sizing: border-box;
+    margin: -4px;
+    padding: 4px;
+    overflow: hidden;
+  }
+
+  .df-table__value--fills:is(.df-table__value--line, .df-table__value--lines) {
+    min-width: calc(100% + 8px);
+  }
+
+  .df-table__value--line {
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* A name that is one part of its cell, beside a picture or over a second line. */
+  .df-table__value--fills button.df-rowlink {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* A name over a second line, together as high as the picture beside them. */
+  .df-table__two,
+  .df-table__two :is(div, button, .df-text) {
+    line-height: 18px;
+  }
+
+  .df-table__two .df-text {
+    display: block;
+  }
+
+  .df-table__value--lines {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+.df-table__two {
+  min-width: 0;
 }
 
 /* What a value is, said on a phone, where there is no column over it. */
@@ -2856,12 +3186,18 @@ select.df-input {
 .df-list__empty {
   display: grid;
   justify-items: center;
-  padding: 40px 20px;
+  padding: 48px 20px 56px;
   text-align: center;
 }
 
 .df-list__foot {
-  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 41px;
+  padding: 6px 16px;
   border-block-start: 1px solid var(--df-border);
 }
 

@@ -88,7 +88,7 @@ export function CommentsList({
     });
 
   const columns: ListColumn<CommentRow>[] = [
-    { id: 'body', title: t('comments.column.comment'), render: (row) => preview(row.body) },
+    { id: 'body', title: t('comments.column.comment'), lines: 2, render: (row) => preview(row.body) },
     {
       id: 'authorName',
       title: t('comments.column.author'),

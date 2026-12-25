@@ -41,6 +41,7 @@ export function PlatformStores({ connection }: { connection: Connection<Platform
           id: 'name',
           title: t('platform.column.store'),
           sortable: true,
+          lines: 'all',
           render: (row) => (
             <>
               {/* `rowHref` already makes this cell a link. One inside it is not
