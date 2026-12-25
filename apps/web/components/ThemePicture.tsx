@@ -10,22 +10,23 @@
  * Layer: web.
  */
 
-import { useEffect, useState } from 'react';
-
-import { RADIUS, color } from '@deservefirst/ui';
+import { useEffect, useRef, useState } from 'react';
 
 import { themePreviewLink } from '../app/actions/theme-library';
 
-const WIDTH = 200;
-const HEIGHT = 125;
-/** The window the page believes it is in. */
-const PAGE_WIDTH = 1280;
+/** The window the page believes it is in: a desk, or a phone where the picture is that narrow. */
+const DESK = 1280;
+const PHONE = 390;
+const NARROW = 480;
 
+/** Fills the place it stands in, whose class gives it a size. */
 export function ThemePicture({ themeId }: { readonly themeId: string }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  const place = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let here = true;
-    // Without an answer the frame stays empty; the theme is named beside it.
+    // Without an answer the frame stays empty; the theme is named on it.
     themePreviewLink(themeId).then(
       (result) => here && result.ok && result.data && setUrl(result.data.url),
       () => undefined,
@@ -34,21 +35,19 @@ export function ThemePicture({ themeId }: { readonly themeId: string }) {
       here = false;
     };
   }, [themeId]);
-  const scale = WIDTH / PAGE_WIDTH;
+  useEffect(() => {
+    if (!place.current || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(([entry]) => {
+      if (entry) setBox({ width: entry.contentRect.width, height: entry.contentRect.height });
+    });
+    watch.observe(place.current);
+    return () => watch.disconnect();
+  }, []);
+  const page = box.width < NARROW ? PHONE : DESK;
+  const scale = box.width / page;
   return (
-    <div
-      aria-hidden="true"
-      style={{
-        flex: 'none',
-        width: WIDTH,
-        height: HEIGHT,
-        overflow: 'hidden',
-        borderRadius: RADIUS['200'],
-        border: `1px solid ${color('border')}`,
-        background: color('surfaceSecondary'),
-      }}
-    >
-      {url ? (
+    <div ref={place} aria-hidden="true" className="df-theme__picture">
+      {url && scale > 0 ? (
         <iframe
           src={url}
           title=""
@@ -57,8 +56,8 @@ export function ThemePicture({ themeId }: { readonly themeId: string }) {
           scrolling="no"
           sandbox="allow-scripts allow-same-origin"
           style={{
-            width: PAGE_WIDTH,
-            height: HEIGHT / scale,
+            width: page,
+            height: box.height / scale,
             border: 0,
             pointerEvents: 'none',
             transform: `scale(${scale})`,

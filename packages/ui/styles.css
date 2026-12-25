@@ -3971,6 +3971,80 @@ fieldset > legend + * {
 .df-auth__stores .df-setrows { margin: 0; }
 .df-auth__stores .df-setrows > li > .df-setrow { border-radius: 0; }
 
+/* --- the live theme: a picture of the site with its name on it --------------------- */
+
+.df-theme {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  aspect-ratio: 966 / 550;
+  min-height: 320px;
+  width: 100%;
+  border-radius: 20px;
+  background: var(--df-surface-secondary);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 12%), 0 0 0 1px var(--df-border);
+}
+
+.df-theme__picture {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+/* Dark enough at the words for white on any picture. */
+.df-theme__picture::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0%) 35%, rgb(0 0 0 / 72%) 78%, rgb(0 0 0 / 80%));
+}
+
+.df-theme__about {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px;
+  color: #ffffff;
+}
+
+.df-theme__words {
+  min-width: 0;
+}
+
+.df-theme__name {
+  margin: 0;
+  overflow: hidden;
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 28px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.df-theme__line {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.df-theme__about .df-menu > .df-button {
+  color: #ffffff;
+}
+
+.df-theme__about .df-menu > .df-button:hover {
+  background: rgb(255 255 255 / 20%);
+}
+
+@media (max-width: 600px) {
+  .df-theme { aspect-ratio: auto; height: 420px; }
+  .df-theme__about { flex-direction: column; align-items: stretch; padding: 16px; }
+}
+
 /* --- a screen on its way ---------------------------------------------------------- */
 
 /* Over the sheet, and under menus and dialogs. */

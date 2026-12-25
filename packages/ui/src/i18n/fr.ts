@@ -1711,6 +1711,7 @@ export const FR: Catalogue = {
   'themes.library.more': 'Plus d’actions',
   'themes.library.moreFor': 'Plus d’actions pour {name}',
   'themes.library.preview': 'Aperçu',
+  'themes.library.viewStore': 'Voir la boutique',
   'themes.library.rename': 'Renommer',
   'themes.library.duplicate': 'Dupliquer',
   'themes.library.download': 'Télécharger le fichier du thème',

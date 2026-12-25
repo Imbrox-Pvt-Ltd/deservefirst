@@ -20,7 +20,6 @@ import {
   Button,
   Card,
   InlineStack,
-  Link,
   Menu,
   Modal,
   Page,
@@ -207,95 +206,107 @@ export function ThemeLibrary({ handle, themes, problems = [], storeUrl, audience
     act(() => renameTheme(handle, theme.id, name.trim()), t('themes.library.renamed'));
   };
 
-  const card = (theme: ThemeDto) => {
-    const isLive = theme.role === 'main';
+  const more = (theme: ThemeDto) => {
     const copy = t('themes.library.copyOf', { name: theme.name }).slice(0, NAME_LIMIT).trim();
     return (
-      <Card key={theme.id}>
-        <InlineStack align="space-between" blockAlign="center" gap="300">
-          <InlineStack gap="400" blockAlign="center">
-            {isLive ? <ThemePicture themeId={theme.id} /> : null}
-            <BlockStack gap="100">
-              <InlineStack gap="200" blockAlign="center">
-                <Text as="h3" variant="headingMd" breakWord>
-                  {theme.name}
-                </Text>
-                <Badge tone={isLive ? 'success' : undefined}>
-                  {t(isLive ? 'themes.live' : 'themes.library.draft')}
-                </Badge>
-              </InlineStack>
-              {isLive && storeUrl ? (
-                <Link url={storeUrl} external>
-                  {new URL(storeUrl).host}
-                </Link>
-              ) : null}
-              {theme.updatedAt ? (
-                <Text as="p" tone="subdued" variant="bodySm">
-                  {t('themes.library.savedAt', { date: when(theme.updatedAt, { withTime: true }) })}
-                </Text>
-              ) : null}
-            </BlockStack>
-          </InlineStack>
-
-          <InlineStack gap="200" blockAlign="center">
-            <Menu
-              label={t('themes.library.moreFor', { name: theme.name })}
-              icon="more"
-              iconOnly
-              align="end"
-              disabled={pending}
-              items={[
-                { content: t('themes.library.preview'), onAction: () => preview(theme) },
+      <Menu
+        label={t('themes.library.moreFor', { name: theme.name })}
+        icon="more"
+        iconOnly
+        variant="tertiary"
+        align="end"
+        disabled={pending}
+        items={[
+          { content: t('themes.library.preview'), onAction: () => preview(theme) },
+          {
+            content: t('themes.library.rename'),
+            onAction: () => {
+              setName(theme.name);
+              setNameError(undefined);
+              setDialog({ kind: 'rename', theme });
+            },
+          },
+          {
+            content: t('themes.library.duplicate'),
+            onAction: () =>
+              act(() => duplicateTheme(handle, theme.id, copy), t('themes.library.duplicated', { name: copy })),
+          },
+          { content: t('themes.library.download'), onAction: () => download(theme) },
+          // A live theme has no Delete at all: the server refuses it too.
+          ...(theme.role === 'main'
+            ? []
+            : [
                 {
-                  content: t('themes.library.rename'),
-                  onAction: () => {
-                    setName(theme.name);
-                    setNameError(undefined);
-                    setDialog({ kind: 'rename', theme });
-                  },
+                  content: t('themes.library.delete'),
+                  destructive: true,
+                  onAction: () => setDialog({ kind: 'delete', theme }),
                 },
-                {
-                  content: t('themes.library.duplicate'),
-                  onAction: () =>
-                    act(
-                      () => duplicateTheme(handle, theme.id, copy),
-                      t('themes.library.duplicated', { name: copy }),
-                    ),
-                },
-                { content: t('themes.library.download'), onAction: () => download(theme) },
-                // A live theme has no Delete at all: the server refuses it too.
-                ...(isLive
-                  ? []
-                  : [
-                      {
-                        content: t('themes.library.delete'),
-                        destructive: true,
-                        onAction: () => setDialog({ kind: 'delete', theme }),
-                      },
-                    ]),
-              ]}
-            />
-            {isLive ? null : (
-              <Button disabled={pending} onClick={() => setDialog({ kind: 'publish', theme })}>
-                {t('themes.publish')}
-              </Button>
-            )}
-            <Button
-              variant={isLive ? 'primary' : undefined}
-              url={`/store/${handle}/themes/editor?theme=${encodeURIComponent(theme.id)}`}
-            >
-              {t('themes.library.edit')}
-            </Button>
-          </InlineStack>
-        </InlineStack>
-      </Card>
+              ]),
+        ]}
+      />
     );
   };
+  const saved = ({ updatedAt }: ThemeDto) =>
+    updatedAt ? t('themes.library.savedAt', { date: when(updatedAt, { withTime: true }) }) : null;
+  const edit = (theme: ThemeDto) => (
+    <Button url={`/store/${handle}/themes/editor?theme=${encodeURIComponent(theme.id)}`}>
+      {t('themes.library.edit')}
+    </Button>
+  );
+
+  /** What visitors see, as large as the page allows, with its name on it. */
+  const shown = (theme: ThemeDto) => (
+    <section className="df-theme">
+      <ThemePicture themeId={theme.id} />
+      <div className="df-theme__about">
+        <div className="df-theme__words">
+          <h2 className="df-theme__name">{storeUrl ? new URL(storeUrl).host : theme.name}</h2>
+          <p className="df-theme__line">
+            {[storeUrl ? theme.name : null, t('themes.live'), saved(theme)].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+        <InlineStack gap="200" blockAlign="center" wrap={false}>
+          {edit(theme)}
+          {more(theme)}
+        </InlineStack>
+      </div>
+    </section>
+  );
+
+  const draft = (theme: ThemeDto) => (
+    <Card key={theme.id}>
+      <InlineStack align="space-between" blockAlign="center" gap="300">
+        <BlockStack gap="100">
+          <InlineStack gap="200" blockAlign="center">
+            <Text as="h3" variant="headingMd" breakWord>
+              {theme.name}
+            </Text>
+            <Badge>{t('themes.library.draft')}</Badge>
+          </InlineStack>
+          {theme.updatedAt ? (
+            <Text as="p" tone="subdued" variant="bodySm">
+              {saved(theme)}
+            </Text>
+          ) : null}
+        </BlockStack>
+        <InlineStack gap="200" blockAlign="center">
+          <Button disabled={pending} onClick={() => setDialog({ kind: 'publish', theme })}>
+            {t('themes.publish')}
+          </Button>
+          {edit(theme)}
+          {more(theme)}
+        </InlineStack>
+      </InlineStack>
+    </Card>
+  );
 
   const about = dialog?.theme.name ?? '';
 
   return (
-    <Page title={t('themes.title')}>
+    <Page
+      title={t('themes.title')}
+      secondaryActions={storeUrl && live ? [{ content: t('themes.library.viewStore'), url: storeUrl, external: true }] : []}
+    >
       <BlockStack gap="500">
         {privacy}
         {notice ? (
@@ -320,7 +331,7 @@ export function ThemeLibrary({ handle, themes, problems = [], storeUrl, audience
 
         <ThemeRenderProblems problems={problems} themes={themes} />
 
-        {live ? card(live) : null}
+        {live ? shown(live) : null}
 
         <BlockStack gap="300">
           <InlineStack align="space-between" blockAlign="center" gap="300">
@@ -353,7 +364,7 @@ export function ThemeLibrary({ handle, themes, problems = [], storeUrl, audience
               {t(live ? 'themes.library.noDrafts' : 'themes.library.noThemes')}
             </Text>
           ) : (
-            drafts.map(card)
+            drafts.map(draft)
           )}
         </BlockStack>
 

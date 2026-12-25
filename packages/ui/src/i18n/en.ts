@@ -2473,6 +2473,7 @@ export const EN: Catalogue = {
   'themes.library.more': 'More actions',
   'themes.library.moreFor': 'More actions for {name}',
   'themes.library.preview': 'Preview',
+  'themes.library.viewStore': 'View store',
   'themes.library.rename': 'Rename',
   'themes.library.duplicate': 'Duplicate',
   'themes.library.download': 'Download theme file',
