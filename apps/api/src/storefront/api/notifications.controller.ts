@@ -19,6 +19,18 @@ export interface NotificationServices {
   storeEmailFor(storeId: string): StoreEmailService;
 }
 
+const isPartner = (request: RouteRequest): boolean => request.context.accessType === 'partner';
+
+/** Who hears from the store is for its own people: it would go on after a partner has left. */
+const ownPeopleOnly = <T>(handle: (request: RouteRequest) => T) => (request: RouteRequest): T => {
+  if (isPartner(request)) {
+    throw Object.assign(new Error('A partner cannot choose who gets the store\u2019s emails.'), {
+      status: 403, code: 'forbidden', reason: 'partner.error.storeEmail',
+    });
+  }
+  return handle(request);
+};
+
 export function notificationsController(services: NotificationServices): ModuleController {
   const of = (request: RouteRequest) => services.notificationsFor(request.storeId);
   const name = (request: RouteRequest) => String(request.params.name);
@@ -27,27 +39,27 @@ export function notificationsController(services: NotificationServices): ModuleC
       method: 'GET',
       path: '/notifications',
       permission: READ,
-      handle: (request) => of(request).overview(request.context.permissions.includes(MANAGE)),
+      handle: (request) => of(request).overview(request.context.permissions.includes(MANAGE), isPartner(request)),
     },
     {
       // Takes no address: it writes to the one the store has saved.
       method: 'POST',
       path: '/store-email/confirmation',
       permission: MANAGE,
-      handle: (request) => services.storeEmailFor(request.storeId).ask(),
+      handle: ownPeopleOnly((request) => services.storeEmailFor(request.storeId).ask()),
     },
     {
       method: 'POST',
       path: '/notification-recipients',
       permission: MANAGE,
       status: 201,
-      handle: (request) => of(request).addRecipient(request.body.userId),
+      handle: ownPeopleOnly((request) => of(request).addRecipient(request.body.userId)),
     },
     {
       method: 'DELETE',
       path: '/notification-recipients/:userId',
       permission: MANAGE,
-      handle: (request) => of(request).removeRecipient(String(request.params.userId)),
+      handle: ownPeopleOnly((request) => of(request).removeRecipient(String(request.params.userId))),
     },
     {
       method: 'PATCH',
@@ -55,14 +67,14 @@ export function notificationsController(services: NotificationServices): ModuleC
       permission: MANAGE,
       handle: (request) => of(request).setEnabled(name(request), request.body.enabled),
     },
-    { method: 'GET', path: '/notifications/:name/template', permission: READ, handle: (request) => of(request).template(name(request)) },
-    { method: 'PUT', path: '/notifications/:name/template', permission: MANAGE, handle: (request) => of(request).save(name(request), request.body) },
+    { method: 'GET', path: '/notifications/:name/template', permission: READ, handle: (request) => of(request).template(name(request), isPartner(request)) },
+    { method: 'PUT', path: '/notifications/:name/template', permission: MANAGE, handle: (request) => of(request).save(name(request), request.body, isPartner(request)) },
     {
       // Puts the platform's words back. Not a DELETE, because it says over which version.
       method: 'POST',
       path: '/notifications/:name/template/revert',
       permission: MANAGE,
-      handle: (request) => of(request).revert(name(request), request.body.version),
+      handle: (request) => of(request).revert(name(request), request.body.version, isPartner(request)),
     },
     {
       method: 'POST',
