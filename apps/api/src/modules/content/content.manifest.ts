@@ -122,6 +122,8 @@ export const contentManifest: ModuleManifest = {
     {
       name: 'Page',
       tableName: 'pages',
+      // The admin's list opens on what was changed last.
+      indexes: [{ name: 'scope_updated', fields: ['updatedAt', 'id'] }],
       // The one entity so far that genuinely needs SEO.
       toolkit: { seo: true },
       translatableFields: ['title', 'body', 'handle'],
@@ -177,6 +179,8 @@ export const contentManifest: ModuleManifest = {
     {
       name: 'BlogPost',
       tableName: 'blog_posts',
+      // The admin's list opens on what was changed last.
+      indexes: [{ name: 'scope_updated', fields: ['updatedAt', 'id'] }],
       toolkit: { seo: true },
       translatableFields: ['title', 'body', 'excerpt', 'handle'],
     },
