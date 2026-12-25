@@ -31,7 +31,6 @@ import {
   TextField,
   useTranslate,
 } from '@deservefirst/ui';
-import { developerPaths } from '@deservefirst/contracts';
 
 import { registerApp, setAppStatus } from '../app/actions/apps';
 import { SearchedList } from './SearchedList';

@@ -349,7 +349,7 @@ export function OrganizationDetails({
         <section className="df-section">
           <div className="df-section__head">
             <Text as="h2" variant="headingMd">{t('organization.stores.title')}</Text>
-            <Button url="/create-store">{t('organization.stores.create')}</Button>
+            <Button url={organizationPaths.createFirstStore()}>{t('organization.stores.create')}</Button>
           </div>
           <Card padding="0">
             <IndexTable
