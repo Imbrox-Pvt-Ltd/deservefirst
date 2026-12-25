@@ -36,7 +36,7 @@ export const SCREENS = {
   '/store/:handle/*section': 'member',
   // Every section has a right of its own, in SETTINGS_NAV; the page applies them.
   '/store/:handle/settings/*section': 'member',
-  '/store/:handle/settings/custom_data/metaobjects/create': right('content.manage'),
+  '/store/:handle/settings/custom_data/metaobjects/create': right('content.types.manage'),
   // Everybody who reads the entries may see what their type is made of.
   '/store/:handle/settings/custom_data/metaobjects/:type': right('content.read'),
   // Says who may install, with the name of the app.

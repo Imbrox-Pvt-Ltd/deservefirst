@@ -21,6 +21,7 @@ import { deflateSync, crc32 } from 'node:zlib';
 import { createRequire } from 'node:module';
 
 import { OWN_API_NEEDS, OWN_API_WANTED, startOwnApi } from './own-api.mjs';
+import { people } from './people.mjs';
 import { skipNote } from './stack.mjs';
 
 const { createConnection } = createRequire(import.meta.url)('mysql2/promise');
@@ -40,6 +41,7 @@ before(async () => {
   await mkdir(join(outside, 'data/files'), { recursive: true });
   for (const place of ['marker.txt', 'data/marker.txt']) await writeFile(join(outside, place), MARKER);
   api = await startOwnApi('_media', {
+    MAIL_TRANSPORT: 'memory',
     STORAGE_ROOT: join(outside, 'data/files'),
     STORAGE_SPOOL_DIR: join(outside, 'spool'),
     STORAGE_MAX_VIDEO_BYTES: String(40 * 1024 * 1024),
@@ -494,6 +496,35 @@ describe('the media library over HTTP', { skip: !OWN_API_WANTED }, () => {
       await page('PATCH', `/${made.id}`, { title: 'Media usage probe', body: '', version: made.version });
     }
     assert.deepEqual((await call(a, 'POST', '/usage', { ids: [data.id] })).data[0].usedIn, []);
+  });
+
+  test('who may not read posts learns that a file is in use, not what the draft is called', async () => {
+    const title = `An unannounced plan ${Date.now()}`;
+    const { data } = await upload('plan.png', png(4, 4));
+    const blog = await admin('POST', '/content/blogs', { title: `Plans ${Date.now()}` });
+    const post = await admin('POST', '/content/blog_posts', { blogId: blog.id, title, image: { fileId: data.id, alt: '' }, status: 'draft' });
+    const crowd = people(BASE);
+    const owner = await crowd.signIn('dev@acme.test');
+    await owner('POST', '/auth/switch-store', { storeId: STORE_A });
+    const hire = async (name, permissions) => {
+      const role = await owner('POST', '/auth/organization/roles', { name: `${name} ${Date.now()}`, permissions });
+      assert.equal(role.status, 201, JSON.stringify(role));
+      return crowd.hire(owner, name, role.data.id, [STORE_A]);
+    };
+    try {
+      const filer = await hire('filer', ['store.read', 'files.read']);
+      const reader = await hire('reader', ['store.read', 'files.read', 'content.read']);
+      for (const ask of [
+        async (who) => (await who('POST', '/files/usage', { ids: [data.id] })).data[0].usedIn,
+        async (who) => (await who('GET', `/files/files/${data.id}`)).data.usedIn,
+      ]) {
+        assert.deepEqual((await ask(filer)).map((use) => [use.kind, use.title]), [['post', null]]);
+        assert.deepEqual((await ask(reader)).map((use) => [use.kind, use.title]), [['post', title]]);
+      }
+    } finally {
+      await admin('DELETE', `/content/blog_posts/${post.id}`);
+      await admin('DELETE', `/content/blogs/${blog.id}`);
+    }
   });
 
   test('another store sees none of it and can change none of it', async () => {

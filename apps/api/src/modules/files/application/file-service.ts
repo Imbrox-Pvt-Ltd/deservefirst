@@ -126,7 +126,13 @@ interface Contents {
 export interface FileRight extends PublishRight {
   /** Whether they run this kind of place: a product manager may change a product's picture. */
   readonly runs?: (kind: UsageKind) => boolean;
+  /** Whether they may read this kind of place, and so be told what it is called. */
+  readonly reads: (kind: UsageKind) => boolean;
 }
+
+/** That a file is in use is said to everybody who may see it; by what, only to who may read that. */
+const asSeen = (usedIn: readonly FileUsage[], right: FileRight): readonly FileUsage[] =>
+  usedIn.map((usage) => (right.reads(usage.kind) ? usage : { ...usage, title: null }));
 
 const isLocked = (usedIn: readonly FileUsage[], right: FileRight): boolean =>
   !mayPublish(right) &&
@@ -185,7 +191,7 @@ export class FileService {
   async detail(id: string, right: FileRight): Promise<FileDetail> {
     const file = await this.existing(id);
     const [usage] = await this.usageOf([file]);
-    return { ...this.view(file), usedIn: usage!.usedIn, locked: isLocked(usage!.usedIn, right) };
+    return { ...this.view(file), usedIn: asSeen(usage!.usedIn, right), locked: isLocked(usage!.usedIn, right) };
   }
 
   /** What would lose its picture if these files went. */
@@ -193,8 +199,7 @@ export class FileService {
     ids: readonly string[],
     right: FileRight,
   ): Promise<readonly { id: string; name: string; usedIn: readonly FileUsage[]; locked: boolean }[]> {
-    const used = await this.usageOf(await this.files.list({ ids: { in: bounded(ids) } }));
-    return used.map((file) => ({ ...file, locked: isLocked(file.usedIn, right) }));
+    return this.usageOfAll(await this.files.list({ ids: { in: bounded(ids) } }), right);
   }
 
   /** Changing a picture changes every page that shows it. */
@@ -228,7 +233,11 @@ export class FileService {
 
   async usageOfAll(files: readonly StoredFile[], right: FileRight) {
     if (files.length === 0) return [];
-    return (await this.usageOf(files)).map((file) => ({ ...file, locked: isLocked(file.usedIn, right) }));
+    return (await this.usageOf(files)).map((file) => ({
+      ...file,
+      usedIn: asSeen(file.usedIn, right),
+      locked: isLocked(file.usedIn, right),
+    }));
   }
 
   async assertMayChangeAll(files: readonly StoredFile[], right: FileRight): Promise<void> {

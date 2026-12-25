@@ -38,7 +38,8 @@ export interface FileUsage {
   readonly id: string;
   /** What the admin address needs besides the id: a post's blog, an entry's definition. */
   readonly parentId: string | null;
-  readonly title: string;
+  /** Null for somebody who may not read that kind of thing: it may be a draft. */
+  readonly title: string | null;
   /** Whether readers see it there. A draft that shows a file shows it to nobody. */
   readonly reach: Reach;
 }
@@ -46,6 +47,7 @@ export interface FileUsage {
 export interface FoundUsage extends FileUsage {
   /** The file's id. Never its name or address, which are what a rename touches. */
   readonly file: string;
+  readonly title: string;
 }
 
 export interface UsageSource {

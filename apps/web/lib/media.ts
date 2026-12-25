@@ -28,7 +28,8 @@ export interface FileUsageDto {
   readonly id: string;
   /** What the address needs besides the id: an entry's definition. */
   readonly parentId: string | null;
-  readonly title: string;
+  /** Null where this person may not read the thing; then there is no way to it either. */
+  readonly title: string | null;
 }
 
 export interface FileDetailDto extends FileDto {
@@ -288,6 +289,7 @@ export function isAccepted(mimeType: string, accept: string | undefined): boolea
 
 /** The screen a use is edited on. Null when it has none of its own. */
 export function usagePath(handle: string, usage: FileUsageDto): string | null {
+  if (usage.title === null) return null;
   switch (usage.kind) {
     case 'post':
       return storePaths.article(handle, usage.id);

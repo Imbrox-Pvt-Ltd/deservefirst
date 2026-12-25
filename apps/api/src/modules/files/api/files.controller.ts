@@ -70,12 +70,27 @@ const RUN_BY: Partial<Record<UsageKind, string>> = {
   preferences: 'store.preferences.manage',
 };
 
+/** What reading each kind of place takes, as its own module asks it. */
+const READ_BY: Record<UsageKind, string> = {
+  post: 'content.read',
+  blog: 'content.read',
+  page: 'content.read',
+  policy: 'content.read',
+  other: 'content.read',
+  metaobject: 'content.entries.read',
+  product: 'catalog.read',
+  collection: 'catalog.read',
+  theme: 'store.themes.read',
+  preferences: 'store.preferences.manage',
+};
+
 const rightOf = ({ context }: RouteRequest): FileRight => ({
   ...publishRight(context),
   runs: (kind) => {
     const permission = RUN_BY[kind];
     return permission !== undefined && context.permissions.includes(permission);
   },
+  reads: (kind) => context.permissions.includes(READ_BY[kind]),
 });
 
 /** With the catalogue key, for the refusals a person can cause from a screen. */

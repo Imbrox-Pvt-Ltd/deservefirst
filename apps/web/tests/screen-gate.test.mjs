@@ -88,6 +88,9 @@ test('the operator’s screens need a right over the platform', async () => {
   const merchant = await open('/platform', session(['content.read']));
   assert.equal(merchant.ran, false);
   assert.match(merchant.drawn.sent, /REDIRECT/);
+  const stores = await open('/platform/stores', session(['content.read']));
+  assert.equal(stores.ran, false);
+  assert.match(stores.drawn.sent, /REDIRECT/, 'and is not told the name of the right');
   assert.equal((await open('/platform/users', session(['platform.stores.read']))).drawn.props.right, 'platform.users.read');
   assert.equal((await open('/platform', session(['platform.stores.read']))).ran, true);
 });
@@ -98,4 +101,14 @@ test('no answer is not a refusal: the page runs and keeps what is open', async (
   // The rights at hand are those of the other store.
   const elsewhere = session([], { storeId: 's2', stores: [store, { ...store, id: 's2', handle: 'two' }] });
   assert.equal((await open('/store/:handle/pages', elsewhere)).ran, true);
+});
+
+test('an address with escaped letters is sent to the screen, not told that it is missing', async () => {
+  const { default: Section } = source('app/store/[handle]/[...section]/page.tsx');
+  const visit = async (...section) => {
+    api(({ path }) => (path === '/auth/session' ? session(['content.read']) : []));
+    return Section({ params: Promise.resolve({ handle: 'shop', section }) }).catch((error) => error.redirectTo ?? error.message);
+  };
+  assert.equal(await visit('content', 'articles'), '/store/shop/content/articles');
+  assert.equal(await visit('content', 'nothing-here'), 'notFound');
 });

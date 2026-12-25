@@ -13,12 +13,13 @@
  * Layer: web.
  */
 
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import { coreNavigation, type NavItem } from '@deservefirst/contracts';
 
 import { UnbuiltSection } from '../../../../components/UnbuiltSection';
 import { adminScreen } from '../../../../lib/admin-screen';
+import { SCREENS } from '../../../../lib/screen-rights';
 
 /** The nav entry at a path, so the placeholder is titled as the menu is. */
 function findEntry(handle: string, pathname: string): NavItem | undefined {
@@ -49,6 +50,10 @@ export default adminScreen('/store/:handle/*section', async function UnbuiltSect
   // sections get the softer explanation — otherwise every typo would be
   // reassured that nothing is wrong.
   if (!entry) notFound();
+
+  // There is a screen for it: the address was only written another way, with
+  // escaped letters, which the router does not match. Its plain form is matched.
+  if (Object.hasOwn(SCREENS, `/store/:handle/${section.join('/')}`)) redirect(pathname);
 
   return <UnbuiltSection title={entry.label} />;
 });

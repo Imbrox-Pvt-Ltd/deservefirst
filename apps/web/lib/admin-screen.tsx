@@ -56,7 +56,7 @@ function withoutRight(address: ScreenAddress, session: SessionSummary): ReactNod
   const missing = missingRight(SCREENS[address], session.permissions);
   if (!missing) return null;
   // Whoever is no operator is not told what the operator's screens are.
-  if (missing === 'platform.*') redirect('/');
+  if (address.startsWith('/platform') && missingRight('operator', session.permissions)) redirect('/');
   return <ScreenRefused right={missing} />;
 }
 

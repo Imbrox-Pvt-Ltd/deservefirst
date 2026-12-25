@@ -4114,6 +4114,11 @@ select.df-input {
     color: var(--df-text-secondary);
   }
 
+  /* Nothing to say about it, so its name is not said either. */
+  :is(.df-main, .dfp-main) .df-table tbody td:has(> .df-table__name + .df-table__value:empty) {
+    display: none;
+  }
+
   /* A cell that begins with a state stands beside the name. One where the state
      comes under other text keeps its column's name and the whole width. */
   :is(.df-main, .dfp-main) .df-table tbody td:has(

@@ -278,6 +278,17 @@ export function UploadList({
   );
 }
 
+/**
+ * What a place is called, and what kind of place it is. The preferences are one
+ * screen per store, and what this person may not read is not named: for both
+ * the kind is all there is to say.
+ */
+function usageWords(usage: FileUsageDto, t: ReturnType<typeof useTranslate>): { title: string; kind?: string } {
+  const kind = t(`files.used.${usage.kind}`);
+  if (usage.kind === 'preferences' || usage.title === null) return { title: kind };
+  return { title: usage.title || t('files.used.untitled'), kind };
+}
+
 export function UsageList({
   handle,
   usedIn,
@@ -290,13 +301,11 @@ export function UsageList({
     <ul style={{ margin: 0, paddingInlineStart: SPACE['400'], maxHeight: 160, overflowY: 'auto' }}>
       {usedIn.map((usage) => {
         const path = usagePath(handle, usage);
-        // One screen per store, so its own name is the only title it has.
-        const title =
-          usage.kind === 'preferences' ? t('files.used.preferences') : usage.title || t('files.used.untitled');
+        const { title, kind } = usageWords(usage, t);
         return (
           <li key={`${usage.kind}-${usage.id}`}>
             {path ? <Link url={path}>{title}</Link> : title}
-            {usage.kind === 'preferences' ? null : ` · ${t(`files.used.${usage.kind}`)}`}
+            {kind ? ` · ${kind}` : null}
           </li>
         );
       })}
@@ -309,14 +318,17 @@ export function UsageRows({ handle, usedIn }: { readonly handle: string; readonl
   const t = useTranslate();
   return (
     <SettingsRows>
-      {usedIn.map((usage) => (
-        <SettingsRow
-          key={`${usage.kind}-${usage.id}`}
-          href={usagePath(handle, usage) ?? undefined}
-          name={usage.kind === 'preferences' ? t('files.used.preferences') : usage.title || t('files.used.untitled')}
-          end={usage.kind === 'preferences' ? undefined : t(`files.used.${usage.kind}`)}
-        />
-      ))}
+      {usedIn.map((usage) => {
+        const { title, kind } = usageWords(usage, t);
+        return (
+          <SettingsRow
+            key={`${usage.kind}-${usage.id}`}
+            href={usagePath(handle, usage) ?? undefined}
+            name={title}
+            end={kind}
+          />
+        );
+      })}
     </SettingsRows>
   );
 }
