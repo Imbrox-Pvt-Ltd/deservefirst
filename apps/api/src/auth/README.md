@@ -76,7 +76,9 @@ rule is in `domain/address-proof.ts`, its writes in
 transaction every earlier way in ends (password, sessions, half-way sign-ins,
 two-step secret, recovery codes, open links, app and automation tokens), and
 what OTHERS can do in the companies this account opened is paused: seats, partner
-links, app installations with their lasting tokens, and webhook addresses.
+links, app installations with their lasting tokens, and webhook addresses. A
+partner the owner has a seat at is among them, except for the stores it built;
+the owner can end that one and not let it back in (`application/own-partner.ts`).
 Invitations not yet accepted are withdrawn. Otherwise a second account the
 stranger made an owner could put the real owner out before they had signed in.
 The owner lets each back in or ends it at `/account/access`
