@@ -13,7 +13,7 @@ import { useEffect, type ReactNode } from 'react';
 // primitives.ts, because this file IS inside the design system — going
 // through the boundary from within it would be a cycle.
 import { appLink } from '../components/app-link';
-import { BlockStack, Card, EmptySearchResult, IndexFilters, IndexTable, Page, Pagination, useIndexResourceState } from '../primitives';
+import { BlockStack, Card, EmptySearchResult, IndexFilters, IndexTable, Page, Pagination, Text, useIndexResourceState } from '../primitives';
 
 import { serializeListQuery, type Connection, type FilterToken, type SavedView, type SortSpec } from '@deservefirst/contracts';
 

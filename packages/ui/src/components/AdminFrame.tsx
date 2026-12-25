@@ -73,6 +73,8 @@ export interface AdminFrameProps {
   /** Where Settings goes. Absent draws no row: a shell without any has no such place. */
   readonly settingsPath?: string;
   readonly settingsSelected?: boolean;
+  /** A screen with a list of its own beside the sheet, as Settings has: the folders of the files. */
+  readonly withColumn?: boolean;
   readonly person?: AdminFramePerson;
   /** What the search offers to create, beside the screens it finds. */
   readonly createOptions?: readonly AdminFrameCreateOption[];
@@ -108,6 +110,7 @@ export function AdminFrame({
   navNotice,
   settingsPath,
   settingsSelected = false,
+  withColumn = false,
   person,
   createOptions = [],
   pathname,
@@ -130,7 +133,8 @@ export function AdminFrame({
   const railRef = useRef<HTMLElement>(null);
   const railButtonRef = useRef<HTMLButtonElement>(null);
   const [foldedByHand, setFolded] = useState(false);
-  const folded = foldedByHand || settingsSelected;
+  const columned = settingsSelected || withColumn;
+  const folded = foldedByHand || columned;
   const [closed, setClosed] = useState<readonly string[]>([]);
   const [searching, setSearching] = useState(false);
   /** The name of the folded row under the pointer or the keyboard. */
@@ -208,11 +212,11 @@ export function AdminFrame({
 
   const storeRoot = homePath ?? `/store/${store.handle}`;
 
-  /** The screen somebody opened Settings from is where its back arrow leads. */
+  /** The screen somebody opened the column from is where its back arrow leads. */
   const [before, setBefore] = useState<string | null>(null);
   useEffect(() => {
-    if (!settingsSelected) setBefore(pathname);
-  }, [settingsSelected, pathname]);
+    if (!columned) setBefore(pathname);
+  }, [columned, pathname]);
   const wayOut = before && (before === storeRoot || before.startsWith(`${storeRoot}/`)) ? before : storeRoot;
 
   const isWithin = useCallback(
@@ -287,7 +291,7 @@ export function AdminFrame({
     alerts ? <AlertsPanel alerts={alerts} below={below} onRead={onAlertsRead ?? (() => {})} onNavigate={onNavigate} /> : null;
 
   return (
-    <div className={`df-shell${folded ? ' df-shell--folded' : ''}${settingsSelected ? ' df-shell--settings' : ''}`}>
+    <div className={`df-shell${folded ? ' df-shell--folded' : ''}${columned ? ' df-shell--settings' : ''}`}>
       <SkipLink />
       <ToastHost />
       {searching ? (
@@ -468,15 +472,15 @@ export function AdminFrame({
           {tip ? <span className="df-nav__tip" aria-hidden="true" style={{ insetBlockStart: tip.top }}>{tip.words}</span> : null}
         </nav>
 
-        {settingsSelected ? (
+        {columned ? (
           <div className="df-setcol">
             <div className="df-setcol__head">
-              <a className="df-setcol__back" aria-label={t('chrome.leaveSettings')} {...appLink(wayOut, () => onNavigate(wayOut))}>
+              <a className="df-setcol__back" aria-label={t(settingsSelected ? 'chrome.leaveSettings' : 'chrome.back')} {...appLink(wayOut, () => onNavigate(wayOut))}>
                 <Icon name="chevron-left" size={16} />
               </a>
-              <span aria-hidden="true">{t('nav.store.settings')}</span>
+              <span aria-hidden="true">{t(settingsSelected ? 'nav.store.settings' : 'chrome.back')}</span>
             </div>
-            {person ? (
+            {person && settingsSelected ? (
               <a className="df-setcol__person" {...appLink(person.path, () => onNavigate(person.path))}>
                 <span className="df-setcol__face" aria-hidden="true">{initialsOf(person.name || person.email)}</span>
                 <span className="df-setcol__who">

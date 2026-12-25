@@ -36,9 +36,9 @@ import {
 } from '@deservefirst/ui';
 import { storePaths, type OwnListView } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 
-import { setFilesStatus } from '../app/actions/media-library';
+import { filesUsage, setFilesStatus } from '../app/actions/media-library';
 import type { FolderDto } from '../lib/file-folders';
 import {
   ALTS,
@@ -47,7 +47,6 @@ import {
   SORT_FIELDS,
   USED_IN,
   failureText,
-  formatOf,
   searchOf,
   pluralOf,
   sizePlural,
@@ -59,10 +58,9 @@ import {
   type FilePageDto,
   type LibraryView,
 } from '../lib/media';
-import { CopyLink } from './CopyLink';
 import { DeleteFiles } from './DeleteFiles';
 import { FileDetails } from './FileDetails';
-import { DeleteFolder, FolderMark, FolderPath, MoveFiles, NameFolder } from './FileFolders';
+import { DeleteFolder, FolderMark, FolderPath, FolderTree, MoveFiles, NameFolder } from './FileFolders';
 import { DropArea, FileThumb, UploadButton, UploadList } from './FileParts';
 import { useLibraryViews } from './use-library-views';
 import { useUploads } from './use-uploads';
@@ -81,6 +79,8 @@ export interface FilesLibraryProps {
   readonly locale: string;
   readonly view: LibraryView;
   readonly files: FilePageDto;
+  /** Every folder of the store, for the column beside the sheet. */
+  readonly allFolders?: readonly FolderDto[];
   readonly limits: FileLimitsDto;
   /** The places this store has, for the "used in" filter. */
   readonly usedInChoices: readonly LibraryView['usedIn'][];
@@ -91,11 +91,51 @@ export interface FilesLibraryProps {
   readonly canManage: boolean;
 }
 
+/** A long name loses its middle, never the end that tells one picture from the next. */
+function FileName({ name }: { readonly name: string }) {
+  const dot = name.lastIndexOf('.');
+  const kind = dot > 0 ? name.slice(dot) : '';
+  const stem = kind ? name.slice(0, dot) : name;
+  const end = Math.max(0, stem.length - 10);
+  return (
+    <span className="df-filename">
+      <span className="df-filename__start">{stem.slice(0, end)}</span>
+      <span className="df-filename__end">
+        {stem.slice(end)}
+        <small>{kind}</small>
+      </span>
+    </span>
+  );
+}
+
+/** In how many places each file is used. Asked once the list is there, which does not wait for it. */
+function useReferences(handle: string, items: FilePageDto['items']) {
+  const t = useTranslate();
+  const [found, setFound] = useState<ReadonlyMap<string, number>>(new Map());
+  const ids = items.map(({ id }) => id).join();
+  useEffect(() => {
+    if (!ids) return;
+    let here = true;
+    filesUsage(handle, ids.split(',')).then(
+      (answer) => here && answer.ok && setFound(new Map(answer.data.map(({ id, usedIn }) => [id, usedIn.length]))),
+      () => undefined,
+    );
+    return () => {
+      here = false;
+    };
+  }, [handle, ids]);
+  return (id: string, locale: string): string => {
+    const count = found.get(id) ?? 0;
+    return count === 0 ? '' : t(`files.references.${pluralOf(count, locale)}`, { count });
+  };
+}
+
 export function FilesLibrary({
   handle,
   locale,
   view,
   files,
+  allFolders = [],
   limits,
   usedInChoices,
   ownViews,
@@ -165,21 +205,23 @@ export function FilesLibrary({
     { id: 'name', ...sortHeading(t('files.name'), 'name', 'name-desc'), grows: true },
     { id: 'alt', title: t('files.alt') },
     { id: 'date', ...sortHeading(t('files.column.date'), 'oldest', 'newest') },
-    { id: 'size', ...sortHeading(t('files.column.size'), 'smallest', 'largest') },
-    { id: 'link', title: t('files.column.link') },
-  ].map((heading, at) => ({ ...heading, hidden: at > 0 && !columnIsVisible(heading.id, view.columns) }));
+    { id: 'size', ...sortHeading(t('files.column.size'), 'smallest', 'largest'), alignment: 'end' as const },
+    { id: 'references', title: t('files.column.references'), fixed: true },
+  ].map((heading, at) => ({ ...heading, fixed: at === 0 || heading.id === 'references', hidden: at > 0 && heading.id !== 'references' && !columnIsVisible(heading.id, view.columns) }));
+  const places = useReferences(handle, files.items);
   const when = useStoreTime();
   const nameButton = (id: string, name: string) => (
     <button
       type="button"
       className="df-rowlink"
       title={name}
+      aria-label={name}
       onClick={(event) => {
         event.stopPropagation();
         setOpen(id);
       }}
     >
-      {name}
+      <FileName name={name} />
     </button>
   );
 
@@ -224,17 +266,29 @@ export function FilesLibrary({
   return (
     <Page
       title={t('files.title')}
-      subtitle={t('files.subtitle')}
       fullWidth
       secondaryActions={
         canManage && view.status !== 'archived'
           ? [{ content: t('files.folder.new'), onAction: () => setAsking({ what: 'new' }) }]
           : []
       }
+      moreActions={[
+        view.layout === 'list'
+          ? { content: t('files.show.grid'), onAction: () => go({ layout: 'grid', page: view.page }) }
+          : { content: t('files.show.list'), onAction: () => go({ layout: 'list', page: view.page }) },
+      ]}
       primaryAction={
         canManage ? <UploadButton variant="primary" label={t('files.upload')} onFiles={queue.add} /> : undefined
       }
     >
+      <FolderTree
+        folders={allFolders}
+        open={view.folder}
+        path={files.path}
+        address={(id) => `${storePaths.files(handle)}${id ? `?folder=${id}` : ''}`}
+        onOpen={openFolder}
+        onNew={canManage && view.status !== 'archived' ? () => setAsking({ what: 'new' }) : undefined}
+      />
       <DropArea disabled={!canManage} onFiles={queue.add}>
         <BlockStack gap="300">
           {limits.storeIsPrivate ? (
@@ -282,7 +336,7 @@ export function FilesLibrary({
               columns={
                 view.layout === 'list'
                   ? {
-                      columns: headings.map(({ id, title }, at) => ({ id, title, fixed: at === 0 })),
+                      columns: headings.map(({ id, title, fixed }) => ({ id, title, fixed })),
                       selected: view.columns,
                       onChange: (columns) => go({ columns, page: view.page }),
                     }
@@ -291,25 +345,7 @@ export function FilesLibrary({
               onClearAll={() => go({ query: '', kind: '', size: '', usedIn: '', alt: '' })}
               loading={pending}
             />
-            <Box padding="200">
-              <InlineStack align="space-between" blockAlign="center" gap="200">
-                <Text as="span" variant="bodySm" tone="subdued">
-                  {t(`files.count.${pluralOf(files.total, locale)}`, { count: files.total })}
-                </Text>
-                <InlineStack gap="200" blockAlign="center">
-                  {(['list', 'grid'] as const).map((layout) => (
-                    <Button
-                      key={layout}
-                      size="slim"
-                      pressed={view.layout === layout}
-                      onClick={() => go({ layout, page: view.page })}
-                    >
-                      {t(`files.layout.${layout}`)}
-                    </Button>
-                  ))}
-                </InlineStack>
-              </InlineStack>
-            </Box>
+
 
             {files.items.length + folders.length === 0 ? (
               <div className="df-list__empty">
@@ -356,9 +392,9 @@ export function FilesLibrary({
                         </div>
                       </InlineStack>
                     </IndexTable.Cell>
-                    <IndexTable.Cell>—</IndexTable.Cell>
+                    <IndexTable.Cell>{''}</IndexTable.Cell>
                     <IndexTable.Cell>{when(folder.createdAt)}</IndexTable.Cell>
-                    <IndexTable.Cell>—</IndexTable.Cell>
+                    <IndexTable.Cell alignment="end">{''}</IndexTable.Cell>
                     <IndexTable.Cell named={false}>
                       <span onClick={(event) => event.stopPropagation()}>{folderActions(folder)}</span>
                     </IndexTable.Cell>
@@ -376,24 +412,13 @@ export function FilesLibrary({
                     <IndexTable.Cell asHeader>
                       <InlineStack gap="300" blockAlign="center" wrap={false}>
                         <FileThumb file={file} size={36} />
-                        <div className="df-table__two">
-                          {nameButton(file.id, file.name)}
-                          <div>
-                            <Text as="span" variant="bodySm" tone="subdued">
-                              {formatOf(file.mimeType)}
-                            </Text>
-                          </div>
-                        </div>
+                        {nameButton(file.id, file.name)}
                       </InlineStack>
                     </IndexTable.Cell>
-                    <IndexTable.Cell>{file.alt || '—'}</IndexTable.Cell>
+                    <IndexTable.Cell>{file.alt}</IndexTable.Cell>
                     <IndexTable.Cell>{when(file.createdAt)}</IndexTable.Cell>
-                    <IndexTable.Cell>{sizeText(file.sizeBytes, locale)}</IndexTable.Cell>
-                    <IndexTable.Cell>
-                      <span onClick={(event) => event.stopPropagation()}>
-                        <CopyLink url={file.url} name={file.name} />
-                      </span>
-                    </IndexTable.Cell>
+                    <IndexTable.Cell alignment="end">{sizeText(file.sizeBytes, locale)}</IndexTable.Cell>
+                    <IndexTable.Cell>{places(file.id, locale)}</IndexTable.Cell>
                   </IndexTable.Row>
                 ))}
               </IndexTable>
@@ -524,6 +549,7 @@ export function FilesLibrary({
           </Card>
 
           <Text as="p" variant="bodySm" tone="subdued">
+            {`${t(`files.count.${pluralOf(files.total, locale)}`, { count: files.total })} · `}
             {limits.quotaBytes
               ? t(`files.storage.of.${sizePlural(limits.usedBytes, locale)}`, {
                   used: sizeText(limits.usedBytes, locale),

@@ -11,7 +11,7 @@
  * Layer: web.
  */
 
-import { Banner, BlockStack, Button, Icon, InlineStack, Modal, Spinner, Text, TextField, color, useTranslate } from '@deservefirst/ui';
+import { Banner, BlockStack, Button, Icon, InlineStack, Modal, Spinner, Text, TextField, appLink, color, useTranslate } from '@deservefirst/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import {
@@ -44,6 +44,63 @@ export function FolderMark({ size }: { readonly size: number }) {
     >
       <Icon name="folder" size={Math.round(size * 0.6)} outline />
     </span>
+  );
+}
+
+/**
+ * The folders in the dark column beside the sheet: those at the top, and what
+ * is in each one on the way to the open folder. A phone has the path instead.
+ */
+export function FolderTree({
+  folders,
+  open,
+  path,
+  address,
+  onOpen,
+  onNew,
+}: {
+  readonly folders: readonly FolderDto[];
+  /** Empty at the top. */
+  readonly open: string;
+  readonly path: FilePageDto['path'];
+  readonly address: (id: string | null) => string;
+  readonly onOpen: (id: string | null) => void;
+  readonly onNew?: () => void;
+}) {
+  const t = useTranslate();
+  const onTheWay = new Set(path.map(({ id }) => id));
+  const row = (id: string | null, name: string, depth: number) => (
+    <a
+      key={id ?? ''}
+      className="df-settings__row"
+      style={{ marginInlineStart: depth * 16 }}
+      aria-current={open === (id ?? '') ? 'page' : undefined}
+      title={name}
+      {...appLink(address(id), () => onOpen(id))}
+    >
+      <Icon name={id === null ? 'content' : 'folder'} size={16} outline />
+      <span className="df-folders__name">{name}</span>
+    </a>
+  );
+  const under = (parentId: string | null, depth: number): ReactNode =>
+    folders
+      .filter((folder) => folder.parentId === parentId)
+      .map((folder) => [row(folder.id, folder.name, depth), onTheWay.has(folder.id) ? under(folder.id, depth + 1) : null]);
+  return (
+    <div className="df-settings__side df-folders">
+      <nav aria-label={t('files.folder.all')} className="df-settings__rail">
+        <div className="df-settings__scroll">
+          {row(null, t('files.title'), 0)}
+          {under(null, 1)}
+          {onNew ? (
+            <button type="button" className="df-settings__row df-folders__new" onClick={onNew}>
+              <Icon name="plus" size={16} outline />
+              <span>{t('files.folder.new')}</span>
+            </button>
+          ) : null}
+        </div>
+      </nav>
+    </div>
   );
 }
 

@@ -4727,6 +4727,25 @@ button.df-setrow { box-sizing: border-box; width: 100%; border-inline: 0; border
 .df-auth__stores .df-setrows { margin: 0; }
 .df-auth__stores .df-setrows > li > .df-setrow { border-radius: 0; }
 
+/* --- files ---------------------------------------------------------------------- */
+
+.df-filename { display: flex; min-width: 0; }
+.df-filename__start { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.df-filename__end { flex: none; white-space: pre; }
+.df-filename small { color: var(--df-text-secondary); font-size: inherit; font-weight: 450; }
+
+.df-folders__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (min-width: 901px) {
+  .df-shell--settings .df-settings__side.df-folders { inset-block-end: 12px; }
+  .df-folders .df-settings__scroll { padding-block-start: 0; }
+  .df-folders__new { width: calc(100% - 16px); margin-inline-start: 16px; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
+}
+
+@media (max-width: 900px) {
+  .df-folders { display: none; }
+}
+
 /* --- the live theme: a picture of the site with its name on it --------------------- */
 
 .df-theme {

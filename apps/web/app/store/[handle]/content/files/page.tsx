@@ -9,6 +9,7 @@
 
 import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../../../lib/api';
+import type { FolderDto } from '../../../../../lib/file-folders';
 import { keepOpen } from '../../../../../lib/keep-open';
 import { apiSearchOf, usedInChoices, viewFrom, type FileLimitsDto, type FilePageDto } from '../../../../../lib/media';
 import { moduleAccess } from '../../../../../lib/module-access';
@@ -28,12 +29,14 @@ export default adminScreen('/store/:handle/content/files', keepOpen(async functi
   const view = viewFrom(await searchParams);
 
   try {
-    const [files, limits, session, access, own] = await Promise.all([
+    const [files, limits, session, access, own, folders] = await Promise.all([
       apiFetch<FilePageDto>(`/files/library?${apiSearchOf(view)}`),
       apiFetch<FileLimitsDto>('/files/limits'),
       currentSession(),
       moduleAccess(),
       ownViews('files'),
+      // The column beside the list: without an answer the list is still there.
+      apiFetch<readonly FolderDto[]>('/files/folders').then(({ data }) => data, () => []),
     ]);
 
     return (
@@ -42,6 +45,7 @@ export default adminScreen('/store/:handle/content/files', keepOpen(async functi
         locale={session?.locale ?? 'en'}
         view={view}
         files={files.data}
+        allFolders={folders}
         limits={limits.data}
         usedInChoices={usedInChoices(access)}
         ownViews={own}
