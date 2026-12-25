@@ -1,6 +1,6 @@
 /**
  * Content · application/custom-field-service.ts
- * The fields a store defines for its posts, pages and blogs.
+ * The fields a store defines for its posts, pages, blogs and the shop itself.
  *
  * Deleting one hides it, everywhere, and destroys nothing: the values stay
  * under it. Adding the same field again, holding the same thing, takes the old
@@ -181,7 +181,7 @@ export class CustomFieldService {
     assertFieldDefinitionValid(field);
     if (field.contentTypeId !== null) await this.assertTypesHere([field.contentTypeId], 'contentTypeId');
     const rules = await this.rulesOf(field.rules, field);
-    const switches = switchesFor(field.type, { filterable: field.filterable === true, uniqueValues: field.uniqueValues === true });
+    const switches = switchesFor(field, { filterable: field.filterable === true, uniqueValues: field.uniqueValues === true });
 
     const ownerEntity = ownerEntityOf(field.owner);
     const same = await this.definitions.named(ownerEntity, field.namespace, field.key);
@@ -249,7 +249,7 @@ export class CustomFieldService {
     if (fieldSeenDifferently(seenOfCustomField(current), seenOfCustomField({ ...next, rules }))) await this.assertMayChange(id, current.owner, actor);
     const pinned = patch.pinned ?? current.pinned;
     if (pinned && !current.pinned) await this.assertRoomToPin(row.ownerEntity);
-    const switches = switchesFor(current.type, {
+    const switches = switchesFor(current, {
       filterable: patch.filterable ?? current.filterable,
       uniqueValues: patch.uniqueValues ?? current.uniqueValues,
     });
@@ -367,11 +367,16 @@ const validationOf = (contentTypeId: string | null, rules: FieldRules) => ({
 });
 
 /** A switch its kind cannot have is refused, not dropped: a field exists to be asked about. */
-function switchesFor(type: CustomFieldType, wanted: { readonly filterable: boolean; readonly uniqueValues: boolean }) {
-  if (wanted.filterable && !canFilterBy(type)) {
+function switchesFor(
+  { type, owner }: { readonly type: CustomFieldType; readonly owner: FieldOwner },
+  wanted: { readonly filterable: boolean; readonly uniqueValues: boolean },
+) {
+  // There is one shop: no list to narrow, and nothing its value could repeat.
+  const many = owner !== 'shop';
+  if (wanted.filterable && !(many && canFilterBy(type))) {
     throw new ContentInvariantError('filterable', 'lists cannot be narrowed by this kind', 'customField.error.filterable');
   }
-  if (wanted.uniqueValues && !canBeUnique(type)) {
+  if (wanted.uniqueValues && !(many && canBeUnique(type))) {
     throw new ContentInvariantError('uniqueValues', 'values of this kind cannot be kept unique', 'customField.error.uniqueValues');
   }
   return wanted;

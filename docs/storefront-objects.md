@@ -37,6 +37,12 @@ Also answers to, for themes written elsewhere:
 
 `id`, `metafields`, `handle`, `title`, `url`, `comments_enabled`, `template_suffix`, `moderated`, `articles`, `articles_count`, `previous_article`, `next_article`, `all_tags`
 
+## `brand`
+
+7 implemented, 0 pending.
+
+`logo`, `square_logo`, `cover_image`, `slogan`, `short_description`, `colors`, `metafields`
+
 ## `cart`
 
 11 implemented, 3 pending.
@@ -307,9 +313,9 @@ Also answers to, for themes written elsewhere:
 
 ## `shop`
 
-28 implemented, 2 pending.
+30 implemented, 2 pending.
 
-`id`, `name`, `description`, `password_message`, `password_set`, `domain`, `permanent_domain`, `url`, `secure_url`, `currency`, `enabled_currencies`, `enabled_locales`, `email`, `phone`, `address`, `privacy_policy`, `refund_policy`, `shipping_policy`, `terms_of_service`, `subscription_policy`, `money_format`, `money_with_currency_format`, `newest_articles`, `blogs`, `products_count`, `collections_count`, `types`, `vendors`
+`id`, `name`, `description`, `password_message`, `password_set`, `domain`, `permanent_domain`, `url`, `secure_url`, `brand`, `metafields`, `currency`, `enabled_currencies`, `enabled_locales`, `email`, `phone`, `address`, `privacy_policy`, `refund_policy`, `shipping_policy`, `terms_of_service`, `subscription_policy`, `money_format`, `money_with_currency_format`, `newest_articles`, `blogs`, `products_count`, `collections_count`, `types`, `vendors`
 
 | Pending | Why |
 | --- | --- |

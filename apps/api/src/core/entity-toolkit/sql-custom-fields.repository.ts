@@ -297,10 +297,12 @@ export class SqlFieldValueRepository {
   async held(among?: Condition): Promise<ReadonlyMap<string, number>> {
     requireStoreContext(`${this.tableName}.values`);
     const owners = this.tableName.replace(/_metafields$/, '');
+    // A store is its own scope: its table has an id where the others have `store_id`.
+    const scope = col(owners === 'stores' ? 'o.id' : 'o.store_id');
     const rows = await this.query
       .table<Row>(this.tableName, { alias: 'm' })
       .select(as(col('m.definition_id'), 'definition_id'), as(count(), 'n'))
-      .join(owners, and(compare(col('o.id'), '=', col('m.owner_id')), compare(col('o.store_id'), '=', col('m.store_id')), isNull(col('o.deleted_at')), ...(among ? [among] : [])), 'o')
+      .join(owners, and(compare(col('o.id'), '=', col('m.owner_id')), compare(scope, '=', col('m.store_id')), isNull(col('o.deleted_at')), ...(among ? [among] : [])), 'o')
       .whereNotNull('m.definition_id')
       .groupBy('m.definition_id')
       .get();

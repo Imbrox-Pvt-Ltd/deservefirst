@@ -11,6 +11,7 @@
 import { Query, col, compare, or } from '../../core/query';
 import type { QueryExecutor } from '../../core/list-engine';
 import type { SqlDialect } from '../../core/list-engine/dialect';
+import { requireStoreContext } from '../../core/tenant-context';
 import type { StorefrontSurface } from '../domain';
 
 const CONTENT = ['blog_posts', 'pages', 'blogs', 'menus', 'policies', 'metafield_definitions', 'metaobject_definitions', 'metaobject_entries'] as const;
@@ -39,6 +40,14 @@ export async function changedSince(
       .first();
     if (changed) return true;
   }
+  // The store's own row: its name, its brand, and the fields on the shop itself.
+  const store = await query
+    .table<{ id: string }>('stores', { scope: 'none' })
+    .select('id')
+    .where('id', requireStoreContext('storefront.changes').storeId as string)
+    .whereCondition(compare(col('updated_at'), '>=', from))
+    .first();
+  if (store) return true;
   if (!surface.content) return false;
   // A new comment is not a change: any stranger can leave one, held for review.
   const moderated = await query

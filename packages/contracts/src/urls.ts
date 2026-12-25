@@ -281,6 +281,8 @@ export const settingsPaths = {
   general: (h: string) => `${settings(h)}/general`,
   storeContactDetails: (h: string) => `${settings(h)}/general/store-contact-details`,
   branding: (h: string) => `${settings(h)}/general/branding`,
+  shopMetafields: (h: string) => `${settings(h)}/general/metafields`,
+  activityLog: (h: string) => `${settings(h)}/general/audit`,
 
   plan: (h: string) => `${settings(h)}/plan`,
   selectPlan: (h: string) => `${settings(h)}/subscribe/select-plan`,
@@ -345,6 +347,7 @@ export const settingsPaths = {
   account: (h: string) => `${settings(h)}/account`,
   /** Org-scoped screens are mirrored into the store settings tree. */
   organizationDetails: (h: string) => `${settings(h)}/organization-details`,
+  businessDetails: (h: string, id: string) => `${settings(h)}/organization-details/business-details/${id}`,
   organizationAccount: (h: string) => `${settings(h)}/organization-account`,
 } as const;
 

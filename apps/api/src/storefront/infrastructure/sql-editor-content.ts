@@ -27,7 +27,7 @@ type Row = Record<string, unknown>;
 /** Every field a type or a kind of record can have fits in one answer. */
 const MOST_FIELDS = 256;
 
-const OWNERS: Readonly<Record<FieldOwner, string>> = { article: 'Article', page: 'Page', blog: 'Blog' };
+const OWNERS: Readonly<Record<FieldOwner, string>> = { article: 'Article', page: 'Page', blog: 'Blog', shop: 'Store' };
 
 const flag = (value: unknown): boolean => value === 1 || value === true || value === '1';
 const json = (value: unknown): unknown => (typeof value === 'string' ? JSON.parse(value) : value);

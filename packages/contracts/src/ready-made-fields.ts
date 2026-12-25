@@ -109,6 +109,7 @@ export const READY_MADE_FIELDS: Readonly<Record<FieldOwner, readonly ReadyMadeFi
   ],
   page: [],
   blog: [],
+  shop: [],
 };
 
 /** `recipe`, or `recipe_2` where a type of that name is already there. Theirs is never touched. */

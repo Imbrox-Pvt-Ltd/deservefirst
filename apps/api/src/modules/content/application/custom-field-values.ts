@@ -1,6 +1,6 @@
 /**
  * Content · application/custom-field-values.ts
- * What one post, page or blog holds in the store's own fields.
+ * What one post, page or blog, or the shop, holds in the store's own fields.
  *
  * Everything that can be refused is refused in `prepare`, before the record it
  * belongs to is written; `write` then only stores. The record's own version is
@@ -146,6 +146,11 @@ export class RecordFields {
       put.push(rowOf(field, stored));
     }
     return { put, clear, kept: [] };
+  }
+
+  /** What these fields are called, as `namespace.key`. */
+  async namesOf(definitionIds: ReadonlySet<string>): Promise<readonly string[]> {
+    return (await this.definitions.list(this.owner)).filter(({ id }) => definitionIds.has(id)).map(fieldNameOf);
   }
 
   async write(ownerId: string, prepared: PreparedFields): Promise<void> {

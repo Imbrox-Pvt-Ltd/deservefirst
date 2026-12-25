@@ -5,6 +5,7 @@
  * Layer: core.
  */
 
+export * from './activity';
 export * from './tenant-context';
 export * from './module-registry/registry';
 export * from './platform-state';

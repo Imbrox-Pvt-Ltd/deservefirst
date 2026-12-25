@@ -1,6 +1,6 @@
 /**
  * Content · domain/custom-fields.ts
- * The rules of a store's own fields on posts, pages and blogs.
+ * The rules of a store's own fields on posts, pages and blogs, and on itself.
  *
  * What a field is called, what it holds and which record it is on are fixed
  * once it exists: themes read it by that name, and values are stored in that
@@ -27,6 +27,7 @@ const OWNER_ENTITIES: Readonly<Record<FieldOwner, string>> = {
   article: 'Article',
   page: 'Page',
   blog: 'Blog',
+  shop: 'Store',
 };
 
 export const ownerEntityOf = (owner: FieldOwner): string => OWNER_ENTITIES[owner];

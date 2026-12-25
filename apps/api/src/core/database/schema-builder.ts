@@ -11,7 +11,7 @@
  * Layer: core/infrastructure.
  */
 
-import type { EntityDeclaration, ResourceDefinition } from '@deservefirst/contracts';
+import { isActivityKind, type EntityDeclaration, type ResourceDefinition } from '@deservefirst/contracts';
 
 import { moneyColumnNames, snakeCase } from '../entity-toolkit/column-mapping';
 import { type SqlDialect } from '../list-engine/dialect';
@@ -354,7 +354,13 @@ export function buildToolkitDdl(dialect: SqlDialect, entity: EntityDeclaration):
         `${quote('message')} ${long} NOT NULL`,
         `${quote('changes')} ${json} NULL`,
       ],
-      [{ name: `idx_${entity.tableName}_tl`, columns: ['store_id', 'owner_id', 'created_at'] }],
+      [
+        { name: `idx_${entity.tableName}_tl`, columns: ['store_id', 'owner_id', 'created_at'] },
+        // The store's activity log reads the entries of all such records together, newest first.
+        ...(isActivityKind(entity.name)
+          ? [{ name: `idx_${entity.tableName}_tl_at`, columns: ['store_id', 'created_at', 'id'] }]
+          : []),
+      ],
     );
   }
 

@@ -15,6 +15,11 @@
  * Layer: domain (pure).
  */
 
+import type { StoreBrand } from '@deservefirst/contracts';
+
+import { imageDrop } from './catalog';
+import { ownFields, type LibraryFileRow } from './custom-fields';
+import { metafieldDrop } from './media';
 import { defineDrop, dropList, type DropFactory, pending, type DropContext } from './define';
 import {
   articleDrop, blogDrop, policyDrop, type ArticleRow, type BlogRow, type PolicyRow,
@@ -41,6 +46,7 @@ export interface ShopRow {
   readonly passwordMessage?: string | null;
   /** Whether there is a password to type. Set with the message. */
   readonly passwordSet?: boolean;
+  readonly brand?: StoreBrand;
 }
 
 export interface RequestState {
@@ -127,6 +133,48 @@ async function policyOf(kind: string, context: DropContext): Promise<unknown> {
   return found ? policyDrop(found, context) : null;
 }
 
+const hasBrand = (brand: StoreBrand): boolean =>
+  brand.slogan !== null || brand.shortDescription !== null || Object.keys(brand.socialLinks).length > 0 ||
+  [...Object.values(brand.images), ...Object.values(brand.colors)].some((part) => part !== null);
+
+/** A picture of the brand. Null when it has left the library since. */
+async function brandPicture(id: string | null, context: DropContext) {
+  if (id === null) return null;
+  const load = context.load.libraryFiles as
+    | ((ids: readonly string[]) => Promise<readonly LibraryFileRow[]>)
+    | undefined;
+  const file = (await load?.([id]))?.find((row) => row.id === id);
+  return file?.mimeType.startsWith('image/') ? imageDrop(file, context) : null;
+}
+
+const colorPair = (background: string | null, foreground: string | null) =>
+  background === null && foreground === null ? [] : [{ background, foreground }];
+
+/**
+ * What the merchant filled in under Brand, by the names a theme asks for.
+ *
+ * Its words are plain text and themes print them bare, so they are made safe.
+ */
+export const brandDrop = defineDrop<StoreBrand>('brand', {
+  logo: (brand, context) => brandPicture(brand.images.logo, context),
+  square_logo: (brand, context) => brandPicture(brand.images.squareLogo, context),
+  cover_image: (brand, context) => brandPicture(brand.images.coverImage, context),
+  slogan: (brand) => escapeVisitorText(brand.slogan ?? ''),
+  short_description: (brand) => escapeVisitorText(brand.shortDescription ?? ''),
+  colors: ({ colors }) => ({
+    primary: colorPair(colors.primary, colors.primaryText),
+    secondary: colorPair(colors.secondary, colors.secondaryText),
+  }),
+  /** `shop.brand.metafields.social_links.instagram.value`. */
+  metafields: ({ socialLinks }, context) => ({
+    social_links: Object.fromEntries(
+      Object.entries(socialLinks).map(([key, value]) => [
+        key, metafieldDrop({ namespace: 'social_links', key, type: 'url', value }, context),
+      ]),
+    ),
+  }),
+});
+
 export const shopDrop = defineDrop<ShopRow>('shop', {
   id: (shop) => shop.id,
   name: (shop) => shop.name,
@@ -149,6 +197,10 @@ export const shopDrop = defineDrop<ShopRow>('shop', {
   permanent_domain: (shop) => shop.domain,
   url: (shop) => `https://${shop.domain}`,
   secure_url: (shop) => `https://${shop.domain}`,
+
+  /** Null for a store that has filled in none of it, so that a theme can ask. */
+  brand: (shop, context) => (shop.brand && hasBrand(shop.brand) ? brandDrop(shop.brand, context) : null),
+  metafields: (shop, context) => ownFields('Store', shop.id, context),
 
   currency: (shop) => shop.currency,
   enabled_currencies: (shop) => shop.enabledCurrencies ?? [shop.currency],

@@ -28,7 +28,7 @@ export type StorageQuota = (storeId: string) => Promise<number | null>;
 
 /** Everything that can show a file, as the library names it. A closed list. */
 export const USAGE_KINDS = [
-  'post', 'blog', 'page', 'policy', 'metaobject', 'product', 'collection', 'theme', 'preferences', 'other',
+  'post', 'blog', 'page', 'policy', 'metaobject', 'product', 'collection', 'theme', 'preferences', 'shop', 'other',
 ] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
 

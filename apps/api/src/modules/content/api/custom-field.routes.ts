@@ -1,6 +1,6 @@
 /**
  * Content · api/custom-field.routes.ts
- * The fields a store defines for its posts, pages and blogs.
+ * The fields a store defines for its posts, pages, blogs and the shop itself.
  *
  * Reading them needs no more than reading content does, because the editors
  * show them to everybody who opens one. Changing them is the content-type
@@ -21,9 +21,10 @@ import {
 
 import { publishRight } from '../../../core/entity-toolkit';
 import type { RouteDefinition, RouteRequest } from '../../../core/http/controller';
-import type { CustomFieldService, MetaobjectService, RecordFields, RecordKind, RecordLabel } from '../application';
+import type { CustomFieldService, MetaobjectService, RecordFields, RecordKind, RecordLabel, ShopFields } from '../application';
+import { permissionMissing } from '../application/blog-post-service';
 import { ContentInvariantError } from '../domain';
-import { acceptOnly, assertAppMay, fieldReader, listOf } from './accept';
+import { acceptOnly, assertAppMay, fieldReader, fieldValuesFrom, listOf } from './accept';
 import { entryActorOf, yesNo } from './blog.routes';
 
 function ownerFrom(value: unknown): FieldOwner {
@@ -53,6 +54,7 @@ export interface CustomFieldRouteServices {
   readonly customFields: CustomFieldService;
   readonly recordFields: Readonly<Record<FieldOwner, RecordFields>>;
   readonly metaobjects: MetaobjectService;
+  readonly shopFields: ShopFields;
 }
 
 /** A number somebody was shown, or one that matches nothing. */
@@ -61,12 +63,21 @@ const seenCount = (request: RouteRequest, name: string): number => {
   return seen !== null && /^\d+$/.test(seen) ? Number(seen) : -1;
 };
 
+/** The shop is not content: what it holds is for whoever may see the store's settings, and only their own. */
+function assertOwnShop(request: RouteRequest): void {
+  if (!request.context.permissions.includes('store.settings.read')) throw permissionMissing('store.settings.read');
+  if (request.params.id !== (request.storeId as string)) {
+    throw Object.assign(new Error('No such shop.'), { status: 404, code: 'not_found' });
+  }
+}
+
 export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefinition[] {
   const { customFields: fields, metaobjects } = services;
 
   /** Everything a form needs to draw the fields: what they are, hold and point at. */
   const form = async (request: RouteRequest) => {
     const owner = ownerFrom(request.params.owner);
+    if (owner === 'shop' && request.params.id) assertOwnShop(request);
     const own = services.recordFields[owner];
     const values = request.params.id ? await own.read(request.params.id) : {};
     return {
@@ -81,6 +92,16 @@ export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefi
     { method: 'GET', path: '/custom-fields/:owner', permission: 'content.read', handle: form },
     { method: 'GET', path: '/custom-fields/:owner/:id', permission: 'content.read', handle: form },
     {
+      /** The values of the shop's own fields, by `namespace.key`. Only what is sent changes. */
+      method: 'PATCH',
+      path: '/shop-fields',
+      permission: 'store.settings.manage',
+      handle: async (request) => {
+        acceptOnly(request.body, ['fields']);
+        return { values: await services.shopFields.save(request.storeId as string, fieldValuesFrom(request.body.fields), fieldReader(request)) };
+      },
+    },
+    {
       /** Entries of one content type to choose from. `?search=` narrows by name. */
       method: 'GET',
       path: '/metaobject-definitions/:id/choices',
@@ -93,8 +114,11 @@ export function customFieldRoutes(services: CustomFieldRouteServices): RouteDefi
       method: 'GET',
       path: '/field-choices/:owner',
       permission: 'content.read',
-      handle: async (request) =>
-        services.recordLabels.search(ownerFrom(request.params.owner), request.query.get('search') ?? ''),
+      handle: async (request) => {
+        const kind = ownerFrom(request.params.owner);
+        // There is one shop, and no field that points at it.
+        return kind === 'shop' ? [] : services.recordLabels.search(kind, request.query.get('search') ?? '');
+      },
     },
     {
       method: 'GET',

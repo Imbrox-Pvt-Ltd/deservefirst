@@ -94,6 +94,8 @@ const storeResource: ResourceDefinition = {
     { name: 'timeZone', type: 'string' },
     { name: 'baseCurrency', type: 'string', filterable: true },
     { name: 'featurePreviews', type: 'json' },
+    /** Pictures, colours, words and profiles, for the theme. Written at `/auth/store-brand` alone. */
+    { name: 'brand', type: 'json' },
     { name: 'createdAt', type: 'datetime', sortable: true },
   ],
   api: { graphql: true, rest: true, visibility: 'private' },
@@ -244,7 +246,7 @@ export const authManifest: ModuleManifest = {
 
     // Organization scope: these belong to an org and span its stores.
     { name: 'BusinessEntity', tableName: 'business_entities', scope: 'organization', toolkit: { ...IDENTITY_TOOLKIT, audit: true } },
-    { name: 'Store', tableName: 'stores', scope: 'organization', toolkit: { ...IDENTITY_TOOLKIT, timeline: true, audit: true } },
+    { name: 'Store', tableName: 'stores', scope: 'organization', toolkit: { ...IDENTITY_TOOLKIT, metafields: true, timeline: true, audit: true } },
     {
       name: 'Membership',
       tableName: 'memberships',

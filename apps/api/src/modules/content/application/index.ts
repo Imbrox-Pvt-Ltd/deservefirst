@@ -2056,4 +2056,5 @@ export * from './menu-blog-service';
 export * from './blog-post-service';
 export * from './custom-field-service';
 export * from './custom-field-values';
+export * from './shop-fields';
 export * from './field-references';
