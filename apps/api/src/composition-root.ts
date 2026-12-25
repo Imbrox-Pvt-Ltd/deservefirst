@@ -2975,7 +2975,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // where it is exactly what a theme developer needs and exactly what a
       // customer must never see.
       explainFailures: config.env !== 'production',
-      linklists: (path, language) => loadLinklists(menuTargets, path, language),
+      linklists: (path, language, leads) => loadLinklists(menuTargets, path, language, leads),
+      connectedHosts: async () =>
+        (await new SqlDomainRepository(executor, dialect, () => `dom_${randomUUID()}`).all()).map(({ host }) => host),
       openContentPreview: (storeId, token) => openContentPreview(sessionSecret, storeId, token),
 
       /**

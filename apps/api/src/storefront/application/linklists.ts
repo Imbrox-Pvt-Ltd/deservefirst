@@ -5,7 +5,8 @@
  * Addresses are worked out from the records, so a renamed page keeps its place
  * in the menu. An item whose record a visitor could not open is left out; one
  * that still has working items beneath it stays as a heading, because dropping
- * it would take those with it.
+ * it would take those with it. The same goes for an address typed by hand that
+ * leads to a part of this store that is switched off.
  * Layer: application.
  */
 
@@ -75,6 +76,8 @@ export async function loadLinklists<Type extends string>(
   reader: MenuReader<Type>,
   path: string,
   language?: ReadingLanguage,
+  /** Whether an address typed by hand leads anywhere. Absent, every one does. */
+  leads: (address: string) => Promise<boolean> = async () => true,
 ): Promise<readonly LinklistRow[]> {
   const menus = await reader.menus();
   if (menus.length === 0) return [];
@@ -85,8 +88,10 @@ export async function loadLinklists<Type extends string>(
   }));
   const offered = new Set<string>(await reader.offered());
   const refs = new Map<string, { type: Type; id: string }>();
+  const typed = new Set<string>();
   const collect = (items: readonly MenuItemRecord[]): void => {
     for (const item of items) {
+      if (item.target === 'http') typed.add(item.url);
       if (item.subjectId && offered.has(item.target)) {
         refs.set(`${item.target}:${item.subjectId}`, {
           type: item.target as Type,
@@ -97,16 +102,17 @@ export async function loadLinklists<Type extends string>(
     }
   };
   for (const tree of trees) collect(tree.items);
-  const [targets, say] = await Promise.all([
+  const [targets, say, dead] = await Promise.all([
     reader.resolve([...refs.values()]),
     labelsIn(reader, language),
+    Promise.all([...typed].map(async (url) => ((await leads(url)) ? [] : [url]))).then((urls) => new Set(urls.flat())),
   ]);
 
   const toLinks = (menuId: string | undefined, items: readonly MenuItemRecord[]): LinkRow[] =>
     items.flatMap((item) => {
       const children = toLinks(menuId, item.children ?? []);
       const target = targets.get(`${item.target}:${item.subjectId}`);
-      const url = FREE.has(item.target) ? item.url : target?.visible ? target.url : null;
+      const url = FREE.has(item.target) ? (item.target === 'http' && dead.has(item.url) ? null : item.url) : target?.visible ? target.url : null;
       if (url === null && children.length === 0) return [];
       const current = url !== null && url === path;
       return [

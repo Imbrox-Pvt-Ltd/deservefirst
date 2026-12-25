@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { linklistsScope, loadLinklists } from '../../../dist/storefront/application/linklists.js';
-import { createDropContext } from '../../../dist/storefront/domain/index.js';
+import { FULL_SURFACE, createDropContext, servesAddress } from '../../../dist/storefront/domain/index.js';
 import { createThemeEngine, defaultContext } from '../../../dist/storefront/engine/index.js';
 
 const item = (title, target, subjectId, children = [], url = '/stored') => ({ title, target, subjectId, url, children });
@@ -77,4 +77,25 @@ test('labels are read in the page’s language, and in the merchant’s own word
   assert.deepEqual(titles(french), [['Principal', 'Accueil', 'Search'], ['Footer', 'Home']]);
   assert.deepEqual(titles(await loadLinklists(menus, '/', { locale: 'en', defaultLocale: 'en' }))[0], ['Main', 'Home', 'Search']);
   assert.equal(asked.length, 1, 'the store’s own language asks nothing');
+});
+
+test('an address typed by hand into a part the store lacks is not drawn, full or as a path', async () => {
+  const here = {
+    surface: { ...FULL_SURFACE, catalog: false, cart: false, checkout: false },
+    hosts: ['shop.test', 'www.shop.test'],
+    languages: { locales: ['en', 'fr'], defaultLocale: 'en' },
+  };
+  const drawn = async (url, surface = here.surface, children = []) => {
+    const leads = async (address) => servesAddress(address, { ...here, surface });
+    const [menu] = await loadLinklists(reader([item('X', 'http', null, children, url)], {}), '/', undefined, leads);
+    return menu.links.map((link) => link.url);
+  };
+  for (const url of ['https://shop.test/collections/sale', 'http://WWW.shop.test:5120/products/a?b=c#d', 'https://shop.test/fr/cart', '/collections/sale', '/fr/products/a']) {
+    assert.deepEqual(await drawn(url), [], url);
+    assert.deepEqual(await drawn(url, FULL_SURFACE), [url], `${url} with a shop`);
+  }
+  for (const url of ['https://shop.test/pages/about', 'https://shop.test/', 'https://other.test/collections/sale', 'https://shop.test.evil.test/cart', '//other.test/cart', 'mailto:a@shop.test']) {
+    assert.deepEqual(await drawn(url), [url], url);
+  }
+  assert.deepEqual(await drawn('https://shop.test/collections/sale', here.surface, [item('Home', 'home', null, [], '/')]), ['#'], 'a heading for what still works');
 });

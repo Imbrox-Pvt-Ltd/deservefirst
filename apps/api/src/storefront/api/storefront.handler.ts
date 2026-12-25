@@ -133,6 +133,7 @@ import {
   SITEMAP_KINDS,
   shopDrop,
   FULL_SURFACE,
+  servesAddress,
   servesPath,
   servesRoute,
   servesSitemapKind,
@@ -399,7 +400,13 @@ export interface StorefrontOptions {
   /** The id prefix a section's wrapper carries, so the preview can find one. */
   readonly sectionIdPrefix?: string;
   /** The store's menus, for `linklists`. Absent, a theme finds none. */
-  readonly linklists?: (path: string, language: ReadingLanguage) => Promise<readonly LinklistRow[]>;
+  readonly linklists?: (
+    path: string,
+    language: ReadingLanguage,
+    leads: (address: string) => Promise<boolean>,
+  ) => Promise<readonly LinklistRow[]>;
+  /** Every hostname connected to the store being read, beside the ones it is known by. */
+  readonly connectedHosts?: () => Promise<readonly string[]>;
   /** What a signed content preview link opens in this store, or null. */
   readonly openContentPreview?: (
     storeId: string,
@@ -3486,7 +3493,7 @@ export class StorefrontHandler {
           : await this.options.linklists?.(canonicalPath(match), {
               locale: activeLocale,
               defaultLocale: localeState.languages?.defaultLocale ?? activeLocale,
-            })) ?? [],
+            }, this.leadsSomewhere(store, shop.domain, localeState.languages ?? { locales: [activeLocale], defaultLocale: activeLocale }))) ?? [],
         drops,
       ),
       all_products: lookupDrop(
@@ -4786,6 +4793,19 @@ export class StorefrontHandler {
     } catch {
       return false;
     }
+  }
+
+  /** Whether a typed address leads to a part this store has. The hosts are asked for only when a part is missing. */
+  private leadsSomewhere(store: ResolvedStore, domain: string, languages: StoreLanguages) {
+    const surface = surfaceOf(store);
+    let hosts: Promise<readonly string[]> | null = null;
+    return async (address: string): Promise<boolean> => {
+      if (surfaceKey(surface) === '') return true;
+      hosts ??= Promise.resolve(this.options.connectedHosts?.() ?? []).then((connected) =>
+        [domain, store.primaryHost ?? '', ...connected].map(normaliseHost).filter((host) => host !== ''),
+      );
+      return servesAddress(address, { surface, languages, hosts: await hosts });
+    };
   }
 
   /** This store's rules, knowing every host a full address could name it by. */
