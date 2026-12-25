@@ -118,7 +118,7 @@ test('an entry can be made while one is chosen, and is there on the way back', a
   await act(() => button('authors: customField.add.entry').onClick());
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
   const add = one('Link', ({ children }) => children === 'customField.picker.add');
-  assert.deepEqual([add.url, add.external], ['/store/shop/content/metaobjects/people/entries/new', true]);
+  assert.deepEqual([add.url, add.external], ['/store/shop/content/metaobjects/entries/people/new', true]);
   made = [{ id: 'cid', name: 'Cid', status: 'draft' }];
   await act(() => window.emit('focus'));
   await act(() => new Promise((resolve) => setTimeout(resolve, 50)));

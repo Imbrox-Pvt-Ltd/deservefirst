@@ -30,8 +30,10 @@ test('the admin works at its configured address, and at any other over HTTPS', (
 test('only the admin signs somebody out, and only a visit opens a store', () => {
   for (const site of ['same-site', 'cross-site']) {
     assert.equal(ask('GET', '/logout', { 'sec-fetch-site': site, 'sec-fetch-dest': 'image' }), 'home');
-    assert.equal(ask('GET', '/enter/acme', { 'sec-fetch-site': site, 'sec-fetch-dest': 'empty' }), 'refused');
-    assert.equal(ask('GET', '/enter/acme', { 'sec-fetch-site': site, 'sec-fetch-dest': 'document' }), 'allowed');
+    for (const door of ['/enter/acme', '/dashboard/o1/stores/s1/login']) {
+      assert.equal(ask('GET', door, { 'sec-fetch-site': site, 'sec-fetch-dest': 'empty' }), 'refused');
+      assert.equal(ask('GET', door, { 'sec-fetch-site': site, 'sec-fetch-dest': 'document' }), 'allowed');
+    }
   }
   for (const site of ['same-origin', 'none']) {
     assert.equal(ask('GET', '/logout', { 'sec-fetch-site': site }), 'allowed');

@@ -10,10 +10,9 @@
  */
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
-import { settingsPaths } from '@deservefirst/contracts';
-
+import { organizationPaths, settingsPaths } from '@deservefirst/contracts';
 
 import type {
   ResolvedSettingDto,
@@ -69,10 +68,15 @@ import { useGuardedPush, useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
 import { settingGroup, settingWords } from '../lib/declared-words';
 
+/** From here up the settings list stands beside the section, as in the kit's `df-settings`. */
+const BESIDE_THE_LIST = '(min-width: 1101px)';
+
 export interface StoreSettingsProps {
   readonly handle: string;
   readonly storeName: string;
   readonly organizationName: string;
+  /** Null when this seat may not see the organization; its row is not there then. */
+  readonly organizationId?: string | null;
   readonly storeCount: number;
   readonly section: string;
   readonly contributed: readonly SettingDto[];
@@ -161,6 +165,7 @@ export function StoreSettings({
   handle,
   storeName,
   organizationName,
+  organizationId = null,
   storeCount,
   section,
   subscriptions,
@@ -275,6 +280,19 @@ export function StoreSettings({
       }
     });
 
+  // The organization has a screen outside the store.
+  const hrefOf = (next: string) =>
+    next === 'organization-details' && organizationId
+      ? organizationPaths.details(organizationId)
+      : settingsPaths.section(handle, next);
+
+  // Beside the list there is always a section open, and the address says which.
+  // A phone shows the list by itself.
+  const first = listFirst ? settingsPaths.section(handle, section) : null;
+  useEffect(() => {
+    if (first && window.matchMedia(BESIDE_THE_LIST).matches) router.replace(first, { scroll: false });
+  }, [first, router]);
+
   const usersHref = usersPath(handle);
   const inside = inviting || roleView !== undefined;
   const role = roleView?.role;
@@ -325,8 +343,8 @@ export function StoreSettings({
           </Button>
         ) : undefined
       }
-      sectionHref={(next) => `/store/${handle}/settings/${next}`}
-      onNavigate={(next) => go(`/store/${handle}/settings/${next}`)}
+      sectionHref={hrefOf}
+      onNavigate={(next) => go(hrefOf(next))}
     >
       {error ? (
         <Banner tone="critical" title={t('settings.saveFailed.title')}>

@@ -11,7 +11,7 @@ import { adminOrigins, isOwnWrite } from '@deservefirst/config';
 
 /** Addresses that change the session when they are only visited. */
 const LOGOUT = '/logout';
-const ENTER = '/enter/';
+const ENTER = /^\/enter\/|^\/dashboard\/[^/]+\/stores\/[^/]+\/login\/?$/;
 
 export type Verdict = 'allowed' | 'refused' | 'home';
 
@@ -36,6 +36,6 @@ export function verdictOn(request: { method: string; pathname: string; headers: 
   if (!elsewhere) return 'allowed';
   if (pathname === LOGOUT) return 'home';
   // A link in an email may open a store. A picture or a script may not.
-  if (pathname.startsWith(ENTER) && headers.get('sec-fetch-dest') !== 'document') return 'refused';
+  if (ENTER.test(pathname) && headers.get('sec-fetch-dest') !== 'document') return 'refused';
   return 'allowed';
 }

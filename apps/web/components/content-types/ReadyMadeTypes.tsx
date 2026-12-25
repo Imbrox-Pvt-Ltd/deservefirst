@@ -13,7 +13,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
-import { READY_MADE_TYPES, freeTypeName, storePaths, type ReadyMadeType } from '@deservefirst/contracts';
+import { READY_MADE_TYPES, freeTypeName, settingsPaths, type ReadyMadeType } from '@deservefirst/contracts';
 import { Banner, BlockStack, Button, Card, InlineStack, Text, useTranslate } from '@deservefirst/ui';
 
 import { createContentType } from '../../app/actions/custom-fields';
@@ -39,7 +39,7 @@ export function ReadyMadeTypes({ handle, taken }: { readonly handle: string; rea
         }),
       );
       setRefusal(result.ok ? null : result);
-      if (result.data) router.push(storePaths.metaobject(handle, result.data.id));
+      if (result.data) router.push(settingsPaths.metaobjectDefinition(handle, { id: result.data.id, type }));
     });
 
   return (

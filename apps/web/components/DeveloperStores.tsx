@@ -62,6 +62,7 @@ export function DeveloperStores({ orgId, tab, stores, open, canRequest }: Develo
             onSelect={(index: number) => router.push(developerPaths.stores(orgId, TABS[index]!.id))}
           />
           <PartnerStores
+            orgId={orgId}
             own={own}
             stores={stores.filter((entry) => entry.createdByPartner === own)}
             open={open}

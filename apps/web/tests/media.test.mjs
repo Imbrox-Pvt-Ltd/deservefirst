@@ -69,7 +69,7 @@ test('every kind of use the API can name leads to a screen that exists', () => {
     assert.ok(path && screenOf(path), `${kind}: ${path}`);
   }
   assert.match(media.usagePath('s', { kind: 'post', id: 'x', parentId: 'd' }), /\/content\/articles\/x$/);
-  assert.match(media.usagePath('s', { kind: 'theme', id: 'x', parentId: null }), /\/themes\/editor\?theme=x$/);
+  assert.match(media.usagePath('s', { kind: 'theme', id: 'x', parentId: null }), /\/themes\/x\/editor$/);
 });
 
 test('a store without products is not offered them as a filter', () => {

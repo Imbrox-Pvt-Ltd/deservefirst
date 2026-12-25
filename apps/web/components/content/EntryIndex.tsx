@@ -8,7 +8,7 @@
 
 import { useMemo } from 'react';
 
-import { ENTRY_FIELD_PREFIX, formatStoreTime, itemKind, storePaths, type Connection, type SavedView } from '@deservefirst/contracts';
+import { ENTRY_FIELD_PREFIX, formatStoreTime, itemKind, settingsPaths, storePaths, type Connection, type SavedView } from '@deservefirst/contracts';
 import { Badge, BlockStack, Text, useTranslate, type ViewActions } from '@deservefirst/ui';
 
 import type { ContentRights, StoreClock } from '../../lib/content-admin';
@@ -123,7 +123,7 @@ export function EntryIndex({ handle, definition, connection, search, list, views
         key={bulk.round}
         title={definition.name}
         handle={handle}
-        urlSegment={`content/metaobjects/${definition.id}/entries`}
+        urlSegment={`content/metaobjects/entries/${encodeURIComponent(definition.type)}`}
         resourceName={{ singular: 'fieldList.entry', plural: 'fieldList.entries' }}
         columns={columns}
         filters={FILTERS}
@@ -132,11 +132,11 @@ export function EntryIndex({ handle, definition, connection, search, list, views
         viewActions={viewActions}
         createLabel={rights.manage ? 'metaobject.entry.add' : undefined}
         backAction={{ label: 'nav.store.metaobjects', url: storePaths.metaobjects(handle) }}
-        secondaryActions={rights.define ? [{ label: 'fieldList.type', href: `content/metaobjects/${definition.id}` }] : []}
+        secondaryActions={rights.define ? [{ label: 'fieldList.type', href: settingsPaths.metaobjectDefinition(handle, definition).slice(`${storePaths.root(handle)}/`.length) }] : []}
         moreActions={[
           { content: t('entryImport.export'), icon: 'download', onAction: transfer.run },
           ...(rights.manage
-            ? [{ content: t('entryImport.import'), icon: 'upload' as const, url: `${storePaths.metaobjectEntries(handle, definition.id)}/import` }]
+            ? [{ content: t('entryImport.import'), icon: 'upload' as const, url: `${storePaths.metaobjectEntries(handle, definition.type)}/import` }]
             : []),
         ]}
         renderers={renderers}

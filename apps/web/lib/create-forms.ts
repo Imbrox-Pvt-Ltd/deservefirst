@@ -12,7 +12,7 @@
  * Layer: web/lib.
  */
 
-import { CURRENCIES, storePaths } from '@deservefirst/contracts';
+import { CURRENCIES, settingsPaths, storePaths } from '@deservefirst/contracts';
 
 export type CreateFieldKind = 'text' | 'textarea' | 'email' | 'select' | 'date' | 'money';
 
@@ -322,9 +322,9 @@ export const CREATE_FORMS: Readonly<Record<CreateKind, CreateFormSpec>> = {
     labelKey: 'metaobjects.add',
     submitLabel: 'Save definition',
     permission: 'content.definitions.manage',
-    newPath: (h) => storePaths.metaobjectNew(h),
+    newPath: (h) => settingsPaths.createMetaobjectDefinition(h),
     listPath: (h) => storePaths.metaobjects(h),
-    detailPath: (h, id) => storePaths.metaobject(h, id),
+    detailPath: (h, id) => settingsPaths.metaobjectDefinition(h, { id, type: id }),
     fields: [
       { name: 'name', label: 'Name', required: true, placeholder: 'Author' },
       {

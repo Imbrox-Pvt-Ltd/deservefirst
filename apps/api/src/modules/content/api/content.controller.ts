@@ -574,7 +574,7 @@ export function contentController(services: ContentServices): ModuleController {
       path: '/metaobject-definitions/:id/detail',
       permission: 'content.types.read',
       handle: async (request) =>
-        toDefinitionDto(await metaobjects.getDefinition(request.params.id!)),
+        toDefinitionDto(await metaobjects.definitionAt(request.params.id!)),
     },
     {
       method: 'POST',

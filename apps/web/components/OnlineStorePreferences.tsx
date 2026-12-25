@@ -20,6 +20,7 @@ import {
   toast,
   useTranslate,
 } from '@deservefirst/ui';
+import { storePaths } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 
@@ -184,7 +185,7 @@ export function OnlineStorePreferences({
           <BlockStack gap="200">
             <Text as="p">{t('preferences.image.none')}</Text>
             <InlineStack>
-              <Button onClick={() => go(`/store/${handle}/content/files`)}>
+              <Button onClick={() => go(storePaths.files(handle))}>
                 {t('nav.store.files')}
               </Button>
             </InlineStack>

@@ -223,7 +223,7 @@ export async function setupSteps(
       id: 'open-store',
       label: 'setup.openStore.label',
       description: 'setup.openStore.description',
-      href: `${base}/preferences#store-access`,
+      href: `${base}/online_store/preferences#store-access`,
       permission: 'store.preferences.manage',
       action: 'setup.openStore.action',
       art: 'open',

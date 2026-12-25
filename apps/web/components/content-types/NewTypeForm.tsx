@@ -12,7 +12,7 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState, useTransition } from 'react';
 
-import { NEW_CONTENT_TYPE, storePaths } from '@deservefirst/contracts';
+import { NEW_CONTENT_TYPE, settingsPaths, storePaths } from '@deservefirst/contracts';
 import { BlockStack, Card, Page, Text, TextField, toast, useTranslate } from '@deservefirst/ui';
 
 import { createContentType } from '../../app/actions/custom-fields';
@@ -110,7 +110,7 @@ export function NewTypeForm({
       setRefusal(result.ok ? null : result);
       if (!result.data) return;
       toast(t('state.saved'));
-      router.push(storePaths.metaobject(handle, result.data.id));
+      router.push(settingsPaths.metaobjectDefinition(handle, { id: result.data.id, type }));
     });
   };
 

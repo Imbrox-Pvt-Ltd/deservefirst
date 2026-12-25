@@ -54,7 +54,7 @@ export function PartnerOverview({ partnerId, partnerName, stores }: PartnerOverv
       // different words, so a dedicated key rather than a reuse that would
       // change one of the two screens' English.
       label: t('partner.overview.apps'),
-      href: partnerPaths.apps(partnerId),
+      href: developerPaths.apps(partnerId),
       hint: t('partner.overview.hint.apps'),
     },
     {

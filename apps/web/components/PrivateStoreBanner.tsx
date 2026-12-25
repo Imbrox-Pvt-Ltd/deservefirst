@@ -7,6 +7,7 @@
  * Layer: web.
  */
 
+import { storePaths } from '@deservefirst/contracts';
 import { Banner, BlockStack, Button, InlineStack, Text, useTranslate } from '@deservefirst/ui';
 
 import type { StoreAccessDto } from '../lib/store-access';
@@ -32,7 +33,7 @@ export function PrivateStoreBanner({
         </Text>
         {canManage ? (
           <InlineStack>
-            <Button size="slim" url={`/store/${handle}/preferences#store-access`}>
+            <Button size="slim" url={`${storePaths.preferences(handle)}#store-access`}>
               {t('access.banner.manage')}
             </Button>
           </InlineStack>

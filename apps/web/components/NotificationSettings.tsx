@@ -10,6 +10,7 @@
  * Layer: web.
  */
 
+import { settingsPaths } from '@deservefirst/contracts';
 import { BlockStack, Link, SettingsCard, Text, useTranslate } from '@deservefirst/ui';
 
 import { WebhookSettings, type WebhookSettingsProps } from './WebhookSettings';
@@ -39,7 +40,7 @@ export function NotificationSettings({ contactEmail, ...webhooks }: Notification
             </Text>
           </BlockStack>
           <Text as="p">
-            <Link url={`/store/${webhooks.handle}/settings/general`}>{t('notifications.messages.change')}</Link>
+            <Link url={settingsPaths.general(webhooks.handle)}>{t('notifications.messages.change')}</Link>
           </Text>
         </BlockStack>
       </SettingsCard>

@@ -22,7 +22,8 @@
  * Layer: contracts (pure data; no React, no I/O).
  */
 
-import { developerPaths, legacyStorePaths, partnerPaths, storePaths } from './urls';
+import { movedAddress } from './moved-paths';
+import { developerPaths, partnerPaths, storePaths } from './urls';
 
 export interface NavItem {
   readonly id: string;
@@ -406,14 +407,7 @@ export function composeNavigation(
  *
  * Reads the same table as the redirects and the fitness rule.
  */
-function canonicalNavPath(path: string): string {
-  const match = /^(\/store\/[^/]+)\/([^/?#]+)(.*)$/.exec(path);
-  if (!match) return path;
-
-  const [, prefix, segment, rest = ''] = match;
-  const moved = legacyStorePaths.find((entry) => entry.from === segment);
-  return moved ? `${prefix}/${moved.to}${rest}` : path;
-}
+const canonicalNavPath = (path: string): string => movedAddress(path) ?? path;
 
 function mergeById(
   children: readonly Omit<NavItem, 'children'>[],
@@ -603,7 +597,8 @@ export function corePartnerNavigation(partnerId: string): NavSection[] {
           // apps installed on a store.
           label: 'App distribution',
           labelKey: 'nav.partner.apps',
-          path: partnerPaths.apps(partnerId),
+          // Straight to the list, on the Dev Dashboard, as Stores above it.
+          path: developerPaths.apps(partnerId),
           permission: 'partner.read',
           icon: 'apps',
           position: 40,

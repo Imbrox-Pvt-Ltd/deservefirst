@@ -180,7 +180,7 @@ describe('the admin beside a shop on the same domain', { skip: driver ? false : 
       });
 
       test('the theme editor shows the shop in its frame', async () => {
-        await tab.goto(`${STORE}/themes/editor`);
+        await tab.goto(`${STORE}/themes/current/editor`);
         const preview = tab.frameLocator('iframe[title]');
         await preview.locator('body :visible').first().waitFor();
         const frame = tab.frames().find((one) => one !== tab.mainFrame() && one.url().startsWith('https://acme-us.example.test/'));

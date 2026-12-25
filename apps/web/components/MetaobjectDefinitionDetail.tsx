@@ -105,7 +105,7 @@ export function MetaobjectDefinitionDetail({
   const refusalText = useRefusalText();
   const [deleting, setDeleting] = useState(false);
   const list = storePaths.metaobjects(handle);
-  const entries = storePaths.metaobjectEntries(handle, definition.id);
+  const entries = storePaths.metaobjectEntries(handle, definition.type);
   const fixed = pending || !canDefine;
   const locked = total > 0;
   /** What readers see of it stays as it is. A type with live entries has no draft, so it is `always`. */

@@ -36,6 +36,8 @@ import { RuleInputs, ruleForm, type RuleForm } from './RuleInputs';
 
 export interface ContentTypeChoice {
   readonly id: string;
+  /** Its key, which names it in the addresses of its screens. */
+  readonly type: string;
   readonly name: string;
 }
 

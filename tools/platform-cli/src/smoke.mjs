@@ -37,6 +37,9 @@ const FAILURE_MARKERS = [
   { text: 'Application error:', reason: 'a client-side exception' },
 ];
 
+/** Sections the list names for the day they exist. Until then there is no such address. */
+const NOT_BUILT = new Set(['plan', 'customer_events', 'privacy']);
+
 /**
  * Every destination a merchant can actually click.
  *
@@ -51,6 +54,7 @@ export function navigationDestinations(rootDir, handle) {
   if (!existsSync(navDist)) return [];
 
   const { composeNavigation, SETTINGS_NAV } = require(navDist);
+  const { settingsPaths } = require(join(rootDir, 'packages/contracts/dist/index.js'));
   const contributed = [];
 
   const modulesDir = join(rootDir, 'apps/api/dist/modules');
@@ -103,7 +107,8 @@ export function navigationDestinations(rootDir, handle) {
   // here because they are not navigation entries — which meant the whole
   // settings surface, nineteen destinations, was never walked at all.
   for (const section of SETTINGS_NAV) {
-    paths.add(`/store/${handle}/settings/${section.id}`);
+    if (NOT_BUILT.has(section.id)) continue;
+    paths.add(settingsPaths.section(handle, section.id));
   }
 
   // Two settings screens are reached from the organization switcher rather than
@@ -206,8 +211,8 @@ async function partnerDestinations(apiUrl, cookie) {
     const body = await response.json();
     for (const partner of body.data ?? []) {
       paths.push(`/partners/${partner.id}`);
-      paths.push(`/partners/${partner.id}/stores`);
-      paths.push(`/partners/${partner.id}/apps`);
+      paths.push(`/dashboard/${partner.id}/stores`);
+      paths.push(`/dashboard/${partner.id}/apps`);
       // One app's health page, if they have an app. The id is data rather than
       // manifest, so it is resolved rather than guessed.
       try {
@@ -216,9 +221,9 @@ async function partnerDestinations(apiUrl, cookie) {
         }).then((response) => response.json());
         const first = apps.data?.[0];
         if (first) {
-          paths.push(`/partners/${partner.id}/apps/${first.id}/monitoring/api_health`);
-          paths.push(`/partners/${partner.id}/apps/${first.id}/versions`);
-          paths.push(`/partners/${partner.id}/apps/${first.id}/functions`);
+          paths.push(`/dashboard/${partner.id}/apps/${first.id}/monitoring/api_health`);
+          paths.push(`/dashboard/${partner.id}/apps/${first.id}/versions`);
+          paths.push(`/dashboard/${partner.id}/apps/${first.id}/monitoring/function`);
         }
       } catch {
         // No apps, or the endpoint is down. The rest of the walk still runs.

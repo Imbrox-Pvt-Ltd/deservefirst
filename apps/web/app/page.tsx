@@ -14,6 +14,9 @@ import { AccountNotices, hasPausedAccess } from '../components/account/AccountNo
 import { NoStores } from '../components/stores/NoStores';
 import { StoreNotYours } from '../components/stores/StoreNotYours';
 import { StorePicker } from '../components/StorePicker';
+import { organizationPaths } from '@deservefirst/contracts';
+
+import { apiFetch } from '../lib/api';
 import { safeReturnPath, signInUrl, storeHandleOf, storeTurnedAway } from '../lib/auth-entry';
 import { SessionUnreadable } from '../components/SessionUnreadable';
 import { readSession } from '../lib/stores';
@@ -69,10 +72,21 @@ export default async function StoreEntry({
     redirect(carry ? `/enter/${only}?returnPath=${encodeURIComponent(carry)}` : `/enter/${only}`);
   }
 
+  // Refused or unanswered: the address without an organization does the same.
+  const organizationId = session.permissions.includes('stores.create')
+    ? await apiFetch<{ id: string }>('/auth/organization').then(({ data }) => data.id, () => undefined)
+    : null;
+  const createUrl =
+    organizationId === null
+      ? null
+      : organizationId
+        ? organizationPaths.createStore(organizationId)
+        : organizationPaths.createFirstStore();
+
   return (
     <StorePicker
       stores={session.stores.map(({ handle, name }) => ({ handle, name }))}
-      canCreate={session.permissions.includes('stores.create')}
+      createUrl={createUrl}
       notice={<AccountNotices inCard />}
     />
   );

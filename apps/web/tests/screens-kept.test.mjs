@@ -113,7 +113,7 @@ const files = readdirSync(join(WEB, 'app'), { recursive: true }).map((file) => j
 test('a page with a text field keeps it when the API gives no answer', () => {
   const pages = files.filter((file) => file.endsWith('/page.tsx') && !SIGNING_IN.has(file) && typedIn(file));
   assert.ok(pages.length > 50, `the walk still finds the forms (${pages.length})`);
-  for (const known of ['content/metaobjects/[id]', 'content/metaobjects/new', 'content/metaobjects/[id]/entries/[entryId]', 'settings/[[...section]]', 'themes/editor']) {
+  for (const known of ['settings/custom_data/metaobjects/[type]', 'settings/custom_data/metaobjects/create', 'content/metaobjects/entries/[type]/[id]', 'settings/[[...section]]', 'themes/[id]/editor']) {
     assert.ok(pages.includes(`app/store/[handle]/${known}/page.tsx`), known);
   }
   assert.deepEqual(Object.fromEntries(pages.map((file) => [file, losses(file)]).filter(([, wrong]) => wrong.length)), {});
@@ -151,15 +151,15 @@ const asks = (extra = {}) => ({
 });
 
 for (const [path, params] of [
-  ['store/[handle]/content/metaobjects/new'],
-  ['store/[handle]/content/metaobjects/[id]'],
-  ['store/[handle]/content/metaobjects/[id]/entries'],
-  ['store/[handle]/content/metaobjects/[id]/entries/new'],
-  ['store/[handle]/content/metaobjects/[id]/entries/[entryId]'],
-  ['store/[handle]/content/metaobjects/[id]/entries/import'],
+  ['store/[handle]/settings/custom_data/metaobjects/create'],
+  ['store/[handle]/settings/custom_data/metaobjects/[type]'],
+  ['store/[handle]/content/metaobjects/entries/[type]'],
+  ['store/[handle]/content/metaobjects/entries/[type]/new'],
+  ['store/[handle]/content/metaobjects/entries/[type]/[id]'],
+  ['store/[handle]/content/metaobjects/entries/[type]/import'],
   ['store/[handle]/settings/[[...section]]', { section: ['policies'] }],
-  ['store/[handle]/themes/editor'],
-  ['store/[handle]/preferences'],
+  ['store/[handle]/themes/[id]/editor'],
+  ['store/[handle]/online_store/preferences'],
   ['store/[handle]/redirects'],
   ['platform/users'],
   ['account'],
@@ -240,7 +240,7 @@ test('a new content type is still there after a drawing that found the API busy'
   t.mock.method(console, 'error', () => {});
   let answer = ({ path }) => (path === '/auth/session' ? SESSION : []);
   api((call) => answer(call));
-  const page = () => source('app/store/[handle]/content/metaobjects/new/page.tsx').default(asks());
+  const page = () => source('app/store/[handle]/settings/custom_data/metaobjects/create/page.tsx').default(asks());
   let draw;
   function Open({ first }) {
     const [drawn, setDrawn] = React.useState(first);

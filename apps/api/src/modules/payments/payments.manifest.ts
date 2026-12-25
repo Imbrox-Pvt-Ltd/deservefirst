@@ -27,9 +27,7 @@ export const paymentsManifest: ModuleManifest = {
   resources: [offlinePaymentMethodResource],
 
   routes: [
-    { path: '/store/:handle/settings/payment-methods', screen: 'ListScreen', entity: 'OfflinePaymentMethod', permission: 'payments.read' },
-    { path: '/store/:handle/settings/payment-methods/new', screen: 'CreateScreen', entity: 'OfflinePaymentMethod', permission: 'payments.write' },
-    { path: '/store/:handle/settings/payment-methods/:id', screen: 'DetailScreen', entity: 'OfflinePaymentMethod', permission: 'payments.read' },
+    { path: '/store/:handle/settings/payments', screen: 'ListScreen', entity: 'OfflinePaymentMethod', permission: 'payments.read' },
   ],
 
   navigation: [
@@ -42,7 +40,7 @@ export const paymentsManifest: ModuleManifest = {
       id: 'payment-methods',
       label: 'Payments',
       labelKey: 'nav.settings.payments',
-      path: '/store/:handle/settings/payment-methods',
+      path: '/store/:handle/settings/payments',
       section: 'settings',
       position: 50,
       permission: 'payments.read',

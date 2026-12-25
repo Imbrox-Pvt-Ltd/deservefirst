@@ -112,8 +112,10 @@ export interface EntityListProps<T extends { id: string }> {
   }[];
   /** False where a row has no screen of its own, so it leads nowhere. */
   readonly rowsOpen?: boolean;
-  /** The part of a row's screens it opens, such as `entries`. Absent opens the row itself. */
-  readonly rowPart?: string;
+  /** Where a row's screen is when that is not under this list: the segment, and the field that names the row there. */
+  readonly rowsAt?: { readonly urlSegment: string; readonly field: string };
+  /** The address of the create screen, when that is not `new` under this list. */
+  readonly createUrl?: string;
   /** The list this one is under. Its words are a key or a name somebody typed. */
   readonly backAction?: { readonly label: string; readonly url: string };
   /** Per-entity overrides for fields that need more than a default renderer. */
@@ -279,7 +281,8 @@ export function EntityList<T extends { id: string }>({
   facets,
   statusNamespaces = {},
   rowsOpen = true,
-  rowPart,
+  rowsAt,
+  createUrl,
   backAction,
   rowsLink = false,
   tools,
@@ -377,7 +380,8 @@ export function EntityList<T extends { id: string }>({
   );
 
   const base = `/store/${handle}/${urlSegment}`;
-  const rowPath = ({ id }: T) => `${base}/${id}${rowPart ? `/${rowPart}` : ''}`;
+  const rowPath = (row: T) =>
+    rowsAt ? `/store/${handle}/${rowsAt.urlSegment}/${encodeURIComponent(String(row[rowsAt.field as keyof T]))}` : `${base}/${row.id}`;
 
   /**
    * Resolved once, read three times (**B82-029**).
@@ -404,7 +408,7 @@ export function EntityList<T extends { id: string }>({
       filterLabel={filterLabel}
       backAction={backAction ? { content: t(backAction.label), url: backAction.url } : undefined}
       primaryAction={
-        createLabel ? { label: t(createLabel), onAction: () => router.push(`${base}/new`) } : undefined
+        createLabel ? { label: t(createLabel), onAction: () => router.push(createUrl ?? `${base}/new`) } : undefined
       }
       secondaryActions={(secondaryActions ?? []).map((action) => ({
         label: t(action.label),

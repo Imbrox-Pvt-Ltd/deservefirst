@@ -7,7 +7,7 @@
  */
 
 import { storeAddress } from '@deservefirst/config';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 
 import {
   availableModuleIds,
@@ -16,6 +16,7 @@ import {
   organizationPaths,
   settingsEntry,
   settingsPaths,
+  settingsSectionAt,
   storePaths,
   type CustomFieldDefinition,
 } from '@deservefirst/contracts';
@@ -68,13 +69,20 @@ const CHANGING = [
   'store.billing.approve', 'content.manage', 'content.publish', 'inventory.manage',
 ] as const;
 
-/** The address says `roles`; the list has them under Users. */
-const USERS: readonly string[] = ['organization-account', 'roles'];
+const USERS = 'organization-account';
 /** The one page inside General. */
 const CONTACT = 'store-contact-details';
 /** Inside Users and General every page is a screen of its own; the other sections are one each. */
 const screenKey = (section: readonly string[] = []): string =>
-  USERS.includes(section[0] ?? '') || section[0] === 'general' ? section.join('/') : (section[0] ?? 'general');
+  section[0] === USERS || section[0] === 'general' ? section.join('/') : (section[0] ?? 'general');
+
+/** Whether a section has a screen at the rest of the address. */
+const goesOn = (id: string, [first, ...rest]: readonly string[]): boolean =>
+  first === undefined ||
+  // It answers for the rest itself.
+  id === 'custom_data' ||
+  (id === 'general' && first === CONTACT && rest.length === 0) ||
+  (id === USERS && (first === 'roles' || (first === 'new' && rest.length === 0)));
 
 export default adminScreen('/store/:handle/settings/*section', keepOpen(async function SettingsPage({
   params,
@@ -82,8 +90,11 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
   params: Promise<{ handle: string; section?: string[] }>;
 }) {
   const { handle, section } = await params;
-  const inUsers = USERS.includes(section?.[0] ?? '');
-  const asked = inUsers ? 'organization-account' : section?.[0];
+  const asked = section?.[0] === undefined ? undefined : settingsSectionAt(section[0]);
+  if (asked !== undefined) {
+    const known = asked === 'organization-details' || isSettingsSection(asked, []);
+    if (!known || !goesOn(asked, section!.slice(1))) notFound();
+  }
 
   const read = await readSession();
   // Keyed, so that one screen never stands in for another.
@@ -98,10 +109,10 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
   // silent fallback to whichever store happens to be first.
   if (!store) redirect('/');
   // Without a section it is the first this person has: what stands beside the list.
-  const active = asked
-    ?? (session.permissions.includes('store.settings.read') ? 'general' : undefined)
-    ?? settingsEntry(handle, session.permissions, availableModuleIds((await readModuleAccess().catch(() => null)) ?? []))?.split('/').at(-1)
-    ?? 'general';
+  const first = asked !== undefined || session.permissions.includes('store.settings.read')
+    ? undefined
+    : settingsEntry(handle, session.permissions, availableModuleIds((await readModuleAccess().catch(() => null)) ?? []));
+  const active = asked ?? (first ? settingsSectionAt(first.split('/').at(-1)!) : 'general');
 
   /** Set when something this screen is drawn from got no answer. */
   let unanswered: unknown = null;
@@ -177,9 +188,10 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
     const modules = SETTINGS_NAV.find((row) => row.id === active)?.modules;
     const off = modules?.every((id) => access?.some((entry) => entry.id === id && !entry.available)) ?? false;
     if (unanswered && !off && isSettingsSection(active, closed)) return unread(unanswered);
+    // Named in the list for the day it exists: until then there is no such address.
+    if (!modules && active !== 'organization-details') notFound();
     redirect(settingsPaths.general(handle));
   }
-  if (active === 'general' && section?.[1] && (section[1] !== CONTACT || section[2])) redirect(settingsPaths.general(handle));
   if (profile) profile = { ...profile, choices: localChoices(profile, session.locale ?? 'en') };
 
   // Fetched only for the section that shows them. Every section paying for the
@@ -228,11 +240,11 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
 
   /** The roles, for somebody who may read the organisation's people; a refusal leaves them out. */
   let roles: RolesOverview | null = null;
-  const inRoles = section?.[0] === 'roles';
+  const inRoles = active === USERS && section?.[1] === 'roles' && section.length > 2;
   if (active === 'organization-account' && session.permissions.includes('organization.users.read')) {
     roles = await apiFetch<RolesOverview>('/auth/organization/roles').then(({ data }) => data, orNoList(null));
   }
-  const roleView = inRoles && roles ? roleAt(section?.slice(1) ?? [], roles.roles) : undefined;
+  const roleView = inRoles && roles ? roleAt(section?.slice(2) ?? [], roles.roles) : undefined;
   const canManageRoles = session.permissions.includes('organization.users.manage');
   // A role that is gone, or one to write by somebody who may not: the list is where to look.
   if (inRoles && !listUnanswered && (!roleView || (!roleView.role && !canManageRoles))) {
@@ -358,6 +370,7 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
       // From the organisation record, not a literal. The hardcoded value
       // happened to match the seed data, which is exactly why it survived.
       organizationName={profile?.organizationName ?? ''}
+      organizationId={organizationId}
       storeCount={session.stores.length}
       section={active}
       contributed={contributed}
@@ -380,7 +393,7 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
       staffOverview={staffOverview}
       roles={roles}
       roleView={roleView}
-      inviting={section?.[0] === 'organization-account' && section[1] === 'new' && staffOverview !== null}
+      inviting={section?.[0] === USERS && section[1] === 'new' && staffOverview !== null}
       canManageRoles={canManageRoles}
       contactDetails={section?.[0] === 'general' && section[1] === CONTACT}
       listFirst={!section?.length}

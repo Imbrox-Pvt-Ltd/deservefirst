@@ -1,0 +1,23 @@
+/**
+ * Web · app/store-create/page.tsx
+ * Opening a store.
+ * Layer: web.
+ */
+
+import { redirect } from 'next/navigation';
+
+import { CreateStore } from '../../components/stores/CreateStore';
+import { adminScreen } from '../../lib/admin-screen';
+import { signInUrl } from '../../lib/auth-entry';
+import { SessionUnreadable } from '../../components/SessionUnreadable';
+import { keepOpen } from '../../lib/keep-open';
+import { newStoreModules } from '../../lib/module-access';
+import { readSession } from '../../lib/stores';
+
+export default adminScreen('/store-create', keepOpen(async function CreateStorePage() {
+  const read = await readSession();
+  if (read.kind === 'failed') return <SessionUnreadable error={read.error} />;
+  if (read.kind === 'signedOut') redirect(signInUrl('/store-create'));
+
+  return <CreateStore modules={await newStoreModules()} />;
+}));

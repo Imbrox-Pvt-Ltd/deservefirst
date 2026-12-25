@@ -58,12 +58,13 @@ for (const [name, make] of Object.entries(NO_ANSWER)) {
   }
 }
 
-test('a section the store really does not have still leads to General', async () => {
+test('a section the store does not have leads to General, and one nobody has is not found', async () => {
   api(({ path }) => (path === '/auth/session' ? SESSION : path.startsWith('/platform/') ? [] : { id: 'o1' }));
   const page = source('app/store/[handle]/settings/[[...section]]/page.tsx').default;
-  for (const section of ['checkout', 'no-such-section']) {
-    await assert.rejects(page({ params: Promise.resolve({ handle: 'shop', section: [section] }) }), (error) =>
-      error.redirectTo === '/store/shop/settings/general');
+  const at = (...section) => page({ params: Promise.resolve({ handle: 'shop', section }) });
+  await assert.rejects(at('checkout'), (error) => error.redirectTo === '/store/shop/settings/general');
+  for (const wrong of [['no-such-section'], ['general', 'more'], ['organization-account', 'somebody'], ['organization-account', 'new', 'x']]) {
+    await assert.rejects(at(...wrong), /notFound/, wrong.join('/'));
   }
 });
 
@@ -149,8 +150,8 @@ test('importing entries: the right is asked before the rest', async (t) => {
     if (path === '/auth/session') return { ...SESSION, permissions: without('content.manage') };
     throw NO_ANSWER[503]();
   });
-  const drawn = await source('app/store/[handle]/content/metaobjects/[id]/entries/import/page.tsx').default({
-    params: Promise.resolve({ handle: 'shop', id: 't1' }),
+  const drawn = await source('app/store/[handle]/content/metaobjects/entries/[type]/import/page.tsx').default({
+    params: Promise.resolve({ handle: 'shop', type: 't1' }),
   });
   assert.equal(drawn.props.right, 'content.manage');
 });

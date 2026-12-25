@@ -32,6 +32,7 @@ import {
 
 import { readNavigation } from '../app/actions/content-admin';
 import { lookUpInStore } from '../app/actions/store-lookup';
+import { signInUrl } from '../lib/auth-entry';
 import { attempt } from '../lib/content-attempt';
 import { leaveAccount } from '../lib/leave-account';
 import { CREATE_FORMS } from '../lib/create-forms';
@@ -239,7 +240,7 @@ function Shell({
         // client drops is a session that still works for anyone holding it.
         leave(() => {
           void leaveAccount().then(() => {
-            router.push('/login');
+            router.push(signInUrl());
             router.refresh();
           });
         });

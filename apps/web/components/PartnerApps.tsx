@@ -14,6 +14,7 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 
+import { developerPaths } from '@deservefirst/contracts';
 import {
   Badge,
   Banner,
@@ -142,20 +143,20 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
                     <Button
                       variant="tertiary"
                       onClick={() =>
-                        router.push(`/partners/${partnerId}/apps/${entry.id}/monitoring/api_health`)
+                        router.push(developerPaths.appApiHealth(partnerId, entry.id))
                       }
                     >
                       {t('partnerApps.health')}
                     </Button>
                     <Button
                       variant="tertiary"
-                      onClick={() => router.push(`/partners/${partnerId}/apps/${entry.id}/versions`)}
+                      onClick={() => router.push(developerPaths.appVersions(partnerId, entry.id))}
                     >
                       {t('partnerApps.versions')}
                     </Button>
                     <Button
                       variant="tertiary"
-                      onClick={() => router.push(`/partners/${partnerId}/apps/${entry.id}/functions`)}
+                      onClick={() => router.push(developerPaths.appFunctionMonitoring(partnerId, entry.id))}
                     >
                       {t('partnerApps.functions')}
                     </Button>

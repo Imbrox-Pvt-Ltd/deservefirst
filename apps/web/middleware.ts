@@ -23,10 +23,10 @@
  */
 
 import { adminOrigins } from '@deservefirst/config';
+import { movedAddress } from '@deservefirst/contracts';
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { SESSION_COOKIE, signInUrl } from './lib/auth-entry';
-import { canonicalFor } from './lib/legacy-paths';
 import { verdictOn } from './lib/own-requests';
 
 /**
@@ -37,7 +37,7 @@ import { verdictOn } from './lib/own-requests';
  * absent deliberately: it resolves a store from the session's own list and
  * already redirects properly when there is none.
  */
-const PROTECTED = ['/store', '/partners', '/platform', '/create-store', '/account', '/dashboard'];
+const PROTECTED = ['/store', '/store-create', '/partners', '/platform', '/organization', '/account', '/dashboard'];
 
 /**
  * No exceptions, and `/partners/signup` is the one worth explaining.
@@ -115,10 +115,8 @@ export function middleware(request: NextRequest) {
    * 308 rather than 307: the move is permanent, and a permanent status is what
    * lets a browser and a crawler stop asking.
    */
-  const canonical = canonicalFor(pathname);
-  if (canonical) {
-    return NextResponse.redirect(new URL(`${canonical}${search}`, origin(request)), 308);
-  }
+  const canonical = movedAddress(`${pathname}${search}`);
+  if (canonical) return NextResponse.redirect(new URL(canonical, origin(request)), 308);
 
   if (!isProtected(pathname)) return NextResponse.next(withPath(request));
   if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next(withPath(request));

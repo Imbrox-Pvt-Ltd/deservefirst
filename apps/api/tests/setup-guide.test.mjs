@@ -31,7 +31,7 @@ test('a private store is asked, last, to open, where that is done', async () => 
   const found = await steps('private', ['content', 'storefront']);
   assert.equal(found.steps.at(-1).id, 'open-store');
   assert.equal(opening(found).done, false);
-  assert.equal(opening(found).href, '/store/shop/preferences#store-access');
+  assert.equal(opening(found).href, '/store/shop/online_store/preferences#store-access');
   assert.ok(found.asked[0][1].includes('s1'), 'only this store is asked about');
 });
 
