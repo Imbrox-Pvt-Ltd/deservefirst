@@ -27,6 +27,7 @@ export default adminScreen('/store/:handle/content/files/:id/edit', keepOpen(asy
 }) {
   const { handle, id } = await params;
   const list = searchOf(viewFrom(await searchParams));
+  const files = storePaths.files(handle);
 
   try {
     const [limits, session] = await Promise.all([
@@ -39,7 +40,7 @@ export default adminScreen('/store/:handle/content/files/:id/edit', keepOpen(asy
         key={id}
         handle={handle}
         id={id}
-        back={`${storePaths.files(handle)}${list ? `?${list}` : ''}`}
+        back={list === '' ? files : [files, list].join('?')}
         locale={session?.locale ?? 'en'}
         limits={limits.data}
         canManage={(session?.permissions ?? []).includes('files.write')}
