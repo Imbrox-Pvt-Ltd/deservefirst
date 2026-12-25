@@ -326,6 +326,9 @@ export const settingsPaths = {
 
   languages: (h: string) => `${settings(h)}/languages`,
   privacy: (h: string) => `${settings(h)}/privacy`,
+  consentBanner: (h: string) => `${settings(h)}/privacy/consent-banner`,
+  /** `dns` is "do not sell", as the reference spells it. */
+  dataSharingOptOut: (h: string) => `${settings(h)}/privacy/dns`,
   policies: (h: string) => `${settings(h)}/legal`,
   /** `policy` is its handle without `-policy`, as `refund` or `terms-of-service`. */
   policy: (h: string, policy: string) => `${settings(h)}/legal/${policy}`,

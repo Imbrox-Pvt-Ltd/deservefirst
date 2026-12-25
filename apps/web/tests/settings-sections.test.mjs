@@ -28,8 +28,8 @@ test('a blog-only store has no row without a screen, and no stock or weight opti
   assert.deepEqual(fields.map((field) => field.key), ['ours']);
   const hidden = hiddenSettingsSections(fields, BLOG, 'o1');
   const shown = SETTINGS_NAV.map((row) => row.id).filter((id) => !hidden.includes(id));
-  assert.deepEqual(shown, ['general', 'domains', 'notifications', 'custom_data', 'languages', 'policies']);
-  for (const gone of ['plan', 'customer_events', 'privacy']) assert.equal(isSettingsSection(gone, hidden), false);
+  assert.deepEqual(shown, ['general', 'domains', 'customer_events', 'notifications', 'custom_data', 'languages', 'privacy', 'policies']);
+  for (const gone of ['plan']) assert.equal(isSettingsSection(gone, hidden), false);
 });
 
 test('a section appears once a module the store has puts a field in it', () => {

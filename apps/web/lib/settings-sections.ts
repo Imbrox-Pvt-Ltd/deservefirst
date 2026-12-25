@@ -15,7 +15,7 @@ import type { SettingDto } from './types';
 /** Sections with a component of their own, whatever modules declare. */
 const WITH_A_SCREEN = new Set([
   'general', 'languages', 'locations', 'custom_data', 'shipping', 'payments', 'notifications',
-  'organization-account', 'apps', 'billing', 'domains', 'policies',
+  'organization-account', 'apps', 'billing', 'domains', 'policies', 'privacy', 'customer_events',
 ]);
 
 /** Fields of modules this store has. `core` is the platform's own. */

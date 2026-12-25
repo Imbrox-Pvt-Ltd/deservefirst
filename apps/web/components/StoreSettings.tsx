@@ -38,6 +38,8 @@ import { StoreContactDetails, StoreProfileSettings } from './StoreProfileSetting
 import { DomainBadges, DomainSettings, type DomainDto } from './DomainSettings';
 import { PolicyBadge, PolicyEditor, PolicySettings, UnreadPolicies, type PolicyDto } from './PolicySettings';
 import { LocationSettings, type LocationSettingsDto } from './LocationSettings';
+import { VisitorSettings } from './VisitorSettings';
+import { visitorHead, type VisitorSettings as VisitorSettingsData } from '../lib/visitor-settings';
 import { CustomDataSettings, customDataHead, type CustomData } from './CustomDataSettings';
 import type { StaffOverviewDto } from '../lib/staff-access';
 import { StaffSettings, type StaffMemberDto } from './StaffSettings';
@@ -121,6 +123,8 @@ export interface StoreSettingsProps {
   readonly countries: readonly { value: string; label: string }[];
   /** Read only for its own section. */
   readonly customData?: CustomData;
+  /** Customer privacy or customer events, read only for the two of them. */
+  readonly visitors?: VisitorSettingsData;
   readonly domains: readonly DomainDto[];
   readonly domainsSetUp: boolean;
   /** The hostname this store always answers on, whatever else is connected. */
@@ -202,6 +206,7 @@ export function StoreSettings({
   locations,
   countries,
   customData,
+  visitors,
   domains,
   domainsSetUp,
   platformHost,
@@ -300,7 +305,7 @@ export function StoreSettings({
   const usersHref = usersPath(handle);
   const inside = inviting || roleView !== undefined;
   const role = roleView?.role;
-  const own = customData ? customDataHead(t, handle, customData) : null;
+  const own = customData ? customDataHead(t, handle, customData) : visitors ? visitorHead(t, handle, visitors) : null;
   const contact = contactDetails && section === 'general';
   const domain = section === 'domains' ? domains.find(({ id }) => id === recordId) : undefined;
   const policy = section === 'policies' ? policies.find((entry) => policySlug(entry) === recordId) : undefined;
@@ -412,6 +417,10 @@ export function StoreSettings({
 
       {section === 'custom_data' && customData ? (
         <CustomDataSettings handle={handle} data={customData} />
+      ) : null}
+
+      {visitors ? (
+        <VisitorSettings handle={handle} settings={visitors} canManage={canManageSettings} onGo={go} />
       ) : null}
 
       {section === 'policies' && policiesUnread ? (

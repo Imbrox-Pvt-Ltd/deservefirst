@@ -38,7 +38,7 @@ export interface CountryOption {
   readonly value: string;
 }
 
-function nameFor(code: string, locale: string): string {
+export function countryName(code: string, locale: string): string {
   try {
     return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? code;
   } catch {
@@ -48,7 +48,7 @@ function nameFor(code: string, locale: string): string {
 }
 
 export function countryOptions(locale = 'en'): readonly CountryOption[] {
-  return CODES.map((code) => ({ value: code, label: nameFor(code, locale) })).sort((a, b) =>
+  return CODES.map((code) => ({ value: code, label: countryName(code, locale) })).sort((a, b) =>
     // Compared in the target language, so accented names sort where a reader
     // of that language expects rather than after Z.
     a.label.localeCompare(b.label, locale),

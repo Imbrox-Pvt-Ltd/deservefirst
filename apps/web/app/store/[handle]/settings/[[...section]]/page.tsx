@@ -48,6 +48,7 @@ import type { HiddenFieldDto } from '../../../../../components/custom-fields/Hid
 import type { ContentTypeChoice } from '../../../../../components/custom-fields/FieldDefinitionForm';
 import type { DomainDto } from '../../../../../components/DomainSettings';
 import type { PolicyDto } from '../../../../../components/PolicySettings';
+import { visitorPageAt, type PixelDto, type PrivacyDto, type VisitorSettings } from '../../../../../lib/visitor-settings';
 import { policySlug } from '../../../../../lib/policy-slug';
 import type { LocationSettingsDto } from '../../../../../components/LocationSettings';
 import type { StaffMemberDto } from '../../../../../components/StaffSettings';
@@ -67,14 +68,14 @@ import type {
 /** The rights that decide what can be changed on these sections. */
 const CHANGING = [
   'store.settings.manage', 'store.webhooks.manage', 'store.partners.manage', 'store.apps.manage',
-  'store.billing.approve', 'content.manage', 'content.publish', 'inventory.manage',
+  'store.billing.approve', 'content.manage', 'content.publish', 'inventory.manage', 'store.themes.manage',
 ] as const;
 
 const USERS = 'organization-account';
 /** The one page inside General. */
 const CONTACT = 'store-contact-details';
 /** The sections with pages of their own inside; the others are one screen each. */
-const WITH_PAGES = new Set([USERS, 'general', 'domains', 'legal']);
+const WITH_PAGES = new Set([USERS, 'general', 'domains', 'legal', 'privacy', 'customer_events']);
 const screenKey = (section: readonly string[] = []): string =>
   WITH_PAGES.has(section[0] ?? '') ? section.join('/') : (section[0] ?? 'general');
 /** Whose record the second part of the address names: a person, a domain or a policy. */
@@ -85,6 +86,7 @@ const goesOn = (id: string, [first, ...rest]: readonly string[]): boolean =>
   first === undefined ||
   // It answers for the rest itself.
   id === 'custom_data' ||
+  visitorPageAt(id, [first, ...rest]) !== null ||
   (id === 'general' && first === CONTACT && rest.length === 0) ||
   (id === USERS && first === 'roles') ||
   // Security is a page of the reference's we do not have, and nobody's name.
@@ -324,6 +326,35 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
     };
   }
 
+  let visitors: VisitorSettings | undefined;
+  const visitorPage = visitorPageAt(active, section?.slice(1) ?? []);
+  if (visitorPage) {
+    const inEvents = active === 'customer_events';
+    const mayWritePolicies = !closed.includes('policies') && available.has('content');
+    const [privacy, pixels, written] = await Promise.all([
+      apiFetch<PrivacyDto>('/storefront/privacy').then(({ data }) => data),
+      inEvents ? apiFetch<readonly PixelDto[]>('/storefront/pixels').then(({ data }) => data) : [],
+      !inEvents && mayWritePolicies
+        ? apiFetch<readonly PolicyDto[]>('/content/policies').then(({ data }) => data, orNone(null))
+        : null,
+    ]).catch((error: unknown) => {
+      listUnanswered = error;
+      return [null, [], null] as const;
+    });
+    if (visitorPage.kind === 'pixel' && privacy && !pixels.some(({ id }) => id === visitorPage.id)) {
+      redirect(settingsPaths.customerEvents(handle));
+    }
+    if (privacy) {
+      visitors = {
+        page: visitorPage,
+        privacy,
+        pixels,
+        policyWritten: written?.find(({ policyType }) => policyType === 'privacy')?.published ?? null,
+        canChangePixels: session.permissions.includes('store.themes.manage'),
+      };
+    }
+  }
+
   let installedApps: InstalledAppDto[] = [];
   if (active === 'apps') {
     try {
@@ -421,6 +452,7 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
       locations={locations}
       countries={profile?.choices.countries ?? []}
       customData={customData}
+      visitors={visitors}
       domains={domains}
       domainsSetUp={domainsSetUp}
       platformHost={storeAddress(handle, process.env)}

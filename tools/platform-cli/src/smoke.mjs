@@ -38,7 +38,7 @@ const FAILURE_MARKERS = [
 ];
 
 /** Sections the list names for the day they exist. Until then there is no such address. */
-const NOT_BUILT = new Set(['plan', 'customer_events', 'privacy']);
+const NOT_BUILT = new Set(['plan']);
 
 /**
  * Every destination a merchant can actually click.
