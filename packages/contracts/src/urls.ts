@@ -95,6 +95,7 @@ export const organizationPaths = {
   businessEntities: (orgId: string) => `/organization/${orgId}/settings/business-entities`,
   businessEntity: (orgId: string, entityId: string) =>
     `/organization/${orgId}/settings/business-entities/${entityId}`,
+  partnerProgram: (orgId: string) => `/organization/${orgId}/settings/partner-program`,
   createStore: (orgId: string) => `/store-create/organization/${orgId}`,
   /** For somebody whose organization is not known, or who has none yet. */
   createFirstStore: () => '/store-create',
@@ -391,6 +392,7 @@ export const developerPaths = {
     `${dev(orgId)}/apps/${appId}/monitoring/api_health`,
   appWebhookMonitoring: (orgId: string, appId: string) =>
     `${dev(orgId)}/apps/${appId}/monitoring/webhooks`,
+  appDistribution: (orgId: string, appId: string) => `${dev(orgId)}/apps/${appId}/distribution`,
   appFunctionMonitoring: (orgId: string, appId: string) =>
     `${dev(orgId)}/apps/${appId}/monitoring/function`,
 } as const;
@@ -454,6 +456,13 @@ export const partnerPaths = {
   leads: (p: string) => `${partner(p)}/partner_leads`,
   leadNew: (p: string, kind: PartnerLeadKind) => `${partner(p)}/partner_leads/${kind}`,
   referralHistory: (p: string) => `${partner(p)}/referral_history`,
+  notifications: (p: string) => `${partner(p)}/notifications`,
+  /** One app from the side that sells it; the Dev Dashboard has the side that builds it. */
+  appOverview: (p: string, appId: string) => `${partner(p)}/apps/${appId}/overview`,
+  /** Sends on to the Dev Dashboard, where distribution is chosen. */
+  appDistribution: (p: string, appId: string) => `${partner(p)}/apps/${appId}/distribution`,
+  appHistory: (p: string, appId: string) => `${partner(p)}/apps/${appId}/history`,
+  appNavigation: (p: string, appId: string) => `${partner(p)}/apps/${appId}/edit/embedded_app/navigation`,
   payouts: (p: string) => `${partner(p)}/payouts`,
   /**
    * The partner's own theme listings — what they offer for sale — not a store's

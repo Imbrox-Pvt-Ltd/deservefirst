@@ -116,6 +116,8 @@ export function profileLink(field: keyof typeof PROFILE_SITES, value: string): s
 /** Digits with the marks people put between them, and an extension after them. */
 const PHONE = /^\+?[\d ().\/-]{5,32}( ?(ext\.?|x|poste|#) ?\d{1,6})?$/i;
 
+export const isPhoneNumber = (value: string): boolean => PHONE.test(value) && value.replace(/\D/g, '').length >= 5;
+
 export interface PartnerProfileProblem {
   readonly field: keyof PartnerProfile;
   /** For a log. Never carries what was typed. */
@@ -174,9 +176,7 @@ export function partnerProfileProblem(profile: PartnerProfile): PartnerProfilePr
     return problem('region', 'partner.error.region');
   }
   if (contactEmail && !isValidEmail(contactEmail)) return problem('contactEmail', 'partner.error.email');
-  if (phone && (!PHONE.test(phone) || phone.replace(/\D/g, '').length < 5)) {
-    return problem('phone', 'partner.error.phone');
-  }
+  if (phone && !isPhoneNumber(phone)) return problem('phone', 'partner.error.phone');
   if (linkedinUrl && !profileLink('linkedinUrl', linkedinUrl)) return problem('linkedinUrl', 'partner.error.linkedin');
   if (facebookUrl && !profileLink('facebookUrl', facebookUrl)) return problem('facebookUrl', 'partner.error.facebook');
   return null;

@@ -43,3 +43,5 @@ export * from './connected-settings';
 export * from './return-path';
 export * from './moved-paths';
 export * from './partner-profile';
+export * from './partner-leads';
+export * from './partner-events';
