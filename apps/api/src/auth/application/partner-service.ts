@@ -34,9 +34,8 @@ import {
   assertPartnerValid,
   assertStaffValid,
   canTransferStore,
-  effectiveStorePermissions,
-  linkGrantsAccess,
-  narrowByPartnerRole,
+  clientStorePermissions,
+  mayBeAPartners,
   type Partner,
   type PartnerAccessLevel,
   type PartnerRole,
@@ -44,18 +43,24 @@ import {
   type PartnerStoreLink,
 } from '../domain/partner';
 import type { Allowed, GivesAccess } from '../../core/lasting-access';
-import type { SqlPartnerRepository } from '../infrastructure/partner.repository';
+import type { ClientLink, SqlPartnerRepository } from '../infrastructure/partner.repository';
 
 export class PartnerConflictError extends Error {
   readonly status = 409;
-  constructor(detail: string) {
+  constructor(
+    detail: string,
+    /** The catalogue key a screen says it with. */
+    readonly reason?: string,
+  ) {
     super(detail);
     this.name = 'PartnerConflictError';
   }
 }
 
 const answeredMeanwhile = () =>
-  new PartnerConflictError('Somebody changed this partner’s access a moment ago. Reload the page.');
+  new PartnerConflictError(
+    'Somebody changed this partner’s access a moment ago. Reload the page.', 'partner.error.changedMeanwhile',
+  );
 
 export class PartnerAccessError extends Error {
   readonly status = 403;
@@ -99,12 +104,18 @@ export interface PartnerServicePorts {
     userId: UserId;
   }) => Promise<void>;
   readonly now?: () => Date;
+  /** The narrower permissions the broad ones bring along. */
+  readonly withImplied?: (permissions: readonly string[]) => readonly string[];
+  /** Signs these people out of one store. Their work elsewhere goes on. */
+  readonly endStoreSessions?: (userIds: readonly UserId[], storeId: StoreId) => Promise<void>;
+  /** Leaves this person signed in, with that store no longer open. */
+  readonly closeStoreFor?: (userId: UserId, storeId: StoreId) => Promise<void>;
+  /** The platform's own domain, under which every store has an address. */
+  readonly storeDomain?: string;
   /**
    * Whether partners may ask for a client's store and be let in. Off unless
-   * said: nothing limits what an owner hands out yet, and no request reads what
-   * was granted, so an approval would promise a way in that does not exist.
-   * Access granted before this works must never begin to work by itself when it
-   * is built: the store's owner has to confirm it anew.
+   * said. What was granted before there was a limit has no `confirmedAt` and
+   * never begins to work by itself: the store has to approve it again.
    */
   readonly offersClientAccess?: boolean;
   /** Whether a store can be handed to a client. Off: nobody is asked who the client is. */
@@ -123,8 +134,9 @@ const ROLE_GRANTS: Record<PartnerRole, readonly string[]> = {
     'partner.staff.manage',
     'partner.stores.request',
     'partner.stores.create',
+    'partner.apps.manage',
   ],
-  admin: ['partner.read', 'partner.stores.request', 'partner.stores.create'],
+  admin: ['partner.read', 'partner.stores.request', 'partner.stores.create', 'partner.apps.manage'],
   member: ['partner.read'],
 };
 
@@ -158,7 +170,7 @@ export class PartnerService {
 
   private assertCan(member: PartnerStaff, permission: string): void {
     if (!ROLE_GRANTS[member.role].includes(permission)) {
-      throw new PartnerAccessError(`Your role at this partner cannot ${permission}.`);
+      throw new PartnerAccessError(`Your role at this partner cannot ${permission}.`, 'partner.error.roleCannot');
     }
   }
 
@@ -347,9 +359,50 @@ export class PartnerService {
       await this.ports.leaveOrganization({ organizationId, actorId: actingUserId, userId: target.userId });
     }
     await this.ports.partners.saveStaff({ ...target, status: 'removed' });
+    // The seat is read at every request, so their way in is gone already; this closes what is open.
+    for (const { link } of await this.ports.partners.linksFor(partnerId)) {
+      if (!link.createdByPartner) await this.ports.endStoreSessions?.([target.userId], link.storeId);
+    }
   }
 
   // --- the partner's side of the gate ---------------------------------------
+
+  /** Refuses whoever has no seat here, or one whose role does not carry this. */
+  async assertHolds(partnerId: PartnerId, actingUserId: UserId, permission: string): Promise<void> {
+    this.assertCan(await this.seat(partnerId, actingUserId), permission);
+  }
+
+  /** What a partner may ask a store for: never what only the store's own people hold. */
+  requestable(): readonly string[] {
+    return this.ports.allStorePermissions().filter((key) => (this.ports.withImplied?.([key]) ?? [key]).every(mayBeAPartners));
+  }
+
+  /** One store on the partner's list, or null: a stranger's store and none at all are one answer. */
+  async store(partnerId: PartnerId, actingUserId: UserId, storeId: StoreId) {
+    await this.seat(partnerId, actingUserId);
+    return this.ports.partners.storeFor(partnerId, storeId);
+  }
+
+  /** Withdraws a question, or gives up what a client allowed. They may ask again later. */
+  async leaveStore(partnerId: PartnerId, actingUserId: UserId, storeId: StoreId): Promise<void> {
+    const member = await this.seat(partnerId, actingUserId);
+    this.assertCan(member, 'partner.stores.request');
+    const link = await this.ports.partners.findLink(partnerId, storeId);
+    if (!link) throw new IdentityRuleError('storeId', 'this partner has no link to that store');
+    if (link.createdByPartner || link.status === 'revoked') {
+      throw new PartnerConflictError('There is no access to this store to give up.');
+    }
+    if (!(await this.ports.partners.forgetLink(link.id, link.status))) throw answeredMeanwhile();
+    // Whoever leaves goes on working elsewhere; the others learn it by signing in again.
+    await this.ports.closeStoreFor?.(actingUserId, storeId);
+    await this.signOutOf(partnerId, storeId);
+    await this.ports.publish({ type: 'auth.partner-access.left', payload: { partnerId, storeId } });
+  }
+
+  private async signOutOf(partnerId: PartnerId, storeId: StoreId): Promise<void> {
+    const staff = await this.ports.partners.staffFor(partnerId);
+    await this.ports.endStoreSessions?.(staff.map(({ userId }) => userId), storeId);
+  }
 
   async stores(partnerId: PartnerId, actingUserId: UserId) {
     await this.seat(partnerId, actingUserId);
@@ -371,13 +424,18 @@ export class PartnerService {
     storeId?: StoreId;
     storeHandle?: string;
   }): Promise<StoreId> {
-    const handle = input.storeHandle?.trim().toLowerCase();
-    if (handle) {
-      const store = await this.ports.partners.storeByHandle(handle);
-      if (!store) {
-        throw new IdentityRuleError('storeHandle', 'no store answers to that address');
+    // A whole address too: "https://shop.example.com/blog" names the same store.
+    const host = input.storeHandle?.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#:].*$/, '');
+    if (host) {
+      const own = this.ports.storeDomain ? `.${this.ports.storeDomain}` : '';
+      const handle = own && host.endsWith(own) ? host.slice(0, -own.length) : host;
+      const id = handle.includes('.')
+        ? await this.ports.partners.storeByDomain(handle)
+        : (await this.ports.partners.storeByHandle(handle))?.id;
+      if (!id) {
+        throw new AuthRuleError('storeHandle', 'No store answers to that address.', 'partner.error.noSuchStore');
       }
-      return store.id;
+      return id;
     }
 
     if (input.storeId) return input.storeId;
@@ -422,19 +480,29 @@ export class PartnerService {
      */
     const storeId = await this.resolveStore(input);
 
+    const permissions = [...new Set(input.permissions ?? [])];
+    const requestable = new Set(this.requestable());
+    if (input.accessLevel !== 'limited' || permissions.length === 0) {
+      throw new AuthRuleError('permissions', 'Choose what you need to do in the store.', 'partner.error.chooseRights');
+    }
+    if (permissions.some((key) => !requestable.has(key))) {
+      throw new AuthRuleError('permissions', 'A store does not give this to a partner.', 'partner.error.neverGiven');
+    }
+
     const existing = await this.ports.partners.findLink(partnerId, storeId);
     if (existing && existing.status !== 'revoked') {
-      throw new PartnerConflictError(
-        existing.status === 'active'
-          ? 'This partner already has access to that store.'
-          : 'A request for that store is already waiting for the owner.',
-      );
+      throw existing.status === 'active' && (existing.createdByPartner || existing.confirmedAt)
+        ? new PartnerConflictError('This partner already has access to that store.', 'partner.error.hasAccess')
+        : new PartnerConflictError(
+            'A request for that store is already waiting for the owner.', 'partner.error.asked',
+          );
     }
     if (existing) {
       // Revoked is terminal, so a fresh ask cannot reuse the old row — that is
       // exactly the resurrection the transition rule exists to prevent.
       throw new PartnerConflictError(
-        'The owner removed this partner from that store. They must re-invite the partner.',
+        'The store said no, or removed this partner. It has to let them ask again.',
+        'partner.error.askedNo',
       );
     }
 
@@ -443,7 +511,7 @@ export class PartnerService {
       storeId,
       status: 'pending',
       accessLevel: input.accessLevel,
-      permissions: input.accessLevel === 'limited' ? [...(input.permissions ?? [])] : [],
+      permissions,
       createdByPartner: false,
       requestedAt: this.now(),
       decidedAt: null,
@@ -529,8 +597,12 @@ export class PartnerService {
     storeId: StoreId,
     linkId: string,
     decision: { grant: boolean; accessLevel?: PartnerAccessLevel; permissions?: readonly string[]; reason?: string },
-    /** From the access review, whose reader may run the company without a seat in this store. */
-    from: { readonly anySeat?: true } = {},
+    from: {
+      /** From the access review, whose reader may run the company without a seat in this store. */
+      readonly anySeat?: true;
+      /** Who decides, with what they may do in this store themselves. */
+      readonly by?: { readonly userId: UserId; readonly held: readonly string[] };
+    } = {},
   ): Promise<PartnerStoreLink> {
     const found = await this.ports.partners.findLinkById(linkId);
     if (!found) throw new IdentityRuleError('linkId', 'is not a partner request for this store');
@@ -542,12 +614,14 @@ export class PartnerService {
 
     // Taking access away always works, whatever became of offering it.
     if (decision.grant) this.assertClientAccessOffered();
+    const { anySeat, by } = from;
 
     const at = this.now();
     const target = decision.grant ? 'active' : 'revoked';
     assertLinkTransition(found.link.status, target);
 
     const accessLevel = decision.accessLevel ?? found.link.accessLevel;
+    if (decision.grant && !found.link.createdByPartner) this.assertMayGive(accessLevel, decision.permissions ?? found.link.permissions, by?.held ?? []);
     const next: PartnerStoreLink = {
       ...found.link,
       status: target,
@@ -555,13 +629,17 @@ export class PartnerService {
       permissions: accessLevel === 'limited' ? [...(decision.permissions ?? found.link.permissions)] : [],
       decidedAt: at,
       revokedReason: decision.grant ? null : (decision.reason?.trim() || 'Access removed by the store.'),
+      confirmedAt: decision.grant ? at : null,
+      confirmedBy: decision.grant ? (by?.userId ?? null) : null,
     };
     assertLinkValid(next);
 
-    const answered = await this.ports.access.give({ storeId, ...from }, (allowed) =>
+    const answered = await this.ports.access.give({ storeId, ...(anySeat ? { anySeat } : {}) }, (allowed) =>
       this.ports.partners.answerLink(allowed, next, found.link.status),
     );
     if (!answered) throw answeredMeanwhile();
+    // Whoever is in the store now comes in again, with what is true from here on.
+    if (!found.link.createdByPartner) await this.signOutOf(found.partnerId, storeId);
     await this.ports.publish({
       type: decision.grant ? 'auth.partner-access.granted' : 'auth.partner-access.revoked',
       payload: { partnerId: found.partnerId, storeId, accessLevel: next.accessLevel },
@@ -569,40 +647,64 @@ export class PartnerService {
     return next;
   }
 
+  /**
+   * Nobody gives what they do not hold here themselves, and some things are
+   * given to no partner. "Everything" is not an answer either: it would grow
+   * with each module, past what anybody looked at.
+   */
+  private assertMayGive(level: PartnerAccessLevel, permissions: readonly string[], held: readonly string[]): void {
+    if (level !== 'limited' || permissions.length === 0) {
+      throw new AuthRuleError('permissions', 'Choose what the partner may do.', 'partner.error.chooseRights');
+    }
+    const declared = new Set(this.requestable());
+    const all = this.ports.withImplied?.(permissions) ?? permissions;
+    if (permissions.some((key) => !declared.has(key))) {
+      throw new AuthRuleError('permissions', 'A store does not give this to a partner.', 'partner.error.neverGiven');
+    }
+    const missing = all.find((key) => !held.includes(key));
+    if (missing !== undefined) {
+      throw new PartnerAccessError(`You cannot give "${missing}": you do not hold it here.`, 'partner.error.notYours');
+    }
+  }
+
+  /** Lets a partner who was refused or removed ask again. The old record is put away; it gives nothing back. */
+  async letAskAgain(storeId: StoreId, linkId: string): Promise<void> {
+    const found = await this.ports.partners.findLinkById(linkId);
+    if (!found || found.link.storeId !== storeId || found.link.status !== 'revoked') {
+      throw new IdentityRuleError('linkId', 'is not a partner this store removed');
+    }
+    if (!(await this.ports.partners.forgetLink(linkId, 'revoked'))) throw answeredMeanwhile();
+  }
+
   // --- resolution, for the request context ----------------------------------
 
   /**
-   * What this user may do in this store AS partner staff, or null if they are
-   * not acting as a partner here at all.
-   *
-   * Returns null rather than an empty list for "not a partner", because the two
-   * mean different things to a caller: no partner standing falls through to
-   * ordinary membership, whereas partner standing with nothing granted is a
-   * refusal that must not fall through to anything.
+   * What this person may do in a client's store, read at every request: a
+   * change by either side counts at once. Null when no seat of theirs leads in.
    */
   async partnerAccessTo(
     userId: UserId,
     storeId: StoreId,
-  ): Promise<{ partnerId: PartnerId; permissions: readonly string[] } | null> {
-    const partners = await this.ports.partners.partnersFor(userId);
-
-    for (const { partner, member } of partners) {
-      if (partner.status !== 'active') continue;
-
-      const link = await this.ports.partners.findLink(partner.id, storeId);
-      if (!link || !linkGrantsAccess(link)) continue;
-
-      // The store's permissions, narrowed by the partner's own role, then
-      // capped by what the merchant actually granted. Both gates, in that order.
-      const roleCeiling = narrowByPartnerRole(member.role, this.ports.allStorePermissions());
-
-      return {
-        partnerId: partner.id,
-        permissions: effectiveStorePermissions(link, member, roleCeiling),
-      };
+  ): Promise<{ partnerId: PartnerId; organizationId: OrganizationId; permissions: readonly string[] } | null> {
+    for (const entry of await this.ports.partners.clientLinksOf(userId, storeId)) {
+      const permissions = this.opens(entry);
+      if (permissions) {
+        return { partnerId: entry.partnerId, organizationId: entry.store.organizationId, permissions };
+      }
     }
-
     return null;
+  }
+
+  /** The client stores this person can enter, for the list of stores. */
+  async clientStoresOf(userId: UserId): Promise<readonly ClientLink['store'][]> {
+    return (await this.ports.partners.clientLinksOf(userId))
+      .filter((entry) => this.opens(entry) !== null)
+      .map(({ store }) => store);
+  }
+
+  private opens({ link, member }: ClientLink): readonly string[] | null {
+    if (!this.ports.offersClientAccess) return null;
+    return clientStorePermissions(link, member, this.requestable());
   }
 
   /** Every partner this user works for, for the dashboard's account picker. */

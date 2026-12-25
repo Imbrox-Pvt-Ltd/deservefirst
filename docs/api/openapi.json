@@ -8045,6 +8045,118 @@
         ]
       }
     },
+    "/2026-01/partners/{partnerId}/apps/{appId}": {
+      "get": {
+        "tags": [
+          "apps"
+        ],
+        "summary": "GET /:appId",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "partner.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/2026-01/partners/{partnerId}/apps/{appId}/versions/{versionId}": {
+      "get": {
+        "tags": [
+          "apps"
+        ],
+        "summary": "GET /:appId/versions/:versionId",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "partner.read"
+            ]
+          }
+        ]
+      }
+    },
+    "/2026-01/partners/{partnerId}/apps/{appId}/secret": {
+      "post": {
+        "tags": [
+          "apps"
+        ],
+        "summary": "POST /:appId/secret",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "partner.apps.manage"
+            ]
+          }
+        ]
+      }
+    },
+    "/2026-01/partners/{partnerId}/apps/{appId}/distribution": {
+      "post": {
+        "tags": [
+          "apps"
+        ],
+        "summary": "POST /:appId/distribution",
+        "description": "Declared by the module and scoped to a partner organisation. The caller is proven to work there before the handler runs; there is no store header because these records do not belong to a store.",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "partner.apps.manage"
+            ]
+          }
+        ]
+      }
+    },
     "/2026-01/partners/{partnerId}/apps/{appId}/about": {
       "get": {
         "tags": [
@@ -21225,6 +21337,74 @@
           "auth"
         ],
         "summary": "POST /partner-access/:id/decide",
+        "description": "Declared by the module. Writes go through its service, where the invariants and events are.",
+        "parameters": [
+          {
+            "name": "X-Store-Id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Every store-scoped call names its store. There is no implicit \"current store\"."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "permission": [
+              "store.partners.manage"
+            ]
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "description": "The version last read. Omitting it is not \"no opinion\" — it is a lost update."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResponseEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The record changed since it was read — reload and retry."
+          },
+          "422": {
+            "description": "A domain rule refused this."
+          }
+        }
+      }
+    },
+    "/2026-01/auth/partner-access/{id}/ask-again": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "POST /partner-access/:id/ask-again",
         "description": "Declared by the module. Writes go through its service, where the invariants and events are.",
         "parameters": [
           {

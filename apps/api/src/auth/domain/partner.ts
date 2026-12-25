@@ -100,6 +100,13 @@ export interface PartnerStoreLink {
   readonly requestedAt: Date;
   readonly decidedAt: Date | null;
   readonly revokedReason: string | null;
+  /**
+   * When the store approved this list, under the limit that applies now. Null
+   * for a request, for what was approved before there was a limit, and again
+   * after a kept account paused it. Without it the link opens nothing.
+   */
+  readonly confirmedAt?: Date | null;
+  readonly confirmedBy?: string | null;
 }
 
 // --- the partner itself ------------------------------------------------------
@@ -267,6 +274,40 @@ export function effectiveStorePermissions(
 
   const ceiling = new Set(link.permissions);
   return roleGrants.filter((permission) => ceiling.has(permission));
+}
+
+/**
+ * What a store never gives a partner, whoever is deciding: its staff, roles and
+ * partners, billing, where its money goes, closing it, and what goes on working after the partner has
+ * left (an installed app, an address events are sent to).
+ */
+const NEVER_A_PARTNERS: readonly RegExp[] = [
+  /^(organization|stores|partner|platform|finance)\./,
+  /^store\.(staff|partners|billing|apps|webhooks)\./,
+  /^apps\./,
+  /^payments\.write$/,
+];
+
+export const mayBeAPartners = (permission: string): boolean =>
+  !NEVER_A_PARTNERS.some((pattern) => pattern.test(permission));
+
+/**
+ * What a partner's seat may do in a client's store at this moment: what the
+ * store confirmed, narrowed by the seat's role. Null when it is no way in. A
+ * store they built is entered by an ordinary seat, never through here.
+ */
+export function clientStorePermissions(
+  link: PartnerStoreLink,
+  member: PartnerStaff,
+  /** What the installed modules declare for a store. */
+  declared: readonly string[],
+): readonly string[] | null {
+  if (link.createdByPartner || link.status !== 'active' || !link.confirmedAt) return null;
+  if (link.accessLevel !== 'limited' || member.status !== 'active') return null;
+  const given = effectiveStorePermissions(
+    link, member, narrowByPartnerRole(member.role, declared.filter(mayBeAPartners)),
+  );
+  return given.length > 0 ? given : null;
 }
 
 /**

@@ -63,6 +63,7 @@ import type {
   InstalledAppDto,
   NotificationsDto,
   PartnerAccessDto,
+  PermissionDto,
   WebhookEventDto,
   WebhookSubscriptionDto,
 } from '../../../../../lib/types';
@@ -241,6 +242,7 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
   // Same reasoning as the webhook reads: fetched only for the section that
   // shows them, so eighteen other sections do not pay for it.
   let partnerAccess: PartnerAccessDto[] = [];
+  let partnerRights: { grantable: PermissionDto[]; holding: readonly string[] } | undefined;
   let staff: StaffMemberDto[] = [];
   let staffOverview: StaffOverviewDto | null = null;
   if (active === 'organization-account') {
@@ -276,6 +278,12 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
   if (active === 'organization-account') {
     try {
       partnerAccess = (await apiFetch<PartnerAccessDto[]>('/auth/partner-access')).data;
+      if (partnerAccess.length > 0 && session.permissions.includes('store.partners.manage')) {
+        partnerRights = {
+          grantable: (await apiFetch<PermissionDto[]>('/auth/grantable-permissions')).data,
+          holding: session.permissions,
+        };
+      }
     } catch (error) {
       partnerAccess = orNoList<typeof partnerAccess>([])(error);
     }
@@ -443,6 +451,7 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
       canManage={session.permissions.includes('store.webhooks.manage')}
       notifications={{ page: noticePage, overview, canRead: readsSettings }}
       partnerAccess={partnerAccess}
+      partnerRights={partnerRights}
       canManagePartners={session.permissions.includes('store.partners.manage')}
       installedApps={installedApps}
       canManageApps={session.permissions.includes('store.apps.manage')}

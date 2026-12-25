@@ -13,7 +13,7 @@
 
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 
-import type { StoreId, UserId } from '@deservefirst/contracts';
+import type { PartnerId, StoreId, UserId } from '@deservefirst/contracts';
 
 import type { EventBus } from '../../core/event-bus/event-bus';
 import type { AccessTokenClaims } from '../domain';
@@ -135,5 +135,7 @@ export interface SessionIdentity {
    * so revoking the role takes effect on the next request rather than whenever
    * the session happens to expire.
    */
-  readonly accessType: 'member' | 'platform';
+  readonly accessType: 'member' | 'platform' | 'partner';
+  /** The partner this person is here for, when only that lets them in. */
+  readonly partnerId: PartnerId | null;
 }

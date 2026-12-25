@@ -53,8 +53,35 @@ interface LinkRow extends Record<string, unknown> {
   requested_at: Date;
   decided_at: Date | null;
   revoked_reason: string | null;
+  confirmed_at: Date | null;
+  confirmed_by: string | null;
   /** Only where links are listed. */
   owned?: unknown;
+}
+
+interface StoreColumns {
+  store_organization_id: string;
+  store_handle: string;
+  store_name: string;
+  store_status: string;
+  store_time_zone: string;
+}
+
+const STORE_COLUMNS = ['organization_id', 'handle', 'name', 'status', 'time_zone'] as const;
+
+/** A store somebody else owns, and the seat that may lead into it. */
+export interface ClientLink {
+  readonly partnerId: PartnerId;
+  readonly link: PartnerStoreLink;
+  readonly member: PartnerStaff;
+  readonly store: {
+    readonly id: StoreId;
+    readonly organizationId: OrganizationId;
+    readonly handle: string;
+    readonly name: string;
+    readonly status: string;
+    readonly timeZone: string;
+  };
 }
 
 function toPartner(row: PartnerRow): Partner {
@@ -113,6 +140,8 @@ function toLink(row: LinkRow): PartnerStoreLink {
     requestedAt: row.requested_at,
     decidedAt: row.decided_at,
     revokedReason: row.revoked_reason,
+    confirmedAt: row.confirmed_at ?? null,
+    confirmedBy: row.confirmed_by ?? null,
   };
   return Number(row.owned ?? 0) > 0 ? asOwned(link) : link;
 }
@@ -414,6 +443,20 @@ export class SqlPartnerRepository {
     return row ? { id: row.id as StoreId, name: row.name, handle: row.handle } : null;
   }
 
+  /** The store a verified address of its own belongs to. */
+  async storeByDomain(host: string): Promise<StoreId | null> {
+    const row = await this.query
+      .table<{ store_id: string }>('store_domains', { scope: 'none', alias: 'd' })
+      .select('d.store_id')
+      .join('stores', compare(col('s.id'), '=', col('d.store_id')), 's')
+      .where('d.host', host)
+      .where('d.status', 'verified')
+      .whereNull('d.deleted_at')
+      .whereNull('s.deleted_at')
+      .first();
+    return row ? (row.store_id as StoreId) : null;
+  }
+
   /** The partners asking for, or holding, access to one store. */
   async linksForStore(
     storeId: StoreId,
@@ -580,7 +623,81 @@ export class SqlPartnerRepository {
         decided_at: link.decidedAt,
         revoked_reason: link.revokedReason,
         ...also,
+        confirmed_at: link.confirmedAt ?? null,
+        confirmed_by: link.confirmedBy ?? null,
       });
     return changed > 0;
+  }
+
+  /** Put away for good, so that a new question can be asked. Nothing is opened by it. */
+  async forgetLink(id: string, from: PartnerStoreLink['status']): Promise<boolean> {
+    const changed = await this.query
+      .table('partner_store_links', { scope: 'none' })
+      .where('id', id)
+      .where('status', from)
+      .whereNull('deleted_at')
+      .update({ status: 'revoked', confirmed_at: null, deleted_at: now() });
+    return changed > 0;
+  }
+
+  /** The client stores this person's seats may lead into. What each opens is for the service to say. */
+  async clientLinksOf(userId: UserId, storeId?: StoreId): Promise<readonly ClientLink[]> {
+    const read = this.query
+      .table<LinkRow & StoreColumns & { staff_id: string; staff_role: string }>(
+        'partner_store_links', { scope: 'none', alias: 'l' },
+      )
+      .select(star('l'), ...STORE_COLUMNS.map((name) => as(col(`s.${name}`), `store_${name}`)),
+        as(col('m.id'), 'staff_id'), as(col('m.role'), 'staff_role'))
+      .join('partner_staff', compare(col('m.partner_id'), '=', col('l.partner_id')), 'm')
+      .join('partners', compare(col('p.id'), '=', col('l.partner_id')), 'p')
+      .join('stores', compare(col('s.id'), '=', col('l.store_id')), 's')
+      .where('m.user_id', userId)
+      .where('m.status', 'active')
+      .where('p.status', 'active')
+      .where('l.status', 'active')
+      .where('l.created_by_partner', false)
+      .whereNotNull('l.confirmed_at')
+      .whereNull('l.deleted_at')
+      .whereNull('m.deleted_at')
+      .whereNull('p.deleted_at')
+      .whereNull('s.deleted_at');
+    if (storeId) read.where('l.store_id', storeId);
+    return (await read.get()).map((row) => ({
+      partnerId: row.partner_id as PartnerId,
+      link: toLink(row),
+      member: { id: row.staff_id, userId, role: row.staff_role as PartnerStaff['role'], status: 'active' },
+      store: {
+        id: row.store_id as StoreId,
+        organizationId: row.store_organization_id as OrganizationId,
+        handle: row.store_handle, name: row.store_name, status: row.store_status, timeZone: row.store_time_zone,
+      },
+    }));
+  }
+
+  /** One store on this partner's list, with what its page shows. */
+  async storeFor(partnerId: PartnerId, storeId: StoreId) {
+    const row = await this.query
+      .table<LinkRow & Record<string, unknown>>('partner_store_links', { scope: 'none', alias: 'l' })
+      .select(star('l'), as(col('s.name'), 'store_name'), as(col('s.handle'), 'store_handle'),
+        as(col('s.type'), 'store_type'), as(col('s.created_at'), 'store_created_at'),
+        as(col('s.address_country_code'), 'store_country'), as(col('s.contact_email'), 'store_email'), this.owned())
+      .join('partners', compare(col('p.id'), '=', col('l.partner_id')), 'p')
+      .join('stores', compare(col('s.id'), '=', col('l.store_id')), 's')
+      .where('l.partner_id', partnerId)
+      .where('l.store_id', storeId)
+      .whereNull('l.deleted_at')
+      .whereNull('s.deleted_at')
+      .first();
+    if (!row) return null;
+    const words = (value: unknown) => (value ? String(value) : null);
+    return {
+      link: toLink(row),
+      name: String(row.store_name),
+      handle: String(row.store_handle),
+      type: words(row.store_type),
+      country: words(row.store_country),
+      email: words(row.store_email),
+      createdAt: row.store_created_at as Date,
+    };
   }
 }

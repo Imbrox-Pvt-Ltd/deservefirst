@@ -769,6 +769,7 @@ export function developerAppNavigation(
     ...(modules.has('functions')
       ? [row('app-functions', 'Functions', 'app.overview.functions', developerPaths.appFunctionMonitoring(orgId, appId))]
       : []),
+    row('app-settings', 'Settings', 'app.settings.title', developerPaths.appSettings(orgId, appId)),
   ];
 }
 

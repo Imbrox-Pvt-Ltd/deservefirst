@@ -43,8 +43,8 @@ export async function GET(
       if (isNoAnswer(error)) redirect(developerPaths.stores(orgId));
     }
   }
-  // An address without a screen, so the browser shows "not found".
-  if (!store || !listed) redirect(`${developerPaths.root(orgId)}/stores/${encodeURIComponent(storeId)}`);
+  // The store's page says how far they have got, or that there is no such store.
+  if (!store || !listed) redirect(developerPaths.store(orgId, encodeURIComponent(storeId)));
 
   const opened = await chooseStore(store.id);
   if (!opened.ok && opened.retry) redirect(`/enter/${store.handle}/busy`);

@@ -164,6 +164,8 @@ export class AuthService {
     private readonly ports: AuthPorts,
     /** Asked on every sign-up and every lookup. */
     private readonly signupPolicy: () => Promise<SignupPolicy> = async () => 'anyone',
+    /** A store this person has no seat in, and may enter for a partner it let in. */
+    private readonly clientStore?: (userId: UserId, storeId: StoreId) => Promise<{ organizationId: OrganizationId } | null>,
   ) {}
 
   /**
@@ -599,13 +601,15 @@ export class AuthService {
     const target = memberships.find(
       (membership) => membership.storeId === input.storeId && membership.status === 'active',
     );
-    if (!target) throw new AuthenticationError('No access to that store.', 'auth.error.noStoreAccess');
+    const organizationId = target?.organizationId
+      ?? (await this.clientStore?.(session.userId, input.storeId))?.organizationId;
+    if (!organizationId) throw new AuthenticationError('No access to that store.', 'auth.error.noStoreAccess');
 
-    await this.sessions.rescope(session.id, target.storeId, target.organizationId);
+    await this.sessions.rescope(session.id, input.storeId, organizationId);
     return this.issueTokens(
-      { ...session, storeId: target.storeId, organizationId: target.organizationId },
+      { ...session, storeId: input.storeId, organizationId },
       session.userId,
-      target.storeId,
+      input.storeId,
     );
   }
 

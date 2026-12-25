@@ -6,15 +6,15 @@
  *
  * The table's job is to make the difference between a request and a grant
  * impossible to miss: a pending row is a message sent to somebody else, not
- * access. The same goes for a store that approved them: nothing reads that
- * approval yet, so only a store this person can really enter leads anywhere.
+ * access. The same goes for an approval from before there was a limit: the
+ * store has to give it again, and until then it opens nothing.
  * Layer: web.
  */
 
 import { useRouter } from 'next/navigation';
 
 import { developerPaths } from '@deservefirst/contracts';
-import { Badge, Button, IndexTable, Text, useTranslate } from '@deservefirst/ui';
+import { Badge, Button, IndexTable, Link, Text, useTranslate } from '@deservefirst/ui';
 
 import type { PartnerStoreDto } from '../lib/types';
 
@@ -37,7 +37,7 @@ export function PartnerStores({ orgId, stores, open }: PartnerStoresProps) {
   const t = useTranslate();
   const router = useRouter();
   const opens = (entry: PartnerStoreDto) => entry.storeHandle !== null && open.includes(entry.storeHandle);
-  const approvedOnly = (entry: PartnerStoreDto) => entry.status === 'active' && !entry.createdByPartner && !opens(entry);
+  const approvedOnly = (entry: PartnerStoreDto) => entry.status === 'active' && !entry.createdByPartner && !entry.confirmed;
   const reach = (entry: PartnerStoreDto) => {
     if (entry.status === 'pending') return t('partnerStores.reach.none');
     if (entry.status === 'revoked') return entry.revokedReason ?? t('partnerStores.reach.removed');
@@ -63,14 +63,15 @@ export function PartnerStores({ orgId, stores, open }: PartnerStoresProps) {
     >
       {stores.map((entry, index) => {
         const enter = opens(entry) ? () => router.push(developerPaths.storeLogin(orgId, entry.storeId)) : undefined;
+        const url = entry.storeName ? developerPaths.store(orgId, entry.storeId) : undefined;
         const name = entry.storeName ?? t('partnerStores.gone');
         return (
-          <IndexTable.Row id={entry.id} key={entry.id} position={index} onClick={enter}>
+          <IndexTable.Row id={entry.id} key={entry.id} position={index} onClick={url ? () => router.push(url) : undefined}>
             <IndexTable.Cell asHeader>
               <span className="dfd-named">
                 <StoreTile name={name} />
                 <span>
-                  <Text as="span" fontWeight="medium">{name}</Text>
+                  {url ? <Link url={url} removeUnderline>{name}</Link> : <Text as="span" fontWeight="medium">{name}</Text>}
                   {entry.storeHandle ? <Text as="span" tone="subdued" variant="bodySm">{entry.storeHandle}</Text> : null}
                 </span>
               </span>
@@ -90,9 +91,12 @@ export function PartnerStores({ orgId, stores, open }: PartnerStoresProps) {
             </IndexTable.Cell>
             <IndexTable.Cell alignment="end">
               {enter ? (
-                <Button variant="tertiary" accessibilityLabel={t('partnerStores.open.named', { name })} onClick={enter}>
-                  {t('partnerStores.open')}
-                </Button>
+                // The row opens the store's page; this button goes into the store.
+                <span onClick={(event) => event.stopPropagation()}>
+                  <Button variant="tertiary" accessibilityLabel={t('partnerStores.open.named', { name })} onClick={enter}>
+                    {t('partnerStores.open')}
+                  </Button>
+                </span>
               ) : null}
             </IndexTable.Cell>
           </IndexTable.Row>

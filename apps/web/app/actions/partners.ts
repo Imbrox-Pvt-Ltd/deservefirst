@@ -13,7 +13,9 @@
 
 import { revalidatePath } from 'next/cache';
 
+import { refusedWrite } from '../../lib/action-refusal';
 import { apiFetch } from '../../lib/api';
+import type { ContentResult } from '../../lib/content-admin';
 
 export interface PartnerActionResult {
   readonly ok: boolean;
@@ -25,23 +27,31 @@ export async function decidePartnerAccess(
   linkId: string,
   decision: {
     grant: boolean;
-    accessLevel?: 'full' | 'limited';
+    accessLevel?: 'limited';
     permissions?: readonly string[];
     reason?: string;
   },
-): Promise<PartnerActionResult> {
+): Promise<ContentResult<unknown>> {
   try {
-    await apiFetch(`/auth/partner-access/${linkId}/decide`, {
+    const { data } = await apiFetch(`/auth/partner-access/${linkId}/decide`, {
       method: 'POST',
       body: JSON.stringify(decision),
     });
     revalidatePath(`/store/${handle}/settings/organization-account`);
-    return { ok: true };
+    return { ok: true, data };
   } catch (error) {
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : 'The request failed',
-    };
+    return refusedWrite(error);
+  }
+}
+
+/** Lets a partner who was refused or removed ask again. It gives nothing by itself. */
+export async function letPartnerAskAgain(handle: string, linkId: string): Promise<ContentResult<unknown>> {
+  try {
+    const { data } = await apiFetch(`/auth/partner-access/${linkId}/ask-again`, { method: 'POST' });
+    revalidatePath(`/store/${handle}/settings/organization-account`);
+    return { ok: true, data };
+  } catch (error) {
+    return refusedWrite(error);
   }
 }
 
@@ -59,38 +69,6 @@ export async function createPartner(input: {
     });
     revalidatePath('/partners');
     return { ok: true, id: response.data.id };
-  } catch (error) {
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : 'The request failed',
-    };
-  }
-}
-
-/**
- * Asks a merchant for access. Creates a request, never a grant — the partner
- * chooses what to ASK for and the store owner chooses what to give.
- */
-export async function requestStoreAccess(
-  partnerId: string,
-  /**
-   * A handle is what a merchant would actually give you; the id stays accepted
-   * for callers that already hold one. The server resolves and validates.
-   */
-  input: {
-    storeHandle?: string;
-    storeId?: string;
-    accessLevel: 'full' | 'limited';
-    permissions?: readonly string[];
-  },
-): Promise<PartnerActionResult> {
-  try {
-    await apiFetch(`/partners/${partnerId}/stores`, {
-      method: 'POST',
-      body: JSON.stringify(input),
-    });
-    revalidatePath(`/partners/${partnerId}/stores`);
-    return { ok: true };
   } catch (error) {
     return {
       ok: false,

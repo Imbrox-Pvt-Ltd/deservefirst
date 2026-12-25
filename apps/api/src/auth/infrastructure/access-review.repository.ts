@@ -151,7 +151,8 @@ export async function pauseOthers(tx: Query, userId: string, at: Date): Promise<
       .where('status', 'active')
       .whereNull('deleted_at');
     for (const id of own) links.where('partner_id', '<>', id);
-    paused += await links.update({ status: 'paused', ...changed() });
+    // Whoever keeps the account did not approve this list: it opens nothing again until the store does.
+    paused += await links.update({ status: 'paused', confirmed_at: null, ...changed() });
 
     // An app's lasting token is only good while the app is installed.
     paused += await table(tx, 'app_installations')

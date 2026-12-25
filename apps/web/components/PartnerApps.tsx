@@ -6,8 +6,8 @@
  *
  * The client secret appears exactly once, at registration, and the screen says
  * so plainly rather than letting a developer assume they can come back for it.
- * There is no endpoint that returns it — losing it means registering again,
- * which is the correct trade for a credential that grants every install.
+ * There is no endpoint that returns it: a lost one is replaced in the app's
+ * settings, and the old one stops.
  * Layer: web.
  */
 
@@ -32,7 +32,7 @@ import {
   useTranslate,
 } from '@deservefirst/ui';
 
-import { registerApp, setAppStatus } from '../app/actions/apps';
+import { registerApp } from '../app/actions/apps';
 import { SearchedList } from './SearchedList';
 import type { AppScopeDto, PartnerAppDto } from '../lib/types';
 
@@ -40,9 +40,11 @@ export interface PartnerAppsProps {
   readonly partnerId: string;
   readonly apps: readonly PartnerAppDto[];
   readonly scopes: readonly AppScopeDto[];
+  /** Members may look; creating an app is an admin's call. */
+  readonly canManage: boolean;
 }
 
-export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
+export function PartnerApps({ partnerId, apps, scopes, canManage }: PartnerAppsProps) {
   const t = useTranslate();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -84,13 +86,6 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
       router.refresh();
     });
   };
-  const publish = (entry: PartnerAppDto) =>
-    startTransition(async () => {
-      setError(null);
-      const result = await setAppStatus(partnerId, entry.id, 'published', entry.version);
-      if (!result.ok) setError(result.error ?? t('state.actionFailed'));
-      router.refresh();
-    });
 
   // Grouped as the consent screen groups them: feature, then read before write.
   const byFeature = new Map<string, AppScopeDto[]>();
@@ -108,13 +103,13 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
     <Page
       fullWidth
       title={t('partnerApps.title')}
-      primaryAction={{
+      primaryAction={canManage ? {
         content: t('partnerApps.create'),
         onAction: () => {
           setError(null);
           setCreating(true);
         },
-      }}
+      } : undefined}
     >
       <BlockStack gap="400">
         {creating ? null : failure}
@@ -185,7 +180,7 @@ export function PartnerApps({ partnerId, apps, scopes }: PartnerAppsProps) {
                       {entry.status === 'draft' ? (
                         // The row opens the app; this button does not.
                         <span onClick={(event) => event.stopPropagation()}>
-                          <Button disabled={pending} onClick={() => publish(entry)}>{t('partnerApps.publish')}</Button>
+                          <Button url={developerPaths.appDistribution(partnerId, entry.id)}>{t('app.distribution.title')}</Button>
                         </span>
                       ) : null}
                     </IndexTable.Cell>

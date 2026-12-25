@@ -54,6 +54,9 @@ export const appsManifest: ModuleManifest = {
         // Hashed, never stored in the clear: a database disclosure must not
         // hand somebody the ability to impersonate every installed app.
         { name: 'clientSecretHash', type: 'string', visibility: 'internal' },
+        { name: 'clientSecretAt', type: 'datetime' },
+        // Empty until somebody chose; it is chosen once.
+        { name: 'distributionChosenAt', type: 'datetime' },
         { name: 'webhookUrl', type: 'string' },
         // Recoverable, because an HMAC cannot be computed from a digest.
         { name: 'webhookSecret', type: 'string', visibility: 'internal' },
@@ -181,6 +184,10 @@ export const appsManifest: ModuleManifest = {
         { name: 'redirectUris', type: 'json' },
         { name: 'appUrl', type: 'string' },
         { name: 'webhookApiVersion', type: 'string', filterable: true },
+        // What the app is called from this release on.
+        { name: 'appName', type: 'string' },
+        { name: 'createdBy', type: 'reference', references: 'User' },
+        { name: 'releasedBy', type: 'reference', references: 'User' },
         { name: 'releasedAt', type: 'datetime', sortable: true, filterable: true },
       ],
     },
@@ -302,6 +309,7 @@ export const appsManifest: ModuleManifest = {
     { type: 'apps.app.uninstalled', version: 1, label: 'App uninstalled', description: 'A merchant removed an app; its tokens stop working.', direction: 'emits' },
     { type: 'apps.app.suspended', version: 1, label: 'App suspended', description: 'An operator stopped an app across every store.', direction: 'emits' },
     { type: 'apps.app.unsuspended', version: 1, label: 'App unsuspended', description: 'An operator let a suspended app run again.', direction: 'emits' },
+    { type: 'apps.app.secret-rotated', version: 1, label: 'App secret replaced', description: 'Somebody who builds an app replaced its client secret.', direction: 'emits' },
     { type: 'apps.scopes.updated', version: 1, label: 'App scopes changed', description: 'A merchant changed what an installed app may reach.', direction: 'emits' },
   ],
 

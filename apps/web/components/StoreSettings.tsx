@@ -22,6 +22,7 @@ import type {
   AppChargeDto,
   InstalledAppDto,
   PartnerAccessDto,
+  PermissionDto,
   WebhookDeliveryDto,
   WebhookEventDto,
   WebhookSubscriptionDto,
@@ -93,6 +94,8 @@ export interface StoreSettingsProps {
   readonly notifications?: NotificationView;
   readonly partnerAccess: readonly PartnerAccessDto[];
   readonly canManagePartners: boolean;
+  /** What a store may give a partner, and what the reader holds of it. */
+  readonly partnerRights?: { readonly grantable: readonly PermissionDto[]; readonly holding: readonly string[] };
   readonly installedApps: readonly InstalledAppDto[];
   readonly canManageApps: boolean;
   readonly charges: readonly AppChargeDto[];
@@ -184,6 +187,7 @@ export function StoreSettings({
   notifications,
   partnerAccess,
   canManagePartners,
+  partnerRights,
   installedApps,
   canManageApps,
   charges,
@@ -509,6 +513,8 @@ export function StoreSettings({
           handle={handle}
           access={partnerAccess}
           canManage={canManagePartners}
+          grantable={partnerRights?.grantable ?? []}
+          holding={partnerRights?.holding ?? []}
         />
       ) : null}
 

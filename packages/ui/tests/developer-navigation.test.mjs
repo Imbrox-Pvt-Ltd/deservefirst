@@ -95,5 +95,6 @@ test('an open app shows its own screens, and functions only while they are on', 
   assert.ok(!off.some((item) => item.id === 'app-functions'));
 
   const on = developerAppNavigation(ID, 'app-1', new Set(['functions']));
-  assert.equal(on.at(-1).path, developerPaths.appFunctionMonitoring(ID, 'app-1'));
+  assert.equal(on.find((item) => item.id === 'app-functions')?.path, developerPaths.appFunctionMonitoring(ID, 'app-1'));
+  assert.equal(on.at(-1).path, developerPaths.appSettings(ID, 'app-1'), 'settings come last');
 });

@@ -38,26 +38,8 @@ export async function registerApp(
       `/partners/${partnerId}/apps`,
       { method: 'POST', body: JSON.stringify(input) },
     );
-    revalidatePath(`/partners/${partnerId}/apps`);
+    revalidatePath(`/dashboard/${partnerId}/apps`);
     return { ok: true, clientId: response.data.clientId, clientSecret: response.data.clientSecret };
-  } catch (error) {
-    return failed(error);
-  }
-}
-
-export async function setAppStatus(
-  partnerId: string,
-  appId: string,
-  status: 'draft' | 'published' | 'suspended',
-  version: number,
-): Promise<AppActionResult> {
-  try {
-    await apiFetch(`/partners/${partnerId}/apps/${appId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status, version }),
-    });
-    revalidatePath(`/partners/${partnerId}/apps`);
-    return { ok: true };
   } catch (error) {
     return failed(error);
   }

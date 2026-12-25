@@ -4,14 +4,15 @@
  * Web · components/DeveloperStores.tsx
  * Every store the organization built or was let into, in one table.
  *
- * What kind of store it is stands in a column. There is no way here to ask for
- * a client's store or to hand one over: neither is offered yet.
+ * What kind of store it is stands in a column. There is no way here to hand one
+ * over: that is not offered yet.
  * Layer: web.
  */
 
 import { useState } from 'react';
 
-import { BlockStack, Page, Text, useTranslate } from '@deservefirst/ui';
+import { developerPaths } from '@deservefirst/contracts';
+import { Page, useTranslate } from '@deservefirst/ui';
 
 import { PartnerStores } from './PartnerStores';
 import { SearchedList } from './SearchedList';
@@ -38,20 +39,18 @@ export function DeveloperStores({ orgId, stores, open, canRequest }: DeveloperSt
       primaryAction={
         canRequest ? { content: t('partnerStores.create'), onAction: () => setCreating(true) } : undefined
       }
+      secondaryActions={
+        canRequest ? [{ content: t('storeRequest.open'), url: developerPaths.storeRequest(orgId) }] : undefined
+      }
     >
-      <BlockStack gap="400">
-        <SearchedList
-          items={stores}
-          words={(entry) => [entry.storeName, entry.storeHandle]}
-          label={t('partnerStores.search')}
-          empty={{ title: t('partnerStores.empty.title.own'), body: t('developer.stores.empty.dev') }}
-        >
-          {(found) => <PartnerStores orgId={orgId} stores={found} open={open} />}
-        </SearchedList>
-        {stores.some((entry) => !entry.createdByPartner) ? (
-          <Text as="p" tone="subdued">{t('partnerStores.ask.notOffered')}</Text>
-        ) : null}
-      </BlockStack>
+      <SearchedList
+        items={stores}
+        words={(entry) => [entry.storeName, entry.storeHandle]}
+        label={t('partnerStores.search')}
+        empty={{ title: t('partnerStores.empty.title.own'), body: t('developer.stores.empty.dev') }}
+      >
+        {(found) => <PartnerStores orgId={orgId} stores={found} open={open} />}
+      </SearchedList>
       {canRequest ? (
         <CreateStoreDialog partnerId={orgId} open={creating} onClose={() => setCreating(false)} />
       ) : null}

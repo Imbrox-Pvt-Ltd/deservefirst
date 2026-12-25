@@ -1,9 +1,7 @@
 /**
  * Web · tests/partner-access.test.mjs
- * Working in a client's store is not offered, and neither side is told otherwise.
- *
- * An approval used to be shown as access. It opened nothing, and "Open" beside
- * that store led into the partner's own one.
+ * Working in a client's store: asked for by a partner, answered by the store,
+ * and shown on both sides as what it is.
  * Layer: web/tests.
  */
 
@@ -28,21 +26,25 @@ const link = (id, over = {}) => ({
 const button = (words) => all('Button', (props) => props.children === words);
 
 test('a partner opens the stores they can enter, by name, and no other', async () => {
-  const stores = [link('mine', { createdByPartner: true }), link('client'), link('waiting', { status: 'pending' })];
+  const stores = [
+    link('mine', { createdByPartner: true }), link('client', { confirmed: true, accessLevel: 'limited' }), link('old'),
+    link('waiting', { status: 'pending' }),
+  ];
   const { DeveloperStores } = source('components/DeveloperStores.tsx');
-  unmount = await mount(element(PartnerStores, { orgId: 'o1', stores, open: ['mine'] }));
-  assert.equal(button('partnerStores.open').length, 1);
+  unmount = await mount(element(PartnerStores, { orgId: 'o1', stores, open: ['mine', 'client'] }));
+  assert.equal(button('partnerStores.open').length, 2);
   await act(() => button('partnerStores.open')[0].onClick());
   assert.equal(navigations.at(-1), 'push /dashboard/o1/stores/s-mine/login');
 
-  assert.match(text(), /partnerStores\.status\.notUsable/);
+  assert.equal(all('Badge', (props) => props.children === 'partnerStores.status.notUsable').length, 1);
+  assert.deepEqual(all('Link').map((props) => props.url), ['mine', 'client', 'old', 'waiting'].map((id) => `/dashboard/o1/stores/s-${id}`));
   assert.match(text(), /partnerStores\.reach\.notUsable/);
   assert.deepEqual([...new Set(all('Button').map((props) => props.children))], ['partnerStores.open']);
   await unmount();
 
-  // Creating a store stays; asking for one and handing one over are gone.
+  // Creating a store and asking for one; handing one over is not offered.
   unmount = await mount(element(DeveloperStores, { orgId: 'p', stores, open: ['mine'], canRequest: true }));
-  assert.match(text(), /partnerStores\.ask\.notOffered/);
+  assert.deepEqual(all('Page')[0].secondaryActions.map(({ url }) => url), ['/dashboard/p/stores/collaborations/new']);
   assert.deepEqual(all('TextField').map((props) => props.type), ['search']);
   assert.equal(all('Select').length, 0);
   await act(() => all('Page')[0].primaryAction.onAction());
@@ -61,7 +63,7 @@ test('a store of their own is theirs, whether or not this person can enter it', 
 test('a member sees the stores and creates none', async () => {
   const { DeveloperStores } = source('components/DeveloperStores.tsx');
   unmount = await mount(element(DeveloperStores, { orgId: 'p', stores: [link('mine')], open: [], canRequest: false }));
-  assert.deepEqual(all('Page').map((props) => [props.title, props.primaryAction]), [['nav.developer.stores', undefined]]);
+  assert.deepEqual(all('Page').map((props) => [props.title, props.primaryAction, props.secondaryActions]), [['nav.developer.stores', undefined, undefined]]);
   assert.equal(all('Modal').length, 0);
 });
 
@@ -134,25 +136,64 @@ test('the overview names nothing of a module that is off, or that this seat may 
   assert.deepEqual(await show({ modules: on, permissions: ['partner.read'] }), [['/dashboard/p/apps', ...always], 0]);
 });
 
-test('an owner is offered no way to let a partner in, and can still remove one', async () => {
+const GRANTABLE = ['catalog.read', 'catalog.write', 'content.read'].map((key) => ({ key, label: key, description: '' }));
+const settings = (access, over = {}) => element(PartnerAccessSettings, {
+  handle: 'shop', access, canManage: true, grantable: GRANTABLE, holding: ['catalog.read', 'content.read'], ...over,
+});
+
+test('an owner answers a partner with a list, no longer than their own rights', async () => {
   const access = [
-    link('approved', { partnerName: 'North' }),
-    link('waiting', { partnerName: 'South', status: 'pending' }),
+    link('old', { partnerName: 'North' }),
+    link('waiting', { partnerName: 'South', status: 'pending', accessLevel: 'limited', permissions: ['catalog.read', 'catalog.write'] }),
     link('builder', { partnerName: 'East', createdByPartner: true }),
     link('self', { partnerName: 'West', createdByPartner: true, partnerOwnsStore: true }),
+    link('gone', { partnerName: 'Past', status: 'revoked' }),
   ];
   api(() => ({}));
-  unmount = await mount(element(PartnerAccessSettings, { handle: 'shop', access, canManage: true }));
-  assert.deepEqual([...new Set(all('Button').map((props) => props.children))], ['partnerAccess.remove']);
-  assert.equal(all('Checkbox').length, 0);
-  assert.equal(all('Button').length, 3, 'nobody is removed from a store of their own');
-  assert.match(text(), /partnerAccess\.notOffered/);
+  unmount = await mount(settings(access));
   assert.equal(all('Badge', (props) => props.children === 'partnerAccess.status.notUsable').length, 1);
-  // The one who built this store does work in it, and is shown as before.
   assert.match(text(), /partnerAccess\.hasFull/);
+  assert.deepEqual(
+    ['review', 'decline', 'remove', 'askAgain'].map((key) => button(`partnerAccess.${key}`).length), [2, 1, 2, 1],
+    'nobody is removed from a store of their own',
+  );
 
-  await act(() => all('Button')[0].onClick());
-  assert.deepEqual([asked[0].path, asked[0].body.grant], ['/auth/partner-access/approved/decide', false]);
+  await act(() => button('partnerAccess.review')[1].onClick());
+  // What they asked for and this reader does not hold is left out, and said.
+  assert.match(text(), /partnerAccess\.review\.less/);
+  await act(() => button('partnerAccess.approve')[0].onClick());
+  assert.deepEqual([asked[0].path, asked[0].body], [
+    '/auth/partner-access/waiting/decide', { grant: true, accessLevel: 'limited', permissions: ['catalog.read'] },
+  ]);
+  await act(() => button('partnerAccess.askAgain')[0].onClick());
+  assert.equal(asked[1].path, '/auth/partner-access/gone/ask-again');
+  await act(() => button('partnerAccess.remove')[0].onClick());
+  assert.deepEqual([asked[2].path, asked[2].body.grant], ['/auth/partner-access/old/decide', false]);
+});
+
+test('whoever may not manage partners reads the list and answers nothing', async () => {
+  unmount = await mount(settings([link('waiting', { partnerName: 'South', status: 'pending' })], { canManage: false }));
+  assert.equal(all('Button').length, 0);
+});
+
+test('a client’s store is asked for with a list, and a refusal keeps it', async () => {
+  const { StoreAccessRequest } = source('components/developer/StoreAccessRequest.tsx');
+  let answer = { ok: false, reason: 'partner.error.noSuchStore', field: 'storeHandle' };
+  const sent = [];
+  source('app/actions/developer.ts').askForStore = async (...input) => (sent.push(input), answer);
+  unmount = await mount(element(StoreAccessRequest, { orgId: 'o1', permissions: GRANTABLE }));
+  const primary = () => all('Page')[0].primaryAction;
+  const store = () => all('TextField', (props) => props.label === 'storeRequest.store')[0];
+  assert.equal(primary().disabled, true);
+  await act(() => store().onChange('acme'));
+  assert.equal(primary().disabled, true, 'nothing chosen yet');
+  await act(() => button('storeRequest.all')[0].onClick());
+  await act(() => primary().onAction());
+  assert.deepEqual(sent, [['o1', 'acme', ['catalog.read', 'catalog.write', 'content.read']]]);
+  assert.deepEqual([store().value, store().error], ['acme', 'partner.error.noSuchStore']);
+  answer = { ok: true, data: {} };
+  await act(() => primary().onAction());
+  assert.equal(navigations.at(-2) ?? navigations.at(-1), 'push /dashboard/o1/stores');
 });
 
 test('looking through a kept account, only a partner is said to open nothing', async () => {
@@ -197,8 +238,8 @@ test('the way into a store leads to that store or to a sentence, for a bookmark 
 
 test('the sentences exist in both languages', () => {
   for (const key of [
-    'partnerStores.ask.notOffered', 'partnerStores.status.notUsable', 'partnerStores.reach.notUsable',
-    'partnerAccess.notOffered', 'partnerAccess.status.notUsable', 'partnerAccess.opensNothing', 'partnerAccess.asked',
+    'partnerStores.status.notUsable', 'partnerStores.reach.notUsable',
+    'partnerAccess.body', 'partnerAccess.status.notUsable', 'partnerAccess.opensNothing', 'partnerAccess.asked',
     'partner.error.accessNotOffered', 'partner.error.handoverNotOffered', 'partnerStores.reach.noSeat', 'access.review.partnerNotOffered', 'store.notYours.title', 'store.notYours.body', 'store.notYours.others',
   ]) assert.ok(en[key] && fr[key] && en[key] !== fr[key], key);
 });

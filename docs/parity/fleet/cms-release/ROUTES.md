@@ -165,7 +165,7 @@ A missing address is not found; under a module that is off, the page says instea
 | `/partners/{org}/themes` | `/partners/{org}/themes` | Side navigation | – | – | same |
 | `/partners/{org}/ads` | `/partners/{org}/ads` | App distribution | – | – | same |
 | `/partners/{org}/apps` | `/dashboard/{org}/apps` | Side navigation, App distribution | – | 308 `/partners/{org}/apps` → `/dashboard/{org}/apps`; links go there directly | different: ADR 0001 keeps one list of apps, on the developer’s side |
-| `/partners/{org}/apps/{id}/distribution` | – | App | 302 → `/dashboard/{org}/apps/{id}/distribution/listing` → 302 → `/dashboard/{org}/apps/{id}/distribution` | – | missing |
+| `/partners/{org}/apps/{id}/distribution` | `/partners/{org}/apps/{id}/distribution` | App | 302 → `/dashboard/{org}/apps/{id}/distribution/listing` → 302 → `/dashboard/{org}/apps/{id}/distribution` | 302 → `/dashboard/{org}/apps/{id}/distribution` | same |
 | `/partners/{org}/apps/{id}/overview` | `/partners/{org}/apps/{id}/overview` | A row of App distribution | – | – | same |
 | `/partners/{org}/apps/{id}/history` | `/partners/{org}/apps/{id}/history` | App | – | – | same |
 | `/partners/{org}/apps/{id}/edit/embedded_app/navigation` | `/partners/{org}/apps/{id}/edit/embedded_app/navigation` | App | – | – | same |
@@ -185,13 +185,13 @@ A missing address is not found; under a module that is off, the page says instea
 | `/dashboard/{org}/apps/{id}` | `/dashboard/{org}/apps/{id}` | A row of Apps | – | – | same |
 | `/dashboard/{org}/apps/{id}/logs` | `/dashboard/{org}/apps/{id}/logs` | App | – | – | same |
 | `/dashboard/{org}/apps/{id}/versions` | `/dashboard/{org}/apps/{id}/versions` | App | – | – | same |
-| `/dashboard/{org}/stores/{id}` | – | A row of Stores | – | – | missing |
-| `/dashboard/{org}/stores/collaborations/new` | – | Stores | – | – | missing |
-| `/dashboard/{org}/apps/{id}/settings` | – | App | – | – | missing |
+| `/dashboard/{org}/stores/{id}` | `/dashboard/{org}/stores/{id}` | A row of Stores | – | – | same |
+| `/dashboard/{org}/stores/collaborations/new` | `/dashboard/{org}/stores/collaborations/new` | Stores | – | – | same |
+| `/dashboard/{org}/apps/{id}/settings` | `/dashboard/{org}/apps/{id}/settings` | App | – | – | same |
 | `/dashboard/{org}/apps/{id}/settings/protected_customer_data` | – | App settings | – | – | missing |
-| `/dashboard/{org}/apps/{id}/distribution` | – | App | – | – | missing |
-| `/dashboard/{org}/apps/{id}/versions/new` | – | App | – | – | missing |
-| `/dashboard/{org}/apps/{id}/versions/{id}` | – | A row of Versions | – | – | missing |
+| `/dashboard/{org}/apps/{id}/distribution` | `/dashboard/{org}/apps/{id}/distribution` | App | – | – | same |
+| `/dashboard/{org}/apps/{id}/versions/new` | `/dashboard/{org}/apps/{id}/versions/new` | App | – | – | same |
+| `/dashboard/{org}/apps/{id}/versions/{id}` | `/dashboard/{org}/apps/{id}/versions/{id}` | A row of Versions | – | – | same |
 
 ## Addresses that moved
 
