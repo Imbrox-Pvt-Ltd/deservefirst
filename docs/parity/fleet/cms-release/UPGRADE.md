@@ -17,7 +17,7 @@ admin in front of an old API opens, but its Home stays empty and parts of the
 lists are missing.
 
 **From the first release of 25 December 2026** to this version the
-schema changes are 0045 to 0051: stop the API, `pnpm install`, `pnpm build`, `P migrate`, and
+schema changes are 0045 to 0053: stop the API, `pnpm install`, `pnpm build`, `P migrate`, and
 start both. Admin addresses that moved lead on to their new place.
 
 ## A database restored from a dump: look at its collation first
@@ -54,7 +54,7 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0051; some numbers in between do not exist
+P migrate            # applies 0003 to 0053; some numbers in between do not exist
 P migrate:status     # forty-eight applied, none changed or missing
 ```
 
@@ -101,7 +101,35 @@ each store and for each address; a notice once an hour stands for the rest. 0049
 custom pixels, both off.
 
 **Partners can work in a client's store again.** 0051 adds who confirmed an
-access. One given before it opens nothing until the store approves it again.
+access. One given before it opens nothing until the store approves it again, in
+Settings > Users. Nobody can approve a partner they work for themselves: somebody
+else in the store has to. Every access now opens the store's admin (`store.read`),
+also one that was approved without it: nothing has to be done for that. 0053 adds which partners changed a custom pixel, so
+that the store is told of them when it ends an access; for pixels made before it,
+nobody is named.
+
+**An app needs the platform's approval outside its developer's own stores.** A
+scope marked as restricted (`read_customer_contact`) that nobody approved can only
+be installed on a store the app's partner made. A store that has such an app
+already keeps it as it is. This lists them, to approve under Platform > Apps or to
+speak to the store about:
+
+```sql
+SELECT s.handle AS store, a.name AS app, a.status, a.distribution, p.name AS partner, i.installed_at
+  FROM app_installations i
+  JOIN apps a ON a.id = i.app_id
+  JOIN partners p ON p.id = a.partner_id
+  JOIN stores s ON s.id = i.store_id
+ WHERE i.status IN ('installed', 'paused') AND i.deleted_at IS NULL
+   AND JSON_CONTAINS(i.granted_scopes, '"read_customer_contact"')
+   AND NOT EXISTS (SELECT 1 FROM app_scope_approvals d
+                    WHERE d.app_id = a.id AND d.scope = 'read_customer_contact'
+                      AND d.status = 'approved' AND d.deleted_at IS NULL)
+   AND NOT EXISTS (SELECT 1 FROM partner_store_links l
+                    WHERE l.partner_id = a.partner_id AND l.store_id = i.store_id AND l.deleted_at IS NULL
+                      AND (l.created_by_partner = 1 OR l.transferred_at IS NOT NULL)
+                      AND s.organization_id = p.organization_id);
+```
 
 **Partners can submit leads, and an app has a history.** 0050 adds a table for
 each. Leads start empty. An app's history starts with what its installations and
@@ -313,7 +341,7 @@ To go back to reporting, set `DF_CSP_ENFORCE=false` and restart the API.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0051 on an empty database
+P migrate            # applies 0001 to 0053 on an empty database
 ```
 
 For a whole server, from nginx to backups, follow [LAUNCH.md](../../../LAUNCH.md).

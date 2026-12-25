@@ -241,7 +241,7 @@ describe('access to a client’s store', { concurrency: 1 }, () => {
   test('is given by somebody of the store, no further than they reach themselves', async (t) => {
     if (!api) return t.skip();
     const [asked] = (await acme('GET', '/auth/partner-access')).data.filter(({ id }) => id === link);
-    assert.deepEqual([asked.status, asked.confirmed, asked.permissions], ['pending', false, RIGHTS]);
+    assert.deepEqual([asked.status, asked.confirmed, asked.permissions], ['pending', false, ['store.read', ...RIGHTS]], 'opening the admin comes with it');
 
     assert.deepEqual(refused(await decide(link, { grant: true, accessLevel: 'full' })), [422, 'partner.error.chooseRights']);
     for (const key of ['store.staff.manage', 'store.partners.manage', 'organization.manage']) {

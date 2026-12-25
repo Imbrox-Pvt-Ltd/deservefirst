@@ -500,9 +500,45 @@ export class SqlPartnerRepository {
     return row ? { partnerId: row.partner_id as PartnerId, link: toLink(row) } : null;
   }
 
-  /** A question to the store's owner. It opens nothing. */
-  async insertRequest(partnerId: PartnerId, link: PartnerStoreLink): Promise<void> {
-    await this.writeLink(this.query, partnerId, { ...link, status: 'pending' });
+  /**
+   * A question to the store's owner. It opens nothing. False when this partner
+   * already has a link to that store: the partner's row is held first, so of
+   * several asking at once the second finds what the first one wrote.
+   */
+  async insertRequest(partnerId: PartnerId, link: PartnerStoreLink): Promise<boolean> {
+    return this.query.transaction(async (tx) => {
+      // Before anything is read: a transaction sees the rows as at its first read.
+      await tx.table('partners', { scope: 'none' }).where('id', partnerId).update({ updated_at: now() });
+      const existing = await tx.table('partner_store_links', { scope: 'none' })
+        .select('id').where('partner_id', partnerId).where('store_id', link.storeId).whereNull('deleted_at').first();
+      if (existing) return false;
+      await this.writeLink(tx, partnerId, { ...link, status: 'pending' });
+      return true;
+    });
+  }
+
+  /** Whether this store refused or removed a partner this person works for, and has not let it ask again. */
+  async refusedBy(storeId: StoreId, userId: UserId): Promise<boolean> {
+    const row = await this.query
+      .table('partner_store_links', { scope: 'none', alias: 'l' })
+      .select('l.id')
+      .join('partner_staff', compare(col('m.partner_id'), '=', col('l.partner_id')), 'm')
+      .where('l.store_id', storeId).where('l.status', 'revoked').whereNull('l.deleted_at')
+      .where('m.user_id', userId).where('m.status', 'active').whereNull('m.deleted_at')
+      .first();
+    return row !== null;
+  }
+
+  /** Of these partners, the ones this person has a seat at, or was invited to. */
+  async seatsAmong(userId: UserId, partnerIds: readonly string[], allowed?: Allowed): Promise<ReadonlySet<string>> {
+    if (partnerIds.length === 0) return new Set();
+    const rows = await (allowed?.tx ?? this.query)
+      .table<{ partner_id: string }>('partner_staff', { scope: 'none' })
+      .select('partner_id')
+      .where('user_id', userId).whereIn('partner_id', [...partnerIds])
+      .whereIn('status', ['active', 'invited']).whereNull('deleted_at')
+      .get();
+    return new Set(rows.map((row) => String(row.partner_id)));
   }
 
   /** The store a partner built, open to them from the start. */

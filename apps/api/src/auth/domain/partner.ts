@@ -20,7 +20,7 @@
  * Layer: domain (pure).
  */
 
-import type { PartnerId, StoreId, UserId } from '@deservefirst/contracts';
+import { PARTNER_ALWAYS, type PartnerId, type StoreId, type UserId } from '@deservefirst/contracts';
 
 import { IdentityRuleError } from './identity';
 import { AuthRuleError } from './refusal';
@@ -291,6 +291,14 @@ const NEVER_A_PARTNERS: readonly RegExp[] = [
 export const mayBeAPartners = (permission: string): boolean =>
   !NEVER_A_PARTNERS.some((pattern) => pattern.test(permission));
 
+/** The rights chosen, with the one that opens the admin: without it the menu stays empty. */
+export const withAdminOpen = (permissions: readonly string[]): readonly string[] =>
+  permissions.length === 0 ? [] : [...new Set([PARTNER_ALWAYS, ...permissions])];
+
+/** A client's link as it counts: one written before the admin was part of every access has it too. */
+export const asItCounts = <L extends PartnerStoreLink>(link: L): L =>
+  link.createdByPartner || link.accessLevel !== 'limited' ? link : { ...link, permissions: withAdminOpen(link.permissions) };
+
 /**
  * What a partner's seat may do in a client's store at this moment: what the
  * store confirmed, narrowed by the seat's role. Null when it is no way in. A
@@ -307,7 +315,8 @@ export function clientStorePermissions(
   const given = effectiveStorePermissions(
     link, member, narrowByPartnerRole(member.role, declared.filter(mayBeAPartners)),
   );
-  return given.length > 0 ? given : null;
+  // Rights that nothing declares any more open no store, so this is added last.
+  return given.length > 0 ? withAdminOpen(given) : null;
 }
 
 /**

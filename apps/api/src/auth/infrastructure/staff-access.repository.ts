@@ -17,11 +17,12 @@ import type { OrganizationId } from '@deservefirst/contracts';
 import { fullName } from '@deservefirst/contracts';
 
 import type { GivesAccess } from '../../core/lasting-access';
-import { add, as, ciEquals, col, compare, inList, isNull, now, or, type Query } from '../../core/query';
+import { add, and, as, ciEquals, col, compare, inList, isNull, now, or, type Query } from '../../core/query';
 import type {
   InvitationMember,
   NewCredentials,
   OpenInvitation,
+  PartnerLetIn,
   ProvenAccount,
   StaffRecords,
 } from '../application/staff-ports';
@@ -321,6 +322,54 @@ class OrganizationRecords implements StaffRecords {
       updated_at: now(),
       version: add(col('version'), 1),
     });
+  }
+
+  // --- the partners somebody let in ------------------------------------------
+
+  async partnersLetIn(confirmedBy?: string): Promise<readonly PartnerLetIn[]> {
+    const read = this.query
+      .table<Row>('partner_store_links', { scope: 'none', alias: 'l' })
+      .distinct()
+      .select(
+        as(col('l.id'), 'id'), as(col('l.partner_id'), 'partner_id'), as(col('l.confirmed_by'), 'confirmed_by'),
+        as(col('p.name'), 'partner_name'), as(col('s.id'), 'store_id'), as(col('s.name'), 'store_name'),
+        as(col('m.user_id'), 'works_there'),
+      )
+      .join('stores', compare(col('s.id'), '=', col('l.store_id')), 's')
+      .join('partners', compare(col('p.id'), '=', col('l.partner_id')), 'p')
+      .leftJoin('partner_staff', and(
+        compare(col('m.partner_id'), '=', col('l.partner_id')),
+        compare(col('m.user_id'), '=', col('l.confirmed_by')),
+        inList(col('m.status'), ['active', 'invited']),
+        isNull(col('m.deleted_at')),
+      ), 'm')
+      .where('s.organization_id', this.organizationId)
+      .whereIn('l.status', ['active', 'paused'])
+      .where('l.created_by_partner', false)
+      .whereNotNull('l.confirmed_by')
+      .whereNull('l.deleted_at')
+      .orderBy('p.name', 'ASC');
+    if (confirmedBy) read.where('l.confirmed_by', confirmedBy);
+    return (await read.get()).map((row) => ({
+      linkId: String(row.id),
+      partnerId: String(row.partner_id),
+      partnerName: String(row.partner_name ?? ''),
+      storeId: String(row.store_id),
+      storeName: String(row.store_name ?? ''),
+      confirmedBy: String(row.confirmed_by),
+      worksThere: Boolean(row.works_there),
+    }));
+  }
+
+  /** As when the store removes them: they are told, and have to be let ask again. */
+  async endPartners(linkIds: readonly string[]): Promise<void> {
+    if (linkIds.length === 0) return;
+    await this.query.table('partner_store_links', { scope: 'none' })
+      .whereIn('id', [...linkIds]).whereNull('deleted_at')
+      .update({
+        status: 'revoked', permissions: JSON.stringify([]), decided_at: now(),
+        revoked_reason: 'Access removed by the store.', confirmed_at: null, confirmed_by: null, updated_at: now(),
+      });
   }
 
   // --- invitations -----------------------------------------------------------

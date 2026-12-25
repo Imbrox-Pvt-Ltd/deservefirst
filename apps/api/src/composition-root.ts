@@ -1235,6 +1235,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       .filter(({ item }) => item.categories.includes('organization') || isStoreGrantable(item))
       .map((entry) => entry.item.key);
   const partnerRecords = new SqlPartnerRepository(query);
+  const requestBuckets = (userId: string, storeId: string) =>
+    [`partner-request:person:${userId}`, `partner-request:store:${storeId}`] as const;
   const partnerService = new PartnerService({
     partners: partnerRecords,
     access: lastingAccess,
@@ -1253,6 +1255,19 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         .map((entry) => entry.item.key),
     withImplied: (permissions) => registry.withImplied(permissions),
     offersClientAccess: true,
+    requestLimit: {
+      take: async (userId, storeId) => {
+        const [person, store] = requestBuckets(userId, storeId);
+        await rateLimiter.enforce(person, rateLimitBuckets.partnerRequest);
+        await rateLimiter.enforce(store, rateLimitBuckets.partnerRequest).catch(async (error: unknown) => {
+          await rateLimiter.refund(person, rateLimitBuckets.partnerRequest);
+          throw error;
+        });
+      },
+      giveBack: async (userId, storeId) => {
+        for (const key of requestBuckets(userId, storeId)) await rateLimiter.refund(key, rateLimitBuckets.partnerRequest);
+      },
+    },
     storeDomain: process.env.DF_STOREFRONT_HOST ?? branding.domains.storefront,
     endStoreSessions: async (userIds, storeId) => {
       for (const userId of userIds) await sessions.revokeForStores(userId, [storeId], new Date());
@@ -3040,6 +3055,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       newId: () => `pxl_${randomUUID()}`,
       all: () => pixels.all(),
       byId: (id) => pixels.byId(id),
+      partner: () => {
+        const context = getRequestContext();
+        return context?.accessType === 'partner' ? (context.partnerId ?? null) : null;
+      },
       insert: (pixel) => pixels.insert(pixel),
       update: (next) => pixels.update(next),
       remove: (id) => pixels.remove(id),
@@ -3526,6 +3545,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     endSessions: (userId) => query.transaction((tx) => endSessionsOf(tx, userId, new Date())),
     endStoreSessions: (userId, storeIds) =>
       query.transaction((tx) => endSessionsIn(tx, userId, storeIds, new Date())),
+    partnersEnded: (links) => partnerService.linksEnded(links),
   });
   const waitingAccess = new SqlAccessReview(query, lastingAccess);
   const accessReview = new AccessReviewService({
@@ -4530,6 +4550,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       }),
       partnerController({
         partners: partnerService,
+        pixelsByPartner: (storeId) => new SqlPixels(executor, dialect, storeId).byPartner(),
         grantablePermissions: async () => {
           const available = await moduleState.availableModules(
             requireStoreContext('partners.permissions').storeId,

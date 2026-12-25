@@ -703,6 +703,10 @@ export interface PartnerAccessDto {
   readonly partnerOwnsStore?: boolean;
   /** False for an approval from before there was a limit, or one paused since: it opens nothing. */
   readonly confirmed?: boolean;
+  /** The reader works for this partner, so somebody else has to decide about it. */
+  readonly readerWorksThere?: boolean;
+  /** Custom pixels they added or changed: these go on running without them. */
+  readonly pixels?: readonly { readonly id: string; readonly name: string; readonly connected: boolean }[];
   readonly requestedAt: string;
   readonly decidedAt: string | null;
   readonly revokedReason: string | null;
@@ -1129,6 +1133,8 @@ export interface StoreProfileDto {
   readonly baseCurrency: string;
   readonly organizationName: string;
   readonly address: StoreAddressDto;
+  /** For a partner: where the store is written to is for its own people. */
+  readonly emailLocked?: boolean;
   readonly choices: {
     readonly timeZones: readonly { value: string; label: string }[];
     readonly locales: readonly { value: string; label: string }[];
@@ -1140,7 +1146,8 @@ export interface StoreProfileDto {
 /** Somebody who works here and may read the store's messages. */
 export interface NotificationPersonDto {
   readonly userId: string;
-  readonly email: string;
+  /** Null for a partner, who is told names only. */
+  readonly email: string | null;
   readonly name: string | null;
   /** Its holder confirmed the address. Without that it gets the platform's words only. */
   readonly confirmed: boolean;
@@ -1155,8 +1162,10 @@ export interface NotificationsDto {
     /** The store has worded it itself. */
     readonly changed: boolean;
   }[];
-  readonly mainRecipient: { readonly email: string; readonly from: 'store' | 'owner'; readonly confirmed: boolean } | null;
+  readonly mainRecipient: { readonly email: string | null; readonly from: 'store' | 'owner'; readonly confirmed: boolean } | null;
   readonly recipients: readonly NotificationPersonDto[];
+  /** Whether this person may choose who gets them. */
+  readonly mayChoose: boolean;
   /** Who could be added; empty for somebody who may not. */
   readonly candidates: readonly NotificationPersonDto[];
   readonly maxRecipients: number;

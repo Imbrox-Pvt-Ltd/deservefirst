@@ -30,7 +30,7 @@ export interface MessageServices {
 }
 
 export interface SubscriberServices {
-  lastExport(storeId: string): Promise<{ at: string; by: string | null } | null>;
+  lastExport(storeId: string, forPartner?: boolean): Promise<{ at: string; by: string | null } | null>;
   export(context: RequestContext, language: 'en' | 'fr'): Promise<AsyncIterable<string>>;
 }
 
@@ -49,7 +49,7 @@ export function messagesController(
       method: 'GET',
       path: '/contact-messages/subscribers/last-export',
       permission: 'store.messages.read',
-      handle: async (request: RouteRequest) => ({ lastExport: await subscribers.lastExport(request.storeId) }),
+      handle: async (request: RouteRequest) => ({ lastExport: await subscribers.lastExport(request.storeId, request.context.accessType === 'partner') }),
     },
     {
       method: 'GET',

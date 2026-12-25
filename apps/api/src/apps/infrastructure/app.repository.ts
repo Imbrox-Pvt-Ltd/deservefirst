@@ -19,7 +19,7 @@ import type { QueryExecutor } from '../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
 import { keysetPage, type KeysetPage, type KeysetRequest } from '../../core/list-engine/keyset-page';
 import { inWindow, type MergeWindow } from '../../core/list-engine/merged-page';
-import { Query, add, as, col, compare, contains, count, escapeLikeTerm, inList, or, scalar, star } from '../../core/query';
+import { Query, add, and, as, col, compare, contains, count, escapeLikeTerm, inList, isNotNull, now, or, scalar, star } from '../../core/query';
 import type { App, AppInstallation, AppToken, AuthorizationCode } from '../domain/app';
 import type { AppVersion } from '../domain/version';
 import type { AutomationToken } from '../domain/automation-token';
@@ -757,10 +757,38 @@ export class SqlAppRepository {
     };
   }
 
-  async insertVersion(version: AppVersion): Promise<void> {
-    await this.table('app_versions').insert([
-      { id: version.id, handle: version.id, app_id: version.appId, ...versionColumns(version) },
-    ]);
+  /** False when this many wait for a release already. The app's row is held first, so two are counted in turn. */
+  async insertVersion(version: AppVersion, mostUnreleased: number): Promise<boolean> {
+    return this.query.transaction(async (tx) => {
+      await tx.table('apps', { scope: 'none' }).where('id', version.appId).update({ updated_at: now() });
+      const versions = () => tx.table<Record<string, unknown>>('app_versions', { scope: 'none' })
+        .where('app_id', version.appId).whereNull('deleted_at');
+      const last = await versions().select('released_at').whereNotNull('released_at').orderBy('released_at', 'DESC').first();
+      const waiting = versions().where('status', '<>', 'released');
+      if (last) waiting.where('created_at', '>', last.released_at as Date);
+      if ((await waiting.count()) >= mostUnreleased) return false;
+      await tx.table('app_versions', { scope: 'none' }).insert([
+        { id: version.id, handle: version.id, app_id: version.appId, ...versionColumns(version) },
+      ]);
+      return true;
+    });
+  }
+
+  /** Whether this partner made the store and it is still in the partner's own organization. */
+  async madeByPartner(partnerId: string, storeId: StoreId): Promise<boolean> {
+    const row = await this.table('partner_store_links', 'l')
+      .select('l.id')
+      .join('partners', compare(col('p.id'), '=', col('l.partner_id')), 'p')
+      .join('stores', and(
+        compare(col('s.id'), '=', col('l.store_id')),
+        compare(col('s.organization_id'), '=', col('p.organization_id')),
+      ), 's')
+      .where('l.partner_id', partnerId)
+      .where('l.store_id', storeId)
+      .whereCondition(or(compare(col('l.created_by_partner'), '=', true), isNotNull(col('l.transferred_at'))))
+      .whereNull('l.deleted_at').whereNull('s.deleted_at').whereNull('p.deleted_at')
+      .first();
+    return row !== null;
   }
 
   /** Not a released one: a version released meanwhile is what merchants consented to, and stays. */

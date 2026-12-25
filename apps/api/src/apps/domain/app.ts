@@ -61,6 +61,9 @@ export class OAuthError extends Error {
   constructor(
     readonly code: string,
     detail: string,
+    /** The catalogue key a screen says it with, and its values. */
+    readonly reason?: string,
+    readonly params?: Readonly<Record<string, string>>,
   ) {
     super(detail);
     this.name = 'OAuthError';
@@ -189,6 +192,16 @@ export const ONLINE_TOKEN_TTL_SECONDS = 86_400;
 
 // --- registering an app ------------------------------------------------------
 
+/** Every one is compared on each sign-in, and all of them are read with the app. */
+export const REDIRECTS_MAX = 50;
+export const REDIRECT_LENGTH_MAX = 2000;
+
+/** The version a form was filled in from: a whole number, or it is refused. */
+export function wholeVersion(value: unknown): number {
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0) return value;
+  throw new AppRuleError('version', 'must be a whole number', 'app.error.version');
+}
+
 const HANDLE = /^[a-z][a-z0-9-]{1,48}[a-z0-9]$/;
 
 export function assertAppValid(app: App): void {
@@ -201,6 +214,11 @@ export function assertAppValid(app: App): void {
   if (app.redirectUris.length === 0) {
     throw new AppRuleError('redirectUris', 'at least one redirect URL is required', 'app.error.redirectNeeded');
   }
+  if (app.redirectUris.length > REDIRECTS_MAX) {
+    throw new AppRuleError('redirectUris', `at most ${REDIRECTS_MAX} redirect URLs`, 'app.error.redirectsMany', {
+      max: String(REDIRECTS_MAX),
+    });
+  }
   for (const uri of app.redirectUris) assertRedirectUriValid(uri);
 
   if (new Set(app.redirectUris).size !== app.redirectUris.length) {
@@ -209,6 +227,12 @@ export function assertAppValid(app: App): void {
 }
 
 export function assertRedirectUriValid(uri: string): void {
+  if (uri.length > REDIRECT_LENGTH_MAX) {
+    // Not said back: it is what is too long.
+    throw new AppRuleError('redirectUris', 'a redirect URL is too long', 'app.error.redirectLong', {
+      max: String(REDIRECT_LENGTH_MAX),
+    });
+  }
   let parsed: URL;
   try {
     parsed = new URL(uri);
@@ -369,22 +393,34 @@ export function assertVerifier(code: AuthorizationCode, verifier: string | null)
   }
 }
 
+/** The restricted ones among these that the platform has not approved for the app. */
+export function scopesAwaitingApproval(
+  scopes: readonly string[],
+  isRestricted: (scope: string) => boolean,
+  approvedScopes: readonly string[],
+): readonly string[] {
+  return scopes.filter((scope) => isRestricted(scope) && !approvedScopes.includes(scope));
+}
+
 /**
  * Whether this app may be published asking for what it asks for.
  *
  * A restricted scope is one that reaches personal data, and marking it without
  * enforcing it is decoration. The gate is at PUBLISH rather than at
  * registration, so a partner can build and test against their own development
- * stores before anybody reviews them.
+ * stores before anybody reviews them (`scopesAwaitingApproval` at the install).
+ *
+ * Asked of the app's list and of the version merchants install, together: each
+ * can be changed without the other.
  */
 export function assertPublishable(
-  app: App,
+  app: Pick<App, 'requestedScopes'>,
   isRestricted: (scope: string) => boolean,
   approvedScopes: readonly string[],
+  current: { readonly scopes: readonly string[] } | null = null,
 ): void {
-  const approved = new Set(approvedScopes);
-  const blocked = app.requestedScopes.filter(
-    (scope) => isRestricted(scope) && !approved.has(scope),
+  const blocked = scopesAwaitingApproval(
+    [...new Set([...app.requestedScopes, ...(current?.scopes ?? [])])], isRestricted, approvedScopes,
   );
 
   if (blocked.length > 0) {

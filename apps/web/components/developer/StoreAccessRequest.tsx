@@ -12,7 +12,7 @@
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { developerPaths } from '@deservefirst/contracts';
+import { PARTNER_ALWAYS, developerPaths } from '@deservefirst/contracts';
 import { Banner, BlockStack, Button, Card, InlineStack, Page, Text, TextField, toast, useTranslate } from '@deservefirst/ui';
 
 import { askForStore } from '../../app/actions/developer';
@@ -32,7 +32,8 @@ export function StoreAccessRequest({ orgId, permissions }: {
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [error, setError] = useState<{ field?: string; text: string } | null>(null);
   const [pending, work] = useFormWork((text) => setError({ text }));
-  const all = useMemo(() => permissions.map(({ key }) => key), [permissions]);
+  /** What there is to choose; opening the admin comes with each of them. */
+  const all = useMemo(() => permissions.map(({ key }) => key).filter((key) => key !== PARTNER_ALWAYS), [permissions]);
   useUnsavedChanges(!pending && (store.trim() !== '' || chosen.length > 0));
   const ready = store.trim() !== '' && chosen.length > 0 && !pending;
 
@@ -40,7 +41,7 @@ export function StoreAccessRequest({ orgId, permissions }: {
     if (!ready) return;
     work(async () => {
       setError(null);
-      const result = await attempt(() => askForStore(orgId, store.trim(), chosen));
+      const result = await attempt(() => askForStore(orgId, store.trim(), [PARTNER_ALWAYS, ...chosen]));
       if (!result.ok) {
         const field = result.field === 'storeHandle' ? 'store' : undefined;
         setError({ field, text: t(result.reason ?? 'state.actionFailed', result.params) });
@@ -94,9 +95,10 @@ export function StoreAccessRequest({ orgId, permissions }: {
               <PermissionTree
                 overview={{ roles: [], grantable: permissions, holding: all }}
                 saved={[]}
-                value={chosen}
+                value={[PARTNER_ALWAYS, ...chosen]}
+                always={PARTNER_ALWAYS}
                 disabled={pending}
-                onChange={setChosen}
+                onChange={(next) => setChosen(next.filter((key) => key !== PARTNER_ALWAYS))}
               />
             </BlockStack>
           </Card>

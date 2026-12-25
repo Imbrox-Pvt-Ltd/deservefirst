@@ -71,6 +71,10 @@ describe('a partner organization', { concurrency: 1 }, () => {
     const { profile, agreedAt, version } = await read();
     assert.deepEqual([...new Set(Object.values(profile))], [null]);
     assert.equal(agreedAt, null);
+    for (const wrong of [undefined, null, true, '1', 1.5, -1, [version]]) {
+      const answer = await owner('PATCH', `/partners/${made.data.id}`, { name: 'Wrong', version: wrong });
+      assert.deepEqual([answer.status, answer.reason], [422, 'app.error.version'], JSON.stringify(wrong));
+    }
     // Renaming it asks for nothing more.
     assert.equal((await owner('PATCH', `/partners/${made.data.id}`, { name: 'Older still', version })).status, 200);
     assert.equal((await read()).name, 'Older still');

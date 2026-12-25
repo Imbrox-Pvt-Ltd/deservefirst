@@ -29,7 +29,7 @@ const overview = {
     { name: 'contact_message', audience: 'staff', enabled: true, changed: true },
     { name: 'contact_messages_summary', audience: 'staff', enabled: null, changed: false },
   ],
-  mainRecipient: { email: 'hello@shop.test', from: 'store', confirmed: true }, recipients: [ann], candidates: [bob], maxRecipients: 10,
+  mainRecipient: { email: 'hello@shop.test', from: 'store', confirmed: true }, recipients: [ann], candidates: [bob], mayChoose: true, maxRecipients: 10,
 };
 const settings = (view, more = {}) => element(NotificationSettings, {
   handle: 'shop', subscriptions: [], deliveries: [], eventTypes: [], canManage: true, canManageSettings: true, profile: null,
@@ -95,6 +95,18 @@ test('somebody who may only look gets nothing to press', async () => {
   assert.equal(all('SettingsRow')[0].control.props.disabled, true);
   assert.ok(all('SettingsCard').every(({ actions }) => !actions));
   assert.equal(all('Menu').length, 0);
+});
+
+test('a partner reads names, and chooses nobody', async () => {
+  const told = { ...overview, mayChoose: false, candidates: [], recipients: [{ ...ann, email: null }, { ...bob, email: null }],
+    mainRecipient: { email: null, from: 'owner', confirmed: true } };
+  await show(settings({ page: 'staff', overview: told }));
+  assert.deepEqual(all('SettingsRow').filter(({ icon }) => icon).map(({ name }) => name), ['notifications.recipient.unnamed', 'Ann', 'notifications.recipient.unnamed']);
+  assert.ok(all('SettingsCard').every(({ actions }) => !actions));
+  assert.equal(all('Menu').length, 0);
+  assert.ok(all('SettingsRow').filter(({ control }) => control).every(({ control }) => control.props.disabled));
+  assert.match(text(), /partner\.error\.storeEmail/);
+  assert.ok(rows().length > 0, 'the words of an email stay theirs to change');
 });
 
 const template = {

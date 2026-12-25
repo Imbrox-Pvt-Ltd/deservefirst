@@ -20,6 +20,10 @@ import type { PartnerService } from '../application/partner-service';
 
 export interface PartnerControllerDeps {
   readonly partners: PartnerService;
+  /** The custom pixels each partner added or changed in this store, by partner. */
+  readonly pixelsByPartner: (
+    storeId: string,
+  ) => Promise<ReadonlyMap<string, readonly { id: string; name: string; connected: boolean }[]>>;
   /** Store permissions a merchant may hand to a partner, of the modules this store can use. */
   readonly grantablePermissions: () => Promise<readonly { key: string; label: string; description: string }[]>;
 }
@@ -32,9 +36,11 @@ export function partnerController(deps: PartnerControllerDeps): ModuleController
       // The merchant's own permission, not one of the partner's. Reading who has
       // keys to your store is a store concern.
       permission: 'store.partners.manage',
-      async handle({ storeId }) {
-        const entries = await deps.partners.partnersForStore(storeId);
-        return entries.map(({ partnerId, partnerName, link }) => ({
+      async handle({ storeId, context }) {
+        const [entries, pixels] = await Promise.all([
+          deps.partners.partnersForStore(storeId, context.userId as UserId), deps.pixelsByPartner(storeId),
+        ]);
+        return entries.map(({ partnerId, partnerName, link, readerWorksThere }) => ({
           id: link.id,
           partnerId,
           partnerName,
@@ -48,6 +54,10 @@ export function partnerController(deps: PartnerControllerDeps): ModuleController
           revokedReason: link.revokedReason,
           // Approved before there was a limit, or paused since: it opens nothing until it is approved again.
           confirmed: link.createdByPartner || Boolean(link.confirmedAt),
+          // Then somebody else has to decide about it.
+          readerWorksThere,
+          // Code of theirs that goes on running for visitors when their access ends.
+          pixels: pixels.get(partnerId) ?? [],
         }));
       },
     },
@@ -103,8 +113,8 @@ export function partnerController(deps: PartnerControllerDeps): ModuleController
       path: '/partner-access/:id/ask-again',
       permission: 'store.partners.manage',
       /** Takes a refused or removed partner off the list, so that they may ask anew. It gives nothing. */
-      async handle({ storeId, params }) {
-        await deps.partners.letAskAgain(storeId, params.id as string);
+      async handle({ storeId, params, context }) {
+        await deps.partners.letAskAgain(storeId, params.id as string, context.userId as UserId);
         return { id: params.id };
       },
     },

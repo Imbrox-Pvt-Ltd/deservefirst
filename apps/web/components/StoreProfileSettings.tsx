@@ -101,7 +101,7 @@ function useProfileForm(handle: string, profile: StoreProfileDto, canManage: boo
     ) : null,
     field: (key: Field) => ({
       value: draft[key],
-      disabled: !canManage || pending,
+      disabled: !canManage || pending || (key === 'contactEmail' && profile.emailLocked === true),
       onChange: (value: string) => setDraft((current) => ({ ...current, [key]: value })),
     }),
     place: (key: keyof StoreAddressDto) => ({
@@ -298,7 +298,7 @@ export function StoreContactDetails({ handle, profile, canManage, policiesHref =
           <TextField label={t('settings.general.name')} autoComplete="off" helpText={t('settings.general.name.help')} {...form.field('name')} />
         </SettingsCard>
         <SettingsCard title={t('settings.general.contact')}>
-          <TextField label={t('settings.general.email')} type="email" autoComplete="off" helpText={t('settings.general.email.help')} {...form.field('contactEmail')} />
+          <TextField label={t('settings.general.email')} type="email" autoComplete="off" helpText={t(profile.emailLocked ? 'settings.general.email.locked' : 'settings.general.email.help')} {...form.field('contactEmail')} />
           <TextField label={t('settings.general.phone')} type="tel" autoComplete="off" {...form.field('contactPhone')} />
         </SettingsCard>
       </form>
@@ -329,10 +329,10 @@ export function StoreEmail({ handle, profile, canManage, main }: {
         onSubmit={(event) => { event.preventDefault(); form.save(); }}
       >
         <SettingsCard title={t('notifications.email')} description={t('notifications.email.help')}>
-          <TextField label={t('settings.general.email')} labelHidden type="email" autoComplete="off" helpText={t('notifications.email.empty')} {...form.field('contactEmail')} />
+          <TextField label={t('settings.general.email')} labelHidden type="email" autoComplete="off" helpText={t(profile.emailLocked ? 'settings.general.email.locked' : 'notifications.email.empty')} {...form.field('contactEmail')} />
           {/* Only about the address that is saved, once it has been read back. */}
           {main?.from === 'store' && !form.dirty && main.email === form.saved.contactEmail ? (
-            <StoreEmailState key={main.email} handle={handle} confirmed={main.confirmed} canManage={canManage} />
+            <StoreEmailState key={main.email} handle={handle} confirmed={main.confirmed} canManage={canManage && !profile.emailLocked} />
           ) : null}
         </SettingsCard>
       </form>

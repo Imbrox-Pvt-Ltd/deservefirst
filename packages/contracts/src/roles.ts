@@ -9,6 +9,9 @@
 
 import type { OrganizationId, StoreId, UserId } from './scope';
 
+/** Opens the store admin and no more: part of every access a store gives a partner. */
+export const PARTNER_ALWAYS = 'store.read';
+
 /**
  * The category determines which permissions may be granted at all — an
  * organization role and a point-of-sale role draw from different trees.

@@ -20,7 +20,7 @@ import { PartnerService } from '../../../dist/auth/application/partner-service.j
 /** A partner whose acting user is an admin, so the seat check passes. */
 const STAFF = { id: 'stf-1', partnerId: 'prt-1', userId: 'usr-1', role: 'admin', status: 'active' };
 
-function serviceWith({ stores = {}, onInsert = () => {}, offersClientAccess = true } = {}) {
+function serviceWith({ stores = {}, onInsert = () => {}, offersClientAccess = true, refusedBefore = false, taken = false, requestLimit } = {}) {
   const calls = { insertedFor: null, lookedUp: [] };
 
   const partners = {
@@ -33,21 +33,24 @@ function serviceWith({ stores = {}, onInsert = () => {}, offersClientAccess = tr
     },
     storeByDomain: async (host) => (host === 'shop.acme.example' ? 'store-by-domain' : null),
     findLink: async () => null,
+    refusedBy: async () => refusedBefore,
     // `(partnerId, link)`, matching the repository — getting this wrong is how
     // the first run of this file read `undefined` and looked like a bug in the
     // service.
     insertRequest: async (_partnerId, link) => {
       calls.insertedFor = link.storeId;
       onInsert(link);
+      return !taken;
     },
   };
 
   const service = new PartnerService({
     partners,
     publish: async () => {},
-    allStorePermissions: () => ['catalog.read', 'store.staff.manage', 'apps.manage'],
+    allStorePermissions: () => ['store.read', 'catalog.read', 'store.staff.manage', 'apps.manage'],
     storeDomain: 'shops.test',
     offersClientAccess,
+    requestLimit,
   });
 
   return { service, calls };
@@ -178,4 +181,34 @@ test('nothing is asked for unless the platform says it offers this', async () =>
   );
   // Not even whether such a store exists.
   assert.deepEqual([calls.lookedUp, calls.insertedFor], [[], null]);
+});
+
+test('a request costs one question, and one that was not written costs none', async () => {
+  const stores = { 'acme-us': { id: 'store-real' } };
+  const spent = [];
+  const requestLimit = {
+    take: async (...who) => { spent.push(['take', ...who]); },
+    giveBack: async (...who) => { spent.push(['back', ...who]); },
+  };
+  const ask = (service) => service.requestStoreAccess('prt-1', 'usr-1', {
+    storeHandle: 'acme-us', accessLevel: 'limited', permissions: ['catalog.read'],
+  });
+  await ask(serviceWith({ stores, requestLimit }).service);
+  assert.deepEqual(spent.splice(0), [['take', 'usr-1', 'store-real']]);
+
+  // Somebody was quicker: the database kept one.
+  await assert.rejects(ask(serviceWith({ stores, requestLimit, taken: true }).service), { reason: 'partner.error.asked' });
+  assert.deepEqual(spent.splice(0).map(([what]) => what), ['take', 'back']);
+
+  await assert.rejects(ask(serviceWith({ stores, requestLimit, refusedBefore: true }).service), { reason: 'partner.error.askedNo' });
+  assert.deepEqual(spent, []);
+});
+
+test('a request always holds the right that opens the admin, once', async () => {
+  const written = [];
+  const { service } = serviceWith({ stores: { 'acme-us': { id: 'store-real' } }, onInsert: (link) => written.push(link.permissions) });
+  for (const permissions of [['catalog.read'], ['catalog.read', 'store.read']]) {
+    await service.requestStoreAccess('prt-1', 'usr-1', { storeHandle: 'acme-us', accessLevel: 'limited', permissions });
+  }
+  assert.deepEqual(written, [['store.read', 'catalog.read'], ['store.read', 'catalog.read']]);
 });

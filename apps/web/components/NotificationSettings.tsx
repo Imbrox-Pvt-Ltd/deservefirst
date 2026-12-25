@@ -127,15 +127,19 @@ function StaffNotifications({ handle, overview, canManage, onGo }: {
       toast(t('state.saved'));
     });
   const { mainRecipient, recipients, candidates, maxRecipients } = overview;
+  const mayChoose = canManage && overview.mayChoose;
   const unconfirmed = <Badge tone="attention">{t('notifications.unconfirmed')}</Badge>;
-  const nameOf = ({ name, email }: NotificationPersonDto) => (name ? `${name} · ${email}` : email);
+  const nameOf = ({ name, email }: NotificationPersonDto) =>
+    [name, email].filter(Boolean).join(' · ') || t('notifications.recipient.unnamed');
 
   return (
     <>
       {refused && !adding && !removing ? (
         <div role="alert"><Banner tone="critical" title={t('settings.saveFailed.title')}>{refused}</Banner></div>
       ) : null}
-      {canManage ? null : <Banner tone="info">{t('settings.general.readOnly')}</Banner>}
+      {canManage && mayChoose ? null : (
+        <Banner tone="info">{t(canManage ? 'partner.error.storeEmail' : 'settings.general.readOnly')}</Banner>
+      )}
       <SettingsCard>
         <SettingsRows>
           {overview.notifications.map(({ name, enabled, changed }) => {
@@ -153,7 +157,7 @@ function StaffNotifications({ handle, overview, canManage, onGo }: {
                   <Switch
                     label={title}
                     checked={on}
-                    disabled={!canManage || pending}
+                    disabled={!mayChoose || pending}
                     onChange={(next) => work(() => switchNotification(handle, name, next), () => setAsked({ over: overview, enabled: next }))}
                   />
                 )}
@@ -165,7 +169,7 @@ function StaffNotifications({ handle, overview, canManage, onGo }: {
 
       <SettingsCard
         title={t('notifications.recipients')}
-        actions={canManage ? (
+        actions={mayChoose ? (
           <Button size="slim" icon="plus" disabled={pending || recipients.length >= maxRecipients} onClick={() => { setRefused(null); setAdding(true); }}>
             {t('notifications.recipient')}
           </Button>
@@ -174,7 +178,7 @@ function StaffNotifications({ handle, overview, canManage, onGo }: {
         <SettingsRows>
           <SettingsRow
             icon="message"
-            name={mainRecipient?.email ?? t('notifications.recipient.nobody')}
+            name={mainRecipient ? (mainRecipient.email ?? t('notifications.recipient.unnamed')) : t('notifications.recipient.nobody')}
             line={t(mainRecipient ? `notifications.recipient.${mainRecipient.from}` : 'notifications.recipient.nobody.line')}
             end={mainRecipient && !mainRecipient.confirmed ? unconfirmed : undefined}
           />
@@ -184,10 +188,10 @@ function StaffNotifications({ handle, overview, canManage, onGo }: {
               icon="message"
               name={nameOf(person)}
               line={t('notifications.recipient.colleague')}
-              end={canManage || !person.confirmed ? <>
+              end={mayChoose || !person.confirmed ? <>
                 {person.confirmed ? null : unconfirmed}
-                {canManage ? <Menu
-                  label={t('notifications.recipient.actions', { name: person.name ?? person.email })}
+                {mayChoose ? <Menu
+                  label={t('notifications.recipient.actions', { name: nameOf(person) })}
                   icon="more"
                   iconOnly
                   size="slim"

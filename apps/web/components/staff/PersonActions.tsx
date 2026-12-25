@@ -16,6 +16,7 @@ import { Banner, BlockStack, Menu, Modal, Text, toast, useTranslate } from '@des
 import { endStaffSessions, removeStaff, sendPasswordLetter, type StaffResult } from '../../app/actions/staff';
 import type { StaffPersonDto } from '../../lib/staff-access';
 import { useFormWork } from '../platform/use-form-work';
+import { PartnersLetIn } from './PartnersLetIn';
 
 type Kind = 'signOut' | 'password' | 'remove';
 
@@ -89,6 +90,7 @@ export function PersonActions({ person, listHref }: { readonly person: StaffPers
         <BlockStack gap="300">
           {refused?.error ? <Banner tone="critical">{t(refused.error, refused.params)}</Banner> : null}
           <Text as="p">{open?.body ?? ''}</Text>
+          {asking === 'remove' ? <PartnersLetIn person={person} /> : null}
         </BlockStack>
       </Modal>
     </>
