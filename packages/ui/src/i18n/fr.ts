@@ -2906,7 +2906,6 @@ export const FR: Catalogue = {
   'settings.activity.export': 'Exporter',
   'settings.activity.exportFailed': 'L’export n’a pas démarré',
   'settings.activity.exportFailed.help': 'Aucun fichier n’a été créé. Réessayez dans un instant.',
-  'settings.activity.filter': 'Filtrer par ressource',
   'settings.activity.only': 'Ressource : {kind}',
   'settings.activity.entry': 'entrée',
   'settings.activity.entries': 'entrées',

@@ -3346,7 +3346,6 @@ export const EN: Catalogue = {
   'settings.activity.export': 'Export',
   'settings.activity.exportFailed': 'The export did not start',
   'settings.activity.exportFailed.help': 'Nothing was saved. Try again in a moment.',
-  'settings.activity.filter': 'Filter by resource',
   'settings.activity.only': 'Resource: {kind}',
   'settings.activity.entry': 'entry',
   'settings.activity.entries': 'entries',

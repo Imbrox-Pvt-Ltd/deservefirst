@@ -58,7 +58,6 @@ export function ActivityLog({ handle, page, onGo }: {
       <Text as="p" tone="subdued">{t('settings.activity.lead')}</Text>
       <Card padding="0">
         <IndexFilters
-          queryPlaceholder={t('settings.activity.filter')}
           appliedFilters={only ? [{
             key: 'kind', label: t('settings.activity.only', { kind: kindWord(only) }), choiceKey: 'kind', value: only,
             onRemove: () => narrow(null),
@@ -80,8 +79,8 @@ export function ActivityLog({ handle, page, onGo }: {
             { title: t('settings.activity.column.actor') },
             { title: t('settings.activity.column.actorType') },
             { title: t('settings.activity.column.action') },
-            { title: t('settings.activity.column.resource'), grows: true },
-            { title: t('settings.activity.column.changes') },
+            { title: t('settings.activity.column.resource') },
+            { title: t('settings.activity.column.changes'), grows: true },
           ]}
           emptyState={
             <EmptyState
