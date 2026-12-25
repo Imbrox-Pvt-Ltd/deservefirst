@@ -8,6 +8,7 @@
  */
 
 import {
+  LIST_QUERY_PARAMS,
   availableModuleIds,
   settingsPaths,
   storePaths,
@@ -143,6 +144,8 @@ export interface LibraryView {
   readonly sort: (typeof SORTS)[number];
   readonly layout: 'list' | 'grid';
   readonly page: number;
+  /** The columns of the list that are shown, as every list has them. Empty is all. */
+  readonly columns: readonly string[];
 }
 
 /** Reads a view out of a URL. An unknown value falls back: a stale link still lands. */
@@ -162,6 +165,7 @@ export function viewFrom(params: Readonly<Record<string, string | string[] | und
     sort: one('sort', SORTS) || 'newest',
     layout: text('layout') === 'grid' ? 'grid' : 'list',
     page: Math.max(1, Math.trunc(Number(text('page'))) || 1),
+    columns: text(LIST_QUERY_PARAMS.columns).split(',').filter(Boolean),
   };
 }
 
@@ -176,6 +180,7 @@ export function searchOf(view: LibraryView): string {
   if (view.sort !== 'newest') search.set('sort', view.sort);
   if (view.layout !== 'list') search.set('layout', view.layout);
   if (view.page > 1) search.set('page', String(view.page));
+  if (view.columns.length > 0) search.set(LIST_QUERY_PARAMS.columns, view.columns.join(','));
   return search.toString();
 }
 

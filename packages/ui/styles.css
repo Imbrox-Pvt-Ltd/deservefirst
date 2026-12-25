@@ -2255,7 +2255,6 @@ body:has(.df-alone) {
 .df-button:focus-visible,
 .df-page__back:focus-visible,
 .df-menu__item:focus-visible,
-.df-tab:focus-visible,
 .df-tag__remove:focus-visible,
 .df-close:focus-visible {
   outline: 2px solid var(--df-focus-ring);
@@ -2605,7 +2604,7 @@ select.df-input {
   cursor: pointer;
 }
 
-.df-menu__item:hover {
+.df-menu__item:is(:hover, [role='option'][aria-selected='true']) {
   background: var(--df-surface-hover);
 }
 
@@ -2619,9 +2618,18 @@ select.df-input {
   cursor: default;
 }
 
-.df-menu__tick {
+.df-menu__tick,
+.df-menu__detail {
   display: inline-flex;
   margin-inline-start: auto;
+}
+
+.df-menu__detail {
+  color: var(--df-text-secondary);
+}
+
+.df-menu__detail + .df-menu__tick {
+  margin-inline-start: 0;
 }
 
 .df-menu__item--group {
@@ -2638,99 +2646,184 @@ select.df-input {
 
 /* --- lists ------------------------------------------------------------------ */
 
+/* One bar over the rows: the view, the field, the columns. */
 .df-filters {
-  border-block-end: 1px solid var(--df-border);
-}
-
-.df-filters__row {
+  position: relative;
+  box-sizing: border-box;
   display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--df-border);
+  border-radius: 19px;
+  background: var(--df-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.04);
 }
 
-.df-filters__tabs {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
+.df-filters:has(> .df-filterfield) {
+  width: 100%;
 }
 
-.df-filters__tablist {
-  display: flex;
-  gap: 2px;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-  /* Room for the focus ring, which the scrolling would cut off. */
-  margin: -3px;
-  padding: 3px;
+.df-filters:has(.df-filterfield__box:focus) {
+  border-color: var(--df-focus-ring);
+  box-shadow: 0 0 0 1px var(--df-focus-ring);
 }
 
-.df-tab {
-  flex: 0 0 auto;
-  min-height: 28px;
-  padding: 3px 12px;
+/* On the sheet a list has no card around it: the bar is one by itself, and the
+   rows stand under it. A partner's pages keep theirs. */
+.df-main .df-card:has(> .df-filters) {
   border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--df-text-secondary);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  line-height: 20px;
-  cursor: pointer;
+  border-radius: 0;
+  background: none !important;
+  box-shadow: none;
 }
 
-.df-tab:hover {
-  background: var(--df-surface-hover);
+.df-main .df-card > .df-filters {
+  margin-block-end: 12px;
 }
 
-.df-tab[aria-selected='true'] {
-  background: var(--df-fill);
+.df-main .df-card > .df-filters ~ .df-list {
+  --df-list-edge: 0px;
+}
+
+.dfp-main .df-card > .df-filters {
+  width: auto;
+  max-width: none;
+  margin: 8px;
+}
+
+:is(.df-filters__view, .df-filters__keep, .df-filters__tools) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  max-width: 100%;
+}
+
+.df-filters__view .df-button {
+  gap: 6px;
+  max-width: 240px;
+  min-height: 28px;
+  padding: 3px 4px 3px 9px;
   color: var(--df-text);
 }
 
-.df-tab__count {
-  margin-inline-start: 6px;
+.df-filters__tools .df-button {
+  width: 28px;
+  min-height: 28px;
   color: var(--df-text-secondary);
-  font-weight: 450;
 }
 
-.df-filters__manage {
+.df-filters__keep .df-button {
+  min-height: 28px;
+}
+
+.df-filters__phonesort {
+  display: none;
+}
+
+.df-filterfield {
+  position: relative;
+  display: flex;
+  flex: 1 1 180px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+  min-height: 28px;
+  padding-inline: 4px;
+}
+
+.df-filterfield__mark {
   display: inline-flex;
+  color: var(--df-text-secondary);
 }
 
-.df-filters__chips {
-  padding: 0 8px 8px;
+.df-filterfield__box {
+  flex: 1 1 110px;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--df-text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.df-filterfield__box::placeholder {
+  color: var(--df-text-secondary);
+  opacity: 1;
+}
+
+.df-filterfield__list {
+  width: min(360px, 100%);
+  max-width: none;
+}
+
+.df-filterfield__note {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--df-text-secondary);
 }
 
 .df-chip {
   display: inline-flex;
   align-items: center;
-  max-width: 100%;
-  border: 1px solid var(--df-border);
-  border-radius: 999px;
+  max-width: min(320px, 100%);
+  min-height: 24px;
+  border-radius: 8px;
+  background: var(--df-fill);
+  font-size: 12px;
+}
+
+.df-chip--asked,
+.df-chip__words {
+  padding-inline: 8px;
 }
 
 .df-chip .df-tag__remove {
-  margin-inline: 0 6px;
+  margin-inline: 0 2px;
+}
+
+.df-chip .df-menu {
+  min-width: 0;
 }
 
 .df-chip .df-button {
+  min-height: 24px;
+  padding: 2px 4px 2px 8px;
   text-align: start;
-  overflow-wrap: anywhere;
+}
+
+/* A long name ends in dots rather than fill the bar. */
+:is(.df-chip, .df-filters__view) .df-button,
+.df-chip__words {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.df-chip, .df-filters__view) .df-button .df-icon {
+  vertical-align: middle;
+  margin-inline-start: 4px;
 }
 
 .df-list {
+  --df-list-edge: 4px;
   position: relative;
-  padding: 4px;
+  padding: var(--df-list-edge);
 }
 
 .df-list__bulk {
   position: absolute;
-  inset: 4px 4px auto 48px;
+  inset: var(--df-list-edge) var(--df-list-edge) auto calc(var(--df-list-edge) + 44px);
   border-radius: 0 10px 10px 0;
   z-index: 3;
   box-sizing: border-box;
@@ -2804,6 +2897,10 @@ select.df-input {
   padding-inline: 12px;
 }
 
+.df-table thead .df-table__pick {
+  padding-block: 5px;
+}
+
 .df-table tbody th,
 .df-table tbody tr:not(:has(> th)) > :is(:first-child:not(.df-table__pick), .df-table__pick + td) {
   font-weight: 500;
@@ -2867,8 +2964,24 @@ select.df-input {
 
 /* A phone reads a row as a block: its name, and the rest on lines under it. */
 @media (max-width: 600px) {
-  .df-filters__manage {
-    display: none;
+  .df-filters__phonesort {
+    display: inline-flex;
+  }
+
+  /* What can be kept goes under the field, which needs the line. */
+  .df-filters__keep {
+    flex-basis: 100%;
+    order: 1;
+    justify-content: flex-end;
+  }
+
+  .df-filters__view .df-button {
+    max-width: 130px;
+  }
+
+  /* As wide as the bar rather than the field. */
+  .df-filterfield {
+    position: static;
   }
 
   .df-list {
@@ -3227,6 +3340,26 @@ select.df-input {
 
   .df-button--medium {
     min-height: 32px;
+  }
+
+  .df-filterfield__box {
+    height: 32px;
+    font-size: 16px;
+  }
+
+  .df-filters :is(.df-filters__view, .df-filters__tools, .df-filters__keep) .df-button,
+  .df-chip,
+  .df-chip .df-button {
+    min-height: 32px;
+  }
+
+  .df-filters__tools .df-button {
+    width: 32px;
+  }
+
+  .df-filterfield .df-tag__remove {
+    width: 28px;
+    height: 28px;
   }
 
   .df-button--icon.df-button--medium {

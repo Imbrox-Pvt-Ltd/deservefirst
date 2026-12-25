@@ -28,6 +28,10 @@ export interface MenuAction {
   readonly icon?: IconName;
   /** Which of a set is the present one. Draws a tick and says so. */
   readonly selected?: boolean;
+  /** On or off by itself. The list stays open, for the next one. */
+  readonly checked?: boolean;
+  /** Said more quietly after it, such as how many there are. */
+  readonly detail?: string;
   /** Draws a line above it. */
   readonly startsGroup?: boolean;
   /** Submits this form, as a button with `formId` does. */
@@ -46,25 +50,23 @@ export interface MenuProps {
   /** Which edge of the button the list keeps to. */
   readonly align?: 'start' | 'end';
   readonly items: readonly MenuAction[];
-  /** Open from the start, for a choice somebody has just asked to make. */
-  readonly startsOpen?: boolean;
-  /** Closed without a choice. */
-  readonly onDismiss?: () => void;
+  /** What the button is called, when its words alone do not say. */
+  readonly accessibilityLabel?: string;
+  /** Arrows both ways after the words: they are the present one of the list. */
+  readonly picks?: boolean;
 }
 
 export function Menu({
-  label, icon, iconOnly, variant = 'secondary', size = 'medium', disabled, align = 'start', items, startsOpen = false, onDismiss,
+  label, icon, iconOnly, variant = 'secondary', size = 'medium', disabled, align = 'start', items, accessibilityLabel, picks,
 }: MenuProps) {
-  const [open, setOpen] = useState(startsOpen);
-  const holder = useMenu(open, () => {
-    setOpen(false);
-    onDismiss?.();
-  });
+  const [open, setOpen] = useState(false);
+  const holder = useMenu(open, () => setOpen(false));
   const id = useId();
   const ordered = [...items.filter((item) => !item.destructive), ...items.filter((item) => item.destructive)];
 
   /** Gives the focus back first, so what the action opens can take it. */
   const choose = (item: MenuAction) => {
+    if (item.checked !== undefined) return item.onAction?.();
     setOpen(false);
     holder.current?.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus();
     item.onAction?.();
@@ -77,19 +79,19 @@ export function Menu({
         size={size}
         icon={icon}
         disabled={disabled}
-        disclosure={!iconOnly}
-        accessibilityLabel={iconOnly ? label : undefined}
+        disclosure={iconOnly ? undefined : picks ? 'select' : true}
+        accessibilityLabel={iconOnly ? label : accessibilityLabel}
         menu={{ open, controls: id }}
         onClick={() => setOpen((now) => !now)}
       >
         {iconOnly ? null : label}
       </Button>
       {open ? (
-        <div id={id} role="menu" aria-label={label} className={`df-menu__list${align === 'end' ? ' df-menu__list--end' : ''}`}>
+        <div id={id} role="menu" aria-label={accessibilityLabel ?? label} className={`df-menu__list${align === 'end' ? ' df-menu__list--end' : ''}`}>
           {ordered.map((item, at) => {
             const shared = {
-              role: item.selected === undefined ? 'menuitem' : 'menuitemradio',
-              'aria-checked': item.selected,
+              role: item.checked !== undefined ? 'menuitemcheckbox' : item.selected === undefined ? 'menuitem' : 'menuitemradio',
+              'aria-checked': item.checked ?? item.selected,
               'aria-disabled': item.disabled || undefined,
               className: [
                 'df-menu__item',
@@ -101,7 +103,8 @@ export function Menu({
               <>
                 {item.icon ? <Icon name={item.icon} size={16} outline /> : null}
                 <span>{item.content}</span>
-                {item.selected ? <span className="df-menu__tick"><Icon name="check" size={16} /></span> : null}
+                {item.detail ? <span className="df-menu__detail">{item.detail}</span> : null}
+                {item.selected || item.checked ? <span className="df-menu__tick"><Icon name="check" size={16} /></span> : null}
               </>
             );
             return item.url && !item.disabled ? (

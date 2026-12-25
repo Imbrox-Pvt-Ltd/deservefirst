@@ -15,13 +15,14 @@ import { Badge } from '@deservefirst/ui';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, type ReactNode } from 'react';
 
-import type { Connection, FilterToken, SavedView } from '@deservefirst/contracts';
+import type { Connection, FilterToken, SavedView, SortSpec } from '@deservefirst/contracts';
 import {
   enumLabel,
   ListScreen,
   useListState,
   useTranslate,
   type BulkAction,
+  type FilterAction,
   type ListColumn,
   type PageAction,
   type Translator,
@@ -149,7 +150,10 @@ export interface EntityListProps<T extends { id: string }> {
   /** The first cell is the link to its row, though other cells are drawn here. */
   readonly rowsLink?: boolean;
   /** See `ListScreen`. */
-  readonly tools?: ReactNode;
+  readonly filterActions?: readonly FilterAction[];
+  readonly filterNote?: ReactNode;
+  readonly defaultSort?: SortSpec;
+  readonly moreSorts?: readonly { readonly id: string; readonly label: string }[];
   readonly filterLabel?: (filter: FilterToken) => string | null;
   /** Lets a person keep views of their own. See `ListScreen`. */
   readonly viewActions?: ViewActions;
@@ -268,7 +272,10 @@ export function EntityList<T extends { id: string }>({
   rowPart,
   backAction,
   rowsLink = false,
-  tools,
+  filterActions,
+  filterNote,
+  defaultSort,
+  moreSorts,
   filterLabel,
   viewActions,
   moreActions,
@@ -383,7 +390,10 @@ export function EntityList<T extends { id: string }>({
       views={views}
       state={state}
       filterChoices={filterChoices}
-      tools={tools}
+      filterActions={filterActions}
+      filterNote={filterNote}
+      defaultSort={defaultSort}
+      moreSorts={moreSorts}
       viewActions={viewActions}
       moreActions={moreActions}
       filterLabel={filterLabel}

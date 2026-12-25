@@ -86,8 +86,8 @@ export interface ButtonProps {
   readonly accessibilityLabel?: string;
   /** Before the words. Alone, it needs an `accessibilityLabel`. */
   readonly icon?: IconName;
-  /** A chevron after the words: this opens something. */
-  readonly disclosure?: boolean;
+  /** A chevron after the words: this opens something. `select` for one of a set. */
+  readonly disclosure?: boolean | 'select';
   /** The menu this opens, for whoever hears the button. */
   readonly menu?: { readonly open: boolean; readonly controls: string };
   readonly children?: ReactNode;
@@ -138,7 +138,7 @@ export function Button({
     <>
       {loading ? <Spinner /> : icon ? <Icon name={icon} size={16} outline /> : null}
       {children}
-      {disclosure ? <Icon name="chevron-down" size={14} /> : null}
+      {disclosure ? <Icon name={disclosure === 'select' ? 'chevron-select' : 'chevron-down'} size={disclosure === 'select' ? 16 : 14} /> : null}
     </>
   );
 

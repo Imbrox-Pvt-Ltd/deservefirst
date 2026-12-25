@@ -138,7 +138,6 @@ const kit = {
   toast: (words) => void toasts.push(words),
   useTranslate: () => say,
   useLocale: () => 'fr-CA',
-  useListState: () => ({ query: { filters: [], sort: null, text: '', columns: [] } }),
   createTranslator: () => say,
   useOwnViews: () => ({ actionsFor: () => [], dialog: null }),
   useAction: (run) => ({ pending: false, run }),
@@ -197,6 +196,11 @@ for (const extension of ['.ts', '.tsx']) {
     });
     module._compile(outputText, filename);
   };
+}
+
+// What a list makes of its address is no drawing, so it is the kit's own.
+for (const part of ['use-list-state', 'last-asked', 'list-sort', 'column-visibility']) {
+  Object.assign(kit, require(`../../../packages/ui/src/templates/${part}.ts`));
 }
 
 /** A shipped module, by its path under apps/web. */

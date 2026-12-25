@@ -13,7 +13,7 @@ export type ActionIconName =
   | 'arrow-left' | 'arrow-up' | 'arrow-down' | 'chevron-left' | 'chevron-up' | 'chevron-down' | 'chevron-select' | 'more' | 'close' | 'check'
   | 'edit' | 'delete' | 'duplicate' | 'link' | 'download' | 'upload' | 'replace' | 'external' | 'refresh'
   | 'drag' | 'pin' | 'pin-filled' | 'calendar' | 'filter' | 'sort' | 'plus' | 'menu' | 'sidebar'
-  | 'info' | 'warning' | 'error' | 'success' | 'message' | 'image' | 'folder' | 'user' | 'clock' | 'hide';
+  | 'info' | 'warning' | 'error' | 'success' | 'message' | 'image' | 'folder' | 'user' | 'clock' | 'hide' | 'columns';
 
 export const ACTIONS: Record<ActionIconName, ReactElement> = {
   'arrow-left': <path d="M16 10H4.5M9 5l-5 5 5 5" />,
@@ -43,6 +43,7 @@ export const ACTIONS: Record<ActionIconName, ReactElement> = {
   sort: <path d="M6.5 4v12M3.5 13l3 3 3-3m4 3V4m-3 3 3-3 3 3" />,
   plus: <path d="M10 4.5v11M4.5 10h11" />,
   menu: <path d="M3.5 5.5h13M3.5 10h13m-13 4.5h13" />,
+  columns: <path d="M5.2 3.5h9.6a1.7 1.7 0 0 1 1.7 1.7v9.6a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7V5.2a1.7 1.7 0 0 1 1.7-1.7Zm2.7 0v13m4.2-13v13" />,
   sidebar: <path d="M5 3.5h10A1.7 1.7 0 0 1 16.7 5.2v9.6a1.7 1.7 0 0 1-1.7 1.7H5a1.7 1.7 0 0 1-1.7-1.7V5.2A1.7 1.7 0 0 1 5 3.5Zm2.2 3v7" />,
   info: <path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-7-.7v4M10 6.7v.01" />,
   warning: <path d="M8.7 4 2.9 14.2A1.5 1.5 0 0 0 4.2 16.5h11.6a1.5 1.5 0 0 0 1.3-2.3L11.3 4a1.5 1.5 0 0 0-2.6 0ZM10 7.8v3.5m0 2.5v.01" />,

@@ -27,14 +27,16 @@ import {
   Text,
   Checkbox,
   color,
+  columnIsVisible,
   toast,
   useIndexResourceState,
+  useLastAsked,
   useTranslate,
   type ViewActions,
 } from '@deservefirst/ui';
 import { storePaths, type OwnListView } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 
 import { setFilesStatus } from '../app/actions/media-library';
 import type { FolderDto } from '../lib/file-folders';
@@ -52,6 +54,7 @@ import {
   sizeText,
   sortOf,
   sortParts,
+  viewFrom,
   type FileLimitsDto,
   type FilePageDto,
   type LibraryView,
@@ -102,7 +105,6 @@ export function FilesLibrary({
   const t = useTranslate();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [search, setSearch] = useState(view.query);
   const [open, setOpen] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<readonly string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +112,6 @@ export function FilesLibrary({
   const [asking, setAsking] = useState<
     { readonly what: 'new' | 'move' } | { readonly what: 'rename' | 'delete'; readonly folder: FolderDto } | null
   >(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // They come with every page, and stand before the files of the first.
   const folders = files.page === 1 ? files.folders : [];
   const selection = useIndexResourceState([...folders, ...files.items]);
@@ -119,22 +120,13 @@ export function FilesLibrary({
   const refresh = () => startTransition(() => router.refresh());
   const queue = useUploads({ handle, limits, folder: view.folder || undefined, onUploaded: refresh });
 
-  const latest = useRef(view);
-  latest.current = view;
+  const address = useLastAsked(searchOf(view));
   const go = (part: Partial<LibraryView>) => {
     // Any narrowing starts again at the first page: page 4 of another list is nowhere.
-    const query = searchOf({ ...latest.current, page: 1, ...part });
+    const query = searchOf({ ...viewFrom(Object.fromEntries(address.now())), page: 1, ...part });
+    address.sent(query);
     clearSelection();
     startTransition(() => router.push(`${storePaths.files(handle)}${query ? `?${query}` : ''}`));
-  };
-
-  // The box follows the URL when that changed elsewhere (back, "clear all").
-  useEffect(() => setSearch(view.query), [view.query]);
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
-  const onSearch = (value: string) => {
-    setSearch(value);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => go({ query: value.trim() }), 300);
   };
 
   const setStatus = async (status: 'ready' | 'archived') => {
@@ -169,6 +161,13 @@ export function FilesLibrary({
     sorted: view.sort === ascending ? ('asc' as const) : view.sort === descending ? ('desc' as const) : null,
     onSort: () => go({ sort: view.sort === descending ? ascending : descending }),
   });
+  const headings = [
+    { id: 'name', ...sortHeading(t('files.name'), 'name', 'name-desc') },
+    { id: 'alt', title: t('files.alt') },
+    { id: 'date', ...sortHeading(t('files.column.date'), 'oldest', 'newest') },
+    { id: 'size', ...sortHeading(t('files.column.size'), 'smallest', 'largest') },
+    { id: 'link', title: t('files.column.link') },
+  ].map((heading, at) => ({ ...heading, hidden: at > 0 && !columnIsVisible(heading.id, view.columns) }));
   const when = useStoreTime();
   const nameButton = (id: string, name: string) => (
     <Button variant="tertiary" size="slim" textAlign="left" onClick={() => setOpen(id)}>
@@ -247,9 +246,9 @@ export function FilesLibrary({
           <Card padding="0">
             <IndexFilters
               {...views.bar}
-              queryValue={search}
+              queryValue={view.query}
               queryPlaceholder={t('files.search')}
-              onQueryChange={onSearch}
+              onQueryChange={(value) => go({ query: value.trim() })}
               filterChoices={FILTERS.map(({ field, values }) => ({
                 key: field,
                 label: t(`files.filter.${field}`),
@@ -269,8 +268,18 @@ export function FilesLibrary({
               sort={{
                 options: SORT_FIELDS.map(({ id }) => ({ id, label: t(`files.sort.by.${id}`) })),
                 ...sortParts(view.sort),
+                inHeads: view.layout === 'list',
                 onChange: (id, direction) => go({ sort: sortOf(id, direction) }),
               }}
+              columns={
+                view.layout === 'list'
+                  ? {
+                      columns: headings.map(({ id, title }, at) => ({ id, title, fixed: at === 0 })),
+                      selected: view.columns,
+                      onChange: (columns) => go({ columns, page: view.page }),
+                    }
+                  : undefined
+              }
               onClearAll={() => go({ query: '', kind: '', size: '', usedIn: '', alt: '' })}
               loading={pending}
             />
@@ -314,13 +323,7 @@ export function FilesLibrary({
                 allSelected={selected.length === folders.length + files.items.length}
                 onSelectionChange={selection.handleSelectionChange}
                 promotedBulkActions={bulkActions}
-                headings={[
-                  sortHeading(t('files.name'), 'name', 'name-desc'),
-                  { title: t('files.alt') },
-                  sortHeading(t('files.column.date'), 'oldest', 'newest'),
-                  sortHeading(t('files.column.size'), 'smallest', 'largest'),
-                  { title: t('files.column.link') },
-                ]}
+                headings={headings}
               >
                 {folders.map((folder, position) => (
                   <IndexTable.Row

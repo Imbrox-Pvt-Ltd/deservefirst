@@ -13,6 +13,7 @@ import type { DeclaredFilter } from '../../../../../components/EntityList';
 import { ErrorState } from '../../../../../components/ErrorState';
 import { adminScreen } from '../../../../../lib/admin-screen';
 import { apiFetch, facetsFor, refusal, withSearch, withTotal } from '../../../../../lib/api';
+import { CONTENT_ORDER } from '../../../../../lib/content-admin';
 import { allBlogs, contentRights, frequentTags } from '../../../../../lib/content-admin-read';
 import { editableFields, fieldListOf } from '../../../../../lib/field-lists-read';
 import { keepOpen } from '../../../../../lib/keep-open';
@@ -44,7 +45,7 @@ export default adminScreen('/store/:handle/content/articles', keepOpen(async fun
 }) {
   const { handle } = await params;
   const views = [...VIEWS, ...(await ownViews('posts'))];
-  const query = listQueryFrom(await searchParams, views);
+  const query = listQueryFrom(await searchParams, views, CONTENT_ORDER);
 
   try {
     const [response, facets, blogs, tags, clock, rights, list, fields] = await Promise.all([

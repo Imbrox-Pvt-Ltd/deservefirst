@@ -46,8 +46,8 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0044; some numbers in between do not exist
-P migrate:status     # forty-one applied, none changed or missing
+P migrate            # applies 0003 to 0045; some numbers in between do not exist
+P migrate:status     # forty-two applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
@@ -74,6 +74,10 @@ owner of the organization sees them, in its settings.
 save of their lists. 0044 adds one for the folders of the file library, and a
 column to `files` that says which folder a file is in. Every file stays at the top
 of the library, and no address changes.
+
+**Posts and pages come in the order they were changed.** What was changed last is
+first, until somebody chooses another order. 0045 adds an index to `blog_posts`
+and one to `pages` for it.
 
 **Deleted pages give their address back.** 0031 does it for the ones already
 deleted, so a new page may take the address an old one had.

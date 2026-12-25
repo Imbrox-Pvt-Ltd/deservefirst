@@ -72,6 +72,7 @@ export function PlatformUsers({
         views={[]}
         state={state}
         filterChoices={filterChoices}
+        defaultSort={{ field: 'createdAt', direction: 'desc' }}
         // The button is also where the present answer is read.
         secondaryActions={
           canManage

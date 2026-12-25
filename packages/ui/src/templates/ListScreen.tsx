@@ -1,7 +1,7 @@
 /**
  * UI · templates/ListScreen.tsx
- * The list template every entity inherits (§8.3, §12.6). Saved-view tabs,
- * filter-token search, sort, column customisation, bulk selection and cursor
+ * The list template every entity inherits (§8.3, §12.6). Saved views,
+ * filter-token search, sort, choice of columns, bulk selection and cursor
  * pagination — implemented once here, so a module author never builds a list.
  * All state lives in the URL (§24.3).
  * Layer: ui.
@@ -13,14 +13,14 @@ import { useEffect, type ReactNode } from 'react';
 // primitives.ts, because this file IS inside the design system — going
 // through the boundary from within it would be a cycle.
 import { appLink } from '../components/app-link';
-import { BlockStack, Button, ButtonGroup, Card, EmptySearchResult, IndexFilters, IndexTable, Page, Pagination, Text, useIndexResourceState } from '../primitives';
+import { BlockStack, Card, EmptySearchResult, IndexFilters, IndexTable, Page, Pagination, useIndexResourceState } from '../primitives';
 
-import { serializeListQuery, type Connection, type FilterToken, type SavedView } from '@deservefirst/contracts';
+import { serializeListQuery, type Connection, type FilterToken, type SavedView, type SortSpec } from '@deservefirst/contracts';
 
-import type { PageAction } from '../primitives';
+import type { FilterAction, PageAction } from '../primitives';
 import type { ListState } from './use-list-state';
 import { nameOfRow } from './row-name';
-import { columnIsVisible, toggleColumn, visibleColumns as columnsForToken } from './column-visibility';
+import { visibleColumns as columnsForToken } from './column-visibility';
 import { nextSort, sortDirectionFor } from './list-sort';
 import { appliedFilterLabel } from './applied-filter-label';
 import { listCount } from './list-count';
@@ -93,8 +93,14 @@ export interface ListScreenProps<T extends { id: string }> {
     readonly options: readonly { label: string; value: string }[];
     onSelect(value: string): void;
   }[];
-  /** More ways to narrow or sort, under the search. They write to the address too. */
-  readonly tools?: ReactNode;
+  /** Ways to narrow that open something of their own. They write to the address too. */
+  readonly filterActions?: readonly FilterAction[];
+  /** Said under the list of filters. */
+  readonly filterNote?: ReactNode;
+  /** The order the rows come in when the address names none, so its head can say so. */
+  readonly defaultSort?: SortSpec;
+  /** What else the rows can be sorted by, that is no column here. */
+  readonly moreSorts?: readonly { readonly id: string; readonly label: string }[];
   /** What the chip of a condition set there says. Null for one it does not know. */
   readonly filterLabel?: (filter: FilterToken) => string | null;
 }
@@ -117,7 +123,10 @@ export function ListScreen<T extends { id: string }>({
   rowHref,
   emptyState,
   filterChoices = [],
-  tools,
+  filterActions,
+  filterNote,
+  defaultSort,
+  moreSorts = [],
   filterLabel,
 }: ListScreenProps<T>) {
   const t = useTranslate();
@@ -144,6 +153,9 @@ export function ListScreen<T extends { id: string }>({
    * across a reload (**B82-035**).
    */
   const visibleColumns = columnsForToken(columns, state.query.columns);
+  /** The name of a row leads to it, so it stays when the others are taken away. */
+  const naming = columns.find((column) => column.names) ?? columns[0];
+  const sort = state.query.sort ?? defaultSort ?? null;
   const nameAt = Math.max(0, visibleColumns.findIndex((column) => column.names));
 
   /**
@@ -227,14 +239,25 @@ export function ListScreen<T extends { id: string }>({
             narrowed={state.narrowed || ownViews.sortChanged}
             onCancel={() => state.selectView(activeView)}
             sort={{
-              options: columns
-                .filter((column) => column.sortable === true)
-                .map((column) => ({ id: column.id, label: column.title })),
-              selected: state.query.sort?.field ?? null,
-              direction: state.query.sort?.direction ?? 'asc',
+              options: [
+                ...columns
+                  .filter((column) => column.sortable === true)
+                  .map((column) => ({ id: column.id, label: column.title })),
+                ...moreSorts,
+              ],
+              selected: sort?.field ?? null,
+              direction: sort?.direction ?? 'asc',
+              inHeads: moreSorts.length === 0,
               onChange: (field, direction) => state.setSort({ field, direction }),
+              onReset: state.query.sort ? () => state.setSort(null) : undefined,
             }}
-            tools={tools}
+            filterActions={filterActions}
+            filterNote={filterNote}
+            columns={{
+              columns: columns.map((column) => ({ id: column.id, title: column.title, fixed: column === naming })),
+              selected: state.query.columns,
+              onChange: (next) => state.setColumns(next),
+            }}
             selected={selectedTab}
             onSelect={(index) => state.selectView(views[index]?.id ?? null)}
             loading={loading}
@@ -267,9 +290,9 @@ export function ListScreen<T extends { id: string }>({
                * query string.
                */
               sortable: column.sortable === true,
-              sorted: sortDirectionFor(column.id, state.query.sort),
+              sorted: sortDirectionFor(column.id, sort),
               onSort: column.sortable
-                ? () => state.setSort(nextSort(state.query.sort, column.id))
+                ? () => state.setSort(nextSort(sort, column.id))
                 : undefined,
             }))}
             promotedBulkActions={bulkActions
@@ -369,35 +392,3 @@ export function ListScreen<T extends { id: string }>({
  * unilaterally. Until then the honest state is: no badge here, and this note
  * so the gap reads as a decision rather than an omission.
  */
-
-export function ColumnPicker({
-  columns,
-  selected,
-  onChange,
-}: {
-  columns: readonly { id: string; title: string }[];
-  selected: readonly string[];
-  onChange(next: readonly string[]): void;
-}) {
-  // The group's own word. Plain JSX text rather than an attribute, which is why
-  // the sweep that keyed this file's row labels walked past it (**B73-004**).
-  const t = useTranslate();
-  const allIds = columns.map((column) => column.id);
-  return (
-    <ButtonGroup>
-      {columns.map((column) => (
-        <Button
-          key={column.id}
-          pressed={columnIsVisible(column.id, selected)}
-          onClick={() => onChange(toggleColumn(column.id, selected, allIds))}
-        >
-          {column.title}
-        </Button>
-      ))}
-      <Text as="span" tone="subdued" variant="bodySm">
-        {t('kit.columns')}
-      </Text>
-    </ButtonGroup>
-  );
-}
-

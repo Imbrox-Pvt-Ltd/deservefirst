@@ -90,3 +90,17 @@ test('the order of one view does not go along to another', () => {
     for (const to of ['all', 'mine']) assert.equal(after(address, (state) => state.selectView(to)).get('order'), null);
   }
 });
+
+test('two changes made before the page has answered both count', () => {
+  let went = after('query=letters&after=c1', (state) => {
+    state.setFilter({ field: 'tag', operator: ':', value: 'soup' });
+    state.setSort({ field: 'title', direction: 'asc' });
+  });
+  assert.deepEqual([went.get('query'), went.get('order'), went.get('after')], ['tag:soup letters', 'title asc', null]);
+
+  went = after('', (state) => {
+    state.selectView('hidden');
+    state.setText('pea');
+  });
+  assert.deepEqual([went.get('savedViewId'), went.get('query')], ['hidden', 'status:hidden pea']);
+});

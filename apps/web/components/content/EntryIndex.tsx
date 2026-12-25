@@ -15,7 +15,7 @@ import type { ContentRights, StoreClock } from '../../lib/content-admin';
 import { chipFor, type FieldListData, type ListedField } from '../../lib/field-lists';
 import type { MetaobjectDefinitionDto, MetaobjectEntryDto } from '../../lib/types';
 import { EntityList, type DeclaredColumn } from '../EntityList';
-import { FieldTools } from './FieldTools';
+import { useFieldTools } from './FieldTools';
 import { useBulkEdit } from './use-bulk-edit';
 import { useEntryExport } from '../content-types/use-entry-export';
 import { useFreshList } from './use-fresh-list';
@@ -53,6 +53,7 @@ export function EntryIndex({ handle, definition, connection, search, list, views
 }) {
   const t = useTranslate();
   useFreshList(now);
+  const tools = useFieldTools(list, views);
   const transfer = useEntryExport({ typeId: definition.id, typeKey: definition.type, search });
   const bulk = useBulkEdit({
     kind: 'entry',
@@ -141,11 +142,13 @@ export function EntryIndex({ handle, definition, connection, search, list, views
         ]}
         renderers={renderers}
         rowsLink
-        tools={<FieldTools list={list} views={views} />}
+        {...tools.bar}
+        moreSorts={tools.sorts.filter(({ id }) => !shown.some(({ token }) => token === id))}
         filterLabel={(filter) => chipFor(list.fields, filter, t)}
         bulkActions={[...bulk.publish, ...bulk.hide, ...bulk.setField, ...bulk.remove]}
       />
       {bulk.dialogs}
+      {tools.dialog}
     </>
   );
 }

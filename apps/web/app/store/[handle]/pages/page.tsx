@@ -10,6 +10,7 @@ import { ContentIndex, type ContentRow } from '../../../../components/content/Co
 import { ErrorState } from '../../../../components/ErrorState';
 import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, refusal, withSearch, withTotal } from '../../../../lib/api';
+import { CONTENT_ORDER } from '../../../../lib/content-admin';
 import { contentRights } from '../../../../lib/content-admin-read';
 import { editableFields, fieldListOf } from '../../../../lib/field-lists-read';
 import { keepOpen } from '../../../../lib/keep-open';
@@ -51,7 +52,7 @@ export default adminScreen('/store/:handle/pages', keepOpen(async function Pages
 }) {
   const { handle } = await params;
   const views = [...VIEWS, ...(await ownViews('pages'))];
-  const query = listQueryFrom(await searchParams, views);
+  const query = listQueryFrom(await searchParams, views, CONTENT_ORDER);
 
   try {
     const [response, clock, rights, list, fields] = await Promise.all([

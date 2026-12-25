@@ -11,7 +11,7 @@
 
 import { cache } from 'react';
 
-import { serializeSort, type SavedView } from '@deservefirst/contracts';
+import { serializeSort, type SavedView, type SortSpec } from '@deservefirst/contracts';
 
 export interface StoreSummary {
   readonly id: string;
@@ -116,6 +116,8 @@ async function askAgain(ask: Ask, wait: (ms: number) => Promise<void>): Promise<
 export function listQueryFrom(
   search: Record<string, string | string[] | undefined>,
   views: readonly SavedView[] = [],
+  /** The list's own order, where that is not the API's. */
+  order: SortSpec | null = null,
 ): URLSearchParams {
   const query = new URLSearchParams();
 
@@ -131,6 +133,7 @@ export function listQueryFrom(
   // So with the order a person kept in a view. One without a value is the list's own.
   if (!query.has('order') && view && !view.shared && view.sort) query.set('order', serializeSort(view.sort)!);
   if (query.get('order') === '') query.delete('order');
+  if (order && !query.has('order')) query.set('order', serializeSort(order)!);
 
   return query;
 }

@@ -42,6 +42,8 @@ export interface IndexTableHeading {
   /** The direction this column is sorted, when it is the active one. */
   readonly sorted?: 'asc' | 'desc' | null;
   readonly onSort?: () => void;
+  /** Not drawn, and neither is this cell of any row. */
+  readonly hidden?: boolean;
 }
 
 export interface IndexTableBulkAction {
@@ -95,8 +97,8 @@ interface SelectionContext {
 }
 
 const Selection = createContext<SelectionContext>({ selectable: false });
-/** The names of the columns, and the one a cell stands in. */
-const Titles = createContext<readonly string[]>([]);
+/** The columns, and the name of the one a cell stands in. */
+const Headings = createContext<readonly IndexTableHeading[]>([]);
 const Title = createContext('');
 
 /**
@@ -205,6 +207,7 @@ export function IndexTable({
               ) : null}
 
               {headings.map((heading, at) => {
+                if (heading.hidden) return null;
                 const sortable = Boolean(heading.sortable && heading.onSort);
                 const sorted = heading.sorted ?? null;
                 /**
@@ -253,7 +256,7 @@ export function IndexTable({
 
           <tbody role="rowgroup">
             <Selection.Provider value={{ selectable, onSelectionChange }}>
-              <Titles.Provider value={headings.map((heading) => heading.title)}>{children}</Titles.Provider>
+              <Headings.Provider value={headings}>{children}</Headings.Provider>
             </Selection.Provider>
           </tbody>
         </table>
@@ -282,7 +285,7 @@ function Row({
   // From the table, so a row can never disagree with the header about how many
   // columns there are.
   const { selectable, onSelectionChange } = useContext(Selection);
-  const titles = useContext(Titles);
+  const headings = useContext(Headings);
   const t = useTranslate();
 
   return (
@@ -317,7 +320,8 @@ function Row({
           />
         </td>
       ) : null}
-      {Children.map(Children.toArray(children), (cell, at) => <Title.Provider value={titles[at] ?? ''}>{cell}</Title.Provider>)}
+      {Children.map(Children.toArray(children), (cell, at) =>
+        headings[at]?.hidden ? null : <Title.Provider value={headings[at]?.title ?? ''}>{cell}</Title.Provider>)}
     </tr>
   );
 }

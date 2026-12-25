@@ -31,15 +31,19 @@ import {
   Pagination,
   Text,
   TextField,
+  columnIsVisible,
+  nextSort,
+  sortDirectionFor,
   toast,
   useIndexResourceState,
+  useLastAsked,
   useOwnViews,
   useTranslate,
   type ViewActions,
 } from '@deservefirst/ui';
-import type { OwnListView } from '@deservefirst/contracts';
+import { LIST_QUERY_PARAMS, serializeSort, type OwnListView, type SortSpec } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { deleteRedirects, updateRedirect } from '../app/actions/redirect-editing';
 import { createRedirect } from '../app/actions/redirects';
@@ -93,6 +97,10 @@ export interface RedirectListProps {
   readonly views?: readonly OwnListView[];
   readonly viewId?: string;
   readonly viewActions?: ViewActions;
+  /** The order the rows came in. */
+  readonly sort?: SortSpec | null;
+  /** The columns that are shown. Empty is all. */
+  readonly columns?: readonly string[];
   readonly pageInfo?: {
     readonly totalCount?: number;
     readonly hasNextPage: boolean;
@@ -120,6 +128,8 @@ export function RedirectList({
   views = [],
   viewId = '',
   viewActions,
+  sort = null,
+  columns = [],
   pageInfo,
 }: RedirectListProps) {
   const t = useTranslate();
@@ -147,7 +157,6 @@ export function RedirectList({
   const [draftError, setDraftError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [removing, setRemoving] = useState<readonly string[] | null>(null);
-  const [search, setSearch] = useState(query);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useFormWork((sentence) => {
@@ -166,16 +175,24 @@ export function RedirectList({
   const selection = useIndexResourceState(redirects);
 
   const openView = views.find(({ id }) => id === viewId);
+  const here = new URLSearchParams({
+    ...(query === '' ? {} : { query }),
+    ...(added === '' ? {} : { added }),
+    ...(openView ? { savedViewId: openView.id } : {}),
+    ...(sort ? { order: serializeSort(sort)! } : {}),
+    ...(columns.length === 0 ? {} : { [LIST_QUERY_PARAMS.columns]: columns.join(',') }),
+  });
+  const address = useLastAsked(here.toString());
   const go = (next: Readonly<Record<string, string | null>>) => {
-    const params = new URLSearchParams();
-    if (query !== '') params.set('query', query);
-    if (added !== '') params.set('added', added);
-    if (openView) params.set('savedViewId', openView.id);
+    const params = address.now();
+    // Another question starts at its first page.
+    for (const cursor of [LIST_QUERY_PARAMS.cursor, LIST_QUERY_PARAMS.before]) params.delete(cursor);
     for (const [key, value] of Object.entries(next)) {
       if (value) params.set(key, value);
       else params.delete(key);
     }
     const text = params.toString();
+    address.sent(params);
     router.push(`/store/${handle}/redirects${text === '' ? '' : `?${text}`}`);
   };
 
@@ -210,15 +227,6 @@ export function RedirectList({
    */
   const canKeep = added === '';
 
-  // Settles before it asks: one navigation per pause, not one per letter.
-  useEffect(() => {
-    if (search.trim() === query) return;
-    const timer = setTimeout(() => go({ query: search.trim() }), 300);
-    return () => clearTimeout(timer);
-    // `go` reads only `query`, `added`, `viewId` and `handle`, which are listed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [search, query, added, viewId, handle]);
-
   const startNew = () => {
     setDraftError(null);
     setDraft({ id: null, from: '', to: '' });
@@ -250,6 +258,15 @@ export function RedirectList({
       selection.clearSelection();
       toast(t(`redirect.deleted.${removing?.length === 1 ? 'one' : 'many'}`));
     });
+
+  // The page asks for the newest first when nobody chose.
+  const order = sort ?? { field: 'createdAt', direction: 'desc' };
+  const headings = [
+    { id: 'path', title: t('redirect.table.from'), sortable: true },
+    { id: 'target', title: t('redirect.table.to') },
+    { id: 'kind', title: t('redirect.table.kind') },
+    { id: 'createdAt', title: t('redirect.filter.added'), sortable: true },
+  ];
 
   const automatic = redirects.filter((redirect) => redirect.createdBySystem).length;
 
@@ -327,10 +344,9 @@ export function RedirectList({
                 onSaveView={canKeep ? ownViews.onSaveView : undefined}
                 narrowed={query !== (openView?.query ?? '') || added !== ''}
                 onCancel={() => selectView(openView?.id ?? null)}
-                queryValue={search}
+                queryValue={query}
                 queryPlaceholder={t('redirect.search.placeholder')}
-                onQueryChange={setSearch}
-                onQueryClear={() => setSearch('')}
+                onQueryChange={(value) => go({ query: value.trim() })}
                 filterChoices={[
                   {
                     key: 'added',
@@ -355,6 +371,19 @@ export function RedirectList({
                         },
                       ]
                 }
+                sort={{
+                  options: headings.filter(({ sortable }) => sortable).map(({ id, title }) => ({ id, label: title })),
+                  selected: order.field,
+                  direction: order.direction,
+                  inHeads: true,
+                  onChange: (field, direction) => go({ order: serializeSort({ field, direction }) }),
+                  onReset: sort ? () => go({ order: null }) : undefined,
+                }}
+                columns={{
+                  columns: headings.map(({ id, title }, at) => ({ id, title, fixed: at === 0 })),
+                  selected: columns,
+                  onChange: (next) => go({ [LIST_QUERY_PARAMS.columns]: next.join(',') }),
+                }}
                 loading={pending}
               />
               <IndexTable
@@ -381,12 +410,12 @@ export function RedirectList({
                 emptyState={
                   <EmptyState heading={t('redirect.none.heading')} description={t('redirect.none.body')} />
                 }
-                headings={[
-                  { title: t('redirect.table.from') },
-                  { title: t('redirect.table.to') },
-                  { title: t('redirect.table.kind') },
-                  { title: t('redirect.filter.added') },
-                ]}
+                headings={headings.map((heading, at) => ({
+                  ...heading,
+                  hidden: at > 0 && !columnIsVisible(heading.id, columns),
+                  sorted: sortDirectionFor(heading.id, order),
+                  onSort: () => go({ order: serializeSort(nextSort(order, heading.id)) }),
+                }))}
               >
                 {redirects.map((redirect, index) => (
                   <IndexTable.Row
