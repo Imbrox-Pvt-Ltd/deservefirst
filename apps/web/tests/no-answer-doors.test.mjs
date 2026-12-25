@@ -95,13 +95,13 @@ test('a section the session has closed is closed, whatever else got no answer (F
   }
 });
 
-test('General has one page inside it; any other address there leads to General', async () => {
+test('General has one page inside it; any other address there is not found', async () => {
   world(permissions, []);
   const contact = await open('general', 'store-contact-details');
   assert.equal((contact.props.screen ?? contact.props.instead).props.contactDetails, true);
   assert.notEqual(contact.key, (await open('general')).key, 'one never stands in for the other');
   for (const odd of [['nothing'], ['store-contact-details', 'more']]) {
-    await assert.rejects(open('general', ...odd), (error) => error.redirectTo === '/store/shop/settings/general');
+    await assert.rejects(open('general', ...odd), { message: 'notFound' });
   }
 });
 

@@ -113,7 +113,7 @@ A missing address is not found; under a module that is off, the page says instea
 | `/store/{store}/settings/privacy` | – | Settings list | – | – | missing |
 | `/store/{store}/settings/custom_data/{owner}/metafields` | `/store/{store}/settings/custom_data/{owner}/metafields` | Metafields and metaobjects | – | – | same |
 | `/store/{store}/settings/custom_data/metaobjects/{type}` | `/store/{store}/settings/custom_data/metaobjects/{type}` | Metafields and metaobjects | – | 308 from `/store/{store}/content/metaobjects/{id}` | same |
-| `/store/{store}/settings/general/store-contact-details` | – | General | – | – | missing |
+| `/store/{store}/settings/general/store-contact-details` | `/store/{store}/settings/general/store-contact-details` | General | – | – | same |
 | `/store/{store}/settings/general/metafields` | – | General | – | – | missing |
 | `/store/{store}/settings/general/branding` | – | General | – | – | missing |
 | `/store/{store}/settings/general/audit` | – | General | – | – | missing |
