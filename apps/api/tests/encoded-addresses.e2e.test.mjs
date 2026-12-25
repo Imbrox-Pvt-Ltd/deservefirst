@@ -112,7 +112,7 @@ describe('one address, many spellings', { skip: OWN_API_WANTED ? false : `needs 
 
   test('a module that is off is off for every route it has, however it is asked for', async () => {
     assert.equal(await release('off'), 0, 'every module with a switch is off');
-    const free = /^\/(graphql|stores|dev\/mail|partners(\/:partnerId(\/(module-access|search|staff.*|stores.*))?)?)$/;
+    const free = /^\/(graphql|stores|dev\/mail|partners(\/:partnerId(\/(module-access|requestable-permissions|search|staff.*|stores.*))?)?)$/;
     const guarded = routes.filter(({ url, asks }) => {
       if (!url.startsWith(`/${V}/`)) return false;
       const path = url.slice(V.length + 1);
