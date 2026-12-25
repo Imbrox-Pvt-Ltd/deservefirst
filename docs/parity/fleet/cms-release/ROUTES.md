@@ -7,6 +7,7 @@ area has no `/partners` in front, because it has a host of its own (`PLAN/01`, A
 `{store}` is a handle, `{org}` an organization, `{id}` a record, `{type}` the key of a content type.
 **same**: same address. **different**: we have the screen, elsewhere. **missing**: we have no such screen.
 **module off**: the address is the same and the module is off in the first release, which the page says.
+A missing address is not found; under a module that is off, the page says instead that the module is off.
 “In the page” means that the browser changes the address without a redirect from the server.
 
 
@@ -176,7 +177,7 @@ area has no `/partners` in front, because it has a host of its own (`PLAN/01`, A
 
 | Reference | Ours | Reached from | Its redirects | Our redirects | Result |
 |---|---|---|---|---|---|
-| `/dashboard/{org}` | `/dashboard/{org}` | Start; there on a host of its own | – | – | same |
+| `/dashboard/{org}` | `/dashboard/{org}` | Start; there on a host of its own | – | 307 → `/dashboard/{org}/stores` | different: we have no start page there, the list of stores is the first |
 | `/dashboard/{org}/apps` | `/dashboard/{org}/apps` | Side navigation | – | – | same |
 | `/dashboard/{org}/stores` | `/dashboard/{org}/stores` | Side navigation | – | – | same |
 | `/dashboard/{org}/catalogs` | `/dashboard/{org}/catalogs` | Side navigation | – | – | same |
