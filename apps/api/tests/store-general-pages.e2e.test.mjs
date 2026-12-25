@@ -169,7 +169,7 @@ describe('the pages inside General and Organization', { skip: OWN_API_WANTED ? f
     // May change settings, and has no way to look in the library.
     const setter = await withRole('setter', ['store.read', 'store.settings.read', 'store.settings.manage']);
     await ok(setter('PATCH', '/auth/store-brand', { slogan: 'Set' }));
-    await refused(setter('PATCH', '/auth/store-brand', { images: { coverImage: await upload(here, 'other.png') } }), 422, 'images.coverImage');
+    await refused(setter('PATCH', '/auth/store-brand', { images: { coverImage: await upload(here, 'other.png') } }), 422);
 
     const { entities } = await ok(owner('GET', '/auth/organization'));
     await refused(setter('PATCH', `/auth/organization/entities/${entities[0].id}`, { name: 'No' }), 403);

@@ -49,6 +49,7 @@ const ROUTES = {
   'DELETE /content/hidden-fields/:owner/:id': { own: 'put back' },
   'PUT /content/custom-fields/:owner/order': { safe: 'the order of the form; themes read a field by its name' },
   'PATCH /catalog/products/:id/metafields': { safe: 'what one product holds; it reads definitions and writes none' },
+  'PATCH /content/shop-fields': { safe: 'what the shop itself holds; it reads definitions and writes none' },
   'POST /content/metaobject-definitions': { safe: TYPES },
   'PATCH /content/metaobject-definitions/:id': { safe: TYPES },
   'DELETE /content/metaobject-definitions/:id': { safe: TYPES },
