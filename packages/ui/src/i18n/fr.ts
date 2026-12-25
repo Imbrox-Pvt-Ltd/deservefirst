@@ -2666,6 +2666,7 @@ export const FR: Catalogue = {
   'notifications.error.body.empty': 'Écrivez le texte de l’e-mail.',
   'notifications.error.tooLong': 'Ce champ peut contenir {max} caractères.',
   'notifications.error.tag': '« {tag} » ne peut pas être utilisé dans un e-mail. Les conditions avec if, unless et else le peuvent.',
+  'notifications.error.range': 'Une liste de nombres, comme (1..10), ne peut pas être utilisée dans un e-mail.',
   'notifications.error.tagFilter': 'Un filtre ne peut pas être utilisé dans « {tag} ».',
   'notifications.error.filter': 'Le filtre « {filter} » ne peut pas être utilisé dans un e-mail.',
   'notifications.error.value': '« {value} » n’existe pas ici. La liste sur cette page montre ce que vous pouvez utiliser.',

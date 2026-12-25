@@ -3084,6 +3084,7 @@ export const EN: Catalogue = {
   'notifications.error.body.empty': 'Write what the email says.',
   'notifications.error.tooLong': 'This can have {max} characters.',
   'notifications.error.tag': '“{tag}” cannot be used in an email. Conditions with if, unless and else can.',
+  'notifications.error.range': 'A list of numbers, such as (1..10), cannot be used in an email.',
   'notifications.error.tagFilter': 'A filter cannot be used inside “{tag}”.',
   'notifications.error.filter': 'The filter “{filter}” cannot be used in an email.',
   'notifications.error.value': 'There is no “{value}” here. The list on this page shows what you can use.',
