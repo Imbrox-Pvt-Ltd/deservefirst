@@ -47,22 +47,35 @@ export async function confirmMfaEnrolment(
   }
 }
 
-export async function disableMfa(password: string): Promise<{ ok: boolean; error?: string }> {
+/** Changing two-step sign-in asks for both, in every session. */
+export interface BothFactors {
+  readonly password: string;
+  readonly code: string;
+  /** The code is one of the recovery codes. */
+  readonly useRecoveryCode: boolean;
+}
+
+export async function disableMfa({ password, code, useRecoveryCode }: BothFactors): Promise<{ ok: boolean; error?: string }> {
   try {
-    await apiFetch('/auth/mfa/disable', { method: 'POST', body: JSON.stringify({ password }) });
+    await apiFetch('/auth/mfa/disable', {
+      method: 'POST',
+      body: JSON.stringify({ password, code, useRecoveryCode }),
+    });
     return { ok: true };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : 'The request failed' };
   }
 }
 
-export async function regenerateRecoveryCodes(
-  password: string,
-): Promise<{ ok: boolean; recoveryCodes?: readonly string[]; error?: string }> {
+export async function regenerateRecoveryCodes({ password, code, useRecoveryCode }: BothFactors): Promise<{
+  ok: boolean;
+  recoveryCodes?: readonly string[];
+  error?: string;
+}> {
   try {
     const response = await apiFetch<{ recoveryCodes: string[] }>('/auth/mfa/recovery-codes', {
       method: 'POST',
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ password, code, useRecoveryCode }),
     });
     return { ok: true, recoveryCodes: response.data.recoveryCodes };
   } catch (error) {

@@ -36,6 +36,8 @@ export interface RefusedStore {
   /** Catalogue key, with its values. */
   readonly reason: string;
   readonly params?: Readonly<Record<string, string>>;
+  /** The rule is not the store's organization's but that of the partner this person came for. */
+  readonly byPartner?: boolean;
 }
 
 export interface SessionSummary {
