@@ -16,8 +16,8 @@ Start the API again after `migrate`, with the settings listed further down.
 admin in front of an old API opens, but its Home stays empty and parts of the
 lists are missing.
 
-**From the first release of 25 December 2026** to this version there is only one
-schema change, 0045: stop the API, `pnpm install`, `pnpm build`, `P migrate`, and
+**From the first release of 25 December 2026** to this version the
+schema changes are 0045 to 0051: stop the API, `pnpm install`, `pnpm build`, `P migrate`, and
 start both. Admin addresses that moved lead on to their new place.
 
 ## A database restored from a dump: look at its collation first
