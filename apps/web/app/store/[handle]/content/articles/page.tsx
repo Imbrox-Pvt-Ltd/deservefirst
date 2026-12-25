@@ -22,12 +22,13 @@ import { ownViews, viewActions } from '../../../../../lib/saved-views';
 import { listQueryFrom } from '../../../../../lib/stores';
 
 const COLUMNS = [
-  { field: 'image', label: 'cms.column.image', defaultVisible: true },
+  { field: 'image', label: 'cms.column.image', defaultVisible: true, unlabelled: true },
   { field: 'title', label: 'articles.column.title', defaultVisible: true, sortable: true },
   { field: 'status', label: 'articles.filters.status', defaultVisible: true },
   { field: 'authorName', label: 'cms.author.label', defaultVisible: true },
   { field: 'blogId', label: 'cms.blog.label', defaultVisible: true },
   { field: 'updatedAt', label: 'cms.column.updated', defaultVisible: true, sortable: true },
+  { field: 'publishedAt', label: 'articles.column.published', defaultVisible: true },
 ];
 
 const VIEWS: SavedView[] = [

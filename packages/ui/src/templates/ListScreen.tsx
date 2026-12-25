@@ -50,6 +50,8 @@ export interface ListColumn<T> {
   readonly title: string;
   readonly render: (row: T) => ReactNode;
   readonly sortable?: boolean;
+  /** Pictures need no word over them; it is still read out, and offered with the columns. */
+  readonly unlabelled?: boolean;
   /** This column names the row: it is what leads to it. The first one, unless another says so. */
   readonly names?: boolean;
   /** Takes the room the others leave. The naming column does, unless another says so. */
@@ -290,6 +292,7 @@ export function ListScreen<T extends { id: string }>({
             onSelectionChange={handleSelectionChange}
             headings={visibleColumns.map((column, at) => ({
               title: column.title,
+              unlabelled: column.unlabelled,
               grows: column.grows ?? at === growsAt,
               /**
                * Sort lives on the heading, and only when the column asked

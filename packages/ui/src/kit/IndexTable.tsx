@@ -31,6 +31,8 @@ import { Text } from './Text';
 
 export interface IndexTableHeading {
   readonly title: string;
+  /** The title is read out, not shown. */
+  readonly unlabelled?: boolean;
   /** Right-aligns the column. For money and counts, which read from the right. */
   readonly alignment?: 'start' | 'end';
   /**
@@ -253,6 +255,8 @@ export function IndexTable({
                           <Icon name={sorted === 'desc' ? 'arrow-down' : 'arrow-up'} size={12} />
                         ) : null}
                       </button>
+                    ) : heading.unlabelled ? (
+                      <span className="df-visually-hidden">{heading.title}</span>
                     ) : (
                       heading.title
                     )}

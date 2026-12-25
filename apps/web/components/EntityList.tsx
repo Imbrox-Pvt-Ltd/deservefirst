@@ -51,6 +51,8 @@ export interface DeclaredColumn {
   readonly field: string;
   readonly label: string;
   readonly defaultVisible: boolean;
+  /** What is in it says enough: the heading is only read out. */
+  readonly unlabelled?: boolean;
   /** Offers the heading as a sort. Only where the resource declares it sortable. */
   readonly sortable?: boolean;
   /** Takes the room the others leave, instead of the column that names the row. */
@@ -312,6 +314,7 @@ export function EntityList<T extends { id: string }>({
   const listColumns = useMemo<ListColumn<T>[]>(
     () =>
       columns.map((column) => ({
+        unlabelled: column.unlabelled,
         id: column.field,
         sortable: column.sortable,
         grows: column.grows,
