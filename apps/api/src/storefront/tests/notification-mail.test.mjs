@@ -106,14 +106,14 @@ test('a template has values, conditions and a few filters, and nothing else', as
     '{{ all_products }}': 'value',
     '{{ shop.name.constructor }}': 'value',
     '{{ shop["name"] }}': 'value',
-    '{% if shop.name %}open': 'syntax',
-    '{{ shop.name': 'syntax',
+    '{% if shop.name %}open': 'themes.problem.notClosed',
+    '{{ shop.name': 'themes.problem.notClosed',
     [`${'x'.repeat(BODY_MAX)}y`]: 'tooLong',
     ['{{ shop.name }}'.repeat(101)]: 'tooManyValues',
     '<p>{% if false %}x{% endif %}</p>': 'body.empty',
   };
   for (const [body, reason] of Object.entries(cases)) {
-    assert.equal(await reasonOf(render(body)), `notifications.error.${reason}`, body.slice(0, 60));
+    assert.equal(await reasonOf(render(body)), reason.includes('themes.') ? reason : `notifications.error.${reason}`, body.slice(0, 60));
   }
   const long = '{{ message.body }}'.repeat(100);
   assert.equal(await reasonOf(render(long, { values: { 'message.body': 'x'.repeat(5000) } })), 'notifications.error.rendersTooLong');

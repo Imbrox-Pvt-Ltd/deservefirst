@@ -335,6 +335,7 @@ export function SettingsRow({
   end,
   mark,
   icon,
+  control,
 }: {
   href?: string;
   onGo?(href: string): void;
@@ -346,6 +347,8 @@ export function SettingsRow({
   mark?: string;
   /** Or a glyph, for one of a fixed set of kinds. The line above it then starts under its name. */
   icon?: IconName;
+  /** Something to press at the end of a line that leads somewhere, a switch say. It stands beside the link, not in it. */
+  control?: ReactNode;
 }) {
   const inside = (
     <>
@@ -356,11 +359,12 @@ export function SettingsRow({
         {line ? <span className="df-setrow__line">{line}</span> : null}
       </span>
       {end || end === 0 ? <span className="df-setrow__end">{end}</span> : null}
+      {control ? <span className="df-setrow__gap" /> : null}
       {href || onPress ? <Icon name="chevron-right" size={16} /> : null}
     </>
   );
   return (
-    <li>
+    <li className={control ? 'df-setrow__host' : undefined}>
       {href ? (
         <a className={`df-setrow df-setrow--go${icon ? ' df-setrow--icon' : ''}`} {...appLink(href, onGo && (() => onGo(href)))}>
           {inside}
@@ -372,6 +376,7 @@ export function SettingsRow({
       ) : (
         <div className="df-setrow">{inside}</div>
       )}
+      {control ? <span className="df-setrow__control">{control}</span> : null}
     </li>
   );
 }

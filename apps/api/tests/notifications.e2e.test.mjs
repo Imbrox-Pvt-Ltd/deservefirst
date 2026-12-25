@@ -136,8 +136,8 @@ describe('notifications', { skip: !OWN_API_WANTED, concurrency: 1 }, () => {
 
   test('a template that is refused says why, and is not kept', async () => {
     for (const [body, reason] of [
-      ['{% for i in (1..9) %}{% endfor %}', 'tag'], ['{{ store.id }}', 'value'], ['{{ shop.name | json }}', 'filter'], ['{% if a %}', 'syntax'], ['', 'body.empty'], [7, 'body.empty'],
-    ]) await refused(owner('PUT', TEMPLATE, { subject: 'x', body, version: 2 }), 422, `notifications.error.${reason}`);
+      ['{% for i in (1..9) %}{% endfor %}', 'tag'], ['{{ store.id }}', 'value'], ['{{ shop.name | json }}', 'filter'], ['{% if a %}', 'themes.problem.notClosed'], ['', 'body.empty'], [7, 'body.empty'],
+    ]) await refused(owner('PUT', TEMPLATE, { subject: 'x', body, version: 2 }), 422, reason.includes('themes.') ? reason : `notifications.error.${reason}`);
     assert.equal((await ok(owner('GET', TEMPLATE))).changed, false);
     for (const name of ['nothing', 'constructor', '__proto__']) {
       await refused(owner('GET', `/storefront/notifications/${name}/template`), 404, 'notifications.error.unknown');

@@ -10,6 +10,7 @@
  * Layer: web/actions.
  */
 
+import { settingsPaths } from '@deservefirst/contracts';
 import { revalidatePath } from 'next/cache';
 
 import { apiFetch, refusal } from '../../lib/api';
@@ -30,7 +31,7 @@ export async function addWebhook(
       method: 'POST',
       body: JSON.stringify(input),
     });
-    revalidatePath(`/store/${handle}/settings/notifications`);
+    revalidatePath(settingsPaths.webhooks(handle));
     return { ok: true, data };
   } catch (error) {
     return { ok: false, error: refusal(error).message };

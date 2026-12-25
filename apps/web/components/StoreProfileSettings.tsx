@@ -245,6 +245,33 @@ export function StoreContactDetails({ handle, profile, canManage }: {
   );
 }
 
+/** Where the store is written to: the first thing on the page of its emails. */
+export function StoreEmail({ handle, profile, canManage }: {
+  readonly handle: string;
+  readonly profile: StoreProfileDto;
+  readonly canManage: boolean;
+}) {
+  const t = useTranslate();
+  const form = useProfileForm(handle, profile, canManage);
+  return (
+    <>
+      <ProfileSaveBar form={form} />
+      {form.problem}
+      {canManage ? null : <Banner tone="info">{t('settings.general.readOnly')}</Banner>}
+      <form
+        id={FORM}
+        noValidate
+        style={{ display: 'grid', gap: 'inherit' }}
+        onSubmit={(event) => { event.preventDefault(); form.save(); }}
+      >
+        <SettingsCard title={t('notifications.email')} description={t('notifications.email.help')}>
+          <TextField label={t('settings.general.email')} labelHidden type="email" autoComplete="off" helpText={t('notifications.email.empty')} {...form.field('contactEmail')} />
+        </SettingsCard>
+      </form>
+    </>
+  );
+}
+
 function AddressDialog({ handle, profile, canManage, onSaved, onClose }: {
   readonly handle: string;
   readonly profile: StoreProfileDto;

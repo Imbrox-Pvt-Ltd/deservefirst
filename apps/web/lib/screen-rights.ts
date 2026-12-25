@@ -74,6 +74,7 @@ export const SCREENS = {
   '/store/:handle/themes/:id/editor': right('store.themes.read'),
   '/store/:handle/online_store/preferences': right('store.preferences.manage'),
   '/store/:handle/redirects': right('store.redirects.manage'),
+  '/store/:handle/email_templates/:name/edit': right('store.settings.read'),
   '/store/:handle/messages': right('store.messages.read'),
   '/store/:handle/messages/:id': right('store.messages.read'),
 

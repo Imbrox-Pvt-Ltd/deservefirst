@@ -63,13 +63,10 @@ export interface RenderedNotification {
   readonly removed: readonly string[];
 }
 
-const failed = (field: TemplateField, detail: string): NotificationRefused =>
-  new NotificationRefused('notifications.error.syntax', field, { detail });
-
 function checked(field: TemplateField, source: string, known: readonly string[]): void {
   assertTemplateAllowed(field, source, known, engine.analyse(field, source));
   const [problem] = engine.problemsIn(field, source, () => false);
-  if (problem) throw failed(field, `${problem.reason}${problem.line === null ? '' : ` (${problem.line})`}`);
+  if (problem) throw new NotificationRefused(problem.key, field, problem.params);
 }
 
 /** Refuses with a `NotificationRefused` that says which field and why. */

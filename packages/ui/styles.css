@@ -5069,6 +5069,26 @@ button.df-setrow { box-sizing: border-box; width: 100%; border-inline: 0; border
 .df-permissions__group:last-child details:not([open]) > summary { border-end-start-radius: 19px; border-end-end-radius: 19px; }
 .df-setrow--go:hover { background: var(--df-surface-secondary); }
 .df-setrow--go:focus-visible { outline: 2px solid var(--df-focus-ring); outline-offset: -2px; }
+/* Laid over the room the link leaves for it, before the chevron. */
+.df-setrow__host { position: relative; }
+.df-setrow__gap { flex: 0 0 32px; }
+.df-setrow__control { position: absolute; inset-block: 0; inset-inline-end: 44px; display: flex; align-items: center; pointer-events: none; }
+.df-setrow__control > * { pointer-events: auto; }
+.df-switch { position: relative; flex: 0 0 32px; width: 32px; height: 18px; padding: 0; border: 0; border-radius: 9px; background: var(--df-text-secondary); cursor: pointer; }
+.df-switch::before { content: ''; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--df-surface); transition: inset-inline-start 0.1s; }
+/* The room a finger needs. */
+.df-switch::after { content: ''; position: absolute; inset: -13px -6px; }
+.df-switch[aria-checked='true'] { background: var(--df-text); }
+.df-switch[aria-checked='true']::before { inset-inline-start: 17px; }
+.df-switch:disabled { opacity: 0.5; cursor: default; }
+.df-switch:focus-visible { outline: 2px solid var(--df-focus-ring); outline-offset: 2px; }
+/* The email as it is sent, and what may be put in one. */
+.df-emailpreview { display: block; box-sizing: border-box; width: 100%; height: 480px; border: 1px solid var(--df-border); border-radius: 12px; background: #fff; }
+.df-emailvalues { display: grid; gap: 12px; margin: 0; font-size: 13px; line-height: 20px; }
+.df-emailvalues > div { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 2px 16px; }
+.df-emailvalues dd { margin: 0; color: var(--df-text-secondary); }
+.df-emailvalues code { font-family: var(--df-font-mono); font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .df-emailvalues > div { grid-template-columns: minmax(0, 1fr); } }
 /* The permission tree of a role. */
 .df-permissions { margin: 0 -16px -16px; }
 .df-permissions__group { position: relative; border-block-start: 1px solid var(--df-border); }

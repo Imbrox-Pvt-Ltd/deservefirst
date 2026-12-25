@@ -199,7 +199,7 @@ function Shell({
       // Its root: a phone shows the list of sections there, a wide screen the first one beside it.
       settingsPath={settingsEntry(handle, permissions, availableModuleIds(access)) ? settingsPaths.root(handle) : undefined}
       withColumn={!missing && pathname === storePaths.files(handle)}
-      settingsSelected={pathname.startsWith(settingsPaths.root(handle))}
+      settingsSelected={pathname.startsWith(settingsPaths.root(handle)) || pathname.startsWith(`${storePaths.root(handle)}/email_templates/`)}
       person={person ? { ...person, path: '/account' } : undefined}
       createOptions={createOptions}
       pathname={pathname}
