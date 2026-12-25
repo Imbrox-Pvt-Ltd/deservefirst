@@ -12,6 +12,7 @@ import { reached } from './database-unavailable';
 import { withoutValues } from './failed-statement';
 import { againWhenUndone } from './lost-lock';
 import { explained, mysqlSecurity } from './mysql-address';
+import { goesToThePool } from './second-connection';
 
 /** One connection, checked out of the pool for the length of a transaction. */
 export interface MysqlConnection {
@@ -73,6 +74,7 @@ export class MysqlExecutor implements GuardableExecutor {
    * failing.
    */
   async begin(): Promise<TransactionalExecutor> {
+    goesToThePool('BEGIN');
     const connection = await reached(this.options.pool.getConnection());
     try {
       await reached(connection.beginTransaction());
@@ -117,6 +119,7 @@ export class MysqlExecutor implements GuardableExecutor {
    * the loser expected to see.
    */
   async execute(sql: string, parameters: readonly unknown[] = []): Promise<WriteResult> {
+    goesToThePool(sql);
     // One statement on its own is a whole unit, so it may be sent again.
     const [result] = await againWhenUndone(() => reached(this.options.pool.query(sql, parameters)));
     const header = result as { affectedRows?: number } | undefined;
@@ -127,6 +130,7 @@ export class MysqlExecutor implements GuardableExecutor {
     sql: string,
     parameters: readonly unknown[] = [],
   ): Promise<T[]> {
+    goesToThePool(sql);
     const startedAt = Date.now();
     const [rows] = await againWhenUndone(() => reached(this.options.pool.query(sql, parameters)));
     const result = Array.isArray(rows) ? (rows as T[]) : [];
@@ -143,6 +147,11 @@ export class MysqlExecutor implements GuardableExecutor {
 
 /** The most the thread that answers requests keeps open. */
 export const API_CONNECTIONS = 10;
+/**
+ * How long a request waits for a row before it is answered "try again". A request
+ * that waits has a connection in its hand, which others are waiting for.
+ */
+export const API_LOCK_WAIT_SECONDS = 5;
 /** And each thread that makes pages: it makes one at a time. */
 export const RENDER_THREAD_CONNECTIONS = 3;
 /** Every thread also looks up where a store's data is, one short read at a time. */
@@ -157,7 +166,12 @@ export const mostConnections = (renderThreads: number): number =>
  * compiler emits positional `?` and mixing the two silently changes how
  * parameters bind. How the connection is protected is in `mysql-address.ts`.
  */
-export async function createMysqlPool(url: string, connections = API_CONNECTIONS): Promise<MysqlPool> {
+export async function createMysqlPool(
+  url: string,
+  connections = API_CONNECTIONS,
+  /** The longest a statement waits for a row somebody else holds. The server's own 50 by default. */
+  lockWaitSeconds?: number,
+): Promise<MysqlPool> {
   // Imported lazily so the Postgres path never pays for the MySQL driver.
   const mysql = (await import('mysql2/promise')) as unknown as {
     createPool(config: Record<string, unknown>): MysqlPool;
@@ -200,6 +214,7 @@ export async function createMysqlPool(url: string, connections = API_CONNECTIONS
    */
   pool.on('connection', (connection) => {
     connection.query("SET time_zone = '+00:00'");
+    if (lockWaitSeconds) connection.query(`SET innodb_lock_wait_timeout = ${Math.trunc(lockWaitSeconds)}`);
   });
 
   // Here, so that the API and every command say it the same way.

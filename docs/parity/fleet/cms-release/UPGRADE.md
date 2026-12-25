@@ -17,7 +17,7 @@ admin in front of an old API opens, but its Home stays empty and parts of the
 lists are missing.
 
 **From the first release of 25 December 2026** to this version the
-schema changes are 0045 to 0053: stop the API, `pnpm install`, `pnpm build`, `P migrate`, and
+schema changes are 0045 to 0054: stop the API, `pnpm install`, `pnpm build`, `P migrate`, and
 start both. Admin addresses that moved lead on to their new place.
 
 ## A database restored from a dump: look at its collation first
@@ -54,8 +54,8 @@ It already has everything in 0001 and 0002. Record those two, then migrate:
 ```
 P migrate:mark 0001
 P migrate:mark 0002
-P migrate            # applies 0003 to 0053; some numbers in between do not exist
-P migrate:status     # forty-eight applied, none changed or missing
+P migrate            # applies 0003 to 0054; some numbers in between do not exist
+P migrate:status     # forty-nine applied, none changed or missing
 ```
 
 Without the two marks, `migrate` stops at 0001 with "Duplicate key name" and
@@ -99,6 +99,13 @@ whose own account is not confirmed. Every message is under Messages as before.
 At most ten of these emails go out in a burst, then one every six minutes, for
 each store and for each address; a notice once an hour stands for the rest. 0049 adds the consent banner and
 custom pixels, both off.
+
+**Changing two-step sign-in asks for a code as well as the password.** So do new
+recovery codes. Somebody who is still logged in and has neither the phone nor a
+recovery code can no longer turn it off with the password alone: tell people
+before the upgrade, while it still works. 0054 adds which organizations have
+logged a session out. "Log out of all devices" now also counts for a session that
+is in another company's store at that moment.
 
 **Partners can work in a client's store again.** 0051 adds who confirmed an
 access. One given before it opens nothing until the store approves it again, in
@@ -341,7 +348,7 @@ To go back to reporting, set `DF_CSP_ENFORCE=false` and restart the API.
 ## A new install
 
 ```
-P migrate            # applies 0001 to 0053 on an empty database
+P migrate            # applies 0001 to 0054 on an empty database
 ```
 
 For a whole server, from nginx to backups, follow [LAUNCH.md](../../../LAUNCH.md).

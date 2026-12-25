@@ -24,6 +24,7 @@ import type { ResourceDefinition } from '@deservefirst/contracts';
 
 import type { SqlDialect } from '../list-engine/dialect';
 import { inTogether } from '../database/joined-work';
+import { holdingConnection } from '../database/second-connection';
 import { againWhenUndone } from '../database/lost-lock';
 import { getRequestContext } from '../tenant-context';
 
@@ -277,7 +278,7 @@ export class Query {
         organizationId: this.organizationId,
       });
       try {
-        return { session, result: await body(scoped) };
+        return { session, result: await holdingConnection(() => body(scoped)) };
       } catch (error) {
         await session.rollback();
         throw error;

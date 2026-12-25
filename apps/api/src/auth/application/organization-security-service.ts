@@ -24,9 +24,10 @@ import {
   refusalFor,
   requireReason,
   RuleFieldError,
+  versionFrom,
   type Arrival,
   type NetworkPolicy,
-  type OrganizationRefusedError,
+  OrganizationRefusedError,
   type OrganizationRules,
   type PolicyDraft,
   type SecondStep,
@@ -58,6 +59,8 @@ export interface ActivityPage {
 
 /** The rules of one organization, held while they are changed. */
 export interface RulesChange {
+  /** Read here, not beside it: whoever waits for the organization has one connection, not two. */
+  holdsEverywhere(userId: string, permission: string): Promise<boolean>;
   rules(): Promise<OrganizationRules>;
   policies(): Promise<readonly NetworkPolicy[]>;
   requireSecureSignIn(required: boolean): Promise<void>;
@@ -124,7 +127,25 @@ export class OrganizationSecurityService {
   // --- whoever arrives -------------------------------------------------------
 
   async refusal(organizationId: string, arrival: Arrival): Promise<OrganizationRefusedError | null> {
+    if (arrival.as === 'person' && arrival.signedOutOf.includes(organizationId)) {
+      return new OrganizationRefusedError('access.denied.signedOut');
+    }
     return refusalFor(await this.ports.records.rules(organizationId), arrival);
+  }
+
+  /**
+   * Where a session is: the store's rules, and for somebody a partner sends the
+   * partner's own as well. `byPartner` says whose rule it was.
+   */
+  async refusalInStore(
+    of: { readonly organizationId: string; readonly partnerId: string | null },
+    arrival: Arrival,
+  ): Promise<{ readonly error: OrganizationRefusedError; readonly byPartner: boolean } | null> {
+    const error = await this.refusal(of.organizationId, arrival);
+    if (error) return { error, byPartner: false };
+    const home = of.partnerId ? await this.ports.records.organizationOf({ partnerId: of.partnerId }) : null;
+    const theirs = home && home !== of.organizationId ? await this.refusal(home, arrival) : null;
+    return theirs && { error: theirs, byPartner: true };
   }
 
   /** An app's token names a store or, for a build server, a partner. */
@@ -213,9 +234,10 @@ export class OrganizationSecurityService {
     body: Readonly<Record<string, unknown>>,
   ): Promise<{ id: string; name: string }> {
     const policy = this.draft(body);
+    const version = versionFrom(body.version);
     await this.change(actor, async (change) => {
       if (!(await change.policies()).some((entry) => entry.id === id)) throw noSuchPolicy();
-      if (!(await change.update(id, policy, Number(body.version)))) {
+      if (!(await change.update(id, policy, version))) {
         throw Object.assign(new Error('Somebody else changed this policy.'), {
           status: 409, code: 'conflict', reason: 'network.error.changed',
         });
@@ -246,7 +268,7 @@ export class OrganizationSecurityService {
 
   private async change<T>(actor: SecurityActor, body: (change: RulesChange) => Promise<T>): Promise<T> {
     return this.ports.records.change(actor.organizationId, async (change) => {
-      await this.assertManages(actor);
+      if (!(await change.holdsEverywhere(actor.userId, MANAGES_SECURITY))) throw doesNotManage();
       const result = await body(change);
       // Judged as they now are. Removing one of two can shut its author out as well.
       if (!addressAllowed((await change.rules()).policies, 'people', actor.address)) {
@@ -267,9 +289,7 @@ export class OrganizationSecurityService {
 
   /** In the whole organization. A role in one store must not decide for the others. */
   private async assertManages(actor: SecurityActor): Promise<void> {
-    if (!(await this.manages(actor))) {
-      throw new PlatformRuleError('access.denied.permissionMissing', { permission: MANAGES_SECURITY });
-    }
+    if (!(await this.manages(actor))) throw doesNotManage();
   }
 
   private tell(actor: SecurityActor, action: string, metadata: Record<string, unknown>): Promise<void> {
@@ -320,6 +340,9 @@ export class OrganizationSecurityService {
     return { lifted: true };
   }
 }
+
+const doesNotManage = () =>
+  new PlatformRuleError('access.denied.permissionMissing', { permission: MANAGES_SECURITY });
 
 const noSuchPolicy = () =>
   Object.assign(new Error('No such policy.'), { status: 404, code: 'not_found', reason: 'network.error.gone' });

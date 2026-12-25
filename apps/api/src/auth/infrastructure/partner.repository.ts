@@ -530,9 +530,9 @@ export class SqlPartnerRepository {
   }
 
   /** Of these partners, the ones this person has a seat at, or was invited to. */
-  async seatsAmong(userId: UserId, partnerIds: readonly string[], allowed?: Allowed): Promise<ReadonlySet<string>> {
+  async seatsAmong(userId: UserId, partnerIds: readonly string[], within?: { readonly tx: Query }): Promise<ReadonlySet<string>> {
     if (partnerIds.length === 0) return new Set();
-    const rows = await (allowed?.tx ?? this.query)
+    const rows = await (within?.tx ?? this.query)
       .table<{ partner_id: string }>('partner_staff', { scope: 'none' })
       .select('partner_id')
       .where('user_id', userId).whereIn('partner_id', [...partnerIds])

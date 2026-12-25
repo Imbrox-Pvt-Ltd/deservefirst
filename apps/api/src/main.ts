@@ -83,7 +83,8 @@ import {
   AuthController, activityOf, deviceLabelFor, isPersonal, organizationRecoveryRoute, organizationSecurityRoutes,
   platformTenancyRoutes, securityActor, signupPolicyRoutes,
 } from './auth/api';
-import type { OrganizationRefusedError, SecondStep } from './auth/domain';
+import type { Arrival, OrganizationRefusedError } from './auth/domain';
+import type { SessionIdentity } from './auth/infrastructure';
 import { createSignInMethodRegistry } from './auth/config/sign-in-methods';
 import { partnerPermissionsFor, reasonFor, sentenceFor } from './auth/domain';
 import { FINISH_MS, endsWithin, gracefulStop } from './core/graceful-stop';
@@ -461,11 +462,17 @@ async function start(): Promise<void> {
   type Arriving = { headers: Record<string, unknown>; id: string; ip?: string };
   /** What was found out about a request beside its context. */
   interface Known {
-    readonly secondStep: SecondStep;
+    /** How the session came in, for the rules of any organization it asks about. */
+    readonly arrival: Extract<Arrival, { readonly as: 'person' }>;
     /** The session's store has a rule this request does not meet: it is in no store and holds no right of one. */
-    readonly refused: { readonly error: OrganizationRefusedError; readonly storeId: string | null } | null;
+    readonly refused: { readonly error: OrganizationRefusedError; readonly storeId: string | null; readonly byPartner: boolean } | null;
   }
   const known = new WeakMap<object, Known>();
+  const arrivalOf = (identity: SessionIdentity, address: string | null) =>
+    ({ as: 'person', address, secondStep: identity.secondStep, signedOutOf: identity.signedOutOf }) as const;
+  /** By the store it is in, and for a partner's people by the partner's organization too. */
+  const refusedIn = async ({ organizationId, partnerId }: SessionIdentity, arrival: Arrival) =>
+    organizationId ? platform.organizationSecurity.refusalInStore({ organizationId, partnerId }, arrival) : null;
 
   /**
    * The context, or the refusal of the organization whose store is open.
@@ -628,13 +635,10 @@ async function start(): Promise<void> {
       throw new OtherStoreError(opened);
     }
 
-    const error = identity.organizationId
-      ? await platform.organizationSecurity.refusal(identity.organizationId, {
-          as: 'person', address, secondStep: identity.secondStep,
-        })
-      : null;
-    known.set(request, { secondStep: identity.secondStep, refused: error && { error, storeId: identity.storeId } });
-    if (error) {
+    const arrival = arrivalOf(identity, address);
+    const refused = await refusedIn(identity, arrival);
+    known.set(request, { arrival, refused: refused && { ...refused, storeId: identity.storeId } });
+    if (refused) {
       return withCredential({
         ...base, userId: identity.userId, organizationId: null, storeId: null, roleKeys: [],
         // An operator is still one: that is who lets an organization back in.
@@ -1153,11 +1157,12 @@ async function start(): Promise<void> {
   };
 
   /** Somebody came into an organization, which its activity says. */
-  const entered = async (request: FastifyRequest, organizationId: string, actorId: string, secondStep: SecondStep) => {
+  const entered = async (request: FastifyRequest, identity: SessionIdentity | null) => {
+    if (!identity?.organizationId) return;
     const address = request.ip ?? null;
-    const refused = await platform.organizationSecurity.refusal(organizationId, { as: 'person', address, secondStep });
+    const refused = await refusedIn(identity, arrivalOf(identity, address));
     await platform.organizationSecurity.record({
-      organizationId, actorId, action: refused ? 'refused' : 'signedIn', subject: null, address,
+      organizationId: identity.organizationId, actorId: identity.userId, action: refused ? 'refused' : 'signedIn', subject: null, address,
       device: deviceLabelFor(request.headers['user-agent'] ?? null),
     });
   };
@@ -1262,7 +1267,7 @@ async function start(): Promise<void> {
     }
 
     if (outcome.session?.organizationId) {
-      await entered(request, outcome.session.organizationId, outcome.session.userId, outcome.session.secondStep ? 'proved' : 'off');
+      await entered(request, await platform.resolveSession(outcome.session.id));
     }
 
     return success(
@@ -1582,12 +1587,18 @@ async function start(): Promise<void> {
         locales: ADMIN_LOCALES,
         timeZone: user.timeZone,
         // Others with access wait for this person's word: see `AccessReviewService`.
-        accessToReview: await platform.accessReview.isWaiting(user.id),
+        accessToReview: await platform.accessReview.isWaiting(user.id, organizationRefuses(request)),
         accessPaused: await platform.accessReview.pausedFor(user.id),
       },
       { requestId: context.requestId },
     );
   });
+
+  /** These two routes are the person's own and span organizations, so each is asked about its own part. */
+  const organizationRefuses = (request: FastifyRequest) => async (organizationId: string) => {
+    const arrival = known.get(request)?.arrival;
+    return arrival ? platform.organizationSecurity.refusal(organizationId, arrival) : null;
+  };
 
   /**
    * Who and what else could reach the stores of somebody who kept an account
@@ -1597,7 +1608,7 @@ async function start(): Promise<void> {
   app.get(`/${API_VERSION}/auth/access-review`, async (request, reply) => {
     const context = await requireUser(request, reply);
     if (!context) return reply;
-    return success(await platform.accessReview.list(context.userId as string), {
+    return success(await platform.accessReview.list(context.userId as string, organizationRefuses(request)), {
       requestId: context.requestId,
     });
   });
@@ -1612,6 +1623,7 @@ async function start(): Promise<void> {
         Array.isArray(body.ids) ? body.ids.map(String) : [],
         // Only a plain yes opens anything.
         body.allow === true,
+        organizationRefuses(request),
       ),
     );
     return success(decided, { requestId: context.requestId });
@@ -1635,7 +1647,7 @@ async function start(): Promise<void> {
 
   const refusedStore = (request: FastifyRequest) => {
     const refused = known.get(request)?.refused;
-    return refused ? { storeId: refused.storeId, reason: refused.error.reason, params: refused.error.params } : null;
+    return refused ? { storeId: refused.storeId, reason: refused.error.reason, params: refused.error.params, byPartner: refused.byPartner } : null;
   };
 
   /** Who am I, and which stores may I open. */
@@ -1708,9 +1720,7 @@ async function start(): Promise<void> {
     const body = request.body as Record<string, unknown>;
     await auth.switchStore(sessionId, String(body.storeId ?? '') as StoreId);
     const now = await platform.resolveSession(sessionId);
-    if (now?.organizationId && now.organizationId !== context.organizationId) {
-      await entered(request, now.organizationId, now.userId, now.secondStep);
-    }
+    if (now?.organizationId !== context.organizationId) await entered(request, now);
     return success({ storeId: body.storeId }, { requestId: context.requestId });
   });
 
@@ -1838,9 +1848,7 @@ async function start(): Promise<void> {
 
   /** A partner's stores and apps belong to its organization, whichever store the session is in. */
   const admitToPartner = (request: FastifyRequest, partnerId: string): Promise<void> =>
-    platform.organizationSecurity.admitToPartner(partnerId, {
-      as: 'person', address: request.ip ?? null, secondStep: known.get(request)?.secondStep ?? 'off',
-    });
+    platform.organizationSecurity.admitToPartner(partnerId, known.get(request)!.arrival);
 
   /** Who asked, for the activity of their organization. Written once it is done. */
   const actors = new WeakMap<object, { readonly organizationId: string; readonly userId: string }>();
@@ -1902,6 +1910,14 @@ async function start(): Promise<void> {
     return success(result, { requestId: context.requestId });
   });
 
+  const bothFactors = (body: Record<string, unknown>) => ({
+    password: typeof body.password === 'string' ? body.password : '',
+    given: {
+      kind: body.useRecoveryCode === true ? ('recovery' as const) : ('authenticator' as const),
+      code: typeof body.code === 'string' ? body.code : '',
+    },
+  });
+
   /** Asks a signed-in person's password. An unlocked computer is no place to guess it. */
   const passwordAgainBucket = (userId: string) => `auth:password-again:${userId}`;
   const withPasswordAgain = async <T>(userId: string, work: () => Promise<T>): Promise<T> => {
@@ -1919,7 +1935,7 @@ async function start(): Promise<void> {
 
     const userId = context.userId as UserId;
     await withPasswordAgain(userId, () =>
-      actingAs(context, () => platform.mfa.disable(userId, String(body.password ?? ''))),
+      actingAs(context, () => platform.mfa.disable(userId, bothFactors(body))),
     );
     return success({ enabled: false }, { requestId: context.requestId });
   });
@@ -1931,7 +1947,7 @@ async function start(): Promise<void> {
 
     const userId = context.userId as UserId;
     const result = await withPasswordAgain(userId, () =>
-      actingAs(context, () => platform.mfa.regenerateRecoveryCodes(userId, String(body.password ?? ''))),
+      actingAs(context, () => platform.mfa.regenerateRecoveryCodes(userId, bothFactors(body))),
     );
     return success(result, { requestId: context.requestId });
   });
@@ -3010,7 +3026,7 @@ async function start(): Promise<void> {
             actor: securityActor(
               context as RequestContext & { organizationId: OrganizationId; userId: UserId },
               request.ip ?? null,
-              known.get(request)?.secondStep ?? 'off',
+              known.get(request)?.arrival.secondStep ?? 'off',
             ),
             params: (request.params ?? {}) as Record<string, string>,
             body: (request.body ?? {}) as Record<string, unknown>,

@@ -18,22 +18,17 @@ import type { OrganizationId, StoreId, UserId } from '@deservefirst/contracts';
 
 import type { QueryExecutor } from '../../core/list-engine';
 import type { SqlDialect } from '../../core/list-engine/dialect';
-import { add, col, compare, now, type Query, type Valued } from '../../core/query';
+import { add, col, compare, now, type Query } from '../../core/query';
 import type {
   LoginFlowRepository,
   SecondFactorCode,
   SecondFactorOutcome,
   SessionRepository,
 } from '../application';
-import { parseJsonArray } from './identity.repository';
-import { wrongCodesColumns, wrongCodesOf } from './wrong-codes';
+import { parseJsonArray } from './json-array';
+import { weigh, type TwoStepRow } from './second-factor';
 import {
-  afterRightCode,
-  afterWrongCode,
-  codesPausedUntil,
   MAX_LOGIN_ATTEMPTS,
-  redeemRecoveryCode,
-  totpStepOf,
   type LoginFlow,
   type Session,
 } from '../domain';
@@ -52,6 +47,7 @@ interface SessionRow extends Record<string, unknown> {
   expires_at: Date | string;
   revoked_at: Date | string | null;
   second_step: number | boolean | null;
+  signed_out_of: unknown;
 }
 
 const date = (value: Date | string | null): Date | null => (value ? new Date(value) : null);
@@ -94,6 +90,7 @@ export class SqlSessionRepository implements SessionRepository {
       expiresAt: date(row.expires_at)!,
       revokedAt: date(row.revoked_at),
       secondStep: Boolean(Number(row.second_step ?? 0)),
+      signedOutOf: parseJsonArray(row.signed_out_of),
     };
   }
 
@@ -352,7 +349,7 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
         const row = await person().first();
         if (!flow || row?.status !== 'active') return { outcome: 'moved' };
 
-        const change = given.kind === 'recovery' ? recoveryCode(row, given.code) : authenticatorCode(row, given.code, at);
+        const change = weigh(row, given, at);
         if (change.outcome === 'paused') return change;
         if (change.write) await person().update(change.write);
         if (change.outcome !== 'passed') {
@@ -396,42 +393,3 @@ export class SqlLoginFlowRepository implements LoginFlowRepository {
 }
 
 class FlowMovedError extends Error {}
-
-interface TwoStepRow extends Record<string, unknown> {
-  status: string;
-  mfa_secret: string | null;
-  mfa_last_step: number | string | null;
-  recovery_code_hashes: unknown;
-}
-
-/** What a code comes to, and what is written on the person's row for it. */
-type Weighed = SecondFactorOutcome & { readonly write?: Readonly<Record<string, Valued>> };
-
-function authenticatorCode(row: TwoStepRow, code: string, at: Date): Weighed {
-  const before = wrongCodesOf(row);
-  // Before the code is looked at, so a right one and a wrong one are answered alike.
-  const until = codesPausedUntil(before, at);
-  if (until) return { outcome: 'paused', until };
-
-  const step = row.mfa_secret ? totpStepOf(row.mfa_secret, code, at.getTime()) : null;
-  const used = step !== null && row.mfa_last_step !== null && step <= Number(row.mfa_last_step);
-  if (step === null || used) {
-    const wrong = afterWrongCode(before, at);
-    return { outcome: used ? 'used' : 'wrong', wrongCodes: wrong.count, write: wrongCodesColumns(wrong) };
-  }
-  return {
-    outcome: 'passed',
-    recoveryCodesLeft: null,
-    write: { mfa_last_step: step, ...wrongCodesColumns(afterRightCode(before, at)) },
-  };
-}
-
-function recoveryCode(row: TwoStepRow, code: string): Weighed {
-  const { redeemed, remaining } = redeemRecoveryCode(code, parseJsonArray(row.recovery_code_hashes));
-  if (!redeemed) return { outcome: 'wrong', wrongCodes: null };
-  return {
-    outcome: 'passed',
-    recoveryCodesLeft: remaining.length,
-    write: { recovery_code_hashes: JSON.stringify(remaining) },
-  };
-}

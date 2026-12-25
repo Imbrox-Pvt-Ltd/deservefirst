@@ -15,7 +15,7 @@ import type { ActivityPage, OrganizationSecurityRecords, RulesChange, SecuritySt
 import { fullName } from '@deservefirst/contracts';
 import type { NetworkPolicy, OrganizationRules, PolicyAudience, PolicyDraft } from '../domain';
 import { heldRoles } from './held-roles';
-import { parseJsonArray } from './identity.repository';
+import { parseJsonArray } from './json-array';
 
 type Row = Record<string, unknown>;
 
@@ -83,8 +83,13 @@ export class SqlOrganizationSecurity implements OrganizationSecurityRecords {
   }
 
   /** Granted in the whole organization, and with a seat in it. A role in one store reaches no further. */
-  async holdsEverywhere(userId: string, organizationId: string, permission: string): Promise<boolean> {
-    const roles = await heldRoles(this.query, organizationId, userId);
+  async holdsEverywhere(
+    userId: string,
+    organizationId: string,
+    permission: string,
+    query: Query = this.query,
+  ): Promise<boolean> {
+    const roles = await heldRoles(query, organizationId, userId);
     return roles.some(({ storeId, permissions }) => storeId === null && permissions.includes(permission));
   }
 
@@ -101,6 +106,7 @@ export class SqlOrganizationSecurity implements OrganizationSecurityRecords {
   private changing({ tx }: Allowed, organizationId: string): RulesChange {
     const ours = () => this.from('network_policies', tx).where('organization_id', organizationId);
     return {
+      holdsEverywhere: (userId, permission) => this.holdsEverywhere(userId, organizationId, permission, tx),
       rules: () => this.rules(organizationId, tx),
       policies: () => this.policies(organizationId, tx),
       requireSecureSignIn: async (required) => {

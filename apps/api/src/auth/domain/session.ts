@@ -30,6 +30,8 @@ export interface Session {
   readonly revokedAt: Date | null;
   /** Whether a second step was given in this very session, at sign-in or when it was set up. */
   readonly secondStep?: boolean;
+  /** Organizations that signed this person out while the session was elsewhere. It opens none of their stores. */
+  readonly signedOutOf?: readonly string[];
 }
 
 export interface AccessTokenClaims {

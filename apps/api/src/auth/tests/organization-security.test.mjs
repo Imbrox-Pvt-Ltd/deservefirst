@@ -15,7 +15,7 @@ import {
 
 const policy = (addresses, appliesTo = 'everyone', enabled = true) => ({ addresses, appliesTo, enabled });
 const rules = (requireSecureSignIn, ...policies) => ({ requireSecureSignIn, policies });
-const person = (secondStep, address = '10.0.0.1') => ({ as: 'person', address, secondStep });
+const person = (secondStep, address = '10.0.0.1') => ({ as: 'person', address, secondStep, signedOutOf: [] });
 const reason = (...input) => refusalFor(...input)?.reason ?? null;
 
 describe('an address', () => {
@@ -94,13 +94,18 @@ function setUp({ holds = true, addressesKnown = true, policies = [] } = {}) {
     organizationOf: async ({ storeId }) => (storeId === 'gone' ? null : 'org'),
     rules: async () => ({ requireSecureSignIn: state.required, policies: state.policies }),
     policies: async () => state.policies,
-    holdsEverywhere: async () => holds,
+    holdsEverywhere: async () => {
+      assert.ok(!state.held, 'asked beside the transaction that holds the organization');
+      return holds;
+    },
     withSecondStep: async () => false,
     record: async () => {},
     change: async (_, body) => {
       const before = structuredClone({ required: state.required, policies: state.policies });
+      state.held = true;
       try {
         return await body({
+          holdsEverywhere: async () => holds,
           rules: () => records.rules(),
           policies: () => records.policies(),
           requireSecureSignIn: async (required) => void (state.required = required),
@@ -118,6 +123,8 @@ function setUp({ holds = true, addressesKnown = true, policies = [] } = {}) {
       } catch (error) {
         Object.assign(state, before);
         throw error;
+      } finally {
+        state.held = false;
       }
     },
     lift: async (_, write) => {
@@ -181,6 +188,9 @@ describe('changing the rules', () => {
   test('what somebody else changed meanwhile is not written over', async () => {
     const { service } = setUp({ policies: [policy(['10.0.0.1'])] });
     await refused(service.changePolicy(actor(), 'p0', { ...draft(['10.0.0.1']), version: 0 }), 'network.error.changed');
+    for (const version of [undefined, null, 'x', '1', {}, 1.5, -1, NaN]) {
+      await refused(service.changePolicy(actor(), 'p0', { ...draft(['10.0.0.1']), version }), 'network.error.version');
+    }
     await refused(service.changePolicy(actor(), 'nope', { ...draft(['10.0.0.1']), version: 1 }), 'network.error.gone');
   });
 

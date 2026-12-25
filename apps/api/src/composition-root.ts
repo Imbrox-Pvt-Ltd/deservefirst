@@ -167,6 +167,7 @@ import {
   DashboardService,
   composeApiRoutes,
   API_CONNECTIONS,
+  API_LOCK_WAIT_SECONDS,
   createMysqlPool,
   RENDER_THREAD_CONNECTIONS,
   joinable,
@@ -213,7 +214,7 @@ import { AccessReviewService } from './auth/application/access-review-service';
 import { SqlAccessReview } from './auth/infrastructure/access-review.repository';
 import { SqlAddressProof } from './auth/infrastructure/address-proof.repository';
 import { SqlDeviceRecords } from './auth/infrastructure/device.repository';
-import { endSessionsIn, endSessionsOf } from './auth/infrastructure/end-sessions';
+import { endSessionsIn, signOutOfOrganization, endSessionsOf } from './auth/infrastructure/end-sessions';
 import { SqlStaffAccessRepository } from './auth/infrastructure/staff-access.repository';
 import { PartnerService } from './auth/application/partner-service';
 import { nameAuthor } from './modules/content/infrastructure/sql-author-names';
@@ -774,6 +775,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   const pool = await createMysqlPool(
     config.database.url,
     options.renderWatch ? RENDER_THREAD_CONNECTIONS : API_CONNECTIONS,
+    API_LOCK_WAIT_SECONDS,
   );
 
   // 3. Every statement passes the guard. Applied at the executor so no
@@ -3468,16 +3470,17 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       // Way in to the account itself: only for a session that still stands.
       enableMfa: (userId, input) =>
         lastingAccess.give({ account: userId }, (allowed) => identity.enableMfa(allowed, userId, input)),
-      disableMfa: (userId) =>
-        lastingAccess.give({ account: userId }, (allowed) => identity.disableMfa(allowed, userId)),
-      replaceRecoveryCodes: (userId, hashes) =>
+      disableMfa: (userId, given, at) =>
+        lastingAccess.give({ account: userId }, (allowed) => identity.disableMfa(allowed, userId, given, at)),
+      replaceRecoveryCodes: (userId, hashes, given, at) =>
         lastingAccess.give({ account: userId }, (allowed) =>
-          identity.replaceRecoveryCodes(allowed, userId, hashes),
+          identity.replaceRecoveryCodes(allowed, userId, hashes, given, at),
         ),
     },
     {
       now: () => new Date(),
       issuer: () => branding.platformName,
+      warnOfGuesses: (userId) => authPorts.warnOfGuesses(userId),
       audit: async (event) => {
         await events.emit('auth.audit', {
           action: event.action,
@@ -3545,9 +3548,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     endSessions: (userId) => query.transaction((tx) => endSessionsOf(tx, userId, new Date())),
     endStoreSessions: (userId, storeIds) =>
       query.transaction((tx) => endSessionsIn(tx, userId, storeIds, new Date())),
+    signOutOf: (organizationId, userId, storeIds) =>
+      query.transaction((tx) => signOutOfOrganization(tx, { organizationId, userId, storeIds }, new Date())),
     partnersEnded: (links) => partnerService.linksEnded(links),
   });
-  const waitingAccess = new SqlAccessReview(query, lastingAccess);
+  const waitingAccess = new SqlAccessReview(query, lastingAccess, partnerRecords);
   const accessReview = new AccessReviewService({
     waitingFor: (userId) => waitingAccess.waitingFor(userId),
     pausedSeatsOf: (userId) => waitingAccess.pausedSeatsOf(userId),
@@ -3999,6 +4004,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           : asPartner ? ('partner' as const) : ('member' as const),
         partnerId: asPartner?.partnerId ?? null,
         platformPermissions,
+        signedOutOf: session.signedOutOf ?? [],
         secondStep: !person.mfaEnabled ? ('off' as const) : session.secondStep ? ('proved' as const) : ('on' as const),
       };
     },

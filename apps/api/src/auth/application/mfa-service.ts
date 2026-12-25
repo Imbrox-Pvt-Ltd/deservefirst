@@ -22,9 +22,11 @@ import {
   generateRecoveryCodes,
   generateTotpSecret,
   hashToken,
+  ownerIsTold,
   totpStepOf,
   verifyPassword,
 } from '../domain';
+import { codeRefusal, type SecondFactorCode, type SecondFactorOutcome } from './second-factor';
 
 export class MfaError extends Error {
   readonly status = 400;
@@ -32,6 +34,7 @@ export class MfaError extends Error {
     detail: string,
     /** The catalogue key the same sentence has. */
     readonly reason: string,
+    readonly params?: Readonly<Record<string, string | number>>,
   ) {
     super(detail);
     this.name = 'MfaError';
@@ -50,21 +53,37 @@ export interface MfaIdentity {
     /** `sessionId`: the session that gave the code, which has proved it from now on. */
     input: { secret: string; recoveryCodeHashes: readonly string[]; usedStep: number; sessionId?: string },
   ): Promise<boolean>;
-  /** The secret, the codes and the last step go together. False when it was off. */
-  disableMfa(userId: UserId): Promise<boolean>;
-  /** False when two-step is off: codes for a factor that is off are a way in. */
-  replaceRecoveryCodes(userId: UserId, hashes: readonly string[]): Promise<boolean>;
+  /**
+   * The secret, the codes and the last step go together, and only when the code
+   * is right. `moved` when it was off.
+   */
+  disableMfa(userId: UserId, given: SecondFactorCode, at: Date): Promise<SecondFactorOutcome>;
+  /** `moved` when two-step is off: codes for a factor that is off are a way in. */
+  replaceRecoveryCodes(
+    userId: UserId,
+    hashes: readonly string[],
+    given: SecondFactorCode,
+    at: Date,
+  ): Promise<SecondFactorOutcome>;
 }
 
 export interface MfaPorts {
   now(): Date;
   issuer(): string;
+  /** Tells the owner that somebody keeps guessing codes. */
+  warnOfGuesses(userId: UserId): Promise<void>;
   audit(event: {
     action: string;
     userId: UserId;
     severity: 'info' | 'warning' | 'critical';
     metadata: Record<string, unknown>;
   }): Promise<void>;
+}
+
+/** What changing two-step sign-in asks for, whatever the session has shown before. */
+export interface BothFactors {
+  readonly password: string;
+  readonly given: SecondFactorCode;
 }
 
 /**
@@ -154,24 +173,24 @@ export class MfaService {
   }
 
   /**
-   * Turning it off requires the CURRENT PASSWORD, not a code.
+   * Turning it off asks for both: the password, and a code or a recovery code.
    *
-   * Somebody who has walked away from an unlocked laptop is the threat here,
-   * and they have the session and often the phone. The password is the thing an
-   * attacker at the keyboard does not have. It is also the one factor that
-   * still works when the authenticator is what has gone wrong.
+   * Either alone is what one thief has. The password would let whoever knows it
+   * swap the authenticator for their own, and that is all the second step is
+   * there to prevent; a code is on the phone that lies beside the open laptop.
+   * It holds for a session that gave a code at sign-in as well, which may be hours old.
+   *
+   * Replacing an authenticator is this and then a new enrolment. Without the
+   * phone a recovery code does it.
    */
-  async disable(userId: UserId, password: string): Promise<void> {
+  async disable(userId: UserId, by: BothFactors): Promise<void> {
     const user = await this.identity.findUserById(userId);
     if (!user) throw new MfaError('No such account.', 'error.code.unauthenticated');
     if (!user.mfaEnabled) throw notOn();
 
-    const hash = await this.identity.passwordHashFor(userId);
-    if (!hash || !(await verifyPassword(password, hash))) {
-      throw new MfaError('That password is not right.', 'security.error.password');
-    }
-
-    if (!(await this.identity.disableMfa(userId))) throw notOn();
+    await this.checkPassword(userId, by.password);
+    const at = this.ports.now();
+    await this.accept(userId, await this.identity.disableMfa(userId, by.given, at), at);
 
     await this.ports.audit({
       action: 'auth.mfa.disabled',
@@ -181,18 +200,12 @@ export class MfaService {
     });
   }
 
-  /** Fresh codes, invalidating the old set. Requires the password too. */
-  async regenerateRecoveryCodes(
-    userId: UserId,
-    password: string,
-  ): Promise<{ recoveryCodes: readonly string[] }> {
-    const hash = await this.identity.passwordHashFor(userId);
-    if (!hash || !(await verifyPassword(password, hash))) {
-      throw new MfaError('That password is not right.', 'security.error.password');
-    }
-
+  /** Fresh codes, invalidating the old set. Each one opens the account, so it asks for the same. */
+  async regenerateRecoveryCodes(userId: UserId, by: BothFactors): Promise<{ recoveryCodes: readonly string[] }> {
+    await this.checkPassword(userId, by.password);
     const codes = generateRecoveryCodes();
-    if (!(await this.identity.replaceRecoveryCodes(userId, codes.hashes))) throw notOn();
+    const at = this.ports.now();
+    await this.accept(userId, await this.identity.replaceRecoveryCodes(userId, codes.hashes, by.given, at), at);
 
     await this.ports.audit({
       action: 'auth.mfa.recovery_codes_regenerated',
@@ -202,6 +215,30 @@ export class MfaService {
     });
 
     return { recoveryCodes: codes.plaintext };
+  }
+
+  /** Before the code, so that nobody without the password can try codes here. */
+  private async checkPassword(userId: UserId, password: string): Promise<void> {
+    const hash = await this.identity.passwordHashFor(userId);
+    if (!hash || !(await verifyPassword(password, hash))) {
+      throw new MfaError('That password is not right.', 'security.error.password');
+    }
+  }
+
+  private async accept(userId: UserId, result: SecondFactorOutcome, at: Date): Promise<void> {
+    if (result.outcome === 'passed') return;
+    if (result.outcome === 'moved') throw notOn();
+    await this.ports.audit({
+      action: result.outcome === 'paused' ? 'auth.mfa.paused' : 'auth.mfa.failed',
+      userId,
+      severity: 'warning',
+      metadata: {},
+    });
+    if (result.outcome !== 'paused' && result.wrongCodes !== null && ownerIsTold(result.wrongCodes)) {
+      await this.ports.warnOfGuesses(userId);
+    }
+    const { detail, reason, params } = codeRefusal(result, at);
+    throw new MfaError(detail, reason, params);
   }
 
   /** Used by tests and by the enrolment screen to hash a code for comparison. */

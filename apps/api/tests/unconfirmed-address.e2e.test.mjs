@@ -401,6 +401,44 @@ describe('an address somebody else signed up with', { concurrency: 1 }, () => {
     assert.equal((await colleague('GET', '/content/pages')).status, 200, 'with the role they had');
   });
 
+  test('kept: a partner the owner has a seat at is shut as well, and the owner can only end it', async (t) => {
+    if (!api) return t.skip();
+    const stranger = await squat('kept-own');
+    const [shop] = await storeIds(stranger.session);
+    // The stranger's second account got a seat at the partner, and through it a way into the store.
+    const { data: { id: partnerId } } = await stranger.session('POST', '/partners', { name: 'Own agency', payoutCurrency: 'USD' });
+    const second = await crowd.signUp('kept-own-second');
+    const { data: { id: secondId } } = await second('GET', '/auth/me');
+    await pool.query(
+      `INSERT INTO partner_staff (id, partner_id, user_id, role, status) VALUES (UUID(), ?, ?, 'admin', 'active')`,
+      [partnerId, secondId],
+    );
+    const linkId = `own-${Date.now()}`;
+    await pool.query(
+      `INSERT INTO partner_store_links
+         (id, partner_id, store_id, status, access_level, permissions, created_by_partner, requested_at, decided_at, confirmed_at, confirmed_by)
+       VALUES (?, ?, ?, 'active', 'limited', '["content.read"]', 0, NOW(), NOW(), NOW(), ?)`,
+      [linkId, partnerId, shop, secondId],
+    );
+    await second('POST', '/auth/switch-store', { storeId: shop });
+    assert.equal((await second('GET', '/content/pages')).status, 200, 'it is a way in');
+    const status = async () => (await rows('SELECT status FROM partner_store_links WHERE id = ?', [linkId]))[0].status;
+
+    assert.equal((await reset(await resetLink(stranger.email), 'keep')).status, 200);
+    assert.ok((await second('GET', '/content/pages')).status >= 400);
+    const real = await signInAsOwner(stranger.email);
+    const { data: [entry, ...others] } = await real('GET', '/auth/access-review');
+    assert.deepEqual([entry.id, entry.kind, entry.readerWorksThere, others], [linkId, 'partner', true, []]);
+    const answer = (allow) => real('POST', '/auth/access-review', { ids: [linkId], allow });
+    const back = await answer(true);
+    assert.deepEqual([back.status, back.reason, await status()], [403, 'partner.error.yourOwnPartner', 'paused']);
+    // Nor by leaving a way open for later: a mere invitation counts as well.
+    await pool.query("UPDATE partner_staff SET status = 'invited' WHERE partner_id = ? AND user_id <> ?", [partnerId, secondId]);
+    assert.equal((await answer(true)).reason, 'partner.error.yourOwnPartner');
+    assert.equal((await answer(false)).status, 200);
+    assert.equal(await status(), 'revoked');
+  });
+
   test('kept: a colleague, a partner of an earlier release, an app and an address wait, and all are opened or ended', async (t) => {
     if (!api) return t.skip();
     for (const allow of [true, false]) {

@@ -17,7 +17,7 @@ import type { Allowed } from '../../core/lasting-access';
 import type { QueryExecutor } from '../../core/list-engine';
 import { type SqlDialect, postgresDialect } from '../../core/list-engine/dialect';
 import { Query, and, as, col, compare, isNull, or, star } from '../../core/query';
-import type { IdentityRepository } from '../application';
+import type { IdentityRepository, SecondFactorCode, SecondFactorOutcome } from '../application';
 import type {
   BusinessEntity,
   Membership,
@@ -25,6 +25,8 @@ import type {
   Store,
   User,
 } from '../domain';
+import { parseJsonArray } from './json-array';
+import { spendCode } from './second-factor';
 import { NO_WRONG_CODES_YET } from './wrong-codes';
 
 interface UserRow extends Record<string, unknown> {
@@ -305,8 +307,11 @@ export class SqlIdentityRepository implements IdentityRepository {
     return changed > 0;
   }
 
-  async disableMfa({ tx }: Allowed, userId: UserId): Promise<boolean> {
-    const changed = await tx.table('users', { scope: 'none' })
+  /** The code first, and a wrong one is counted: that is kept, so it is answered and not thrown. */
+  async disableMfa({ tx }: Allowed, userId: UserId, given: SecondFactorCode, at: Date): Promise<SecondFactorOutcome> {
+    const weighed = await spendCode(tx, userId, given, at);
+    if (weighed.outcome !== 'passed') return weighed;
+    await tx.table('users', { scope: 'none' })
       .where('id', userId)
       .where('mfa_enabled', 1)
       .update({
@@ -317,22 +322,24 @@ export class SqlIdentityRepository implements IdentityRepository {
         ...NO_WRONG_CODES_YET,
       });
     // What was proved is gone: with a new authenticator each session proves it again.
-    if (changed > 0) {
-      await tx.table('sessions', { scope: 'none' }).where('user_id', userId).update({ second_step: 0 });
-    }
-    return changed > 0;
+    await tx.table('sessions', { scope: 'none' }).where('user_id', userId).update({ second_step: 0 });
+    return weighed;
   }
 
   async replaceRecoveryCodes(
     { tx }: Allowed,
     userId: UserId,
     hashes: readonly string[],
-  ): Promise<boolean> {
-    const changed = await tx.table('users', { scope: 'none' })
+    given: SecondFactorCode,
+    at: Date,
+  ): Promise<SecondFactorOutcome> {
+    const weighed = await spendCode(tx, userId, given, at);
+    if (weighed.outcome !== 'passed') return weighed;
+    await tx.table('users', { scope: 'none' })
       .where('id', userId)
       .where('mfa_enabled', 1)
       .update({ recovery_code_hashes: JSON.stringify(hashes) });
-    return changed > 0;
+    return weighed;
   }
 
   // --- provisioning ---------------------------------------------------------
@@ -489,17 +496,4 @@ function toStore(row: StoreRow): Store {
     featurePreviews: parseJsonArray(row.feature_previews),
     createdAt: row.created_at,
   };
-}
-
-export function parseJsonArray(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(String);
-  if (typeof value === 'string') {
-    try {
-      const parsed = JSON.parse(value);
-      return Array.isArray(parsed) ? parsed.map(String) : [];
-    } catch {
-      return [];
-    }
-  }
-  return [];
 }

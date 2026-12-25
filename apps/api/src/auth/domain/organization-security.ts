@@ -37,11 +37,18 @@ export interface OrganizationRules {
 }
 
 export type Arrival =
-  | { readonly as: 'person'; readonly address: string | null; readonly secondStep: SecondStep }
+  | {
+      readonly as: 'person';
+      readonly address: string | null;
+      readonly secondStep: SecondStep;
+      /** Organizations that ended this very session while it was in somebody else's store. */
+      readonly signedOutOf: readonly string[];
+    }
   /** `actsFor`: a token in the name of a person, who has no session to look at. */
   | { readonly as: 'app'; readonly address: string | null; readonly actsFor: SecondStep | null };
 
 const DETAIL = {
+  'access.denied.signedOut': 'this organization has signed the person out, and this session is older than that',
   'access.denied.secureSignIn': 'this organization requires two-step sign-in, and the account has none',
   'access.denied.secureSignInAgain': 'this organization requires two-step sign-in, and this session gave no code',
   'access.denied.networkAddress': 'no network policy of this organization allows the address',
@@ -110,6 +117,12 @@ export function addressAllowed(
 ): boolean {
   const judging = policies.filter(({ enabled, appliesTo }) => enabled && (appliesTo === who || appliesTo === 'everyone'));
   return judging.length === 0 || judging.some(({ addresses }) => admits(addresses, address));
+}
+
+/** The version that was read, which a change names. Anything but a whole number is no version. */
+export function versionFrom(sent: unknown): number {
+  if (typeof sent === 'number' && Number.isSafeInteger(sent) && sent >= 0) return sent;
+  throw new RuleFieldError('version', 'Name the version that was read, a whole number.', 'network.error.version');
 }
 
 /** Null when they may come in. */

@@ -14,11 +14,12 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { fullName } from '@deservefirst/contracts';
+import { fullName, type UserId } from '@deservefirst/contracts';
 
-import { add, as, col, compare, now, type Condition, type Query } from '../../core/query';
+import { add, as, col, compare, now, or, type Condition, type Query } from '../../core/query';
 import type { Allowed, GivesAccess } from '../../core/lasting-access';
 import type { AccessWaiting, PausedSeat, WaitingAccess } from '../application/access-review-service';
+import { assertNotTheirOwn, type PartnerSeats } from '../application/own-partner';
 import { managesOrganization, managesStore } from '../domain';
 import { heldRoles, textOf } from './held-roles';
 
@@ -150,7 +151,10 @@ export async function pauseOthers(tx: Query, userId: string, at: Date): Promise<
       .whereIn('store_id', storeIds)
       .where('status', 'active')
       .whereNull('deleted_at');
-    for (const id of own) links.where('partner_id', '<>', id);
+    // Their own partner keeps the stores it built. Into any other it is let by somebody without a seat there.
+    for (const id of own) {
+      links.whereCondition(or(compare(col('created_by_partner'), '=', false), compare(col('partner_id'), '<>', id)));
+    }
     // Whoever keeps the account did not approve this list: it opens nothing again until the store does.
     paused += await links.update({ status: 'paused', confirmed_at: null, ...changed() });
 
@@ -182,6 +186,7 @@ export class SqlAccessReview {
   constructor(
     private readonly query: Query,
     private readonly access: GivesAccess,
+    private readonly partners: PartnerSeats,
   ) {}
 
   /** Everything that waits for this person. Empty for nearly everybody. */
@@ -202,6 +207,7 @@ export class SqlAccessReview {
         roles: [],
         storeNames: named([row]),
         storeId: String(row.store_id ?? ''),
+        organizationId: charge.organizationId,
         subjectId: '',
         ...over,
       });
@@ -226,13 +232,19 @@ export class SqlAccessReview {
       }
 
       const partners = await table(query, 'partner_store_links', 'l')
-        .select(as(col('l.id'), 'id'), as(col('l.store_id'), 'store_id'), as(col('p.name'), 'name'))
+        .select(
+          as(col('l.id'), 'id'), as(col('l.store_id'), 'store_id'),
+          as(col('l.partner_id'), 'partner_id'), as(col('p.name'), 'name'),
+        )
         .join('partners', compare(col('p.id'), '=', col('l.partner_id')), 'p')
         .whereIn('l.store_id', storeIds)
         .where('l.status', 'paused')
         .whereNull('l.deleted_at')
         .get();
-      found.push(...partners.map((row) => at('partner', row, {})));
+      const theirs = await this.partners.seatsAmong(userId as UserId, idsOf(partners, 'partner_id'), { tx: query });
+      found.push(...partners.map((row) => at('partner', row, {
+        subjectId: String(row.partner_id), readerWorksThere: theirs.has(String(row.partner_id)),
+      })));
 
       const apps = await table(query, 'app_installations', 'i')
         .select(
@@ -320,8 +332,11 @@ export class SqlAccessReview {
   async letBackIn(reviewerId: string, ids: readonly string[]): Promise<readonly WaitingAccess[]> {
     const back = await this.answering(reviewerId, async (allowed, charges) => {
       const opened: WaitingAccess[] = [];
-      for (const entry of await this.waitingIn(allowed.tx, charges, reviewerId)) {
-        if (ids.includes(entry.id) && (await this.putBack(allowed, charges, reviewerId, entry))) opened.push(entry);
+      const meant = (await this.waitingIn(allowed.tx, charges, reviewerId)).filter((entry) => ids.includes(entry.id));
+      const partners = meant.filter(({ kind }) => kind === 'partner').map(({ subjectId }) => subjectId);
+      await assertNotTheirOwn(this.partners, reviewerId as UserId, partners, allowed);
+      for (const entry of meant) {
+        if (await this.putBack(allowed, charges, reviewerId, entry)) opened.push(entry);
       }
       return opened;
     });

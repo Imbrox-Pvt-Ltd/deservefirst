@@ -47,6 +47,7 @@ import {
 } from '../domain/partner';
 import type { Allowed, GivesAccess } from '../../core/lasting-access';
 import type { ClientLink, SqlPartnerRepository } from '../infrastructure/partner.repository';
+import { assertNotTheirOwn, PartnerAccessError } from './own-partner';
 
 export class PartnerConflictError extends Error {
   readonly status = 409;
@@ -64,18 +65,6 @@ const answeredMeanwhile = () =>
   new PartnerConflictError(
     'Somebody changed this partner’s access a moment ago. Reload the page.', 'partner.error.changedMeanwhile',
   );
-
-export class PartnerAccessError extends Error {
-  readonly status = 403;
-  constructor(
-    detail: string,
-    /** The catalogue key a screen says it with. */
-    readonly reason?: string,
-  ) {
-    super(detail);
-    this.name = 'PartnerAccessError';
-  }
-}
 
 function assertProfileValid(profile: PartnerProfile): void {
   const problem = partnerProfileProblem(profile);
@@ -606,18 +595,6 @@ export class PartnerService {
     return entries.map((entry) => ({ ...entry, link: asItCounts(entry.link), readerWorksThere: theirs.has(entry.partnerId) }));
   }
 
-  /**
-   * Nobody with a seat at the partner opens a store to it. Otherwise somebody
-   * could keep a way in for themselves, past the day they are removed.
-   */
-  private async assertNotTheirOwn(partnerId: PartnerId, userId: UserId | undefined, allowed?: Allowed): Promise<void> {
-    if (userId && (await this.ports.partners.seatsAmong(userId, [partnerId], allowed)).size > 0) {
-      throw new PartnerAccessError(
-        'You work for this partner, so somebody else has to decide about its access.', 'partner.error.yourOwnPartner',
-      );
-    }
-  }
-
   /** The store's side ended these on its own account: whoever is inside comes in again, and it is told. */
   async linksEnded(links: readonly { readonly partnerId: string; readonly storeId: string }[]): Promise<void> {
     for (const link of links) {
@@ -676,7 +653,9 @@ export class PartnerService {
     assertLinkValid(next);
 
     const answered = await this.ports.access.give({ storeId, ...(anySeat ? { anySeat } : {}) }, async (allowed) => {
-      if (decision.grant) await this.assertNotTheirOwn(found.partnerId, by?.userId, allowed);
+      if (decision.grant && by?.userId) {
+        await assertNotTheirOwn(this.ports.partners, by.userId, [found.partnerId], allowed);
+      }
       return this.ports.partners.answerLink(allowed, next, found.link.status);
     });
     if (!answered) throw answeredMeanwhile();
@@ -716,7 +695,7 @@ export class PartnerService {
     if (!found || found.link.storeId !== storeId || found.link.status !== 'revoked') {
       throw new IdentityRuleError('linkId', 'is not a partner this store removed');
     }
-    await this.assertNotTheirOwn(found.partnerId, by);
+    await assertNotTheirOwn(this.ports.partners, by, [found.partnerId]);
     if (!(await this.ports.partners.forgetLink(linkId, 'revoked'))) throw answeredMeanwhile();
   }
 

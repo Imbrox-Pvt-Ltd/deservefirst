@@ -141,4 +141,5 @@ export interface SessionIdentity {
   /** The part of `permissions` that comes from no store: an operator's. */
   readonly platformPermissions: readonly string[];
   readonly secondStep: SecondStep;
+  readonly signedOutOf: readonly string[];
 }

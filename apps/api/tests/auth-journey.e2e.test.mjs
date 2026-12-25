@@ -416,24 +416,30 @@ describe('two-step authentication', () => {
     assert.equal(sessionFrom(second), null);
   });
 
-  test('turning two-step off needs the password, not a code', async (t) => {
+  test('turning two-step off needs the password and a code', async (t) => {
     if (!reachable) return t.skip();
 
     const account = await newAccountSession();
     const begin = await (await post('/auth/mfa/begin', {}, account.cookie)).json();
-    await post('/auth/mfa/confirm', { code: generateTotp(begin.data.secret) }, account.cookie);
+    const { data: { recoveryCodes: [code] } } = await (
+      await post('/auth/mfa/confirm', { code: generateTotp(begin.data.secret) }, account.cookie)
+    ).json();
 
     /**
-     * Somebody holding an unlocked phone has a code. Requiring the password is
-     * what stops them switching the protection off with it.
+     * Somebody holding an unlocked phone has a code, and somebody who read the
+     * password over a shoulder has that. Neither switches the protection off.
      */
-    const refused = await (
-      await post('/auth/mfa/disable', { password: 'definitely-not-it' }, account.cookie)
-    ).json();
-    assert.equal(refused.errors.length, 1);
+    for (const [half, reason] of [
+      [{ password: 'definitely-not-it', code, useRecoveryCode: true }, 'security.error.password'],
+      [{ password: account.password }, 'state.code.rejected'],
+      [{ password: account.password, code: '000000' }, 'state.code.rejected'],
+    ]) {
+      const refused = await (await post('/auth/mfa/disable', half, account.cookie)).json();
+      assert.deepEqual(refused.errors.map((error) => error.reason), [reason]);
+    }
 
     const allowed = await (
-      await post('/auth/mfa/disable', { password: account.password }, account.cookie)
+      await post('/auth/mfa/disable', { password: account.password, code, useRecoveryCode: true }, account.cookie)
     ).json();
     assert.deepEqual(allowed.errors, [], JSON.stringify(allowed.errors));
 
