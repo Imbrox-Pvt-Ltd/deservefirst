@@ -108,6 +108,7 @@ describe('notifications', { skip: !OWN_API_WANTED, concurrency: 1 }, () => {
 
   test('a changed template is the email that is sent, in this store and no other', async () => {
     assert.match((await emailed('acme-us', `before ${run}`))[0].subject, /^New message for /);
+    assert.doesNotMatch((await ok(owner('GET', TEMPLATE))).preview.html, /wrote this email/, 'the standard one is shown as it is sent');
 
     const words = { subject: `Own words ${run}`, body: '<h2>{{ sender.name }} wrote</h2><p>{{ message.body }}</p>' };
     const drawn = await ok(owner('POST', `${TEMPLATE}/preview`, words));
@@ -122,6 +123,8 @@ describe('notifications', { skip: !OWN_API_WANTED, concurrency: 1 }, () => {
     const [mail] = await emailed('acme-us', `after ${run}`);
     assert.equal(mail.subject, words.subject);
     assert.match(mail.html, /Vi &lt;b&gt; wrote/);
+    assert.match(mail.html, /wrote this email/);
+    assert.match(saved.preview.html, /wrote this email/);
     assert.match((await emailed('acme-in', `other ${run}`))[0].subject, /^New message for /);
     assert.equal((await ok(elsewhere('GET', TEMPLATE))).changed, false);
     // Another store's own first version stands beside this one's.

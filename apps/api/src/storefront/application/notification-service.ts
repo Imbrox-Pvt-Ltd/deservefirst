@@ -14,12 +14,12 @@
  * Layer: application.
  */
 
-import { mailbox, type MailLanguage, type MailTemplate } from '../../core/mail';
+import { contactFloodTemplate, contactMessageTemplate, mailbox, type MailLanguage, type MailTemplate } from '../../core/mail';
 import {
   isNotification, MAX_RECIPIENTS, NOTIFICATIONS, NotificationRefused, SWITCHED,
   type NotificationKind, type NotificationName, type NotificationValues, type TemplateSource,
 } from '../domain/notifications';
-import { contactUrls, storeTime, type ContactNoticeStore, type NoticeSettings } from './contact-notice';
+import { CONTACT_EMAILS_PER_HOUR, contactUrls, storeTime, type ContactNoticeStore, type NoticeSettings } from './contact-notice';
 import { renderNotification } from './notification-mail';
 
 export interface StoredNotification {
@@ -109,7 +109,7 @@ export class NotificationService {
       subjectValues: kind.subjectValues,
       values: kind.values,
       // Stored by an older version of the platform, it may no longer render.
-      preview: await this.drawn(known, source, store).catch(() => null),
+      preview: row?.source ? await this.drawn(known, source, store).catch(() => null) : this.standard(known, language, store),
     };
   }
 
@@ -207,6 +207,22 @@ export class NotificationService {
     return { subject: mail.subject, html: mail.html, removed };
   }
 
+  /** Not worded by the store: the platform's own email, as the sending side makes it. */
+  private standard(name: NotificationName, language: MailLanguage, store: ContactNoticeStore) {
+    const sample = this.sample(language, store);
+    const text = (key: string) => String(sample[key]);
+    const shared = { language, brand: this.ports.brandName(), storeName: store.name };
+    const mail = name === 'contact_message'
+      ? contactMessageTemplate({
+          ...shared, url: text('message.url'), receivedAt: text('message.received_at'), canReply: true,
+          from: { name: text('sender.name'), email: text('sender.email') }, page: text('message.page'), body: text('message.body'),
+        })
+      : contactFloodTemplate({
+          ...shared, url: text('messages.url'), receivedAt: text('messages.received_at'), limit: CONTACT_EMAILS_PER_HOUR,
+        });
+    return { subject: mail.subject, html: mail.html, removed: [] as readonly string[] };
+  }
+
   /** Made up, except for the store. Nothing a visitor wrote is ever in a preview. */
   private sample(language: MailLanguage, store: ContactNoticeStore): NotificationValues {
     const at = storeTime(this.ports.now(), store);
@@ -220,7 +236,7 @@ export class NotificationService {
       'message.can_reply': true,
       'sender.name': 'Alex Martin',
       'sender.email': 'alex@example.com',
-      'messages.limit': '10',
+      'messages.limit': String(CONTACT_EMAILS_PER_HOUR),
       'messages.received_at': at,
       'messages.url': urls.list,
     };

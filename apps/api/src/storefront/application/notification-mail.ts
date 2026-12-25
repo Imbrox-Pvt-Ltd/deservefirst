@@ -91,5 +91,5 @@ export async function renderNotification(input: {
   const clean = html.replace(PLAYERS, '');
   const text = textOf(clean);
   if (text === '') throw new NotificationRefused('notifications.error.body.empty', 'body');
-  return { mail: ownWordsTemplate({ language, brand, subject, clean, text }), removed };
+  return { mail: ownWordsTemplate({ language, brand, storeName: String(values['shop.name'] ?? ''), subject, clean, text }), removed };
 }

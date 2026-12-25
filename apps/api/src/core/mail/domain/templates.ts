@@ -67,13 +67,13 @@ interface Wording {
   readonly action?: { readonly label: string; readonly url: string };
 }
 
-/** Everything a message has around its own rows: the page, the sheet and whose platform sent it. */
-function framed(language: MailLanguage, brand: string, rows: string): string {
+/** Everything a message has around its own rows: the page, the sheet and whose name it stands under. */
+function framed(language: MailLanguage, heading: string, rows: string): string {
   return `<!doctype html>
 <html lang="${language}"><body style="margin:0;padding:24px;background:#f1f2f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#1f2429;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
 <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:12px;padding:32px;">
-<tr><td style="font-size:18px;font-weight:700;padding-bottom:16px;">${escape(brand)}</td></tr>
+<tr><td style="font-size:18px;font-weight:700;padding-bottom:16px;">${escape(heading)}</td></tr>
 ${rows}
 </table></td></tr></table>
 </body></html>`;
@@ -101,6 +101,11 @@ ${
   };
 }
 
+const WRITTEN_BY: Readonly<Record<MailLanguage, (store: string, brand: string) => string>> = {
+  en: (store, brand) => `The store “${store}” wrote this email. ${brand} sent it for the store and never asks for a password by email.`,
+  fr: (store, brand) => `La boutique « ${store} » a écrit cet e-mail. ${brand} l’a envoyé pour elle et ne demande jamais de mot de passe par e-mail.`,
+};
+
 /** How each part of a store's own message looks. Mail programs drop a stylesheet, so it stands on the parts. */
 const PART_STYLE: Readonly<Record<string, string>> = {
   h1: 'margin:0 0 12px;font-size:20px;line-height:28px;font-weight:700;',
@@ -117,14 +122,20 @@ const PART_STYLE: Readonly<Record<string, string>> = {
  * `clean` has been through the platform's sanitiser: only tags it writes itself
  * are in it, with every `>` in an attribute escaped. A link that is a paragraph
  * by itself is drawn as the button.
+ *
+ * It goes out from the platform's address, to one the store typed in and nobody
+ * has confirmed. So it stands under the store's name and not the platform's, and
+ * ends in a line the store cannot change that says who wrote it.
  */
 export function ownWordsTemplate(input: {
   language: MailLanguage;
   brand: string;
+  storeName: string;
   subject: string;
   clean: string;
   text: string;
 }): MailTemplate {
+  const writer = WRITTEN_BY[input.language](headerText(input.storeName), input.brand);
   const styled = input.clean
     .replace(/<(h[123]|p|blockquote|img)( [^>]*)?>/g, (whole, tag: string, rest = '') =>
       / style="/.test(rest)
@@ -133,9 +144,10 @@ export function ownWordsTemplate(input: {
     .replace(/(<p style="[^"]*">)<a (href="[^"]*")[^>]*>([^<]*)<\/a><\/p>/g, `$1<a $2 style="${BUTTON}">$3</a></p>`);
   return {
     subject: headerText(input.subject),
-    html: framed(input.language, input.brand,
-      `<tr><td style="font-size:14px;line-height:22px;overflow-wrap:anywhere;">${styled}</td></tr>`),
-    text: `${input.text}\n`,
+    html: framed(input.language, headerText(input.storeName),
+      `<tr><td style="font-size:14px;line-height:22px;overflow-wrap:anywhere;">${styled}</td></tr>
+<tr><td style="font-size:12px;line-height:18px;color:#5c6670;padding-top:20px;border-top:1px solid #d0d5da;">${escape(writer)}</td></tr>`),
+    text: `${input.text}\n\n--\n${writer}\n`,
   };
 }
 

@@ -23,7 +23,7 @@ const render = (body, over = {}) =>
   renderNotification({ kind, source: { subject: 'Hello', body, ...over.source }, values: { ...values, ...over.values }, language: 'en', brand: 'Platform' });
 const reasonOf = (promise) => promise.then(() => 'accepted', (error) => error.reason ?? `threw ${error}`);
 /** Every line of a text once, whatever their order. */
-const lines = (text) => text.split('\n').map((line) => line.replace(/^(Open|Ouvrir)[^:]*: /, '').trim()).filter(Boolean).sort();
+const lines = (text) => text.split('\n\n--\n')[0].split('\n').map((line) => line.replace(/^(Open|Ouvrir)[^:]*: /, '').trim()).filter(Boolean).sort();
 
 test('the words a store starts from are the words that are sent without it', async () => {
   for (const language of ['en', 'fr']) {
@@ -122,8 +122,16 @@ test('a template has values, conditions and a few filters, and nothing else', as
 test('a condition cannot read what is not on the list', async () => {
   for (const name of ['shop.constructor', 'settings', 'shop.__proto__', 'message.body.constructor']) {
     const { mail } = await render(`<p>{% if ${name} %}found{% elsif shop.name.toString %}found{% else %}nothing{% endif %}</p>`);
-    assert.equal(mail.text, 'nothing\n', name);
+    assert.match(mail.text, /^nothing\n\n--\n/, name);
   }
+});
+
+test('a store cannot pass its email off as the platform’s', async () => {
+  const { mail } = await render('<p>Your account is locked</p><!--');
+  assert.doesNotMatch(mail.html.split('Your account')[0], /Platform/, 'the heading is the store’s name');
+  for (const part of [mail.html, mail.text]) assert.match(part, /wrote this email\. Platform sent it for the store/);
+  const closed = await render('</td></tr></table></div><div style="display:none"><p>x</p>');
+  assert.match(closed.mail.html, /<p style="[^"]*">x<\/p>(<\/div>)?<\/td><\/tr>\n<tr><td style="[^"]*">The store/, 'nor hide the line that says so');
 });
 
 // --- sending -----------------------------------------------------------------------
@@ -196,7 +204,8 @@ test('the store’s words are sent, and the standard ones where they fail', asyn
   const settings = await service({ rows, logs }).noticeSettings();
   const own = sending({ settings });
   await own.go();
-  assert.deepEqual([own.sent[0].subject, own.sent[0].text], ['Post for Tea', 'secret words!\n']);
+  assert.equal(own.sent[0].subject, 'Post for Tea');
+  assert.match(own.sent[0].text, /^secret words!\n/);
 
   const flood = sending({ settings, stored: CONTACT_EMAILS_PER_HOUR + 1 });
   await flood.go();
