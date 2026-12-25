@@ -185,6 +185,7 @@ export function BannerSettings({ handle, privacy, canManage }: {
       </SettingsCard>
       <SettingsCard title={t('privacy.waits')}>
         <Text as="p">{t('privacy.waits.body')}</Text>
+        <Text as="p">{t('privacy.waits.not')}</Text>
         <Text as="p" tone="subdued" variant="bodySm">{t('privacy.waits.theme')}</Text>
       </SettingsCard>
     </BlockStack>,

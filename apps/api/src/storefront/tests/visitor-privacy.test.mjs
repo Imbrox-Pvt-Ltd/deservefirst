@@ -13,8 +13,8 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 
 import { StorefrontHandler } from '../../../dist/storefront/api/index.js';
-import { PixelService, PrivacyService, VISITOR_SCRIPT, withFramesHeld } from '../../../dist/storefront/application/index.js';
-import { NO_PRIVACY, pixelDocument, REGION_ZONES, regionsOf } from '../../../dist/storefront/domain/index.js';
+import { PixelService, PrivacyService, VISITOR_SCRIPT } from '../../../dist/storefront/application/index.js';
+import { NO_PRIVACY, pixelDocument, REGION_ZONES, regionsOf, withFramesHeld } from '../../../dist/storefront/domain/index.js';
 import { InMemoryThemeSource, MemoryPageCache } from '../../../dist/storefront/infrastructure/index.js';
 
 const FILM = 'https://www.youtube.com/embed/abc';
@@ -24,6 +24,10 @@ const theme = new InMemoryThemeSource({
   'templates/page.liquid': '<h1>{{ page.title }}</h1>{{ page.content }}',
   'templates/404.liquid': 'Not here',
 });
+const LOCKED = {
+  'layout/theme.liquid': '<html><head><title>x</title></head><body>{{ content_for_layout }}</body></html>',
+  'templates/password.liquid': `Soon <iframe src="${FILM}"></iframe>`,
+};
 const store = (id, pages = {}) => ({
   storeId: id,
   theme,
@@ -107,7 +111,30 @@ test('the page never carries a pixel’s code', async () => {
   assert.deepEqual(factsOf(body).pixels, [{ src: '/platform/pixels/pxl_1?v=3', purposes: ['analytics'], sells: false }]);
 });
 
-test('the theme editor and its preview ask nothing', async () => {
+test('a preview and the password page hold frames too, and tell no pixel', async () => {
+  const privacy = { a: { settings: settings({ on: true }, { on: true, regions: ['*'] }), pixels: [pixel()] } };
+  const asked = ({ body }) => {
+    assert.ok(!body.includes(` src="${FILM}"`) && body.includes(`data-df-src="${FILM}"`), body);
+    assert.deepEqual(factsOf(body).pixels, []);
+    return factsOf(body);
+  };
+  const preview = { theme };
+  assert.notEqual(asked(await get(site({ privacy, previewFor: async (_store, query) => (query === 'p' ? preview : null) }), '/?p')).out, null);
+
+  const locked = new InMemoryThemeSource({ ...LOCKED });
+  const closed = { ...store('a'), theme: locked };
+  const handler = new StorefrontHandler({ resolve: async () => closed }, {
+    csp: { enabled: true, enforce: true }, privacyFor: async () => privacy.a, pixelFor: async () => pixel(),
+    accessFor: async () => ({ state: 'private', passwordHash: null, message: null }),
+  });
+  const facts = asked(await get(handler));
+  assert.deepEqual([facts.out, facts.policy], [null, null], 'neither page can be opened here');
+  const script = await get(handler, VISITOR_SCRIPT.path);
+  assert.deepEqual([script.status, script.body], [200, VISITOR_SCRIPT.body]);
+  assert.ok(!(await get(handler, '/platform/pixels/pxl_1?v=3')).body.includes('analytics.subscribe'));
+});
+
+test('the theme editor asks nothing', async () => {
   const { body } = await get(site({ privacy: { a: { settings: settings({ on: true }), pixels: [pixel()] } } }), '/', { designMode: true });
   assert.ok(!body.includes('df-privacy'));
   assert.ok(body.includes(`src="${FILM}"`));
@@ -137,9 +164,35 @@ test('holding frames: however they are written, and quickly on a hostile page', 
   for (const own of ['<iframe src="/a">', '<iframe data-src="https://x.test">', '<iframe src="about:blank">', '<iframe']) {
     assert.equal(withFramesHeld(own), own);
   }
+  for (const own of ['<object data="/a.pdf">', '<embed src="film.mp4">', '<iframe srcdoc="<p>Hello &amp; welcome</p>">', '<iframes src="https://x.test">', '<iframe src="?a=1:2">', '<iframe title="src=//x">']) {
+    assert.equal(withFramesHeld(own), own);
+  }
+  for (const [written, held] of [
+    ['<iframe title="a > b" src="https://x.test">', '<iframe title="a > b" data-df-src="https://x.test">'],
+    ['<iframe src=" https://x.test">', '<iframe data-df-src=" https://x.test">'],
+    ['<iframe src="ht\ntps://x.test">', '<iframe data-df-src="ht\ntps://x.test">'],
+    ['<iframe src="&#104;ttps&colon;//x.test">', '<iframe data-df-src="&#104;ttps&colon;//x.test">'],
+    ['<iframe src="\\\\x.test">', '<iframe data-df-src="\\\\x.test">'],
+    ['<iframe/src="https:x.test">', '<iframe/data-df-src="https:x.test">'],
+    ['<iframe allow="a"src=//x.test>', '<iframe allow="a"data-df-src=//x.test>'],
+    ['<iframe data-note=\' src="//\' src="//x.test">', '<iframe data-note=\' src="//\' data-df-src="//x.test">'],
+    ['<iframe src="//a.test" src="//b.test">', '<iframe data-df-src="//a.test" data-df-src="//b.test">'],
+    ['<iframe srcdoc="<script src=//x.test></script>" src="/own">', '<iframe data-df-srcdoc="<script src=//x.test></script>" data-df-src="/own">'],
+    ['<frame src="//x.test">', '<frame data-df-src="//x.test">'],
+    ['<object data="//x.test"></object>', '<object data-df-data="//x.test"></object>'],
+    ['<embed src="data:text/html,x">', '<embed data-df-src="data:text/html,x">'],
+    ['"<iframe title=\\"a > b\\" src=\\"\\/\\/x.test\\">"', '"<iframe title=\\"a > b\\" data-df-src=\\"\\/\\/x.test\\">"'],
+    [`'<iframe src="' + url + '">'`, `'<iframe data-df-src="' + url + '">'`],
+    ['<iframe title="never closed> <iframe src=//x.test>', '<iframe title="never closed> <iframe data-df-src=//x.test>'],
+  ]) assert.equal(withFramesHeld(written), held);
   const started = performance.now();
   withFramesHeld('<iframe '.repeat(100_000));
   withFramesHeld(`<iframe ${' src'.repeat(100_000)}>`);
+  withFramesHeld('<iframe a=">" '.repeat(100_000));
+  withFramesHeld(`${'<iframe a="x"> '.repeat(100_000)}<iframe b="`);
+  withFramesHeld('<iframe a=\\" > '.repeat(100_000));
+  withFramesHeld(`<iframe ${'a="x" '.repeat(100_000)}`);
+  withFramesHeld(`<iframe src="${'&#1'.repeat(300_000)}">`);
   assert.ok(performance.now() - started < 1000);
 });
 
@@ -155,12 +208,13 @@ test('a pixel is nobody’s page: sandboxed by itself, and only its own code run
     assert.ok(policy.includes(`'sha256-${createHash('sha256').update(script).digest('base64')}'`));
   }
   assert.equal(headers['cache-control'], 'private, max-age=31536000, immutable');
-  assert.match((await get(site(), '/platform/pixels/pxl_1?v=2')).headers['cache-control'], /must-revalidate/);
+  // A page that names an earlier version knew other rules about consent.
+  for (const old of ['?v=2', '?v=03', '']) assert.equal((await get(site(), `/platform/pixels/pxl_1${old}`)).status, 404, old);
 });
 
 test('a pixel is served by its own store, while it is connected', async () => {
   assert.equal((await get(site(), '/platform/pixels/pxl_1?v=3', { host: 'b.test' })).status, 404);
-  assert.equal((await get(site({ pixelFor: async () => pixel({ connected: false }) }), '/platform/pixels/pxl_1')).status, 404);
+  assert.equal((await get(site({ pixelFor: async () => pixel({ connected: false }) }), '/platform/pixels/pxl_1?v=3')).status, 404);
   for (const path of ['/platform/pixels/', '/platform/pixels/a/b', '/platform/pixels/%2e%2e', '/platform/else']) {
     assert.equal((await get(site(), path)).status, 404, path);
   }
@@ -228,8 +282,14 @@ test('a visitor in a chosen region is asked, and nothing loads before the answer
   assert.equal(v.asked(), false);
   assert.equal(v.running().length, 1);
   assert.equal(v.running()[0].attributes.sandbox, 'allow-scripts');
+  assert.equal(v.running()[0].attributes.referrerpolicy, 'no-referrer', 'or the frame reads the whole address of the page');
   assert.equal(v.held[0].attributes.src, FILM);
   assert.match(v.document.cookie, /^__Host-df_privacy=1-111-0; path=\/; max-age=31536000; samesite=lax; secure$/);
+});
+
+test('what was held to be safe and is the store’s own opens at once', () => {
+  const v = visit(facts(), { frames: ['https://a.test/map', '/own', FILM, '//a.test.evil.test/', 'data:text/html,x'] });
+  assert.deepEqual(v.held.map((one) => one.attributes.src), ['https://a.test/map', '/own', undefined, undefined, undefined]);
 });
 
 test('declined stays declined on the next page, and an answer taken back stops what ran', () => {

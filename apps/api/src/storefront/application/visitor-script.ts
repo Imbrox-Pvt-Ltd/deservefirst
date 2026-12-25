@@ -8,9 +8,10 @@
  * browser. The script is one file for all stores, kept for good under the hash
  * in its address; only a small block of data belongs to the store.
  *
- * What waits: the custom pixels, and every frame of another site in the page (a
- * film, a map). Those are written without their address, so the browser has
- * nothing to ask for before the script says so.
+ * What waits: the custom pixels, and every frame, object and embed of another
+ * site in the page (a film, a map). Those are written without their address, so
+ * the browser has nothing to ask for before the script says so. Pictures and
+ * media files are not held, and the settings say so.
  * Layer: application.
  */
 
@@ -18,6 +19,7 @@ import { createHash } from 'node:crypto';
 
 import { escapeHtml } from '../engine';
 import { usableNonce } from '../domain/csp';
+import { withFramesHeld } from '../domain/held-frames';
 import { pixelPath, type PixelCard } from '../domain/pixels';
 import { OPT_OUT_HANDLE, type RegionChoice, type VisitorPrivacy } from '../domain/visitor-privacy';
 import { REGION_ZONES } from '../domain/visitor-regions';
@@ -84,27 +86,6 @@ export function withVisitorPrivacy(html: string, page: PagePrivacy & {
   const body = banner.on ? withFramesHeld(drawn) : drawn;
   const at = body.lastIndexOf('</body>');
   return at === -1 ? body + tags : body.slice(0, at) + tags + body.slice(at);
-}
-
-/**
- * Every frame that would open another site, without the address it opens.
- *
- * Found by hand and not by one pattern over the page, which begins again at
- * every `<`. A quote may be written `\"`: a theme keeps markup in scripts too.
- */
-export function withFramesHeld(html: string): string {
-  let out = '';
-  let at = 0;
-  const start = /<iframe\b/gi;
-  for (let found = start.exec(html); found; found = start.exec(html)) {
-    const end = html.indexOf('>', found.index);
-    if (end === -1) break;
-    out += html.slice(at, found.index) +
-      html.slice(found.index, end).replace(/([\s"'])src(?=\s{0,9}=\s{0,9}\\?["']?(?:https?:)?\\?\/\\?\/)/i, '$1data-df-src');
-    at = end;
-    start.lastIndex = end;
-  }
-  return out + html.slice(at);
 }
 
 /**
@@ -200,6 +181,8 @@ function browserSide(zones: Record<string, string>): void {
         const frame = document.createElement('iframe');
         const one: { frame: any; port: any } = { frame, port: null };
         frame.setAttribute('sandbox', 'allow-scripts');
+        // Or its `document.referrer` is the whole address of the page, which `clean` keeps from it.
+        frame.setAttribute('referrerpolicy', 'no-referrer');
         frame.hidden = true;
         frame.tabIndex = -1;
         frame.setAttribute('aria-hidden', 'true');
@@ -217,12 +200,19 @@ function browserSide(zones: Record<string, string>): void {
     });
   };
 
-  /** Frames of other sites, each with the address it is to open. */
-  const embeds = new Map<any, string>();
-  const embed = (frame: any, address: string): void => {
-    if (allows('marketing')) {
-      if (frame.getAttribute('src') !== address) frame.src = address;
-      frame.removeAttribute('srcdoc');
+  /** What opens other sites, each with the attributes that were taken off it. */
+  const embeds = new Map<any, readonly (readonly [string, string])[]>();
+  const embed = (frame: any, addresses: readonly (readonly [string, string])[], may = allows('marketing')): void => {
+    if (may) {
+      if (!addresses.some(([name]) => name === 'srcdoc')) frame.removeAttribute('srcdoc');
+      addresses.forEach(([name, value]) => {
+        if (frame.getAttribute(name) !== value) frame.setAttribute(name, value);
+      });
+      return;
+    }
+    // Only this one kind can say what is missing.
+    if (['OBJECT', 'EMBED', 'FRAME'].includes(frame.tagName)) {
+      addresses.forEach(([name]) => frame.removeAttribute(name));
       return;
     }
     const text = document.createElement('div');
@@ -236,13 +226,28 @@ function browserSide(zones: Record<string, string>): void {
     frame.setAttribute('srcdoc', text.outerHTML);
     frame.removeAttribute('src');
   };
+  /** Held to be safe, and of this store after all: the browser reads the address, so nothing is guessed. */
+  const isOwn = ([name, value]: readonly [string, string]): boolean => {
+    if (name === 'srcdoc') return false;
+    try {
+      return new URL(value, document.baseURI || location.href).origin === location.origin;
+    } catch {
+      return false;
+    }
+  };
+  const HELD = ['src', 'srcdoc', 'data'];
+  const held = HELD.map((name) => `[data-df-${name}]`).join();
   const collect = (from: any): void => {
-    const found = from.matches?.('iframe[data-df-src]') ? [from] : [...(from.querySelectorAll?.('iframe[data-df-src]') ?? [])];
+    const found = [...(from.matches?.(held) ? [from] : []), ...(from.querySelectorAll?.(held) ?? [])];
     found.forEach((frame) => {
-      const address = frame.getAttribute('data-df-src');
-      frame.removeAttribute('data-df-src');
-      embeds.set(frame, address);
-      embed(frame, address);
+      const addresses = HELD.flatMap((name) => {
+        const value = frame.getAttribute(`data-df-${name}`);
+        frame.removeAttribute(`data-df-${name}`);
+        return value === null ? [] : [[name, value] as const];
+      });
+      if (addresses.every(isOwn)) return embed(frame, addresses, true);
+      embeds.set(frame, addresses);
+      embed(frame, addresses);
     });
   };
 
@@ -251,7 +256,7 @@ function browserSide(zones: Record<string, string>): void {
   const settle = (): void => {
     document.cookie = `${cookie}=1-${choice ?? 'x'}-${out ? 1 : 0}; path=/; max-age=31536000; samesite=lax${secure ? '; secure' : ''}`;
     pixels();
-    embeds.forEach((address, frame) => (frame.isConnected ? embed(frame, address) : embeds.delete(frame)));
+    embeds.forEach((addresses, frame) => (frame.isConnected ? embed(frame, addresses) : embeds.delete(frame)));
     listeners.forEach((listener) => listener());
     document.dispatchEvent(new CustomEvent('customerprivacychange'));
   };

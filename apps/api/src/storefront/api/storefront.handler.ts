@@ -159,6 +159,7 @@ import {
   OPT_OUT_HANDLE,
   pixelDocument,
   pixelIdIn,
+  withFramesHeld,
   type Pixel,
 } from '../domain';
 import {
@@ -192,7 +193,6 @@ import {
   withWholeAddresses,
   optOutBody,
   VISITOR_SCRIPT,
-  withFramesHeld,
   withVisitorPrivacy,
   type PagePrivacy,
   type Drawing,
@@ -1079,7 +1079,9 @@ export class StorefrontHandler {
       passwordMessage: access?.message ?? null,
       passwordSet: (access?.passwordHash ?? null) !== null,
     };
-    if (path === '/robots.txt' || assetPathFor(path) !== null) {
+    // The script is the same file for every store, and the password page may ask with it too.
+    const isScript = path === canonicalPathOf(VISITOR_SCRIPT.path);
+    if (path === '/robots.txt' || isScript || assetPathFor(path) !== null) {
       const file = await this.serve(sealed, input);
       return path === '/robots.txt' ? withHeader(file, 'cache-control', 'no-store') : file;
     }
@@ -1910,28 +1912,38 @@ export class StorefrontHandler {
     }
     const id = pixelIdIn(path);
     const pixel = id === null ? null : ((await this.options.pixelFor?.(store.storeId, id)) ?? null);
-    if (!pixel?.connected) return text(404, 'Not found');
+    // Its earlier code is gone, and a page that asks for it knew other rules about consent.
+    if (!pixel?.connected || version !== String(pixel.version)) return text(404, 'Not found');
     const { body, headers } = pixelDocument(pixel);
     // Private to the browser: disconnected, no cache between may go on handing it out.
-    const cacheControl = kept(version === String(pixel.version)).replace('public', 'private');
+    const cacheControl = kept(true).replace('public', 'private');
     return { status: 200, headers: { ...SECURITY_HEADERS, ...headers, 'cache-control': cacheControl }, body, cacheKey: null };
   }
 
-  /** What this page asks of visitors. A preview asks nothing and tells no pixel. */
+  /**
+   * What this page asks of visitors. The theme editor asks nothing.
+   *
+   * A preview and the password page ask as the site does, since they too load
+   * what other sites serve, and tell no pixel. A private store has no page to
+   * opt out on.
+   */
   private async privacyOf(store: ResolvedStore, input: StorefrontRequestInput): Promise<PagePrivacy | null> {
-    if (input.designMode || store.preview || store.contentPreview || store.closed) return null;
-    return (await this.options.privacyFor?.(store.storeId)) ?? null;
+    if (input.designMode) return null;
+    const privacy = (await this.options.privacyFor?.(store.storeId)) ?? null;
+    if (!privacy || !(store.preview || store.contentPreview || store.closed)) return privacy;
+    const { banner, optOut, ...rest } = privacy.settings;
+    return { settings: { ...rest, banner, optOut: store.closed ? { ...optOut, on: false } : optOut }, pixels: [] };
   }
 
   /** The finished page with its banner, its links and its pixels. */
   private async withPrivacy(
     html: string,
     privacy: PagePrivacy | null,
-    page: { nonce: string | null; locale: string; prefix: string; pageType: string; data: StorefrontData },
+    page: { nonce: string | null; locale: string; prefix: string; pageType: string; data: StorefrontData; closed: boolean },
   ): Promise<string> {
     if (!privacy) return html;
-    const { data, ...rest } = page;
-    const written = privacy.settings.banner.on && (await data.policyByHandle('privacy-policy')) !== null;
+    const { data, closed, ...rest } = page;
+    const written = privacy.settings.banner.on && !closed && (await data.policyByHandle('privacy-policy')) !== null;
     return withVisitorPrivacy(html, {
       ...privacy,
       ...rest,
@@ -2892,7 +2904,7 @@ export class StorefrontHandler {
                 found, match, scope, canonicalUrl, shop, prefix, locale,
               }),
               privacy,
-              { nonce, locale, prefix, pageType: match.pageType, data },
+              { nonce, locale, prefix, pageType: match.pageType, data, closed: store.closed === true },
             ),
         budget.refused(),
         this.options.explainFailures ?? false,
