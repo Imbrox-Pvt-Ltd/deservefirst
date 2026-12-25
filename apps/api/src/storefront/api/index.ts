@@ -22,3 +22,4 @@ export * from './preferences.controller';
 export * from './render-isolation';
 export * from './access.controller';
 export * from './privacy.controller';
+export * from './notifications.controller';

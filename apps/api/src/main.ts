@@ -1303,6 +1303,20 @@ async function start(): Promise<void> {
   });
 
   /**
+   * The link sent to a store's address. Whoever holds the mailbox may have no
+   * account, so it needs no session. It names the store it is for, and counts
+   * for no other. Looking spends nothing: mail programs follow links by themselves.
+   */
+  for (const step of ['look', 'confirm'] as const) {
+    app.post(`/${API_VERSION}/auth/store-email/${step}`, async (request) => {
+      const context = await contextFor(request as never);
+      const body = (request.body ?? {}) as Record<string, unknown>;
+      const service = platform.storeEmailFor(String(body.store ?? ''));
+      return success(await service[step](String(body.token ?? '')), { requestId: context.requestId });
+    });
+  }
+
+  /**
    * Starting a password reset.
    *
    * ALWAYS the same answer, whether or not the address is registered. This page

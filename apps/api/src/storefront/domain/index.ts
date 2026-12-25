@@ -80,3 +80,4 @@ export { FOLLOWED_REFERENCES, followReferences, referenceBudget } from './follow
 export { entryLoaders, type EntryReader } from './entry-loaders';
 export { safeUrl } from './safe-url';
 export * from './content-types';
+export * from './notifications';

@@ -82,7 +82,7 @@ A missing address is not found; under a module that is off, the page says instea
 | `/store/{store}/analytics/reports/{name}` | – | Reports | the page adds `?ql=…` | – | missing |
 | `/store/{store}/analytics/live` | – | Analytics | – | – | missing |
 | `/store/{store}/discounts/{id}` | – | A row of Discounts | – | – | missing |
-| `/store/{store}/email_templates/{name}/edit` | – | Settings, Notifications | – | – | missing |
+| `/store/{store}/email_templates/{name}/edit` | `/store/{store}/email_templates/{name}/edit` | Settings, Notifications | – | – | same |
 
 ## Settings of a store
 
@@ -132,9 +132,9 @@ A missing address is not found; under a module that is off, the page says instea
 | `/store/{store}/settings/shipping/templates/{id}` | – | Shipping | – | – | missing |
 | `/store/{store}/settings/locations/{id}` | – | Locations | – | – | missing |
 | `/store/{store}/settings/domains/{id}` | `/store/{store}/settings/domains/{id}` | Domains | – | – | same |
-| `/store/{store}/settings/notifications/customer` | – | Notifications | – | – | missing |
-| `/store/{store}/settings/notifications/staff` | – | Notifications | – | – | missing |
-| `/store/{store}/settings/notifications/webhooks` | – | Notifications | – | – | missing |
+| `/store/{store}/settings/notifications/customer` | `/store/{store}/settings/notifications/customer` | Notifications | – | – | same |
+| `/store/{store}/settings/notifications/staff` | `/store/{store}/settings/notifications/staff` | Notifications | – | – | same |
+| `/store/{store}/settings/notifications/webhooks` | `/store/{store}/settings/notifications/webhooks` | Notifications | – | – | same |
 | `/store/{store}/settings/legal/{policy}` | `/store/{store}/settings/legal/{policy}` | Policies | – | – | same |
 | `/store/{store}/settings/legal/cancel-return-rules/{id}` | – | Policies | – | – | missing |
 | `/store/{store}/settings/privacy/consent-banner` | `/store/{store}/settings/privacy/consent-banner` | Customer privacy | – | – | same |
@@ -235,5 +235,6 @@ an id it does not know goes on with 307, and the page there says that it is not 
 | `/partners/{org}/team` | ours: the reference has the people under the organization |
 | `/partners/{org}/settings` | ours |
 | `/partners/{org}/payouts` | ours |
+| `/confirm-store-email` | ours: opened from the mail that confirms a store’s email |
 | `/store-create` | for somebody without an organization |
 | `/enter/{store}` | puts the session in the store, then leads to it |

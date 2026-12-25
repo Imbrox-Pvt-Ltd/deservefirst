@@ -32,7 +32,7 @@ import {
   type PaymentMethodDto,
   type ShippingRateDto,
 } from './CommerceSettings';
-import { NotificationSettings } from './NotificationSettings';
+import { NotificationSettings, notificationTitle, type NotificationView } from './NotificationSettings';
 import { LanguageSettings } from './LanguageSettings';
 import { StoreContactDetails, StoreProfileSettings } from './StoreProfileSettings';
 import { DomainBadges, DomainSettings, type DomainDto } from './DomainSettings';
@@ -89,6 +89,8 @@ export interface StoreSettingsProps {
   readonly deliveries: readonly WebhookDeliveryDto[];
   readonly eventTypes: readonly WebhookEventDto[];
   readonly canManage: boolean;
+  /** Read only for its own section. */
+  readonly notifications?: NotificationView;
   readonly partnerAccess: readonly PartnerAccessDto[];
   readonly canManagePartners: boolean;
   readonly installedApps: readonly InstalledAppDto[];
@@ -179,6 +181,7 @@ export function StoreSettings({
   deliveries,
   eventTypes,
   canManage,
+  notifications,
   partnerAccess,
   canManagePartners,
   installedApps,
@@ -315,7 +318,8 @@ export function StoreSettings({
   const record = domain ? domain.host
     : policy ? policyWords(t, policy).title
       : person ? (person.name ?? person.email) : null;
-  const title = record ? record : own ? own.title : contact ? t('settings.general.contact') : inviting
+  const notice = section === 'notifications' ? notifications?.page : null;
+  const title = record ? record : notice ? notificationTitle(t, notice) : own ? own.title : contact ? t('settings.general.contact') : inviting
     ? t('staff.addUsers')
     : !roleView
       ? sectionTitle(t, section)
@@ -336,7 +340,7 @@ export function StoreSettings({
       listFirst={listFirst}
       listHref={settingsPaths.root(handle)}
       onList={() => go(settingsPaths.root(handle))}
-      parent={record ? { title: sectionTitle(t, section), href: settingsPaths.section(handle, section), onGo: go } : own ? { ...own.parent, onGo: go } : contact ? { title: sectionTitle(t, section), href: settingsPaths.general(handle), onGo: go } : inside ? { title: sectionTitle(t, section), href: usersHref, onGo: go } : undefined}
+      parent={record || notice ? { title: sectionTitle(t, section), href: settingsPaths.section(handle, section), onGo: go } : own ? { ...own.parent, onGo: go } : contact ? { title: sectionTitle(t, section), href: settingsPaths.general(handle), onGo: go } : inside ? { title: sectionTitle(t, section), href: usersHref, onGo: go } : undefined}
       titleMetadata={
         domain ? <DomainBadges domain={domain} />
           : policy ? <PolicyBadge policy={policy} />
@@ -443,10 +447,13 @@ export function StoreSettings({
         <DomainSettings handle={handle} domains={domains} platformHost={platformHost} setUp={domainsSetUp} open={domain} onGo={go} />
       ) : null}
 
-      {section === 'notifications' ? (
+      {section === 'notifications' && notifications ? (
         <NotificationSettings
           handle={handle}
-          contactEmail={profile ? profile.contactEmail : undefined}
+          view={notifications}
+          profile={profile}
+          canManageSettings={canManageSettings}
+          onGo={go}
           subscriptions={subscriptions}
           deliveries={deliveries}
           eventTypes={eventTypes}

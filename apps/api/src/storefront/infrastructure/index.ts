@@ -41,3 +41,4 @@ export * from './theme-workbench';
 export * from './sql-menu-targets';
 export * from './render-pool';
 export * from './threaded-theme-checks';
+export * from './sql-notifications';

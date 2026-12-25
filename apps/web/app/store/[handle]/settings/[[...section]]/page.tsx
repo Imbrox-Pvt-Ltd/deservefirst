@@ -36,6 +36,7 @@ import { readSession } from '../../../../../lib/stores';
 import { isOtherStore } from '../../../../../lib/store-taken';
 import { isNoAnswer } from '../../../../../lib/unreachable';
 import { KeepScreen } from '../../../../../components/KeepScreen';
+import { isNotificationPage } from '../../../../../lib/notification-pages';
 import { StoreSettings } from '../../../../../components/StoreSettings';
 import type {
   PaymentMethodDto,
@@ -60,6 +61,7 @@ import type {
   WebhookDeliveryDto,
   AppChargeDto,
   InstalledAppDto,
+  NotificationsDto,
   PartnerAccessDto,
   WebhookEventDto,
   WebhookSubscriptionDto,
@@ -75,7 +77,7 @@ const USERS = 'organization-account';
 /** The one page inside General. */
 const CONTACT = 'store-contact-details';
 /** The sections with pages of their own inside; the others are one screen each. */
-const WITH_PAGES = new Set([USERS, 'general', 'domains', 'legal', 'privacy', 'customer_events']);
+const WITH_PAGES = new Set([USERS, 'general', 'domains', 'legal', 'privacy', 'customer_events', 'notifications']);
 const screenKey = (section: readonly string[] = []): string =>
   WITH_PAGES.has(section[0] ?? '') ? section.join('/') : (section[0] ?? 'general');
 /** Whose record the second part of the address names: a person, a domain or a policy. */
@@ -89,6 +91,7 @@ const goesOn = (id: string, [first, ...rest]: readonly string[]): boolean =>
   visitorPageAt(id, [first, ...rest]) !== null ||
   (id === 'general' && first === CONTACT && rest.length === 0) ||
   (id === USERS && first === 'roles') ||
+  (id === 'notifications' && isNotificationPage(first) && rest.length === 0) ||
   // Security is a page of the reference's we do not have, and nobody's name.
   (WITH_RECORDS.has(id) && rest.length === 0 && first !== 'security');
 
@@ -207,7 +210,18 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
   let subscriptions: WebhookSubscriptionDto[] = [];
   let deliveries: WebhookDeliveryDto[] = [];
   let eventTypes: WebhookEventDto[] = [];
-  if (active === 'notifications') {
+  const noticePage = active === 'notifications' && isNotificationPage(section?.[1]) ? section[1] : null;
+  const readsSettings = session.permissions.includes('store.settings.read');
+  // Two rights open this section, and each has its own pages in it.
+  if (noticePage && !(noticePage === 'webhooks' ? session.permissions.includes('store.webhooks.manage') : readsSettings)) {
+    redirect(settingsPaths.notifications(handle));
+  }
+  // The site sends these emails. Without that module there are none, and no page about them.
+  const overview = active === 'notifications' && readsSettings && noticePage !== 'webhooks' && available.has('storefront')
+    ? await apiFetch<NotificationsDto>('/storefront/notifications').then(({ data }) => data, orNoList(null))
+    : null;
+  if (noticePage === 'staff' && !overview && !listUnanswered) redirect(settingsPaths.notifications(handle));
+  if (noticePage === 'webhooks') {
     try {
       const [subs, dels, events] = await Promise.all([
         apiFetch<WebhookSubscriptionDto[]>('/platform/webhooks'),
@@ -427,6 +441,7 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
       deliveries={deliveries}
       eventTypes={eventTypes}
       canManage={session.permissions.includes('store.webhooks.manage')}
+      notifications={{ page: noticePage, overview, canRead: readsSettings }}
       partnerAccess={partnerAccess}
       canManagePartners={session.permissions.includes('store.partners.manage')}
       installedApps={installedApps}

@@ -33,6 +33,20 @@ export interface StaffMember {
 export class SqlStaffRepository {
   constructor(private readonly query: Query) {}
 
+  /** Of these accounts, the addresses their holders have confirmed. */
+  async confirmedAddresses(userIds: readonly string[]): Promise<readonly string[]> {
+    if (userIds.length === 0) return [];
+    const rows = await this.query
+      .table<Row>('users', { scope: 'none' })
+      .select('email')
+      .whereCondition(inList(col('id'), [...userIds]))
+      .where('status', 'active')
+      .whereNotNull('email_verified_at')
+      .whereNull('deleted_at')
+      .get();
+    return rows.map((row) => String(row.email));
+  }
+
   async forStore(storeId: string): Promise<readonly StaffMember[]> {
     /**
      * The role join is LEFT so a member with no assignment still appears —

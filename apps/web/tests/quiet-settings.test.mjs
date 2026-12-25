@@ -1,6 +1,6 @@
 /**
  * Web · tests/quiet-settings.test.mjs
- * Settings that say what is true here: who is emailed, what an event is called,
+ * Settings that say what is true here: what an event is called,
  * and that a domain cannot be connected where nobody set that up.
  * Layer: web/tests.
  */
@@ -12,7 +12,7 @@ import { all, element, mount, one, source, text } from './mount.mjs';
 import { EN as en } from '../../../packages/ui/src/i18n/en.ts';
 import { FR as fr } from '../../../packages/ui/src/i18n/fr.ts';
 
-const { NotificationSettings } = source('components/NotificationSettings.tsx');
+const { WebhookSettings } = source('components/WebhookSettings.tsx');
 const { DomainSettings } = source('components/DomainSettings.tsx');
 
 let leave = async () => {};
@@ -26,22 +26,10 @@ const webhooks = {
   ],
 };
 
-test('notifications open on who is emailed; webhooks come after, for developers', async () => {
-  for (const [contactEmail, said] of [
-    ['hello@shop.test', /notifications\.messages\.to \{"email":"hello@shop\.test"\}/],
-    [null, /notifications\.messages\.owner/],
-    [undefined, /notifications\.messages\.unread/],
-  ]) {
-    leave = await mount(element(NotificationSettings, { ...webhooks, contactEmail }));
-    assert.match(text(), said);
-    assert.ok(text().indexOf('notifications.messages') < text().indexOf('notifications.developers'));
-    assert.equal(one('Link').url, '/store/shop/settings/general');
-    // A module nobody translated keeps its own words, never a code.
-    assert.deepEqual(one('Select').options.map(({ value }) => value), ['content.page.published', 'new.thing']);
-    assert.equal(one('Select').options[1].label, 'A new thing');
-    await leave();
-  }
-  leave = async () => {};
+test('an event nobody translated keeps its own words, never a code', async () => {
+  leave = await mount(element(WebhookSettings, webhooks));
+  assert.deepEqual(one('Select').options.map(({ value }) => value), ['content.page.published', 'new.thing']);
+  assert.equal(one('Select').options[1].label, 'A new thing');
 });
 
 test('every event has a name in both languages', () => {

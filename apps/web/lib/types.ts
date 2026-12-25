@@ -1087,3 +1087,48 @@ export interface StoreProfileDto {
     readonly countries: readonly { value: string; label: string }[];
   };
 }
+
+/** Somebody who works here and may read the store's messages. */
+export interface NotificationPersonDto {
+  readonly userId: string;
+  readonly email: string;
+  readonly name: string | null;
+  /** Its holder confirmed the address. Without that it gets the platform's words only. */
+  readonly confirmed: boolean;
+}
+
+/** The emails a store sends, and who gets them. */
+export interface NotificationsDto {
+  readonly notifications: readonly {
+    readonly name: string;
+    /** Null for one without a switch of its own. */
+    readonly enabled: boolean | null;
+    /** The store has worded it itself. */
+    readonly changed: boolean;
+  }[];
+  readonly mainRecipient: { readonly email: string; readonly from: 'store' | 'owner'; readonly confirmed: boolean } | null;
+  readonly recipients: readonly NotificationPersonDto[];
+  /** Who could be added; empty for somebody who may not. */
+  readonly candidates: readonly NotificationPersonDto[];
+  readonly maxRecipients: number;
+}
+
+export interface EmailPreviewDto {
+  readonly subject: string;
+  readonly html: string;
+  /** What the platform took out, by the name of its tag. */
+  readonly removed: readonly string[];
+}
+
+export interface EmailTemplateDto {
+  readonly name: string;
+  readonly subject: string;
+  readonly body: string;
+  readonly changed: boolean;
+  /** Addresses told now that get the platform's words, whatever is written here. */
+  readonly unconfirmed: readonly string[];
+  readonly version: number;
+  readonly values: readonly string[];
+  readonly subjectValues: readonly string[];
+  readonly preview: EmailPreviewDto | null;
+}

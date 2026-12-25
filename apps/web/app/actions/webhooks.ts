@@ -7,6 +7,7 @@
  * Layer: web/actions.
  */
 
+import { settingsPaths } from '@deservefirst/contracts';
 import { revalidatePath } from 'next/cache';
 
 import { apiFetch } from '../../lib/api';
@@ -24,7 +25,7 @@ function failure(error: unknown): { ok: false; error: string } {
 export async function removeWebhook(handle: string, id: string): Promise<WebhookResult<null>> {
   try {
     await apiFetch(`/platform/webhooks/${id}`, { method: 'DELETE' });
-    revalidatePath(`/store/${handle}/settings/notifications`);
+    revalidatePath(settingsPaths.webhooks(handle));
     return { ok: true };
   } catch (error) {
     return failure(error);
@@ -41,7 +42,7 @@ export async function removeWebhook(handle: string, id: string): Promise<Webhook
 export async function replayDelivery(handle: string, id: string): Promise<WebhookResult<null>> {
   try {
     await apiFetch(`/platform/webhook-deliveries/${id}/replay`, { method: 'POST' });
-    revalidatePath(`/store/${handle}/settings/notifications`);
+    revalidatePath(settingsPaths.webhooks(handle));
     return { ok: true };
   } catch (error) {
     return failure(error);
