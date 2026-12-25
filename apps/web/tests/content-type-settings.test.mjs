@@ -158,7 +158,7 @@ test('an entry that waits for its day is not called active in the list', async (
   const entry = (id, status, publishedAt) => ({ id, handle: id, displayName: id, status, publishedAt, values: {}, version: 1 });
   leave = await mount(element(source('components/content/EntryIndex.tsx').EntryIndex, {
     handle: 'shop', definition, connection: { nodes: [], pageInfo: {} }, search: '', views: [], clock: { timeZone: 'UTC', locale: 'en' }, now,
-    list: { fields: [], ready: true, done: 0, total: 0, repeated: 0 }, rights: { manage: true, publish: true },
+    list: { fields: [], ready: true, done: 0, total: 0, repeated: 0 }, rights: { manage: true, publish: true, define: true },
   }));
   const screen = one('ListScreen');
   const words = (row) => JSON.stringify(screen.columns.find(({ id }) => id === 'status').render(row));

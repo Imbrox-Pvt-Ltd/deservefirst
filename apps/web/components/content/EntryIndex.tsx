@@ -132,7 +132,7 @@ export function EntryIndex({ handle, definition, connection, search, list, views
         viewActions={viewActions}
         createLabel={rights.manage ? 'metaobject.entry.add' : undefined}
         backAction={{ label: 'nav.store.metaobjects', url: storePaths.metaobjects(handle) }}
-        secondaryActions={[{ label: 'fieldList.type', href: `content/metaobjects/${definition.id}` }]}
+        secondaryActions={rights.define ? [{ label: 'fieldList.type', href: `content/metaobjects/${definition.id}` }] : []}
         moreActions={[
           { content: t('entryImport.export'), icon: 'download', onAction: transfer.run },
           ...(rights.manage

@@ -21,7 +21,7 @@ import { referenceValue } from '../../lib/custom-field-form';
 import { FilePicker } from '../FilePicker';
 import { EntryPicker } from './EntryPicker';
 import type { FieldInputProps } from './FieldInput';
-import { ItemButtons, Said } from './field-parts';
+import { ItemButtons, NotShown, Said } from './field-parts';
 
 const ACCEPTS: Readonly<Record<FileKind, string>> = {
   image: 'image/*', video: 'video/*', audio: 'audio/*', document: 'application/*,text/*',
@@ -69,7 +69,7 @@ export function ReferenceInput({
               ) : null}
               <Text as="span" breakWord tone={known ? undefined : 'subdued'}>{name}</Text>
               {target === 'mixed' ? <Badge>{t(`fieldRule.kinds.${one.kind}`)}</Badge> : null}
-              {entry?.status === 'draft' ? <Badge tone="info">{t('metaobject.status.draft')}</Badge> : null}
+              <NotShown kind={one.kind} status={entry?.status} />
               {several ? (
                 <ItemButtons name={name} at={at} items={chosen} disabled={disabled} onChange={(next) => put(next as readonly FieldReference[])} />
               ) : (

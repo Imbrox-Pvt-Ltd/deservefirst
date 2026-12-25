@@ -283,6 +283,7 @@ export function MetaobjectEntryForm({
         const result = await attempt(() => duplicateEntry(record!.id, t('entryEditor.copy', { name: record!.displayName })));
         if (!result.ok || !result.data) return setRefusal({ ...result, again: duplicate });
         contentWasEdited();
+        toast(t('cms.duplicated.entry'));
         router.push(storePaths.metaobjectEntry(handle, definition.id, result.data.id));
       }),
     );

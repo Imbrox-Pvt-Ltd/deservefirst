@@ -21,6 +21,7 @@ import { Badge, Banner, BlockStack, Modal, Text, toast, useTranslate, type ViewA
 import { bulkPages, bulkPosts, type BulkOutcome } from '../../app/actions/content-admin';
 import type { BlogRecord, ContentResult, ContentRights, StoreClock } from '../../lib/content-admin';
 import { attempt } from '../../lib/content-attempt';
+import { smallCopyOf } from '../../lib/media';
 import { chipFor, type FieldListData } from '../../lib/field-lists';
 import { EntityList, type DeclaredColumn, type DeclaredFilter } from '../EntityList';
 import { FieldTools } from './FieldTools';
@@ -140,7 +141,8 @@ export function ContentIndex({
       return image ? (
         <StoredPicture
           small
-          src={image.url}
+          // Twice the 40 pixels it is drawn at, for a dense screen.
+          src={smallCopyOf(image.url, 80)}
           alt={image.alt}
           style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 6, display: 'block' }}
         />

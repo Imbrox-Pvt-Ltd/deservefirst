@@ -178,7 +178,10 @@ export function FileDetails({
     >
       <BlockStack gap="300">
         {error ? <Banner tone="critical">{error}</Banner> : null}
-        {notice && !dirty && !error ? <Banner tone="success">{notice}</Banner> : null}
+        {/* Stays in sight: the field somebody just saved may be far below the top. */}
+        <div role="status" style={{ position: 'sticky', top: 0, zIndex: 1 }}>
+          {notice && !dirty && !error ? <Banner tone="success">{notice}</Banner> : null}
+        </div>
         {mayManage && file?.locked ? (
           <Banner tone="info" title={t('cms.readOnly.title')}>
             {t('content.live.file')}

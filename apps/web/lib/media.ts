@@ -262,6 +262,12 @@ export function thumbnailOf(file: { url: string; mimeType: string }, width: numb
   return `${file.url}${file.url.includes('?') ? '&' : '?'}width=${width}`;
 }
 
+/** The same for a picture known by its address alone, which may lead to another site. */
+export const smallCopyOf = (address: string, width: number): string =>
+  libraryFileId(address) && /\.(png|jpe?g|gif|webp)(\?|$)/i.test(address)
+    ? thumbnailOf({ url: address, mimeType: 'image/jpeg' }, width)
+    : address;
+
 /** The file itself, to keep: the server names it an attachment, so the page stays. */
 export const downloadOf = ({ url }: { url: string }): string =>
   `${url}${url.includes('?') ? '&' : '?'}download=1`;
