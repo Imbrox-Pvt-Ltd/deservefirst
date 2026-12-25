@@ -369,6 +369,9 @@ export const developerPaths = {
   root: dev,
   /** Into the store itself, with the session scoped to it on the way. */
   storeLogin: (orgId: string, storeId: string) => `${dev(orgId)}/stores/${storeId}/login`,
+  store: (orgId: string, storeId: string) => `${dev(orgId)}/stores/${storeId}`,
+  /** Asking a client for a way into their store. */
+  storeRequest: (orgId: string) => `${dev(orgId)}/stores/collaborations/new`,
   stores: (orgId: string, storeType?: DevStoreTab) =>
     storeType ? `${dev(orgId)}/stores?store_type=${storeType}` : `${dev(orgId)}/stores`,
   catalogs: (orgId: string) => `${dev(orgId)}/catalogs`,
@@ -386,6 +389,9 @@ export const developerPaths = {
   appSettings: (orgId: string, appId: string) => `${dev(orgId)}/apps/${appId}/settings`,
   appVersions: (orgId: string, appId: string) => `${dev(orgId)}/apps/${appId}/versions`,
   appVersionNew: (orgId: string, appId: string) => `${dev(orgId)}/apps/${appId}/versions/new`,
+  appVersion: (orgId: string, appId: string, versionId: string) =>
+    `${dev(orgId)}/apps/${appId}/versions/${versionId}`,
+  appDistribution: (orgId: string, appId: string) => `${dev(orgId)}/apps/${appId}/distribution`,
   appLogs: (orgId: string, appId: string) => `${dev(orgId)}/apps/${appId}/logs`,
   appApiHealth: (orgId: string, appId: string) =>
     `${dev(orgId)}/apps/${appId}/monitoring/api_health`,

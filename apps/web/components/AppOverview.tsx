@@ -2,28 +2,43 @@
 
 /**
  * Web · components/AppOverview.tsx
- * One app on the Dev Dashboard: its screens at the left, and at the right what
- * an author copies into their own configuration.
- *
- * Every row opens something real; there is no chart of installs beside them,
- * because nothing counts installs yet.
+ * One app on the Dev Dashboard: its screens at the left, and at the right who
+ * has it, its credentials, how merchants get it, and its versions.
  * Layer: web.
  */
 
-import { Badge, BlockStack, Button, Card, Icon, Layout, Link, Page, Text, toast, useTranslate } from '@deservefirst/ui';
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+
+import { Badge, Banner, BlockStack, Button, Card, Icon, InlineStack, Layout, Link, Modal, Page, Select, Text, useTranslate } from '@deservefirst/ui';
 import { developerPaths } from '@deservefirst/contracts';
 
-import type { PartnerAppDto } from '../lib/types';
+import { canBeInstalled, consentPath } from '../lib/install-link';
+import type { AppDetailDto } from '../lib/types';
+import { VersionBadge } from './AppVersions';
+import { Copied } from './developer/Facts';
+
+/** The newest ones; the rest are a click away. */
+const SHOWN = 3;
 
 export interface AppOverviewProps {
   readonly orgId: string;
-  readonly app: PartnerAppDto;
+  readonly app: AppDetailDto;
   /** The modules known to be switched on; functions go with theirs. */
   readonly modules: readonly string[];
+  /** Stores of this organization that this person can enter. */
+  readonly stores: readonly { readonly handle: string; readonly name: string }[];
+  /** Members may look; changing an app is an admin's call. */
+  readonly canManage: boolean;
 }
 
-export function AppOverview({ orgId, app, modules }: AppOverviewProps) {
+export function AppOverview({ orgId, app, modules, stores, canManage }: AppOverviewProps) {
   const t = useTranslate();
+  const router = useRouter();
+  const [installing, setInstalling] = useState(false);
+  const [store, setStore] = useState(stores[0]?.handle ?? '');
+  const consent = store ? consentPath(app, store) : null;
+  const newest = [...app.versions].sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')).slice(0, SHOWN);
   const screens = [
     { id: 'logs', url: developerPaths.appLogs(orgId, app.id) },
     { id: 'versions', url: developerPaths.appVersions(orgId, app.id) },
@@ -33,11 +48,6 @@ export function AppOverview({ orgId, app, modules }: AppOverviewProps) {
       ? [{ id: 'functions', url: developerPaths.appFunctionMonitoring(orgId, app.id) }]
       : []),
   ];
-  const copy = () =>
-    navigator.clipboard.writeText(app.clientId).then(
-      () => toast(t('app.credentials.copied')),
-      () => toast(t('files.copy.refused')),
-    );
 
   return (
     <Page
@@ -64,19 +74,96 @@ export function AppOverview({ orgId, app, modules }: AppOverviewProps) {
           </Card>
         </Layout.Section>
         <Layout.Section variant="oneThird">
-          <Card>
-            <BlockStack gap="300">
-              <Text as="h2" variant="headingSm">{t('app.credentials.title')}</Text>
-              <Text as="h3" tone="subdued">{t('app.credentials.id')}</Text>
-              <div className="dfd-copy">
-                <code>{app.clientId}</code>
-                <Button icon="duplicate" accessibilityLabel={t('app.credentials.copy')} onClick={copy} />
+          <BlockStack gap="400">
+            {app.status === 'suspended' ? (
+              <Banner tone="critical" title={t('app.suspended')}>{app.suspendedReason ?? t('app.suspended.body')}</Banner>
+            ) : null}
+            <Card>
+              <BlockStack gap="300">
+                <InlineStack align="space-between" blockAlign="center" gap="200">
+                  <Text as="h2" variant="headingSm">{t('app.installs')}</Text>
+                  {canBeInstalled(app) && stores.length > 0 ? (
+                    <Button onClick={() => setInstalling(true)}>{t('app.install')}</Button>
+                  ) : null}
+                </InlineStack>
+                <Text as="p">{app.installs === 0 ? t('app.installs.none') : app.installs === 1 ? t('app.installs.one') : t('app.installs.many', { count: app.installs })}</Text>
+                {canBeInstalled(app) || app.status === 'suspended' ? null : (
+                  <Text as="p" tone="subdued" variant="bodySm">
+                    {t(app.distributionChosen ? 'app.installs.publishFirst' : 'app.installs.chooseFirst')}
+                  </Text>
+                )}
+              </BlockStack>
+            </Card>
+            <Card>
+              <BlockStack gap="300">
+                <InlineStack align="space-between" blockAlign="center" gap="200">
+                  <Text as="h2" variant="headingSm">{t('app.credentials.title')}</Text>
+                  <Link url={developerPaths.appSettings(orgId, app.id)}>{t('app.settings.title')}</Link>
+                </InlineStack>
+                <Text as="h3" tone="subdued">{t('app.credentials.id')}</Text>
+                <Copied value={app.clientId} label={t('app.credentials.copy')} />
+              </BlockStack>
+            </Card>
+            <Card padding="0">
+              <div className="dfd-row">
+                <div>
+                  <Text as="h2" variant="headingSm">
+                    <Link url={developerPaths.appDistribution(orgId, app.id)} removeUnderline>{t('app.distribution.title')}</Link>
+                  </Text>
+                  <Text as="p" tone="subdued" variant="bodySm">
+                    {t(app.distributionChosen ? `app.distribution.${app.distribution}` : 'app.distribution.select')}
+                  </Text>
+                </div>
+                <Icon name="chevron-right" size={16} />
               </div>
-              <Text as="p" tone="subdued" variant="bodySm">{t('app.credentials.secret')}</Text>
-            </BlockStack>
-          </Card>
+            </Card>
+            <Card padding="0">
+              <div className="dfd-row">
+                <Text as="h2" variant="headingSm">
+                  <Link url={developerPaths.appVersions(orgId, app.id)} removeUnderline>{t('app.overview.versions')}</Link>
+                </Text>
+                {canManage ? <Button url={developerPaths.appVersionNew(orgId, app.id)}>{t('app.versions.newShort')}</Button> : null}
+              </div>
+              {newest.length === 0 ? (
+                <div className="dfd-row"><Text as="p" tone="subdued">{t('app.versions.empty')}</Text></div>
+              ) : newest.map((version) => (
+                <div className="dfd-row" key={version.id}>
+                  <div>
+                    <InlineStack gap="200" blockAlign="center">
+                      <Link url={developerPaths.appVersion(orgId, app.id, version.id)} removeUnderline>{version.name}</Link>
+                      <VersionBadge version={version} />
+                    </InlineStack>
+                    {version.createdBy ? <Text as="p" tone="subdued" variant="bodySm">{version.createdBy}</Text> : null}
+                  </div>
+                  <Icon name="chevron-right" size={16} />
+                </div>
+              ))}
+            </Card>
+          </BlockStack>
         </Layout.Section>
       </Layout>
+
+      <Modal
+        open={installing}
+        title={t('app.install')}
+        onClose={() => setInstalling(false)}
+        secondaryAction={{ content: t('partnerStores.dev.cancel'), onAction: () => setInstalling(false) }}
+        primaryAction={{
+          content: t('app.install.continue'),
+          disabled: consent === null,
+          onAction: () => { if (consent) router.push(consent); },
+        }}
+      >
+        <BlockStack gap="300">
+          <Text as="p">{t('app.install.body')}</Text>
+          <Select
+            label={t('app.install.choose')}
+            value={store}
+            onChange={setStore}
+            options={stores.map(({ handle, name }) => ({ value: handle, label: name }))}
+          />
+        </BlockStack>
+      </Modal>
     </Page>
   );
 }

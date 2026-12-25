@@ -701,6 +701,8 @@ export interface PartnerAccessDto {
   readonly createdByPartner: boolean;
   /** The partner's own store: there is nobody to take it away from them. */
   readonly partnerOwnsStore?: boolean;
+  /** False for an approval from before there was a limit, or one paused since: it opens nothing. */
+  readonly confirmed?: boolean;
   readonly requestedAt: string;
   readonly decidedAt: string | null;
   readonly revokedReason: string | null;
@@ -715,6 +717,33 @@ export interface PartnerSummaryDto {
   readonly permissions?: readonly string[];
 }
 
+/** One store on an organization's list, for its own page. */
+export interface PartnerStoreDetailDto {
+  readonly storeId: string;
+  readonly name: string;
+  readonly handle: string;
+  readonly type: string | null;
+  readonly address: string;
+  /** These three only for a store of their own. */
+  readonly country: string | null;
+  readonly email: string | null;
+  readonly createdAt: string | null;
+  readonly createdByPartner: boolean;
+  readonly status: 'pending' | 'active' | 'paused' | 'revoked';
+  readonly confirmed: boolean;
+  readonly permissions: readonly string[];
+  readonly requestedAt: string;
+  readonly decidedAt: string | null;
+  readonly mayEnter: boolean;
+  readonly apps: readonly { readonly id: string; readonly name: string }[];
+}
+
+export interface PermissionDto {
+  readonly key: string;
+  readonly label: string;
+  readonly description: string;
+}
+
 export interface PartnerStoreDto {
   readonly id: string;
   readonly storeId: string;
@@ -725,6 +754,7 @@ export interface PartnerStoreDto {
   readonly accessLevel: 'full' | 'limited';
   readonly permissions: readonly string[];
   readonly createdByPartner: boolean;
+  readonly confirmed?: boolean;
   readonly requestedAt: string;
   readonly decidedAt: string | null;
   readonly revokedReason: string | null;
@@ -778,6 +808,25 @@ export interface PartnerAppDto {
   readonly requestedScopes: readonly string[];
   readonly clientId: string;
   readonly version: number;
+}
+
+/** One app, for whoever builds it. When its secret was made, never the secret. */
+export interface AppDetailDto extends PartnerAppDto {
+  readonly suspendedReason: string | null;
+  readonly distributionChosen: boolean;
+  readonly clientSecretAt: string | null;
+  readonly installs: number;
+  readonly versions: readonly AppVersionDetailDto[];
+  readonly webhookApiVersions: readonly string[];
+}
+
+export interface AppVersionDetailDto extends AppVersionDto {
+  /** What merchants install now. */
+  readonly current: boolean;
+  readonly appName: string | null;
+  /** Null for a version a build server made, or one from before this was kept. */
+  readonly createdBy: string | null;
+  readonly releasedBy: string | null;
 }
 
 export interface AppConsentDto {

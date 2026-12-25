@@ -145,15 +145,21 @@ export const SCREENS = {
   '/dashboard/:orgId': 'organization',
   '/dashboard/:orgId/apps': 'organization',
   '/dashboard/:orgId/apps/:appId': 'organization',
+  '/dashboard/:orgId/apps/:appId/distribution': 'organization',
   '/dashboard/:orgId/apps/:appId/logs': 'organization',
   '/dashboard/:orgId/apps/:appId/monitoring/api_health': 'organization',
   '/dashboard/:orgId/apps/:appId/monitoring/function': 'organization',
   '/dashboard/:orgId/apps/:appId/monitoring/webhooks': 'organization',
+  '/dashboard/:orgId/apps/:appId/settings': 'organization',
   '/dashboard/:orgId/apps/:appId/versions': 'organization',
+  '/dashboard/:orgId/apps/:appId/versions/:versionId': 'organization',
+  '/dashboard/:orgId/apps/:appId/versions/new': 'organization',
   '/dashboard/:orgId/catalogs': 'organization',
   '/dashboard/:orgId/catalogs/:id': 'organization',
   '/dashboard/:orgId/catalogs/new': 'organization',
   '/dashboard/:orgId/stores': 'organization',
+  '/dashboard/:orgId/stores/:storeId': 'organization',
+  '/dashboard/:orgId/stores/collaborations/new': 'organization',
 } as const satisfies Record<string, ScreenRule>;
 
 export type ScreenAddress = keyof typeof SCREENS;

@@ -14,6 +14,7 @@ import { ErrorState } from '../../../../components/ErrorState';
 import { adminScreen } from '../../../../lib/admin-screen';
 import { apiFetch, refusal } from '../../../../lib/api';
 import { PartnerApps } from '../../../../components/PartnerApps';
+import { seatMay } from '../../../../lib/developer-seat';
 import { keepOpen } from '../../../../lib/keep-open';
 import type { AppScopeDto, PartnerAppDto } from '../../../../lib/types';
 
@@ -26,10 +27,12 @@ export default adminScreen('/dashboard/:orgId/apps', keepOpen(async function Dev
 
   let apps: PartnerAppDto[] = [];
   let scopes: AppScopeDto[] = [];
+  let canManage = false;
   // Read separately: a failure fetching the scope list should not also hide the
   // apps that already exist.
   try {
     apps = (await apiFetch<PartnerAppDto[]>(`/partners/${orgId}/apps`)).data;
+    canManage = await seatMay(orgId, 'partner.apps.manage');
   } catch (error) {
     // Not an empty list, which would tell somebody with apps that they have none
     // and offer a form the API refuses.
@@ -48,5 +51,5 @@ export default adminScreen('/dashboard/:orgId/apps', keepOpen(async function Dev
     scopes = [];
   }
 
-  return <PartnerApps partnerId={orgId} apps={apps} scopes={scopes} />;
+  return <PartnerApps partnerId={orgId} apps={apps} scopes={scopes} canManage={canManage} />;
 }));

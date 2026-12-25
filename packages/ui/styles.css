@@ -2879,6 +2879,97 @@ a.df-page__crumb:hover {
   margin-inline: auto;
 }
 
+.dfd-facts {
+  display: grid;
+  grid-template-columns: minmax(96px, 180px) minmax(0, 1fr);
+  gap: 10px 16px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dfd-facts dt {
+  color: var(--df-text-secondary);
+}
+
+.dfd-facts dd {
+  margin: 0;
+}
+
+.dfd-facts .dfd-copy,
+.dfd-copy:has(> a) {
+  justify-content: flex-start;
+}
+
+.dfd-list,
+.dfd-timeline {
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.dfd-timeline li + li {
+  margin-top: 12px;
+}
+
+.dfd-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dfd-choices legend {
+  margin-bottom: 12px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.dfd-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--df-border);
+  border-radius: 12px;
+  background: var(--df-surface);
+  cursor: pointer;
+}
+
+.dfd-choice:has(input:checked) {
+  border-color: var(--df-primary);
+}
+
+.dfd-choice:has(input:focus-visible) {
+  outline: 2px solid var(--df-focus-ring);
+  outline-offset: 2px;
+}
+
+.dfd-choices:disabled .dfd-choice {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.dfd-choice__name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.dfd-choice__point {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--df-text-secondary);
+}
+
+.dfd-choice__point svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
 .dfd-main .df-page {
   max-width: none;
   padding: 24px 16px 32px;

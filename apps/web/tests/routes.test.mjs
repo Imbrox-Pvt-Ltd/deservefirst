@@ -331,9 +331,9 @@ for (const [who, make] of Object.entries(PEOPLE)) {
 test('the door from an organization scopes the session, and opens only what is on both lists', async () => {
   assert.equal((await follow(DOOR, person(['a', 'b']))).scoped, 'id-a');
   for (const wrong of ['/dashboard/o1/stores/id-c/login', '/dashboard/o2/stores/id-a/login']) {
+    // The store's page, which asks the API and finds none for them.
     const end = await follow(wrong, person(['a', 'b']));
-    assert.equal(end.at, wrong.replace('/login', ''));
-    assert.equal(end.found, false, 'and says so');
+    assert.deepEqual([end.at, end.scoped ?? null], [wrong.replace('/login', ''), null]);
   }
   const { GET } = source('app/dashboard/[orgId]/stores/[storeId]/login/route.ts');
   const looked = await GET(new Request(`${ORIGIN}${DOOR}`, { headers: { 'next-router-prefetch': '1' } }), { params: Promise.resolve({ orgId: 'o1', storeId: 'id-a' }) });
