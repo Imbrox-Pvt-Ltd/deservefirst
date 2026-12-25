@@ -21,7 +21,7 @@ export interface NotificationServices {
 
 const isPartner = (request: RouteRequest): boolean => request.context.accessType === 'partner';
 
-/** Who hears from the store is for its own people: it would go on after a partner has left. */
+/** Who hears from the store, and of what, is for its own people: it would go on after a partner has left. */
 const ownPeopleOnly = <T>(handle: (request: RouteRequest) => T) => (request: RouteRequest): T => {
   if (isPartner(request)) {
     throw Object.assign(new Error('A partner cannot choose who gets the store\u2019s emails.'), {
@@ -65,7 +65,7 @@ export function notificationsController(services: NotificationServices): ModuleC
       method: 'PATCH',
       path: '/notifications/:name',
       permission: MANAGE,
-      handle: (request) => of(request).setEnabled(name(request), request.body.enabled),
+      handle: ownPeopleOnly((request) => of(request).setEnabled(name(request), request.body.enabled)),
     },
     { method: 'GET', path: '/notifications/:name/template', permission: READ, handle: (request) => of(request).template(name(request), isPartner(request)) },
     { method: 'PUT', path: '/notifications/:name/template', permission: MANAGE, handle: (request) => of(request).save(name(request), request.body, isPartner(request)) },

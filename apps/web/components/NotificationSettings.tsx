@@ -137,7 +137,9 @@ function StaffNotifications({ handle, overview, canManage, onGo }: {
       {refused && !adding && !removing ? (
         <div role="alert"><Banner tone="critical" title={t('settings.saveFailed.title')}>{refused}</Banner></div>
       ) : null}
-      {canManage ? null : <Banner tone="info">{t('settings.general.readOnly')}</Banner>}
+      {canManage && mayChoose ? null : (
+        <Banner tone="info">{t(canManage ? 'partner.error.storeEmail' : 'settings.general.readOnly')}</Banner>
+      )}
       <SettingsCard>
         <SettingsRows>
           {overview.notifications.map(({ name, enabled, changed }) => {
@@ -155,7 +157,7 @@ function StaffNotifications({ handle, overview, canManage, onGo }: {
                   <Switch
                     label={title}
                     checked={on}
-                    disabled={!canManage || pending}
+                    disabled={!mayChoose || pending}
                     onChange={(next) => work(() => switchNotification(handle, name, next), () => setAsked({ over: overview, enabled: next }))}
                   />
                 )}

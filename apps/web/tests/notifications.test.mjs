@@ -104,6 +104,9 @@ test('a partner reads names, and chooses nobody', async () => {
   assert.deepEqual(all('SettingsRow').filter(({ icon }) => icon).map(({ name }) => name), ['notifications.recipient.unnamed', 'Ann', 'notifications.recipient.unnamed']);
   assert.ok(all('SettingsCard').every(({ actions }) => !actions));
   assert.equal(all('Menu').length, 0);
+  assert.ok(all('SettingsRow').filter(({ control }) => control).every(({ control }) => control.props.disabled));
+  assert.match(text(), /partner\.error\.storeEmail/);
+  assert.ok(rows().length > 0, 'the words of an email stay theirs to change');
 });
 
 const template = {
