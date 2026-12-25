@@ -8,7 +8,12 @@ import { adminScreen } from '../../../lib/admin-screen';
 import { apiFetch } from '../../../lib/api';
 import { PartnerOverview } from '../../../components/PartnerOverview';
 import { partnerModules } from '../../../lib/shell-modules';
+import { recordPage, underPartner } from '../../../lib/partner-read';
+import type { PartnerFiguresDto, PartnerLeadDto } from '../../../lib/partner-records';
 import type { PartnerAppDto, PartnerStoreDto, PartnerSummaryDto } from '../../../lib/types';
+
+/** Leads shown on Home; the rest are on their own screen. */
+const RECENT = 5;
 
 export default adminScreen('/partners/:partnerId', async function PartnerOverviewPage({
   params,
@@ -17,11 +22,14 @@ export default adminScreen('/partners/:partnerId', async function PartnerOvervie
 }) {
   const { partnerId } = await params;
 
-  const [stores, apps, modules] = await Promise.all([
+  const [stores, apps, modules, figures, leads] = await Promise.all([
     apiFetch<PartnerStoreDto[]>(`/partners/${partnerId}/stores`).then(({ data }) => data, () => []),
     // Refused while apps are switched off, and then there is no figure for them.
     apiFetch<readonly PartnerAppDto[]>(`/partners/${partnerId}/apps`).then(({ data }) => data.length, () => null),
     partnerModules(partnerId),
+    apiFetch<PartnerFiguresDto>(underPartner(partnerId, '/distribution/figures')).then(({ data }) => data, () => null),
+    recordPage<PartnerLeadDto>(partnerId, '/distribution/leads', Promise.resolve({}), RECENT)
+      .then(({ nodes }) => nodes, () => null),
   ]);
 
   // The heading names the organisation, as the reference's home does. A page
@@ -49,6 +57,8 @@ export default adminScreen('/partners/:partnerId', async function PartnerOvervie
       stores={stores}
       apps={apps}
       modules={modules.on}
+      figures={figures}
+      leads={leads}
       permissions={permissions}
     />
   );

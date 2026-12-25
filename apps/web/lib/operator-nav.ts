@@ -26,5 +26,6 @@ export const OPERATOR_DESTINATIONS: readonly OperatorDestination[] = [
   { id: 'users', icon: 'team', labelKey: 'platform.nav.users', helpKey: 'platform.home.users', path: '/platform/users', permission: 'platform.users.read' },
   { id: 'apps', icon: 'apps', labelKey: 'nav.section.apps', helpKey: 'platform.home.apps', path: '/platform/apps', permission: 'platform.apps.suspend' },
   { id: 'reviews', icon: 'privacy', labelKey: 'page.scopeRequests', helpKey: 'platform.home.reviews', path: '/platform/reviews', permission: 'platform.apps.review' },
+  { id: 'partner-leads', icon: 'growth', labelKey: 'platform.leads.title', helpKey: 'platform.home.leads', path: '/platform/partner-leads', permission: 'platform.leads.manage' },
   { id: 'explorer', icon: 'customer-events', labelKey: 'page.apiExplorer', helpKey: 'platform.home.explorer', path: '/platform/explorer', permission: 'platform.modules.manage' },
 ];

@@ -16,7 +16,7 @@ import { apiFetch, isUnauthenticated } from '../../../lib/api';
 import { PartnerShell } from '../../../components/PartnerShell';
 import { keepOpen } from '../../../lib/keep-open';
 import { partnerModules } from '../../../lib/shell-modules';
-import type { NavigationDto, PartnerSummaryDto } from '../../../lib/types';
+import type { NavigationDto, PartnerAppDto, PartnerSummaryDto } from '../../../lib/types';
 
 export default keepOpen(async function PartnerLayout({
   children,
@@ -76,7 +76,13 @@ export default keepOpen(async function PartnerLayout({
     // The bar renders without it; a missing second line is not worth a failure.
   }
 
-  const { off } = await partnerModules(partnerId);
+  const [{ off }, apps] = await Promise.all([
+    partnerModules(partnerId),
+    // Refused while apps are switched off, and then none of them is open.
+    apiFetch<PartnerAppDto[]>(`/partners/${encodeURIComponent(partnerId)}/apps`).then(
+      ({ data }) => data.map(({ id, name }) => ({ id, name })), () => [],
+    ),
+  ]);
 
   return (
     <PartnerShell
@@ -88,6 +94,7 @@ export default keepOpen(async function PartnerLayout({
       // The grants the server issued for this seat, so an entry this person
       // cannot open is never drawn.
       permissions={active.permissions ?? []}
+      apps={apps}
       accountName={accountName}
     >
       {children}

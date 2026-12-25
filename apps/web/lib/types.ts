@@ -711,6 +711,8 @@ export interface PartnerSummaryDto {
   readonly name: string;
   readonly status: 'active' | 'suspended' | 'closed';
   readonly role: 'owner' | 'admin' | 'member';
+  /** The organization it belongs to; null for one made before organizations were kept. */
+  readonly organizationId: string | null;
   /** What this seat may open, decided by the server (§ authority-from-session). */
   readonly permissions?: readonly string[];
 }
@@ -759,6 +761,8 @@ export interface InstalledAppDto {
   /** The APP's status, not the installation's — a suspension is platform-wide. */
   readonly appStatus: 'draft' | 'published' | 'suspended';
   readonly suspendedReason: string | null;
+  /** A cleaned SVG, only ever drawn as a picture. */
+  readonly navigationIcon: string | null;
   readonly status: 'installed' | 'uninstalled';
   readonly grantedScopes: readonly string[];
   /** Each granted scope resolved to what it actually opens. */

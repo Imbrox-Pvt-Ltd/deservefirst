@@ -68,7 +68,7 @@ test('a refused name is explained in the dialog, which keeps what was typed', as
 
 test('somebody who may only look is offered no change', async () => {
   await show({ canManage: false, canManageEntities: false });
-  assert.equal(all('Page')[0].secondaryActions, undefined);
+  assert.deepEqual(all('Page')[0].secondaryActions.map(({ url }) => url), ['/organization/o/settings/partner-program'], 'a link, and nothing to do');
   assert.equal(button('organization.entities.new'), undefined);
   assert.equal(button('organization.entities.archive'), undefined);
 });

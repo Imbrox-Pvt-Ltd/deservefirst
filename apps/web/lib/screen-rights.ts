@@ -120,6 +120,7 @@ export const SCREENS = {
   '/platform/users': right('platform.users.read'),
   '/platform/apps': right('platform.apps.suspend'),
   '/platform/reviews': right('platform.apps.review'),
+  '/platform/partner-leads': right('platform.leads.manage'),
 
   // The person.
   '/account': 'person',
@@ -133,11 +134,19 @@ export const SCREENS = {
   // An organization, a partner or a developer.
   '/store-create/organization/:orgId': 'organization',
   '/organization/:orgId/settings/organization-details': 'organization',
+  '/organization/:orgId/settings/partner-program': 'organization',
   '/partners/:partnerId': 'organization',
   '/partners/:partnerId/ads': 'organization',
   '/partners/:partnerId/ads/:campaignId': 'organization',
+  '/partners/:partnerId/apps/:appId/distribution': 'organization',
+  '/partners/:partnerId/apps/:appId/edit/embedded_app/navigation': 'organization',
+  '/partners/:partnerId/apps/:appId/history': 'organization',
+  '/partners/:partnerId/apps/:appId/overview': 'organization',
+  '/partners/:partnerId/notifications': 'organization',
   '/partners/:partnerId/partner_leads': 'organization',
+  '/partners/:partnerId/partner_leads/:kind': 'organization',
   '/partners/:partnerId/payouts': 'organization',
+  '/partners/:partnerId/referral_history': 'organization',
   '/partners/:partnerId/search': 'organization',
   '/partners/:partnerId/settings': 'organization',
   '/partners/:partnerId/team': 'organization',
