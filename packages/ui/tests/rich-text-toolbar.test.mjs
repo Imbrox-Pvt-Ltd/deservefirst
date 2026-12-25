@@ -42,7 +42,7 @@ for (const engine of engines) {
         const edge = entry.closest('.df-rte').getBoundingClientRect().right;
         return { id: entry.dataset.tool, top: Math.round(top), inside: right <= edge, large: width >= 40 && height >= 40 };
       }));
-    const ALL = ['block', 'bold', 'italic', 'underline', 'color', 'align', 'ul', 'ol', 'outdent', 'indent', 'link', 'image', 'video', 'table', 'clear', 'undo', 'redo', 'source'];
+    const ALL = ['block', 'bold', 'italic', 'underline', 'color', 'align', 'link', 'image', 'video', 'table', 'ul', 'ol', 'outdent', 'indent', 'clear', 'undo', 'redo', 'source'];
 
     test('at every width it is one row, and what has no room is in the menu at its end', async () => {
       for (const locale of ['en', 'fr']) {
@@ -61,6 +61,11 @@ for (const engine of engines) {
           assert.equal(ids.length === ALL.length, !drawn.some(({ id }) => id === 'more'), where);
           // 760 px of column, less the card's own padding and line, holds them all.
           if (viewport === 1440) assert.deepEqual(ids, ALL, where);
+          // What stands last ends at the edge of the row, apart from the others.
+          assert.ok(await page.locator('.df-rte__toolbar').evaluate((bar) => {
+            const last = [...bar.querySelectorAll('[data-tool]')].filter((node) => node.getClientRects().length > 0).at(-1);
+            return bar.getBoundingClientRect().right - last.getBoundingClientRect().right <= 8;
+          }), where);
           if (ids.length === ALL.length) continue;
           await tool('more').click();
           const offered = await page.locator('.df-rte__toolbar [role^=menuitem]').count();
@@ -83,7 +88,7 @@ for (const engine of engines) {
       await page.keyboard.press('Escape');
       assert.equal(await focused(), 'more');
       await page.keyboard.press('Enter');
-      for (let at = 0; at < 3; at += 1) await page.keyboard.press('ArrowDown');
+      for (let at = 0; at < 6; at += 1) await page.keyboard.press('ArrowDown');
       assert.equal(await focused(), 'Bulleted list');
       await page.keyboard.press('Enter');
       assert.equal(await value(), '<ul><li>one</li></ul>');
@@ -188,9 +193,9 @@ for (const engine of engines) {
       const drawn = () => page.locator('[data-tool]').evaluateAll((all) => all.filter((each) => each.getClientRects().length > 0).map((each) => each.dataset.tool));
       const written = '<h2>one</h2><table><tbody><tr><td>a</td></tr></tbody></table>';
       await openEditor(page, written, 'short');
-      assert.deepEqual(await drawn(), ['block', 'bold', 'italic', 'underline', 'ul', 'ol', 'link']);
+      assert.deepEqual(await drawn(), ['block', 'bold', 'italic', 'underline', 'link', 'ul', 'ol']);
       await caretIn('td');
-      assert.deepEqual(await drawn(), ['block', 'bold', 'italic', 'underline', 'ul', 'ol', 'link']);
+      assert.deepEqual(await drawn(), ['block', 'bold', 'italic', 'underline', 'link', 'ul', 'ol']);
       assert.equal(await value(), written);
       await openEditor(page, '<p>one</p>', 'inline');
       assert.deepEqual(await drawn(), ['bold', 'italic', 'link']);

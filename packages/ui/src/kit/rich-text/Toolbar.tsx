@@ -178,7 +178,7 @@ export function Toolbar(props: ToolbarProps) {
         key={id}
         type="button"
         // While the text is shown as HTML its button is the only one, so it stays.
-        className={`df-rte__tool${source ? '' : foldClass(FOLDS[id])}`}
+        className={`df-rte__tool${options.expanded === undefined ? '' : ' df-rte__tool--opens'}${id === 'source' ? ' df-rte__tool--last' : ''}${source ? '' : foldClass(FOLDS[id])}`}
         aria-label={label}
         // The server cannot know the keyboard, so its first answer may differ.
         suppressHydrationWarning
@@ -276,14 +276,6 @@ export function Toolbar(props: ToolbarProps) {
             'align', state.alignment, t('richtext.group.align'),
             () => setOpen(alignments ? null : 'align'), { expanded: alignments },
           ), 2) : null}
-          {styled ? group('richtext.group.lists', () => (
-            <>
-              {command('ul', { pressed: state.list === 'ul', keys: 'Mod+Shift+8' })}
-              {command('ol', { pressed: state.list === 'ol', keys: 'Mod+Shift+7' })}
-              {all ? command('outdent', { off: state.list === null }) : null}
-              {all ? command('indent', { off: !state.canIndent }) : null}
-            </>
-          ), 3) : null}
           {group('richtext.group.insert', () => (
             <>
               {command('link', { pressed: state.link !== null, keys: 'Mod+K' })}
@@ -292,6 +284,14 @@ export function Toolbar(props: ToolbarProps) {
               {all ? command('table', { off: state.inTable }) : null}
             </>
           ))}
+          {styled ? group('richtext.group.lists', () => (
+            <>
+              {command('ul', { pressed: state.list === 'ul', keys: 'Mod+Shift+8' })}
+              {command('ol', { pressed: state.list === 'ol', keys: 'Mod+Shift+7' })}
+              {all ? command('outdent', { off: state.list === null }) : null}
+              {all ? command('indent', { off: !state.canIndent }) : null}
+            </>
+          ), 3) : null}
           {all ? group('richtext.group.edit', () => (
             <>
               {command('clear', { keys: 'Mod+\\' })}

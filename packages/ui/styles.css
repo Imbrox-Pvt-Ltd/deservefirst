@@ -3279,20 +3279,26 @@ select.df-input {
 .df-rte__label { font-size: 14px; line-height: 20px; color: var(--df-text); }
 .df-rte__toolbar {
   position: sticky; inset-block-start: 0; z-index: 2;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px;
-  border-block-end: 1px solid var(--df-border); border-radius: 8px 8px 0 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px;
+  border-radius: 8px 8px 0 0;
   background: var(--df-surface-secondary);
 }
-.df-rte__group { display: flex; gap: 2px; padding-inline-end: 4px; border-inline-end: 1px solid var(--df-border); }
+.df-rte__group { display: flex; gap: 2px; }
+.df-rte__group::before { content: ''; align-self: center; height: 16px; margin-inline-end: 3px; border-inline-start: 1px solid var(--df-border); }
 /* Narrow enough for one row in the main column of an editor, in either language. */
 .df-rte__tool, .df-rte__text-tool, .df-rte__style {
-  min-width: 28px; height: 32px; border: 1px solid transparent; border-radius: 6px;
+  min-width: 28px; height: 28px; border: 1px solid transparent; border-radius: 6px;
   background: transparent; color: var(--df-text); cursor: pointer;
 }
 .df-rte__tool { display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.df-rte__tool--opens::after {
+  content: ''; width: 5px; height: 5px; margin: -3px 4px 0 3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg;
+}
+/* HTML, and where it has no room the menu that holds it, stands apart at the end of the row. */
+.df-rte__tool--last, .df-rte__more { margin-inline-start: auto; }
 .df-rte__text-tool { padding: 0 8px; font-size: 13px; border-color: var(--df-border); background: var(--df-surface); }
-.df-rte__style { max-width: 120px; padding: 0 6px; font-size: 13px; border-color: var(--df-border); background: var(--df-surface); }
-.df-rte__tool:hover, .df-rte__text-tool:hover { background: var(--df-surface-hover); }
+.df-rte__style { max-width: 120px; padding: 0 6px; font-size: 13px; font-weight: 500; }
+.df-rte__tool:hover, .df-rte__text-tool:hover, .df-rte__style:hover:enabled { background: var(--df-surface-hover); }
 .df-rte__tool[aria-pressed='true'], .df-rte__tool[aria-expanded='true'] {
   background: var(--df-surface-selected); border-color: var(--df-border-strong);
 }
@@ -3381,6 +3387,7 @@ select.df-input {
 @media (max-width: 480px) {
   /* The buttons run on, or every group would start a row of its own. */
   .df-rte__group { display: contents; }
+  .df-rte__group::before { content: none; }
   .df-rte__tool, .df-rte__text-tool, .df-rte__style { min-width: 40px; height: 40px; }
   .df-rte__style { flex: 1 1 0; min-width: 0; max-width: none; font-size: 16px; }
 }
