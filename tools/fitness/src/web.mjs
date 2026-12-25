@@ -555,9 +555,9 @@ export const canonicalContentUrls = {
      * own — the surface a merchant renames a blog from, reached from Blog posts
      * — and `/content/blogs/{id}/translations` is an API path, not an admin
      * route. The same goes for `online_store/preferences` and the API's
-     * `/storefront/preferences`.
+     * `/storefront/preferences`, and for a partner app's `edit/embedded_app/navigation`.
      */
-    const staleLiteral = new RegExp(`(?<!content|online_store|storefront)(?:${froms})(?:/|[#?'"\`]|$)`);
+    const staleLiteral = new RegExp(`(?<!content|online_store|storefront|edit/embedded_app)(?:${froms})(?:/|[#?'"\`]|$)`);
 
     for (const source of _sources) {
       if (!source.relativePath.startsWith('apps/web/')) continue;

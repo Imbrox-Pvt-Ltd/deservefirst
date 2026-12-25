@@ -151,7 +151,7 @@ A missing address is not found; under a module that is off, the page says instea
 | `/organization/{org}/settings/organization-account/roles/{id}` | – | A row of Roles | – | – | missing: people, roles and companies are parts of our Organization screen |
 | `/organization/{org}/settings/organization-account/security` | – | Users | – | – | missing: people, roles and companies are parts of our Organization screen |
 | `/organization/{org}/settings/network-policies` | – | Side navigation | – | – | missing |
-| `/organization/{org}/settings/partner-program` | – | Side navigation | – | – | missing |
+| `/organization/{org}/settings/partner-program` | `/organization/{org}/settings/partner-program` | Side navigation | – | – | same |
 | `/organization/{org}/settings/partner-payouts` | – | Side navigation | – | – | missing |
 | `/organization/{org}/settings/partner-billing` | – | Side navigation | – | – | missing |
 | `/organization/{org}/settings/organization-details/business-details/{id}` | – | Organization | – | – | missing: people, roles and companies are parts of our Organization screen |
@@ -166,12 +166,12 @@ A missing address is not found; under a module that is off, the page says instea
 | `/partners/{org}/ads` | `/partners/{org}/ads` | App distribution | – | – | same |
 | `/partners/{org}/apps` | `/dashboard/{org}/apps` | Side navigation, App distribution | – | 308 `/partners/{org}/apps` → `/dashboard/{org}/apps`; links go there directly | different: ADR 0001 keeps one list of apps, on the developer’s side |
 | `/partners/{org}/apps/{id}/distribution` | – | App | 302 → `/dashboard/{org}/apps/{id}/distribution/listing` → 302 → `/dashboard/{org}/apps/{id}/distribution` | – | missing |
-| `/partners/{org}/apps/{id}/overview` | – | A row of App distribution | – | – | missing |
-| `/partners/{org}/apps/{id}/history` | – | App | – | – | missing |
-| `/partners/{org}/apps/{id}/edit/embedded_app/navigation` | – | App | – | – | missing |
-| `/partners/{org}/notifications` | – | Top bar | – | – | missing |
-| `/partners/{org}/referral_history` | – | Home | – | – | missing |
-| `/partners/{org}/partner_leads/{kind}` | – | Sales | – | – | missing |
+| `/partners/{org}/apps/{id}/overview` | `/partners/{org}/apps/{id}/overview` | A row of App distribution | – | – | same |
+| `/partners/{org}/apps/{id}/history` | `/partners/{org}/apps/{id}/history` | App | – | – | same |
+| `/partners/{org}/apps/{id}/edit/embedded_app/navigation` | `/partners/{org}/apps/{id}/edit/embedded_app/navigation` | App | – | – | same |
+| `/partners/{org}/notifications` | `/partners/{org}/notifications` | Top bar | – | – | same |
+| `/partners/{org}/referral_history` | `/partners/{org}/referral_history` | Home | – | – | same |
+| `/partners/{org}/partner_leads/{kind}` | `/partners/{org}/partner_leads/{kind}` | Sales | – | – | same |
 
 ## Developer
 
