@@ -123,7 +123,7 @@ function SearchBox({ label, value, onChange, focused }: {
   return (
     // Enter asks at once. Not a form: some lists stand inside one.
     <div
-      style={{ flex: 1, minWidth: 180 }}
+      className="df-filters__search"
       onKeyDown={(event) => {
         if (event.key !== 'Enter') return;
         event.preventDefault();
@@ -172,6 +172,16 @@ export function IndexFilters({
   /** The filter somebody asked for and has not given a value yet. */
   const [adding, setAdding] = useState<string | null>(null);
   const tabRow = useRef<HTMLDivElement>(null);
+  // A view that was just made is the last of the row, which a phone shows the start of.
+  const present = tabs[selected]?.id;
+  useEffect(() => {
+    const row = tabRow.current?.querySelector<HTMLElement>('[role="tablist"]');
+    const tab = row?.querySelectorAll<HTMLElement>('[role="tab"]')[selected];
+    if (!row || !tab) return;
+    const [seen, wanted] = [row.getBoundingClientRect(), tab.getBoundingClientRect()];
+    if (wanted.left < seen.left) row.scrollLeft -= seen.left - wanted.left;
+    else if (wanted.right > seen.right) row.scrollLeft += Math.min(wanted.right - seen.right, wanted.left - seen.left);
+  }, [present, selected, opened, narrowed]);
   const canNarrow = Boolean(onQueryChange) || filterChoices.length > 0 || Boolean(tools);
   const open = canNarrow && (!folds || opened || narrowed);
 
@@ -263,7 +273,7 @@ export function IndexFilters({
               {t('kit.cancel')}
             </Button>
             {onSaveView || onCreateView ? (
-              <span className="df-filters__manage">
+              <span className="df-filters__manage df-filters__save">
                 <Button disabled={!narrowed} onClick={onSaveView ?? onCreateView}>
                   {t(onSaveView ? 'kit.views.save' : 'kit.views.saveAs')}
                 </Button>

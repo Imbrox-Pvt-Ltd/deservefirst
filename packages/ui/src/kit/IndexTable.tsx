@@ -326,10 +326,12 @@ export interface IndexTableCellProps {
   readonly alignment?: 'start' | 'end';
   /** Marks the cell that names the row, so it becomes the row's header. */
   readonly asHeader?: boolean;
+  /** False where the name of the column does not fit what is in this row's cell, so a phone does not print it. */
+  readonly named?: boolean;
   readonly children: ReactNode;
 }
 
-function Cell({ alignment, asHeader, children }: IndexTableCellProps) {
+function Cell({ alignment, asHeader, named = true, children }: IndexTableCellProps) {
   const title = useContext(Title);
   const atEnd = alignment === 'end';
   const style = { textAlign: atEnd ? ('end' as const) : ('start' as const) };
@@ -349,7 +351,7 @@ function Cell({ alignment, asHeader, children }: IndexTableCellProps) {
   ) : (
     <td role="cell" style={style}>
       {/* The column's heading already names it for a screen reader. */}
-      {title ? <span className="df-table__name" aria-hidden="true">{title}</span> : null}
+      {title && named ? <span className="df-table__name" aria-hidden="true">{title}</span> : null}
       {value}
     </td>
   );
