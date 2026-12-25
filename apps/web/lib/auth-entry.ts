@@ -118,6 +118,22 @@ export function storePickerUrl(returnPath: string | null | undefined): string {
   return safe ? `/?returnPath=${encodeURIComponent(safe)}` : '/';
 }
 
+/** Into a store, and on from there. */
+export function enterUrl(handle: string, returnPath?: string | null): string {
+  const safe = safeReturnPath(returnPath);
+  return `/enter/${encodeURIComponent(handle)}${safe ? `?returnPath=${encodeURIComponent(safe)}` : ''}`;
+}
+
+/**
+ * Where to go once a store is open: a page of that store, or the form for
+ * another one, which needs a store open for its rights. Anything else is null.
+ */
+export function pathAfterEntering(handle: string, returnPath: string | null | undefined): string | null {
+  const safe = safeReturnPath(returnPath);
+  if (!safe) return null;
+  return storeHandleOf(safe) === handle || /^\/store-create\/organization\/[\w-]+$/.test(safe) ? safe : null;
+}
+
 /** The screens in front of the sign-in, and the one that ends it. */
 const IN_FRONT = /^\/+(lookup|login|signup|logout)(\/|$)/i;
 

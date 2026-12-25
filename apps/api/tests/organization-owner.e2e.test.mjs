@@ -116,6 +116,15 @@ describe('whoever creates an organisation', { concurrency: 1 }, () => {
     const second = await openStore(founder, 'mina-two');
     assert.equal(await organizationOf(second), await organizationOf(store));
     assert.equal((await organizationRoles(address('mina'))).length, 1, 'a second store founds nothing');
+
+    // Signed in anew, no store is open and the session has no right of one. The store list asks this.
+    const again = await signIn(address('mina'));
+    assert.equal((await again('GET', '/auth/session')).data.storeId, null);
+    const { data: from } = await again('GET', '/auth/new-store');
+    assert.equal(from.organizationId, await organizationOf(store));
+    assert.ok([`mina-${run}`, `mina-two-${run}`].includes(from.handle), from.handle);
+    assert.equal((await again('POST', '/stores', { name: 'x', handle: `x3-${run}`, type: 'live' })).status, 403, 'it only says so');
+    assert.equal((await ask(null, 'GET', '/auth/new-store')).status, 401);
   });
 
   test('gets nothing in another organisation, not even as an invited author there', async (t) => {
@@ -138,6 +147,8 @@ describe('whoever creates an organisation', { concurrency: 1 }, () => {
     assert.equal(accepted.status, 200);
 
     const guest = await signIn(email);
+    // Two stores, and only their own lets them open another.
+    assert.deepEqual((await guest('GET', '/auth/new-store')).data, { handle: `ravi-${run}`, organizationId: await organizationOf(own) });
     assert.equal((await guest('POST', '/auth/switch-store', { storeId: US })).status, 200);
     assert.deepEqual([...(await guest('GET', '/auth/session')).data.permissions].sort(), [
       // The three narrower ones come with the right to content, and nothing to publish with.

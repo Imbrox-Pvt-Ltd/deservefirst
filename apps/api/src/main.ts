@@ -1575,6 +1575,21 @@ async function start(): Promise<void> {
   });
 
   /**
+   * From which of their stores this person may open another one.
+   *
+   * For the list of stores right after signing in: no store is open yet, so the
+   * session holds none of the rights a store gives. This grants nothing. The
+   * way there enters that store, and `POST /stores` asks for the right again.
+   */
+  app.get(`/${API_VERSION}/auth/new-store`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+
+    const from = await platform.opensStoresFrom(context);
+    return success(from, { requestId: context.requestId });
+  });
+
+  /**
    * Switching store rescopes the SESSION rather than issuing a new one — the
    * person has not changed, only which of their stores they are looking at.
    */

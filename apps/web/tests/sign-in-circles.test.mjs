@@ -146,3 +146,16 @@ function submitted() {
   const form = find(document.body);
   return form[Object.keys(form).find((name) => name.startsWith('__reactProps'))].onSubmit({ preventDefault() {} });
 }
+
+test('the way to another store leads through one that allows it, and nowhere else', async () => {
+  const { enterUrl, pathAfterEntering } = source('lib/auth-entry.ts');
+  const form = '/store-create/organization/org_1';
+  assert.equal(enterUrl('acme', form), `/enter/acme?returnPath=${encodeURIComponent(form)}`);
+  assert.equal(enterUrl('acme', 'https://elsewhere.test/'), '/enter/acme');
+
+  assert.equal(pathAfterEntering('acme', form), form);
+  assert.equal(pathAfterEntering('acme', '/store/acme/pages'), '/store/acme/pages');
+  for (const path of ['/store/other/pages', '/platform', `${form}/../../../platform`, `//elsewhere.test${form}`, '/store-create/organization/', null]) {
+    assert.equal(pathAfterEntering('acme', path), null, String(path));
+  }
+});

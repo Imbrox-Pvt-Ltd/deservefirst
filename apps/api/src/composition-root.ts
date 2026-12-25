@@ -649,6 +649,10 @@ export interface Platform {
   ): Promise<
     readonly { id: string; handle: string; name: string; status: string; timeZone: string }[]
   >;
+  /** The first of a person's stores that lets them open another, or null. */
+  opensStoresFrom(
+    context: RequestContext,
+  ): Promise<{ readonly handle: string; readonly organizationId: string } | null>;
   readonly products: ProductRepositoryImpl;
   /** Built per request: the service is scoped to whichever store is active. */
   productServiceFor(storeId: string): ProductService;
@@ -3704,6 +3708,26 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           // it, with or without the right to change the store's settings.
           timeZone: membership.store.timeZone,
         }));
+    },
+
+    opensStoresFrom: async (context) => {
+      const memberships = await identity.membershipsFor(context.userId as never);
+      for (const { status, store, organizationId } of memberships) {
+        if (status !== 'active') continue;
+        // The same question `POST /stores` asks, as if this store were open.
+        const { allowed } = await access.evaluate({
+          context: {
+            ...context,
+            storeId: store.id,
+            organizationId,
+            permissions: await heldBy(String(context.userId), store.id),
+          },
+          permission: 'stores.create',
+          moduleId: 'auth',
+        });
+        if (allowed) return { handle: store.handle, organizationId };
+      }
+      return null;
     },
 
     products,

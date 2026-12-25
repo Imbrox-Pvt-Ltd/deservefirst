@@ -21,7 +21,7 @@
 
 import { redirect } from 'next/navigation';
 
-import { safeReturnPath, signInUrl, storeHandleOf, storePickerUrl } from '../../../lib/auth-entry';
+import { pathAfterEntering, signInUrl, storePickerUrl } from '../../../lib/auth-entry';
 
 import { readSession } from '../../../lib/stores';
 import { chooseStore } from '../../actions/auth';
@@ -56,12 +56,11 @@ export async function GET(
   /**
    * On to where they were actually going.
    *
-   * Only when the path belongs to THIS store: scoping the session to one store
+   * Only when the path belongs to THIS store, or is the form for another one: scoping the session to one store
    * and then following a path into another would land somebody in a store the
    * session is not scoped to. Anything else falls back to the store home.
    */
-  const asked = safeReturnPath(new URL(request.url).searchParams.get('returnPath'));
-  const wanted = asked && storeHandleOf(asked) === handle ? asked : null;
+  const wanted = pathAfterEntering(handle, new URL(request.url).searchParams.get('returnPath'));
 
   const opened = await chooseStore(store.id);
   // Not into the store: the session is not in it, so its frame would lead back here.

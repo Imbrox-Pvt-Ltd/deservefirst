@@ -17,9 +17,15 @@ import { StorePicker } from '../components/StorePicker';
 import { organizationPaths } from '@deservefirst/contracts';
 
 import { apiFetch } from '../lib/api';
-import { safeReturnPath, signInUrl, storeHandleOf, storeTurnedAway } from '../lib/auth-entry';
+import { enterUrl, safeReturnPath, signInUrl, storeHandleOf, storeTurnedAway } from '../lib/auth-entry';
 import { SessionUnreadable } from '../components/SessionUnreadable';
 import { readSession } from '../lib/stores';
+
+/** The store whose rights let this person open another one. */
+interface NewStoreFrom {
+  readonly handle: string;
+  readonly organizationId: string;
+}
 
 export default async function StoreEntry({
   searchParams,
@@ -72,16 +78,10 @@ export default async function StoreEntry({
     redirect(carry ? `/enter/${only}?returnPath=${encodeURIComponent(carry)}` : `/enter/${only}`);
   }
 
-  // Refused or unanswered: the address without an organization does the same.
-  const organizationId = session.permissions.includes('stores.create')
-    ? await apiFetch<{ id: string }>('/auth/organization').then(({ data }) => data.id, () => undefined)
-    : null;
-  const createUrl =
-    organizationId === null
-      ? null
-      : organizationId
-        ? organizationPaths.createStore(organizationId)
-        : organizationPaths.createFirstStore();
+  // Asked of the API: before a store is open, the session holds no right of one.
+  // Unanswered, the list is still there; only the button is not.
+  const from = await apiFetch<NewStoreFrom | null>('/auth/new-store').then(({ data }) => data, () => null);
+  const createUrl = from ? enterUrl(from.handle, organizationPaths.createStore(from.organizationId)) : null;
 
   return (
     <StorePicker
