@@ -2000,6 +2000,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       customersMetrics(executor, dialect),
       inventoryMetrics(executor, dialect),
       contentMetrics(executor, dialect),
+      {
+        moduleId: 'storefront',
+        metrics: { unreadMessages: () => contactMessages.unread() },
+        links: {
+          storefront: () => storefrontUrlFor(requireStoreContext('dashboard.storefront').storeId as string, '/'),
+        },
+      },
       /**
        * The set-up guide's steps. A provider like any other, so the checklist
        * arrives through the same slot as every metric rather than being special

@@ -53,7 +53,7 @@ export const storefrontManifest: ModuleManifest = {
    * gets screens nobody can reach, which is why the validator refuses it rather
    * than composing half a module.
    */
-  capabilities: ['entities', 'resources', 'permissions', 'events', 'routes', 'navigation'],
+  capabilities: ['entities', 'resources', 'permissions', 'events', 'routes', 'navigation', 'dashboards'],
 
   entities: [
     {
@@ -264,6 +264,31 @@ export const storefrontManifest: ModuleManifest = {
    * disagree about filtering.
    */
   resources: [contactMessageResource, storeDomainResource, urlRedirectResource],
+
+  dashboards: [
+    {
+      id: 'storefront.messages-waiting',
+      label: 'Unread messages',
+      slot: 'home',
+      permission: 'store.messages.read',
+      size: 'small',
+      kind: 'waiting',
+      metric: 'unreadMessages',
+      href: '/store/:handle/messages?savedViewId=new',
+      position: 30,
+    },
+    {
+      id: 'storefront.view-store',
+      label: 'View your store',
+      slot: 'home',
+      permission: 'store.read',
+      size: 'small',
+      kind: 'action',
+      icon: 'view',
+      link: 'storefront',
+      position: 40,
+    },
+  ],
 
   permissions: [
     {

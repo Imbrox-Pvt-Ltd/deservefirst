@@ -123,3 +123,52 @@ test('a declared metric the module does not supply is named, not silently zero',
   assert.equal(queue.value, null);
   assert.match(queue.unavailable, /supplies no "queue" metric/);
 });
+
+/** What a home is made of once a store is set up. */
+const home = (items, provider) =>
+  new DashboardService({
+    registry: { dashboards: () => items.map((item) => ({ moduleId: 'content', item: { slot: 'home', size: 'small', permission: 'content.read', ...item } })) },
+    providers: [{ moduleId: 'content', metrics: {}, ...provider }],
+    isModuleAvailable: async () => true,
+  });
+const ROW = { id: 'p1', title: 'A secret plan', status: null, at: null, href: '/store/:handle/content/articles/p1' };
+
+test('a list of records is not even read for somebody without the right', async () => {
+  let read = 0;
+  const service = home([{ id: 'recent', label: 'Recent', kind: 'list', rows: 'recent' }], {
+    lists: { recent: async () => { read += 1; return [ROW]; } },
+  });
+  assert.deepEqual(await service.compose('home', 'store-1', new Set(['store.read'])), []);
+  assert.equal(read, 0);
+  const [card] = await service.compose('home', 'store-1', new Set(['content.read']));
+  assert.deepEqual(card.rows, [ROW]);
+});
+
+test('a card that takes two rights is given for both, not for one', async () => {
+  const service = home([{ id: 'comments', label: 'Comments', kind: 'waiting', metric: 'n', permission: 'content.publish', alsoNeeds: ['content.read'] }], {
+    metrics: { n: async () => 3 },
+  });
+  assert.deepEqual(await service.compose('home', 'store-1', new Set(['content.publish'])), []);
+  assert.deepEqual(await service.compose('home', 'store-1', new Set(['content.read'])), []);
+  assert.equal((await service.compose('home', 'store-1', new Set(['content.publish', 'content.read'])))[0].value, 3);
+});
+
+test('a list that cannot be read says so, and the other cards stay', async () => {
+  const cards = await home([
+    { id: 'recent', label: 'A', kind: 'list', rows: 'recent' },
+    { id: 'nobody', label: 'B', kind: 'list', rows: 'unknown' },
+    { id: 'new', label: 'C', kind: 'action', href: '/store/:handle/new', icon: 'edit' },
+  ], { lists: { recent: async () => { throw new Error('the table is gone'); } } }).compose('home', 'store-1', new Set(['content.read']));
+  assert.match(cards[0].unavailable, /table is gone/);
+  assert.match(cards[1].unavailable, /supplies no "unknown" rows/);
+  assert.deepEqual([cards[2].href, cards[2].icon, cards[2].external, cards[2].unavailable], ['/store/:handle/new', 'edit', false, null]);
+});
+
+test('a way out of the admin has the address the module gives, and is left out without one', async () => {
+  const view = { id: 'view', label: 'View', kind: 'action', link: 'site' };
+  const seen = (links) => home([view], { links }).compose('home', 'store-1', new Set(['content.read']));
+  const [card] = await seen({ site: async () => 'https://shop.example/' });
+  assert.deepEqual([card.href, card.external], ['https://shop.example/', true]);
+  assert.deepEqual(await seen({ site: async () => null }), []);
+  assert.deepEqual(await seen({ site: async () => { throw new Error('no'); } }), []);
+});
