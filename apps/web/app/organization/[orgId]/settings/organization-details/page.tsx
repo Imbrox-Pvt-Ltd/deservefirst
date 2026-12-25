@@ -115,6 +115,7 @@ export default adminScreen('/organization/:orgId/settings/organization-details',
     <StandaloneMain titleKey="organization.title">
       <OrganizationDetails
         backTo={store ? `/store/${store.handle}/settings/general` : undefined}
+        storeHandle={store?.handle}
         orgRoles={orgRoles}
         grantable={grantable}
         holding={holding}

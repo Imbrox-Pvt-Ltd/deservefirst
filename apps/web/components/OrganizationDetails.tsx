@@ -28,7 +28,7 @@ import {
   useLocale,
   useTranslate,
 } from '@deservefirst/ui';
-import { organizationPaths } from '@deservefirst/contracts';
+import { organizationPaths, settingsPaths } from '@deservefirst/contracts';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
@@ -102,6 +102,7 @@ export function OrganizationDetails({
   grantable = [],
   holding = [],
   backTo,
+  storeHandle,
 }: {
   readonly profile: OrganizationProfileDto;
   /** Null for somebody who may not see who works here. */
@@ -121,6 +122,8 @@ export function OrganizationDetails({
   readonly holding?: readonly string[];
   /** The settings this screen was opened from; it stands outside every store. */
   readonly backTo?: string;
+  /** That store, in whose settings each company has a page. */
+  readonly storeHandle?: string;
 }) {
   const t = useTranslate();
   const readerLocale = useLocale();
@@ -319,7 +322,11 @@ export function OrganizationDetails({
                 {profile.entities.map((entity, index) => (
                   <IndexTable.Row id={entity.id} key={entity.id} position={index}>
                     <IndexTable.Cell asHeader>
-                      <Text as="span" fontWeight="medium">{entity.name}</Text>
+                      {storeHandle ? (
+                        <Link url={settingsPaths.businessDetails(storeHandle, entity.id)} removeUnderline>{entity.name}</Link>
+                      ) : (
+                        <Text as="span" fontWeight="medium">{entity.name}</Text>
+                      )}
                       <Text as="p" tone="subdued" variant="bodySm">
                         {[
                           entity.countryName ?? entity.countryCode,

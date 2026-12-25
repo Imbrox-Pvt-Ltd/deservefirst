@@ -2,8 +2,9 @@
 
 /**
  * Web · components/StoreProfileSettings.tsx
- * General: how customers reach the store and where the business is, each a row
- * that opens, and the defaults its dates and amounts are written in.
+ * General: the company the store trades as, how customers reach it and where it
+ * is, each a row that opens, the defaults its dates and amounts are written in,
+ * and the ways to the shop's fields, its brand and its activity log.
  *
  * The contact details have a page of their own, the address a dialog. Whichever
  * it is, only what was changed is sent, so a value somebody else changed
@@ -13,15 +14,16 @@
 
 import { useState, type ReactNode } from 'react';
 
-import { settingsPaths } from '@deservefirst/contracts';
+import { organizationPaths, settingsPaths } from '@deservefirst/contracts';
 
 import {
-  Banner, ContextualSaveBar, InlineGrid, Modal, Select, SettingsCard, SettingsRow, SettingsRows, Text, TextField, toast, useTranslate,
+  Banner, ContextualSaveBar, InlineGrid, Link, Modal, Select, SettingsCard, SettingsRow, SettingsRows, Text, TextField, toast, useTranslate,
 } from '@deservefirst/ui';
 
 import { saveStoreIdentity, type StoreIdentityPatch } from '../app/actions/store-identity';
 import type { StaffResult } from '../app/actions/staff';
 import type { StoreAddressDto, StoreProfileDto } from '../lib/types';
+import type { OrganizationEntityDto } from './OrganizationDetails';
 import { useUnsavedChanges } from './platform/UnsavedGuard';
 import { useFormWork } from './platform/use-form-work';
 import { TimeZoneField } from './TimeZoneField';
@@ -128,7 +130,7 @@ function addressLine(address: Draft['address'], countries: StoreProfileDto['choi
   return [address.line1, address.line2, place, country].filter(Boolean).join(', ');
 }
 
-export function StoreProfileSettings({ handle, profile, canManage, defaultsExtra, sells = true, onGo }: {
+export function StoreProfileSettings({ handle, profile, canManage, defaultsExtra, sells = true, onGo, business = null, organizationId = null, hasShopFields = false }: {
   readonly handle: string;
   readonly profile: StoreProfileDto;
   /** False when this seat may read settings but not change them. */
@@ -141,6 +143,10 @@ export function StoreProfileSettings({ handle, profile, canManage, defaultsExtra
   /** False when the store has no catalog, so no amount for a currency to mean. */
   readonly sells?: boolean;
   readonly onGo?: (href: string) => void;
+  /** The company this store trades as. Null when there is none, or it is not this person's to see. */
+  readonly business?: OrganizationEntityDto | null;
+  readonly organizationId?: string | null;
+  readonly hasShopFields?: boolean;
 }) {
   const t = useTranslate();
   const form = useProfileForm(handle, profile, canManage);
@@ -153,6 +159,24 @@ export function StoreProfileSettings({ handle, profile, canManage, defaultsExtra
       <ProfileSaveBar form={form} />
       {form.problem}
       {canManage ? null : <Banner tone="info">{t('settings.general.readOnly')}</Banner>}
+
+      {business && organizationId ? (
+        <SettingsCard title={t('settings.business')} description={t('settings.business.help')}>
+          <SettingsRows>
+            <SettingsRow
+              icon="organization"
+              href={settingsPaths.businessDetails(handle, business.id)}
+              onGo={onGo}
+              name={business.name}
+              line={[business.companyType, business.countryName ?? business.countryCode].filter(Boolean).join(' · ')}
+            />
+          </SettingsRows>
+          <Text as="p" tone="subdued">
+            {t('settings.business.manage')}{' '}
+            <Link url={organizationPaths.details(organizationId)}>{t('settings.business.manage.link')}</Link>
+          </Text>
+        </SettingsCard>
+      ) : null}
 
       <SettingsCard title={t('settings.general.contact')}>
         <SettingsRows>
@@ -210,15 +234,50 @@ export function StoreProfileSettings({ handle, profile, canManage, defaultsExtra
       </SettingsCard>
       {/* Under the same heading: they are store defaults too, and save by themselves. */}
       {defaultsExtra ? <SettingsCard>{defaultsExtra}</SettingsCard> : null}
+
+      <SettingsCard title={t('settings.assets')}>
+        <SettingsRows>
+          {hasShopFields ? (
+            <SettingsRow
+              icon="metafields"
+              href={settingsPaths.shopMetafields(handle)}
+              onGo={onGo}
+              name={t('settings.shopFields.row')}
+              line={t('settings.shopFields.row.help')}
+            />
+          ) : null}
+          <SettingsRow
+            icon="image"
+            href={settingsPaths.branding(handle)}
+            onGo={onGo}
+            name={t('settings.brand')}
+            line={t('settings.brand.row.help')}
+          />
+        </SettingsRows>
+      </SettingsCard>
+
+      <SettingsCard title={t('settings.resources')}>
+        <SettingsRows>
+          <SettingsRow
+            icon="clock"
+            href={settingsPaths.activityLog(handle)}
+            onGo={onGo}
+            name={t('settings.activity')}
+            line={t('settings.activity.row.help')}
+          />
+        </SettingsRows>
+      </SettingsCard>
     </>
   );
 }
 
 /** The page behind the first row: the name, the email and the phone. */
-export function StoreContactDetails({ handle, profile, canManage }: {
+export function StoreContactDetails({ handle, profile, canManage, policiesHref = null }: {
   readonly handle: string;
   readonly profile: StoreProfileDto;
   readonly canManage: boolean;
+  /** Where the policies are, for somebody who may open them. */
+  readonly policiesHref?: string | null;
 }) {
   const t = useTranslate();
   const form = useProfileForm(handle, profile, canManage);
@@ -241,7 +300,18 @@ export function StoreContactDetails({ handle, profile, canManage }: {
           <TextField label={t('settings.general.phone')} type="tel" autoComplete="off" {...form.field('contactPhone')} />
         </SettingsCard>
       </form>
+      {policiesHref ? <ContactNote href={policiesHref} /> : null}
     </>
+  );
+}
+
+/** Policies are public, and name these details. */
+function ContactNote({ href }: { readonly href: string }) {
+  const t = useTranslate();
+  return (
+    <Text as="p" tone="subdued">
+      {t('settings.general.contact.public')} <Link url={href}>{t('settings.general.contact.policies')}</Link>
+    </Text>
   );
 }
 

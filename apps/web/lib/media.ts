@@ -19,7 +19,7 @@ import type { FolderDto } from './file-folders';
 import type { FileDto } from './types';
 
 export const USAGE_KINDS = [
-  'post', 'blog', 'page', 'policy', 'metaobject', 'product', 'collection', 'theme', 'preferences', 'other',
+  'post', 'blog', 'page', 'policy', 'metaobject', 'product', 'collection', 'theme', 'preferences', 'shop', 'other',
 ] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
@@ -297,6 +297,8 @@ export function usagePath(handle: string, usage: FileUsageDto): string | null {
       return storePaths.blog(handle, usage.id);
     case 'metaobject':
       return usage.parentId ? storePaths.metaobjectEntry(handle, usage.parentId, usage.id) : null;
+    case 'shop':
+      return settingsPaths.general(handle);
     case 'preferences':
       return storePaths.preferences(handle);
     case 'page':

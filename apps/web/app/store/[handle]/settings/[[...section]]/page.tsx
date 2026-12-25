@@ -27,9 +27,13 @@ import { signInUrl } from '../../../../../lib/auth-entry';
 import { ApiError, apiFetch } from '../../../../../lib/api';
 import { customDataView } from '../../../../../lib/custom-data-paths';
 import { keepOpen } from '../../../../../lib/keep-open';
-import { localChoices } from '../../../../../lib/local-choices';
+import { COUNTRIES } from '../../../../../lib/countries';
+import { countryChoices, localChoices } from '../../../../../lib/local-choices';
 import { availableSettings, hiddenSettingsSections, isSettingsSection } from '../../../../../lib/settings-sections';
 import { partReader } from '../../../../../lib/part-read';
+import { BUSINESS_DETAILS, isGeneralPage, type SettingsPage } from '../../../../../lib/settings-pages';
+import { readGeneralPage } from '../../../../../lib/settings-pages-read';
+import type { OrganizationProfileDto } from '../../../../../components/OrganizationDetails';
 import { readModuleAccess } from '../../../../../lib/module-access';
 import { SessionUnreadable } from '../../../../../components/SessionUnreadable';
 import { readSession } from '../../../../../lib/stores';
@@ -74,7 +78,7 @@ const USERS = 'organization-account';
 /** The one page inside General. */
 const CONTACT = 'store-contact-details';
 /** The sections with pages of their own inside; the others are one screen each. */
-const WITH_PAGES = new Set([USERS, 'general', 'domains', 'legal']);
+const WITH_PAGES = new Set([USERS, 'general', 'domains', 'legal', 'organization-details']);
 const screenKey = (section: readonly string[] = []): string =>
   WITH_PAGES.has(section[0] ?? '') ? section.join('/') : (section[0] ?? 'general');
 /** Whose record the second part of the address names: a person, a domain or a policy. */
@@ -85,15 +89,18 @@ const goesOn = (id: string, [first, ...rest]: readonly string[]): boolean =>
   first === undefined ||
   // It answers for the rest itself.
   id === 'custom_data' ||
-  (id === 'general' && first === CONTACT && rest.length === 0) ||
+  (id === 'general' && (first === CONTACT || isGeneralPage(first)) && rest.length === 0) ||
+  (id === 'organization-details' && first === BUSINESS_DETAILS && rest.length === 1) ||
   (id === USERS && first === 'roles') ||
   // Security is a page of the reference's we do not have, and nobody's name.
   (WITH_RECORDS.has(id) && rest.length === 0 && first !== 'security');
 
 export default adminScreen('/store/:handle/settings/*section', keepOpen(async function SettingsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ handle: string; section?: string[] }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { handle, section } = await params;
   const asked = section?.[0] === undefined ? undefined : settingsSectionAt(section[0]);
@@ -179,16 +186,19 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
 
   // Asked rather than inferred: a seat that may not see the organization is
   // refused here, and then its row is not offered either.
-  const organizationId = await apiFetch<{ id: string }>('/auth/organization').then(
-    ({ data }) => data.id,
+  const organization = await apiFetch<OrganizationProfileDto>('/auth/organization').then(
+    ({ data }) => data,
     orNone(null),
   );
+  const organizationId = organization?.id ?? null;
+  /** One company, which has a page here: the organization's own screen has none. */
+  const businessId = active === 'organization-details' ? (section?.[2] ?? null) : null;
   // It has a screen of its own, beside every store rather than inside one.
-  if (active === 'organization-details' && organizationId) {
+  if (active === 'organization-details' && organizationId && !businessId) {
     redirect(organizationPaths.details(organizationId));
   }
   const hiddenSections = [...closed, ...hiddenSettingsSections(contributed, available, organizationId)];
-  if (!isSettingsSection(active, hiddenSections)) {
+  if (!(organization && businessId) && !isSettingsSection(active, hiddenSections)) {
     // "It is not there" was not said, so nobody is sent away from it. A module
     // that is switched off was said, by the list of modules.
     const modules = SETTINGS_NAV.find((row) => row.id === active)?.modules;
@@ -199,6 +209,34 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
     redirect(settingsPaths.general(handle));
   }
   if (profile) profile = { ...profile, choices: localChoices(profile, session.locale ?? 'en') };
+
+  let settingsPage: SettingsPage | null = null;
+  const inGeneral = active === 'general' ? section?.[1] : undefined;
+  if (isGeneralPage(inGeneral)) {
+    settingsPage = await readGeneralPage(inGeneral, {
+      storeId: store.id, permissions: session.permissions, query: (await searchParams) ?? {},
+    }).catch(orNoList(null));
+    // Refused, or a feature that is off: General is without its row too.
+    if (!settingsPage && !listUnanswered) redirect(settingsPaths.general(handle));
+  }
+  const countryNames = (value: string) =>
+    countryChoices([{ value, label: value }], session.locale ?? 'en')[0]?.label ?? value;
+  if (organization && businessId) {
+    const entity = organization.entities.find(({ id }) => id === businessId);
+    // Gone, or never there: the list is where to look.
+    if (!entity) redirect(organizationPaths.details(organization.id));
+    settingsPage = {
+      kind: 'business',
+      organizationId: organization.id,
+      entity: { ...entity, countryName: countryNames(entity.countryCode) },
+      stores: organization.stores.filter(({ businessEntityId }) => businessEntityId === entity.id),
+      countries: profile?.choices.countries ?? countryChoices(COUNTRIES, session.locale ?? 'en'),
+      mayChange: session.permissions.includes('organization.entities.manage'),
+    };
+  }
+  /** The company this store trades as, for the first card of General. */
+  const tradesAs = organization?.stores?.find(({ id }) => id === store.id)?.businessEntityId;
+  const business = organization?.entities?.find(({ id }) => id === tradesAs);
 
   // Fetched only for the section that shows them. Every section paying for the
   // delivery log is three wasted round trips on the eighteen that never use it.
@@ -413,6 +451,9 @@ export default adminScreen('/store/:handle/settings/*section', keepOpen(async fu
       inviting={section?.[0] === USERS && section[1] === 'new' && staffOverview !== null}
       canManageRoles={canManageRoles}
       contactDetails={section?.[0] === 'general' && section[1] === CONTACT}
+      page={settingsPage}
+      business={business ? { ...business, countryName: countryNames(business.countryCode) } : null}
+      hasShopFields={available.has('content') && session.permissions.includes('content.read')}
       recordId={recordId}
       listFirst={!section?.length}
       viewerId={session.userId}

@@ -111,6 +111,8 @@ export function FieldDefinitionForm({
   const set = (patch: Partial<Form>) => setForm((current) => ({ ...current, ...patch }));
   const list = settingsPaths.entityMetafields(handle, owner);
   const entries = holdsEntries(form.type);
+  /** There is one shop: no list to narrow, and nothing its value could repeat. */
+  const many = owner !== 'shop';
   const made = fieldKeyFrom(form.name);
   const address = form.address || (made ? `${DEFAULT_FIELD_NAMESPACE}.${made}` : '');
 
@@ -249,7 +251,7 @@ export function FieldDefinitionForm({
             onChange={(rules) => set({ rules })}
             errorFor={(rule) => errorFor(`rules.${rule}`)}
           />
-          {canFilterBy(form.type) ? (
+          {many && canFilterBy(form.type) ? (
             <Checkbox
               label={t('customField.filterable')}
               helpText={t('customField.filterable.help')}
@@ -258,7 +260,7 @@ export function FieldDefinitionForm({
               onChange={(filterable) => set({ filterable })}
             />
           ) : null}
-          {canBeUnique(form.type) ? (
+          {many && canBeUnique(form.type) ? (
             <Checkbox
               label={t('customField.uniqueValues')}
               helpText={t('customField.uniqueValues.help')}

@@ -285,7 +285,7 @@ export function UploadList({
  */
 function usageWords(usage: FileUsageDto, t: ReturnType<typeof useTranslate>): { title: string; kind?: string } {
   const kind = t(`files.used.${usage.kind}`);
-  if (usage.kind === 'preferences' || usage.title === null) return { title: kind };
+  if (usage.kind === 'preferences' || usage.kind === 'shop' || usage.title === null) return { title: kind };
   return { title: usage.title || t('files.used.untitled'), kind };
 }
 
