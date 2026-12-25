@@ -10,7 +10,7 @@ import { test } from 'node:test';
 
 import { contactFloodTemplate, contactMessageTemplate } from '../../../dist/core/mail/index.js';
 import {
-  CONTACT_EMAILS_PER_HOUR, forgetContactNotice, NotificationService, renderNotification, sendContactNotice, StoreEmailService,
+  forgetContactNotice, NotificationService, renderNotification, sendContactNotice, StoreEmailService,
 } from '../../../dist/storefront/application/index.js';
 import { BODY_MAX, NOTIFICATIONS } from '../../../dist/storefront/domain/index.js';
 
@@ -92,6 +92,11 @@ test('a template has values, conditions and a few filters, and nothing else', as
   const cases = {
     '{% for i in (1..99999999) %}x{% endfor %}': 'tag',
     '{%-for i in (1..9)-%}x{%-endfor-%}': 'tag',
+    '{{ (1..5000000) }}': 'range',
+    '{% if (1..5000000) contains 0 %}x{% endif %}y': 'range',
+    '{% if shop.name == "%}\' (1..5000000) contains 0 %}x{% endif %}y': 'range',
+    '{{ shop.name | default: (1 .. 9) }}': 'range',
+    '{% if "a\\"" != (1..5000000) and "b\\"" %}x{% endif %}y': 'range',
     '{% assign a = 1 %}': 'tag',
     '{% render "theme" %}': 'tag',
     '{% include "theme" %}': 'tag',
@@ -138,15 +143,17 @@ test('a store cannot pass its email off as the platform’s', async () => {
 
 const message = { id: 'm1', at: new Date('2026-05-01T10:00:00Z'), name: 'Ada', email: 'ada@visitor.test', body: 'secret words', sourcePath: null };
 
-function sending({ settings, stored = 1, failFor = null } = {}) {
+const allConfirmed = (settings) => ({ ...settings, confirmed: async () => ({ has: () => true }) });
+
+function sending({ settings, full = false, failFor = null } = {}) {
   const sent = [];
   const logs = [];
   const ports = {
-    storedSince: async () => stored,
+    room: { message: async () => !full, letter: async () => true, summary: async () => true },
     store: async () => ({ name: 'Tea', handle: 'tea', contactEmail: 'Shop@tea.test', ownerEmail: 'owner@tea.test', locale: 'en', timeZone: 'UTC' }),
     send: async (mail) => { if (mail.to === failFor) throw new Error('refused'); sent.push(mail); },
     brandName: () => 'Platform', adminUrl: () => 'https://admin.test', warn: (line) => logs.push(line),
-    ...(settings ? { settings: async () => settings } : {}),
+    settings: async () => settings,
   };
   return { sent, logs, go: () => sendContactNotice('store_1', message, ports) };
 }
@@ -163,8 +170,8 @@ const person = (n) => ({ userId: `u${n}`, email: `p${n}@tea.test`, name: null })
 
 test('switched off sends nothing, the summary included', async () => {
   const settings = await service({ rows: [{ name: 'contact_message', enabled: false, source: null, version: 0 }] }).noticeSettings();
-  for (const stored of [1, CONTACT_EMAILS_PER_HOUR + 1]) {
-    const { sent, go } = sending({ settings, stored });
+  for (const full of [false, true]) {
+    const { sent, go } = sending({ settings, full });
     await go();
     assert.deepEqual(sent, []);
   }
@@ -175,7 +182,7 @@ test('the store and the colleagues who may read messages now each get one letter
   const settings = await service({
     chosen: ['u1', 'u2', 'u3'], readers: [person(1), { ...person(3), email: 'shop@TEA.test' }, person(4)],
   }).noticeSettings();
-  const { sent, go } = sending({ settings });
+  const { sent, go } = sending({ settings: allConfirmed(settings) });
   await go();
   assert.deepEqual(sent.map(({ to }) => to), ['shop@tea.test', 'p1@tea.test']);
   assert.equal(sent[0].id, 'm1');
@@ -206,9 +213,15 @@ test('an address nobody confirmed gets the platform’s words, and everybody doe
   };
   const mixed = await run(async () => new Set(['p1@tea.test', 'somebody@else.test']));
   assert.deepEqual(mixed.got, [['shop@tea.test', false], ['p1@tea.test', true], ['p2@tea.test', false]]);
-  assert.match(mixed.sent[0].text, /secret words/, 'and the message itself is in it');
+  for (const one of [mixed.sent[0], mixed.sent[2]]) {
+    assert.doesNotMatch(JSON.stringify(one), /secret words|Ada|visitor\.test|contact-form/, 'nothing the visitor typed');
+    assert.equal(one.replyTo, undefined);
+    assert.match(one.text, /https:\/\/admin\.test\/store\/tea\/messages\/m1/);
+  }
+  assert.deepEqual([/secret words/.test(mixed.sent[1].text), mixed.sent[1].replyTo], [true, message.email]);
   const failing = await run(async () => { throw new Error('no answer'); });
   assert.deepEqual(failing.got.map(([, own]) => own), [false, false, false]);
+  assert.doesNotMatch(JSON.stringify(failing.sent), /secret words/);
 });
 
 test('a picture stays only at an https address', async () => {
@@ -291,7 +304,7 @@ test('the store’s words are sent, and the standard ones where they fail', asyn
   assert.equal(own.sent[0].subject, 'Post for Tea');
   assert.match(own.sent[0].text, /^secret words!\n/);
 
-  const flood = sending({ settings, stored: CONTACT_EMAILS_PER_HOUR + 1 });
+  const flood = sending({ settings, full: true });
   await flood.go();
   assert.match(flood.sent[0].subject, /^Many messages for Tea/);
   assert.equal(logs.length, 1);

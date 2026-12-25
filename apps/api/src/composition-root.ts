@@ -95,6 +95,7 @@ import {
   ThemeInstallService,
   ThemeSchemas,
   baseVersionOf,
+  noticeRoom,
   sendContactNotice,
   forgetContactNotice,
   NotificationService,
@@ -2343,7 +2344,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       undefined,
       (message) =>
         sendContactNotice(storeId, message, {
-          storedSince: (at) => contactMessages.storedSince(at),
+          room: noticeRoom(rateLimiter, storeId),
           settings: () => notificationsFor(storeId).noticeSettings(),
           store: () => noticeStore(storeId),
           send: (mail) => mailer.send(mail),

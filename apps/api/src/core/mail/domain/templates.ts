@@ -203,7 +203,7 @@ export function storeEmailTemplate(input: {
       subject: `Confirm the email address of the store ${store}`,
       heading: 'Confirm this address for a store',
       paragraphs: [
-        `The store “${store}” on ${brand} gave this address as its own. Confirm it to let the store send emails in its own words here. The link works for ${hours} hours.`,
+        `The store “${store}” on ${brand} gave this address as its own. Confirm it to let the store send here what its visitors write, and emails in its own words. The link works for ${hours} hours.`,
         'If this is not your store, ignore this email: the address stays unconfirmed.',
       ],
       action: { label: 'Confirm the address', url },
@@ -212,7 +212,7 @@ export function storeEmailTemplate(input: {
       subject: `Confirmez l’adresse e-mail de la boutique ${store}`,
       heading: 'Confirmez cette adresse pour une boutique',
       paragraphs: [
-        `La boutique « ${store} » sur ${brand} a indiqué cette adresse comme la sienne. Confirmez-la pour permettre à la boutique d’y envoyer des e-mails écrits par elle. Le lien est valable ${hours} heures.`,
+        `La boutique « ${store} » sur ${brand} a indiqué cette adresse comme la sienne. Confirmez-la pour permettre à la boutique d’y envoyer ce que ses visiteurs écrivent, et des e-mails écrits par elle. Le lien est valable ${hours} heures.`,
         'Si ce n’est pas votre boutique, ignorez cet e-mail : l’adresse restera non confirmée.',
       ],
       action: { label: 'Confirmer l’adresse', url },
@@ -403,6 +403,45 @@ export function contactMessageTemplate(input: {
   return compose(input.language, brand, wording[input.language]);
 }
 
+/**
+ * For an address nobody has confirmed: whoever reads it may never have heard of
+ * the store. So it holds nothing a visitor typed, neither words, name nor
+ * address, and answering it reaches nobody but us.
+ */
+export function contactWaitingTemplate(input: {
+  language: MailLanguage;
+  brand: string;
+  url: string;
+  storeName: string;
+  receivedAt: string;
+}): MailTemplate {
+  const { brand, url, receivedAt } = input;
+  const store = headerText(input.storeName, 80);
+  const wording: Record<MailLanguage, Wording> = {
+    en: {
+      subject: `New message for ${store}, ${receivedAt}`,
+      heading: `A message is waiting for ${store}`,
+      paragraphs: [
+        'A visitor wrote to the store. Sign in to read the message.',
+        'What visitors write is not emailed to this address, because nobody has confirmed it yet. A store’s address is confirmed in its settings, under Notifications, and your own in your account.',
+        `If you do not know this store, ignore this email. ${brand} sent it because the store gave this address as its own.`,
+      ],
+      action: { label: 'Open the message', url },
+    },
+    fr: {
+      subject: `Nouveau message pour ${store}, ${receivedAt}`,
+      heading: `Un message attend ${store}`,
+      paragraphs: [
+        'Un visiteur a écrit à la boutique. Connectez-vous pour lire le message.',
+        'Ce que les visiteurs écrivent n’est pas envoyé à cette adresse, car personne ne l’a encore confirmée. L’adresse d’une boutique se confirme dans ses réglages, sous Notifications, et la vôtre dans votre compte.',
+        `Si vous ne connaissez pas cette boutique, ignorez cet e-mail. ${brand} l’a envoyé parce que la boutique a indiqué cette adresse comme la sienne.`,
+      ],
+      action: { label: 'Ouvrir le message', url },
+    },
+  };
+  return compose(input.language, brand, wording[input.language]);
+}
+
 /** Sent once when messages come too fast to email each one. It quotes none of them. */
 export function contactFloodTemplate(input: {
   language: MailLanguage;
@@ -420,7 +459,7 @@ export function contactFloodTemplate(input: {
       subject: `Many messages for ${store}, ${receivedAt}`,
       heading: `Many messages for ${store}`,
       paragraphs: [
-        `More than ${limit} messages arrived within an hour, so we have stopped emailing you each one. Every message is kept in your admin.`,
+        `We email at most ${limit} messages one by one within an hour, and that number is reached. Every message is kept in your admin.`,
         'These emails start again when fewer messages arrive.',
       ],
       action: { label: 'Open messages', url },
@@ -429,7 +468,7 @@ export function contactFloodTemplate(input: {
       subject: `Beaucoup de messages pour ${store}, ${receivedAt}`,
       heading: `Beaucoup de messages pour ${store}`,
       paragraphs: [
-        `Plus de ${limit} messages sont arrivés en une heure : nous ne vous envoyons donc plus un e-mail pour chacun. Tous les messages sont conservés dans votre administration.`,
+        `Nous envoyons au plus ${limit} messages un par un en une heure, et ce nombre est atteint. Tous les messages sont conservés dans votre administration.`,
         'Ces e-mails reprendront quand les messages seront moins nombreux.',
       ],
       action: { label: 'Ouvrir les messages', url },

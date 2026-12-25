@@ -190,6 +190,11 @@ export class RateLimiter {
  * - `mailPerRecipient` — reset, confirmation and invitation mails, each keyed
  *   per address written to, whoever asks. Four in a burst, then one in half an
  *   hour. A stranger can use it up, and the links already sent keep working.
+ * - `contactMail` — the emails about contact messages, `noticeRoom` in the
+ *   composition root. Keyed per store, one for a message whoever gets it, and
+ *   per address across all stores. Ten in a burst, then one every six minutes.
+ * - `contactSummary` — the notice that says there are more, keyed per store and
+ *   address. `mailPerRecipient` limits it again across all stores.
  * - `graphqlCost` — `main.ts`, `POST /<version>/graphql`, charged by
  *   `queryCost` of the document rather than by the request. See
  *   `enforceQueryCost` above.
@@ -206,5 +211,7 @@ export const rateLimitBuckets = {
   storefrontPassword: { refillPerSecond: 1 / 30, capacity: 8 } satisfies BucketSpec,
   largeBody: { refillPerSecond: 2, capacity: 120 } satisfies BucketSpec,
   mailPerRecipient: { refillPerSecond: 1 / 1800, capacity: 4 } satisfies BucketSpec,
+  contactMail: { refillPerSecond: 10 / 3600, capacity: 10 } satisfies BucketSpec,
+  contactSummary: { refillPerSecond: 1 / 3600, capacity: 1 } satisfies BucketSpec,
   graphqlCost: { refillPerSecond: 50, capacity: 1000 } satisfies BucketSpec,
 } as const;

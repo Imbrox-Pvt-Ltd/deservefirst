@@ -153,7 +153,7 @@ describe('notifications', { skip: !OWN_API_WANTED, concurrency: 1 }, () => {
 
   test('a template that is refused says why, and is not kept', async () => {
     for (const [body, reason] of [
-      ['{% for i in (1..9) %}{% endfor %}', 'tag'], ['{{ store.id }}', 'value'], ['{{ shop.name | json }}', 'filter'], ['{% if a %}', 'themes.problem.notClosed'], ['', 'body.empty'], [7, 'body.empty'],
+      ['{% for i in (1..9) %}{% endfor %}', 'tag'], ['{{ store.id }}', 'value'], ['{% if (1..5000000) contains 0 %}x{% endif %}', 'range'], ['{{ shop.name }}'.repeat(6000), 'tooLong'], ['{{ shop.name | json }}', 'filter'], ['{% if a %}', 'themes.problem.notClosed'], ['', 'body.empty'], [7, 'body.empty'],
     ]) await refused(owner('PUT', TEMPLATE, { subject: 'x', body, version: 2 }), 422, reason.includes('themes.') ? reason : `notifications.error.${reason}`);
     assert.equal((await ok(owner('GET', TEMPLATE))).changed, false);
     for (const name of ['nothing', 'constructor', '__proto__']) {
@@ -199,12 +199,21 @@ describe('notifications', { skip: !OWN_API_WANTED, concurrency: 1 }, () => {
       assert.deepEqual([mail.to].flat(), [email]);
       return mail.subject === `Ours ${run}`;
     };
-    assert.equal(await own('unconfirmed'), false);
+    /** Told that a message waits, and nothing the visitor typed is in it. */
+    const onlyTold = async (word) => {
+      const mine = async () => (await mails('')).filter(({ to, subject }) => [to].flat().includes(email) && /^New message for /.test(subject));
+      const before = (await mine()).length;
+      assert.deepEqual(await emailed('acme-us', `${word} ${run}`), []);
+      const all = await mine();
+      assert.equal(all.length, before + 1);
+      assert.doesNotMatch(JSON.stringify(all), new RegExp(`visitor@example|Vi |${word}`));
+    };
+    await onlyTold('unconfirmed');
 
     assert.equal((await reader('POST', '/storefront/store-email/confirmation')).status, 403);
     const link = await linkFor(owner, email);
     assert.equal((await ok(follow('look', link))).email, email);
-    assert.equal(await own('looked'), false, 'opening the link agrees to nothing');
+    await onlyTold('looked');
     for (const wrong of [{ ...link, store: IN }, { ...link, token: 'x' }, { store: US }, {}]) {
       await refused(follow('confirm', wrong), 400, 'auth.link.invalid');
     }
@@ -219,7 +228,7 @@ describe('notifications', { skip: !OWN_API_WANTED, concurrency: 1 }, () => {
     assert.deepEqual((await ok(owner('GET', TEMPLATE))).unconfirmed, []);
     await set(`other-${run}@shop.test`);
     await set(email);
-    assert.equal(await own('changed'), false);
+    await onlyTold('changed');
 
     const late = await linkFor(owner, email);
     const { createMysqlPool } = await import('../dist/core/database/mysql-executor.js');

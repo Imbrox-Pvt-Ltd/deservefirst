@@ -26,7 +26,8 @@ import { storefrontContext, withRequestContext } from '../../../dist/core/tenant
 import { narrowByPartnerRole, READY_MADE_ROLES } from '../../../dist/auth/domain/index.js';
 import { messagesController } from '../../../dist/storefront/api/messages.controller.js';
 import { contactMessageResource } from '../../../dist/storefront/contracts/index.js';
-import { CONTACT_EMAILS_PER_HOUR, sendContactNotice } from '../../../dist/storefront/application/index.js';
+import { RateLimiter, MemoryTokenBucketStore } from '../../../dist/core/rate-limit/rate-limiter.js';
+import { CONTACT_EMAILS_PER_HOUR, noticeRoom, sendContactNotice } from '../../../dist/storefront/application/index.js';
 import { SqlMessageStatus, SqlStorefrontSubmissions, SqlSubscribers } from '../../../dist/storefront/infrastructure/index.js';
 
 const SECRET_WORDS = 'my-private-question';
@@ -39,6 +40,9 @@ describe('a contact message', { skip: database ? false : skipNote?.('DATABASE_UR
   let query;
   let server;
   let store;
+  let clock;
+  let limiter;
+  let confirmed;
   const logs = [];
 
   before(async () => {
@@ -59,6 +63,9 @@ describe('a contact message', { skip: database ? false : skipNote?.('DATABASE_UR
     await pool.query('DELETE FROM contact_messages');
     await pool.query('DELETE FROM stores_timeline');
     logs.length = 0;
+    clock = 0;
+    limiter = new RateLimiter(new MemoryTokenBucketStore(), () => Date.now() + clock);
+    confirmed = ['hello@journal.test', 'owner@journal.test'];
     store = {
       name: 'Journal', handle: 'journal', contactEmail: 'hello@journal.test', ownerEmail: 'owner@journal.test',
       locale: 'en-GB', timeZone: 'Asia/Tokyo',
@@ -86,7 +93,8 @@ describe('a contact message', { skip: database ? false : skipNote?.('DATABASE_UR
       null, null, null, executor, randomUUID, 'USD', mysqlDialect, query,
       (message) =>
         sendContactNotice(storeId, message, {
-          storedSince: (at) => messages.storedSince(at),
+          room: noticeRoom(limiter, storeId),
+          settings: async () => ({ enabled: true, recipients: async () => [], confirmed: async () => new Set(confirmed), words: async () => null }),
           store: async () => store,
           send: (mail) => mailer.send(mail),
           brandName: () => 'Platform',
@@ -213,15 +221,44 @@ describe('a contact message', { skip: database ? false : skipNote?.('DATABASE_UR
     assert.ok(notice && !/flood \d|more \d|ada@/.test(notice.body));
 
     // Another store is not held back by this one's flood.
+    store = { ...store, contactEmail: null };
     const other = shop(smtp(), 'store_2');
     await other.write();
     assert.equal((await queued()).filter((row) => row.kind === 'contact-message').length, CONTACT_EMAILS_PER_HOUR + 1);
     await other.delivered();
 
-    await pool.query('UPDATE contact_messages SET created_at = ?', [new Date(Date.now() - HOUR - 1000)]);
+    clock = HOUR;
     await write({ body: 'quiet again' });
     assert.equal((await queued()).filter((row) => row.kind === 'contact-message').length, CONTACT_EMAILS_PER_HOUR + 2);
     await delivered();
+  });
+
+  test('deleting messages, or another store, does not buy an address more letters', async () => {
+    const { write, delivered, messages } = shop();
+    for (let n = 0; n < CONTACT_EMAILS_PER_HOUR; n += 1) await write({ body: `first ${n}` });
+    await delivered();
+    for (const { id } of await stored()) await inStore('store_1', () => messages.remove(id));
+    for (let n = 0; n < 5; n += 1) await write({ body: `again ${n}` });
+    const elsewhere = shop(smtp(), 'store_2');
+    for (let n = 0; n < 5; n += 1) await elsewhere.write({ body: `there ${n}` });
+    await Promise.all([delivered(), elsewhere.delivered()]);
+    const subjects = server.messages.map((mail) => /^Subject: (\w+)/m.exec(read(mail).headers)[1]);
+    assert.equal(subjects.filter((word) => word === 'New').length, CONTACT_EMAILS_PER_HOUR);
+    assert.equal(subjects.filter((word) => word === 'Many').length, 2, 'each store says once that there are more');
+  });
+
+  test('an address nobody confirmed learns that a message waits, and nothing of the visitor', async () => {
+    confirmed = [];
+    for (const [locale, words] of [['en', 'A message is waiting'], ['fr', 'Un message attend']]) {
+      store = { ...store, locale };
+      const { write, delivered } = shop();
+      await write({ body: `${SECRET_WORDS} ${locale}` });
+      await delivered();
+      const { headers, body } = read(server.messages.at(-1));
+      assert.doesNotMatch(headers, /^Reply-To:/m);
+      assert.doesNotMatch(headers + body, /my-private|ada@|Ada|pages\/contact/);
+      assert.ok(body.includes(words) && body.includes('https://admin.test/store/journal/messages/'), body);
+    }
   });
 
   test('deleting takes the waiting email with it, for this store’s messages only', async () => {
@@ -281,7 +318,6 @@ describe('a contact message', { skip: database ? false : skipNote?.('DATABASE_UR
     );
     assert.equal((await queued()).length, 0);
     assert.equal(await inStore('store_1', () => messages.unread()), 0);
-    assert.equal(await inStore('store_1', () => messages.storedSince(new Date(0))), 0);
     await assert.rejects(inStore('store_1', () => messages.setStatus(rows[0].id, 'read')), (error) => error.status === 404);
   });
 
