@@ -38,6 +38,8 @@ export interface StaffAccessPorts extends StaffStorage {
   endSessions(userId: string): Promise<number>;
   /** Only the ones that are in these stores now. */
   endStoreSessions(userId: string, storeIds: readonly string[]): Promise<number>;
+  /** Out of the organisation: also a session that is in somebody else's store now opens nothing here again. */
+  signOutOf(organizationId: string, userId: string, storeIds: readonly string[]): Promise<number>;
 }
 
 type RoleLabel = { readonly name: string; readonly preset: string | null; readonly system: boolean };
@@ -298,7 +300,8 @@ export class StaffAccessService {
 
   /**
    * Signs a colleague out of this organisation's stores, on every device. What
-   * they may do stays, and a session of theirs in another company is not ours.
+   * they may do stays. A session of theirs in another company goes on there, and
+   * does not come back here.
    */
   async endSessions(input: {
     organizationId: OrganizationId;
@@ -306,7 +309,7 @@ export class StaffAccessService {
     userId: string;
   }): Promise<{ sessionsEnded: number }> {
     const target = await this.changeable(input);
-    return { sessionsEnded: await this.ports.endStoreSessions(target.userId, target.storeIds) };
+    return { sessionsEnded: await this.ports.signOutOf(input.organizationId, target.userId, target.storeIds) };
   }
 
   /** The address of a colleague the actor answers for: a letter to it goes nowhere else. */

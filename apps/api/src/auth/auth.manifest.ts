@@ -202,6 +202,8 @@ export const authManifest: ModuleManifest = {
         { name: 'revokedAt', type: 'datetime', filterable: true },
         /** A second step was given in this session. An organization can ask for that. */
         { name: 'secondStep', type: 'boolean', visibility: 'internal' },
+        /** Organizations that ended this session while it was in another one's store. */
+        { name: 'signedOutOf', type: 'json', visibility: 'internal' },
       ],
     },
     {

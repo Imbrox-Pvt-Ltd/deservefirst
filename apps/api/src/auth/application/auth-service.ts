@@ -43,6 +43,7 @@ import {
   tokensMatch,
   verifyPassword,
 } from '../domain';
+import { codeRefusal, type SecondFactorCode, type SecondFactorOutcome } from './second-factor';
 
 export interface IdentityRepository {
   findUserByEmail(email: string): Promise<(User & { passwordHash: string | null }) | null>;
@@ -98,20 +99,6 @@ export interface LoginFlowRepository {
   /** Finishes the flow and opens its session, both or neither. */
   openSession(from: LoginFlow, session: Session): Promise<boolean>;
 }
-
-export interface SecondFactorCode {
-  readonly kind: 'authenticator' | 'recovery';
-  readonly code: string;
-}
-
-export type SecondFactorOutcome =
-  | { readonly outcome: 'passed'; readonly recoveryCodesLeft: number | null }
-  /** `used`: right, and used already. The count is the account's; a recovery code has none. */
-  | { readonly outcome: 'wrong' | 'used'; readonly wrongCodes: number | null }
-  /** Not looked at: too many wrong ones before it. */
-  | { readonly outcome: 'paused'; readonly until: Date }
-  /** The flow was not waiting for it, or not any more. */
-  | { readonly outcome: 'moved' };
 
 export interface AuthPorts {
   newId(): string;
@@ -404,27 +391,11 @@ export class AuthService {
         severity: 'warning',
         metadata: { rid: flow.rid },
       });
-    }
-    if (result.outcome === 'paused') {
-      const minutes = Math.max(1, Math.ceil((result.until.getTime() - at.getTime()) / 60_000));
-      throw new AuthenticationError(
-        `Too many wrong codes for this account. No code is checked for another ${minutes} min. ` +
-          'A recovery code works now, and so does a new code after a password reset.',
-        'auth.error.codesPaused',
-        { minutes },
-      );
-    }
-    if (result.outcome !== 'passed') {
-      if (result.wrongCodes !== null && ownerIsTold(result.wrongCodes)) await this.ports.warnOfGuesses(flow.userId);
-      // A correct code that was used already: whoever has just turned two-step
-      // on meets this, and "not valid" would tell them their app is wrong.
-      if (result.outcome === 'used') {
-        throw new AuthenticationError(
-          'That code has been used. Wait for the next one in your app.',
-          'auth.error.codeUsed',
-        );
+      if (result.outcome !== 'paused' && result.wrongCodes !== null && ownerIsTold(result.wrongCodes)) {
+        await this.ports.warnOfGuesses(flow.userId);
       }
-      throw new AuthenticationError('That verification code is not valid.', 'state.code.rejected');
+      const { detail, reason, params } = codeRefusal(result, at);
+      throw new AuthenticationError(detail, reason, params);
     }
 
     if (result.recoveryCodesLeft !== null) {

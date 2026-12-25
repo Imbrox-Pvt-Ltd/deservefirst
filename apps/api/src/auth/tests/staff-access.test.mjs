@@ -29,6 +29,10 @@ const build = (over) => {
       memory.state.ended.push([userId, ...storeIds]);
       return storeIds.length;
     },
+    signOutOf: async (organizationId, userId, storeIds) => {
+      memory.state.ended.push([userId, `out of ${organizationId}`, ...storeIds]);
+      return 1;
+    },
   });
   const set = (actorId, userId, choice) =>
     service.setAccess({
@@ -315,7 +319,7 @@ test('a manager ends a colleague’s sessions in the stores of this organisation
   const { state, service } = build();
   const end = (actorId, userId) => service.endSessions({ organizationId: 'org', actorId, userId });
   assert.deepEqual(await end('sam', 'gil'), { sessionsEnded: 1 });
-  assert.deepEqual(state.ended, [['gil', 'us']]);
+  assert.deepEqual(state.ended, [['gil', 'out of org', 'us']]);
   await assert.rejects(end('sam', 'ada'), refusedWith('staff.error.storeNotYours'));
   await assert.rejects(end('gil', 'sam'), refusedWith('staff.error.notHere'));
   await assert.rejects(end('ada', 'ada'), refusedWith('staff.error.self'));

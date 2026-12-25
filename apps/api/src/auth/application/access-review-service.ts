@@ -24,6 +24,7 @@ export interface WaitingAccess {
   readonly roles: readonly { readonly name: string; readonly preset: string | null; readonly system: boolean }[];
   readonly storeNames: readonly string[];
   readonly storeId: string;
+  readonly organizationId: string;
   /** The person's or the app's own id, which `id` (of the seat, the installation) is not. */
   readonly subjectId: string;
 }
@@ -54,15 +55,31 @@ export interface AccessReviewPorts {
   audit(event: { action: string; userId: string; metadata: Record<string, unknown> }): Promise<void>;
 }
 
+/** The rule an organization keeps this session out by, or null. */
+export type Refuses = (organizationId: string) => Promise<Error | null>;
+
 export class AccessReviewService {
   constructor(private readonly ports: AccessReviewPorts) {}
 
-  async list(userId: string): Promise<readonly Omit<WaitingAccess, 'storeId' | 'subjectId'>[]> {
-    return (await this.ports.waitingFor(userId)).map(({ storeId: _s, subjectId: _i, ...shown }) => shown);
+  async list(
+    userId: string,
+    refuses: Refuses,
+  ): Promise<readonly Omit<WaitingAccess, 'storeId' | 'subjectId' | 'organizationId'>[]> {
+    return (await this.within(userId, refuses)).map(
+      ({ storeId: _s, subjectId: _i, organizationId: _o, ...shown }) => shown,
+    );
   }
 
-  async isWaiting(userId: string): Promise<boolean> {
-    return (await this.ports.waitingFor(userId)).length > 0;
+  async isWaiting(userId: string, refuses: Refuses): Promise<boolean> {
+    return (await this.within(userId, refuses)).length > 0;
+  }
+
+  /** What waits in the organizations that let this session in. One that does not shows it nobody's name. */
+  private async within(userId: string, refuses: Refuses): Promise<readonly WaitingAccess[]> {
+    const waiting = await this.ports.waitingFor(userId);
+    const shut = new Set<string>();
+    for (const id of new Set(waiting.map((entry) => entry.organizationId))) if (await refuses(id)) shut.add(id);
+    return waiting.filter((entry) => !shut.has(entry.organizationId));
   }
 
   /** What a paused colleague is told instead of an error. */
@@ -74,19 +91,32 @@ export class AccessReviewService {
    * Lets the named ones back in, or ends their access for good.
    *
    * Each id is looked up among what waits for THIS person, so one that belongs
-   * to somebody else's store is as unknown as one that was made up.
+   * to somebody else's store is as unknown as one that was made up. One of an
+   * organization that keeps this session out is not decided, and says why.
    *
    * Letting in happens to all of them or to none. Ending an app goes through
    * its uninstall, which cannot be undone with the rest: there, one that fails
    * does not keep the others in. It still waits, shut, and the owner is told.
    */
-  async decide(userId: string, ids: readonly string[], allow: boolean): Promise<{ decided: number }> {
+  async decide(
+    userId: string,
+    asked: readonly string[],
+    allow: boolean,
+    refuses: Refuses,
+  ): Promise<{ decided: number }> {
+    const waiting = (await this.ports.waitingFor(userId)).filter(({ id }) => asked.includes(id));
+    for (const organizationId of new Set(waiting.map((entry) => entry.organizationId))) {
+      const refusal = await refuses(organizationId);
+      if (refusal) throw refusal;
+    }
+    // Only what was judged here: something that begins to wait now was not.
+    const ids = waiting.map(({ id }) => id);
     const decided: WaitingAccess[] = [];
     const failures: unknown[] = [];
     if (allow) {
       decided.push(...(await this.ports.letBackIn(userId, ids)));
     } else {
-      for (const entry of (await this.ports.waitingFor(userId)).filter(({ id }) => ids.includes(id))) {
+      for (const entry of waiting) {
         try {
           if (await this.end(userId, entry)) decided.push(entry);
         } catch (error) {

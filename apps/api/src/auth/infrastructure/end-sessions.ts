@@ -13,6 +13,7 @@
 import type { UserId } from '@deservefirst/contracts';
 
 import type { Query } from '../../core/query';
+import { parseJsonArray } from './json-array';
 import { SqlSessionRepository } from './session.repository';
 
 /** All of them, or all but one. Says how many sessions that were. */
@@ -40,6 +41,34 @@ export async function endAppsActingAs(
   const tokens = tx.table('app_tokens', { scope: 'none' }).where('user_id', userId).whereNull('revoked_at');
   await (storeIds ? codes.whereIn('store_id', [...storeIds]) : codes).update({ used_at: at });
   await (storeIds ? tokens.whereIn('store_id', [...storeIds]) : tokens).update({ revoked_at: at });
+}
+
+/**
+ * Out of one organization on every device. A session of theirs in another
+ * company's store is not this one's to end, and could walk back in: it goes on
+ * there and opens nothing here. Says how many were ended.
+ */
+export async function signOutOfOrganization(
+  tx: Query,
+  of: { readonly organizationId: string; readonly userId: string; readonly storeIds: readonly string[] },
+  at: Date,
+): Promise<number> {
+  const { organizationId, userId, storeIds } = of;
+  const open = () => tx.table<{ id: string; organization_id: string | null; signed_out_of: unknown }>('sessions', { scope: 'none' })
+    .where('user_id', userId).whereNull('revoked_at');
+  // Held first: one that is changing store now is seen where it ends up, or finds the mark there.
+  const standing = await open().select('id', 'organization_id', 'signed_out_of').orderBy('id').forUpdate().get();
+  let ended = 0;
+  for (const session of standing) {
+    if (session.organization_id === organizationId) {
+      ended += await open().where('id', session.id).update({ revoked_at: at });
+      continue;
+    }
+    const from = new Set(parseJsonArray(session.signed_out_of)).add(organizationId);
+    await open().where('id', session.id).update({ signed_out_of: JSON.stringify([...from]) });
+  }
+  await endAppsActingAs(tx, userId, at, storeIds);
+  return ended;
 }
 
 /** Out of these stores alone, with the apps opened there. The other sessions go on. */
