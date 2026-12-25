@@ -15,12 +15,13 @@
  */
 
 import { controller, type ModuleController } from '../../core/http/controller';
+import type { UserId } from '@deservefirst/contracts';
 import type { PartnerService } from '../application/partner-service';
 
 export interface PartnerControllerDeps {
   readonly partners: PartnerService;
   /** Store permissions a merchant may hand to a partner, of the modules this store can use. */
-  readonly grantablePermissions: () => Promise<readonly { key: string; label: string }[]>;
+  readonly grantablePermissions: () => Promise<readonly { key: string; label: string; description: string }[]>;
 }
 
 export function partnerController(deps: PartnerControllerDeps): ModuleController {
@@ -45,6 +46,8 @@ export function partnerController(deps: PartnerControllerDeps): ModuleController
           requestedAt: link.requestedAt.toISOString(),
           decidedAt: link.decidedAt?.toISOString() ?? null,
           revokedReason: link.revokedReason,
+          // Approved before there was a limit, or paused since: it opens nothing until it is approved again.
+          confirmed: link.createdByPartner || Boolean(link.confirmedAt),
         }));
       },
     },
@@ -61,7 +64,8 @@ export function partnerController(deps: PartnerControllerDeps): ModuleController
        * alternative is a checkbox list that quietly falls behind the platform.
        */
       async handle() {
-        return deps.grantablePermissions();
+        const offered = new Set(deps.partners.requestable());
+        return (await deps.grantablePermissions()).filter(({ key }) => offered.has(key));
       },
     },
 
@@ -72,17 +76,16 @@ export function partnerController(deps: PartnerControllerDeps): ModuleController
       /**
        * Approve, narrow, or remove.
        *
-       * The level comes from the body — the merchant's answer — and not from
-       * what the partner asked for. A partner requesting `full` and being given
-       * `limited` is the normal case, not an error.
+       * The list comes from the body — the merchant's answer — and not from what
+       * the partner asked for. Whoever answers gives only what they hold here.
        */
-      async handle({ storeId, params, body }) {
+      async handle({ storeId, params, body, context }) {
         const link = await deps.partners.decideStoreAccess(storeId, params.id as string, {
           grant: body.grant === true,
           accessLevel: body.accessLevel as 'full' | 'limited' | undefined,
           permissions: Array.isArray(body.permissions) ? (body.permissions as string[]) : undefined,
           reason: typeof body.reason === 'string' ? body.reason : undefined,
-        });
+        }, { by: { userId: context.userId as UserId, held: context.permissions } });
 
         return {
           id: link.id,
@@ -92,6 +95,17 @@ export function partnerController(deps: PartnerControllerDeps): ModuleController
           decidedAt: link.decidedAt?.toISOString() ?? null,
           revokedReason: link.revokedReason,
         };
+      },
+    },
+
+    {
+      method: 'POST',
+      path: '/partner-access/:id/ask-again',
+      permission: 'store.partners.manage',
+      /** Takes a refused or removed partner off the list, so that they may ask anew. It gives nothing. */
+      async handle({ storeId, params }) {
+        await deps.partners.letAskAgain(storeId, params.id as string);
+        return { id: params.id };
       },
     },
   ]);

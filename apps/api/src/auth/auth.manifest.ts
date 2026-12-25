@@ -340,6 +340,9 @@ export const authManifest: ModuleManifest = {
         { name: 'requestedAt', type: 'datetime', sortable: true },
         { name: 'decidedAt', type: 'datetime', sortable: true },
         { name: 'revokedReason', type: 'text' },
+        // Given under a limit, by whom and when. Without it an approval opens nothing.
+        { name: 'confirmedAt', type: 'datetime' },
+        { name: 'confirmedBy', type: 'reference', references: 'User' },
       ],
     },
 
@@ -435,6 +438,7 @@ export const authManifest: ModuleManifest = {
     { type: 'auth.partner.created', version: 1, label: 'Partner created', description: 'A partner account was created.', direction: 'emits' },
     { type: 'auth.partner-access.requested', version: 1, label: 'Partner requested store access', description: 'A partner asked a merchant for access to their store.', direction: 'emits' },
     { type: 'auth.partner-access.granted', version: 1, label: 'Partner access granted', description: 'A store owner let a partner in.', direction: 'emits' },
+    { type: 'auth.partner-access.left', version: 1, label: 'Partner left a store', description: 'A partner withdrew a request or gave up its access to a store.', direction: 'emits' },
     { type: 'auth.partner-access.revoked', version: 1, label: 'Partner access revoked', description: 'A store owner removed a partner.', direction: 'emits' },
     { type: 'auth.store.transferred', version: 1, label: 'Store transferred', description: 'A partner handed a store to its client.', direction: 'emits' },
   ],

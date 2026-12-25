@@ -9,12 +9,10 @@
  */
 
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import {
+  clientStorePermissions,
   afterTransfer,
   assertCanRemoveStaff,
   assertLinkTransition,
@@ -208,17 +206,23 @@ test('transfer ends the standing access it was built on', () => {
   assert.doesNotThrow(() => assertLinkValid(after));
 });
 
-/**
- * Whoever may manage partner access can approve any right for a partner today,
- * also one they lack. Nothing reads those rights, so nothing is opened by it.
- * This fails on the day something does: first let `decideStoreAccess` refuse
- * what the person deciding does not hold, then remove this test.
- */
-test('nothing reads what a partner was approved for while approving it has no limit', () => {
-  const root = fileURLToPath(new URL('../../', import.meta.url));
-  const readers = readdirSync(root, { recursive: true })
-    .map((name) => String(name).replaceAll('\\', '/'))
-    .filter((name) => /\.ts$/.test(name) && !/^auth\/(domain\/partner|application\/partner-service)\.ts$/.test(name))
-    .filter((name) => /\b(partnerAccessTo|effectiveStorePermissions)\b/.test(readFileSync(join(root, name), 'utf8')));
-  assert.deepEqual(readers, []);
+test('an approval opens a client’s store only confirmed, in time, and narrowed by the seat', () => {
+  const declared = ['catalog.read', 'catalog.write', 'store.staff.manage', 'apps.manage'];
+  const given = {
+    id: 'l', storeId: 's', status: 'active', accessLevel: 'limited', createdByPartner: false,
+    permissions: declared, requestedAt: new Date(), decidedAt: new Date(), revokedReason: null,
+    confirmedAt: new Date(), confirmedBy: 'u',
+  };
+  const seat = { id: 'm', userId: 'p', role: 'admin', status: 'active' };
+  const opens = (link = {}, member = {}) =>
+    clientStorePermissions({ ...given, ...link }, { ...seat, ...member }, declared);
+  // Staff and apps are the store's own, even when a record says otherwise.
+  assert.deepEqual(opens(), ['catalog.read', 'catalog.write']);
+  assert.deepEqual(opens({}, { role: 'member' }), ['catalog.read']);
+  for (const link of [
+    { confirmedAt: null }, { status: 'pending' }, { status: 'paused' }, { status: 'revoked' },
+    { accessLevel: 'full', permissions: [] }, { createdByPartner: true }, { permissions: ['gone.away'] },
+  ]) assert.equal(opens(link), null, JSON.stringify(link));
+  assert.equal(opens({}, { status: 'invited' }), null);
+  assert.equal(opens({}, { status: 'removed' }), null);
 });

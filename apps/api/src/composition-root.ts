@@ -228,7 +228,7 @@ import {
 } from './apps/application';
 import { SqlAppRepository } from './apps/infrastructure';
 import { currentVersion } from './apps/domain';
-import { appMonitoringController, appsController } from './apps/api';
+import { appMonitoringController, appsController, partnerAppsController } from './apps/api';
 import { catalogController } from './modules/catalog/api/catalog.controller';
 import { catalogMetrics } from './modules/catalog/api/catalog.metrics';
 import { contentMetrics } from './modules/content/api/content.metrics';
@@ -650,6 +650,8 @@ export interface Platform {
     readonly { id: string; handle: string; name: string; status: string; timeZone: string }[]
   >;
   /** The first of a person's stores that lets them open another, or null. */
+  /** Where a store's own site answers. */
+  storefrontOriginOf(handle: string): string;
   opensStoresFrom(
     context: RequestContext,
   ): Promise<{ readonly handle: string; readonly organizationId: string } | null>;
@@ -1103,7 +1105,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     const [user, inStore, onPlatform] = await Promise.all([
       identity.findUserById(person), identity.permissionsFor(person, storeId), identity.platformPermissionsFor(person),
     ]);
-    return user?.status === 'active' ? registry.withImplied([...inStore, ...onPlatform]) : [];
+    if (user?.status !== 'active') return [];
+    const asPartner = inStore.length > 0 ? null : await partnerService.partnerAccessTo(person, storeId);
+    return registry.withImplied([...inStore, ...(asPartner?.permissions ?? []), ...onPlatform]);
   };
   const appService = new AppService({
     assertWebhookUrl,
@@ -1139,6 +1143,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         });
       }
     },
+  });
+
+  const appVersions = new AppVersionService(appRecords, {
+    scope: (key) => scopeCatalog().find((entry) => entry.key === key),
+    approvedScopesFor: (appId) => appRecords.approvedScopesFor(appId),
   });
 
   /**
@@ -1206,6 +1215,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
         .permissions()
         .filter((entry) => isStoreGrantable(entry.item))
         .map((entry) => entry.item.key),
+    withImplied: (permissions) => registry.withImplied(permissions),
+    offersClientAccess: true,
+    storeDomain: process.env.DF_STOREFRONT_HOST ?? branding.domains.storefront,
+    endStoreSessions: async (userIds, storeId) => {
+      for (const userId of userIds) await sessions.revokeForStores(userId, [storeId], new Date());
+    },
     foundOrganization: async (allowed, { name, ownerUserId }) => {
       const id = randomUUID() as OrganizationId;
       const records = new SqlIdentityRepository(executor, dialect, allowed.tx);
@@ -1252,7 +1267,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     entitlementsHashFor: async (storeId) => entitlements.hashFor(storeId),
   });
   const signupPolicy = new SqlSignupPolicyRepository(query);
-  const auth = new AuthService(identity, sessions, loginFlows, authPorts, () => signupPolicy.read());
+  const auth = new AuthService(identity, sessions, loginFlows, authPorts, () => signupPolicy.read(),
+    (userId, storeId) => partnerService.partnerAccessTo(userId, storeId));
   const products = new ProductRepositoryImpl(executor, dialect);
   /**
    * Custom fields for products (**B44-001** wrote them, **B49-003** shows them).
@@ -1704,7 +1720,17 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       .whereNull('u.deleted_at');
 
   const staffName = async (userId: string): Promise<string | null> => {
-    const row = await staffHere().where('u.id', userId).first();
+    // Or somebody a partner sent, also after they left: what they did here stays theirs.
+    const row = (await staffHere().where('u.id', userId).first()) ?? (await query
+      .table<{ first_name: string | null; last_name: string | null }>('users', { scope: 'none', alias: 'u' })
+      .select('u.first_name', 'u.last_name')
+      .join('partner_staff', compare(col('m.user_id'), '=', col('u.id')), 'm')
+      .join('partner_store_links', compare(col('l.partner_id'), '=', col('m.partner_id')), 'l')
+      .where('u.id', userId)
+      .where('l.store_id', requireStoreContext('content.staff').storeId as string)
+      .where('l.created_by_partner', false)
+      .whereNotNull('l.decided_at')
+      .first());
     return row ? personName(row) : null;
   };
 
@@ -2646,16 +2672,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
   });
 
   /** A storefront path as a full address on this store's own host. */
+  const storefrontOriginOf = (handle: string): string => storefrontOriginFor({
+    handle,
+    storefrontHost: storefrontHostSuffix,
+    scheme: storefrontScheme,
+    port: storefrontPort,
+  });
+
   const storefrontUrlFor = async (storeId: string, path: string): Promise<string | null> => {
     const row = await storeRow<{ handle: string }>(storeId, 'handle');
-    const storeHandle = row ? String(row.handle) : null;
-    if (!storeHandle) return null;
-    return `${storefrontOriginFor({
-      handle: storeHandle,
-      storefrontHost: storefrontHostSuffix,
-      scheme: storefrontScheme,
-      port: storefrontPort,
-    })}${path}`;
+    return row?.handle ? `${storefrontOriginOf(String(row.handle))}${path}` : null;
   };
 
   const domainServiceFor = () =>
@@ -3508,6 +3534,16 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
        * own endpoints — with nothing serving them at the URLs the reference
        * contracts.
        */
+      partnerAppsController({
+        apps: appService,
+        versions: appVersions,
+        installsOf: async (appId) => (await appRecords.storesWithApp(appId)).length,
+        namesOf: async (userIds) => new Map(
+          (await query.table<{ id: string; first_name: string | null; last_name: string | null }>('users', { scope: 'none' })
+            .select('id', 'first_name', 'last_name').whereIn('id', [...userIds]).get())
+            .map((row) => [row.id, personName(row)] as const),
+        ),
+      }),
       appMonitoringController({
         appsForPartner: (partnerId) => appService.appsForPartner(partnerId),
         flushLogs: () => appRequestLogger.flush(),
@@ -3607,7 +3643,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     apps: appService,
     appRegistry: appRecords,
     appRequestLogger,
-    appVersions: new AppVersionService(appRecords),
+    appVersions,
+    storefrontOriginOf,
     automation: new AutomationService(appRecords, lastingAccess),
     billing: billingService,
     functions: functionRegistry,
@@ -3676,18 +3713,25 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
        * an operator has no store to choose.
        */
       const platformPermissions = await identity.platformPermissionsFor(session.userId);
+      // Only for whoever has no rights of their own here.
+      const asPartner = session.storeId && storePermissions.length === 0
+        ? await partnerService.partnerAccessTo(session.userId, session.storeId)
+        : null;
 
       return {
         sessionId: session.id,
         userId: session.userId,
         storeId: session.storeId,
         organizationId: session.organizationId,
-        permissions: [...new Set([...storePermissions, ...platformPermissions])],
+        permissions: [...new Set([...storePermissions, ...(asPartner?.permissions ?? []), ...platformPermissions])],
         roleKeys,
         // Holding a platform role IS being an operator. Derived rather than
         // stored on the session, so revoking the role takes effect on the next
         // request rather than when the session happens to expire.
-        accessType: platformPermissions.length > 0 ? ('platform' as const) : ('member' as const),
+        accessType: platformPermissions.length > 0
+          ? ('platform' as const)
+          : asPartner ? ('partner' as const) : ('member' as const),
+        partnerId: asPartner?.partnerId ?? null,
       };
     },
 
@@ -3696,7 +3740,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
 
     storesFor: async (userId) => {
       const memberships = await identity.membershipsFor(userId as never);
-      return memberships
+      const own = memberships
         .filter((membership) => membership.status === 'active')
         .map((membership) => ({
           id: membership.store.id,
@@ -3708,6 +3752,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           // it, with or without the right to change the store's settings.
           timeZone: membership.store.timeZone,
         }));
+      // A client's store comes after their own ones, and once.
+      const seated = new Set(own.map(({ id }) => id));
+      const clients = await partnerService.clientStoresOf(userId as never);
+      return [...own, ...clients
+        .filter(({ id }) => !seated.has(id))
+        .map(({ id, handle, name, status, timeZone }) => ({
+          id, handle, name, status: status as (typeof own)[number]['status'], timeZone,
+        }))];
     },
 
     opensStoresFrom: async (context) => {
@@ -4216,7 +4268,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           return registry
             .permissions()
             .filter((entry) => isStoreGrantable(entry.item) && available.has(entry.moduleId))
-            .map((entry) => ({ key: entry.item.key, label: entry.item.label }));
+            .map(({ item }) => ({ key: item.key, label: item.label, description: item.description ?? '' }));
         },
       }),
       // Core's own routes go through the same door as a module's, so they are

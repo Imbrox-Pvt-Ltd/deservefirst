@@ -192,6 +192,8 @@ async function assertStillLetIn(
     if (seat === 0) throw new AccessEndedError();
     return;
   }
+  // A partner in a client's store works there, and opens nothing that stays.
+  if (!('account' in within) && caller.accessType === 'partner') throw new NoLastingAccessError();
   // An operator, also one helping a store, answers for every store and has no seat in it.
   if ('account' in within || caller.accessType === 'platform') return;
   const seats = tx.table('memberships', { scope: 'none' })

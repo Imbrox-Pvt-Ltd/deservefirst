@@ -50,6 +50,7 @@ import { preferredLocale, ResponseEncoder } from './storefront/api';
 import { renderLimitPage, shopperMessage } from './storefront/application';
 import { AccessDeniedError, denialDetail } from './auth/application';
 import { logTypeFor } from './apps/application';
+import type { VersionInput } from './apps/application';
 import { AppRuleError } from './apps/domain';
 import { can, capabilityFor, headline, summarise, type AutomationToken } from './apps/domain';
 import { isErrorCode, type ErrorCode } from './core/http/response-envelope';
@@ -268,6 +269,22 @@ function withinLimits(lists: Record<string, string[]>) {
 }
 
 /** The first value of each field, which is what most reads want. */
+/** The parts of a version somebody sent. What was left out stays as it is. */
+function versionInput(body: Record<string, unknown>): VersionInput {
+  const words = (key: string) => (typeof body[key] === 'string' ? body[key] : undefined);
+  const list = (key: string) => (Array.isArray(body[key]) ? body[key].map(String) : undefined);
+  const orNone = (key: string) => (body[key] === null ? null : words(key));
+  return {
+    appName: words('appName'),
+    name: words('name'),
+    message: orNone('message'),
+    scopes: list('scopes'),
+    redirectUris: list('redirectUris'),
+    appUrl: orNone('appUrl'),
+    webhookApiVersion: words('webhookApiVersion'),
+  };
+}
+
 function firstOf(lists: Record<string, string[]>): Record<string, string> {
   return Object.fromEntries(Object.entries(lists).map(([key, values]) => [key, values[0] ?? '']));
 }
@@ -592,6 +609,7 @@ async function start(): Promise<void> {
       // `member`, and an operator that silently stayed a member would be
       // refused by its own guard.
       accessType: identity.accessType,
+      partnerId: identity.partnerId,
     }, { sessionId });
   };
 
@@ -2100,6 +2118,8 @@ async function start(): Promise<void> {
         accessLevel: link.accessLevel,
         permissions: link.permissions,
         createdByPartner: link.createdByPartner,
+        // Approved, and not since taken back by a pause or by a new limit.
+        confirmed: link.createdByPartner || Boolean(link.confirmedAt),
         requestedAt: link.requestedAt.toISOString(),
         decidedAt: link.decidedAt?.toISOString() ?? null,
         revokedReason: link.revokedReason,
@@ -2132,6 +2152,77 @@ async function start(): Promise<void> {
     return reply.status(201).send(
       success({ id: link.id, status: link.status }, { requestId: context.requestId }),
     );
+  });
+
+  /** What may be asked of a store, in the words of the modules this install has. */
+  app.get(`/${API_VERSION}/partners/:partnerId/requestable-permissions`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+
+    const { partnerId } = request.params as { partnerId: string };
+    await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+    const askable = new Set(platform.partners.requestable());
+    return success(
+      platform.registry.permissions()
+        .filter(({ item }) => askable.has(item.key))
+        .map(({ item }) => ({ key: item.key, label: item.label, description: item.description ?? '' })),
+      { requestId: context.requestId },
+    );
+  });
+
+  /** One store on this organization's list. Where it is and whom to write to are said only of its own. */
+  app.get(`/${API_VERSION}/partners/:partnerId/stores/:storeId`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+
+    const { partnerId, storeId } = request.params as { partnerId: string; storeId: string };
+    const store = await platform.partners.store(partnerId as PartnerId, context.userId as UserId, storeId as StoreId);
+    if (!store) {
+      return reply.status(404).send(
+        failure([apiError('not_found', 'Not found', 'No such store.')], { requestId: context.requestId }),
+      );
+    }
+    const { link } = store;
+    const own = link.createdByPartner;
+    const may = await platform.partners.partnerAccessTo(context.userId as UserId, storeId as StoreId);
+    const mine = (await platform.storesFor(String(context.userId))).some(({ id }) => id === storeId);
+    const theirs = link.status === 'active' && (own || Boolean(link.confirmedAt));
+    const [apps, installed] = await Promise.all([
+      platform.apps.appsForPartner(partnerId),
+      theirs ? platform.appRegistry.appsInstalledOn(storeId as StoreId) : ([] as readonly string[]),
+    ]);
+    return success(
+      {
+        storeId,
+        name: store.name,
+        handle: store.handle,
+        type: store.type,
+        address: platform.storefrontOriginOf(store.handle),
+        country: own ? store.country : null,
+        email: own ? store.email : null,
+        createdAt: own ? store.createdAt.toISOString() : null,
+        createdByPartner: own,
+        status: link.status,
+        confirmed: own || Boolean(link.confirmedAt),
+        permissions: link.permissions,
+        requestedAt: link.requestedAt.toISOString(),
+        decidedAt: link.decidedAt?.toISOString() ?? null,
+        /** Whether this person, not just their organization, has a way in. */
+        mayEnter: mine || may?.partnerId === partnerId,
+        apps: apps.filter(({ id }) => installed.includes(id)).map(({ id, name }) => ({ id, name })),
+      },
+      { requestId: context.requestId },
+    );
+  });
+
+  /** Takes a question back, or gives up what a client allowed. */
+  app.delete(`/${API_VERSION}/partners/:partnerId/stores/:storeId/access`, async (request, reply) => {
+    const context = await requireUser(request, reply);
+    if (!context) return reply;
+
+    const { partnerId, storeId } = request.params as { partnerId: string; storeId: string };
+    await platform.partners.leaveStore(partnerId as PartnerId, context.userId as UserId, storeId as StoreId);
+    return success({ storeId, left: true }, { requestId: context.requestId });
   });
 
   app.post(`/${API_VERSION}/partners/:partnerId/stores/:storeId/transfer`, async (request, reply) => {
@@ -2931,7 +3022,7 @@ async function start(): Promise<void> {
     if (!context) return reply;
 
     const { partnerId } = request.params as { partnerId: string };
-    await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+    await platform.partners.assertHolds(partnerId as PartnerId, context.userId as UserId, 'partner.apps.manage');
 
     const body = request.body as Record<string, unknown>;
     const { app: registered, clientSecret, webhookSecret } = await platform.apps.register({
@@ -2941,7 +3032,8 @@ async function start(): Promise<void> {
       appUrl: typeof body.appUrl === 'string' ? body.appUrl : null,
       redirectUris: Array.isArray(body.redirectUris) ? (body.redirectUris as string[]) : [],
       requestedScopes: Array.isArray(body.requestedScopes) ? (body.requestedScopes as string[]) : [],
-      distribution: body.distribution === 'custom' ? 'custom' : 'public',
+      // Not said is not chosen: the distribution screen asks for it.
+      distribution: body.distribution === 'custom' || body.distribution === 'public' ? body.distribution : undefined,
       webhookUrl: typeof body.webhookUrl === 'string' && body.webhookUrl ? body.webhookUrl : null,
     });
 
@@ -3003,7 +3095,7 @@ async function start(): Promise<void> {
     if (!context) return reply;
 
     const { partnerId, appId } = request.params as { partnerId: string; appId: string };
-    await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+    await platform.partners.assertHolds(partnerId as PartnerId, context.userId as UserId, 'partner.apps.manage');
 
     const body = request.body as Record<string, unknown>;
     const { token, secret } = await actingAs(context, () =>
@@ -3034,7 +3126,7 @@ async function start(): Promise<void> {
     const { partnerId, appId, id } = request.params as {
       partnerId: string; appId: string; id: string;
     };
-    await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+    await platform.partners.assertHolds(partnerId as PartnerId, context.userId as UserId, 'partner.apps.manage');
 
     await platform.automation.revoke(id, appId, partnerId);
     return success({ id, revoked: true }, { requestId: context.requestId });
@@ -3112,7 +3204,7 @@ async function start(): Promise<void> {
     if (!context) return reply;
 
     const { partnerId, appId } = request.params as { partnerId: string; appId: string };
-    await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+    await platform.partners.assertHolds(partnerId as PartnerId, context.userId as UserId, 'partner.apps.manage');
 
     const owned = await platform.apps.appsForPartner(partnerId);
     if (!owned.some((entry) => entry.id === appId)) {
@@ -3161,7 +3253,7 @@ async function start(): Promise<void> {
       appId: string;
       id: string;
     };
-    await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+    await platform.partners.assertHolds(partnerId as PartnerId, context.userId as UserId, 'partner.apps.manage');
 
     const body = request.body as Record<string, unknown>;
     await platform.functions.disable(id, appId, String(body.reason ?? 'Disabled by the partner.'));
@@ -3202,16 +3294,13 @@ async function start(): Promise<void> {
     // Automation is already bound to one partner by its token; a person has to
     // prove their seat. Two ways in, one of which cannot be spoofed by a URL.
     if (context.actorType !== 'system') {
-      await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+      await platform.partners.assertHolds(partnerId as PartnerId, context.userId as UserId, 'partner.apps.manage');
     } else if (context.partnerId !== partnerId) {
       throw new AppRuleError('partnerId', 'this token belongs to another partner');
     }
 
     const body = request.body as Record<string, unknown>;
-    const version = await platform.appVersions.draft(appId, partnerId, {
-      name: String(body.name ?? ''),
-      message: typeof body.message === 'string' ? body.message : null,
-    });
+    const version = await platform.appVersions.draft(appId, partnerId, versionInput(body), context.userId);
 
     return reply.status(201).send(
       success({ id: version.id, name: version.name, status: version.status }, {
@@ -3225,18 +3314,10 @@ async function start(): Promise<void> {
     if (!context) return reply;
 
     const { partnerId, versionId } = request.params as { partnerId: string; versionId: string };
-    await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+    await platform.partners.assertHolds(partnerId as PartnerId, context.userId as UserId, 'partner.apps.manage');
 
     const body = request.body as Record<string, unknown>;
-    const version = await platform.appVersions.update(versionId, partnerId, {
-      name: typeof body.name === 'string' ? body.name : undefined,
-      message: body.message === undefined ? undefined : (body.message as string | null),
-      scopes: Array.isArray(body.scopes) ? (body.scopes as string[]) : undefined,
-      redirectUris: Array.isArray(body.redirectUris) ? (body.redirectUris as string[]) : undefined,
-      appUrl: body.appUrl === undefined ? undefined : (body.appUrl as string | null),
-      webhookApiVersion:
-        typeof body.webhookApiVersion === 'string' ? body.webhookApiVersion : undefined,
-    });
+    const version = await platform.appVersions.update(versionId, partnerId, versionInput(body));
 
     return success({ id: version.id, status: version.status }, { requestId: context.requestId });
   });
@@ -3246,9 +3327,9 @@ async function start(): Promise<void> {
     if (!context) return reply;
 
     const { partnerId, versionId } = request.params as { partnerId: string; versionId: string };
-    await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+    await platform.partners.assertHolds(partnerId as PartnerId, context.userId as UserId, 'partner.apps.manage');
 
-    const released = await platform.appVersions.release(versionId, partnerId);
+    const released = await platform.appVersions.release(versionId, partnerId, context.userId);
     return success(
       { id: released.id, status: released.status, releasedAt: released.releasedAt?.toISOString() },
       { requestId: context.requestId },
@@ -3306,7 +3387,7 @@ async function start(): Promise<void> {
     if (!context) return reply;
 
     const { partnerId, appId } = request.params as { partnerId: string; appId: string };
-    await platform.partners.get(partnerId as PartnerId, context.userId as UserId);
+    await platform.partners.assertHolds(partnerId as PartnerId, context.userId as UserId, 'partner.apps.manage');
 
     const body = request.body as Record<string, unknown>;
     const updated = await platform.apps.updateApp(appId, partnerId, {
@@ -4500,6 +4581,8 @@ async function start(): Promise<void> {
                   'forbidden',
                   'Access denied',
                   `Your seat at this organisation does not grant "${route.permission}".`,
+                  undefined,
+                  'partner.error.roleCannot',
                 ),
               ],
               { requestId: context.requestId },
@@ -4881,9 +4964,10 @@ async function start(): Promise<void> {
     }
 
     if (name === 'AppRuleError') {
+      const refused = error as { field?: string; reason?: string; params?: Record<string, string> };
       return reply
         .status(422)
-        .send(failure([apiError('validation_failed', 'Refused', message, (error as { field?: string }).field)], { requestId }));
+        .send(failure([apiError('validation_failed', 'Refused', message, refused.field, refused.reason, refused.params)], { requestId }));
     }
 
     if (error instanceof AccessDeniedError) {

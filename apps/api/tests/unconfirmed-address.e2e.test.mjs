@@ -415,7 +415,7 @@ describe('an address somebody else signed up with', { concurrency: 1 }, () => {
       assert.equal(partner.status, 201, JSON.stringify(partner));
       const links = `/partners/${partner.data.id}/stores`;
       const refusedNow = await agency('POST', links, { storeHandle: handle, accessLevel: 'full' });
-      assert.equal(refusedNow.reason, 'partner.error.accessNotOffered');
+      assert.equal(refusedNow.reason, 'partner.error.chooseRights');
       // So this is one the release before approved, as an upgrade finds it.
       const linkId = `${name}-${Date.now()}`;
       await pool.query(

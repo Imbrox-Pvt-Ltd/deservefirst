@@ -74,6 +74,7 @@ const OTHERWISE = {
   'auth/infrastructure/partner.repository.ts saveStaff': 'removes one',
   'auth/infrastructure/partner.repository.ts writeLink': 'a request opens nothing; a granted one takes Allowed (insertGranted)',
   'auth/infrastructure/partner.repository.ts moveLink': 'an answer takes Allowed (answerLink); handing over opens nothing',
+  'auth/infrastructure/partner.repository.ts forgetLink': 'puts one away',
   'auth/infrastructure/platform-tenancy.repository.ts changeUserStatus': 'an operator, see moveStatus',
   'auth/infrastructure/platform-tenancy.repository.ts moveStatus': 'an operator, conditional on the status they saw',
   'auth/infrastructure/session.repository.ts rotate': 'conditional on the session standing',

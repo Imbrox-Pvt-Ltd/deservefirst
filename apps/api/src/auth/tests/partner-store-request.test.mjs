@@ -31,6 +31,7 @@ function serviceWith({ stores = {}, onInsert = () => {}, offersClientAccess = tr
       calls.lookedUp.push(handle);
       return stores[handle] ?? null;
     },
+    storeByDomain: async (host) => (host === 'shop.acme.example' ? 'store-by-domain' : null),
     findLink: async () => null,
     // `(partnerId, link)`, matching the repository — getting this wrong is how
     // the first run of this file read `undefined` and looked like a bug in the
@@ -44,7 +45,8 @@ function serviceWith({ stores = {}, onInsert = () => {}, offersClientAccess = tr
   const service = new PartnerService({
     partners,
     publish: async () => {},
-    allStorePermissions: () => ['catalog.read'],
+    allStorePermissions: () => ['catalog.read', 'store.staff.manage', 'apps.manage'],
+    storeDomain: 'shops.test',
     offersClientAccess,
   });
 
@@ -59,6 +61,7 @@ test('a handle is resolved on the server, and the id it names is what is stored'
   await service.requestStoreAccess('prt-1', 'usr-1', {
     storeHandle: 'acme-us',
     accessLevel: 'limited',
+    permissions: ['catalog.read'],
   });
 
   assert.deepEqual(calls.lookedUp, ['acme-us']);
@@ -76,6 +79,7 @@ test('a handle is matched case-insensitively and trimmed', async () => {
   await service.requestStoreAccess('prt-1', 'usr-1', {
     storeHandle: '  Acme-US  ',
     accessLevel: 'limited',
+    permissions: ['catalog.read'],
   });
 
   assert.equal(calls.insertedFor, 'store-real');
@@ -89,8 +93,9 @@ test('an unknown handle is refused, and nothing is written', async () => {
       service.requestStoreAccess('prt-1', 'usr-1', {
         storeHandle: 'no-such-shop',
         accessLevel: 'limited',
+    permissions: ['catalog.read'],
       }),
-    /storeHandle/,
+    { status: 422, reason: 'partner.error.noSuchStore' },
   );
 
   assert.equal(calls.insertedFor, null, 'a refused request must not create a link');
@@ -118,6 +123,7 @@ test('an explicit id still works, for callers that already hold one', async () =
   await service.requestStoreAccess('prt-1', 'usr-1', {
     storeId: 'store-by-id',
     accessLevel: 'limited',
+    permissions: ['catalog.read'],
   });
 
   assert.equal(calls.insertedFor, 'store-by-id');
@@ -133,9 +139,35 @@ test('a handle wins when both are sent, so a client cannot smuggle an id past it
     storeHandle: 'acme-us',
     storeId: 'store-somebody-elses',
     accessLevel: 'limited',
+    permissions: ['catalog.read'],
   });
 
   assert.equal(calls.insertedFor, 'store-real');
+});
+
+test('a whole address names the store it belongs to', async () => {
+  const { service, calls } = serviceWith({ stores: { 'acme-us': { id: 'store-real' } } });
+  for (const storeHandle of ['https://acme-us.shops.test/blog?a=1', 'acme-us.shops.test', 'shop.acme.example']) {
+    calls.insertedFor = null;
+    await service.requestStoreAccess('prt-1', 'usr-1', {
+      storeHandle, accessLevel: 'limited', permissions: ['catalog.read'],
+    });
+    assert.equal(calls.insertedFor, storeHandle === 'shop.acme.example' ? 'store-by-domain' : 'store-real');
+  }
+});
+
+test('what is asked for is named, and never what a store gives to nobody outside it', async () => {
+  const { service, calls } = serviceWith({ stores: { 'acme-us': { id: 'store-real' } } });
+  const ask = (input) => service.requestStoreAccess('prt-1', 'usr-1', { storeHandle: 'acme-us', ...input });
+  for (const input of [{ accessLevel: 'full' }, { accessLevel: 'limited' }, { accessLevel: 'limited', permissions: [] }]) {
+    await assert.rejects(ask(input), { status: 422, reason: 'partner.error.chooseRights' });
+  }
+  for (const key of ['store.staff.manage', 'apps.manage', 'no.such.right']) {
+    await assert.rejects(ask({ accessLevel: 'limited', permissions: ['catalog.read', key] }), {
+      status: 422, reason: 'partner.error.neverGiven',
+    });
+  }
+  assert.equal(calls.insertedFor, null);
 });
 
 test('nothing is asked for unless the platform says it offers this', async () => {
