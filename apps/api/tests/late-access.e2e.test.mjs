@@ -49,15 +49,17 @@ const until = async (what, found) => {
 };
 
 /**
- * Waits until this many requests stand at the row the test holds.
+ * Waits until this many requests stand at the row the test holds. They get it
+ * in the order they came to it.
  *
- * Read from the list of statements under way, and counted when the same
- * connection has the same statement at two askings, with the row held all the
- * time: only a statement that waits is still there. The databases' own lists of
- * waiting transactions will not do: MariaDB shows an old one for as long as
- * anybody on the server keeps asking.
+ * Read from the list of statements under way. Only a write to that very row
+ * counts: while it is held none can finish, so one that is there waits. Any
+ * other statement may just be slow, and a request still on its way to the row
+ * would be taken for the first there. The databases' own lists of waiting
+ * transactions will not do: MariaDB shows an old one for as long as anybody on
+ * the server keeps asking.
  */
-const waitFor = async (what, number) => {
+const waitFor = async (what, number, [table, id]) => {
   const name = new URL(api.database).pathname.slice(1);
   let earlier = [];
   await until(what, async () => {
@@ -65,7 +67,9 @@ const waitFor = async (what, number) => {
       `SELECT ID AS id, INFO AS statement FROM information_schema.PROCESSLIST
        WHERE DB = ? AND COMMAND IN ('Query', 'Execute') AND ID <> CONNECTION_ID()`,
       [name],
-    )).map((row) => `${row.id} ${row.statement}`);
+    ))
+      .filter(({ statement }) => statement?.startsWith(`UPDATE \`${table}\``) && statement.includes(`'${id}'`))
+      .map((row) => `${row.id} ${row.statement}`);
     const still = now.filter((one) => earlier.includes(one));
     earlier = now;
     return still.length === number;
@@ -307,9 +311,9 @@ const stillOpen = async ({ userId }) => {
     sessions: `SELECT COUNT(*) FROM sessions WHERE revoked_at IS NULL AND user_id <> '${userId}' AND store_id IN (${stores})`,
     ownSessions: 'SELECT COUNT(*) FROM sessions WHERE revoked_at IS NULL AND user_id = ?',
     buildTokens: "SELECT COUNT(*) FROM app_automation_tokens WHERE revoked_at IS NULL AND partner_id IN (SELECT partner_id FROM partner_staff WHERE user_id = ? AND role = 'owner')",
-    // A partner of the owner's own is theirs and is not paused.
+    // The stores the owner's own partner built stay with it.
     partners: `SELECT COUNT(*) FROM partner_store_links l WHERE l.status = 'active' AND l.store_id IN (${stores})
-      AND l.partner_id NOT IN (SELECT partner_id FROM partner_staff WHERE user_id = '${userId}')`,
+      AND NOT (l.created_by_partner = 1 AND l.partner_id IN (SELECT partner_id FROM partner_staff WHERE user_id = '${userId}'))`,
     twoStep: "SELECT COUNT(*) FROM users WHERE id = ? AND (mfa_enabled = 1 OR mfa_secret IS NOT NULL OR recovery_code_hashes NOT IN ('[]'))",
   };
   const open = {};
@@ -353,15 +357,13 @@ describe('a write that gives access, while "keep" is answered', { concurrency: f
         let answers;
         try {
           await holder.query('START TRANSACTION');
-          await holder.query(
-            `SELECT id FROM ${of.company ? 'organizations' : 'users'} WHERE id = ? FOR UPDATE`,
-            [of.company ?? of.userId],
-          );
+          const row = of.company ? ['organizations', of.company] : ['users', of.userId];
+          await holder.query(`SELECT id FROM ${row[0]} WHERE id = ? FOR UPDATE`, [row[1]]);
           const [one, two] = first === 'write' ? [send, keep] : [keep, send];
           const begun = [one()];
-          await waitFor('the first one waits', 1);
+          await waitFor('the first one waits', 1, row);
           begun.push(two());
-          await waitFor('the second one waits', 2);
+          await waitFor('the second one waits', 2, row);
           await holder.query('ROLLBACK');
           answers = await Promise.all(begun);
         } finally {
@@ -472,9 +474,9 @@ describe('a write that gives access, while "keep" is answered', { concurrency: f
       await holder.query('START TRANSACTION');
       await holder.query('SELECT id FROM users WHERE id = ? FOR UPDATE', [of.userId]);
       const kept = keepIt(token);
-      await waitFor('"keep" waits', 1);
+      await waitFor('"keep" waits', 1, ['users', of.userId]);
       const signIn = crowd.ask(null, 'POST', '/auth/login', { email: of.email, password: PASSWORD });
-      await waitFor('the sign-in waits', 2);
+      await waitFor('the sign-in waits', 2, ['users', of.userId]);
       await holder.query('ROLLBACK');
       answers = await Promise.all([kept, signIn]);
     } finally {
@@ -512,9 +514,9 @@ describe('a write that gives access, while "keep" is answered', { concurrency: f
       await holder.query('START TRANSACTION');
       await holder.query('SELECT id FROM users WHERE id = ? FOR UPDATE', [who.userId]);
       const first = accept(tokens[0], OURS);
-      await waitFor('the first link waits', 1);
+      await waitFor('the first link waits', 1, ['users', who.userId]);
       const second = accept(tokens[1], 'another-password-of-theirs');
-      await waitFor('the second link waits', 2);
+      await waitFor('the second link waits', 2, ['users', who.userId]);
       await holder.query('ROLLBACK');
       answers = await Promise.all([first, second]);
     } finally {
@@ -545,7 +547,7 @@ describe('a write that gives access, while "keep" is answered', { concurrency: f
         await holder.query('START TRANSACTION');
         await holder.query('SELECT id FROM organizations WHERE id = ? FOR UPDATE', [of.stores[lost].company]);
         const pressed = answer();
-        await waitFor('the button waits', 1);
+        await waitFor('the button waits', 1, ['organizations', of.stores[lost].company]);
         await holder.query("UPDATE memberships SET status = 'paused' WHERE user_id = ? AND organization_id = ?", [
           of.userId, of.stores[lost].company,
         ]);
