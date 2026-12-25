@@ -34,3 +34,5 @@ export * from './theme-checks';
 export * from './foreign-names';
 export * from './contact-notice';
 export * from './shared-drawings';
+export * from './notification-mail';
+export * from './notification-service';

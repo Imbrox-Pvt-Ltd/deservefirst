@@ -54,6 +54,9 @@ const PASTE_LINK: Readonly<Record<MailLanguage, string>> = {
   fr: 'Si le bouton ne fonctionne pas, copiez cette adresse dans votre navigateur :',
 };
 
+const BUTTON =
+  'display:inline-block;background:#1f6feb;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-size:14px;font-weight:500;';
+
 interface Wording {
   readonly subject: string;
   readonly heading: string;
@@ -64,17 +67,24 @@ interface Wording {
   readonly action?: { readonly label: string; readonly url: string };
 }
 
+/** Everything a message has around its own rows: the page, the sheet and whose platform sent it. */
+function framed(language: MailLanguage, brand: string, rows: string): string {
+  return `<!doctype html>
+<html lang="${language}"><body style="margin:0;padding:24px;background:#f1f2f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#1f2429;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
+<table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:12px;padding:32px;">
+<tr><td style="font-size:18px;font-weight:700;padding-bottom:16px;">${escape(brand)}</td></tr>
+${rows}
+</table></td></tr></table>
+</body></html>`;
+}
+
 function compose(language: MailLanguage, brand: string, wording: Wording): MailTemplate {
   const { heading, paragraphs, quoted, action } = wording;
   const [first = '', ...rest] = paragraphs;
   return {
     subject: headerText(wording.subject),
-    html: `<!doctype html>
-<html lang="${language}"><body style="margin:0;padding:24px;background:#f1f2f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#1f2429;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
-<table role="presentation" width="480" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:12px;padding:32px;">
-<tr><td style="font-size:18px;font-weight:700;padding-bottom:16px;">${escape(brand)}</td></tr>
-<tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">${escape(heading)}</td></tr>
+    html: framed(language, brand, `<tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">${escape(heading)}</td></tr>
 <tr><td style="font-size:14px;line-height:22px;padding-bottom:24px;">${paragraphs.map(escape).join('<br><br>')}</td></tr>${
   quoted === undefined
     ? ''
@@ -83,13 +93,49 @@ function compose(language: MailLanguage, brand: string, wording: Wording): MailT
 }
 ${
   action
-    ? `<tr><td><a href="${escape(action.url)}" style="display:inline-block;background:#1f6feb;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-size:14px;font-weight:500;">${escape(action.label)}</a></td></tr>
+    ? `<tr><td><a href="${escape(action.url)}" style="${BUTTON}">${escape(action.label)}</a></td></tr>
 <tr><td style="font-size:12px;line-height:18px;color:#5c6670;padding-top:20px;">${PASTE_LINK[language]}<br>${escape(action.url)}</td></tr>`
     : ''
-}
-</table></td></tr></table>
-</body></html>`,
+}`),
     text: `${[heading, first, ...(quoted === undefined ? [] : [quoted]), ...(action ? [action.url] : []), ...rest].join('\n\n')}\n`,
+  };
+}
+
+/** How each part of a store's own message looks. Mail programs drop a stylesheet, so it stands on the parts. */
+const PART_STYLE: Readonly<Record<string, string>> = {
+  h1: 'margin:0 0 12px;font-size:20px;line-height:28px;font-weight:700;',
+  h2: 'margin:0 0 12px;font-size:20px;line-height:28px;font-weight:700;',
+  h3: 'margin:0 0 12px;font-size:16px;line-height:24px;font-weight:700;',
+  p: 'margin:0 0 16px;',
+  blockquote: 'margin:0 0 24px;border-left:3px solid #d0d5da;padding-left:12px;',
+  img: 'max-width:100%;',
+};
+
+/**
+ * A message whose words a store wrote.
+ *
+ * `clean` has been through the platform's sanitiser: only tags it writes itself
+ * are in it, with every `>` in an attribute escaped. A link that is a paragraph
+ * by itself is drawn as the button.
+ */
+export function ownWordsTemplate(input: {
+  language: MailLanguage;
+  brand: string;
+  subject: string;
+  clean: string;
+  text: string;
+}): MailTemplate {
+  const styled = input.clean
+    .replace(/<(h[123]|p|blockquote|img)( [^>]*)?>/g, (whole, tag: string, rest = '') =>
+      / style="/.test(rest)
+        ? whole.replace(' style="', ` style="${PART_STYLE[tag]}`)
+        : `<${tag}${rest} style="${PART_STYLE[tag]}">`)
+    .replace(/(<p style="[^"]*">)<a (href="[^"]*")[^>]*>([^<]*)<\/a><\/p>/g, `$1<a $2 style="${BUTTON}">$3</a></p>`);
+  return {
+    subject: headerText(input.subject),
+    html: framed(input.language, input.brand,
+      `<tr><td style="font-size:14px;line-height:22px;overflow-wrap:anywhere;">${styled}</td></tr>`),
+    text: `${input.text}\n`,
   };
 }
 

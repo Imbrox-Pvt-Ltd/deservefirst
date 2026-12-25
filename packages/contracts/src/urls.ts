@@ -223,6 +223,8 @@ export const storePaths = {
   redirects: (h: string) => `${store(h)}/redirects`,
   preferences: (h: string) => `${store(h)}/online_store/preferences`,
   themes: (h: string) => `${store(h)}/themes`,
+  /** The words of an email the store sends. Beside the settings, as in the reference. */
+  emailTemplate: (h: string, name: string) => `${store(h)}/email_templates/${encodeURIComponent(name)}/edit`,
   themeEditor: (h: string, id: string) => `${store(h)}/themes/${encodeURIComponent(id)}/editor`,
   /** AI-agent sales channel (PLAN/01 §5). */
   agentic: (h: string) => `${store(h)}/apps/agentic`,
@@ -312,6 +314,7 @@ export const settingsPaths = {
 
   notifications: (h: string) => `${settings(h)}/notifications`,
   customerNotifications: (h: string) => `${settings(h)}/notifications/customer`,
+  staffNotifications: (h: string) => `${settings(h)}/notifications/staff`,
 
   /** Metafield & metaobject definitions — generic over entity (§12.1). */
   customData: (h: string) => `${settings(h)}/custom_data`,
@@ -339,7 +342,7 @@ export const settingsPaths = {
 
   developer: (h: string) => `${settings(h)}/developer`,
   apiKeys: (h: string) => `${settings(h)}/developer/api-keys`,
-  webhooks: (h: string) => `${settings(h)}/developer/webhooks`,
+  webhooks: (h: string) => `${settings(h)}/notifications/webhooks`,
   eventLog: (h: string) => `${settings(h)}/developer/events`,
 
   account: (h: string) => `${settings(h)}/account`,

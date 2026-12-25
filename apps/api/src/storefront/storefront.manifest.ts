@@ -212,6 +212,28 @@ export const storefrontManifest: ModuleManifest = {
     },
     {
       /**
+       * One email a store sends, by its name in `handle`: whether it goes out,
+       * and what it says when the store has worded it itself. The unique handle
+       * of the base entity keeps it to one row each.
+       */
+      name: 'StoreNotification',
+      tableName: 'store_notifications',
+      toolkit: { ...STOREFRONT_TOOLKIT, timeline: false, softDelete: false },
+      fields: [
+        { name: 'enabled', type: 'boolean' },
+        { name: 'subject', type: 'string' },
+        { name: 'body', type: 'text' },
+      ],
+    },
+    {
+      /** A colleague told of the store's emails besides the store itself. `handle` is their id, so once each. */
+      name: 'StoreNotificationRecipient',
+      tableName: 'store_notification_recipients',
+      toolkit: { ...STOREFRONT_TOOLKIT, timeline: false, softDelete: false },
+      fields: [{ name: 'userId', type: 'reference', references: 'User', required: true }],
+    },
+    {
+      /**
        * A hostname a merchant has connected to their store.
        *
        * The row exists from the moment it is claimed, in `pending`, and that is

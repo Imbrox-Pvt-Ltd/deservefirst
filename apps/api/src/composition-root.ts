@@ -75,6 +75,7 @@ import {
   BlogAddressMoves,
   EntryAddressMoves,
   SqlPreferences,
+  SqlNotifications,
   SqlStorefrontAccess,
   storefrontCommentsFor,
 } from './storefront/infrastructure';
@@ -91,6 +92,8 @@ import {
   ThemeSchemas,
   baseVersionOf,
   sendContactNotice,
+  forgetContactNotice,
+  NotificationService,
 } from './storefront/application';
 import {
   EditorError,
@@ -107,6 +110,7 @@ import {
   domainsController,
   editorController,
   messagesController,
+  notificationsController,
   preferencesController,
   redirectsController,
   StorefrontHandler,
@@ -125,6 +129,7 @@ import {
   SqlMailMessageRepository,
   createMailTransport,
   mailConfigFromEnv,
+  mailLanguage,
 } from './core/mail';
 import { loopbackAllowed } from './core/net';
 import { platformManifest } from './core/platform.manifest';
@@ -142,7 +147,7 @@ import {
   type SessionIdentity,
 } from './auth/infrastructure';
 import { hashPassword, requiresApproval, verifyPassword } from './auth/domain';
-import { fullName, isStoreGrantable, type FieldOwner, type OrganizationId, type RequestContext, type StoreId } from '@deservefirst/contracts';
+import { fullName, isStoreGrantable, type FieldOwner, type OrganizationId, type RequestContext, type StoreId, type UserId } from '@deservefirst/contracts';
 import { getRequestContext, jobContext, platformContext, requireStoreContext, storefrontContext, withRequestContext } from './core/tenant-context';
 import {
   CacheService,
@@ -2212,32 +2217,71 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
       (message) =>
         sendContactNotice(storeId, message, {
           storedSince: (at) => contactMessages.storedSince(at),
-          store: async () => {
-            const [record, profile] = await Promise.all([
-              tenancyRecords.findStore(storeId),
-              new SqlStoreProfileRepository(query).get(storeId as never),
-            ]);
-            return record && profile
-              ? {
-                  name: profile.name,
-                  handle: record.handle,
-                  contactEmail: profile.contactEmail,
-                  ownerEmail: record.owner?.email ?? null,
-                  locale: profile.defaultLocale,
-                  timeZone: profile.timeZone,
-                }
-              : null;
-          },
+          settings: () => notificationsFor(storeId).noticeSettings(),
+          store: () => noticeStore(storeId),
           send: (mail) => mailer.send(mail),
           brandName: () => branding.platformName,
-          // slow-pattern: our own configuration, never a request.
-          adminUrl: () => (process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200').replace(/\/+$/, ''),
+          adminUrl,
           warn: (line) => console.warn(`WARN [Contact] ${line}`),
         }),
     );
   };
+  // slow-pattern: our own configuration, never a request.
+  const adminUrl = () => (process.env.WEB_PUBLIC_URL ?? 'http://localhost:5200').replace(/\/+$/, '');
+
+  /** What an email about a store says of it. */
+  const noticeStore = async (storeId: string) => {
+    const [record, profile] = await Promise.all([
+      tenancyRecords.findStore(storeId),
+      new SqlStoreProfileRepository(query).get(storeId as never),
+    ]);
+    return record && profile
+      ? {
+          name: profile.name,
+          handle: record.handle,
+          contactEmail: profile.contactEmail,
+          ownerEmail: record.owner?.email ?? null,
+          locale: profile.defaultLocale,
+          timeZone: profile.timeZone,
+        }
+      : null;
+  };
+
+  /** The emails a store words, switches and sends to colleagues; read by the settings and by the sending. */
+  const notificationsFor = (storeId: string) => {
+    const records = new SqlNotifications(executor, dialect, storeId);
+    return new NotificationService({
+      all: () => records.all(),
+      find: (name) => records.find(name),
+      setEnabled: (name, enabled) => records.setEnabled(name, enabled),
+      saveSource: (name, source, expected) => records.saveSource(name, source, expected),
+      recipients: () => records.recipients(),
+      addRecipient: (userId) => records.addRecipient(userId),
+      removeRecipient: (userId) => records.removeRecipient(userId),
+      // Asked of the roles each time: these emails hold what `store.messages.read` guards.
+      readers: async () => {
+        // The organisation is named: a visitor's request, which sends these, has none.
+        const organizationId = (await tenancyRecords.findStore(storeId))?.organizationId;
+        if (!organizationId) return [];
+        const staff = await new SqlStaffRepository(query.forOrganization(organizationId)).forStore(storeId);
+        const people = staff.filter(({ status }) => status === 'active');
+        const may = await Promise.all(
+          people.map(async ({ userId }) =>
+            (await identity.permissionsFor(userId as UserId, storeId as StoreId)).includes('store.messages.read')),
+        );
+        return people.filter((_person, at) => may[at]).map(({ userId, email, name }) => ({ userId, email, name }));
+      },
+      store: () => noticeStore(storeId),
+      language: (locale) => mailLanguage(locale),
+      brandName: () => branding.platformName,
+      adminUrl,
+      now: () => new Date(),
+      warn: (line) => console.warn(`WARN [Notifications] store ${storeId}: ${line}`),
+    });
+  };
+
   // `mailer` is made further down; both are asked for only once requests arrive.
-  const contactMessages = new SqlMessageStatus(query, (id) => mailer.forget(id));
+  const contactMessages = new SqlMessageStatus(query, (id) => forgetContactNotice(id, (one) => mailer.forget(one)));
 
   /**
    * The theme editor, assembled.
@@ -4167,6 +4211,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
           ),
       }),
       preferencesController({ preferencesFor }),
+      notificationsController({ notificationsFor }),
       accessController({ accessFor }),
       editorController(editorServices as never),
       themeLibraryController({
