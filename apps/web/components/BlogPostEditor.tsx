@@ -299,6 +299,7 @@ export function BlogPostEditor({
         const result = await attempt(() => duplicatePost(record!.id), true);
         if (!result.ok || !result.data) return setRefusal({ ...result, again: duplicate });
         contentWasEdited();
+        toast(t('cms.duplicated.post'));
         router.push(storePaths.article(handle, result.data.id));
       }),
     );

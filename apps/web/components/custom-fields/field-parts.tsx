@@ -7,9 +7,10 @@
  * Layer: web.
  */
 
-import type { FieldRuleName, FieldRules } from '@deservefirst/contracts';
-import { Button, Text, useTranslate } from '@deservefirst/ui';
+import type { FieldRuleName, FieldRules, ReferenceKind } from '@deservefirst/contracts';
+import { Badge, Button, Text, useTranslate } from '@deservefirst/ui';
 
+import type { EntryChoice } from '../../lib/custom-field-form';
 import { useCalendarDate, useStoreTime } from '../StoreTime';
 
 /** Takes the room there is beside buttons, and a row of its own where there is none. */
@@ -44,6 +45,13 @@ export function ItemButtons({
       </Button>
     </>
   );
+}
+
+/** Said of what readers do not see, in the word its own list uses: a page or a post is hidden, an entry a draft. */
+export function NotShown({ kind, status }: { readonly kind: ReferenceKind; readonly status?: EntryChoice['status'] }) {
+  const t = useTranslate();
+  if (status !== 'draft') return null;
+  return <Badge tone="info">{t(kind === 'entry' ? 'metaobject.status.draft' : `${kind === 'page' ? 'page' : 'articles'}.visibility.hidden`)}</Badge>;
 }
 
 /** Help and refusal for a control that is several buttons rather than one input. */

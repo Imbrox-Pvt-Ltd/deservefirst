@@ -167,6 +167,7 @@ test('a refused restore or duplicate offers that again, not Save', async () => {
   await tryAgain();
   assert.deepEqual(writes().map((call) => call.path), ['/content/blog_posts/r1/duplicate']);
   assert.deepEqual(navigations, ['push /store/shop/content/articles/r2']);
+  assert.equal(toasts.at(-1), 'cms.duplicated.post');
 });
 
 test('a new record is not created in whichever store another tab signed in to', async () => {

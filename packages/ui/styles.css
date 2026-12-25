@@ -2649,6 +2649,11 @@ select.df-input {
   padding: 8px;
 }
 
+.df-filters__search {
+  flex: 1;
+  min-width: 180px;
+}
+
 .df-filters__tabs {
   display: flex;
   flex: 1 1 auto;
@@ -2867,8 +2872,17 @@ select.df-input {
 
 /* A phone reads a row as a block: its name, and the rest on lines under it. */
 @media (max-width: 600px) {
-  .df-filters__manage {
-    display: none;
+  /* The search has a line of its own where its view can be saved as well. */
+  .df-filters__row:has(> .df-filters__save) {
+    flex-wrap: wrap;
+  }
+
+  .df-filters__row:has(> .df-filters__save) > .df-filters__search {
+    flex-basis: 100%;
+  }
+
+  .df-filters__save {
+    margin-inline-start: auto;
   }
 
   .df-list {
@@ -2931,6 +2945,11 @@ select.df-input {
     justify-content: space-between;
     gap: 16px;
     text-align: end !important;
+  }
+
+  /* Without its column's name a value still stands where values stand. */
+  :is(.df-main, .dfp-main) .df-table tbody td:not(.df-table__pick) > .df-table__value:only-child {
+    margin-inline-start: auto;
   }
 
   :is(.df-main, .dfp-main) .df-table__name {
@@ -3209,6 +3228,13 @@ select.df-input {
   text-decoration: underline;
 }
 
+/* On a phone a word is as wide as the page, so it leaves the way back and the menu in the top row free. */
+@media (max-width: 600px) {
+  .df-toasts {
+    inset-block-start: 56px;
+  }
+}
+
 @media (max-width: 900px) {
   .df-savebar,
   .df-toasts {
@@ -3244,31 +3270,50 @@ select.df-input {
    Content inside the surface is styled by element, because the markup being
    edited is the markup being stored and carries no classes of ours.
    --------------------------------------------------------------------------- */
-.df-rte { border: 1px solid var(--df-border-strong); border-radius: 8px; background: var(--df-surface); }
+.df-rte { container-type: inline-size; position: relative; border: 1px solid var(--df-border-strong); border-radius: 8px; background: var(--df-surface); }
+/* A container stacks by itself, and an open menu may be longer than the editor. */
+.df-rte:has(.df-menu__list) { z-index: 3; }
 .df-rte:focus-within { border-color: var(--df-focus-ring); }
 .df-rte--error { border-color: var(--df-critical); }
 .df-rte--disabled { background: var(--df-surface-secondary); }
 .df-rte__label { font-size: 14px; line-height: 20px; color: var(--df-text); }
 .df-rte__toolbar {
   position: sticky; inset-block-start: 0; z-index: 2;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px;
-  border-block-end: 1px solid var(--df-border); border-radius: 8px 8px 0 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px 6px;
+  border-radius: 8px 8px 0 0;
   background: var(--df-surface-secondary);
 }
-.df-rte__group { display: flex; gap: 2px; padding-inline-end: 4px; border-inline-end: 1px solid var(--df-border); }
+.df-rte__group { display: flex; gap: 2px; }
+.df-rte__group::before { content: ''; align-self: center; height: 16px; margin-inline-end: 3px; border-inline-start: 1px solid var(--df-border); }
 /* Narrow enough for one row in the main column of an editor, in either language. */
 .df-rte__tool, .df-rte__text-tool, .df-rte__style {
-  min-width: 28px; height: 32px; border: 1px solid transparent; border-radius: 6px;
+  min-width: 28px; height: 28px; border: 1px solid transparent; border-radius: 6px;
   background: transparent; color: var(--df-text); cursor: pointer;
 }
 .df-rte__tool { display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.df-rte__tool--opens::after {
+  content: ''; width: 5px; height: 5px; margin: -3px 4px 0 3px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg;
+}
+/* HTML, and where it has no room the menu that holds it, stands apart at the end of the row. */
+.df-rte__tool--last, .df-rte__more { margin-inline-start: auto; }
 .df-rte__text-tool { padding: 0 8px; font-size: 13px; border-color: var(--df-border); background: var(--df-surface); }
-.df-rte__style { max-width: 120px; padding: 0 6px; font-size: 13px; border-color: var(--df-border); background: var(--df-surface); }
-.df-rte__tool:hover, .df-rte__text-tool:hover { background: var(--df-surface-hover); }
+.df-rte__style { max-width: 120px; padding: 0 6px; font-size: 13px; font-weight: 500; }
+.df-rte__tool:hover, .df-rte__text-tool:hover, .df-rte__style:hover:enabled { background: var(--df-surface-hover); }
 .df-rte__tool[aria-pressed='true'], .df-rte__tool[aria-expanded='true'] {
   background: var(--df-surface-selected); border-color: var(--df-border-strong);
 }
 .df-rte__tool[aria-disabled='true'], .df-rte__text-tool[aria-disabled='true'] { color: var(--df-text-disabled); cursor: default; }
+/* One row at every width: what has no room is in the menu at its end. */
+.df-rte__more { display: none; }
+@container (max-width: 700px) {
+  .df-rte__fold1 { display: none; }
+  .df-rte__more:not(.df-rte__more--late) { display: inline-flex; }
+}
+@container (max-width: 600px) { .df-rte__fold2 { display: none; } }
+@container (max-width: 440px) {
+  .df-rte__fold3 { display: none; }
+  .df-rte__more.df-rte__more--late { display: inline-flex; }
+}
 .df-rte__toolbar :focus-visible { outline: 2px solid var(--df-focus-ring); outline-offset: 1px; }
 .df-rte__panel { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex-basis: 100%; padding-block-start: 4px; }
 .df-rte__swatches { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -3342,8 +3387,9 @@ select.df-input {
 @media (max-width: 480px) {
   /* The buttons run on, or every group would start a row of its own. */
   .df-rte__group { display: contents; }
+  .df-rte__group::before { content: none; }
   .df-rte__tool, .df-rte__text-tool, .df-rte__style { min-width: 40px; height: 40px; }
-  .df-rte__style { flex: 1 1 100%; max-width: none; font-size: 16px; }
+  .df-rte__style { flex: 1 1 0; min-width: 0; max-width: none; font-size: 16px; }
 }
 
 .df-menupick__head {
@@ -3528,9 +3574,10 @@ fieldset > legend + * {
 .df-settings__row[aria-current] > svg { color: var(--df-text); }
 .df-settings__none { margin: 12px 8px 4px; color: var(--df-text-secondary); font-size: 13px; line-height: 20px; }
 .df-settings__body { min-width: 0; max-width: 784px; }
-.df-settings__head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 32px; margin-block-end: 16px; }
+/* As on a record: the way back in the top row, where the save bar floats, and the title under it. */
+.df-settings__head { position: relative; padding-block-start: 36px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 32px; margin-block-end: 16px; }
 .df-settings__title { margin: 0; min-width: 0; font-size: 26px; font-weight: 500; line-height: 32px; letter-spacing: -0.02em; overflow-wrap: anywhere; }
-.df-settings__up { display: grid; place-items: center; width: 28px; height: 28px; margin-inline-start: -4px; border-radius: 8px; color: var(--df-text-secondary); }
+.df-settings__up { position: absolute; inset: 0 auto auto -4px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--df-text-secondary); }
 .df-settings__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
 .df-settings__up--narrow { display: none; }
 @media (max-width: 1100px) {

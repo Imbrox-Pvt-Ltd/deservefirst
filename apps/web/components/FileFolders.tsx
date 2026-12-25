@@ -288,7 +288,7 @@ export function DeleteFolder({
 
   const counted = (kind: 'files' | 'folders', count: number): ReactNode => (
     <li>
-      {t(`files.folder.holds.${kind}`)}: {count}
+      {t('kit.about', { name: t(`files.folder.holds.${kind}`), value: count })}
     </li>
   );
 

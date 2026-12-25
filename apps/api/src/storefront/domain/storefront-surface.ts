@@ -14,6 +14,8 @@
  * Layer: domain (pure).
  */
 
+import { normaliseRedirectTarget } from './redirects';
+import { resolveLocalePath, type StoreLanguages } from './locale-path';
 import { matchRoute, type RouteMatch } from './routing';
 
 export interface StorefrontSurface {
@@ -122,6 +124,19 @@ export function servesPath(path: string, surface: StorefrontSurface): boolean {
     default:
       return servesRoute(matchRoute(path), surface);
   }
+}
+
+/**
+ * The same question about an address somebody typed, full or as a path. One on
+ * another site is not ours to judge, so it stays.
+ */
+export function servesAddress(
+  address: string,
+  here: { readonly surface: StorefrontSurface; readonly hosts: readonly string[]; readonly languages: StoreLanguages },
+): boolean {
+  const path = normaliseRedirectTarget(address, here.hosts);
+  if (!path.startsWith('/') || path.startsWith('//')) return true;
+  return servesPath(resolveLocalePath(path, here.languages).path, here.surface);
 }
 
 /** Whether the sitemap may list this kind of page. */

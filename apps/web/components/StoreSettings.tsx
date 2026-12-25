@@ -342,6 +342,7 @@ export function StoreSettings({
               value={valueOf(field)}
               resolved={resolved.get(field.key)}
               pending={pending}
+              canManage={canManageSettings}
               onChange={(value) => set(field.key, value)}
               onCommit={(value) => commit(field, value)}
               onReset={() => reset(field)}
@@ -456,6 +457,7 @@ export function StoreSettings({
                   value={valueOf(field)}
                   resolved={resolved.get(field.key)}
                   pending={pending}
+                  canManage={canManageSettings}
                   onChange={(value) => set(field.key, value)}
                   onCommit={(value) => commit(field, value)}
                   onReset={() => reset(field)}
@@ -488,6 +490,7 @@ function SettingField({
   value,
   resolved,
   pending,
+  canManage,
   onChange,
   onCommit,
   onReset,
@@ -496,6 +499,8 @@ function SettingField({
   value: string | boolean;
   resolved: ResolvedSettingDto | undefined;
   pending: boolean;
+  /** False when this seat may read settings but not change them. */
+  canManage: boolean;
   onChange(value: string | boolean): void;
   onCommit(value: string | boolean): void;
   onReset(): void;
@@ -508,11 +513,12 @@ function SettingField({
   // one of the core placeholders that still has nowhere to store a value.
   // Labelling it "the module default" would be a lie that reads as working.
   const managed = resolved !== undefined;
+  const locked = pending || !managed || !canManage;
 
   const origin = managed ? (
     <InlineStack gap="200" blockAlign="center">
       <Badge tone={source === 'store' ? 'success' : undefined}>{t(SOURCE_NOTE[source])}</Badge>
-      {source === 'store' ? (
+      {source === 'store' && canManage ? (
         <Button variant="tertiary" disabled={pending} onClick={onReset}>
           {t('settings.resetInherited')}
         </Button>
@@ -531,7 +537,7 @@ function SettingField({
           label={words.label}
           helpText={words.help}
           checked={Boolean(value)}
-          disabled={pending || !managed}
+          disabled={locked}
           // A checkbox has no blur, so the change IS the commit.
           onChange={(next) => {
             onChange(next);
@@ -551,7 +557,7 @@ function SettingField({
           helpText={words.help}
           options={words.options}
           value={String(value)}
-          disabled={pending || !managed}
+          disabled={locked}
           onChange={(next) => {
             onChange(next);
             onCommit(next);
@@ -577,11 +583,11 @@ function SettingField({
           autoComplete="off"
           type={field.kind === 'number' ? 'number' : 'text'}
           value={String(value)}
-          disabled={pending || !managed}
+          disabled={locked}
           onChange={onChange}
           // Committed on blur rather than per keystroke: one write per edit, not
           // one per character. Enter leaves the field, so it is the same write.
-          onBlur={() => managed && onCommit(value)}
+          onBlur={() => managed && canManage && onCommit(value)}
         />
         {origin}
       </BlockStack>

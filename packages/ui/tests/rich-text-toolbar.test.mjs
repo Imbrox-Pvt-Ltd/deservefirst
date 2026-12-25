@@ -2,7 +2,7 @@
  * UI · tests/rich-text-toolbar.test.mjs
  * What the toolbar offers: styles with a quote among them, alignment behind one
  * button, rows and columns on either side of a cell, a link's title, and the
- * smaller toolbars of a setting.
+ * smaller toolbars of a setting. It is one row at every width.
  * Layer: ui/tests.
  */
 
@@ -35,26 +35,89 @@ for (const engine of engines) {
       await page.waitForTimeout(40);
     };
 
-    test('all tools fit in one row of an editor\'s main column', async () => {
-      await page.setViewportSize({ width: 1440, height: 900 });
+    /** Where every drawn tool of the toolbar is, and whether a finger can hit it. */
+    const row = () => page.locator('.df-rte__toolbar [data-tool]').evaluateAll((found) =>
+      found.filter((entry) => entry.getClientRects().length > 0).map((entry) => {
+        const { top, right, width, height } = entry.getBoundingClientRect();
+        const edge = entry.closest('.df-rte').getBoundingClientRect().right;
+        return { id: entry.dataset.tool, top: Math.round(top), inside: right <= edge, large: width >= 40 && height >= 40 };
+      }));
+    const ALL = ['block', 'bold', 'italic', 'underline', 'color', 'align', 'link', 'image', 'video', 'table', 'ul', 'ol', 'outdent', 'indent', 'clear', 'undo', 'redo', 'source'];
+
+    test('at every width it is one row, and what has no room is in the menu at its end', async () => {
       for (const locale of ['en', 'fr']) {
-        await openEditor(page, '<p>one</p>', undefined, locale);
-        // 760 px of column, less the card's own padding and line.
-        await page.evaluate(() => { document.getElementById('app').style.width = '726px'; });
-        const tools = await page.locator('.df-rte__toolbar [data-tool]').evaluateAll((found) =>
-          found.map((entry) => entry.getBoundingClientRect()).map(({ top, right }) => [Math.round(top), Math.round(right)]));
-        assert.equal(new Set(tools.map(([top]) => top)).size, 1, `${locale}: ${JSON.stringify(tools)}`);
+        // The editor's column at 1440, 1280 and 1100 px, a translation beside its original, and a phone.
+        for (const [viewport, width] of [[1440, 726], [1280, 654], [1100, 474], [1100, 342], [390, 324]]) {
+          await page.setViewportSize({ width: viewport, height: 900 });
+          await openEditor(page, '<p>one</p>', undefined, locale);
+          await page.evaluate((px) => { document.getElementById('app').style.width = `${px}px`; }, width);
+          await page.waitForTimeout(60);
+          const drawn = await row();
+          const where = `${locale} ${width}: ${JSON.stringify(drawn)}`;
+          assert.equal(new Set(drawn.map(({ top }) => top)).size, 1, where);
+          assert.ok(drawn.every(({ inside }) => inside), where);
+          if (viewport === 390) assert.ok(drawn.every(({ large }) => large), where);
+          const ids = drawn.map(({ id }) => id).filter((id) => id !== 'more');
+          assert.equal(ids.length === ALL.length, !drawn.some(({ id }) => id === 'more'), where);
+          // 760 px of column, less the card's own padding and line, holds them all.
+          if (viewport === 1440) assert.deepEqual(ids, ALL, where);
+          // What stands last ends at the edge of the row, apart from the others.
+          assert.ok(await page.locator('.df-rte__toolbar').evaluate((bar) => {
+            const last = [...bar.querySelectorAll('[data-tool]')].filter((node) => node.getClientRects().length > 0).at(-1);
+            return bar.getBoundingClientRect().right - last.getBoundingClientRect().right <= 8;
+          }), where);
+          if (ids.length === ALL.length) continue;
+          await tool('more').click();
+          const offered = await page.locator('.df-rte__toolbar [role^=menuitem]').count();
+          assert.equal(ids.length + offered, ALL.length, `${where} and ${offered} in the menu`);
+        }
       }
+      await page.setViewportSize({ width: 1280, height: 900 });
     });
 
-    test('on a phone the tools take three rows below the styles, large enough to touch', async () => {
+    test('the menu works from the keyboard, and one tab stop is always drawn', async () => {
       await page.setViewportSize({ width: 390, height: 900 });
       await openEditor(page, '<p>one</p>');
-      const tools = await page.locator('.df-rte__toolbar button[data-tool]').evaluateAll((found) =>
-        found.map((entry) => entry.getBoundingClientRect()).map(({ top, width, height }) => [Math.round(top), width >= 40 && height >= 40]));
+      await caretIn('p');
+      await tool('block').focus();
+      await page.keyboard.press('End');
+      const focused = () => page.evaluate(() => document.activeElement.dataset.tool ?? document.activeElement.textContent);
+      assert.equal(await focused(), 'more');
+      await page.keyboard.press('Enter');
+      assert.equal(await focused(), 'Underline');
+      await page.keyboard.press('Escape');
+      assert.equal(await focused(), 'more');
+      await page.keyboard.press('Enter');
+      for (let at = 0; at < 6; at += 1) await page.keyboard.press('ArrowDown');
+      assert.equal(await focused(), 'Bulleted list');
+      await page.keyboard.press('Enter');
+      assert.equal(await value(), '<ul><li>one</li></ul>');
+      assert.equal(await page.locator('.df-rte__toolbar [role=menu]').count(), 0);
+
+      // A row of choices that a tool in the menu opened gives the focus back to the menu.
+      await tool('more').click();
+      await page.getByRole('menuitem', { name: 'Alignment' }).click();
+      await tool('align:left').focus();
+      await page.keyboard.press('Escape');
+      assert.equal(await focused(), 'more');
+
       await page.setViewportSize({ width: 1280, height: 900 });
-      assert.ok(new Set(tools.map(([top]) => top)).size <= 3, JSON.stringify(tools));
-      assert.ok(tools.every(([, large]) => large));
+      await tool('table').focus();
+      await page.evaluate(() => { document.getElementById('app').style.width = '320px'; });
+      await page.waitForTimeout(80);
+      const stops = await page.locator('[data-tool][tabindex="0"]').evaluateAll((all) => all.map((each) => [each.dataset.tool, each.getClientRects().length > 0]));
+      assert.deepEqual(stops, [['more', true]]);
+    });
+
+    test('HTML chosen from the menu leaves its own button to come back by', async () => {
+      await page.setViewportSize({ width: 390, height: 900 });
+      await openEditor(page, '<p>one</p>');
+      await tool('more').click();
+      await page.getByRole('menuitemcheckbox', { name: 'HTML' }).click();
+      assert.deepEqual((await row()).map(({ id }) => id), ['source']);
+      await tool('source').click();
+      assert.ok((await row()).some(({ id }) => id === 'more'));
+      await page.setViewportSize({ width: 1280, height: 900 });
     });
 
     test('a quote is one of the styles, and another style ends it', async () => {
@@ -127,12 +190,12 @@ for (const engine of engines) {
     });
 
     test('a smaller toolbar draws only its own buttons and leaves the text alone', async () => {
-      const drawn = () => page.locator('[data-tool]').evaluateAll((all) => all.map((each) => each.dataset.tool));
+      const drawn = () => page.locator('[data-tool]').evaluateAll((all) => all.filter((each) => each.getClientRects().length > 0).map((each) => each.dataset.tool));
       const written = '<h2>one</h2><table><tbody><tr><td>a</td></tr></tbody></table>';
       await openEditor(page, written, 'short');
-      assert.deepEqual(await drawn(), ['block', 'bold', 'italic', 'underline', 'ul', 'ol', 'link']);
+      assert.deepEqual(await drawn(), ['block', 'bold', 'italic', 'underline', 'link', 'ul', 'ol']);
       await caretIn('td');
-      assert.deepEqual(await drawn(), ['block', 'bold', 'italic', 'underline', 'ul', 'ol', 'link']);
+      assert.deepEqual(await drawn(), ['block', 'bold', 'italic', 'underline', 'link', 'ul', 'ol']);
       assert.equal(await value(), written);
       await openEditor(page, '<p>one</p>', 'inline');
       assert.deepEqual(await drawn(), ['bold', 'italic', 'link']);

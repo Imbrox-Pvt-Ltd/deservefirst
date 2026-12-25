@@ -12,11 +12,16 @@
  * A control that cannot act now stays focusable and says so with
  * `aria-disabled`. Removing it from focus would drop somebody's place in the
  * row at the moment they pressed Undo for the last time.
+ *
+ * It is one row at every width. What has no room is in the menu at its end; the
+ * stylesheet alone decides which, and the menu lists what is not drawn.
  * Layer: ui.
  */
 
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
+import { Icon } from '../../components/icons';
+import { useMenu } from '../../components/use-menu';
 import { useTranslate } from '../../i18n/provider';
 import type { Alignment, EditorState, InlineStyle, TableEdit, TextStyle } from './dom';
 import { RichTextIcon, type RichTextIconName } from './icons';
@@ -56,6 +61,25 @@ const SWATCHES: Readonly<Record<InlineStyle, readonly string[]>> = {
   'background-color': ['#ffffff', '#e8eaed', '#fbd9d5', '#fde3c8', '#fdf0b8', '#d3f1e0', '#d6e6fd', '#e8dcf7'],
 };
 
+/** The order in which tools leave the row as it narrows: 1 goes first, 3 only where it is as narrow as a phone. */
+const FOLDS: Readonly<Record<string, 1 | 2 | 3>> = {
+  source: 1, clear: 1, outdent: 1, indent: 1,
+  align: 2, video: 2, table: 2, undo: 2, redo: 2,
+  underline: 3, color: 3, ul: 3, ol: 3, image: 3,
+};
+const foldClass = (level: number | undefined): string => (level ? ` df-rte__fold${level}` : '');
+const isDrawn = (element: Element | null | undefined): boolean => Boolean(element?.getClientRects().length);
+
+interface Tool {
+  readonly id: string;
+  readonly icon: RichTextIconName;
+  readonly label: string;
+  readonly group: string;
+  readonly off: boolean;
+  readonly pressed?: boolean;
+  readonly act: () => void;
+}
+
 const isMac = (): boolean =>
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -70,6 +94,32 @@ export function Toolbar(props: ToolbarProps) {
   const [open, setOpen] = useState<'color' | 'align' | null>(null);
   const colors = open === 'color';
   const alignments = open === 'align';
+  /** The tools that are not drawn, while the menu that offers them is open. */
+  const [folded, setFolded] = useState<readonly string[] | null>(null);
+  const more = useMenu(folded !== null, () => setFolded(null));
+  const menuId = useId();
+  const find = (id: string) => row.current?.querySelector<HTMLElement>(`[data-tool="${id}"]`);
+  /** A tool, or the menu that holds it now. */
+  const place = (id: string) => (isDrawn(find(id)) ? id : 'more');
+
+  // The tab stop must be something that is drawn, or Tab would miss the toolbar.
+  useEffect(() => {
+    const toolbar = row.current;
+    if (!toolbar || typeof ResizeObserver === 'undefined') return undefined;
+    let width = toolbar.clientWidth;
+    const watch = new ResizeObserver(() => {
+      if (toolbar.clientWidth === width) return;
+      width = toolbar.clientWidth;
+      setFolded(null);
+      setCurrent((id) => {
+        const tool = toolbar.querySelector(`[data-tool="${id}"]`);
+        if (!tool || isDrawn(tool)) return id;
+        return isDrawn(toolbar.querySelector('[data-tool="more"]')) ? 'more' : styled ? 'block' : 'bold';
+      });
+    });
+    watch.observe(toolbar);
+    return () => watch.disconnect();
+  }, [styled]);
 
   /** The one tab stop. Falls back when the remembered control is not drawn. */
   const available = source
@@ -84,10 +134,10 @@ export function Toolbar(props: ToolbarProps) {
     if (event.key === 'Escape' && open) {
       event.preventDefault();
       setOpen(null);
-      row.current?.querySelector<HTMLElement>(`[data-tool="${open}"]`)?.focus();
+      find(place(open))?.focus();
       return;
     }
-    const tools = Array.from(row.current?.querySelectorAll<HTMLElement>('[data-tool]') ?? []);
+    const tools = Array.from(row.current?.querySelectorAll<HTMLElement>('[data-tool]') ?? []).filter(isDrawn);
     const at = tools.indexOf(event.target as HTMLElement);
     if (at === -1) return;
     const to =
@@ -107,6 +157,10 @@ export function Toolbar(props: ToolbarProps) {
     onFocus: () => setCurrent(id),
   });
 
+  /** What the row could draw, in its order. Filled as it is drawn, read by the menu after it. */
+  const offered: Tool[] = [];
+  let inGroup = '';
+
   const button = (
     id: string,
     icon: RichTextIconName,
@@ -115,6 +169,7 @@ export function Toolbar(props: ToolbarProps) {
     options: { pressed?: boolean; off?: boolean; keys?: string; expanded?: boolean } = {},
   ): ReactNode => {
     const off = disabled || Boolean(options.off);
+    offered.push({ id, icon, label, group: inGroup, off, pressed: options.pressed, act });
     const shown = options.keys
       ?.replace('Mod', isMac() ? '⌘' : 'Ctrl')
       .replace('Shift', isMac() ? '⇧' : 'Shift');
@@ -122,7 +177,8 @@ export function Toolbar(props: ToolbarProps) {
       <button
         key={id}
         type="button"
-        className="df-rte__tool"
+        // While the text is shown as HTML its button is the only one, so it stays.
+        className={`df-rte__tool${options.expanded === undefined ? '' : ' df-rte__tool--opens'}${id === 'source' ? ' df-rte__tool--last' : ''}${source ? '' : foldClass(FOLDS[id])}`}
         aria-label={label}
         // The server cannot know the keyboard, so its first answer may differ.
         suppressHydrationWarning
@@ -146,11 +202,39 @@ export function Toolbar(props: ToolbarProps) {
     options: { pressed?: boolean; off?: boolean; keys?: string } = {},
   ) => button(id, id, t(id === 'video' ? 'richtext.video.add' : `richtext.${id}`), () => onCommand(id), options);
 
-  const group = (name: string, children: ReactNode) => (
-    <div role="group" aria-label={t(name)} className="df-rte__group">
-      {children}
-    </div>
-  );
+  /** `fold` is where the last of its tools leaves the row. */
+  const group = (name: string, draw: () => ReactNode, fold?: 1 | 2 | 3) => {
+    inGroup = name;
+    return (
+      <div role="group" aria-label={t(name)} className={`df-rte__group${foldClass(fold)}`}>
+        {draw()}
+      </div>
+    );
+  };
+
+  /** Gives the focus back first, so what the tool opens can take it. */
+  const choose = (tool: Tool) => {
+    setFolded(null);
+    find('more')?.focus();
+    tool.act();
+  };
+  const menu = (tools: readonly Tool[]) =>
+    tools.map((tool, at) => (
+      <button
+        key={tool.id}
+        type="button"
+        role={tool.pressed === undefined ? 'menuitem' : 'menuitemcheckbox'}
+        aria-checked={tool.pressed}
+        aria-disabled={tool.off || undefined}
+        className={`df-menu__item${at > 0 && tools[at - 1]!.group !== tool.group ? ' df-menu__item--group' : ''}`}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={() => (tool.off ? undefined : choose(tool))}
+      >
+        <RichTextIcon name={tool.icon} />
+        <span>{tool.label}</span>
+        {tool.pressed ? <span className="df-menu__tick"><Icon name="check" size={16} /></span> : null}
+      </button>
+    ));
 
   return (
     <div
@@ -177,7 +261,7 @@ export function Toolbar(props: ToolbarProps) {
               </option>
             ))}
           </select> : null}
-          {group('richtext.group.format', (
+          {group('richtext.group.format', () => (
             <>
               {command('bold', { pressed: state.bold, keys: 'Mod+B' })}
               {command('italic', { pressed: state.italic, keys: 'Mod+I' })}
@@ -187,20 +271,12 @@ export function Toolbar(props: ToolbarProps) {
               }) : null}
             </>
           ))}
-          {all ? group('richtext.group.align', button(
+          {all ? group('richtext.group.align', () => button(
             // Shows how the text stands now, so nobody opens it only to find out.
             'align', state.alignment, t('richtext.group.align'),
             () => setOpen(alignments ? null : 'align'), { expanded: alignments },
-          )) : null}
-          {styled ? group('richtext.group.lists', (
-            <>
-              {command('ul', { pressed: state.list === 'ul', keys: 'Mod+Shift+8' })}
-              {command('ol', { pressed: state.list === 'ol', keys: 'Mod+Shift+7' })}
-              {all ? command('outdent', { off: state.list === null }) : null}
-              {all ? command('indent', { off: !state.canIndent }) : null}
-            </>
-          )) : null}
-          {group('richtext.group.insert', (
+          ), 2) : null}
+          {group('richtext.group.insert', () => (
             <>
               {command('link', { pressed: state.link !== null, keys: 'Mod+K' })}
               {all && props.hasImages ? command('image') : null}
@@ -208,16 +284,47 @@ export function Toolbar(props: ToolbarProps) {
               {all ? command('table', { off: state.inTable }) : null}
             </>
           ))}
-          {all ? group('richtext.group.edit', (
+          {styled ? group('richtext.group.lists', () => (
+            <>
+              {command('ul', { pressed: state.list === 'ul', keys: 'Mod+Shift+8' })}
+              {command('ol', { pressed: state.list === 'ol', keys: 'Mod+Shift+7' })}
+              {all ? command('outdent', { off: state.list === null }) : null}
+              {all ? command('indent', { off: !state.canIndent }) : null}
+            </>
+          ), 3) : null}
+          {all ? group('richtext.group.edit', () => (
             <>
               {command('clear', { keys: 'Mod+\\' })}
               {command('undo', { off: !props.canUndo, keys: 'Mod+Z' })}
               {command('redo', { off: !props.canRedo, keys: 'Mod+Shift+Z' })}
             </>
-          )) : null}
+          ), 2) : null}
         </>
       )}
-      {all ? command('source', { pressed: source }) : null}
+      {all ? (inGroup = '', command('source', { pressed: source })) : null}
+      {styled && !source ? (
+        <div className={`df-menu df-rte__more${all ? '' : ' df-rte__more--late'}`} ref={more}>
+          <button
+            type="button"
+            className="df-rte__tool"
+            aria-label={t('richtext.more')}
+            title={t('richtext.more')}
+            aria-haspopup="menu"
+            aria-expanded={folded !== null}
+            aria-controls={folded ? menuId : undefined}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => setFolded(folded ? null : offered.map(({ id }) => id).filter((id) => !isDrawn(find(id))))}
+            {...stop('more')}
+          >
+            <Icon name="more" size={20} />
+          </button>
+          {folded ? (
+            <div id={menuId} role="menu" aria-label={t('richtext.more')} className="df-menu__list df-menu__list--end">
+              {menu(offered.filter(({ id }) => folded.includes(id)))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {all && state.onImage && !source ? (
         <div role="group" aria-label={t('richtext.group.image')} className="df-rte__panel">
@@ -266,7 +373,7 @@ export function Toolbar(props: ToolbarProps) {
               props.onAlign(value);
               setOpen(null);
               // The choice that was pressed is gone; the button that opened it is not.
-              setCurrent('align');
+              setCurrent(place('align'));
             }, { pressed: state.alignment === value }),
           )}
         </div>

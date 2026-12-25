@@ -1444,6 +1444,7 @@ export const EN: Catalogue = {
     'Restoring brings back the title, the body and your custom fields only — the page keeps its web address and stays {visibility}. The version you leave is kept, so you can go back again.',
 
   // Rich text — the kit's own toolbar, on the same screen as Pages
+  'richtext.more': 'More text tools',
   'richtext.toolbar': 'Text tools',
   'richtext.placeholder': 'Write something…',
   'richtext.style': 'Formatting',
@@ -4692,6 +4693,8 @@ export const EN: Catalogue = {
   'cms.save.unreachable':
     'The server could not be reached, so this may not have been saved. Everything you typed is still here.',
   'cms.saved.page': 'Page saved',
+  'cms.duplicated.post': 'Blog post duplicated',
+  'cms.duplicated.entry': 'Entry duplicated',
   'cms.duplicated.page': 'Page duplicated',
   'cms.deleted.page': 'Page deleted',
   'redirect.saved': 'URL redirect saved',

@@ -19,10 +19,10 @@ new Function('window', 'MessageChannel', bundle(`
   var React = require('react'), h = React.createElement;
   var IndexTable = require('./kit/IndexTable').IndexTable;
   window.markup = require('react-dom/server.browser').renderToStaticMarkup(h(IndexTable, {
-    resourceName: { singular: 'post', plural: 'posts' }, itemCount: 1, headings: [{ title: 'Title' }, { title: 'Status' }],
+    resourceName: { singular: 'post', plural: 'posts' }, itemCount: 1, headings: [{ title: 'Title' }, { title: 'Status' }, { title: 'Link' }],
     selectedItemsCount: 0, onSelectionChange: function () {}, promotedBulkActions: [{ content: 'Hide', onAction: function () {} }],
   }, h(IndexTable.Row, { id: 'a', position: 0, selected: false },
-    h(IndexTable.Cell, { asHeader: true }, 'Letters'), h(IndexTable.Cell, null, 'Hidden'))));
+    h(IndexTable.Cell, { asHeader: true }, 'Letters'), h(IndexTable.Cell, null, 'Hidden'), h(IndexTable.Cell, { named: false }, 'Rename'))));
 `))(world, StillChannel);
 
 test('every part of a list says what it is', () => {
@@ -35,6 +35,11 @@ test('every part of a list says what it is', () => {
 
 test('a value carries the name of its column for a phone, not read out twice', () => {
   assert.match(world.markup, /<span class="df-table__name" aria-hidden="true">Status<\/span>/);
+});
+
+test('a cell with something else in it does not say the name of its column', () => {
+  assert.match(world.markup, /Rename/);
+  assert.doesNotMatch(world.markup, /aria-hidden="true">Link</);
 });
 
 test('on a phone the headings are hidden, not removed', () => {

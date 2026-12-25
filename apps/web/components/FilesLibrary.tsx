@@ -349,7 +349,7 @@ export function FilesLibrary({
                     <IndexTable.Cell>—</IndexTable.Cell>
                     <IndexTable.Cell>{when(folder.createdAt)}</IndexTable.Cell>
                     <IndexTable.Cell>—</IndexTable.Cell>
-                    <IndexTable.Cell>
+                    <IndexTable.Cell named={false}>
                       <span onClick={(event) => event.stopPropagation()}>{folderActions(folder)}</span>
                     </IndexTable.Cell>
                   </IndexTable.Row>

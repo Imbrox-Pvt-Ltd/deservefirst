@@ -135,6 +135,7 @@ export const FR: Catalogue = {
   'organization.roles.delete.title': 'Supprimer le rôle « {name} » ?',
   'organization.roles.delete.body': 'Il ne pourra plus être attribué à personne. Cette action est irréversible.',
   'organization.roles.builtIn': 'Intégré',
+  'richtext.more': 'Plus d’outils de texte',
   'richtext.toolbar': 'Outils de texte',
   'richtext.placeholder': 'Écrivez votre texte…',
   'richtext.style': 'Mise en forme',
@@ -4500,6 +4501,8 @@ export const FR: Catalogue = {
   'cms.save.unreachable':
     'Le serveur est injoignable : l’enregistrement n’a peut-être pas eu lieu. Tout ce que vous avez saisi est encore là.',
   'cms.saved.page': 'Page enregistrée',
+  'cms.duplicated.post': 'Article dupliqué',
+  'cms.duplicated.entry': 'Entrée dupliquée',
   'cms.duplicated.page': 'Page dupliquée',
   'cms.deleted.page': 'Page supprimée',
   'redirect.saved': 'Redirection enregistrée',

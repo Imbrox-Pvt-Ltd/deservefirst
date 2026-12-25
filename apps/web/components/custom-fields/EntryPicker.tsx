@@ -15,13 +15,14 @@ import { useEffect, useRef, useState } from 'react';
 
 import { storePaths } from '@deservefirst/contracts';
 import {
-  Badge, Banner, BlockStack, Button, InlineStack, Link, Modal, Select, Spinner, Text, TextField, useTranslate,
+  Banner, BlockStack, Button, InlineStack, Link, Modal, Select, Spinner, Text, TextField, useTranslate,
 } from '@deservefirst/ui';
 
 import { findContentTypes, findEntries, findRecords } from '../../app/actions/custom-fields';
 import { attempt } from '../../lib/content-attempt';
 import type { EntryChoice, RecordChoiceKind } from '../../lib/custom-field-form';
 import { useRefusalText, type Refusal } from '../content/SaveFrame';
+import { NotShown } from './field-parts';
 
 export function EntryPicker({
   handle,
@@ -135,7 +136,7 @@ export function EntryPicker({
             <InlineStack key={entry.id} align="space-between" blockAlign="center" gap="200">
               <InlineStack gap="200" blockAlign="center">
                 <Text as="span" breakWord>{entry.name}</Text>
-                {entry.status === 'draft' ? <Badge tone="info">{t('metaobject.status.draft')}</Badge> : null}
+                <NotShown kind={kind} status={entry.status} />
               </InlineStack>
               <Button
                 size="slim"
