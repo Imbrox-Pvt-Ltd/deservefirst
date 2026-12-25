@@ -2183,6 +2183,7 @@ async function start(): Promise<void> {
 
     const { partnerId } = request.params as { partnerId: string };
     const body = request.body as Record<string, unknown>;
+    await platform.partners.assertHolds(partnerId as PartnerId, context.userId as UserId, 'partner.manage');
     const partner = await platform.partners.update(
       partnerId as PartnerId,
       context.userId as UserId,
@@ -2192,7 +2193,7 @@ async function start(): Promise<void> {
           body.payoutCurrency === undefined ? undefined : (body.payoutCurrency as string | null),
         websiteUrl: body.websiteUrl === undefined ? undefined : (body.websiteUrl as string | null),
         profile: (body.profile as Record<string, unknown> | null | undefined) ?? undefined,
-        version: Number(body.version ?? 0),
+        version: wholeVersion(body.version),
       },
     );
     return success({ id: partner.id, version: partner.version }, { requestId: context.requestId });
