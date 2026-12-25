@@ -15,7 +15,7 @@ import { useState, type ReactNode } from 'react';
 import { SETTINGS_NAV, SETTINGS_ORG_NAV, type SettingsNavRow } from '../navigation';
 import { StoreAvatar } from '../components/StoreMenu';
 import { appLink } from '../components/app-link';
-import { Icon, isIconName } from '../components/icons';
+import { Icon, isIconName, type IconName } from '../components/icons';
 import { useWindowTitle } from '../components/window-title';
 import { useTranslate } from '../i18n/provider';
 
@@ -268,6 +268,7 @@ export function SettingsRow({
   line,
   end,
   mark,
+  icon,
 }: {
   href?: string;
   onGo?(href: string): void;
@@ -276,22 +277,25 @@ export function SettingsRow({
   end?: ReactNode;
   /** Its first letter stands before it, as a store's does. */
   mark?: string;
+  /** Or a glyph, for one of a fixed set of kinds. The line above it then starts under its name. */
+  icon?: IconName;
 }) {
   const inside = (
     <>
       {mark ? <StoreAvatar name={mark} /> : null}
+      {icon ? <Icon name={icon} size={18} outline /> : null}
       <span className="df-setrow__main">
         <span className="df-setrow__name">{name}</span>
         {line ? <span className="df-setrow__line">{line}</span> : null}
       </span>
-      {end ? <span className="df-setrow__end">{end}</span> : null}
+      {end || end === 0 ? <span className="df-setrow__end">{end}</span> : null}
       {href ? <Icon name="chevron-right" size={16} /> : null}
     </>
   );
   return (
     <li>
       {href ? (
-        <a className="df-setrow df-setrow--go" {...appLink(href, onGo && (() => onGo(href)))}>
+        <a className={`df-setrow df-setrow--go${icon ? ' df-setrow--icon' : ''}`} {...appLink(href, onGo && (() => onGo(href)))}>
           {inside}
         </a>
       ) : (

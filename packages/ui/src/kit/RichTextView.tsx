@@ -18,9 +18,11 @@ export interface RichTextViewProps {
   /** What a screen reader calls it, and what it scrolls as. */
   readonly label: string;
   readonly html: string;
+  /** Without a frame and at its own height, in a card that holds nothing else. */
+  readonly bare?: boolean;
 }
 
-export function RichTextView({ label, html }: RichTextViewProps) {
+export function RichTextView({ label, html, bare = false }: RichTextViewProps) {
   const t = useTranslate();
   const id = useId();
   const surface = useRef<HTMLDivElement>(null);
@@ -47,7 +49,7 @@ export function RichTextView({ label, html }: RichTextViewProps) {
         aria-label={label}
         tabIndex={0}
         dir="auto"
-        className="df-rte__surface df-rte__surface--read"
+        className={`df-rte__surface df-rte__surface--${bare ? 'bare' : 'read'}`}
       />
     </>
   );

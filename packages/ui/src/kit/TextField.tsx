@@ -66,6 +66,8 @@ export interface TextFieldProps {
   readonly onBlur?: () => void;
   /** Caps input length. Enforced by the browser, so paste is capped too. */
   readonly maxLength?: number;
+  /** Says inside the field how much of `maxLength` is used. */
+  readonly showCount?: boolean;
   /** Bounds for a numeric field. Ignored by the browser on other types. */
   readonly min?: number;
   readonly max?: number;
@@ -113,6 +115,7 @@ export function TextField({
   connectedRight,
   onBlur,
   maxLength,
+  showCount,
   min,
   max,
   monospaced,
@@ -171,6 +174,11 @@ export function TextField({
         <div className={`df-affix${hasError ? ' df-affix--error' : ''}`}>
           <span>{prefix}</span>
           <input {...field} type={type} />
+        </div>
+      ) : showCount && maxLength ? (
+        <div className="df-counted">
+          <input {...field} type={type} />
+          <span aria-hidden="true">{`${value.length}/${maxLength}`}</span>
         </div>
       ) : connectedRight ? (
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: SPACE['200'] }}>
