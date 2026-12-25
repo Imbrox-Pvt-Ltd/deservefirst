@@ -1221,6 +1221,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<Platfor
     endStoreSessions: async (userIds, storeId) => {
       for (const userId of userIds) await sessions.revokeForStores(userId, [storeId], new Date());
     },
+    closeStoreFor: (userId, storeId) => sessions.leaveStore(userId, storeId),
     foundOrganization: async (allowed, { name, ownerUserId }) => {
       const id = randomUUID() as OrganizationId;
       const records = new SqlIdentityRepository(executor, dialect, allowed.tx);

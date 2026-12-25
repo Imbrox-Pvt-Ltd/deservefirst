@@ -82,6 +82,7 @@ const OTHERWISE = {
   'auth/infrastructure/session.repository.ts revoke': 'ends one',
   'auth/infrastructure/session.repository.ts revokeAllForUser': 'ends them',
   'auth/infrastructure/session.repository.ts revokeForStores': 'ends them',
+  'auth/infrastructure/session.repository.ts leaveStore': 'closes a store for the session in it',
   'auth/infrastructure/session.repository.ts touch': 'when it was last seen',
   'auth/infrastructure/session.repository.ts create': 'a sign-in that has proved nothing yet',
   'auth/infrastructure/session.repository.ts moveOn': 'conditional on a sign-in nobody ended',

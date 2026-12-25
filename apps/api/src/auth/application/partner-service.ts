@@ -108,6 +108,8 @@ export interface PartnerServicePorts {
   readonly withImplied?: (permissions: readonly string[]) => readonly string[];
   /** Signs these people out of one store. Their work elsewhere goes on. */
   readonly endStoreSessions?: (userIds: readonly UserId[], storeId: StoreId) => Promise<void>;
+  /** Leaves this person signed in, with that store no longer open. */
+  readonly closeStoreFor?: (userId: UserId, storeId: StoreId) => Promise<void>;
   /** The platform's own domain, under which every store has an address. */
   readonly storeDomain?: string;
   /**
@@ -391,6 +393,8 @@ export class PartnerService {
       throw new PartnerConflictError('There is no access to this store to give up.');
     }
     if (!(await this.ports.partners.forgetLink(link.id, link.status))) throw answeredMeanwhile();
+    // Whoever leaves goes on working elsewhere; the others learn it by signing in again.
+    await this.ports.closeStoreFor?.(actingUserId, storeId);
     await this.signOutOf(partnerId, storeId);
     await this.ports.publish({ type: 'auth.partner-access.left', payload: { partnerId, storeId } });
   }

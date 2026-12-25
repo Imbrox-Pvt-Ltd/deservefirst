@@ -344,7 +344,7 @@ describe('access to a client’s store', { concurrency: 1 }, () => {
     agency = await signIn(address('agency'));
     assert.equal(await enter(agency), 200);
     assert.equal((await agency('DELETE', `/partners/${partnerId}/stores/${US}/access`)).status, 200);
-    agency = await signIn(address('agency'));
+    assert.equal((await agency('GET', '/auth/session')).data.storeId, null, 'still signed in, and out of the store');
     assert.equal(await enter(agency), 401);
     assert.equal((await again()).status, 201);
   });

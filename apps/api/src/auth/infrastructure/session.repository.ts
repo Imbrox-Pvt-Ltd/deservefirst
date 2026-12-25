@@ -177,6 +177,15 @@ export class SqlSessionRepository implements SessionRepository {
       .update({ revoked_at: at });
   }
 
+  /** Leaves this person signed in, with that store no longer open. */
+  async leaveStore(userId: UserId, storeId: StoreId): Promise<void> {
+    await this.sessions()
+      .where('user_id', userId)
+      .where('store_id', storeId)
+      .whereNull('revoked_at')
+      .update({ store_id: null, organization_id: null });
+  }
+
   async touch(sessionId: string, at: Date): Promise<void> {
     await this.sessions().where('id', sessionId).whereNull('revoked_at').update({ last_seen_at: at });
   }
