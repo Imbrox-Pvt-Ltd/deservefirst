@@ -56,6 +56,7 @@ import { appsManifest } from './apps/apps.manifest';
 import { billingManifest } from './billing/billing.manifest';
 import {
   domainsController,
+  privacyController,
   editorController,
   themeLibraryController,
   messagesController,
@@ -153,6 +154,7 @@ export function describePlatform(): {
       editorController(unused),
       themeLibraryController(unused),
       domainsController(unused),
+      privacyController(unused),
       preferencesController(unused),
       accessController(unused),
       redirectsController(unused),

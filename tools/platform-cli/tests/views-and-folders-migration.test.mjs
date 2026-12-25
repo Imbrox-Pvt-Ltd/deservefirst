@@ -1,6 +1,6 @@
 /**
  * Platform CLI · tests/views-and-folders-migration.test.mjs
- * 0043 and 0044 leave an older database, a new one and one that `db:sync` made
+ * 0043, 0044 and 0049 leave an older database, a new one and one that `db:sync` made
  * with the same tables, and what the older one held where it was.
  * Layer: tests.
  */
@@ -19,7 +19,7 @@ import { markApplied, migrate } from '../src/migrate.mjs';
 const require = createRequire(import.meta.url);
 /** Later migrations have tests of their own. */
 const throughThis = ({ applied }) => applied.filter((version) => version <= '0045');
-const TABLES = ['files', 'file_folders', 'list_views'];
+const TABLES = ['files', 'file_folders', 'list_views', 'storefront_privacy', 'storefront_pixels'];
 
 describe('views and folders across the upgrade', { skip: process.env.DATABASE_URL ? false : 'set DATABASE_URL' }, () => {
   let older;

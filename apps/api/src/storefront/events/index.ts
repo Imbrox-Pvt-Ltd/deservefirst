@@ -13,6 +13,8 @@ export const STOREFRONT_EVENTS = {
   themePublished: 'storefront.theme.published',
   preferencesUpdated: 'storefront.preferences.updated',
   accessChanged: 'storefront.access.changed',
+  privacyChanged: 'storefront.privacy.changed',
+  pixelChanged: 'storefront.pixel.changed',
 } as const;
 
 export type StorefrontEventType = (typeof STOREFRONT_EVENTS)[keyof typeof STOREFRONT_EVENTS];

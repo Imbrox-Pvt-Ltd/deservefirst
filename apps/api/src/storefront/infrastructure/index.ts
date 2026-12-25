@@ -35,6 +35,7 @@ export * from './blog-address-moves';
 export * from './entry-address-moves';
 export * from './sql-preferences';
 export * from './sql-storefront-access';
+export * from './sql-visitor-privacy';
 export * from './storefront-comments';
 export * from './theme-workbench';
 export * from './sql-menu-targets';

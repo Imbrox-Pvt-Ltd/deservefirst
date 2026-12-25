@@ -109,8 +109,8 @@ A missing address is not found; under a module that is off, the page says instea
 | `/store/{store}/settings/notifications` | `/store/{store}/settings/notifications` | Settings list | – | – | same |
 | `/store/{store}/settings/custom_data` | `/store/{store}/settings/custom_data` | Settings list | – | – | same |
 | `/store/{store}/settings/languages` | `/store/{store}/settings/languages` | Settings list | – | – | same |
-| `/store/{store}/settings/customer_events` | – | Settings list | – | – | missing |
-| `/store/{store}/settings/privacy` | – | Settings list | – | – | missing |
+| `/store/{store}/settings/customer_events` | `/store/{store}/settings/customer_events` | Settings list | – | – | same |
+| `/store/{store}/settings/privacy` | `/store/{store}/settings/privacy` | Settings list | – | – | same |
 | `/store/{store}/settings/custom_data/{owner}/metafields` | `/store/{store}/settings/custom_data/{owner}/metafields` | Metafields and metaobjects | – | – | same |
 | `/store/{store}/settings/custom_data/metaobjects/{type}` | `/store/{store}/settings/custom_data/metaobjects/{type}` | Metafields and metaobjects | – | 308 from `/store/{store}/content/metaobjects/{id}` | same |
 | `/store/{store}/settings/general/store-contact-details` | `/store/{store}/settings/general/store-contact-details` | General | – | – | same |
@@ -137,8 +137,8 @@ A missing address is not found; under a module that is off, the page says instea
 | `/store/{store}/settings/notifications/webhooks` | – | Notifications | – | – | missing |
 | `/store/{store}/settings/legal/{policy}` | `/store/{store}/settings/legal/{policy}` | Policies | – | – | same |
 | `/store/{store}/settings/legal/cancel-return-rules/{id}` | – | Policies | – | – | missing |
-| `/store/{store}/settings/privacy/consent-banner` | – | Customer privacy | – | – | missing |
-| `/store/{store}/settings/privacy/dns` | – | Customer privacy | – | – | missing |
+| `/store/{store}/settings/privacy/consent-banner` | `/store/{store}/settings/privacy/consent-banner` | Customer privacy | – | – | same |
+| `/store/{store}/settings/privacy/dns` | `/store/{store}/settings/privacy/dns` | Customer privacy | – | – | same |
 
 ## Organization
 
@@ -231,6 +231,7 @@ an id it does not know goes on with 307, and the page there says that it is not 
 | `/store/{store}/messages` | ours |
 | `/store/{store}/requests` | ours |
 | `/store/{store}/products/partner-catalogs` | ours |
+| `/store/{store}/settings/customer_events/pixels/custom/{id}` | the reference has the screen, its address was not captured |
 | `/partners/{org}/team` | ours: the reference has the people under the organization |
 | `/partners/{org}/settings` | ours |
 | `/partners/{org}/payouts` | ours |

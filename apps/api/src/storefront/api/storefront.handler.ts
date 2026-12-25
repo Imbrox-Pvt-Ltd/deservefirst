@@ -156,6 +156,10 @@ import {
   STORE_PASSWORD_MAX,
   visitCookie,
   type StorefrontAccess,
+  OPT_OUT_HANDLE,
+  pixelDocument,
+  pixelIdIn,
+  type Pixel,
 } from '../domain';
 import {
   keepInPreview,
@@ -186,6 +190,11 @@ import {
   SharedDrawings,
   withTitleFallback,
   withWholeAddresses,
+  optOutBody,
+  VISITOR_SCRIPT,
+  withFramesHeld,
+  withVisitorPrivacy,
+  type PagePrivacy,
   type Drawing,
 } from '../application';
 import {
@@ -387,6 +396,10 @@ export interface StorefrontOptions {
   };
   /** The home page's search listing and the sharing image, per store. */
   readonly preferencesFor?: (storeId: string) => Promise<StorefrontPreferences>;
+  /** What the store asks visitors about cookies, and the pixels it has connected. */
+  readonly privacyFor?: (storeId: string) => Promise<PagePrivacy>;
+  /** One connected pixel of a store, with its code. */
+  readonly pixelFor?: (storeId: string, id: string) => Promise<Pixel | null>;
   /**
    * The unpublished theme this request may see, when its link proves it may.
    *
@@ -1717,6 +1730,8 @@ export class StorefrontHandler {
       return this.asset(store, assetPath, new URLSearchParams(input.query).has('v'));
     }
 
+    if (path.startsWith('/platform/')) return this.platformFile(store, path, input.query);
+
     /**
      * The section-rendering endpoint a theme's JavaScript fetches.
      *
@@ -1874,6 +1889,59 @@ export class StorefrontHandler {
 
     if (path === '/contact') return this.contactPage(store, route);
     return page;
+  }
+
+  /** What the platform itself adds to a page: the privacy script, and the pixels' own documents. */
+  private async platformFile(store: ResolvedStore, path: string, query: string): Promise<StorefrontResponse> {
+    const version = new URLSearchParams(query).get('v');
+    // The address of the present one names what is in it. Any other is asked for again.
+    const kept = (present: boolean) => (present ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate');
+    if (path === canonicalPathOf(VISITOR_SCRIPT.path)) {
+      return {
+        status: 200,
+        headers: {
+          ...SECURITY_HEADERS,
+          'content-type': 'text/javascript; charset=utf-8',
+          'cache-control': kept(VISITOR_SCRIPT.path.endsWith(`?v=${version}`)),
+        },
+        body: VISITOR_SCRIPT.body,
+        cacheKey: null,
+      };
+    }
+    const id = pixelIdIn(path);
+    const pixel = id === null ? null : ((await this.options.pixelFor?.(store.storeId, id)) ?? null);
+    if (!pixel?.connected) return text(404, 'Not found');
+    const { body, headers } = pixelDocument(pixel);
+    // Private to the browser: disconnected, no cache between may go on handing it out.
+    const cacheControl = kept(version === String(pixel.version)).replace('public', 'private');
+    return { status: 200, headers: { ...SECURITY_HEADERS, ...headers, 'cache-control': cacheControl }, body, cacheKey: null };
+  }
+
+  /** What this page asks of visitors. A preview asks nothing and tells no pixel. */
+  private async privacyOf(store: ResolvedStore, input: StorefrontRequestInput): Promise<PagePrivacy | null> {
+    if (input.designMode || store.preview || store.contentPreview || store.closed) return null;
+    return (await this.options.privacyFor?.(store.storeId)) ?? null;
+  }
+
+  /** The finished page with its banner, its links and its pixels. */
+  private async withPrivacy(
+    html: string,
+    privacy: PagePrivacy | null,
+    page: { nonce: string | null; locale: string; prefix: string; pageType: string; data: StorefrontData },
+  ): Promise<string> {
+    if (!privacy) return html;
+    const { data, ...rest } = page;
+    const written = privacy.settings.banner.on && (await data.policyByHandle('privacy-policy')) !== null;
+    return withVisitorPrivacy(html, {
+      ...privacy,
+      ...rest,
+      policyUrl: written ? `${page.prefix}/policies/privacy-policy` : null,
+    });
+  }
+
+  /** A part of a page, fetched by a theme's script, waits for the same answer the page does. */
+  private async partHeld(store: ResolvedStore, input: StorefrontRequestInput, html: string): Promise<string> {
+    return (await this.privacyOf(store, input))?.settings.banner.on ? withFramesHeld(html) : html;
   }
 
   /**
@@ -2376,7 +2444,8 @@ export class StorefrontHandler {
      * `translated-data.ts`. It returns the reader unchanged for the store's own
      * language, so an untranslated shop pays nothing for this.
      */
-    const data = translatedData(store.data, locale, languages.defaultLocale);
+    const privacy = await this.privacyOf(store, input);
+    const data = withOptOutPage(translatedData(store.data, locale, languages.defaultLocale), privacy, locale);
 
     /**
      * One nonce per render, and never reused.
@@ -2797,6 +2866,8 @@ export class StorefrontHandler {
                 // The page's own files are on its own host, which the policy always allows.
                 assetHosts: [],
                 fileHosts: this.options.csp?.fileHosts,
+                // A pixel's document is on the page's own host, in a frame that may do nothing else.
+                allowedFrameHosts: privacy?.pixels.length ? ["'self'"] : [],
                 frameAncestors: this.options.frameAncestors,
                 // Whether this is measured or enforced is said ONCE, in
                 // `cspHeaderName` on the line above — see the note there.
@@ -2815,10 +2886,14 @@ export class StorefrontHandler {
       body: explainRefusedLookups(
         // Without a layout it may be a piece of a page, or no markup: nothing is put before it.
         page.bare && !/<head[\s>]/i.test(html)
-          ? html
-          : this.withHead(withTitleFallback(html, String(scope.page_title ?? shop.name), shop.name), {
-              found, match, scope, canonicalUrl, shop, prefix, locale,
-            }),
+          ? privacy?.settings.banner.on ? withFramesHeld(html) : html
+          : await this.withPrivacy(
+              this.withHead(withTitleFallback(html, String(scope.page_title ?? shop.name), shop.name), {
+                found, match, scope, canonicalUrl, shop, prefix, locale,
+              }),
+              privacy,
+              { nonce, locale, prefix, pageType: match.pageType, data },
+            ),
         budget.refused(),
         this.options.explainFailures ?? false,
       ),
@@ -4062,7 +4137,7 @@ export class StorefrontHandler {
         // revalidated rather than held for the page's lifetime.
         'cache-control': 'public, max-age=60, must-revalidate',
       },
-      body: withWholeAddresses(html, `https://${shop.domain}`),
+      body: await this.partHeld(store, input, withWholeAddresses(html, `https://${shop.domain}`)),
       // Keyed by everything that changes the answer.
       cacheKey: `/recommendations/products?p=${productId}&s=${sectionId}&l=${limit}&i=${intent}`,
     };
@@ -4160,7 +4235,7 @@ export class StorefrontHandler {
          */
         'cache-control': 'no-store',
       },
-      body: withWholeAddresses(html, `https://${shop.domain}`),
+      body: await this.partHeld(store, input, withWholeAddresses(html, `https://${shop.domain}`)),
       cacheKey: null,
     };
   }
@@ -4263,7 +4338,7 @@ export class StorefrontHandler {
         'content-type': 'text/html; charset=utf-8',
         'cache-control': 'no-store',
       },
-      body: withWholeAddresses(rendered.html, `https://${shop.domain}`),
+      body: await this.partHeld(store, input, withWholeAddresses(rendered.html, `https://${shop.domain}`)),
       // Never cached — see the note above the method.
       cacheKey: null,
     };
@@ -5511,6 +5586,25 @@ function named<Row>(
 }
 
 /** One store's readers, answering with a record as saved instead of as published. */
+/**
+ * The store with the page where a visitor opts out, while the merchant has it on.
+ *
+ * A page the merchant wrote at that address keeps its title and its words, and
+ * gets the button under them.
+ */
+function withOptOutPage(live: StorefrontData, privacy: PagePrivacy | null, locale: string): StorefrontData {
+  const optOut = privacy?.settings.optOut;
+  if (!optOut?.on) return live;
+  const pageByHandle: StorefrontData['pageByHandle'] = async (handle) => {
+    const own = await live.pageByHandle(handle);
+    if (handle !== OPT_OUT_HANDLE) return own;
+    return own
+      ? { ...own, body: `${own.body ?? ''}${optOutBody(locale, '')}` }
+      : { id: OPT_OUT_HANDLE, handle, title: shopperMessage(locale, 'privacy.out.title'), body: optOutBody(locale, optOut.text) };
+  };
+  return Object.assign(Object.create(live) as StorefrontData, { pageByHandle });
+}
+
 function showingSaved(live: StorefrontData, saved: SavedContent): StorefrontData {
   // Inherits every other reader, so the rest of the page is the public site.
   return Object.assign(Object.create(live) as StorefrontData, readersOf(live, saved));

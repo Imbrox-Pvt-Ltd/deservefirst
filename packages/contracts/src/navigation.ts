@@ -818,11 +818,11 @@ export const SETTINGS_NAV: readonly SettingsNavRow[] = [
   { id: 'apps', label: 'Apps', labelKey: 'nav.settings.apps', icon: 'apps', modules: ['apps'], permissions: ['store.apps.manage'] },
   { id: 'sales_channels', label: 'Sales channels', labelKey: 'nav.settings.salesChannels', icon: 'sales', modules: ['catalog'], permissions: ['store.settings.read'] },
   { id: 'domains', label: 'Domains', labelKey: 'nav.settings.domains', icon: 'domains', modules: ['storefront'], permissions: ['store.domains.manage'] },
-  { id: 'customer_events', label: 'Customer events', labelKey: 'nav.settings.customerEvents', icon: 'customer-events', permissions: ['store.settings.read'] },
+  { id: 'customer_events', label: 'Customer events', labelKey: 'nav.settings.customerEvents', icon: 'customer-events', modules: ['storefront'], permissions: ['store.settings.read'] },
   { id: 'notifications', label: 'Notifications', labelKey: 'nav.settings.notifications', icon: 'bell', permissions: ['store.webhooks.manage'] },
   { id: 'custom_data', label: 'Metafields and metaobjects', labelKey: 'nav.settings.customData', icon: 'metafields', modules: ['content'], permissions: ['content.definitions.manage'] },
   { id: 'languages', label: 'Languages', labelKey: 'nav.settings.languages', icon: 'languages', permissions: ['store.settings.read'] },
-  { id: 'privacy', label: 'Customer privacy', labelKey: 'nav.settings.privacy', icon: 'privacy', permissions: ['store.settings.read'] },
+  { id: 'privacy', label: 'Customer privacy', labelKey: 'nav.settings.privacy', icon: 'privacy', modules: ['storefront'], permissions: ['store.settings.read'] },
   { id: 'policies', label: 'Policies', labelKey: 'nav.settings.policies', icon: 'policies', modules: ['content'], permissions: ['content.manage'] },
 ];
 
