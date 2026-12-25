@@ -19,7 +19,8 @@ const THERE = 'seed-store-in';
 const run = Date.now().toString(36);
 const skip = !(OWN_API_WANTED && /^(mysql|mariadb):/.test(process.env.DATABASE_URL)) && `needs ${OWN_API_NEEDS}, on MySQL`;
 const [HOLDER, TARGET, CLOSED, SECRET, DATED] = ['holder', 'target', 'closed', 'secret', 'dated'].map((name) => `${name}_${run}`);
-const MOST_QUERIES = 20;
+/** Two of them ask what the store wants of its visitors and which pixels it has: the same two on every page. */
+const MOST_QUERIES = 22;
 
 let api;
 let ask;

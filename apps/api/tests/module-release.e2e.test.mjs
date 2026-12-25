@@ -446,7 +446,7 @@ suite('a module release over HTTP', () => {
 
     assert.equal(await found(), 1);
     const open = await access();
-    assert.deepEqual(open.distribution.routes, ['partner_leads', 'themes', 'payouts'].map((s) => `/partners/:partnerId/${s}`));
+    assert.deepEqual(open.distribution.routes, ['partner_leads', 'referral_history', 'themes', 'payouts'].map((s) => `/partners/:partnerId/${s}`));
     assert.ok(open.developer.routes.includes('/dashboard/:orgId/apps'));
     assert.ok(Object.values(open).every((entry) => entry.available && entry.reason === null));
 

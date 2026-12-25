@@ -23,7 +23,7 @@ const skip = !OWN_API_WANTED && `needs ${OWN_API_NEEDS}`;
 const LATER = '2099-01-01T00:00:00.000Z';
 
 /** What these change is not an entry. `writer-rights.e2e` has the same table for posts, pages, blogs, menus and policies, and `field-definition-rights.e2e` for their fields. */
-const OTHERS = /^\S+ \/content\/(blogs|blog_posts|pages|menus|policies|comments|custom-fields|field-definitions|hidden-fields)(\/|$)/;
+const OTHERS = /^\S+ \/content\/(blogs|blog_posts|pages|menus|policies|comments|custom-fields|shop-fields|field-definitions|hidden-fields)(\/|$)/;
 
 /** How somebody looks at a list, kept for that person alone, in a table of its own. */
 const VIEWS = Object.fromEntries(['blog_posts', 'comments', 'entries/{typeId}', 'metaobject-definitions', 'pages'].flatMap((list) =>
