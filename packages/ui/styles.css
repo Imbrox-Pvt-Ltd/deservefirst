@@ -3347,6 +3347,11 @@ select.df-input {
     font-size: 16px;
   }
 
+  /* With nothing in it, it stays beside a chip instead of taking a line. */
+  .df-chip + .df-filterfield__box[value=''] {
+    flex-basis: 24px;
+  }
+
   .df-filters :is(.df-filters__view, .df-filters__tools, .df-filters__keep) .df-button,
   .df-chip,
   .df-chip .df-button {

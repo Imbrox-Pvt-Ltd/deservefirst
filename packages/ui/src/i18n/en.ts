@@ -1115,7 +1115,7 @@ export const EN: Catalogue = {
    *
    * The third layer of the same defect, and the one that proves the rule Batch
    * 72 wrote down: **six of these are attributes nobody can see.** `Dismiss` on
-   * a banner's `×`, `Pagination` as a landmark, `Views` on a tablist, the two
+   * a banner's `×`, `Pagination` as a landmark, the name of a view picker, the two
    * page buttons whose visible text is `‹` and `›`, and the name of the thing a
    * tag's X removes. A merchant reading French heard every one of them in
    * English, and no screenshot of any screen would ever have shown it.

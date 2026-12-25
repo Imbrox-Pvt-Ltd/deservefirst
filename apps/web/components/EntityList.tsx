@@ -300,7 +300,7 @@ export function EntityList<T extends { id: string }>({
         // A picture before the title does not name anything.
         names: column.field !== 'image',
         /**
-         * Run through the translator, like the view tabs in `ListScreen`.
+         * Run through the translator, like the views in `ListScreen`.
          *
          * `t()` returns anything it does not recognise unchanged, so a list
          * whose route still passes English keeps working exactly as it did —

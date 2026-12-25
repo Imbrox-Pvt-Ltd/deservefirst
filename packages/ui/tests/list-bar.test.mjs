@@ -107,6 +107,10 @@ for (const engine of engines) {
         await arrived('replace /list?query=status:hidden');
         assert.equal(await box().evaluate((element) => element === document.activeElement), true, 'the focus stays in the field');
 
+        await page.getByRole('button', { name: 'Visibility: Hidden', exact: true }).waitFor();
+        const field = await page.locator('.df-filterfield').boundingBox();
+        assert.ok(field.height < 40, `one chip and an empty box share a line, ${field.height}`);
+
         await page.getByRole('button', { name: 'Visibility: Hidden', exact: true }).click();
         await item('Visible').click();
         await arrived('replace /list?query=status:visible');

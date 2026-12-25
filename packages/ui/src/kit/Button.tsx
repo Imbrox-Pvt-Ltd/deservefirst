@@ -75,7 +75,7 @@ export interface ButtonProps {
    */
   readonly tone?: 'critical';
   /**
-   * Marks a toggle as on — a saved-view tab, a filter that is applied.
+   * Marks a toggle as on — a chosen layout, a filter that is applied.
    *
    * `aria-pressed`, which is what makes a toggle audible as a toggle: without
    * it a screen reader announces "All, button" whether or not it is the current
