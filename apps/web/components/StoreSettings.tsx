@@ -35,7 +35,7 @@ import {
 } from './CommerceSettings';
 import { NotificationSettings } from './NotificationSettings';
 import { LanguageSettings } from './LanguageSettings';
-import { StoreProfileSettings } from './StoreProfileSettings';
+import { StoreContactDetails, StoreProfileSettings } from './StoreProfileSettings';
 import { DomainSettings, type DomainDto } from './DomainSettings';
 import { PolicySettings, UnreadPolicies, type PolicyDto } from './PolicySettings';
 import { LocationSettings, type LocationSettingsDto } from './LocationSettings';
@@ -102,6 +102,8 @@ export interface StoreSettingsProps {
   readonly inviting?: boolean;
   readonly roleView?: RoleView;
   readonly canManageRoles?: boolean;
+  /** The contact details, a page inside General. */
+  readonly contactDetails?: boolean;
   /** No section was asked for. */
   readonly listFirst?: boolean;
   readonly viewerId: string;
@@ -183,6 +185,7 @@ export function StoreSettings({
   inviting = false,
   roleView,
   canManageRoles = false,
+  contactDetails = false,
   listFirst = false,
   viewerId,
   locale,
@@ -276,7 +279,8 @@ export function StoreSettings({
   const inside = inviting || roleView !== undefined;
   const role = roleView?.role;
   const own = customData ? customDataHead(t, handle, customData) : null;
-  const title = own ? own.title : inviting
+  const contact = contactDetails && section === 'general';
+  const title = own ? own.title : contact ? t('settings.general.contact') : inviting
     ? t('staff.addUsers')
     : !roleView
       ? sectionTitle(t, section)
@@ -288,6 +292,7 @@ export function StoreSettings({
     <SettingsScreen
       activeSection={section}
       title={title}
+      storeHeading={section === 'general' && !contact}
       storeName={storeName}
       storeCount={storeCount}
       organizationName={organizationName}
@@ -296,7 +301,7 @@ export function StoreSettings({
       listFirst={listFirst}
       listHref={settingsPaths.root(handle)}
       onList={() => go(settingsPaths.root(handle))}
-      parent={own ? { ...own.parent, onGo: go } : inside ? { title: sectionTitle(t, section), href: usersHref, onGo: go } : undefined}
+      parent={own ? { ...own.parent, onGo: go } : contact ? { title: sectionTitle(t, section), href: settingsPaths.general(handle), onGo: go } : inside ? { title: sectionTitle(t, section), href: usersHref, onGo: go } : undefined}
       titleMetadata={role?.system ? <Badge>{t('organization.roles.builtIn')}</Badge> : undefined}
       actions={
         role && canManageRoles ? (
@@ -329,13 +334,18 @@ export function StoreSettings({
         </Banner>
       ) : null}
 
-      {section === 'general' && profile ? (
+      {contact && profile ? (
+        <StoreContactDetails handle={handle} profile={profile} canManage={canManageSettings} />
+      ) : null}
+
+      {section === 'general' && !contact && profile ? (
         <StoreProfileSettings
           handle={handle}
           profile={profile}
           canManage={canManageSettings}
           sells={sells}
-          defaultsExtra={(bySection.get(SHARED_DEFAULTS_GROUP) ?? []).map((field) => (
+          onGo={go}
+          defaultsExtra={!bySection.has(SHARED_DEFAULTS_GROUP) ? undefined : bySection.get(SHARED_DEFAULTS_GROUP)!.map((field) => (
             <SettingField
               key={`${field.moduleId}.${field.key}`}
               field={field}
@@ -444,7 +454,7 @@ export function StoreSettings({
         />
       ) : null}
 
-      {[...bySection.entries()]
+      {contact ? null : [...bySection.entries()]
           // Already rendered inside the store's own defaults card above.
           .filter(([group]) => !(section === 'general' && profile && group === SHARED_DEFAULTS_GROUP))
           .map(([group, groupFields]) => (

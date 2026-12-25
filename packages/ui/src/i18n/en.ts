@@ -1247,6 +1247,7 @@ export const EN: Catalogue = {
   'chrome.fold': 'Collapse navigation',
   'chrome.skip': 'Skip to content',
   'chrome.unfold': 'Expand navigation',
+  'chrome.leaveSettings': 'Leave settings',
   'chrome.navPhone': 'Shortcuts',
   'chrome.more': 'More',
   'search.kinds': 'Search in',
@@ -1324,7 +1325,6 @@ export const EN: Catalogue = {
   'nav.store.analytics': 'Analytics',
   'nav.store.onlineStore': 'Online Store',
   'nav.store.agentic': 'Agentic',
-  'nav.store.add': 'Add',
   'nav.store.settings': 'Settings',
   'nav.store.urlRedirects': 'URL redirects',
   'nav.section.salesChannels': 'Sales channels',
@@ -1801,7 +1801,6 @@ export const EN: Catalogue = {
   'apps.installed.remove': 'Remove',
   'zones.everywhereElse': 'Everywhere else',
   'zones.more': '{countries} and {count} more',
-  'settings.storeDefaults.more': 'Other defaults',
   'organization.roles.title': 'Roles',
   'organization.roles.description':
     'What a colleague can do. Built-in roles cannot be changed; write your own for anything narrower.',
@@ -3278,7 +3277,9 @@ export const EN: Catalogue = {
   // Settings — General and Policies. The two subtrees a merchant opens most.
   'settings.general.saveFailed': 'That did not save',
   'settings.general.addressSaveFailed': 'That address did not save.',
-  'settings.general.details': 'Store details',
+  'settings.general.contact': 'Store contact details',
+  'settings.general.noEmail': 'No email',
+  'settings.general.noPhone': 'No phone number',
   'settings.general.name': 'Store name',
   'settings.general.name.help':
     'Shown to staff in the admin and to customers wherever the store is named.',

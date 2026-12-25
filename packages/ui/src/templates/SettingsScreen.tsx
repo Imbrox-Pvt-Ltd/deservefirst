@@ -1,27 +1,34 @@
+'use client';
+
 /**
  * UI · templates/SettingsScreen.tsx
- * The settings template: the list of sections beside the section that is open.
- * The admin's own navigation stays where it is, so nobody leaves the store to
- * change it. On a phone the list is a screen of its own, and a section has a
- * way back to it. Every section has its own address (§8.5).
+ * The settings template: the list of sections, and the section that is open.
+ *
+ * The list stands in the dark column that `AdminFrame` opens beside the folded
+ * navigation, and the sheet holds the section alone. It is drawn here and not
+ * by the frame, because only this screen knows which sections there are; it is
+ * laid over that column by the stylesheet. On a phone there is no room for a
+ * column: the list is a screen of its own, and a section has a way back to it.
+ * Every section has its own address (§8.5).
  * Layer: ui.
  */
 
-import { BlockStack, Card } from '../primitives';
-import { TextField } from '../kit/TextField';
+import { Card } from '../primitives';
 
 import { useState, type ReactNode } from 'react';
 
 import { SETTINGS_NAV, SETTINGS_ORG_NAV, type SettingsNavRow } from '../navigation';
 import { StoreAvatar } from '../components/StoreMenu';
 import { appLink } from '../components/app-link';
-import { Icon, isIconName } from '../components/icons';
+import { Icon, isIconName, type IconName } from '../components/icons';
 import { useWindowTitle } from '../components/window-title';
 import { useTranslate } from '../i18n/provider';
 
 export interface SettingsScreenProps {
   readonly activeSection: string;
   readonly title: string;
+  /** The heading is the store itself, with its picture; the title names the window. */
+  readonly storeHeading?: boolean;
   readonly storeName: string;
   readonly storeCount: number;
   readonly organizationName: string;
@@ -56,6 +63,7 @@ export interface SettingsScreenProps {
 export function SettingsScreen({
   activeSection,
   title,
+  storeHeading = false,
   storeName,
   storeCount,
   organizationName,
@@ -111,68 +119,89 @@ export function SettingsScreen({
     />
   );
 
+  const open = [...SETTINGS_ORG_NAV, ...SETTINGS_NAV].find((entry) => entry.id === activeSection);
+
   return (
     <div className={listFirst ? 'df-settings df-settings--list' : 'df-settings'}>
       <div className="df-settings__side">
+        {/* Where the list is the whole screen, it is what the page is called. */}
+        <h1 className="df-settings__listtitle">{t('nav.store.settings')}</h1>
         <nav aria-label={t('nav.store.settings')} className="df-settings__rail">
-          <TextField
-            label={t('chrome.searchSettings')}
-            labelHidden
-            type="search"
-            placeholder={t('chrome.search')}
-            autoComplete="off"
-            value={filter}
-            onChange={setFilter}
-          />
+          <label className="df-settings__find">
+            <Icon name="search" size={16} outline />
+            <input
+              type="search"
+              aria-label={t('chrome.searchSettings')}
+              placeholder={t('chrome.searchSettings')}
+              autoComplete="off"
+              value={filter}
+              onChange={(event) => setFilter(event.target.value)}
+            />
+          </label>
 
-          {/* Organisation scope sits above the store, as in the reference. */}
-          {organizationRows.length > 0 ? (
-            <div className="df-settings__group">
-              <RailHeading
-                name={organizationName}
-                // The noun is chosen here and interpolated, as for lists.
-                line={t('chrome.storeCount', {
-                  count: storeCount,
-                  plural: storeCount === 1 ? t('chrome.store') : t('chrome.stores'),
-                })}
-              />
-              {organizationRows.map(row)}
-            </div>
-          ) : null}
+          <div className="df-settings__scroll">
+            {/* Organisation scope sits above the store, as in the reference. */}
+            {organizationRows.length > 0 ? (
+              <div className="df-settings__group">
+                <RailHeading
+                  name={organizationName}
+                  // The noun is chosen here and interpolated, as for lists.
+                  line={t('chrome.storeCount', {
+                    count: storeCount,
+                    plural: storeCount === 1 ? t('chrome.store') : t('chrome.stores'),
+                  })}
+                  mark={<Icon name="organization" size={14} outline />}
+                />
+                {organizationRows.map(row)}
+              </div>
+            ) : null}
 
-          {sections.length > 0 ? (
-            <div className="df-settings__group">
-              <RailHeading name={storeName} line={storeDomain} />
-              {sections.map(row)}
-            </div>
-          ) : null}
+            {sections.length > 0 ? (
+              <div className="df-settings__group">
+                <RailHeading name={storeName} line={storeDomain} mark={<StoreAvatar name={storeName} />} />
+                {sections.map(row)}
+              </div>
+            ) : null}
 
-          {/* Asked of the rows themselves, so it agrees with what is on screen in any language. */}
-          {term !== '' && sections.length === 0 && organizationRows.length === 0 ? (
-            <p className="df-settings__none">{t('chrome.noSettingsMatch', { filter })}</p>
-          ) : null}
+            {/* Asked of the rows themselves, so it agrees with what is on screen in any language. */}
+            {term !== '' && sections.length === 0 && organizationRows.length === 0 ? (
+              <p className="df-settings__none">{t('chrome.noSettingsMatch', { filter })}</p>
+            ) : null}
+          </div>
         </nav>
       </div>
 
       <div className="df-settings__body">
-        <div className="df-settings__head">
+        <div className="df-settings__bar">
           {parent ? (
-            <BackLink href={parent.href} name={parent.title} onGo={() => parent.onGo(parent.href)} />
+            <BackLink
+              href={parent.href}
+              name={parent.title}
+              icon={isIconName(open?.icon) ? open.icon : undefined}
+              onGo={() => parent.onGo(parent.href)}
+            />
           ) : (
             <BackLink narrow href={listHref} name={t('nav.store.settings')} onGo={onList} />
           )}
-          <h1 className="df-settings__title">{title}</h1>
-          {titleMetadata}
           {actions ? <div className="df-settings__actions">{actions}</div> : null}
         </div>
-        <BlockStack gap="600">{children}</BlockStack>
+        <div className="df-settings__column">
+          <div className="df-settings__head">
+            {storeHeading ? <StoreAvatar name={storeName} /> : null}
+            <h1 className="df-settings__title">{storeHeading ? storeName : title}</h1>
+            {titleMetadata}
+          </div>
+          <div className="df-settings__sections">{children}</div>
+        </div>
       </div>
     </div>
   );
 }
 
 /** `narrow`: only where the list is not beside the section. */
-function BackLink({ href, name, narrow = false, onGo }: { href: string; name: string; narrow?: boolean; onGo(): void }) {
+function BackLink({ href, name, icon, narrow = false, onGo }: {
+  href: string; name: string; icon?: IconName; narrow?: boolean; onGo(): void;
+}) {
   const t = useTranslate();
   return (
     <a
@@ -180,22 +209,22 @@ function BackLink({ href, name, narrow = false, onGo }: { href: string; name: st
       className={narrow ? 'df-settings__up df-settings__up--narrow' : 'df-settings__up'}
       aria-label={t('chrome.backTo', { name })}
     >
-      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-        <path d="M15 10H5m0 0 4-4m-4 4 4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <span className="df-page__round"><Icon name="chevron-left" size={16} /></span>
+      {icon ? <Icon name={icon} size={16} outline /> : null}
+      <span>{name}</span>
     </a>
   );
 }
 
 /** Whose settings the rows under it are. */
-function RailHeading({ name, line }: { name: string; line?: string }) {
+function RailHeading({ name, line, mark }: { name: string; line?: string; mark: ReactNode }) {
   return (
     <div className="df-settings__whose">
-      <StoreAvatar name={name} />
       <span>
         <strong>{name}</strong>
-        {line ? <small>{line}</small> : null}
+        {line ? <small title={line}>{line}</small> : null}
       </span>
+      {mark}
     </div>
   );
 }
@@ -222,7 +251,7 @@ function SettingsNavItem({
       aria-current={active ? 'page' : undefined}
     >
       {/* Decorative: the label beside it is what a screen reader reads. */}
-      {icon && isIconName(icon) ? <Icon name={icon} size={18} /> : null}
+      {icon && isIconName(icon) ? <Icon name={icon} size={16} outline /> : null}
       <span>{label}</span>
     </a>
   );
@@ -247,7 +276,7 @@ export function SettingsCard({
 }) {
   return (
     <Card title={title} description={description} actions={actions}>
-      <BlockStack gap="300">{children}</BlockStack>
+      <div className="df-settings__fields">{children}</div>
     </Card>
   );
 }
@@ -259,33 +288,40 @@ export function SettingsRows({ children }: { children: ReactNode }) {
 
 /**
  * One line of it: a name, a line under it, and what is at the end. With an
- * address the whole line is a link and ends in a chevron.
+ * address the whole line is a link and ends in a chevron; with `onPress` it is
+ * a button that opens a dialog, and ends in the same.
  */
 export function SettingsRow({
   href,
   onGo,
+  onPress,
   name,
   line,
   end,
   mark,
+  icon,
 }: {
   href?: string;
   onGo?(href: string): void;
+  onPress?(): void;
   name: ReactNode;
   line?: ReactNode;
   end?: ReactNode;
   /** Its first letter stands before it, as a store's does. */
   mark?: string;
+  /** Or a drawing of what it is about. */
+  icon?: IconName;
 }) {
   const inside = (
     <>
       {mark ? <StoreAvatar name={mark} /> : null}
+      {icon ? <span className="df-setrow__icon"><Icon name={icon} size={16} outline /></span> : null}
       <span className="df-setrow__main">
         <span className="df-setrow__name">{name}</span>
         {line ? <span className="df-setrow__line">{line}</span> : null}
       </span>
       {end ? <span className="df-setrow__end">{end}</span> : null}
-      {href ? <Icon name="chevron-right" size={16} /> : null}
+      {href || onPress ? <Icon name="chevron-right" size={16} /> : null}
     </>
   );
   return (
@@ -294,6 +330,10 @@ export function SettingsRow({
         <a className="df-setrow df-setrow--go" {...appLink(href, onGo && (() => onGo(href)))}>
           {inside}
         </a>
+      ) : onPress ? (
+        <button type="button" className="df-setrow df-setrow--go" aria-haspopup="dialog" onClick={onPress}>
+          {inside}
+        </button>
       ) : (
         <div className="df-setrow">{inside}</div>
       )}

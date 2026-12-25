@@ -52,9 +52,14 @@ const forms = {
     file: 'StoreAccess', props: { access: { state: 'private', hasPassword: true, message: 'Soon', version: 1 } },
     field: 'access.password.change', save: 'bar', actions: 'store-access', on: preferencesPage,
   },
-  'general settings': {
-    file: 'StoreProfileSettings', props: { profile, canManage: true },
+  'store contact details': {
+    file: 'StoreProfileSettings', name: 'StoreContactDetails', props: { profile, canManage: true },
     field: 'settings.general.name', save: 'bar', actions: 'store-identity',
+  },
+  'store address': {
+    file: 'StoreProfileSettings', props: { profile, canManage: true },
+    before: () => openAddress(),
+    field: 'settings.general.address.line1', save: 'settings.general.save', actions: 'store-identity',
   },
   policies: {
     file: 'PolicySettings', props: { policies: [policy('refund')], canManage: true },
@@ -90,6 +95,7 @@ const forms = {
   },
 };
 
+const openAddress = () => act(() => one('SettingsRow', (props) => props.onPress).onPress());
 const named = (want) => (label) => (want instanceof RegExp ? want.test(label) : want === label);
 const field = (want) =>
   one(all('RichTextEditor').length > 0 ? 'RichTextEditor' : 'TextField', (props) => (typeof want === 'function' ? want(props) : named(want)(props.label)));
@@ -124,7 +130,7 @@ afterEach(async () => {
 
 const open = async (form) => {
   api(({ path }) => (path.includes('translations') ? null : profile));
-  const Screen = source(`components/${form.file}.tsx`)[form.file.split('/').at(-1)];
+  const Screen = source(`components/${form.file}.tsx`)[form.name ?? form.file.split('/').at(-1)];
   const screen = element(Screen, { handle: 'shop', ...form.props });
   unmount = await mount(element(UnsavedGuardProvider, null, form.on ? form.on(screen) : screen));
   await form.before?.();
@@ -217,16 +223,32 @@ test('store access: a password is never there again on a later visit, nor offere
   }
 });
 
-test('General is one form: a save sends what was changed, and nothing else', async () => {
-  await open(forms['general settings']);
-  await act(() => field('settings.general.address.line1').onChange('New street'));
-  await act(() => field('settings.general.phone').onChange('123'));
+test('the contact page and the address dialog each send what was changed, and nothing else', async () => {
   let sent;
-  api(({ body }) => { sent = body; return { ...profile, ...body }; });
+  const listen = () => api(({ body }) => { sent = body; return { ...profile, ...body }; });
+  await open(forms['store contact details']);
+  await act(() => field('settings.general.phone').onChange('123'));
+  listen();
   await act(() => one('ContextualSaveBar').saveAction.onAction());
-  assert.deepEqual(sent, { contactPhone: '123', address: { ...profile.address, line1: 'New street' } });
+  assert.deepEqual(sent, { contactPhone: '123' });
   assert.equal(all('ContextualSaveBar').length, 0);
   assert.equal(field('settings.general.phone').value, '123');
+  await unmount();
+
+  await open(forms['store address']);
+  await act(() => field('settings.general.address.line1').onChange('New street'));
+  assert.equal(one('Modal', (props) => props.title === 'settings.general.address').holdsWork, true, 'a stray click does not lose it');
+  listen();
+  await press('settings.general.save');
+  assert.deepEqual(sent, { address: { ...profile.address, line1: 'New street' } });
+  assert.equal(all('Modal', (props) => props.title === 'settings.general.address').length, 0, 'saved, so closed');
+  assert.equal(one('SettingsRow', (props) => props.onPress).line, 'New street');
+});
+
+test('who may only read sees the address and no way to change it', async () => {
+  await open({ ...forms['store address'], props: { profile, canManage: false } });
+  assert.equal(field('settings.general.address.line1').disabled, true);
+  assert.equal(one('Modal', (props) => props.title === 'settings.general.address').primaryAction, undefined);
 });
 
 test('closing a policy and opening another keeps both texts, and leaving still asks', async () => {

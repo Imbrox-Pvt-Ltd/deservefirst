@@ -52,12 +52,14 @@ export interface AdminShellProps {
   /** The menu's rows and modules could not be read, so what is here is not all of it. */
   readonly navigationUnread?: boolean;
   readonly permissions: readonly string[];
-  /** What the store has; the rail and the Add menu offer nothing else. */
+  /** What the store has; the rail and the search offer nothing else. */
   readonly access: readonly StoreModuleAccess[];
   /** What waits behind a menu row, by the row's id. */
   readonly counts?: Readonly<Record<string, number>>;
   /** What the alerts tell about. */
   readonly waiting?: Waiting;
+  /** Who is signed in; null when nobody could say. */
+  readonly person?: { readonly name: string; readonly email: string } | null;
   readonly children: ReactNode;
 }
 
@@ -82,6 +84,7 @@ function Shell({
   access: givenAccess,
   counts,
   waiting = NOTHING_WAITS,
+  person = null,
   children,
 }: AdminShellProps) {
   const router = useRouter();
@@ -130,12 +133,12 @@ function Shell({
   );
 
   /**
-   * What the Add row offers.
+   * What the search offers to create.
    *
    * Derived from `CREATE_FORMS` — the one table that already says what this
    * product can create, where each one is created and which permission it
    * needs. Nothing is listed here by name, so a kind added to that table
-   * appears in the menu and a kind removed from it disappears, with no second
+   * is found there and a kind removed from it disappears, with no second
    * list to keep in step.
    *
    * Filtered by the seat's permissions: an entry that would 403 on arrival is
@@ -194,6 +197,7 @@ function Shell({
       // Its root: a phone shows the list of sections there, a wide screen the first one beside it.
       settingsPath={settingsEntry(handle, permissions, availableModuleIds(access)) ? settingsPaths.root(handle) : undefined}
       settingsSelected={pathname.startsWith(settingsPaths.root(handle))}
+      person={person ? { ...person, path: '/account' } : undefined}
       createOptions={createOptions}
       pathname={pathname}
       store={{ handle, name: storeName }}

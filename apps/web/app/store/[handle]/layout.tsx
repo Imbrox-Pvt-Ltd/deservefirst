@@ -26,7 +26,7 @@ import { EnterAgain, StoreNotOpened } from '../../../components/EnterAgain';
 import { KeepScreen } from '../../../components/KeepScreen';
 import { SessionUnreadable } from '../../../components/SessionUnreadable';
 import { StoreSuspended } from '../../../components/platform/StoreSuspended';
-import { AccountNotices } from '../../../components/account/AccountNotices';
+import { AccountNotices, signedInPerson } from '../../../components/account/AccountNotices';
 import { apiFetch } from '../../../lib/api';
 import { storeNavigation, type StoreNavigation } from '../../../lib/navigation-read';
 import { isNoAnswer } from '../../../lib/unreachable';
@@ -127,9 +127,10 @@ export default async function StoreLayout({
     navigationUnread = isNoAnswer(error);
   }
 
-  const [messages, comments] = await Promise.all([
+  const [messages, comments, person] = await Promise.all([
     unreadMessages(session.permissions),
     waitingComments(session.permissions),
+    signedInPerson(),
   ]);
 
   const shell = (
@@ -145,6 +146,7 @@ export default async function StoreLayout({
       access={navigation.access}
       counts={{ messages }}
       waiting={{ messages, comments }}
+      person={person}
     >
       {/* Above the screen rather than inside it, so it is on every page until
           it is dealt with, and no screen has to remember to render it. */}

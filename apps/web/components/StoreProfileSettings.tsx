@@ -2,18 +2,21 @@
 
 /**
  * Web · components/StoreProfileSettings.tsx
- * General: what the store is called, how customers reach it, where the business
- * is, and the defaults its dates and amounts are written in.
+ * General: how customers reach the store and where the business is, each a row
+ * that opens, and the defaults its dates and amounts are written in.
  *
- * One save bar for the page. Only what was changed is sent, so a value somebody
- * else changed meanwhile, in a field nobody touched here, is left alone.
+ * The contact details have a page of their own, the address a dialog. Whichever
+ * it is, only what was changed is sent, so a value somebody else changed
+ * meanwhile, in a field nobody touched here, is left alone.
  * Layer: web.
  */
 
 import { useState, type ReactNode } from 'react';
 
+import { settingsPaths } from '@deservefirst/contracts';
+
 import {
-  Banner, ContextualSaveBar, InlineGrid, Select, SettingsCard, TextField, toast, useTranslate,
+  Banner, ContextualSaveBar, InlineGrid, Modal, Select, SettingsCard, SettingsRow, SettingsRows, Text, TextField, toast, useTranslate,
 } from '@deservefirst/ui';
 
 import { saveStoreIdentity, type StoreIdentityPatch } from '../app/actions/store-identity';
@@ -51,7 +54,81 @@ function patchOf(draft: Draft, saved: Draft): StoreIdentityPatch {
   };
 }
 
-export function StoreProfileSettings({ handle, profile, canManage, defaultsExtra, sells = true }: {
+/** One form over the store's record: what is typed, what is saved, and the save. */
+function useProfileForm(handle: string, profile: StoreProfileDto, canManage: boolean) {
+  const t = useTranslate();
+  const [saved, setSaved] = useState(() => draftOf(profile));
+  const [draft, setDraft] = useState(saved);
+  const [refused, setRefused] = useState<StaffResult | null>(null);
+  const [pending, run] = useFormWork((error) => setRefused({ ok: false, error }));
+
+  const patch = patchOf(draft, saved);
+  const dirty = Object.keys(patch).length > 0;
+  useUnsavedChanges(dirty);
+
+  return {
+    saved,
+    dirty,
+    pending,
+    save: (after?: (stored: Draft) => void) => {
+      if (!dirty || pending) return;
+      run(async () => {
+        setRefused(null);
+        const result = await saveStoreIdentity(handle, patch);
+        if (!result.ok || !result.data) {
+          setRefused(result);
+          return;
+        }
+        const stored = draftOf(result.data);
+        setSaved(stored);
+        setDraft(stored);
+        toast(t('state.saved'));
+        after?.(stored);
+      });
+    },
+    discard: () => {
+      setDraft(saved);
+      setRefused(null);
+    },
+    problem: refused?.error ? (
+      <div role="alert">
+        <Banner tone="critical" title={t('settings.general.saveFailed')}>{t(refused.error, refused.params)}</Banner>
+      </div>
+    ) : null,
+    field: (key: Field) => ({
+      value: draft[key],
+      disabled: !canManage || pending,
+      onChange: (value: string) => setDraft((current) => ({ ...current, [key]: value })),
+    }),
+    place: (key: keyof StoreAddressDto) => ({
+      value: draft.address[key] ?? '',
+      disabled: !canManage || pending,
+      onChange: (value: string) =>
+        setDraft((current) => ({ ...current, address: { ...current.address, [key]: value } })),
+    }),
+  };
+}
+
+type ProfileForm = ReturnType<typeof useProfileForm>;
+
+/** The bar that saves a page of these fields. */
+function ProfileSaveBar({ form }: { readonly form: ProfileForm }) {
+  return form.dirty ? (
+    <ContextualSaveBar
+      saveAction={{ onAction: () => form.save(), formId: FORM, loading: form.pending, disabled: form.pending }}
+      discardAction={{ onAction: form.discard }}
+    />
+  ) : null;
+}
+
+/** In one line, the way an envelope is read. */
+function addressLine(address: Draft['address'], countries: StoreProfileDto['choices']['countries']): string {
+  const country = countries.find(({ value }) => value === address.countryCode)?.label ?? address.countryCode;
+  const place = [address.city, address.province, address.postalCode].filter(Boolean).join(' ');
+  return [address.line1, address.line2, place, country].filter(Boolean).join(', ');
+}
+
+export function StoreProfileSettings({ handle, profile, canManage, defaultsExtra, sells = true, onGo }: {
   readonly handle: string;
   readonly profile: StoreProfileDto;
   /** False when this seat may read settings but not change them. */
@@ -63,73 +140,138 @@ export function StoreProfileSettings({ handle, profile, canManage, defaultsExtra
   readonly defaultsExtra?: ReactNode;
   /** False when the store has no catalog, so no amount for a currency to mean. */
   readonly sells?: boolean;
+  readonly onGo?: (href: string) => void;
 }) {
   const t = useTranslate();
-  const [saved, setSaved] = useState(() => draftOf(profile));
-  const [draft, setDraft] = useState(saved);
-  const [refused, setRefused] = useState<StaffResult | null>(null);
-  const [pending, run] = useFormWork((error) => setRefused({ ok: false, error }));
-
-  const patch = patchOf(draft, saved);
-  const dirty = Object.keys(patch).length > 0;
-  useUnsavedChanges(dirty);
-
-  const save = () => {
-    if (!dirty || pending) return;
-    run(async () => {
-      setRefused(null);
-      const result = await saveStoreIdentity(handle, patch);
-      if (!result.ok || !result.data) {
-        setRefused(result);
-        return;
-      }
-      const stored = draftOf(result.data);
-      setSaved(stored);
-      setDraft(stored);
-      toast(t('state.saved'));
-    });
-  };
-
-  const field = (key: Field) => ({
-    value: draft[key],
-    disabled: !canManage || pending,
-    onChange: (value: string) => setDraft((current) => ({ ...current, [key]: value })),
-  });
-  const place = (key: keyof StoreAddressDto) => ({
-    value: draft.address[key] ?? '',
-    disabled: !canManage || pending,
-    onChange: (value: string) =>
-      setDraft((current) => ({ ...current, address: { ...current.address, [key]: value } })),
-  });
+  const form = useProfileForm(handle, profile, canManage);
+  const [addressOpen, setAddressOpen] = useState(false);
+  // As the last save left it; the page itself is read again a moment later.
+  const [address, setAddress] = useState(form.saved.address);
 
   return (
     <>
-      {dirty ? (
-        <ContextualSaveBar
-          saveAction={{ onAction: save, formId: FORM, loading: pending, disabled: pending }}
-          discardAction={{ onAction: () => { setDraft(saved); setRefused(null); } }}
-        />
-      ) : null}
-      {refused?.error ? (
-        <div role="alert">
-          <Banner tone="critical" title={t('settings.general.saveFailed')}>{t(refused.error, refused.params)}</Banner>
-        </div>
-      ) : null}
+      <ProfileSaveBar form={form} />
+      {form.problem}
       {canManage ? null : <Banner tone="info">{t('settings.general.readOnly')}</Banner>}
 
+      <SettingsCard title={t('settings.general.contact')}>
+        <SettingsRows>
+          <SettingsRow
+            icon="general"
+            href={settingsPaths.storeContactDetails(handle)}
+            onGo={onGo}
+            name={profile.name}
+            line={[
+              profile.contactEmail || t('settings.general.noEmail'),
+              profile.contactPhone || t('settings.general.noPhone'),
+            ].join(' · ')}
+          />
+          <SettingsRow
+            icon="locations"
+            onPress={() => setAddressOpen(true)}
+            name={t('settings.general.address')}
+            line={addressLine(address, profile.choices.countries) || t('settings.general.notSet')}
+          />
+        </SettingsRows>
+      </SettingsCard>
+      {addressOpen ? (
+        <AddressDialog
+          handle={handle}
+          profile={{ ...profile, address }}
+          canManage={canManage}
+          onSaved={setAddress}
+          onClose={() => setAddressOpen(false)}
+        />
+      ) : null}
+
+      <SettingsCard title={t('settings.general.defaults')}>
+        <form
+          id={FORM}
+          noValidate
+          style={{ display: 'grid', gap: 16 }}
+          onSubmit={(event) => { event.preventDefault(); form.save(); }}
+        >
+          {sells ? (
+            <Select
+              label={t('settings.general.currency')}
+              options={[...profile.choices.currencies]}
+              // Said plainly: it converts nothing, it changes what every stored amount means.
+              helpText={t('settings.general.currency.help')}
+              {...form.field('baseCurrency')}
+            />
+          ) : null}
+          <TimeZoneField
+            label={t('settings.general.timezone')}
+            zones={profile.choices.timeZones}
+            helpText={t('settings.general.timezone.help')}
+            {...form.field('timeZone')}
+          />
+        </form>
+      </SettingsCard>
+      {/* Under the same heading: they are store defaults too, and save by themselves. */}
+      {defaultsExtra ? <SettingsCard>{defaultsExtra}</SettingsCard> : null}
+    </>
+  );
+}
+
+/** The page behind the first row: the name, the email and the phone. */
+export function StoreContactDetails({ handle, profile, canManage }: {
+  readonly handle: string;
+  readonly profile: StoreProfileDto;
+  readonly canManage: boolean;
+}) {
+  const t = useTranslate();
+  const form = useProfileForm(handle, profile, canManage);
+  return (
+    <>
+      <ProfileSaveBar form={form} />
+      {form.problem}
+      {canManage ? null : <Banner tone="info">{t('settings.general.readOnly')}</Banner>}
       <form
         id={FORM}
         noValidate
         style={{ display: 'grid', gap: 'inherit' }}
-        onSubmit={(event) => { event.preventDefault(); save(); }}
+        onSubmit={(event) => { event.preventDefault(); form.save(); }}
       >
-      <SettingsCard title={t('settings.general.details')}>
-        <TextField label={t('settings.general.name')} autoComplete="off" helpText={t('settings.general.name.help')} {...field('name')} />
-        <TextField label={t('settings.general.email')} type="email" autoComplete="off" helpText={t('settings.general.email.help')} {...field('contactEmail')} />
-        <TextField label={t('settings.general.phone')} type="tel" autoComplete="off" {...field('contactPhone')} />
-      </SettingsCard>
+        <SettingsCard title={t('settings.general.name')}>
+          <TextField label={t('settings.general.name')} autoComplete="off" helpText={t('settings.general.name.help')} {...form.field('name')} />
+        </SettingsCard>
+        <SettingsCard title={t('settings.general.contact')}>
+          <TextField label={t('settings.general.email')} type="email" autoComplete="off" helpText={t('settings.general.email.help')} {...form.field('contactEmail')} />
+          <TextField label={t('settings.general.phone')} type="tel" autoComplete="off" {...form.field('contactPhone')} />
+        </SettingsCard>
+      </form>
+    </>
+  );
+}
 
-      <SettingsCard title={t('settings.general.address')} description={t('settings.general.address.help')}>
+function AddressDialog({ handle, profile, canManage, onSaved, onClose }: {
+  readonly handle: string;
+  readonly profile: StoreProfileDto;
+  readonly canManage: boolean;
+  readonly onSaved: (address: Draft['address']) => void;
+  readonly onClose: () => void;
+}) {
+  const t = useTranslate();
+  const form = useProfileForm(handle, profile, canManage);
+  const save = () => form.save((stored) => {
+    // The row behind the dialog shows what is stored now.
+    onSaved(stored.address);
+    onClose();
+  });
+  const { place } = form;
+  return (
+    <Modal
+      open
+      holdsWork={form.dirty}
+      title={t('settings.general.address')}
+      onClose={onClose}
+      primaryAction={canManage ? { content: t('settings.general.save'), loading: form.pending, disabled: form.pending || !form.dirty, onAction: save } : undefined}
+      secondaryAction={{ content: t(canManage ? 'cms.cancel' : 'kit.close'), disabled: form.pending, onAction: onClose }}
+    >
+      <form noValidate style={{ display: 'grid', gap: 16 }} onSubmit={(event) => { event.preventDefault(); save(); }}>
+        {form.problem}
+        <Text as="p" tone="subdued">{t('settings.general.address.help')}</Text>
         <Select
           label={t('settings.general.address.country')}
           options={[
@@ -143,32 +285,13 @@ export function StoreProfileSettings({ handle, profile, canManage, defaultsExtra
         />
         <TextField label={t('settings.general.address.line1')} autoComplete="off" {...place('line1')} />
         <TextField label={t('settings.general.address.line2')} autoComplete="off" {...place('line2')} />
-        <InlineGrid columns={3} gap="300">
+        <InlineGrid columns={{ xs: 1, sm: 3 }} gap="300">
           <TextField label={t('settings.general.address.city')} autoComplete="off" {...place('city')} />
           <TextField label={t('settings.general.address.region')} autoComplete="off" {...place('province')} />
           <TextField label={t('settings.general.address.postalCode')} autoComplete="off" {...place('postalCode')} />
         </InlineGrid>
-      </SettingsCard>
-
-      <SettingsCard title={t('settings.general.defaults')}>
-        {sells ? (
-          <Select
-            label={t('settings.general.currency')}
-            options={[...profile.choices.currencies]}
-            // Said plainly: it converts nothing, it changes what every stored amount means.
-            helpText={t('settings.general.currency.help')}
-            {...field('baseCurrency')}
-          />
-        ) : null}
-        <TimeZoneField
-          label={t('settings.general.timezone')}
-          zones={profile.choices.timeZones}
-          helpText={t('settings.general.timezone.help')}
-          {...field('timeZone')}
-        />
-      </SettingsCard>
+        <button type="submit" hidden />
       </form>
-      {defaultsExtra ? <SettingsCard title={t('settings.storeDefaults.more')}>{defaultsExtra}</SettingsCard> : null}
-    </>
+    </Modal>
   );
 }

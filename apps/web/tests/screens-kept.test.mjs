@@ -28,7 +28,7 @@ const SEARCH_ONLY = new Set(['components/EntityList.tsx']);
 /** Steps of signing in: another step in their place would be the wrong one. */
 const SIGNING_IN = new Set(['app/lookup/page.tsx', 'app/signup/page.tsx', 'app/invitation/page.tsx', 'app/verify-email/page.tsx']);
 /** These answer whatever happens to the API. */
-const NEVER_THROWS = /^(params|searchParams|readSession|readerLocale|headers|cookies|moduleAccess|unreadMessages|waitingComments|moduleIsOff|newStoreModules|previewReset|listModuleHistory|listModuleStores|isOpening|alternateTemplates|customFields|allBlogs|staffAuthors|usedTags)\b/;
+const NEVER_THROWS = /^(params|searchParams|readSession|readerLocale|headers|cookies|moduleAccess|unreadMessages|waitingComments|signedInPerson|moduleIsOff|newStoreModules|previewReset|listModuleHistory|listModuleStores|isOpening|alternateTemplates|customFields|allBlogs|staffAuthors|usedTags)\b/;
 /** These throw only when the session could not be read, so not after that was seen to. */
 const AFTER_SESSION = /^(currentSession|contentRights|storeClock)\b/;
 /** An answer, and no failure: what was open is rightly replaced. */

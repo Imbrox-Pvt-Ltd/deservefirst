@@ -94,6 +94,16 @@ test('a section the session has closed is closed, whatever else got no answer (F
   }
 });
 
+test('General has one page inside it; any other address there leads to General', async () => {
+  world(permissions, []);
+  const contact = await open('general', 'store-contact-details');
+  assert.equal((contact.props.screen ?? contact.props.instead).props.contactDetails, true);
+  assert.notEqual(contact.key, (await open('general')).key, 'one never stands in for the other');
+  for (const odd of [['nothing'], ['store-contact-details', 'more']]) {
+    await assert.rejects(open('general', ...odd), (error) => error.redirectTo === '/store/shop/settings/general');
+  }
+});
+
 test('a module the list says is off is off, and an unread list says nothing', async (t) => {
   t.mock.method(console, 'error', () => {});
   world(permissions, ['/auth/store-profile'], SETTINGS_NAV.find(({ id }) => id === 'checkout').modules.map((id) => ({ id, available: false, routes: [] })));

@@ -31,12 +31,12 @@ in REFERENCE.md section 15. SC's assistant has no counterpart here, so its float
 | # | Fact | Mark |
 |---|---|---|
 | N1 | No top bar. Search, alerts and store picker are in the side navigation, which can be collapsed | VERIFIED [cl-new-look] |
-| N2 | The frame is near black; the page is a white sheet in it, with about 4 px of frame above, right and below it and about 18 px round corners | VERIFIED-PICTURE [blog-new-look] |
-| N3 | Order from the top: mark at left with the collapse button at right; search field; primary rows; heading "Channels" with its rows; heading "Apps" with its rows. At the bottom: Settings, then store picture and name with the alerts bell at right on the same row | VERIFIED-PICTURE. The help page still says "Sales channels" [admin-overview]; use "Sales channels" (written source) |
-| N4 | Open width about 224 px. Rows about 30 px high, 1 px apart, 13 px inset, about 10 px round corners; 13-14 px text, medium weight; thin outline icon at left | VERIFIED-PICTURE |
+| N2 | The frame is near black (#0a0a0a); the page is a white sheet in it, with 4 px of frame above, right and below it and 16 px round corners | VERIFIED-PICTURE, measured |
+| N3 | Order from the top: mark alone at left with the collapse button at right; search field; primary rows; heading "Sales channels" with its rows; heading "Apps". Both headings are buttons with a chevron pointing right. At the bottom only Settings, then store picture and name with the alerts bell at right on the same row; there is no row for creating | VERIFIED-PICTURE. Ours: the heading puts its rows away, and the chevron turns down then. What theirs opens was not recorded. What can be created is found in the search |
+| N4 | Open width 220 px. Rows 28 px high, 2 px apart, 14 px inset, 10 px round corners; 13 px text starting at 46 px; 16 px outline icon. Search 30 px high. The selected row and the search have a fill lit from the edge | VERIFIED-PICTURE, measured |
 | N5 | Selected row: slightly lighter fill, text white. Other rows grey-white. Count (open orders) as a small round badge at the right end of its row | VERIFIED-PICTURE |
 | N6 | Rows under a section open below the active section, without icons, indented to the parent's text, in a dimmer colour | VERIFIED-PICTURE |
-| N7 | Collapsed: about 54 px, icons only, thin lines instead of headings, search as an icon. At the bottom, from top: Settings, alerts, store picture | VERIFIED-PICTURE |
+| N7 | Collapsed: 60 px, icons only at the same heights as open, short lines instead of headings, search as an icon. At the bottom, from top: Settings, alerts, store picture | VERIFIED-PICTURE, measured in Settings |
 | N8 | Order of primary rows. One picture has Home, Orders, Products, Customers, Growth, Discounts, Content, Markets, Finance, Analytics; two others show a shorter, different order. Keep ours (PLAN/01 3.4) | VERIFIED-PICTURE, contradictory |
 | N9 | Content children: Metaobjects, Files, Menus, Blog posts | VERIFIED-CAPTURE (this closes an UNVERIFIED line of REFERENCE.md) |
 | N10 | Search opens with Ctrl/Cmd+K. Results can be filtered by category; earlier searches can be cleared | VERIFIED [admin-overview] |
@@ -118,10 +118,15 @@ about ..." line. VERIFIED [index].
 (about 612 to 276 px with 46 px between them). VERIFIED [details]; VERIFIED-PICTURE. On phones the narrow one follows
 below. New and existing record have the same page; delete is on the existing one only.
 
-**5.3 Settings page.** Narrow single column of sections, heading and explanation above each card, one save bar for the
-page. VERIFIED [settings-tpl]. SC says that settings now keep the merchant "anchored in the broader admin" [blog-new-look],
-but shows no picture. Decision: main navigation stays visible; the settings list stands beside the content, in the order
-of PLAN/01 3.5; no closing cross. Phone: the list first, then the page, with a back button. UNVERIFIED in detail.
+**5.3 Settings page.** The main navigation is collapsed, and a second dark column of 240 px stands beside it: back arrow
+with "Settings", "Search settings", the organization with its stores counted and its rows, a line, the store
+with its address, picture and rows, and at the foot the person signed in. The search and the person stay, the rows between
+them scroll. The sheet holds the section alone, 784 px wide and centred, the title 60 px from its top. Actions stand at the
+top right of the sheet. A page inside a section has the round back button with the section's icon and name there, and its
+own title. General has no title of its own but the store's picture and name; "Store contact details" are a page at
+`settings/general/store-contact-details`, "Store address" opens a dialog. VERIFIED-PICTURE. One save bar for the page
+[settings-tpl]. Ours besides: the back arrow leads to the screen Settings was opened from. Phone: the list is a screen of
+its own at `settings`, then the page, with a back button; UNVERIFIED, no picture.
 
 **5.4 Dialog.** Title at left, close cross at right, text, buttons at the right end of the foot: secondary then primary.
 Only for a decision or a short focused task, never one from another. The button repeats the verb ("Delete", not "OK"), and
