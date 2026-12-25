@@ -20,12 +20,13 @@ export const isPlainClick = (event: {
   event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
 
 /** Spread on an `<a>`. */
-export const appLink = (href: string, follow: () => void) => ({
+export const appLink = (href: string, follow?: () => void) => ({
   href,
   onClick: (event: MouseEvent) => {
     // A row around the link has its own click, and one press is one move.
     event.stopPropagation();
-    if (!isPlainClick(event)) return;
+    // Nobody to follow it: the browser does, as with any link.
+    if (!follow || !isPlainClick(event)) return;
     event.preventDefault();
     follow();
   },

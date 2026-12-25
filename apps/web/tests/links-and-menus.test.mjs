@@ -19,7 +19,7 @@ const kit = (path) => source(`../../packages/ui/src/${path}`);
 const { renderToStaticMarkup } = require('react-dom/server');
 const { AdminFrame } = kit('components/AdminFrame');
 const { ListScreen } = kit('templates/ListScreen');
-const { SettingsScreen } = kit('templates/SettingsScreen');
+const { SettingsScreen, SettingsRow } = kit('templates/SettingsScreen');
 const { isPlainClick } = kit('components/app-link');
 
 const went = [];
@@ -121,6 +121,19 @@ test('only a plain click is the application’s; the rest are the browser’s', 
   for (const other of [{ button: 1 }, { metaKey: true }, { ctrlKey: true }, { shiftKey: true }]) {
     assert.equal(isPlainClick({ ...click, ...other }), false);
   }
+});
+
+test('a row that names nobody to follow its link leaves it to the browser, as the store list does', () => {
+  const click = (props) => {
+    const link = SettingsRow({ href: '/enter/shop', name: 'Shop', ...props }).props.children;
+    let kept = false;
+    link.props.onClick({ button: 0, stopPropagation() {}, preventDefault() { kept = true; } });
+    return [link.props.href, kept];
+  };
+  const gone = [];
+  assert.deepEqual(click({}), ['/enter/shop', false]);
+  assert.deepEqual(click({ onGo: (href) => gone.push(href) }), ['/enter/shop', true]);
+  assert.deepEqual(gone, ['/enter/shop']);
 });
 
 // --- the menu, with the few parts of an element it needs -----------------------

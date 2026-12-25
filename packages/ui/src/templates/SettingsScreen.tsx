@@ -291,7 +291,7 @@ export function SettingsRow({
   return (
     <li>
       {href ? (
-        <a className="df-setrow df-setrow--go" {...appLink(href, () => onGo?.(href))}>
+        <a className="df-setrow df-setrow--go" {...appLink(href, onGo && (() => onGo(href)))}>
           {inside}
         </a>
       ) : (

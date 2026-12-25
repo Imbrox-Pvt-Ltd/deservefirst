@@ -313,7 +313,7 @@ export function ListScreen<T extends { id: string }>({
                 {visibleColumns.map((column, at) => (
                   <IndexTable.Cell key={column.id} asHeader={at === nameAt}>
                     {at === nameAt && rowHref ? (
-                      <a className="df-rowlink" {...appLink(rowHref(row), () => onRowClick?.(row))}>
+                      <a className="df-rowlink" {...appLink(rowHref(row), onRowClick && (() => onRowClick(row)))}>
                         {column.render(row) || nameOfRow(row)}
                       </a>
                     ) : (
