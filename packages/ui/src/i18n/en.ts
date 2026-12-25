@@ -3129,7 +3129,7 @@ export const EN: Catalogue = {
   'notifications.error.noEmail': 'Save a store email first.',
   'notifications.error.confirmed': 'This address is already confirmed.',
   'emailTemplate.unconfirmed': 'Your text is not used for every recipient yet',
-  'emailTemplate.unconfirmed.body': 'These addresses are not confirmed, so they get the default email: {emails}. A store email is confirmed under Notifications, a staff member’s by that person.',
+  'emailTemplate.unconfirmed.body': 'These addresses are not confirmed, so they are only told that a message is waiting: {emails}. A store email is confirmed under Notifications, a staff member’s by that person.',
   'auth.storeEmail': 'Confirm this address for a store',
   'auth.storeEmail.sub': 'The store “{store}” wants to send what its visitors write, and emails in its own words, to {email}.',
   'auth.storeEmail.ignore': 'If this is not your store, close this page. Nothing changes.',

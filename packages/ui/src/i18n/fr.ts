@@ -2711,7 +2711,7 @@ export const FR: Catalogue = {
   'notifications.error.noEmail': 'Enregistrez d’abord un e-mail de boutique.',
   'notifications.error.confirmed': 'Cette adresse est déjà confirmée.',
   'emailTemplate.unconfirmed': 'Votre texte n’est pas encore utilisé pour tous les destinataires',
-  'emailTemplate.unconfirmed.body': 'Ces adresses ne sont pas confirmées et reçoivent donc l’e-mail par défaut : {emails}. L’e-mail de la boutique se confirme dans Notifications, celui d’un membre du personnel par cette personne.',
+  'emailTemplate.unconfirmed.body': 'Ces adresses ne sont pas confirmées et sont donc seulement prévenues qu’un message attend : {emails}. L’e-mail de la boutique se confirme dans Notifications, celui d’un membre du personnel par cette personne.',
   'auth.storeEmail': 'Confirmez cette adresse pour une boutique',
   'auth.storeEmail.sub': 'La boutique « {store} » souhaite envoyer ce que ses visiteurs écrivent, et des e-mails écrits par elle, à {email}.',
   'auth.storeEmail.ignore': 'Si ce n’est pas votre boutique, fermez cette page. Rien ne change.',
