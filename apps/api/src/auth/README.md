@@ -126,12 +126,24 @@ request, where a session or a token becomes a context (`arrivalFor` in
 
 - A session proves the second step itself (`sessions.second_step`). One opened
   with a password before the account had it does not pass.
+- Turning two-step off, and new recovery codes, ask for the password and a code
+  (or a recovery code) in every session, also one that gave a code at sign-in.
+  Replacing an authenticator is turning it off and on again. Wrong codes count
+  with those of signing in. A session that never gave one gives it there, or by
+  logging in again.
+- "Log out of all devices" also shuts the organization to a session that is in
+  another company's store then (`sessions.signed_out_of`). It goes on there.
 - Somebody refused is in no store and holds no right of one. Only the routes in
   `isPersonal` still answer, so that they can set up what is missing.
 - An app's token is judged by the store it is for, a build server's by its
-  partner's organization, a person at a partner by that partner's.
+  partner's organization, a person at a partner by that partner's. In a client's
+  store a partner's people meet both: the store's rules and the partner's.
+- `/auth/access-review` is the person's own and spans organizations: what waits
+  in one that refuses the session is neither shown nor decided.
 - The address is `request.ip`, which `TRUSTED_PROXIES` decides. One nobody can
   tell is refused.
+- What a change reads while it holds the organization's row, it reads through the
+  same transaction. `core/database/second-connection.ts` finds one that does not.
 - Whoever saves a rule has to pass it. An operator can lift the rules of an
   organization that has shut itself out: docs/LAUNCH.md, step 14.
 

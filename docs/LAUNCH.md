@@ -671,6 +671,21 @@ Address rules need `TRUSTED_PROXIES` (step 5). Without it everybody seems to com
 from the admin's own server, and no such rule can be switched on. Taken away
 later, it locks people out: every address is then the proxy's.
 
+An agency's own rule goes with its people into its clients' stores. Somebody it
+keeps out there needs the agency's rule lifted, in a store of the agency, and not
+the client's.
+
+### When somebody has lost their phone
+
+They log in with one of their recovery codes. At `/account/security` a second one
+turns two-step sign-in off, and it can be set up again on the new phone. The
+password alone does neither, also where they are still logged in.
+
+**Without the phone and without a recovery code there is no way back in**: a new
+password does not turn two-step sign-in off, and an operator cannot either. Tell
+people to keep the codes somewhere else than on the phone. For an administrator,
+have a second one.
+
 ## 15. Before you tell anybody
 
 - [ ] `P doctor` has nothing to fix, and you have read each warning.
