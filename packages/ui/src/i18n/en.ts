@@ -1256,6 +1256,7 @@ export const EN: Catalogue = {
   'search.screens': 'Go to',
   'search.all': 'See all results for “{term}”',
   'search.found': '{count} results',
+  'search.found.one': '1 result',
   'alerts.messages.one': '1 unread message',
   'alerts.messages.many': '{count} unread messages',
   'alerts.messages.body': 'Sent through the contact form of your store.',
@@ -1626,6 +1627,13 @@ export const EN: Catalogue = {
   'page.seo.error': 'That did not save',
 
   'page.history.title': 'History',
+  'page.history.created': '“{title}” created',
+  'page.history.edited': '“{title}” edited',
+  'page.history.deleted': '“{title}” deleted',
+  'page.history.published': '“{title}” made visible',
+  'page.history.unpublished': '“{title}” hidden',
+  'page.history.copied': '“{title}” duplicated from “{from}”',
+  'page.history.restored': '“{title}” restored to version {version}',
   'page.history.empty': 'Nothing recorded yet. Edits made from now on are listed here.',
   'page.history.note':
     'A record of what changed, and when. The wording itself lives in Versions above — edits made before versions were kept have a row here and nothing to restore to.',
@@ -3802,6 +3810,8 @@ export const EN: Catalogue = {
   'menu.item.untitled': 'Untitled item',
   'menu.item.add': 'Add menu item',
   'menu.item.addSub': 'Add sub-item',
+  'menu.item.addSub.named': 'Add sub-item to {title}',
+  'menu.item.edit.named': 'Edit {title}',
   'menu.saved.body': 'Your storefront navigation is updated.',
   // Navigation: menu editor, module availability, mobile rail, search.
   'menu.target.article': 'Blog post',

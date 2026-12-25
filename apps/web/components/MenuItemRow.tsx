@@ -137,11 +137,11 @@ export function MenuItemRow({
       {canManage ? (
         <div className="df-menutree__actions">
           {depth < MENU_MAX_DEPTH ? (
-            <Button variant="tertiary" size="slim" onClick={onAdd}>
+            <Button variant="tertiary" size="slim" accessibilityLabel={t('menu.item.addSub.named', { title: name })} onClick={onAdd}>
               {t('menu.item.addSub')}
             </Button>
           ) : null}
-          <Button variant="tertiary" size="slim" onClick={onEdit}>
+          <Button variant="tertiary" size="slim" accessibilityLabel={t('menu.item.edit.named', { title: name })} onClick={onEdit}>
             {t('menu.item.edit')}
           </Button>
           <Button

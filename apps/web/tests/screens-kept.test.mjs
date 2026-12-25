@@ -137,7 +137,7 @@ test('the reader sees both ways to lose a form', () => {
 const { KeepScreen } = source('components/KeepScreen.tsx');
 const SESSION = {
   userId: 'u1', storeId: 's1', locale: 'en',
-  permissions: ['content.manage', 'content.publish', 'content.definitions.manage', 'store.settings.read', 'store.settings.manage', 'platform.users.manage', 'store.staff.read', 'organization.users.read'],
+  permissions: ['content.manage', 'content.publish', 'content.definitions.manage', 'content.types.manage', 'store.settings.read', 'store.settings.manage', 'platform.users.manage', 'store.staff.read', 'organization.users.read'],
   stores: [{ id: 's1', handle: 'shop', name: 'Shop', timeZone: 'Asia/Kolkata', status: 'active' }],
 };
 const busy = () => refuse(503, { code: 'internal_error', reason: 'error.busy', params: { seconds: 3 } });

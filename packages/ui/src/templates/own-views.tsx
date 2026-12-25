@@ -89,6 +89,10 @@ export function useOwnViews(views: readonly SavedView[], state: Pick<ListState, 
     const { what, view } = asking;
     const called = name.trim();
     if (what !== 'delete' && called === '') return;
+    // The API keeps a person's own names apart; only this screen knows what the built-in ones are called here.
+    if (what !== 'delete' && views.some((one) => one.shared && t(one.name).toLowerCase() === called.toLowerCase())) {
+      return setRefusal(t('view.error.name.taken'));
+    }
     if (what === 'create' || what === 'duplicate') {
       const made = await run(() => (view ? actions.duplicate(view.id, called) : actions.create(called, text(), order)));
       if (!made) return;

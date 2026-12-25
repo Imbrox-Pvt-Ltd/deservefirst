@@ -30,6 +30,7 @@ import { SearchDialog, type SearchDialogProps } from './SearchDialog';
 import { SectionIcon } from './section-icon';
 import { initialsOf, StoreMenu, type FrameStore } from './StoreMenu';
 import { StreamedContent } from './StreamedContent';
+import { useKeptFocus } from './use-kept-focus';
 import { WindowPlaceContext } from './window-title';
 import { CONTENT_ID, SkipLink } from './SkipLink';
 import { ToastHost } from '../kit/Toast';
@@ -194,7 +195,15 @@ export function AdminFrame({
   }, []);
 
   // Arriving anywhere is the end of using the drawer.
-  useEffect(() => setRailOpen(false), [pathname]);
+  // Not after a row that has rows of its own: they have just come up, and one of
+  // them may be what was wanted.
+  const lookingOn = useRef(false);
+  useEffect(() => {
+    if (!lookingOn.current) setRailOpen(false);
+    lookingOn.current = false;
+  }, [pathname]);
+  const mainRef = useRef<HTMLElement>(null);
+  useKeptFocus(mainRef);
 
   useEffect(() => {
     if (!railOpen) return undefined;
@@ -424,7 +433,10 @@ export function AdminFrame({
                         open={open && !selected}
                         unavailable={item.unavailable}
                         href={item.path}
-                        onClick={() => onNavigate(item.path)}
+                        onClick={() => {
+                          lookingOn.current = railOpen && pathname !== item.path && (item.children?.length ?? 0) > 0;
+                          onNavigate(item.path);
+                        }}
                       />
 
                       {open && item.children && item.children.length > 0 ? (
@@ -492,7 +504,7 @@ export function AdminFrame({
           </div>
         ) : null}
 
-        <main className="df-main" id={CONTENT_ID} tabIndex={-1}>
+        <main className="df-main" ref={mainRef} id={CONTENT_ID} tabIndex={-1}>
           {pathname === storeRoot ? (
             <div className="df-phonehead">
               {storeMenu(true)}

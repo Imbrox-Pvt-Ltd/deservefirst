@@ -121,6 +121,8 @@ export function SearchDialog({
         ...(found?.groups ?? []).filter((group) => group.failed || group.hits.length > 0),
       ];
 
+  const hits = groups.reduce((sum, group) => sum + group.hits.length, 0);
+
   const remember = () => {
     if (!words) return;
     const next = [words, ...recent.filter((entry) => entry !== words)].slice(0, KEPT);
@@ -202,7 +204,7 @@ export function SearchDialog({
 
       <div className="df-find__body">
         <p className="df-visually-hidden" role="status">
-          {words && !waiting ? t('search.found', { count: groups.reduce((sum, group) => sum + group.hits.length, 0) }) : ''}
+          {words && !waiting ? t(hits === 1 ? 'search.found.one' : 'search.found', { count: hits }) : ''}
         </p>
         {!words && recent.length > 0 ? (
           <section>

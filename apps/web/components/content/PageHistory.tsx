@@ -14,6 +14,7 @@ import { BlockStack, Card, Text, useTranslate } from '@deservefirst/ui';
 
 import type { AfterSave } from '../../app/actions/content-admin';
 import type { ContentResult, PageHistoryEntry, SavedRevision, StoreClock } from '../../lib/content-admin';
+import { historyWords } from '../../lib/history-words';
 import type { Part } from '../../lib/part-read';
 import type { PageDto } from '../../lib/types';
 import { UnreadPart } from '../UnreadPart';
@@ -78,7 +79,7 @@ export function PageHistory({
               <BlockStack gap="200">
                 {history.map((entry) => (
                   <BlockStack gap="50" key={entry.id}>
-                    <Text as="p" variant="bodySm">{entry.message}</Text>
+                    <Text as="p" variant="bodySm">{historyWords(t, entry.message)}</Text>
                     <Text as="p" tone="subdued" variant="bodySm">
                       {when(entry.at)}
                       {entry.changes.length > 0

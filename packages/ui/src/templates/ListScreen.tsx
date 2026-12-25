@@ -190,6 +190,7 @@ export function ListScreen<T extends { id: string }>({
    * full control.
    */
   const narrowed = listIsNarrowed(state.query, views);
+  const asksInside = !emptyState && !narrowed && !loading && rows.length === 0;
   const defaultEmptyState = narrowed ? (
     <EmptySearchResult
       art="search"
@@ -214,7 +215,8 @@ export function ListScreen<T extends { id: string }>({
       fullWidth
       backAction={backAction}
       moreActions={moreActions}
-      primaryAction={primaryAction ? { content: primaryAction.label, onAction: primaryAction.onAction } : undefined}
+      // An empty list asks for the first one in its middle; the same button twice asks which.
+      primaryAction={primaryAction && !asksInside ? { content: primaryAction.label, onAction: primaryAction.onAction } : undefined}
       secondaryActions={secondaryActions.map((action) => ({
         content: action.label,
         onAction: action.onAction,

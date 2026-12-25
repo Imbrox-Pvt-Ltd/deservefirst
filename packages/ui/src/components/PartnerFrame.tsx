@@ -30,6 +30,7 @@ import { CONTENT_ID, SkipLink } from './SkipLink';
 import { Icon, isIconName } from './icons';
 import { appLink } from './app-link';
 import { StreamedContent } from './StreamedContent';
+import { useMenu } from './use-menu';
 import { WindowPlaceContext } from './window-title';
 import { ToastHost } from '../kit/Toast';
 import { useTranslate } from '../i18n/provider';
@@ -174,6 +175,7 @@ export function PartnerFrame({
   children,
 }: PartnerFrameProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menu = useMenu(menuOpen, () => setMenuOpen(false));
   // The partner rail's words, same render edge as the store admin's
   // (**B70-004**) — three shells behaving three ways is how one of them stays
   // English after the others are fixed.
@@ -258,7 +260,7 @@ export function PartnerFrame({
             </button>
           ) : null}
 
-          <div className="dfp-accountmenu">
+          <div className="dfp-accountmenu" ref={menu}>
             <button
               type="button"
               className="dfp-account"
@@ -278,66 +280,63 @@ export function PartnerFrame({
             </button>
 
             {menuOpen ? (
-              <>
-                <div className="dfp-accountmenu__scrim" onClick={() => setMenuOpen(false)} />
-                <div className="dfp-accountmenu__list" role="menu">
-                  <div className="dfp-accountmenu__label">{t('chrome.organizations')}</div>
-                  {organisations.map((entry) => (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      role="menuitem"
-                      className="dfp-accountmenu__item"
-                      aria-current={entry.id === organisation.id}
-                      onClick={() => {
-                        setMenuOpen(false);
-                        onSwitchOrganisation(entry.id);
-                      }}
-                    >
-                      <span className="dfp-account__avatar dfp-account__avatar--sm" aria-hidden="true">
-                        {initialsOf(entry.name)}
-                      </span>
-                      {entry.name}
-                    </button>
-                  ))}
-
-                  <div className="dfp-accountmenu__divider" />
-                  <div className="dfp-accountmenu__label">{t('chrome.appearance')}</div>
-                  {COLOR_SCHEME_PREFERENCES.map((option) => (
-                    <button
-                      key={option}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={preference === option}
-                      className="dfp-accountmenu__item"
-                      // Stays open on purpose: the screen changes colour behind
-                      // it, and closing at the same moment hides the control
-                      // that did it.
-                      onClick={() => setPreference(option)}
-                    >
-                      {t(COLOR_SCHEME_LABEL_KEYS[option])}
-                      {preference === option ? (
-                        <span className="dfp-accountmenu__check" aria-hidden="true">
-                          ✓
-                        </span>
-                      ) : null}
-                    </button>
-                  ))}
-
-                  <div className="dfp-accountmenu__divider" />
+              <div className="dfp-accountmenu__list" role="menu">
+                <div className="dfp-accountmenu__label">{t('chrome.organizations')}</div>
+                {organisations.map((entry) => (
                   <button
+                    key={entry.id}
                     type="button"
                     role="menuitem"
                     className="dfp-accountmenu__item"
+                    aria-current={entry.id === organisation.id}
                     onClick={() => {
                       setMenuOpen(false);
-                      onSignOut();
+                      onSwitchOrganisation(entry.id);
                     }}
                   >
-                    {t('chrome.signOut')}
+                    <span className="dfp-account__avatar dfp-account__avatar--sm" aria-hidden="true">
+                      {initialsOf(entry.name)}
+                    </span>
+                    {entry.name}
                   </button>
-                </div>
-              </>
+                ))}
+
+                <div className="dfp-accountmenu__divider" />
+                <div className="dfp-accountmenu__label">{t('chrome.appearance')}</div>
+                {COLOR_SCHEME_PREFERENCES.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={preference === option}
+                    className="dfp-accountmenu__item"
+                    // Stays open on purpose: the screen changes colour behind
+                    // it, and closing at the same moment hides the control
+                    // that did it.
+                    onClick={() => setPreference(option)}
+                  >
+                    {t(COLOR_SCHEME_LABEL_KEYS[option])}
+                    {preference === option ? (
+                      <span className="dfp-accountmenu__check" aria-hidden="true">
+                        ✓
+                      </span>
+                    ) : null}
+                  </button>
+                ))}
+
+                <div className="dfp-accountmenu__divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="dfp-accountmenu__item"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onSignOut();
+                  }}
+                >
+                  {t('chrome.signOut')}
+                </button>
+              </div>
             ) : null}
           </div>
         </div>

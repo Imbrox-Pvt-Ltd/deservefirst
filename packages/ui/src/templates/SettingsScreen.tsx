@@ -79,97 +79,23 @@ export function SettingsScreen({
   onNavigate,
   onList,
 }: SettingsScreenProps) {
-  useWindowTitle(title);
-
-  /**
-   * Filtering the rail, which the reference offers and nineteen rows need.
-   *
-   * Local state rather than the URL: this is a way of finding a row, not a view
-   * worth linking to, and putting it in the address would make every settings
-   * link somebody shares carry somebody else's half-typed search.
-   */
-  const [filter, setFilter] = useState('');
-  const term = filter.trim().toLowerCase();
-
-  /**
-   * The rail's words, and then the search over them (**B70-004**).
-   *
-   * The order matters and is the part that is easy to get wrong: filtering on
-   * the DECLARED English while displaying the translation would give a French
-   * operator a rail that answers to words it does not show — typing "Général"
-   * would find nothing and typing "General" would find a row labelled
-   * "Général". So the label is resolved first and the search reads what the
-   * reader can actually see.
-   */
   const t = useTranslate();
-  const words = (row: SettingsNavRow) => (row.labelKey ? t(row.labelKey) : row.label);
-  const matches = (label: string) => term === '' || label.toLowerCase().includes(term);
-  const shown = (row: SettingsNavRow) => !hiddenSections.includes(row.id) && matches(words(row));
-  const sections = SETTINGS_NAV.filter(shown);
-  const organizationRows = SETTINGS_ORG_NAV.filter(shown);
-
-  const row = (entry: SettingsNavRow) => (
-    <SettingsNavItem
-      key={entry.id}
-      label={words(entry)}
-      icon={entry.icon}
-      active={activeSection === entry.id}
-      href={sectionHref(entry.id)}
-      onClick={() => onNavigate(entry.id)}
-    />
-  );
+  useWindowTitle(listFirst ? t('nav.store.settings') : title);
 
   const open = [...SETTINGS_ORG_NAV, ...SETTINGS_NAV].find((entry) => entry.id === activeSection);
 
   return (
     <div className={listFirst ? 'df-settings df-settings--list' : 'df-settings'}>
-      <div className="df-settings__side">
-        {/* Where the list is the whole screen, it is what the page is called. */}
-        <h1 className="df-settings__listtitle">{t('nav.store.settings')}</h1>
-        <nav aria-label={t('nav.store.settings')} className="df-settings__rail">
-          <label className="df-settings__find">
-            <Icon name="search" size={16} outline />
-            <input
-              type="search"
-              aria-label={t('chrome.searchSettings')}
-              placeholder={t('chrome.searchSettings')}
-              autoComplete="off"
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-            />
-          </label>
-
-          <div className="df-settings__scroll">
-            {/* Organisation scope sits above the store, as in the reference. */}
-            {organizationRows.length > 0 ? (
-              <div className="df-settings__group">
-                <RailHeading
-                  name={organizationName}
-                  // The noun is chosen here and interpolated, as for lists.
-                  line={t('chrome.storeCount', {
-                    count: storeCount,
-                    plural: storeCount === 1 ? t('chrome.store') : t('chrome.stores'),
-                  })}
-                  mark={<Icon name="organization" size={14} outline />}
-                />
-                {organizationRows.map(row)}
-              </div>
-            ) : null}
-
-            {sections.length > 0 ? (
-              <div className="df-settings__group">
-                <RailHeading name={storeName} line={storeDomain} mark={<StoreAvatar name={storeName} />} />
-                {sections.map(row)}
-              </div>
-            ) : null}
-
-            {/* Asked of the rows themselves, so it agrees with what is on screen in any language. */}
-            {term !== '' && sections.length === 0 && organizationRows.length === 0 ? (
-              <p className="df-settings__none">{t('chrome.noSettingsMatch', { filter })}</p>
-            ) : null}
-          </div>
-        </nav>
-      </div>
+      <SettingsList
+        activeSection={activeSection}
+        storeName={storeName}
+        storeCount={storeCount}
+        organizationName={organizationName}
+        storeDomain={storeDomain}
+        hiddenSections={hiddenSections}
+        sectionHref={sectionHref}
+        onNavigate={onNavigate}
+      />
 
       <div className="df-settings__body">
         <div className="df-settings__bar">
@@ -194,6 +120,115 @@ export function SettingsScreen({
           <div className="df-settings__sections">{children}</div>
         </div>
       </div>
+    </div>
+  );
+}
+
+export type SettingsListProps = Pick<
+  SettingsScreenProps,
+  | 'activeSection' | 'storeName' | 'storeCount' | 'organizationName' | 'storeDomain' | 'hiddenSections'
+  | 'sectionHref' | 'onNavigate'
+>;
+
+/**
+ * The list alone, for a screen that belongs to the settings and has a page of
+ * its own: the frame opens the column for it, and this fills it.
+ */
+export function SettingsList({
+  activeSection,
+  storeName,
+  storeCount,
+  organizationName,
+  storeDomain,
+  hiddenSections = [],
+  sectionHref,
+  onNavigate,
+}: SettingsListProps) {
+  const t = useTranslate();
+  /**
+   * Filtering the rail, which the reference offers and nineteen rows need.
+   *
+   * Local state rather than the URL: this is a way of finding a row, not a view
+   * worth linking to, and putting it in the address would make every settings
+   * link somebody shares carry somebody else's half-typed search.
+   */
+  const [filter, setFilter] = useState('');
+  const term = filter.trim().toLowerCase();
+
+  /**
+   * The rail's words, and then the search over them (**B70-004**).
+   *
+   * The order matters and is the part that is easy to get wrong: filtering on
+   * the DECLARED English while displaying the translation would give a French
+   * operator a rail that answers to words it does not show — typing "Général"
+   * would find nothing and typing "General" would find a row labelled
+   * "Général". So the label is resolved first and the search reads what the
+   * reader can actually see.
+   */
+  const words = (row: SettingsNavRow) => (row.labelKey ? t(row.labelKey) : row.label);
+  const matches = (label: string) => term === '' || label.toLowerCase().includes(term);
+  const shown = (row: SettingsNavRow) => !hiddenSections.includes(row.id) && matches(words(row));
+  const sections = SETTINGS_NAV.filter(shown);
+  const organizationRows = SETTINGS_ORG_NAV.filter(shown);
+
+  const row = (entry: SettingsNavRow) => (
+    <SettingsNavItem
+      key={entry.id}
+      label={words(entry)}
+      icon={entry.icon}
+      active={activeSection === entry.id}
+      href={sectionHref(entry.id)}
+      onClick={() => onNavigate(entry.id)}
+    />
+  );
+
+  return (
+    <div className="df-settings__side">
+      {/* Where the list is the whole screen, it is what the page is called. */}
+      <h1 className="df-settings__listtitle">{t('nav.store.settings')}</h1>
+      <nav aria-label={t('nav.store.settings')} className="df-settings__rail">
+        <label className="df-settings__find">
+          <Icon name="search" size={16} outline />
+          <input
+            type="search"
+            aria-label={t('chrome.searchSettings')}
+            placeholder={t('chrome.searchSettings')}
+            autoComplete="off"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+          />
+        </label>
+
+        <div className="df-settings__scroll">
+          {/* Organisation scope sits above the store, as in the reference. */}
+          {organizationRows.length > 0 ? (
+            <div className="df-settings__group">
+              <RailHeading
+                name={organizationName}
+                // The noun is chosen here and interpolated, as for lists.
+                line={t('chrome.storeCount', {
+                  count: storeCount,
+                  plural: storeCount === 1 ? t('chrome.store') : t('chrome.stores'),
+                })}
+                mark={<Icon name="organization" size={14} outline />}
+              />
+              {organizationRows.map(row)}
+            </div>
+          ) : null}
+
+          {sections.length > 0 ? (
+            <div className="df-settings__group">
+              <RailHeading name={storeName} line={storeDomain} mark={<StoreAvatar name={storeName} />} />
+              {sections.map(row)}
+            </div>
+          ) : null}
+
+          {/* Asked of the rows themselves, so it agrees with what is on screen in any language. */}
+          {term !== '' && sections.length === 0 && organizationRows.length === 0 ? (
+            <p className="df-settings__none">{t('chrome.noSettingsMatch', { filter })}</p>
+          ) : null}
+        </div>
+      </nav>
     </div>
   );
 }

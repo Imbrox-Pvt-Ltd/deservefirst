@@ -1949,12 +1949,6 @@ html.df-scheme-light .dfp-shell {
   }
 }
 
-.dfp-accountmenu__scrim {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-}
-
 .dfp-accountmenu__list {
   position: absolute;
   top: calc(100% + 6px);
@@ -4469,6 +4463,8 @@ select.df-input {
   border-radius: 8px 8px 0 0;
   background: var(--df-surface-secondary);
 }
+/* The save bar floats over the top of the page; the tools stop under it, not behind it. */
+:is(.df-shell, .dfp-shell):has(.df-savebar) .df-rte__toolbar { inset-block-start: 52px; }
 .df-rte__group { display: flex; gap: 2px; }
 .df-rte__group::before { content: ''; align-self: center; height: 16px; margin-inline-end: 3px; border-inline-start: 1px solid var(--df-border); }
 /* Narrow enough for one row in the main column of an editor, in either language. */

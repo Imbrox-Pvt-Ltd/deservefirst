@@ -53,6 +53,9 @@ export interface ModalProps {
   readonly children?: ReactNode;
 }
 
+/** Not a search: there Enter means the search, not the dialog. */
+const ONE_LINE = new Set(['text', 'email', 'url', 'number', 'tel']);
+
 export function Modal({
   open,
   title,
@@ -125,6 +128,16 @@ export function Modal({
         // stops at the panel. Never for a destructive confirmation.
         if (destructive || holdsWork) return;
         if (event.target === ref.current) onClose();
+      }}
+      onKeyDown={(event) => {
+        // One line is typed and Enter says "done", as in a form. A form of its
+        // own answers for itself, and nothing is destroyed by a stray key.
+        const field = event.target as HTMLInputElement;
+        if (event.key !== 'Enter' || event.defaultPrevented || event.nativeEvent.isComposing) return;
+        if (destructive || !primaryAction || primaryAction.disabled || primaryAction.loading) return;
+        if (field.tagName !== 'INPUT' || field.form || !ONE_LINE.has(field.type)) return;
+        event.preventDefault();
+        primaryAction.onAction();
       }}
       className={`df-modal${size === 'large' ? ' df-modal--large' : ''}`}
     >

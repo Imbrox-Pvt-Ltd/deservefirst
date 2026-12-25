@@ -208,7 +208,10 @@ export function ThemeLibrary({ handle, themes, problems = [], storeUrl, audience
   };
 
   const more = (theme: ThemeDto) => {
-    const copy = t('themes.library.copyOf', { name: theme.name }).slice(0, NAME_LIMIT).trim();
+    // Numbered, so that the question "publish which?" never names two themes the same.
+    const first = t('themes.library.copyOf', { name: theme.name }).slice(0, NAME_LIMIT - 5).trim();
+    let copy = first;
+    for (let number = 2; themes.some((one) => one.name === copy); number += 1) copy = `${first} (${number})`;
     return (
       <Menu
         label={t('themes.library.moreFor', { name: theme.name })}

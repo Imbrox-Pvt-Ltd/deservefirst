@@ -33,6 +33,7 @@ import {
 import { readNavigation } from '../app/actions/content-admin';
 import { lookUpInStore } from '../app/actions/store-lookup';
 import { signInUrl } from '../lib/auth-entry';
+import { sameScreenIn } from '../lib/same-screen';
 import { attempt } from '../lib/content-attempt';
 import { leaveAccount } from '../lib/leave-account';
 import { CREATE_FORMS } from '../lib/create-forms';
@@ -224,16 +225,11 @@ function Shell({
        * handler may set one.
        *
        * The section is still kept, carried as `returnPath`, so a merchant
-       * comparing two shops still lands on the same screen in the other one.
+       * comparing two shops still lands on the same screen in the other one,
+       * or from a record on its list.
        */
       onSwitchStore={(next) => {
-        /**
-         * The query goes too. A filtered list is a different destination from
-         * the list, and dropping it lands the merchant somewhere they did not
-         * ask for — the same reasoning the sign-in return path already follows.
-         */
-        const query = searchParams.toString();
-        const wanted = `${pathname.replace(`/store/${handle}`, `/store/${next}`)}${query ? `?${query}` : ''}`;
+        const wanted = sameScreenIn(pathname, handle, next, searchParams.toString());
         go(`/enter/${next}?returnPath=${encodeURIComponent(wanted)}`);
       }}
       onSignOut={() => {

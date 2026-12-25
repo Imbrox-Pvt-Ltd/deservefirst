@@ -18,7 +18,7 @@ import { currentSession } from '../../../../../../../lib/stores';
 export default adminScreen('/store/:handle/settings/custom_data/metaobjects/create', keepOpen(async function NewPage({ params }: { params: Promise<{ handle: string }> }) {
   const { handle } = await params;
   const session = await currentSession();
-  if (!session?.permissions.includes('content.definitions.manage')) {
+  if (!session?.permissions.includes('content.types.manage')) {
     return (
       <ErrorState
         pageTitle="metaobjects.add"
