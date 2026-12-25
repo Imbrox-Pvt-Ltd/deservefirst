@@ -129,7 +129,8 @@ export function partnerLeadProblem(kind: PartnerLeadKind, lead: PartnerLeadAnswe
     if (/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(text)) return problem(field, 'partner.error.characters');
   }
   if (lead.onPlatform && !['yes', 'no'].includes(lead.onPlatform)) return problem('onPlatform', 'partner.lead.error.required');
-  if (lead.email && !isValidEmail(lead.email)) return problem('email', 'partner.error.email');
+  // An operator writes to it from a link, where these three would add receivers and words.
+  if (lead.email && (!isValidEmail(lead.email) || /[?&%]/.test(lead.email))) return problem('email', 'partner.error.email');
   if (lead.phone && !isPhoneNumber(lead.phone)) return problem('phone', 'partner.error.phone');
   if (lead.website && !webAddress(lead.website)) return problem('website', 'partner.lead.error.website');
   if (lead.countryCode && !COUNTRY_CODES.includes(lead.countryCode)) return problem('countryCode', 'partner.error.country');

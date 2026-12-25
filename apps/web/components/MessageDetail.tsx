@@ -17,7 +17,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, useTransition } from 'react';
 
 import { deleteMessage, markMessage, type MessageResult } from '../app/actions/messages';
-import { replyLink, subscribersPath, type MessageDto } from '../lib/messages';
+import { mailto } from '../lib/mailto';
+import { subscribersPath, type MessageDto } from '../lib/messages';
 
 export function MessageDetail({
   handle,
@@ -77,7 +78,7 @@ export function MessageDetail({
       primaryAction={
         subscriber
           ? undefined
-          : { content: t('messages.action.reply'), url: replyLink(message.email, t('messages.reply.subject')) }
+          : { content: t('messages.action.reply'), url: mailto(message.email, t('messages.reply.subject')) }
       }
       secondaryActions={
         subscriber

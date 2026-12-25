@@ -19,6 +19,7 @@
 
 import { Badge, BlockStack, Box, Button, Card, InlineGrid, InlineStack, Layout, Page, Text, useTranslate } from '@deservefirst/ui';
 
+import { mailto } from '../lib/mailto';
 import { formatMoney, type OrderDto, type OrderLineDto } from '../lib/types';
 import { useStoreTime } from './StoreTime';
 
@@ -269,7 +270,7 @@ export function OrderDetail({
                   </Text>
                   {order.email ? (
                     <Box>
-                      <Button size="slim" url={`mailto:${order.email}`}>
+                      <Button size="slim" url={mailto(order.email)}>
                         {t('order.customer.email')}
                       </Button>
                     </Box>

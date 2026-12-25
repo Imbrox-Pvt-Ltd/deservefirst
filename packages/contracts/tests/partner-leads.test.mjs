@@ -33,6 +33,8 @@ test('the first wrong field is named, and what was typed is not repeated', () =>
   const problem = check('b2b', { email: typed });
   assert.equal(problem.field, 'email');
   assert.ok(!JSON.stringify(problem).includes(typed));
+  // An operator writes to it from a link.
+  for (const email of ['a@b.co?bcc=c@d.co', 'a&b@c.co', 'a%40b@c.co']) assert.equal(check('b2b', { email })?.field, 'email', email);
   for (const [part, field] of [
     [{ firstName: '' }, 'firstName'], [{ firstName: 'x'.repeat(101) }, 'firstName'], [{ lastName: 'a\nb' }, 'lastName'],
     [{ phone: '12' }, 'phone'], [{ countryCode: 'ZZ' }, 'countryCode'], [{ countryCode: 'US', region: 'Nowhere' }, 'region'],
